@@ -17,4 +17,10 @@ The immediate parent for Phase 1 is `049b935da4e701c81746b95b642e5cef2a116d48` o
 
 [Draft PR 1](https://github.com/knoxpo/joinbud/pull/1) targets main. Its last confirmed remote head was `0db785ed4f83bd476a25ff1e958e8757c73ac5ef`. Pushing the next local commit returned GitHub's rejection: `refusing to allow an OAuth App to create or update workflow .github/workflows/foundation.yml without workflow scope`. Hosted CI has not verified the workflow. A GitHub session permitted to push workflow files can fast-forward the existing branch.
 
-Iteration 1.1 is under development. Phase 1 release acceptance, the integrated routing and editor tracks, and the Rust and Go compute phases remain open.
+## Iteration 1.1 on December 12, 2026
+
+Local checkpoint `d6fc1bdfae541fa7f8bd5dd429983fd9fde86ec9` adds dynamic dependency tracking, lazy computations, equal-output suppression, linked and aggregated signals, scoped microtask effects, watches and deterministic cleanup. All 15 package tests passed, including 70 assertions. The complete workspace quality command passed with 27 documented exports and three runnable examples.
+
+The B-SIG workload ran 90 samples across 1, 100 and 10,000 consumers. Every sample checked the expected notifications and values. Median time per write cycle was 2.35 µs, 28.25 µs and 2.98 ms respectively. The [raw B-SIG results](../benchmarks/iteration-1.1/signals.json) record the measured code, workload and environment.
+
+The R0 decision and URL corpus are at `96d068b`. The L0 editor architecture is at `afb17c2`. Runtime router conformance and editor-host launch require their own evidence. Iteration 1.2 scoped DI is under development. The remaining Phase 1 release gates and both optional compute phases are open.

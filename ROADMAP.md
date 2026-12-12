@@ -152,4 +152,4 @@ Freeze workloads across branches. Measure bundle bytes, build/HMR, reactive upda
 
 ## Status
 
-Phase 1 is starting iteration 1.0. Routing, editor, hardening and optional compute are pending. See the milestone record for executed checks.
+See the [milestone record](docs/status.md) for local and remote revisions, executed checks and open release gates.
