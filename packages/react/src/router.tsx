@@ -1,9 +1,12 @@
 import {
   type ActiveRoute,
+  type LocationAdapter,
   type Navigation,
   type NavigationResult,
+  type NavigationSnapshot,
   parseRouteUrl,
   type RouteDefinition,
+  serializeRouteUrl,
 } from '@joinbud/router';
 import {
   type AnchorHTMLAttributes,
@@ -16,6 +19,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -28,6 +32,17 @@ export interface RouterProviderProps<Routes extends readonly RouteDefinition[]> 
   navigation: Navigation<Routes>;
   /** Root layout. Defaults to a primary outlet. */
   children?: ReactNode;
+  /** Derive `document.title` from each committed snapshot, including the first. Return
+   * undefined to leave the title unchanged. */
+  title?: (snapshot: NavigationSnapshot<Routes>) => string | undefined;
+  /** Select the element focused after a later navigation changes the path or query. The default
+   * is the first `[data-route-focus]` element, else the first `h1`. A target without a
+   * `tabindex` receives `tabindex="-1"`. Pass false to leave focus to the application. */
+  focus?: false | ((snapshot: NavigationSnapshot<Routes>) => Element | null | undefined);
+  /** The browser history adapter given to the navigation. When supplied, the provider takes manual
+   * scroll restoration: a new entry scrolls to its fragment target or the top, and a revisited
+   * entry restores its saved position. */
+  location?: LocationAdapter;
 }
 
 /** The local outlet name selects a child of the nearest rendered route. */
@@ -40,6 +55,8 @@ export interface RouterOutletProps {
 
 interface RenderContext {
   frames: readonly ActiveRoute[];
+  /** Committed path and query without a fragment, for current-page links. */
+  page?: string;
   retain(key: string): () => void;
   navigate(
     href: string,
@@ -141,11 +158,63 @@ export function RouterProvider<Routes extends readonly RouteDefinition[]>(
   const rendering = useMemo<RenderContext>(
     () => ({
       frames: snapshot ? Array.from(snapshot.routes.values()) : [],
+      page: snapshot && serializeRouteUrl({ ...snapshot.plan.url, fragment: null }),
       retain: (key) => navigation.retain(key, snapshot),
       navigate: (href) => navigation.navigate(href),
     }),
     [snapshot, navigation],
   );
+  const { location } = props;
+  const policy = useRef({
+    previous: snapshot,
+    entry: null as string | null,
+    positions: new Map<string, number>(),
+  });
+  useEffect(() => {
+    if (!location) return;
+    const state = policy.current;
+    const restoration = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    state.entry = location.current().key;
+    // Publication precedes React's render, so this records the departing entry's position.
+    const stop = navigation.subscribe(() => {
+      if (state.entry) state.positions.set(state.entry, window.scrollY);
+    });
+    return () => {
+      stop();
+      history.scrollRestoration = restoration;
+    };
+  }, [navigation, location]);
+  const { title, focus } = props;
+  useEffect(() => {
+    if (!snapshot) return;
+    const name = title?.(snapshot);
+    if (name !== undefined) document.title = name;
+    const state = policy.current;
+    const previous = state.previous;
+    state.previous = snapshot;
+    // The first snapshot keeps the browser's own initial focus and scroll.
+    if (!previous || previous === snapshot) return;
+    if (location) {
+      const key = location.current().key;
+      const saved = key === null ? undefined : state.positions.get(key);
+      const fragment = snapshot.plan.url.fragment;
+      if (key !== state.entry && saved !== undefined) window.scrollTo(0, saved);
+      else if (fragment) document.getElementById(fragment)?.scrollIntoView();
+      else if (key !== state.entry) window.scrollTo(0, 0);
+      state.entry = key;
+    }
+    const page = (s: NavigationSnapshot<Routes>) =>
+      serializeRouteUrl({ ...s.plan.url, fragment: null });
+    if (focus === false || page(previous) === page(snapshot)) return;
+    const target = focus
+      ? focus(snapshot)
+      : (document.querySelector('[data-route-focus]') ?? document.querySelector('h1'));
+    if (target instanceof HTMLElement || target instanceof SVGElement) {
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    }
+  }, [snapshot, title, focus, location]);
   return (
     <Router.Provider value={rendering}>
       <Frame.Provider value={null}>{props.children ?? <RouterOutlet />}</Frame.Provider>
@@ -163,16 +232,21 @@ export interface RouterLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEle
 }
 
 /** Navigate on an ordinary primary click while preserving native link semantics.
+ * Modified clicks, non-self targets and downloads keep the browser's behavior. A link whose path
+ * and query equal the committed page receives `aria-current="page"` unless one is supplied.
+ * Navigation errors are rethrown to the nearest error boundary; their messages carry route codes
+ * and keys, never query or form values.
  * @param props - A root-relative href and ordinary anchor properties.
  * @returns A real anchor supporting opening in another tab and keyboard activation. */
 export function RouterLink(props: RouterLinkProps): ReactNode {
   const { href, onResult, onClick, ...anchor } = props;
-  parseRouteUrl(href);
+  const target = serializeRouteUrl({ ...parseRouteUrl(href), fragment: null });
   const rendering = useRouterContext();
   const [error, reportError] = useState<Error>();
   if (error) throw error;
   return (
     <a
+      aria-current={rendering.page === target ? 'page' : undefined}
       {...anchor}
       href={href}
       onClick={(event) => {
