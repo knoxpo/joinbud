@@ -1,0 +1,40 @@
+{
+  "name": "joinbud-editor",
+  "displayName": "Joinbud",
+  "publisher": "joinbud",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Native Joinbud diagnostics and navigation for TypeScript workspaces.",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact"
+  ],
+  "main": "./extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Joinbud",
+      "properties": {
+        "joinbud.serverPath": {
+          "type": "string",
+          "default": "joinbud",
+          "scope": "machine",
+          "description": "Path to the native Joinbud executable."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  }
+}
