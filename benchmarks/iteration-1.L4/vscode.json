@@ -1,0 +1,1158 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "binarySha256": "fa8cd84c56fca76e88b763713dd38b34a0587d3089b9a79b9281edc269f519dc",
+  "scope": "Eight isolated VS Code processes using one dedicated profile, alternating four launches per variant with 30 identical edits and completion checks per launch. Peak RSS covers the extension host. Native RSS is sampled at the end of the trace when available.",
+  "order": [
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    false
+  ],
+  "results": [
+    {
+      "host": "1.150.0",
+      "server": null,
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": null,
+      "imports": [],
+      "readyMs": 141.587375,
+      "indexMs": 745.256541,
+      "samples": [
+        {
+          "editMs": 2.0951669999999467,
+          "completionMs": 13.43425000000002
+        },
+        {
+          "editMs": 2.209291000000121,
+          "completionMs": 10.40383399999996
+        },
+        {
+          "editMs": 0.9637499999998909,
+          "completionMs": 16.109042000000045
+        },
+        {
+          "editMs": 5.4766659999997955,
+          "completionMs": 8.383959000000004
+        },
+        {
+          "editMs": 0.9661670000000413,
+          "completionMs": 5.8565830000000005
+        },
+        {
+          "editMs": 1.0933749999999236,
+          "completionMs": 7.981999999999971
+        },
+        {
+          "editMs": 1.2347909999998592,
+          "completionMs": 7.833875000000035
+        },
+        {
+          "editMs": 1.017667000000074,
+          "completionMs": 7.004500000000007
+        },
+        {
+          "editMs": 0.9626659999998992,
+          "completionMs": 9.947375000000193
+        },
+        {
+          "editMs": 1.1956660000000738,
+          "completionMs": 6.577583999999888
+        },
+        {
+          "editMs": 0.7543749999999818,
+          "completionMs": 5.424584000000095
+        },
+        {
+          "editMs": 0.8498340000001008,
+          "completionMs": 7.116249999999809
+        },
+        {
+          "editMs": 0.7922089999999571,
+          "completionMs": 7.69295800000009
+        },
+        {
+          "editMs": 5.096708999999919,
+          "completionMs": 5.156582999999955
+        },
+        {
+          "editMs": 0.6500840000001062,
+          "completionMs": 6.523374999999987
+        },
+        {
+          "editMs": 0.7174999999999727,
+          "completionMs": 7.322374999999965
+        },
+        {
+          "editMs": 0.7698749999999563,
+          "completionMs": 5.138707999999951
+        },
+        {
+          "editMs": 0.7050000000001546,
+          "completionMs": 6.8972499999999854
+        },
+        {
+          "editMs": 0.6658330000000205,
+          "completionMs": 5.222166999999899
+        },
+        {
+          "editMs": 0.6961249999999382,
+          "completionMs": 4.861250000000155
+        },
+        {
+          "editMs": 0.6917919999998503,
+          "completionMs": 6.567250000000058
+        },
+        {
+          "editMs": 0.6970000000001164,
+          "completionMs": 4.889167000000043
+        },
+        {
+          "editMs": 0.6704580000000533,
+          "completionMs": 5.421500000000151
+        },
+        {
+          "editMs": 0.6923750000000837,
+          "completionMs": 5.178333000000066
+        },
+        {
+          "editMs": 0.7802079999999023,
+          "completionMs": 9.94012500000008
+        },
+        {
+          "editMs": 1.5284580000000005,
+          "completionMs": 5.486417000000074
+        },
+        {
+          "editMs": 0.6702080000000024,
+          "completionMs": 5.761459000000059
+        },
+        {
+          "editMs": 0.776540999999952,
+          "completionMs": 4.98216699999989
+        },
+        {
+          "editMs": 0.6902080000002115,
+          "completionMs": 5.155082999999877
+        },
+        {
+          "editMs": 0.6222500000001219,
+          "completionMs": 5.179832999999917
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 243040
+    },
+    {
+      "host": "1.150.0",
+      "server": "joinbud",
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": 2,
+      "imports": [
+        "@joinbud/router",
+        "@joinbud/signals"
+      ],
+      "readyMs": 838.6777079999999,
+      "indexMs": 838.8214579999999,
+      "analysisMs": 7.882207999999991,
+      "samples": [
+        {
+          "editMs": 1.5703750000000127,
+          "completionMs": 11.395375000000058
+        },
+        {
+          "editMs": 1.2911249999999654,
+          "completionMs": 8.470540999999912
+        },
+        {
+          "editMs": 1.3006250000000819,
+          "completionMs": 11.659083999999893
+        },
+        {
+          "editMs": 1.2764589999999316,
+          "completionMs": 7.160665999999992
+        },
+        {
+          "editMs": 1.2042089999999916,
+          "completionMs": 8.142832999999882
+        },
+        {
+          "editMs": 1.0927090000000135,
+          "completionMs": 6.342374999999947
+        },
+        {
+          "editMs": 1.1930830000001151,
+          "completionMs": 8.955416999999898
+        },
+        {
+          "editMs": 1.0971250000000055,
+          "completionMs": 6.335625000000164
+        },
+        {
+          "editMs": 0.9271669999998267,
+          "completionMs": 6.276708000000099
+        },
+        {
+          "editMs": 0.8999589999998534,
+          "completionMs": 7.356500000000096
+        },
+        {
+          "editMs": 0.8980420000000322,
+          "completionMs": 5.444915999999921
+        },
+        {
+          "editMs": 2.5650829999999587,
+          "completionMs": 5.38799999999992
+        },
+        {
+          "editMs": 0.7524579999999332,
+          "completionMs": 7.206083000000035
+        },
+        {
+          "editMs": 0.7060830000000351,
+          "completionMs": 7.700749999999971
+        },
+        {
+          "editMs": 0.870834000000059,
+          "completionMs": 7.387540999999828
+        },
+        {
+          "editMs": 0.7518329999998059,
+          "completionMs": 8.16470900000013
+        },
+        {
+          "editMs": 0.8614999999999782,
+          "completionMs": 5.1342500000000655
+        },
+        {
+          "editMs": 0.7232919999999012,
+          "completionMs": 5.28995800000007
+        },
+        {
+          "editMs": 0.7875830000000406,
+          "completionMs": 5.5785829999999805
+        },
+        {
+          "editMs": 0.7892910000000484,
+          "completionMs": 6.888459000000012
+        },
+        {
+          "editMs": 1.2847919999999249,
+          "completionMs": 7.263582999999926
+        },
+        {
+          "editMs": 0.8972909999999956,
+          "completionMs": 5.179458999999952
+        },
+        {
+          "editMs": 0.8286249999998745,
+          "completionMs": 7.2586670000000595
+        },
+        {
+          "editMs": 0.8700830000000224,
+          "completionMs": 5.2955839999999625
+        },
+        {
+          "editMs": 0.8207499999998618,
+          "completionMs": 6.068541000000096
+        },
+        {
+          "editMs": 0.8901249999998981,
+          "completionMs": 5.350958000000219
+        },
+        {
+          "editMs": 0.744083000000046,
+          "completionMs": 8.600958999999875
+        },
+        {
+          "editMs": 1.0769579999998768,
+          "completionMs": 4.822791999999936
+        },
+        {
+          "editMs": 2.533333000000084,
+          "completionMs": 5.002416999999923
+        },
+        {
+          "editMs": 0.6521660000000793,
+          "completionMs": 6.783666999999923
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 251344,
+      "native": {
+        "rssKiB": 6864
+      }
+    },
+    {
+      "host": "1.150.0",
+      "server": "joinbud",
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": 2,
+      "imports": [
+        "@joinbud/router",
+        "@joinbud/signals"
+      ],
+      "readyMs": 370.530875,
+      "indexMs": 797.303375,
+      "analysisMs": 39.91208299999994,
+      "samples": [
+        {
+          "editMs": 1.9231669999999212,
+          "completionMs": 16.571666999999934
+        },
+        {
+          "editMs": 1.7019999999999982,
+          "completionMs": 9.585957999999891
+        },
+        {
+          "editMs": 1.0679170000000795,
+          "completionMs": 7.130916999999954
+        },
+        {
+          "editMs": 1.1906670000000759,
+          "completionMs": 8.15300000000002
+        },
+        {
+          "editMs": 1.180165999999872,
+          "completionMs": 8.105708999999933
+        },
+        {
+          "editMs": 0.9812080000001515,
+          "completionMs": 6.857375000000047
+        },
+        {
+          "editMs": 1.0753749999998945,
+          "completionMs": 6.524083000000019
+        },
+        {
+          "editMs": 1.029457999999977,
+          "completionMs": 9.211500000000115
+        },
+        {
+          "editMs": 0.9274159999999938,
+          "completionMs": 15.108334000000013
+        },
+        {
+          "editMs": 1.0164999999999509,
+          "completionMs": 6.911041999999952
+        },
+        {
+          "editMs": 0.8102910000000065,
+          "completionMs": 6.5803339999999935
+        },
+        {
+          "editMs": 0.7270420000002105,
+          "completionMs": 6.699624999999969
+        },
+        {
+          "editMs": 0.6864580000001297,
+          "completionMs": 4.942499999999882
+        },
+        {
+          "editMs": 0.7268329999999423,
+          "completionMs": 7.381750000000011
+        },
+        {
+          "editMs": 0.6960409999999229,
+          "completionMs": 5.629791999999952
+        },
+        {
+          "editMs": 1.8795830000001388,
+          "completionMs": 5.923249999999825
+        },
+        {
+          "editMs": 0.7465829999998732,
+          "completionMs": 6.040750000000116
+        },
+        {
+          "editMs": 0.7443329999998696,
+          "completionMs": 5.3659580000000915
+        },
+        {
+          "editMs": 2.14262500000018,
+          "completionMs": 5.021041999999852
+        },
+        {
+          "editMs": 0.6840830000001006,
+          "completionMs": 5.270375000000058
+        },
+        {
+          "editMs": 0.7774999999999181,
+          "completionMs": 5.176250000000209
+        },
+        {
+          "editMs": 0.7292919999999867,
+          "completionMs": 4.986791000000039
+        },
+        {
+          "editMs": 0.7237079999999878,
+          "completionMs": 7.144457999999986
+        },
+        {
+          "editMs": 0.6810410000000502,
+          "completionMs": 7.70370899999989
+        },
+        {
+          "editMs": 3.423999999999978,
+          "completionMs": 7.932624999999916
+        },
+        {
+          "editMs": 0.8731250000000728,
+          "completionMs": 6.267124999999851
+        },
+        {
+          "editMs": 0.73824999999988,
+          "completionMs": 6.8854160000000775
+        },
+        {
+          "editMs": 0.8254589999999098,
+          "completionMs": 5.273750000000064
+        },
+        {
+          "editMs": 0.6520000000000437,
+          "completionMs": 5.4031250000000455
+        },
+        {
+          "editMs": 0.6349579999998696,
+          "completionMs": 4.974459000000024
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 253344,
+      "native": {
+        "rssKiB": 6912
+      }
+    },
+    {
+      "host": "1.150.0",
+      "server": null,
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": null,
+      "imports": [],
+      "readyMs": 120.61316599999998,
+      "indexMs": 831.345458,
+      "samples": [
+        {
+          "editMs": 1.6253339999998389,
+          "completionMs": 14.460125000000062
+        },
+        {
+          "editMs": 1.0685410000000957,
+          "completionMs": 8.342624999999998
+        },
+        {
+          "editMs": 1.1961669999998321,
+          "completionMs": 6.505750000000035
+        },
+        {
+          "editMs": 1.1460409999999683,
+          "completionMs": 6.472500000000082
+        },
+        {
+          "editMs": 0.9877910000000156,
+          "completionMs": 6.156167000000096
+        },
+        {
+          "editMs": 0.9651249999999436,
+          "completionMs": 5.9558750000001055
+        },
+        {
+          "editMs": 1.1469590000001517,
+          "completionMs": 6.7041659999999865
+        },
+        {
+          "editMs": 1.110208000000057,
+          "completionMs": 5.953374999999824
+        },
+        {
+          "editMs": 0.9036659999999301,
+          "completionMs": 6.097667000000001
+        },
+        {
+          "editMs": 0.8050419999999576,
+          "completionMs": 8.69837500000017
+        },
+        {
+          "editMs": 0.7779579999998987,
+          "completionMs": 5.34091699999999
+        },
+        {
+          "editMs": 0.6884160000001884,
+          "completionMs": 5.759249999999838
+        },
+        {
+          "editMs": 3.543999999999869,
+          "completionMs": 10.666000000000167
+        },
+        {
+          "editMs": 0.77737500000012,
+          "completionMs": 5.875084000000015
+        },
+        {
+          "editMs": 0.8884579999999005,
+          "completionMs": 5.236958000000186
+        },
+        {
+          "editMs": 0.756458000000066,
+          "completionMs": 5.435208000000102
+        },
+        {
+          "editMs": 0.8099999999999454,
+          "completionMs": 5.85612500000002
+        },
+        {
+          "editMs": 0.7312500000000455,
+          "completionMs": 5.451583000000028
+        },
+        {
+          "editMs": 0.7769580000001497,
+          "completionMs": 5.22787500000004
+        },
+        {
+          "editMs": 0.6416249999999764,
+          "completionMs": 5.249082999999928
+        },
+        {
+          "editMs": 0.6771249999999327,
+          "completionMs": 5.3420840000001135
+        },
+        {
+          "editMs": 0.809291999999914,
+          "completionMs": 6.631792000000132
+        },
+        {
+          "editMs": 0.8293749999997999,
+          "completionMs": 8.498792000000094
+        },
+        {
+          "editMs": 0.8406669999999394,
+          "completionMs": 6.974916000000121
+        },
+        {
+          "editMs": 3.455208000000084,
+          "completionMs": 5.175375000000031
+        },
+        {
+          "editMs": 0.8373749999998381,
+          "completionMs": 4.9850410000001375
+        },
+        {
+          "editMs": 2.659832999999935,
+          "completionMs": 6.854749999999967
+        },
+        {
+          "editMs": 0.9881659999998647,
+          "completionMs": 5.633792000000085
+        },
+        {
+          "editMs": 0.7959999999998217,
+          "completionMs": 7.865666000000147
+        },
+        {
+          "editMs": 0.8682909999999993,
+          "completionMs": 5.676375000000007
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 240752
+    },
+    {
+      "host": "1.150.0",
+      "server": null,
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": null,
+      "imports": [],
+      "readyMs": 177.602458,
+      "indexMs": 788.976625,
+      "samples": [
+        {
+          "editMs": 2.4942499999999654,
+          "completionMs": 16.266875000000027
+        },
+        {
+          "editMs": 1.4680419999999685,
+          "completionMs": 9.10024999999996
+        },
+        {
+          "editMs": 1.0769159999999829,
+          "completionMs": 8.773459000000003
+        },
+        {
+          "editMs": 1.1679579999999987,
+          "completionMs": 6.268333999999868
+        },
+        {
+          "editMs": 1.077833000000055,
+          "completionMs": 5.753708999999844
+        },
+        {
+          "editMs": 0.9834169999999176,
+          "completionMs": 8.021082999999862
+        },
+        {
+          "editMs": 1.0796250000000782,
+          "completionMs": 5.712416999999959
+        },
+        {
+          "editMs": 2.85679099999993,
+          "completionMs": 7.170667000000094
+        },
+        {
+          "editMs": 0.9530409999999847,
+          "completionMs": 12.562875000000076
+        },
+        {
+          "editMs": 5.3361670000001595,
+          "completionMs": 6.942000000000007
+        },
+        {
+          "editMs": 1.0036250000000564,
+          "completionMs": 6.542874999999867
+        },
+        {
+          "editMs": 0.8744159999998828,
+          "completionMs": 4.799584000000095
+        },
+        {
+          "editMs": 0.7405420000000049,
+          "completionMs": 7.485957999999982
+        },
+        {
+          "editMs": 1.0318750000001273,
+          "completionMs": 8.204459000000043
+        },
+        {
+          "editMs": 0.7492500000000746,
+          "completionMs": 4.847667000000001
+        },
+        {
+          "editMs": 0.6862089999999625,
+          "completionMs": 5.122166000000107
+        },
+        {
+          "editMs": 0.7157500000000709,
+          "completionMs": 5.206790999999839
+        },
+        {
+          "editMs": 0.7522080000001097,
+          "completionMs": 4.60024999999996
+        },
+        {
+          "editMs": 0.5567079999998441,
+          "completionMs": 4.95900000000006
+        },
+        {
+          "editMs": 0.821250000000191,
+          "completionMs": 5.139124999999922
+        },
+        {
+          "editMs": 0.6629170000001068,
+          "completionMs": 5.036207999999988
+        },
+        {
+          "editMs": 0.749042000000145,
+          "completionMs": 5.460791999999856
+        },
+        {
+          "editMs": 1.2262910000001739,
+          "completionMs": 5.402124999999842
+        },
+        {
+          "editMs": 0.7674579999998059,
+          "completionMs": 6.778375000000096
+        },
+        {
+          "editMs": 0.8823749999999109,
+          "completionMs": 6.353709000000208
+        },
+        {
+          "editMs": 0.9365829999999278,
+          "completionMs": 7.561584000000039
+        },
+        {
+          "editMs": 0.9464580000001206,
+          "completionMs": 4.96550000000002
+        },
+        {
+          "editMs": 0.6337090000001808,
+          "completionMs": 5.0452909999999065
+        },
+        {
+          "editMs": 0.8447920000000977,
+          "completionMs": 5.168582999999899
+        },
+        {
+          "editMs": 0.8034580000000915,
+          "completionMs": 6.256124999999884
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 254256
+    },
+    {
+      "host": "1.150.0",
+      "server": "joinbud",
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": 2,
+      "imports": [
+        "@joinbud/router",
+        "@joinbud/signals"
+      ],
+      "readyMs": 347.53899999999993,
+      "indexMs": 727.3805,
+      "analysisMs": 15.962166999999909,
+      "samples": [
+        {
+          "editMs": 1.6591249999999036,
+          "completionMs": 25.54275000000007
+        },
+        {
+          "editMs": 8.567874999999958,
+          "completionMs": 44.62783300000001
+        },
+        {
+          "editMs": 17.404915999999957,
+          "completionMs": 43.11604200000011
+        },
+        {
+          "editMs": 2.197541000000001,
+          "completionMs": 7.607999999999947
+        },
+        {
+          "editMs": 1.2413749999998345,
+          "completionMs": 14.603166999999985
+        },
+        {
+          "editMs": 2.2327499999998963,
+          "completionMs": 13.17775000000006
+        },
+        {
+          "editMs": 1.8389589999999316,
+          "completionMs": 6.1593749999999545
+        },
+        {
+          "editMs": 1.2395000000001346,
+          "completionMs": 5.833707999999888
+        },
+        {
+          "editMs": 0.988709000000199,
+          "completionMs": 5.995957999999973
+        },
+        {
+          "editMs": 0.9436249999998836,
+          "completionMs": 5.837500000000091
+        },
+        {
+          "editMs": 2.76237500000002,
+          "completionMs": 7.346832999999833
+        },
+        {
+          "editMs": 0.8811249999998836,
+          "completionMs": 8.70270900000014
+        },
+        {
+          "editMs": 2.709542000000056,
+          "completionMs": 6.787582999999813
+        },
+        {
+          "editMs": 0.8247089999999844,
+          "completionMs": 5.1507910000000265
+        },
+        {
+          "editMs": 0.7124999999998636,
+          "completionMs": 6.760458000000199
+        },
+        {
+          "editMs": 0.8150000000000546,
+          "completionMs": 5.301959000000124
+        },
+        {
+          "editMs": 0.6833330000001752,
+          "completionMs": 5.587707999999793
+        },
+        {
+          "editMs": 0.7717089999998734,
+          "completionMs": 5.158707999999933
+        },
+        {
+          "editMs": 0.7182920000000195,
+          "completionMs": 6.770999999999958
+        },
+        {
+          "editMs": 0.7690000000000055,
+          "completionMs": 7.864458000000013
+        },
+        {
+          "editMs": 0.9034589999998843,
+          "completionMs": 6.611708000000135
+        },
+        {
+          "editMs": 0.83137499999998,
+          "completionMs": 7.1809169999999085
+        },
+        {
+          "editMs": 0.8287090000001172,
+          "completionMs": 9.264874999999847
+        },
+        {
+          "editMs": 1.2128340000001572,
+          "completionMs": 6.348833000000013
+        },
+        {
+          "editMs": 0.8330829999999878,
+          "completionMs": 4.899042000000009
+        },
+        {
+          "editMs": 0.75,
+          "completionMs": 7.002791000000116
+        },
+        {
+          "editMs": 0.6594170000000759,
+          "completionMs": 4.97179200000005
+        },
+        {
+          "editMs": 0.6987079999998969,
+          "completionMs": 5.123084000000063
+        },
+        {
+          "editMs": 0.8400420000000395,
+          "completionMs": 6.947708000000148
+        },
+        {
+          "editMs": 1.0464170000000195,
+          "completionMs": 7.572916999999961
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 251120,
+      "native": {
+        "rssKiB": 6928
+      }
+    },
+    {
+      "host": "1.150.0",
+      "server": "joinbud",
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": 2,
+      "imports": [
+        "@joinbud/router",
+        "@joinbud/signals"
+      ],
+      "readyMs": 404.018416,
+      "indexMs": 779.904291,
+      "analysisMs": 16.871667000000116,
+      "samples": [
+        {
+          "editMs": 25.93879199999992,
+          "completionMs": 14.485707999999931
+        },
+        {
+          "editMs": 1.770082999999886,
+          "completionMs": 17.779958999999963
+        },
+        {
+          "editMs": 2.5682080000001406,
+          "completionMs": 11.61604199999988
+        },
+        {
+          "editMs": 1.2805829999999787,
+          "completionMs": 16.73733399999992
+        },
+        {
+          "editMs": 1.7496249999999236,
+          "completionMs": 10.244750000000067
+        },
+        {
+          "editMs": 1.0303750000000491,
+          "completionMs": 5.783084000000144
+        },
+        {
+          "editMs": 0.9654590000000098,
+          "completionMs": 8.736208000000033
+        },
+        {
+          "editMs": 1.084374999999909,
+          "completionMs": 10.440375000000131
+        },
+        {
+          "editMs": 1.5332499999999527,
+          "completionMs": 6.401875000000018
+        },
+        {
+          "editMs": 0.847957999999835,
+          "completionMs": 5.951958999999988
+        },
+        {
+          "editMs": 0.9103330000000369,
+          "completionMs": 7.2079590000000735
+        },
+        {
+          "editMs": 0.8360419999999067,
+          "completionMs": 5.3125830000001315
+        },
+        {
+          "editMs": 2.787458000000015,
+          "completionMs": 7.566624999999931
+        },
+        {
+          "editMs": 1.0145420000001195,
+          "completionMs": 6.532457999999906
+        },
+        {
+          "editMs": 0.8199999999999363,
+          "completionMs": 7.231457999999975
+        },
+        {
+          "editMs": 0.843791999999894,
+          "completionMs": 6.442000000000007
+        },
+        {
+          "editMs": 2.8288749999999254,
+          "completionMs": 6.811999999999898
+        },
+        {
+          "editMs": 0.8997920000001614,
+          "completionMs": 6.9170829999998205
+        },
+        {
+          "editMs": 0.8052920000000086,
+          "completionMs": 5.162082999999939
+        },
+        {
+          "editMs": 0.6856249999998454,
+          "completionMs": 7.16254200000003
+        },
+        {
+          "editMs": 0.7117919999998321,
+          "completionMs": 7.513541000000032
+        },
+        {
+          "editMs": 0.800707999999986,
+          "completionMs": 8.273666999999932
+        },
+        {
+          "editMs": 0.8076250000001437,
+          "completionMs": 6.377500000000055
+        },
+        {
+          "editMs": 3.873874999999998,
+          "completionMs": 7.158124999999927
+        },
+        {
+          "editMs": 0.8828750000000127,
+          "completionMs": 5.631208000000015
+        },
+        {
+          "editMs": 0.787499999999909,
+          "completionMs": 6.973125000000209
+        },
+        {
+          "editMs": 0.8323749999999563,
+          "completionMs": 5.344250000000102
+        },
+        {
+          "editMs": 0.8030830000000151,
+          "completionMs": 6.243084000000181
+        },
+        {
+          "editMs": 0.7957499999999982,
+          "completionMs": 6.173874999999953
+        },
+        {
+          "editMs": 0.774167000000034,
+          "completionMs": 7.093874999999798
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 252048,
+      "native": {
+        "rssKiB": 6896
+      }
+    },
+    {
+      "host": "1.150.0",
+      "server": null,
+      "biome": "3.8.1",
+      "typescriptExtension": "10.0.0",
+      "diagnostics": [
+        "ts",
+        "biome"
+      ],
+      "unsavedVersion": null,
+      "imports": [],
+      "readyMs": 124.30475000000001,
+      "indexMs": 813.0179169999999,
+      "samples": [
+        {
+          "editMs": 9.35895800000003,
+          "completionMs": 17.695541999999932
+        },
+        {
+          "editMs": 1.5396670000000086,
+          "completionMs": 10.411916999999903
+        },
+        {
+          "editMs": 3.475500000000011,
+          "completionMs": 15.78408300000001
+        },
+        {
+          "editMs": 5.401542000000063,
+          "completionMs": 8.441291999999976
+        },
+        {
+          "editMs": 1.1185420000001614,
+          "completionMs": 6.9503330000000005
+        },
+        {
+          "editMs": 1.1082499999999982,
+          "completionMs": 9.989207999999962
+        },
+        {
+          "editMs": 1.0262089999998807,
+          "completionMs": 7.217166000000134
+        },
+        {
+          "editMs": 1.0679999999999836,
+          "completionMs": 5.878750000000082
+        },
+        {
+          "editMs": 1.0277500000001965,
+          "completionMs": 5.612666999999874
+        },
+        {
+          "editMs": 0.6714160000001357,
+          "completionMs": 7.476916999999958
+        },
+        {
+          "editMs": 0.8819579999999405,
+          "completionMs": 9.735957999999982
+        },
+        {
+          "editMs": 0.7746250000000146,
+          "completionMs": 5.288958000000093
+        },
+        {
+          "editMs": 0.6891250000001037,
+          "completionMs": 13.080791999999974
+        },
+        {
+          "editMs": 0.8752910000000611,
+          "completionMs": 5.341750000000047
+        },
+        {
+          "editMs": 0.7012079999999514,
+          "completionMs": 7.0425840000000335
+        },
+        {
+          "editMs": 0.8251250000000709,
+          "completionMs": 5.092249999999922
+        },
+        {
+          "editMs": 0.6543750000000728,
+          "completionMs": 7.074959000000035
+        },
+        {
+          "editMs": 0.6563749999997981,
+          "completionMs": 5.232666999999992
+        },
+        {
+          "editMs": 0.687458000000106,
+          "completionMs": 5.74350000000004
+        },
+        {
+          "editMs": 0.6749999999999545,
+          "completionMs": 7.114667000000054
+        },
+        {
+          "editMs": 0.7980000000000018,
+          "completionMs": 5.864667000000054
+        },
+        {
+          "editMs": 0.8225840000000062,
+          "completionMs": 5.777041000000054
+        },
+        {
+          "editMs": 0.7712910000000193,
+          "completionMs": 7.929667000000109
+        },
+        {
+          "editMs": 0.976709000000028,
+          "completionMs": 5.036875000000009
+        },
+        {
+          "editMs": 0.6652500000000146,
+          "completionMs": 6.168415999999979
+        },
+        {
+          "editMs": 0.863207999999986,
+          "completionMs": 6.10287500000004
+        },
+        {
+          "editMs": 0.7486669999998412,
+          "completionMs": 4.679333000000042
+        },
+        {
+          "editMs": 0.7376670000001013,
+          "completionMs": 5.98195799999985
+        },
+        {
+          "editMs": 0.6539580000001024,
+          "completionMs": 5.254457999999886
+        },
+        {
+          "editMs": 0.6277499999998781,
+          "completionMs": 5.846959000000197
+        }
+      ],
+      "formattingEdits": 13,
+      "renameEdits": 2,
+      "extensionHostPeakKiB": 243760
+    }
+  ]
+}

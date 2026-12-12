@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { delimiter, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
@@ -8,7 +17,15 @@ const app =
 const profile = resolve(root, '.tools/editors/vscode-profile');
 const extensions = resolve(root, '.tools/editors/vscode-extensions');
 const fixture = resolve(root, 'test-results/editor-workspace');
-const bin = resolve(root, 'target/debug');
+const input = resolve(root, 'target/debug/joinbud');
+const binarySha256 = createHash('sha256').update(readFileSync(input)).digest('hex');
+const bin = resolve(root, 'test-results/editor-binaries', binarySha256);
+mkdirSync(bin, { recursive: true });
+const binary = resolve(bin, 'joinbud');
+if (!existsSync(binary)) {
+  copyFileSync(input, binary);
+  chmodSync(binary, 0o755);
+}
 if (!existsSync(app)) throw new Error('Set VSCODE_CLI to the VS Code command-line executable');
 const resultPath = resolve(root, 'test-results/vscode-host.json');
 mkdirSync(resolve(root, 'test-results'), { recursive: true });
@@ -16,7 +33,7 @@ rmSync(resultPath, { force: true });
 mkdirSync(resolve(fixture, '.vscode'), { recursive: true });
 writeFileSync(
   resolve(fixture, 'fixture.ts'),
-  "import '@joinbud/signals';\nexport const wrong: number = 'x';\ndebugger;\n",
+  "import '@joinbud/signals';\nexport const wrong: number = 'x';\ndebugger;\nconst item={quantity:2};\nexport const total=item.quantity;\n",
 );
 writeFileSync(
   resolve(fixture, 'package.json'),
@@ -42,38 +59,88 @@ writeFileSync(
     'biome.lsp.bin': resolve(root, 'node_modules/.bin/biome'),
   }),
 );
-const child = Bun.spawn(
-  [
-    app,
-    '--wait',
-    '--disable-workspace-trust',
-    '--disable-extension',
-    'GitHub.copilot',
-    '--disable-extension',
-    'GitHub.copilot-chat',
-    '--skip-welcome',
-    '--skip-release-notes',
-    '--disable-updates',
-    '--user-data-dir',
-    profile,
-    '--extensions-dir',
-    extensions,
-    '--extensionDevelopmentPath',
-    resolve(root, 'editors/vscode'),
-    '--extensionTestsPath',
-    resolve(root, 'editors/vscode/test/host.cjs'),
-    fixture,
-  ],
-  {
-    env: {
-      ...process.env,
-      JOINBUD_EDITOR_REPORT: resultPath,
-      PATH: [bin, process.env.PATH].join(delimiter),
-    },
-    stdout: 'inherit',
-    stderr: 'inherit',
-  },
+const benchmark = process.argv.includes('--benchmark');
+const control = resolve(root, 'test-results/empty-editor-extension');
+mkdirSync(control, { recursive: true });
+writeFileSync(
+  resolve(control, 'package.json'),
+  JSON.stringify({
+    name: 'host-control',
+    publisher: 'joinbud-tests',
+    version: '0.0.0',
+    engines: { vscode: '^1.91.0' },
+  }),
 );
-const code = await child.exited;
-if (code !== 0) process.exit(code);
-console.log(await Bun.file(resultPath).text());
+const order = benchmark ? [false, true, true, false, false, true, true, false] : [true];
+const results = [];
+for (const enabled of order) {
+  rmSync(resultPath, { force: true });
+  const child = Bun.spawn(
+    [
+      app,
+      '--wait',
+      '--disable-workspace-trust',
+      '--disable-extension',
+      'GitHub.copilot',
+      '--disable-extension',
+      'GitHub.copilot-chat',
+      '--skip-welcome',
+      '--skip-release-notes',
+      '--disable-updates',
+      '--user-data-dir',
+      profile,
+      '--extensions-dir',
+      extensions,
+      '--extensionDevelopmentPath',
+      enabled ? resolve(root, 'editors/vscode') : control,
+      '--extensionTestsPath',
+      resolve(root, 'editors/vscode/test/host.cjs'),
+      fixture,
+    ],
+    {
+      env: {
+        ...process.env,
+        JOINBUD_EDITOR_REPORT: resultPath,
+        JOINBUD_EDITOR_CONTROL: enabled ? '0' : '1',
+        JOINBUD_EDITOR_SAMPLES: benchmark ? '30' : '1',
+        PATH: [bin, process.env.PATH].join(delimiter),
+      },
+      stdout: 'inherit',
+      stderr: 'inherit',
+    },
+  );
+  const code = await child.exited;
+  if (code !== 0) process.exit(code);
+  const report = await Bun.file(resultPath).json();
+  if (report.native) {
+    const pid = report.native.pid;
+    try {
+      process.kill(pid, 0);
+      throw new Error('Native editor process survived host exit');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
+    delete report.native.pid;
+  }
+  results.push(report);
+  console.log(
+    `VS Code ${report.host}: ${enabled ? 'Joinbud enabled' : 'control'}, ${report.samples.length} verified edit/completion samples.`,
+  );
+}
+if (benchmark)
+  writeFileSync(
+    resolve(root, 'test-results/editor-benchmark.json'),
+    JSON.stringify(
+      {
+        platform: process.platform,
+        arch: process.arch,
+        binarySha256,
+        scope:
+          'Eight isolated VS Code processes using one dedicated profile, alternating four launches per variant with 30 identical edits and completion checks per launch. Peak RSS covers the extension host. Native RSS is sampled at the end of the trace when available.',
+        order,
+        results,
+      },
+      null,
+      2,
+    ) + '\n',
+  );

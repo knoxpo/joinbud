@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const { writeFileSync } = require('node:fs');
 const vscode = require('vscode');
 
@@ -7,20 +8,47 @@ async function until(check, label) {
   while (Date.now() < deadline) {
     const value = await check();
     if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error(`Timed out waiting for ${label}`);
 }
 
+function serverMemory() {
+  if (process.platform !== 'darwin') return undefined;
+  // Only examine descendants of this synthetic extension host.
+  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,command='], { encoding: 'utf8' }).split(
+    '\n',
+  );
+  const processes = new Map();
+  for (const row of rows) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/.exec(row);
+    if (m)
+      processes.set(Number(m[1]), {
+        pid: Number(m[1]),
+        parent: Number(m[2]),
+        rssKiB: Number(m[3]),
+        command: m[4],
+      });
+  }
+  for (const child of processes.values()) {
+    if (!/(?:^|\/)joinbud lsp --stdio$/.test(child.command)) continue;
+    let parent = child.parent;
+    while (parent > 1 && parent !== process.pid) parent = processes.get(parent)?.parent ?? 0;
+    if (parent === process.pid) return { pid: child.pid, rssKiB: child.rssKiB };
+  }
+}
+
 exports.run = async () => {
+  const enabled = process.env.JOINBUD_EDITOR_CONTROL !== '1';
   const root = vscode.workspace.workspaceFolders[0].uri;
   const uri = vscode.Uri.joinPath(root, 'fixture.ts');
   const start = performance.now();
   const doc = await vscode.workspace.openTextDocument(uri);
   const editor = await vscode.window.showTextDocument(doc);
   const extension = vscode.extensions.getExtension('joinbud.joinbud-editor');
-  const api = await extension.activate();
-  assert.equal(api.serverInfo.name, 'joinbud');
+  assert.equal(Boolean(extension), enabled);
+  const api = enabled ? await extension.activate() : undefined;
+  if (api) assert.equal(api.serverInfo.name, 'joinbud');
   const readyMs = performance.now() - start;
   const biome = vscode.extensions.getExtension('biomejs.biome');
   const typescript = vscode.extensions.getExtension('vscode.typescript-language-features');
@@ -33,37 +61,74 @@ exports.run = async () => {
       results
     );
   }, 'TypeScript and Biome diagnostics');
+  const indexMs = performance.now() - start;
   const editStart = performance.now();
   assert(
     await editor.edit((edit) =>
       edit.insert(new vscode.Position(0, 0), "import '@joinbud/router';\n"),
     ),
   );
-  const status = await until(async () => {
-    const result = await api.documentStatus(uri);
-    return (
-      result.documentVersion === doc.version && result.imports.includes('@joinbud/router') && result
-    );
-  }, 'native analysis of unsaved edit');
-  assert.equal(status.generatedContractGeneration, null);
-  const analysisMs = performance.now() - editStart;
+  let status, analysisMs;
+  if (api) {
+    status = await until(async () => {
+      const result = await api.documentStatus(uri);
+      return (
+        result.documentVersion === doc.version &&
+        result.imports.includes('@joinbud/router') &&
+        result
+      );
+    }, 'analysis of the unsaved import');
+    assert.equal(status.generatedContractGeneration, null);
+    analysisMs = performance.now() - editStart;
+  }
   const format = await vscode.commands.executeCommand('vscode.executeFormatDocumentProvider', uri, {
     tabSize: 2,
     insertSpaces: true,
   });
-  assert(Array.isArray(format));
+  assert(Array.isArray(format) && format.length > 0);
+  const renameAt = doc.positionAt(doc.getText().indexOf('quantity') + 2);
+  const rename = await vscode.commands.executeCommand(
+    'vscode.executeDocumentRenameProvider',
+    uri,
+    renameAt,
+    'units',
+  );
+  assert.equal(rename.get(uri).length, 2);
+  const count = Number(process.env.JOINBUD_EDITOR_SAMPLES ?? 1);
+  const samples = [];
+  for (let i = 0; i < count; i++) {
+    const from = doc.getText().indexOf('quantity:') + 'quantity:'.length;
+    const range = new vscode.Range(doc.positionAt(from), doc.positionAt(from + 1));
+    const t = performance.now();
+    assert(await editor.edit((edit) => edit.replace(range, String((i + 3) % 10))));
+    const submitted = performance.now();
+    const pos = doc.positionAt(doc.getText().indexOf('item.quantity') + 'item.'.length);
+    const completion = await vscode.commands.executeCommand(
+      'vscode.executeCompletionItemProvider',
+      uri,
+      pos,
+      '.',
+    );
+    assert(completion.items.some((item) => (item.label.label ?? item.label) === 'quantity'));
+    samples.push({ editMs: submitted - t, completionMs: performance.now() - submitted });
+  }
   const result = {
     host: vscode.version,
-    server: api.serverInfo.name,
+    server: api?.serverInfo.name ?? null,
     biome: biome.packageJSON.version,
     typescriptExtension: typescript.packageJSON.version,
     diagnostics: [...new Set(diagnostics.map((d) => d.source))],
-    unsavedVersion: status.documentVersion,
-    imports: status.imports,
+    unsavedVersion: status?.documentVersion ?? null,
+    imports: status?.imports ?? [],
     readyMs,
+    indexMs,
     analysisMs,
+    samples,
+    formattingEdits: format.length,
+    renameEdits: rename.get(uri).length,
+    extensionHostPeakKiB: process.resourceUsage().maxRSS,
+    native: serverMemory(),
   };
-  writeFileSync(process.env.JOINBUD_EDITOR_REPORT, JSON.stringify(result, null, 2) + '\n');
-  // Discard this temporary fixture edit without touching the user's documents.
+  writeFileSync(process.env.JOINBUD_EDITOR_REPORT, `${JSON.stringify(result, null, 2)}\n`);
   await vscode.commands.executeCommand('workbench.action.files.revert');
 };
