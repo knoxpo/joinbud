@@ -5,7 +5,7 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { RouterOutlet, RouterProvider, useRoute } from '@joinbud/router/react';
+import { RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';

@@ -228,11 +228,16 @@
         "@joinbud/signals": "workspace:*",
       },
       "devDependencies": {
+        "@joinbud/router": "workspace:*",
         "@types/react": "19.3.3",
       },
       "peerDependencies": {
+        "@joinbud/router": "workspace:*",
         "react": "19.3.1",
       },
+      "optionalPeers": [
+        "@joinbud/router",
+      ],
     },
     "packages/resource": {
       "name": "@joinbud/resource",
@@ -247,19 +252,6 @@
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
-      "devDependencies": {
-        "@joinbud/react": "workspace:*",
-        "@types/react": "19.3.3",
-        "react": "19.3.1",
-      },
-      "peerDependencies": {
-        "@joinbud/react": "workspace:*",
-        "react": "19.3.1",
-      },
-      "optionalPeers": [
-        "@joinbud/react",
-        "react",
-      ],
     },
     "packages/signals": {
       "name": "@joinbud/signals",

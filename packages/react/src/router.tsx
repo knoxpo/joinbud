@@ -1,4 +1,4 @@
-import { InjectionProvider } from '@joinbud/react';
+import { InjectionProvider } from './index.js';
 import {
   type AnchorHTMLAttributes,
   type ComponentType,
@@ -13,8 +13,13 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { ActiveRoute, Navigation, NavigationResult, RouteDefinition } from './index.js';
-import { parseRouteUrl } from './url.js';
+import {
+  type ActiveRoute,
+  type Navigation,
+  type NavigationResult,
+  parseRouteUrl,
+  type RouteDefinition,
+} from '@joinbud/router';
 
 /** Props for a rendering root backed by one request or application navigation.
  * @typeParam Routes - Declarations recognized by this navigation owner. */

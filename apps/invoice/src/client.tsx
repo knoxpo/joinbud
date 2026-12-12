@@ -5,7 +5,7 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '@joinbud/router/react';
+import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import { StrictMode, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoice } from './model';

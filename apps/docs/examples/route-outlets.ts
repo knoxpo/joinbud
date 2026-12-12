@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createInjector } from '@joinbud/di';
 import { createNavigation, createRouteMatcher, defineRoutes } from '@joinbud/router';
-import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '@joinbud/router/react';
+import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
