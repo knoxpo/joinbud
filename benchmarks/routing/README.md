@@ -37,7 +37,7 @@ Both strategies returned identical document and data transfers under fresh reque
 
 ## Reproduce
 
-Run `bun benchmarks/routing/run.mjs` from a checkout with the pinned workspace toolchain and dependencies. It builds the native CLI and the TypeScript packages, checks clean measured inputs, constructs temporary applications under the compiled-routes workspace and writes `test-results/routing.json`. Add `--smoke` for one pair. Runtime timings use production mode. Comparison with a selective React application remains in the separate browser benchmark. [Runner](run.mjs)
+Run `bun benchmarks/routing/run.mjs` from a checkout with the pinned workspace toolchain and dependencies. It builds the native CLI and the TypeScript packages, checks clean measured inputs, constructs temporary applications under the compiled-routes workspace and writes `test-results/routing.json`. Add `--smoke` for one pair. Each navigation process also records B-OUTLET: ten open/close pairs of a root named outlet while the committed order owner, its draft and the primary URL stay intact (entry guards and resolvers of retained routes currently rerun on each outlet navigation and are counted). A router-disabled control process ([control.mjs](control.mjs)) performs the same scope, guard, resolver and view work by direct calls, without matching, planning, history or publication. The archived datasets above predate these workloads; they have smoke observations only. Runtime timings use production mode. Comparison with a selective React application remains in the separate browser benchmark. [Runner](run.mjs)
 
 ## Saved policy contracts
 

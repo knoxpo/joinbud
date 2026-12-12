@@ -38,7 +38,7 @@ const inputs = [
     p + (p.startsWith('crates/') ? '/Cargo.toml' : '/package.json'),
     ...names(['git', 'ls-files', `${p}/src`]).filter((f) => !f.includes('.test.')),
   ]),
-  ...['run.mjs', 'navigation.mjs', 'typegen.mjs', 'feature.mjs', 'view.mjs'].map(
+  ...['run.mjs', 'navigation.mjs', 'control.mjs', 'typegen.mjs', 'feature.mjs', 'view.mjs'].map(
     (f) => `benchmarks/routing/${f}`,
   ),
 ];
@@ -68,7 +68,7 @@ const raw = [];
 try {
   for (let i = 0; i < rounds; i++) {
     const styles = i % 2 === 0 ? ['explicit', 'files'] : ['files', 'explicit'];
-    const modes = i % 2 === 0 ? ['eager', 'lazy'] : ['lazy', 'eager'];
+    const modes = i % 2 === 0 ? ['eager', 'lazy', 'disabled'] : ['disabled', 'lazy', 'eager'];
     const generation = {},
       navigation = {};
     for (const style of styles)
@@ -86,7 +86,11 @@ try {
       );
     for (const mode of modes)
       navigation[mode] = JSON.parse(
-        invoke([process.execPath, 'benchmarks/routing/navigation.mjs', mode]),
+        invoke(
+          mode === 'disabled'
+            ? [process.execPath, 'benchmarks/routing/control.mjs']
+            : [process.execPath, 'benchmarks/routing/navigation.mjs', mode],
+        ),
       );
     assert.equal(navigation.eager.digest, navigation.lazy.digest);
     raw.push({
@@ -148,10 +152,19 @@ const navigationNs = Object.fromEntries(
         denied: pick((n) => n.cancelled.totalNs),
         serverDocument: pick((n) => n.server.documentNs),
         serverPost: pick((n) => n.server.dataNs),
+        outletOpen: pick((n) => distribution(n.outlets.map((v) => v.openNs)).median),
+        outletClose: pick((n) => distribution(n.outlets.map((v) => v.closeNs)).median),
       },
     ];
   }),
 );
+// Router-disabled control: the same scope, guard, resolver and view work called directly.
+const control = (f) => distribution(raw.map((r) => f(r.navigation.disabled)));
+navigationNs.disabled = {
+  firstCommit: control((n) => n.cold.totalNs),
+  firstView: control((n) => n.cold.withViewNs),
+  warmCommit: control((n) => distribution(n.warm.map((v) => v.totalNs)).median),
+};
 const result = {
   sourceHead: head,
   sourceSha256: source,

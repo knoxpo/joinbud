@@ -94,7 +94,10 @@ const setupStart = now();
 const children = mode === 'eager' ? { children: await feature() } : { loadChildren: feature };
 if (mode === 'eager') await component();
 const matcher = createRouteMatcher(
-  defineRoutes([{ id: 'account', path: 'accounts/:account', ...children }]),
+  defineRoutes([
+    { id: 'account', path: 'accounts/:account', ...children },
+    { id: 'inspector', path: 'inspect', outlet: 'inspector' },
+  ]),
   { rootId: 'orders' },
 );
 const nav = createNavigation(matcher, { injector: root, location });
@@ -148,6 +151,35 @@ async function denial() {
   return { totalNs, ...stages };
 }
 const cancelled = await denial();
+// B-OUTLET: open and close a named outlet while the primary order owner stays committed.
+async function outlet() {
+  const owner = [...nav.current().routes.values()].at(-1).injector;
+  const rows = [];
+  for (let i = 0; i < 10; i++) {
+    stages = counters();
+    const openStart = now();
+    const opened = await nav.navigate(
+      await matcher.outletHref(nav.current().plan, null, 'inspector', ['inspect']),
+    );
+    const openNs = now() - openStart;
+    assert.equal(opened.status, 'committed');
+    assert(opened.snapshot.plan.get('inspector'));
+    const closeStart = now();
+    const closed = await nav.navigate(
+      await matcher.outletHref(nav.current().plan, null, 'inspector', null),
+    );
+    const closeNs = now() - closeStart;
+    assert.equal(closed.status, 'committed');
+    assert.equal(closed.snapshot.plan.get('inspector'), undefined);
+    assert.equal(location.current().href, '/accounts/a/orders/21');
+    const frame = [...closed.snapshot.routes.values()].at(-1);
+    assert.equal(frame.injector, owner);
+    assert.equal(frame.injector.get(draft).note, 'draft-21');
+    rows.push({ openNs, closeNs, ...stages });
+  }
+  return rows;
+}
+const outlets = await outlet();
 nav.dispose();
 root.dispose();
 assert.equal(created, 21);
@@ -206,6 +238,7 @@ console.log(
     cold,
     warm,
     cancelled,
+    outlets,
     server: { documentNs, dataNs, bytes: Buffer.byteLength(payload) },
     owners: {
       created,
