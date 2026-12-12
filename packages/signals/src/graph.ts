@@ -214,6 +214,53 @@ function tracking(invalidate: () => void) {
   };
 }
 
+/** One immutable render evaluation with subscriptions deferred until the consumer commits.
+ * @typeParam T - Value returned by the synchronous render calculation.
+ */
+export interface ReadCapture<T> {
+  /** Value produced during this evaluation. */
+  readonly value: T;
+  /** Whether every dependency still matches the version seen in this evaluation. */
+  isCurrent(): boolean;
+  /** Subscribe to invalidations affecting this evaluation and release them on cleanup.
+   * @param notify - Callback used to recheck the snapshot.
+   * @returns An idempotent release for this subscription.
+   */
+  subscribe(notify: () => void): () => void;
+}
+
+/** Evaluate against a private dependency set without attaching subscriptions during rendering.
+ * @typeParam T - Synchronous render result.
+ * @param read - Pure render calculation whose dynamic signal dependencies will be recorded.
+ * @returns A captured result that may be discarded or subscribed after commit.
+ */
+export function captureSignalReads<T>(read: () => T): ReadCapture<T> {
+  const subscribers = new Set<() => void>();
+  const deliver = () => {
+    for (const callback of [...subscribers]) callback();
+  };
+  const tracker = tracking(() => {
+    pending.add(deliver);
+  });
+  const value = tracker.track(() => pure(read));
+  return {
+    value,
+    isCurrent: () => !tracker.changed(),
+    subscribe(notify) {
+      const registered = () => notify();
+      subscribers.add(registered);
+      tracker.live(true);
+      return () => {
+        subscribers.delete(registered);
+        if (!subscribers.size) {
+          tracker.live(false);
+          pending.delete(deliver);
+        }
+      };
+    },
+  };
+}
+
 // Lifecycle owners enqueue their own work; explicit value subscribers deliver
 // synchronously at the batch boundary. Both validate actual upstream changes.
 export function createReaction(onInvalidate: () => void) {

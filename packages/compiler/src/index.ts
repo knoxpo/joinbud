@@ -29,6 +29,41 @@ export interface SourceMetrics {
   sessionId: string;
 }
 
+/** A non-overlapping replacement in the original UTF-8 source snapshot. */
+export interface SourceEdit {
+  /** Inclusive start byte, or insertion point for a zero-length edit. */
+  start: number;
+  /** Exclusive end byte. */
+  end: number;
+  /** Replacement text to map into the original source. */
+  text: string;
+}
+/** Why a descriptor can be marked pure or must retain its runtime semantics. */
+export interface ProviderDecision {
+  /** Package-relative module and local declaration name. */
+  key: string;
+  /** A proven inert descriptor allocation may be annotated for the host bundler. */
+  action: 'pure-descriptor' | 'retain';
+  /** Proven usage or observable condition behind this decision. */
+  reason: string;
+}
+/** Binding-aware native edits and descriptor decisions for one source revision. */
+export interface CompilerTransform {
+  /** Whether this exact source, environment and build reused native transform results. */
+  cached: boolean;
+  /** Original-source edits in byte coordinates. */
+  edits: readonly SourceEdit[];
+  /** Static descriptor decisions; final bundle inclusion belongs to the host bundler. */
+  providers: readonly ProviderDecision[];
+}
+/** Successful publication of a saved route generation. */
+export interface RouteGeneration {
+  /** SHA-256 identity of the compiler format and saved input graph. */
+  revision: string;
+  /** Package-relative files and directories to watch for regeneration. */
+  watch: readonly string[];
+}
+
 /** Native compiler process and resource limits for a single host. */
 export interface CompilerOptions {
   /** Path to a built joinbud-compiler; defaults to the workspace debug build. */
@@ -52,6 +87,19 @@ export interface CompilerHost {
    * @returns Metrics for this snapshot after checking request and session identity.
    */
   analyze(input: CompilerInput): Promise<SourceMetrics>;
+  /**
+   * Derive binding-aware source changes and provider retention decisions.
+   * @param input - Exact source revision and build environment.
+   * @returns Non-overlapping native edits and explanations for the observed providers.
+   */
+  transform(input: CompilerInput): Promise<CompilerTransform>;
+  /**
+   * Publish the saved route model configured by the application through its native compiler.
+   * @param root - Absolute application directory containing joinbud.routes.json.
+   * @param buildGeneration - Current generation from beginBuild.
+   * @returns The saved contract revision and inputs.
+   */
+  generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;
   /** Terminate the process and reject any pending work. Idempotent. */
   close(): void;
 }
@@ -83,6 +131,63 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
   let closed = false;
   let pending = 0;
   const revisions = new Map<string, { revision: number; hash: string }>();
+  async function execute(
+    method: 'analyze' | 'generateRoutes' | 'transform',
+    { sourceId, environment, sourceRevision, buildGeneration, source }: CompilerInput,
+  ) {
+    if (closed) throw new Error('Compiler host is closed');
+    if (!generation || generation !== buildGeneration) throw new Error('Obsolete build generation');
+    if (
+      typeof sourceId !== 'string' ||
+      !sourceId ||
+      /[\uD800-\uDFFF]/u.test(sourceId) ||
+      !['client', 'ssr', 'rsc'].includes(environment) ||
+      Buffer.byteLength(sourceId) > 4096 ||
+      !Number.isSafeInteger(sourceRevision) ||
+      sourceRevision < 0
+    ) {
+      throw new Error('Invalid compiler source identity');
+    }
+    if (typeof source !== 'string' || source.length > 1_048_576)
+      throw new Error('Compiler source exceeds frame limit');
+    if (/[\uD800-\uDFFF]/u.test(source)) throw new Error('Compiler source requires valid Unicode');
+    if (pending >= maxPending) throw new Error('Compiler concurrency limit reached');
+    const key = JSON.stringify([method, sourceId, environment]);
+    const contentHash = digest(source);
+    const previous = revisions.get(key);
+    if (
+      previous &&
+      (sourceRevision < previous.revision ||
+        (sourceRevision === previous.revision && contentHash !== previous.hash))
+    ) {
+      throw new Error('Obsolete or conflicting source revision');
+    }
+    const sessionId = active?.sessionId ?? randomUUID();
+    const request = prepareRequest(
+      sessionId,
+      method,
+      { sourceId, environment, sourceRevision, buildGeneration, contentHash, optionsHash },
+      { source },
+    );
+    if (!active) {
+      const transport = new Transport(binary, timeoutMs, sessionId, () => {
+        if (active === transport) active = undefined;
+      });
+      active = transport;
+    }
+    const transport = active;
+    revisions.set(key, { revision: sourceRevision, hash: contentHash });
+    pending++;
+    try {
+      await transport.ready;
+      const result = await transport.send(request);
+      if (generation !== buildGeneration || revisions.get(key)?.revision !== sourceRevision)
+        throw new Error('Obsolete compiler response');
+      return { result, transport };
+    } finally {
+      pending--;
+    }
+  }
   return {
     beginBuild() {
       if (closed) throw new Error('Compiler host is closed');
@@ -90,74 +195,73 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       revisions.clear();
       return generation;
     },
-    async analyze({ sourceId, environment, sourceRevision, buildGeneration, source }) {
-      if (closed) throw new Error('Compiler host is closed');
-      if (!generation || generation !== buildGeneration)
-        throw new Error('Obsolete build generation');
+    async analyze(input) {
+      const { result, transport } = await execute('analyze', input);
+      const { utf8Bytes, lines } = result;
       if (
-        typeof sourceId !== 'string' ||
-        !sourceId ||
-        /[\uD800-\uDFFF]/u.test(sourceId) ||
-        !['client', 'ssr', 'rsc'].includes(environment) ||
-        Buffer.byteLength(sourceId) > 4096 ||
-        !Number.isSafeInteger(sourceRevision) ||
-        sourceRevision < 0
+        typeof utf8Bytes !== 'number' ||
+        !Number.isSafeInteger(utf8Bytes) ||
+        utf8Bytes < 0 ||
+        typeof lines !== 'number' ||
+        !Number.isSafeInteger(lines) ||
+        lines < 0
       ) {
-        throw new Error('Invalid compiler source identity');
+        const error = new Error('Malformed compiler measurements');
+        transport.stop(error);
+        throw error;
       }
-      if (typeof source !== 'string' || source.length > 1_048_576)
-        throw new Error('Compiler source exceeds frame limit');
-      if (/[\uD800-\uDFFF]/u.test(source))
-        throw new Error('Compiler source requires valid Unicode');
-      if (pending >= maxPending) throw new Error('Compiler concurrency limit reached');
-      const key = JSON.stringify([sourceId, environment]);
-      const contentHash = digest(source);
-      const previous = revisions.get(key);
+      return { utf8Bytes, lines, sessionId: transport.sessionId };
+    },
+    async transform(input) {
+      const { result, transport } = await execute('transform', input);
+      const { edits, providers, cached } = result;
       if (
-        previous &&
-        (sourceRevision < previous.revision ||
-          (sourceRevision === previous.revision && contentHash !== previous.hash))
+        typeof cached !== 'boolean' ||
+        !Array.isArray(edits) ||
+        !edits.every(
+          (e) =>
+            e &&
+            Number.isSafeInteger(e.start) &&
+            e.start >= 0 &&
+            Number.isSafeInteger(e.end) &&
+            e.end >= e.start &&
+            typeof e.text === 'string',
+        ) ||
+        !Array.isArray(providers) ||
+        !providers.every(
+          (p) =>
+            p &&
+            typeof p.key === 'string' &&
+            typeof p.reason === 'string' &&
+            ['pure-descriptor', 'retain'].includes(p.action),
+        )
       ) {
-        throw new Error('Obsolete or conflicting source revision');
+        const error = new Error('Malformed native transform');
+        transport.stop(error);
+        throw error;
       }
-      const sessionId = active?.sessionId ?? randomUUID();
-      const request = prepareRequest(
-        sessionId,
-        'analyze',
-        { sourceId, environment, sourceRevision, buildGeneration, contentHash, optionsHash },
-        { source },
-      );
-      if (!active) {
-        const transport = new Transport(binary, timeoutMs, sessionId, () => {
-          if (active === transport) active = undefined;
-        });
-        active = transport;
+      return { edits, providers, cached };
+    },
+    async generateRoutes(root, buildGeneration) {
+      const { result, transport } = await execute('generateRoutes', {
+        source: root,
+        sourceId: '@routes',
+        environment: 'client',
+        sourceRevision: 0,
+        buildGeneration,
+      });
+      const { revision, watch } = result;
+      if (
+        typeof revision !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(revision) ||
+        !Array.isArray(watch) ||
+        !watch.every((p) => typeof p === 'string')
+      ) {
+        const error = new Error('Malformed compiler route generation');
+        transport.stop(error);
+        throw error;
       }
-      const transport = active;
-      revisions.set(key, { revision: sourceRevision, hash: contentHash });
-      pending++;
-      try {
-        await transport.ready;
-        const result = await transport.send(request);
-        if (generation !== buildGeneration || revisions.get(key)?.revision !== sourceRevision)
-          throw new Error('Obsolete compiler response');
-        const { utf8Bytes, lines } = result;
-        if (
-          typeof utf8Bytes !== 'number' ||
-          !Number.isSafeInteger(utf8Bytes) ||
-          utf8Bytes < 0 ||
-          typeof lines !== 'number' ||
-          !Number.isSafeInteger(lines) ||
-          lines < 0
-        ) {
-          const error = new Error('Malformed compiler measurements');
-          transport.stop(error);
-          throw error;
-        }
-        return { utf8Bytes, lines, sessionId: transport.sessionId };
-      } finally {
-        pending--;
-      }
+      return { revision, watch };
     },
     close() {
       closed = true;

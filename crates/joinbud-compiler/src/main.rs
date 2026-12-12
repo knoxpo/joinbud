@@ -43,10 +43,18 @@ fn digest_valid(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-fn dispatch(active: &mut Option<String>, request: &Request) -> Result<Value, &'static str> {
+#[derive(Default)]
+struct Session {
+    id: Option<String>,
+    // Transform output depends only on the exact module, target and active build.
+    // The cache is process-local: replacing the native tool invalidates it.
+    transforms: std::collections::HashMap<[u8; 32], Value>,
+    bytes: usize,
+}
+fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
     let h = &request.header;
     if h.protocol != PROTOCOL {
-        return Err("unsupported protocol version");
+        return Err("unsupported protocol version".into());
     }
     let ids = [
         &h.session_id,
@@ -60,20 +68,65 @@ fn dispatch(active: &mut Option<String>, request: &Request) -> Result<Value, &'s
         || !digest_valid(&h.content_hash)
         || !digest_valid(&h.options_hash)
     {
-        return Err("invalid compiler identity");
+        return Err("invalid compiler identity".into());
     }
     if h.method == "hello" {
-        if active.is_some() || request.payload != json!({}) {
-            return Err("invalid handshake");
+        if active.id.is_some() || request.payload != json!({}) {
+            return Err("invalid handshake".into());
         }
-        *active = Some(h.session_id.clone());
+        active.id = Some(h.session_id.clone());
         return Ok(json!({"maxFrameBytes": MAX_FRAME_BYTES, "analyzerVersion": ANALYZER_VERSION}));
     }
-    if active.as_ref() != Some(&h.session_id) {
-        return Err("session handshake required");
+    if active.id.as_ref() != Some(&h.session_id) {
+        return Err("session handshake required".into());
     }
 
     match h.method.as_str() {
+        "transform" => {
+            let input: Source = serde_json::from_value(request.payload.clone())
+                .map_err(|_| "transform requires a source")?;
+            use sha2::{Digest, Sha256};
+            let key: [u8; 32] = Sha256::digest(
+                serde_json::to_vec(&(
+                    &h.build_generation,
+                    &h.environment,
+                    &h.source_id,
+                    &h.options_hash,
+                    &input.source,
+                    ANALYZER_VERSION,
+                ))
+                .map_err(|e| e.to_string())?,
+            )
+            .into();
+            if let Some(hit) = active.transforms.get(&key) {
+                let mut out = hit.clone();
+                out["cached"] = true.into();
+                return Ok(out);
+            }
+            let mut out = joinbud_analysis::transform::transform(
+                std::path::Path::new(&h.source_id),
+                &input.source,
+            )?;
+            out["cached"] = false.into();
+            let bytes = serde_json::to_vec(&out).map_err(|e| e.to_string())?.len();
+            if bytes + 8192 > MAX_FRAME_BYTES {
+                return Err("transform exceeds framed response limit".into());
+            }
+            if active.bytes + bytes > 4 * 1024 * 1024 || active.transforms.len() >= 128 {
+                active.transforms.clear();
+                active.bytes = 0
+            }
+            active.bytes += bytes;
+            active.transforms.insert(key, out.clone());
+            Ok(out)
+        }
+        "generateRoutes" => {
+            let root: Source = serde_json::from_value(request.payload.clone())
+                .map_err(|_| "generateRoutes requires a saved project path")?;
+            let g = joinbud_compiler::generate::routes(std::path::Path::new(&root.source), false)
+                .map_err(|e| e.to_string())?;
+            Ok(json!({"revision":g.revision, "watch":g.watch}))
+        }
         "analyze" | "inspect" => {
             let value: Source = serde_json::from_value(request.payload.clone())
                 .map_err(|_| "analyze requires a source string")?;
@@ -85,12 +138,12 @@ fn dispatch(active: &mut Option<String>, request: &Request) -> Result<Value, &'s
             Ok(result)
         }
         "shutdown" if request.payload == json!({}) => Ok(json!({})),
-        _ => Err("unsupported method or payload"),
+        _ => Err("unsupported method or payload".into()),
     }
 }
 
 fn serve(mut reader: impl Read, mut writer: impl Write) -> io::Result<()> {
-    let mut session = None;
+    let mut session = Session::default();
     while let Some(bytes) = read_frame(&mut reader)? {
         let request: Request = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
         let outcome = dispatch(&mut session, &request);
@@ -98,7 +151,9 @@ fn serve(mut reader: impl Read, mut writer: impl Write) -> io::Result<()> {
         let mut response = serde_json::to_value(&request.header)?;
         match outcome {
             Ok(result) => response["result"] = result,
-            Err(message) => response["error"] = json!({"code": "JB_PROTOCOL", "message": message}),
+            Err(message) => {
+                response["error"] = json!({"code": if request.header.method=="generateRoutes" {"JB_ROUTE_GENERATE"}else if request.header.method=="transform"{"JB_TRANSFORM"}else{"JB_PROTOCOL"}, "message": message})
+            }
         }
         write_frame(&mut writer, &serde_json::to_vec(&response)?)?;
         if shutdown {

@@ -26,6 +26,8 @@ pub struct Literal {
 pub struct Route {
     /// Physical module containing the declaration, including imported lazy children.
     pub file: PathBuf,
+    /// Whether this declaration is a top-level mount in this collection.
+    pub root: bool,
     /// Authored stable route ID and its source location.
     pub id: Literal,
     /// Effective pattern including inline parent paths.
@@ -34,6 +36,8 @@ pub struct Route {
     pub outlet: String,
     /// Query keys declared here or inherited from inline parents.
     pub query: Vec<String>,
+    /// Lazy owner IDs to load in order for a cold link to this declaration.
+    pub lazy_ancestors: Vec<String>,
     /// Source documentation attached to the authored route object.
     pub docs: Option<String>,
 }
@@ -68,7 +72,16 @@ pub struct Collection {
     pub closed: bool,
     /// Reference sites resolved to this collection via matcher identity.
     pub uses: Vec<Site>,
-    child_groups: Vec<(String, Vec<String>, Binding)>,
+    /// Export names that denote this exact route collection in its authoring module.
+    pub exports: Vec<String>,
+    child_groups: Vec<ChildGroup>,
+}
+#[derive(Clone, Debug)]
+struct ChildGroup {
+    path: String,
+    query: Vec<String>,
+    lazy_owner: Option<String>,
+    target: Binding,
 }
 /// Shared route catalog and findings for a single reachable package graph.
 #[derive(Debug, Default)]
@@ -133,6 +146,7 @@ fn declarations(
     array: &ArrayExpression<'_>,
     parent: &str,
     inherited: &[String],
+    root: bool,
     collector: &Collector<'_, '_>,
     out: &mut Collection,
 ) {
@@ -181,7 +195,9 @@ fn declarations(
             });
         out.routes.push(Route {
             file: collector.file.into(),
-            id,
+            root,
+            id: id.clone(),
+            lazy_ancestors: Vec::new(),
             path: format!("/{path}"),
             outlet: field_literal(&fields, "outlet").map_or_else(|| "primary".into(), |v| v.value),
             query: query.clone(),
@@ -189,7 +205,12 @@ fn declarations(
         });
         if let Some(load) = fields.get("loadChildren") {
             if let Some(target) = collector.lazy_binding(load) {
-                out.child_groups.push((path.clone(), query.clone(), target));
+                out.child_groups.push(ChildGroup {
+                    path: path.clone(),
+                    query: query.clone(),
+                    lazy_owner: Some(id.value.clone()),
+                    target,
+                });
             } else {
                 out.closed = false;
             }
@@ -197,11 +218,16 @@ fn declarations(
         if let Some(children) = fields.get("children") {
             match children.get_inner_expression() {
                 Expression::ArrayExpression(arr) => {
-                    declarations(arr, &path, &query, collector, out)
+                    declarations(arr, &path, &query, false, collector, out)
                 }
                 value => {
                     if let Some(target) = collector.binding(value) {
-                        out.child_groups.push((path.clone(), query.clone(), target));
+                        out.child_groups.push(ChildGroup {
+                            path: path.clone(),
+                            query: query.clone(),
+                            lazy_owner: None,
+                            target,
+                        });
                     } else {
                         out.closed = false;
                     }
@@ -351,7 +377,7 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
                 .map(Expression::get_inner_expression)
             {
                 set.closed = true;
-                declarations(a, "", &[], self, &mut set);
+                declarations(a, "", &[], true, self, &mut set);
             }
             if let Some(sym) = self.calls.get(&call.span.start) {
                 self.module.collections.insert(*sym, set);
@@ -503,7 +529,8 @@ fn expand(
     budget: &mut usize,
 ) -> Collection {
     let mut out = set.clone();
-    for (prefix, keys, child) in &set.child_groups {
+    for binding in &set.child_groups {
+        let (prefix, keys, child) = (&binding.path, &binding.query, &binding.target);
         let Some((file, symbol)) = resolve(&set.file, child, modules) else {
             out.closed = false;
             continue;
@@ -523,6 +550,10 @@ fn expand(
         stack.pop();
         out.closed &= child.closed;
         for mut r in child.routes {
+            r.root = false;
+            if let Some(owner) = &binding.lazy_owner {
+                r.lazy_ancestors.insert(0, owner.clone());
+            }
             r.path = format!(
                 "/{}",
                 [prefix.trim_matches('/'), r.path.trim_matches('/')]
@@ -573,6 +604,13 @@ pub(crate) fn index(modules: BTreeMap<PathBuf, Module>) -> Catalog {
             .iter()
             .map(|(key, c)| {
                 let mut c = expand(c, &modules, &mut vec![(file.clone(), *key)], &mut 8192);
+                c.exports = module
+                    .exports
+                    .iter()
+                    .filter(|(_, s)| *s == key)
+                    .map(|(name, _)| name.clone())
+                    .collect();
+                c.exports.sort();
                 c.uses = uses.remove(&(file.clone(), *key)).unwrap_or_default();
                 c
             })
@@ -630,4 +668,92 @@ pub(crate) fn index(modules: BTreeMap<PathBuf, Module>) -> Catalog {
         .findings
         .dedup_by(|a, b| a.site == b.site && a.code == b.code);
     result
+}
+
+/// Read a file-convention metadata object without executing its module.
+/// Optional `id` must be a static literal. The file convention owns its structural properties.
+///
+/// # Errors
+/// Returns an explanation when syntax, structural ownership or the exported shape cannot be verified.
+pub fn companion_id(file: &Path, source: &str) -> Result<Option<String>, String> {
+    let alloc = Allocator::default();
+    let parsed = Source::from_str(
+        source,
+        SourceType::from_path(file).map_err(|e| e.to_string())?,
+        &alloc,
+    )
+    .parse();
+    if !parsed.diagnostics.is_empty() {
+        return Err("invalid route metadata syntax".into());
+    }
+    for stmt in &parsed.program.body {
+        if let Statement::ExportDeclaration(e) = stmt
+            && let Declaration::VariableDeclaration(decl) = &e.declaration
+        {
+            for binding in &decl.declarations {
+                if let BindingPattern::BindingIdentifier(id) = &binding.id
+                    && id.name == "route"
+                {
+                    let Some(Expression::ObjectExpression(obj)) =
+                        binding.init.as_ref().map(Expression::get_inner_expression)
+                    else {
+                        return Err("export const route must be a static object".into());
+                    };
+                    let fields = properties(obj).ok_or(
+                        "computed keys and spreads cannot establish route metadata ownership",
+                    )?;
+                    if [
+                        "path",
+                        "outlet",
+                        "children",
+                        "loadChildren",
+                        "loadComponent",
+                        "component",
+                        "__proto__",
+                    ]
+                    .iter()
+                    .any(|k| fields.contains_key(*k))
+                    {
+                        return Err(
+                            "route metadata conflicts with a file-owned structural field".into(),
+                        );
+                    }
+                    if fields.contains_key("id") {
+                        return field_literal(&fields, "id")
+                            .filter(|l| !l.value.is_empty())
+                            .map(|l| Some(l.value))
+                            .ok_or("route id must be a nonempty string literal".into());
+                    }
+                    return Ok(None);
+                }
+            }
+        }
+    }
+    Err("route.ts must export const route = { ... }".into())
+}
+
+/// Check that a convention page or layout has a parseable default export.
+/// # Errors
+/// Fails when the module is invalid or a component loader cannot obtain its default export.
+pub fn check_page(file: &Path, source: &str) -> Result<(), String> {
+    let alloc = Allocator::default();
+    let parsed = Source::from_str(
+        source,
+        SourceType::from_path(file).map_err(|e| e.to_string())?,
+        &alloc,
+    )
+    .parse();
+    if !parsed.diagnostics.is_empty()
+        || !parsed
+            .program
+            .body
+            .iter()
+            .any(|s| matches!(s, Statement::ExportDefaultDeclaration(_)))
+    {
+        return Err(format!(
+            "{} requires a valid default component export",
+            file.display()
+        ));
+    }
+    Ok(())
 }

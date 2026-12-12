@@ -1,11 +1,13 @@
 export {
   batch,
+  captureSignalReads,
   combine,
   computed,
   type LinkedPrevious,
   type LinkedSignalOptions,
   linkedSignal,
   mergeSignals,
+  type ReadCapture,
   type ReadonlySignal,
   type SignalOptions,
   type SubscribeOptions,

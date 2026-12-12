@@ -1,5 +1,6 @@
 import { createInjector, type Injector, type Provider, type Token } from '@joinbud/di';
 import {
+  captureSignalReads,
   createReactiveScope,
   effect,
   type ReadonlySignal,
@@ -133,4 +134,19 @@ export function useSignalEffect(callback: Parameters<typeof effect>[0]): void {
     scope.activate();
     return () => scope.dispose();
   }, [callback]);
+}
+
+/** Render a pure calculation against the dynamic signal reads of this render attempt.
+ * Each attempt owns its own snapshot. React checks its version on commit before keeping the subscription.
+ * @typeParam T - Value produced for this render.
+ * @param read - Synchronous render expression. Hooks must be called before this calculation.
+ * @returns The current calculation result.
+ */
+export function useRenderValue<T>(read: () => T): T {
+  const capture = captureSignalReads(read);
+  // A fresh render must produce a different identity after an invalidation, even when
+  // its newly captured inputs are already current. A shared boolean lets React bail out.
+  const snapshot = () => (capture.isCurrent() ? capture : null);
+  useSyncExternalStore(capture.subscribe, snapshot, snapshot);
+  return capture.value;
 }

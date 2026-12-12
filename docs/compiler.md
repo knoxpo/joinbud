@@ -1,0 +1,36 @@
+# Native compiler, Vite and saved route contracts
+
+Joinbud's application packages run as ordinary JavaScript. The [explicit fixture](../apps/compiled-routes/fallback.mjs) resolves a service, updates a signal and formats a typed route with the compiler plugin absent. Applications that use generated routes or marked component syntax need the native compiler during their build.
+
+## Route generation
+
+Place `joinbud.routes.json` beside the application package manifest. The [working configuration](../apps/compiled-routes/joinbud.routes.json) uses `entry` for the explicit TS module and `files` for the optional convention directory. Either field can be used alone. `exportName` selects a named `defineRoutes` export in the explicit entry and defaults to `routes`. Explicit compilation follows statically resolved local imports, including literal lazy child modules, in a package declaring `@joinbud/router`.
+
+Run `joinbud routes generate` in the application package, then typecheck. Import `routes`, `lazyAncestors` and the `NavigationTarget` type from `.joinbud/routes.ts`. Pass the index and a stable root ID to `createRouteMatcher`. All policies, codecs, React adapters, navigation and serialization then use the application router. `joinbud routes check` fails for missing or stale saved output. The Vite plugin's `routes: true` option builds this contract before bundling and regenerates it on watched changes. Generated output includes its SHA-256 revision. The compiler records inputs by package-relative name, takes an exclusive writer lock, rechecks the saved sources and replaces the complete module in a single rename. A conflict leaves the last complete generated module available for inspection and fails the build.
+
+| Source | Route semantics |
+| --- | --- |
+| `page.tsx` or `page.jsx` | The default export is loaded through `loadComponent`. Recognition does not evaluate it. |
+| `layout.tsx` | Owns the route's renderer and children. A page in the same directory becomes a primary index child. |
+| `route.ts` | Export `const route = { ... }` with a literal ID and any typed query codecs, providers, guards or resolvers. Structural properties are owned by the file convention. |
+| `[workspaceId]` | Adds a required path parameter inherited by descendants. Directories without a declaration fold into the next path. |
+| `@inspector` | Places the next route into that named outlet of the enclosing declaration. |
+| Literal sibling directories | Sorted ahead of parameter directories. Use explicit configuration for other matching priorities. |
+
+An authored ID survives file moves. The default ID uses the folder path relative to `files` with a `file:` prefix. A co-located page below a layout uses the owning ID plus `.index`. A duplicate ID or conflicting root mount across authoring modes fails generation. The generator reports unsupported static shapes. Arbitrary dynamic application code can still use the explicit runtime router. The checked fixture covers named outlets, inherited parameters, typed codecs and a cold link into separately imported route declarations. [Runnable comparison](../apps/compiled-routes/main.mts) · [Type acceptance cases](../apps/compiled-routes/types.mts)
+
+## Component instrumentation
+
+Enable `joinbud({ transforms: true })` in the Vite plugins. Put `'use joinbud'` inside a synchronous, named, top-level component function whose body ends in a returned render expression. The native pass resolves imported bindings and aliases. Unconditional local `const` bindings can allocate a one-argument signal, inject one service token, or compute from preceding stable local signals using a zero-argument arrow and ordinary arithmetic, logical or conditional expressions. The rendered expression can depend on changing props and conditional signal reads. Unsupported captures, conditional state and hooks inside the return expression produce `JB-REACT-001` with a source byte offset.
+
+The transform keeps React responsible for the component call. It lowers state and service ownership to explicit hooks and uses one dependency capture for the returned expression. Each render attempt owns a private capture. Subscriptions attach at commit, compare dependency versions and release on cleanup. External-store snapshot identity changes between render attempts. The pass preserves directives and emits source-mapped byte edits. A lowered function opts out of React Compiler memoization because React Compiler cannot infer mutation of Joinbud signals. Ordinary sibling functions remain eligible for React Compiler.
+
+The [React fixture](../apps/compiled-routes/react.config.mts) runs Joinbud before Vite's React and Babel plugins. It verifies explicit and transformed components with and without the pinned React Compiler. `bun apps/compiled-routes/verify-browser.mts` runs both production artifacts in the installed Chrome and checks DOM interactions, mapped TSX locations and the emitted JavaScript. [Official React integration](https://react.dev/learn/react-compiler/installation) · [Vite React plugin integration](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#babel-react-compiler)
+
+## Provider analysis and build evidence
+
+For an unused top-level private descriptor, the compiler can mark a recognized token or service constructor pure when argument evaluation is inert. Vite performs final dead-code elimination. Exported and referenced descriptors, observable arguments, dynamic scope access and registration data retain their ordinary JavaScript semantics. Factory members, composed multi-provider lists, overrides and arbitrary application calls receive no deep-pruning annotation. Each saved decision names the package-relative module and local declaration, records the action and explains the reason. Runtime token identity still comes from the actual descriptor object.
+
+The native service caches successful transform payloads by source content, logical module, compiler process, environment, options and active build. A new build invalidates cached transform eligibility. The host checks source revisions, generation and framing and rejects late or malformed responses. An enabled compiler feature fails explicitly when its native process is unavailable.
+
+A completed Vite build emits `joinbud/compiler-report.json` in the environment's output directory. `.joinbud/build-<environment>.json` records that path, the completed build generation and the saved route generation when enabled. Editor overlays remain separate from these saved build records. [Compiler API example](../apps/docs/examples/compiler-build.ts)

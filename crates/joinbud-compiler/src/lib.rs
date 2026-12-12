@@ -68,3 +68,5 @@ pub fn write_frame(writer: &mut impl Write, body: &[u8]) -> io::Result<()> {
     writer.write_all(body)?;
     writer.flush()
 }
+
+pub mod generate;

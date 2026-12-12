@@ -17,6 +17,11 @@ fn main() -> ExitCode {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["routes", action @ ("generate" | "check")] => joinbud_compiler::generate::routes(
+            &std::env::current_dir().unwrap_or_default(),
+            *action == "check",
+        )
+        .map(|g| println!("Route generation {} (.joinbud/routes.ts)", g.revision)),
         ["check"] => routes::check(None),
         ["check", "--entry", entry] => routes::check(Some(std::path::Path::new(entry))),
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),

@@ -8,3 +8,4 @@ target/
 build/
 test-results/
 *.tsbuildinfo
+.joinbud/
