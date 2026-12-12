@@ -1,8 +1,8 @@
 /** Render a route-owned outlet and native anchor from a committed request snapshot. */
 import assert from 'node:assert/strict';
 import { createInjector } from '@joinbud/di';
-import { createNavigation, createRouteMatcher, defineRoutes } from '@joinbud/router';
 import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
+import { createNavigation, createRouteMatcher, defineRoutes } from '@joinbud/router';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
