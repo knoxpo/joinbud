@@ -1,11 +1,11 @@
 import { createInjector } from '@joinbud/di';
+import { RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import {
   createMemoryLocation,
   createNavigation,
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';

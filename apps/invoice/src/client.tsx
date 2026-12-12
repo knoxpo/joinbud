@@ -1,11 +1,11 @@
 import { createInjector } from '@joinbud/di';
+import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import {
   createBrowserLocation,
   createNavigation,
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import { StrictMode, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoice } from './model';
