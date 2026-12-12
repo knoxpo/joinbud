@@ -65,11 +65,21 @@ impl Work {
             .doc
             .facts
             .get_or_init(|| analyze(&self.path, &self.doc.text));
+        let saved = url::Url::parse(&self.root)
+            .ok()
+            .and_then(|u| u.to_file_path().ok())
+            .and_then(|workspace| {
+                self.path
+                    .ancestors()
+                    .filter(|dir| dir.starts_with(&workspace))
+                    .find(|dir| dir.join("package.json").is_file())
+                    .map(crate::generations::read)
+            });
         answer(
             &self.id,
             json!({"project":self.root,"documentVersion":self.doc.version,
             "analysisGeneration":self.generation,"analyzerVersion":ANALYZER_VERSION,
-            "generatedContractGeneration":null,"runtimeBuildGeneration":null,
+            "generatedContractGeneration":saved.as_ref().and_then(|p|p.contract.as_ref()),"runtimeBuildGeneration":saved.as_ref().and_then(|p|p.build.as_ref()),
             "utf8Bytes":facts.utf8_bytes,"lines":facts.lines,"imports":facts.imports}),
         )
     }

@@ -567,3 +567,73 @@ fn route_graph_requests_cancel_and_remain_isolated_across_two_packages() {
     }
     client.shutdown();
 }
+
+#[test]
+fn unsaved_overlay_and_failed_generation_preserve_published_contract() {
+    let dir = ProjectDir::new();
+    let entry = dir.0.join("main.ts");
+    let source = "import { defineRoutes } from '@joinbud/router';\nexport const routes=defineRoutes([{id:'home',path:'home'}]);";
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"app","main":"main.ts","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+    )
+    .unwrap();
+    fs::write(dir.0.join("joinbud.routes.json"), r#"{"entry":"main.ts"}"#).unwrap();
+    fs::write(&entry, source).unwrap();
+    let generate = || {
+        Command::new(env!("CARGO_BIN_EXE_joinbud"))
+            .args(["routes", "generate"])
+            .current_dir(&dir.0)
+            .output()
+            .unwrap()
+    };
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    client.notify("initialized", json!({}));
+    let file = uri(&entry);
+    client.open(&file, source, 1);
+    assert!(client.status(&file)["result"]["generatedContractGeneration"].is_null());
+    let first = generate();
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let accepted = client.status(&file)["result"].clone();
+    assert_eq!(
+        accepted["generatedContractGeneration"]
+            .as_str()
+            .unwrap()
+            .len(),
+        64
+    );
+    let edited = source.replace("'home'", "'inbox'");
+    client.change(&file, 2, json!([{"text":edited}]));
+    let pending = client.status(&file)["result"].clone();
+    assert_eq!(pending["documentVersion"], 2);
+    assert_ne!(
+        pending["analysisGeneration"],
+        accepted["analysisGeneration"]
+    );
+    assert_eq!(
+        pending["generatedContractGeneration"],
+        accepted["generatedContractGeneration"]
+    );
+    assert!(pending["runtimeBuildGeneration"].is_null());
+    fs::write(&entry, "export const routes = [;").unwrap();
+    assert!(!generate().status.success());
+    assert_eq!(
+        client.status(&file)["result"]["generatedContractGeneration"],
+        accepted["generatedContractGeneration"]
+    );
+    fs::write(&entry, edited).unwrap();
+    assert!(generate().status.success());
+    assert_ne!(
+        client.status(&file)["result"]["generatedContractGeneration"],
+        accepted["generatedContractGeneration"]
+    );
+    client.shutdown();
+}

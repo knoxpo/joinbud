@@ -3,6 +3,7 @@
 mod doctor;
 mod documents;
 mod editor;
+mod generations;
 mod routes;
 mod wire;
 

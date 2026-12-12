@@ -29,7 +29,7 @@ fn project(cwd: &Path) -> Option<PathBuf> {
     None
 }
 
-fn handshake(binary: &Path) -> io::Result<()> {
+pub(crate) fn handshake(binary: &Path) -> io::Result<()> {
     let mut child = Command::new(binary)
         .arg("--stdio")
         .stdin(Stdio::piped())
@@ -100,13 +100,14 @@ pub(crate) fn run() -> io::Result<()> {
             cli.with_file_name(format!("joinbud-compiler{}", env::consts::EXE_SUFFIX))
         });
     handshake(&binary)?;
+    let published = crate::generations::read(&root);
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
             "projectRoot":root, "cli":cli, "compiler":binary, "compilerProtocol":1,
             "analyzerVersion":ANALYZER_VERSION, "transport":"stdio",
-            "generatedContractGeneration":null, "runtimeBuildGeneration":null,
-            "editorAdapters":"pending launch verification"
+            "generatedContractGeneration":published.contract, "runtimeBuildGeneration":published.build,
+            "editorAdapters":"install separately in the target editor"
         }))?
     );
     Ok(())

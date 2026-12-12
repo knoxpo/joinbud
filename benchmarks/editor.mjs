@@ -1,0 +1,139 @@
+/** Measure native stdio round trips against a Vite-built, saved route contract with real unsaved overlays. */
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = resolve(import.meta.dirname, '..');
+const app = resolve(root, 'apps/compiled-routes');
+const cli = resolve(root, 'target/debug/joinbud');
+const receipt = JSON.parse(await readFile(resolve(app, '.joinbud/build-ssr.json'), 'utf8'));
+const uri = pathToFileURL(resolve(app, 'main.mts')).href;
+const saved = await readFile(resolve(app, 'main.mts'), 'utf8');
+const samples = [];
+async function run() {
+  const start = performance.now();
+  const process = spawn(cli, ['lsp', '--stdio'], { cwd: app, stdio: ['pipe', 'pipe', 'inherit'] });
+  let seq = 0,
+    buffer = Buffer.alloc(0);
+  const pending = new Map();
+  const exited = new Promise((yes, no) => {
+    process.once('error', no);
+    process.once('exit', yes);
+  });
+  process.stdout.on('data', (data) => {
+    buffer = Buffer.concat([buffer, data]);
+    while (true) {
+      const end = buffer.indexOf('\r\n\r\n');
+      if (end < 0) break;
+      const n = Number(/^Content-Length:\s*(\d+)/i.exec(buffer.subarray(0, end).toString())?.[1]);
+      assert(Number.isSafeInteger(n) && n >= 0 && n <= 1024 * 1024);
+      if (buffer.length < end + 4 + n) break;
+      const message = JSON.parse(buffer.subarray(end + 4, end + 4 + n).toString());
+      buffer = buffer.subarray(end + 4 + n);
+      const callback = pending.get(message.id);
+      if (callback) {
+        pending.delete(message.id);
+        callback(message);
+      }
+    }
+  });
+  const send = (method, params, id) => {
+    const body = JSON.stringify({ jsonrpc: '2.0', id, method, params });
+    process.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+  };
+  const request = (method, params) =>
+    new Promise((yes, no) => {
+      const id = ++seq;
+      const timeout = setTimeout(() => no(new Error(`No native reply to ${method}`)), 8000);
+      pending.set(id, (message) => {
+        clearTimeout(timeout);
+        if (message.error) no(new Error(JSON.stringify(message.error)));
+        else yes(message.result);
+      });
+      send(method, params, id);
+    });
+  try {
+    const info = await request('initialize', {
+      rootUri: pathToFileURL(app).href,
+      capabilities: {},
+      initializationOptions: { joinbud: { entry: 'main.mts', analyzerVersion: 1 } },
+    });
+    assert.equal(info.serverInfo.name, 'joinbud');
+    const readyMs = performance.now() - start;
+    send('initialized', {});
+    const doc = { uri };
+    send('textDocument/didOpen', {
+      textDocument: { uri, languageId: 'typescript', version: 1, text: saved },
+    });
+    const before = await request('joinbud/documentStatus', { textDocument: doc });
+    assert.equal(before.generatedContractGeneration, receipt.routeGeneration);
+    assert.equal(before.runtimeBuildGeneration, receipt.generation);
+    const cold = performance.now();
+    const diagnostics = await request('textDocument/diagnostic', { textDocument: doc });
+    assert.equal(diagnostics.items.length, 0);
+    const indexMs = performance.now() - cold;
+    const edits = [];
+    for (let i = 0; i < 30; i++) {
+      const lookup = `match.href({routeId:'unknown${i}'});`;
+      const text =
+        "import {routes} from './explicit.mts';\nimport {createRouteMatcher} from '@joinbud/router';\nconst match=createRouteMatcher(routes,{rootId:'sample'});\n" +
+        lookup;
+      const editStart = performance.now();
+      send('textDocument/didChange', {
+        textDocument: { uri, version: i + 2 },
+        contentChanges: [{ text }],
+      });
+      const report = await request('textDocument/diagnostic', { textDocument: doc });
+      assert(report.items.some((item) => item.code === 'JB-ROUTE-002'));
+      const editMs = performance.now() - editStart;
+      const completionStart = performance.now();
+      const completion = await request('textDocument/completion', {
+        textDocument: doc,
+        position: { line: text.split('\n').length - 1, character: lookup.indexOf('unknown') + 2 },
+      });
+      assert(completion.items.some((item) => item.label === 'billing'));
+      const completionMs = performance.now() - completionStart;
+      const status = await request('joinbud/documentStatus', { textDocument: doc });
+      assert.equal(status.documentVersion, i + 2);
+      assert.equal(status.generatedContractGeneration, receipt.routeGeneration);
+      assert.equal(status.runtimeBuildGeneration, receipt.generation);
+      edits.push({ editMs, completionMs });
+    }
+    send('textDocument/didClose', { textDocument: doc });
+    await request('shutdown', null);
+    send('exit', null);
+    process.stdin.end();
+    assert.equal(await exited, 0);
+    samples.push({ readyMs, indexMs, edits });
+  } finally {
+    if (process.exitCode === null) process.kill();
+  }
+}
+for (let i = 0; i < 6; i++) await run();
+const output = resolve(root, 'test-results/native-editor.json');
+await mkdir(resolve(root, 'test-results'), { recursive: true });
+await writeFile(
+  output,
+  `${JSON.stringify(
+    {
+      platform: process.platform,
+      arch: process.arch,
+      binarySha256: createHash('sha256')
+        .update(await readFile(cli))
+        .digest('hex'),
+      routeGeneration: receipt.routeGeneration,
+      runtimeBuildGeneration: receipt.generation,
+      method:
+        'Six fresh native stdio sessions, initial saved indexing and 30 diagnostic/completion requests for successive unsaved bad route IDs per session. The emitted contract and completed SSR build remain the original versions.',
+      samples,
+    },
+    null,
+    2,
+  )}\n`,
+);
+console.log(
+  'Verified 6 launches and 180 unsaved route diagnostic/completion sequences using the saved Vite generation.',
+);
