@@ -517,3 +517,27 @@ test('failed dynamic rule attachment rolls back new rows, retained edits, IDs an
   expect(doc.at(0)).toBe(original);
   doc.dispose();
 });
+
+test('A-19 null, empty array and empty record shapes hydrate consistently through a snapshot', () => {
+  const structure = group({
+    value: array(field<number>()),
+    reset: record(field<number>()),
+    details: nullable(group({ name: field<string>() })),
+  });
+  const first = form({ structure, initialValue: () => ({ value: [], reset: {}, details: null }) });
+  const wire = JSON.parse(JSON.stringify(first.snapshot()));
+  const second = form({
+    structure,
+    initialValue: () => ({ value: [9], reset: { x: 1 }, details: { name: 'n' } }),
+    snapshot: wire,
+  });
+  expect(second.value()).toEqual({ value: [], reset: {}, details: null });
+  expect(second.id).toBe(first.id);
+  expect(second.fields.value.id).toBe(first.fields.value.id);
+  expect(second.fields.details.branch()).toBeNull();
+  expect(first.fields.details.branch()).toBeNull();
+  second.fields.details.setValue({ name: 'later' });
+  expect(second.fields.details.branch()?.fields.name.value()).toBe('later');
+  first.dispose();
+  second.dispose();
+});
