@@ -36,7 +36,9 @@
     "test:streaming": "bun scripts/tasks.ts test:streaming",
     "test:rsc": "bun run --cwd apps/rsc test:browser",
     "test:routing": "bun run --cwd packages/router test:browser",
-    "bench:editor": "bun scripts/vscode-test.ts --benchmark"
+    "bench:editor": "bun scripts/vscode-test.ts --benchmark",
+    "test:cli": "bun scripts/cli-consumer.ts",
+    "bench:sizes": "bun benchmarks/size/run.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

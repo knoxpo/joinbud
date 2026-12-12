@@ -18,12 +18,12 @@ Create the browser controller with the same root and generation, then call `awai
 
 Pass `createRouteDataLoader(endpoint, generation)` to the client's `loadData` navigation option. Use `handleRouteData(request, matcher, options)` for POST at that endpoint. The body carries protocol, generation, rootId, canonical href without a fragment, and the client's ordered instanceKeys. Browser requests carry same-origin credentials and the navigation abort signal. The server independently recognizes and authorizes the incoming target. It compares the generation, root and expected branches before running critical resolvers. The client validates the returned generation, URL, root and branch identities before publishing. Distinct client resolver keys can add local data.
 
-| HTTP result | Client behavior |
-| --- | --- |
-| 200 with data | Commit only the approved transfer for this still-current navigation. |
-| 200 with redirect | Return the explicit root-relative redirect to the host. |
-| 403 | Keep the committed route, owners and drafts. |
-| 409 | Report `route-match-conflict`. Recovery requires an explicit new action. |
+| HTTP result                                          | Client behavior                                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| 200 with data                                        | Commit only the approved transfer for this still-current navigation.        |
+| 200 with redirect                                    | Return the explicit root-relative redirect to the host.                     |
+| 403                                                  | Keep the committed route, owners and drafts.                                |
+| 409                                                  | Report `route-match-conflict`. Recovery requires an explicit new action.    |
 | Invalid input, unsupported method or failed resolver | Return the corresponding HTTP error and keep the previous UI on the client. |
 
 ## Verified scope

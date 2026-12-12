@@ -15,7 +15,8 @@
       "!!**/target",
       "!!**/node_modules",
       "!!benchmarks/iteration-*/**/*.json",
-      "!!benchmarks/compiler-di/macos-arm64.json"
+      "!!benchmarks/compiler-di/macos-arm64.json",
+      "!!apps/docs/content/figures/*.svg"
     ]
   },
   "formatter": {
