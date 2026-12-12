@@ -9,3 +9,5 @@ build/
 test-results/
 *.tsbuildinfo
 .joinbud/
+graphify-out/
+.claude/worktrees/
