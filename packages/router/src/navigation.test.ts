@@ -2,11 +2,14 @@ import { expect, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { createInjector, onActivate, onDispose, service, token } from '@joinbud/di';
 import {
+  createLeaveConfirmation,
   createMemoryLocation,
   createNavigation,
   createRouteMatcher,
   defineRoutes,
   type GuardDecision,
+  LEAVE_CONFIRMATION,
+  type LeaveGuard,
   type LocationEntry,
 } from './index';
 
@@ -366,4 +369,405 @@ test('expected server plan conflict follows independent guards and precedes crit
   expect(resolutions).toBe(2);
   for (const nav of [a, b, denied]) nav.dispose();
   for (const root of roots) root.dispose();
+});
+
+test('A-60: leave checks of a three-level branch run child, parent, then root', async () => {
+  const root = createInjector();
+  const order: string[] = [];
+  const leave =
+    (name: string): LeaveGuard =>
+    (ctx) => {
+      order.push(`${name}:${ctx.current.route.id}`);
+      return true;
+    };
+  const routes = defineRoutes([
+    {
+      id: 'top',
+      path: 'w/:w',
+      canDeactivate: [leave('root')],
+      children: [
+        {
+          id: 'mid',
+          path: 'i/:i',
+          canDeactivate: [leave('parent')],
+          children: [{ id: 'leaf', path: 'edit', canDeactivate: [leave('child')] }],
+        },
+      ],
+    },
+    { id: 'away', path: 'away' },
+  ]);
+  const nav = createNavigation(createRouteMatcher(routes, { rootId: 'r' }), { injector: root });
+  expect((await nav.navigate('/w/1/i/2/edit')).status).toBe('committed');
+  expect((await nav.navigate('/away')).status).toBe('committed');
+  expect(order).toEqual(['child:leaf', 'parent:mid', 'root:top']);
+  nav.dispose();
+  root.dispose();
+});
+
+interface Dialog {
+  readonly message: string;
+  settle(allowed: boolean): void;
+  closes: number;
+}
+function fakeDialogs() {
+  const opened: Dialog[] = [];
+  const confirmation = createLeaveConfirmation((options, settle) => {
+    const dialog: Dialog = { message: options.message, settle, closes: 0 };
+    opened.push(dialog);
+    return () => {
+      dialog.closes++;
+    };
+  });
+  return { opened, confirmation };
+}
+function spySignal() {
+  const controller = new AbortController();
+  const live = new Set<unknown>();
+  const { signal } = controller;
+  const add = signal.addEventListener.bind(signal);
+  const remove = signal.removeEventListener.bind(signal);
+  signal.addEventListener = ((
+    type: string,
+    fn: EventListener,
+    options?: AddEventListenerOptions,
+  ) => {
+    live.add(fn);
+    add(type, fn, options);
+  }) as typeof signal.addEventListener;
+  signal.removeEventListener = ((type: string, fn: EventListener) => {
+    live.delete(fn);
+    remove(type, fn);
+  }) as typeof signal.removeEventListener;
+  return { controller, signal, live };
+}
+test('A-61: leave confirmation settles once and removes its listener on every path', async () => {
+  const { opened, confirmation } = fakeDialogs();
+  // Leave, Stay and dismissal (the dialog reports false when closed without an answer).
+  for (const [answer, expected] of [
+    [true, true],
+    [false, false],
+    [false, false],
+  ]) {
+    const { signal, live } = spySignal();
+    const result = confirmation.confirm({ message: 'm', abortSignal: signal });
+    expect(live.size).toBe(1);
+    const dialog = opened.at(-1);
+    assert(dialog);
+    dialog.settle(answer);
+    dialog.settle(!answer);
+    expect(await result).toBe(expected);
+    expect(dialog.closes).toBe(1);
+    expect(live.size).toBe(0);
+  }
+  const aborted = spySignal();
+  const pending = confirmation.confirm({ message: 'm', abortSignal: aborted.signal });
+  aborted.controller.abort();
+  const dialog = opened.at(-1);
+  assert(dialog);
+  dialog.settle(true);
+  expect(await pending).toBe(false);
+  expect(dialog.closes).toBe(1);
+  expect(aborted.live.size).toBe(0);
+  const count = opened.length;
+  expect(await confirmation.confirm({ message: 'm', abortSignal: aborted.signal })).toBe(false);
+  expect(opened.length).toBe(count);
+});
+test('A-61: a dirty leave guard uses LEAVE_CONFIRMATION; Leave keeps the draft until commit', async () => {
+  const { opened, confirmation } = fakeDialogs();
+  const root = createInjector({
+    providers: [{ provide: LEAVE_CONFIRMATION, useValue: confirmation }],
+  });
+  const draft = service(() => ({ text: '', dirty: false }), { name: 'draft', providedIn: null });
+  let allowEntry = false;
+  const routes = defineRoutes([
+    {
+      id: 'editor',
+      path: 'invoice/:id',
+      providers: [draft],
+      canDeactivate: [
+        async (ctx) => {
+          if (ctx.abortSignal.aborted) return false;
+          if (!ctx.injector.get(draft).dirty) return true;
+          const allowed = await ctx.injector.get(LEAVE_CONFIRMATION).confirm({
+            message: `Leave invoice ${ctx.current.params.id} with unsaved changes?`,
+            abortSignal: ctx.abortSignal,
+          });
+          return !ctx.abortSignal.aborted && allowed;
+        },
+      ],
+    },
+    { id: 'other', path: 'other', canActivate: [() => allowEntry] },
+  ]);
+  const nav = createNavigation(createRouteMatcher(routes, { rootId: 'r' }), { injector: root });
+  async function answer(settle: (d: Dialog) => void, abortSignal?: AbortSignal) {
+    const out = nav.navigate('/other', { abortSignal });
+    await tick();
+    const dialog = opened.at(-1);
+    assert(dialog);
+    settle(dialog);
+    return { out: await out, dialog };
+  }
+  await nav.navigate('/invoice/7');
+  const before = nav.current();
+  assert(before);
+  const state = [...before.routes.values()][0].injector.get(draft);
+  // A pristine form allows leaving without a dialog.
+  allowEntry = false;
+  expect((await nav.navigate('/other')).status).toBe('denied');
+  expect(opened).toHaveLength(0);
+  state.text = 'unsaved';
+  state.dirty = true;
+  // Stay and dismissal deny without discarding anything.
+  for (const value of [false, false]) {
+    const { out, dialog } = await answer((d) => d.settle(value));
+    expect(out.status).toBe('denied');
+    expect(dialog.message).toBe('Leave invoice 7 with unsaved changes?');
+    expect(dialog.closes).toBe(1);
+  }
+  // Leave grants permission to continue; a later entry denial still preserves the draft.
+  const leave = await answer((d) => d.settle(true));
+  expect(leave.out.status).toBe('denied');
+  expect(nav.current()).toBe(before);
+  expect(state.text).toBe('unsaved');
+  // Abort and supersession close only their own dialog and settle the operation.
+  const abort = new AbortController();
+  const cancelled = await answer(() => abort.abort(), abort.signal);
+  expect(cancelled.out.status).toBe('cancelled');
+  expect(cancelled.dialog.closes).toBe(1);
+  const stale = nav.navigate('/other');
+  await tick();
+  const staleDialog = opened.at(-1);
+  assert(staleDialog);
+  const newer = nav.navigate('/other');
+  expect((await stale).status).toBe('superseded');
+  expect(staleDialog.closes).toBe(1);
+  await tick();
+  const newest = opened.at(-1);
+  assert(newest && newest !== staleDialog);
+  expect(newest.closes).toBe(0);
+  allowEntry = true;
+  newest.settle(true);
+  expect((await newer).status).toBe('committed');
+  expect(opened.every((d) => d.closes === 1)).toBe(true);
+  nav.dispose();
+  root.dispose();
+});
+test('A-62: one route resolves concurrently, deferred work stays out of data, timeouts keep the draft', async () => {
+  const root = createInjector();
+  const gates = [deferred<string>(), deferred<string>()];
+  const started: string[] = [];
+  let loads = 0;
+  const deferredStats = service(
+    () => {
+      onActivate(() => {
+        loads++;
+      });
+      return { ready: false };
+    },
+    { name: 'stats', providedIn: null },
+  );
+  const draft = service(() => ({ text: '' }), { name: 'draft', providedIn: null });
+  const routes = defineRoutes([
+    { id: 'edit', path: 'edit', providers: [draft] },
+    {
+      id: 'report',
+      path: 'report',
+      providers: [deferredStats],
+      resolve: {
+        a: (ctx) => {
+          ctx.injector.get(deferredStats);
+          started.push('a');
+          return gates[0].promise;
+        },
+        b: () => {
+          started.push('b');
+          return gates[1].promise;
+        },
+      },
+    },
+    { id: 'hang', path: 'hang', resolve: { never: () => new Promise<never>(() => {}) } },
+  ]);
+  const nav = createNavigation(createRouteMatcher(routes, { rootId: 'r' }), { injector: root });
+  await nav.navigate('/edit');
+  const pending = nav.navigate('/report');
+  await tick();
+  expect(started).toEqual(['a', 'b']);
+  gates[1].resolve('B');
+  gates[0].resolve('A');
+  const out = await pending;
+  assert(out.status === 'committed');
+  const frame = [...out.snapshot.routes.values()][0];
+  expect(Object.keys(frame.data)).toEqual(['a', 'b']);
+  expect(frame.data).toEqual({ a: 'A', b: 'B' });
+  expect(loads).toBe(0);
+  const release = nav.retain(frame.match.instanceKey);
+  expect(loads).toBe(1);
+  release();
+  await nav.navigate('/edit');
+  const current = nav.current();
+  assert(current);
+  const editor = [...current.routes.values()][0].injector.get(draft);
+  editor.text = 'unsaved';
+  const timed = await nav.navigate('/hang', { abortSignal: AbortSignal.timeout(5) });
+  expect(timed.status).toBe('cancelled');
+  expect(nav.current()).toBe(current);
+  expect(editor.text).toBe('unsaved');
+  nav.dispose();
+  root.dispose();
+});
+test('A-65: sibling children keep the invoice scope; a new invoice id gets a new scope', async () => {
+  const root = createInjector();
+  const draft = service(() => ({ text: '' }), { name: 'invoice draft', providedIn: null });
+  const routes = defineRoutes([
+    {
+      id: 'invoice',
+      path: 'invoice/:id',
+      providers: [draft],
+      children: [
+        { id: 'items', path: 'items' },
+        { id: 'notes', path: 'notes' },
+      ],
+    },
+  ]);
+  const nav = createNavigation(createRouteMatcher(routes, { rootId: 'r' }), { injector: root });
+  const frames = () => [...(nav.current()?.routes.values() ?? [])];
+  await nav.navigate('/invoice/1/items');
+  const [first] = frames();
+  first.injector.get(draft).text = 'unsaved';
+  await nav.navigate('/invoice/1/notes');
+  expect(frames()[0].injector).toBe(first.injector);
+  expect(frames()[0].injector.get(draft).text).toBe('unsaved');
+  expect(frames()[1].match.route.id).toBe('notes');
+  await nav.navigate('/invoice/2/notes');
+  expect(frames()[0].injector).not.toBe(first.injector);
+  expect(frames()[0].match.instanceKey).not.toBe(first.match.instanceKey);
+  expect(frames()[0].injector.get(draft).text).toBe('');
+  nav.dispose();
+  root.dispose();
+});
+test('A-77: 1,000 rapid navigations into never-settling guards stay bounded and abort each attempt', async () => {
+  const root = createInjector();
+  let live = 0;
+  let peak = 0;
+  const signals: AbortSignal[] = [];
+  let entered = deferred<void>();
+  const scoped = service(
+    () => {
+      peak = Math.max(peak, ++live);
+      onDispose(() => {
+        live--;
+      });
+      return true;
+    },
+    { name: 'attempt', providedIn: null },
+  );
+  const routes = defineRoutes([
+    { id: 'home', path: '' },
+    {
+      id: 'slow',
+      path: 'slow/:n',
+      providers: [scoped],
+      canActivate: [
+        (ctx) => {
+          ctx.injector.get(scoped);
+          signals.push(ctx.abortSignal);
+          entered.resolve();
+          return new Promise<boolean>(() => {});
+        },
+      ],
+    },
+  ]);
+  const nav = createNavigation(createRouteMatcher(routes, { rootId: 'r' }), { injector: root });
+  await nav.navigate('/');
+  const results: Promise<{ status: string }>[] = [];
+  for (let n = 0; n < 1000; n++) {
+    entered = deferred<void>();
+    results.push(nav.navigate(`/slow/${n}`));
+    await entered.promise;
+  }
+  expect(peak).toBeLessThanOrEqual(2);
+  nav.dispose();
+  const settled = await Promise.all(results);
+  expect(settled.slice(0, -1).every((r) => r.status === 'superseded')).toBe(true);
+  expect(settled.at(-1)?.status).toBe('cancelled');
+  expect(signals).toHaveLength(1000);
+  expect(signals.every((signal) => signal.aborted)).toBe(true);
+  expect(live).toBe(0);
+  root.dispose();
+});
+test('A-78: redirect cycles settle as a bounded redirect-loop and same-URL navigation revalidates', async () => {
+  const root = createInjector();
+  const visits: string[] = [];
+  let checks = 0;
+  let resolves = 0;
+  let leaves = 0;
+  const routes = defineRoutes([
+    {
+      id: 'a',
+      path: 'a',
+      canActivate: [
+        () => {
+          visits.push('a');
+          return { redirectTo: '/b' };
+        },
+      ],
+    },
+    {
+      id: 'b',
+      path: 'b',
+      canActivate: [
+        () => {
+          visits.push('b');
+          return { redirectTo: '/a' };
+        },
+      ],
+    },
+    { id: 'c', path: 'c', canActivate: [() => ({ redirectTo: '/home' })] },
+    {
+      id: 'home',
+      path: 'home',
+      canActivate: [() => ++checks > 0],
+      canDeactivate: [() => ++leaves > 0],
+      resolve: { n: () => ++resolves },
+    },
+  ]);
+  const loc = createMemoryLocation('/home');
+  const nav = createNavigation(createRouteMatcher(routes, { rootId: 'r' }), {
+    injector: root,
+    location: loc,
+  });
+  await nav.navigate('/home');
+  const home = nav.current();
+  assert(home);
+  // Without a declared bound the first redirect is returned to the caller.
+  expect(await nav.navigate('/a')).toEqual({ status: 'redirect', href: '/b' });
+  visits.length = 0;
+  expect(await nav.navigate('/a', { maxRedirects: 10 })).toEqual({
+    status: 'redirect-loop',
+    href: '/b',
+  });
+  expect(visits).toEqual(['a', 'b', 'a']);
+  expect(await nav.navigate('/a', { maxRedirects: 1 })).toEqual({
+    status: 'redirect-loop',
+    href: '/a',
+  });
+  expect(nav.current()).toBe(home);
+  expect(loc.current().href).toBe('/home');
+  const followed = await nav.navigate('/c', { maxRedirects: 1 });
+  expect(followed.status).toBe('committed');
+  const before = nav.current();
+  assert(before);
+  // Same-URL navigation: reuse the owner, skip leave checks, rerun entry checks and resolvers.
+  const index = loc.current().index;
+  const left = leaves;
+  const again = await nav.navigate('/home');
+  assert(again.status === 'committed');
+  const [frame] = [...again.snapshot.routes.values()];
+  expect(frame.injector).toBe([...before.routes.values()][0].injector);
+  expect(frame.data.n).toBe(3);
+  expect(checks).toBe(3);
+  expect(leaves).toBe(left);
+  expect(loc.current().index).toBe(index);
+  nav.dispose();
+  root.dispose();
 });
