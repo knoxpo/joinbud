@@ -1,0 +1,6112 @@
+{
+  "schemaVersion": 1,
+  "scenario": {
+    "rounds": 30,
+    "seed": 0,
+    "react": "Ten paths with 99 stable-prop intermediate components and one leaf each. Sixteen leaf clicks and eight parent clicks via React flushSync. Check all DOM values and exact intermediate/leaf render counts.",
+    "array": "One thousand keyed rows. Mark row 731 touched/dirty, begin async validation, move it first, add one, remove one, reconcile reverse order. Reject stale error, validate revision and check identities/flags/sum.",
+    "hydration": "Two pre-rendered Suspense boundaries. Edit first before late commit. Check initial reads, original late DOM node identity, live updates, pending count and errors.",
+    "cache": "B-REACT first mount and repeated mount in one fresh browser realm per variant/round. B-HYD two navigations in the same context with HTTP cache available after the tree bench; both rehydrate a fresh document. B-ARRAY first and second allocation in same warm Bun process. No OS cache reset."
+  },
+  "scenarioSha256": "44c3d530a6b47fc59af9f149beeb4abd8a9ef3d6715188c693b0582814c5b431",
+  "outputs": {
+    "B-REACT": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+    "B-HYD": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+    "B-ARRAY": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796"
+  },
+  "head": "33f7cedac85d88d9122568fa09018854dfb31133",
+  "endingHead": "33f7cedac85d88d9122568fa09018854dfb31133",
+  "dirty": "",
+  "source": {
+    "benchmarks/runtime/run.ts": "6a544f015e719186991ab94b4dfddf37b336e98a1ddb713d768210e9d11648ca",
+    "scripts/native-env.ts": "6dad5405fe94ff845106abcebe1f1370e90991b9d59a6af6d1c0fe1d24f4f3de",
+    "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
+    "apps/ownership/deep-bench.tsx": "b08d28d57e71ccf1ab1ca48bc71cd4334fefc99d1e54b74d9884b40e1207b9c0",
+    "apps/invoice/array-bench.ts": "1e7d5d8a1c6d6cc499325b020f5efdd1e4670b9cb7f4f4b8999d1f2676990225",
+    "apps/ownership/package.json": "2e651a33f66dce8e3c32861e6dc287b23d48ac9a4dcc291442ecf18d038125e0",
+    "apps/compiled-routes/perf/compiled.tsx": "a3dc36d75521b2e3d95c3abd52b070c678ef0c5364604f6a79dc45d6da5f3cf7",
+    "apps/compiled-routes/perf/leaf-view.tsx": "fea1f950b759e1652e113b4a8a12b6ef5450d795f84a0cac8e1a204d922d2576",
+    "apps/compiled-routes/perf.config.mts": "4efdd24a01e77f5615165e4fdb0c6807d022fd62d908d03e07ac3e0830e912d1",
+    "apps/compiled-routes/perf.html": "8920eb92d0fdcded991eb1bcd7114de567b44e1b8e46e90d65b3284fcea52218",
+    "apps/compiled-routes/package.json": "77d6de614b5c4baca35dbe22e451cb2f18ce74f41df0517aa4fb193affb1f49c",
+    "apps/invoice/package.json": "bdc3c1883b2f314de1f16fb6ccc9f7663a5c72b3b0b65f336f6d65be26a6f8ab",
+    "apps/streaming/package.json": "593a733cf3c85c6ef5c39f29a6a2fd3b4700a9ae9242955e3599780f90a92189",
+    "tsconfig.json": "190c1dc6e88149d2bdeb783bd5f10702a1592500ef1942b447057856f8e65652",
+    "package.json": "926c4deb8af970981ee969f6c0378ed12b1ccba78287eeb82960b68e105cf99a",
+    "bun.lock": "a00d47c9b9691628c69908a4a9db7427e29c02520d68027badfed4c5bef0b6e6",
+    "Cargo.lock": "d190882b69121bce7aa7721fd7ae64daebda38d6f36e866dd60f5ead2d0a9375",
+    "apps/streaming/extra/client.tsx": "5f9076d71ec1b5332c04d8459e2dc8f477629b35585a671853906053b13fb5e1",
+    "apps/streaming/extra/hydration.tsx": "f396866118f929f862a9f25ad22beb80143332e670a88889e13fa9749d3f9a6c",
+    "apps/streaming/extra/server.tsx": "8c7aa46afc23e20ab8531e09f8f93a0264d31edf75133a39c2b751cda8ab18ef",
+    "Cargo.toml": "72d7be429288f7f34e058c2ffc763ddcda4236b08afb4a909146a1c3708f8832",
+    "crates/joinbud-compiler/Cargo.toml": "8b96a5b98996e1f1809c103a9b28db7e316949ac682b5dd196a807c49fa2ac26",
+    "crates/joinbud-analysis/Cargo.toml": "db0bd7efb3d6335d0e73569fb97b9d791dbfee34253bdb249b39abe4ee2be8fb",
+    "crates/joinbud-analysis/src/lib.rs": "e107dd3eb6040357412653b8a9f80b2003e9cb3311b2ca1e583760068f981ab5",
+    "crates/joinbud-analysis/src/route_project.rs": "a5b0662cc07cea8bc173d9bebb671f0d3f3ab741eae63898fe2e99bfe5d65544",
+    "crates/joinbud-analysis/src/routes.rs": "a606d6f1cd5cc227d57405870015ac41b9f84cf91a8b35211c6dc8ac2098f534",
+    "crates/joinbud-analysis/src/transform.rs": "59bfa2d435cae55a960d810cf785d2a48789ab40bce2c9c7ebb6563b960f8911",
+    "crates/joinbud-compiler/src/generate.rs": "3b0a60d171ba15b3ee958d94726787c7094b40c294841097ee5bf366f2debbaf",
+    "crates/joinbud-compiler/src/lib.rs": "53813a093b27f81b5e09877be4aaf5520d36f014eef8a33b9a7d35dd179585bb",
+    "crates/joinbud-compiler/src/main.rs": "cda2a5f62272d458f948637fdc008ae3524ecca8e6866fc6638e25b163d36ffd",
+    "packages/signals/package.json": "e0b16000e9030855325903e942297fffec9b358b46df6c8319e28e6f077f34c0",
+    "packages/signals/tsconfig.build.json": "5c91ff40c8467e4fc94064fe62e3ccf19725caa0893ecdede2cb45ef85602ce9",
+    "packages/signals/src/graph.ts": "2b8dcdbeba169427e7b194ca47927eac38bc7396490c67d810af0c8e3194a3a6",
+    "packages/signals/src/index.ts": "e712cba0d4d281999305b0bbcfc07d8b3d6194771dd13a5d7583eb1a4d9092e8",
+    "packages/signals/src/lifecycle.ts": "1397a1467310fe196693b1bb6dbbba150ecafac8eab19cd74ce96b81ee5fc003",
+    "packages/di/package.json": "f2b65531c6bdc788ae2dc67fdcaea72dbdb511cade34b425dfcac3d366dc8914",
+    "packages/di/tsconfig.build.json": "5c91ff40c8467e4fc94064fe62e3ccf19725caa0893ecdede2cb45ef85602ce9",
+    "packages/di/src/contracts.ts": "29b0e99757e0da233ab6fda27dfa5b5892550ef2c1c97ebb9ced8a4cd0df5295",
+    "packages/di/src/index.ts": "495cc322e8900c5f930b024c6898c344adfe49a69a188a908875385d13df2ee4",
+    "packages/react/package.json": "2d6ddea449644358c5bfbb9983991f55ebcc219886e4a7cf4392245fbd1bec04",
+    "packages/react/tsconfig.build.json": "f505004774408bd237979781e8514f31c5419eb36c6c6b43a387ff6dfb340aeb",
+    "packages/react/src/index.tsx": "b0c564abad035f3134c44d50a382e2cc6c1e21c339d8c5f58ad72efff5aa5042",
+    "packages/forms/package.json": "05bece5f7f3cef3fc0cb6866151b2f1fc50401d0f3502421d6f73623aac448ea",
+    "packages/forms/tsconfig.build.json": "679b6972b306679ec89195db4b6fc94f5db38b9bf9f04b3e5c220d8c20da48c3",
+    "packages/forms/src/contracts.ts": "498a399b18bd1d4ca53ff383d53fbee7585c14b42441cad4ab2f097c5121d48f",
+    "packages/forms/src/index.ts": "08c9d6e01c78b41baf0db036a03c8d38676ed4cfd276577e490e71c4c04ed7e6",
+    "packages/forms/src/react.ts": "5c0ecfdca6818f9ac27d0edecd32b25deabb368f4f16665f14dfcc6bf1238867",
+    "packages/forms/src/shapes.ts": "352b3a12a76d5b1b9b18ed3b9cfe048495414f6103e25eafd24071f06e122713",
+    "packages/forms/src/tree.ts": "5871af9a4dacb2a41f2d9201ad2e303d79ebb1b4b7913835cb1541a5758f76cc",
+    "packages/ssr/package.json": "52815522cecb285bc693f52639c1ad398e8585eb849b052fd218698d9b031206",
+    "packages/ssr/tsconfig.build.json": "aa4163ff3b61808826d575c15468ac4a7271e5a1720b9b9e425c3f5630165b3b",
+    "packages/ssr/src/index.ts": "26fae5742ca8af7399165d4ad56058c77d3e8e1d8ba6a3d40e6c31e72d5e4cb9",
+    "packages/ssr/src/node.ts": "409133702d94fb8df33063360ca140196b2e86f50bf393176203929b23fbc161",
+    "packages/ssr/src/rsc.ts": "67a11cc20cc1bbe7586994ff55aafd1eca4da7e8363578637fcd1d742392cf9d",
+    "packages/ssr/src/server.ts": "6ae6545b6799cb676d527345035f0e7043e2ca21cd47d3350b233d1e16ed545d",
+    "packages/compiler/package.json": "187e6d0a512768803843c77b4ad6eb2043bd6bcc04f90a8b007bf4a78a9ea092",
+    "packages/compiler/tsconfig.build.json": "4d769b783039284fe9a2bc057f59687a1882d11f23b40ebd2b29b1d643f09a4d",
+    "packages/compiler/src/index.ts": "7069954aa262dc5097e61d8a433461085e7b1ae9d3351aaeef84d4843889eee1",
+    "packages/compiler/src/transport.ts": "70cbbb2e1d72dd341b50704157e9bded22bbb3c4f546b3075f78e61d33f27157",
+    "packages/vite/package.json": "a002387ffbe3220a5882c501893f7bd10c6f5cf931a7632f33a3294db2fedfd4",
+    "packages/vite/tsconfig.build.json": "be60934a2fdec8df66c26643f99c606248e9f5b01fb63df32a1ecbafa1172b10",
+    "packages/vite/src/hmr.ts": "62a48c59f8875a366dae368d81351603c3c8255f2cc23a8f8e16c430328b3146",
+    "packages/vite/src/index.ts": "adb0ee77aea2bfc175f130fef4a51d2ac65ed00d788de8b9f404fb5f25f095a9"
+  },
+  "emitted": {
+    "apps/compiled-routes/dist/perf/perf.html": "020608d58a5a06bcb4b2aa24e0b9c94c5c2a5add014a8131247e3ab1ab01f5ac",
+    "apps/compiled-routes/dist/perf/client.js": "7b5d4d10caae833da02c0428cfcc970bb36a7d4c798a241440964b3150aeede5",
+    "apps/compiled-routes/dist/perf/joinbud/compiler-report.json": "5c03d6d27a98785c31f4983f83eee0d2b813f50e233190f80c0c5928a6003bfa",
+    "target/debug/joinbud-compiler": "c9fd5f6fa981f654f914c3ee6e0f8847a37f4c130b222fb9c493c1812bf839d4",
+    "packages/signals/dist/graph.js": "ba60fa9bb9dc543fb7620a03faed38427107eaf75010515b5b29bff1f8ad7bf5",
+    "packages/signals/dist/index.js": "05133afdad214aea791cbe966f0f3f86ff766d69c87ee9e749d293ab1f3b95d2",
+    "packages/signals/dist/lifecycle.js": "ba5218506853964dfacc605e6b6392266b5452b9df1f5123281c73bb429785e2",
+    "packages/di/dist/contracts.js": "2c78b7da321143925547dcde88224a8ce834f3fe268cbb8cec0b2d3cdca0b453",
+    "packages/di/dist/index.js": "2006e955d1deb3d2bea403e9d93d4727856ab2aaaaec013de5429243667b0dae",
+    "packages/react/dist/index.js": "4b02d55360b8e99d2ca4f505668b230c077897a00bceec87225d128035126b17",
+    "packages/forms/dist/contracts.js": "427a6852d1b4fbc59c12b396120836e73895fb11bee3ec3841f58f9c9f32499d",
+    "packages/forms/dist/index.js": "665f71f30b5ed2de53721799cb221f6555931f6907d437c0b1663546309f0615",
+    "packages/forms/dist/react.js": "9b602f69602aa9b5e323a0f17cd646e566b0464c2aec4681e2973e7edb090d3c",
+    "packages/forms/dist/shapes.js": "3dfb99c87ae472388954df73a5e19709ab31090dc8d11ef6f99a07ca9285069d",
+    "packages/forms/dist/tree.js": "c5025f93387dc02344f1cd4f20a050ce5c04fbfd52c839f2a1a99a91788f2ac3",
+    "packages/ssr/dist/index.js": "a172df612e212ca14d1f9acd46774666256af4331131cbd4fc2967d2d5a59606",
+    "packages/ssr/dist/node.js": "309b82c71f2d33bd3c7b135a35c0859cca9238b5591e67cf96eab86ce043360c",
+    "packages/ssr/dist/rsc.js": "c1cf3748cf6ec587af877e97b54149ed834a40278caa45e880d0d29ca8f6a49a",
+    "packages/ssr/dist/server.js": "b3cc188cf23f9b8e0f19972ab2b48d1e465f528a58be0ff3bbccbcacbfbac3bb",
+    "packages/compiler/dist/index.js": "098442ee8e7578eeaab0ddbc94a366c7ec3e8f9693c1297028118e0d7b16c677",
+    "packages/compiler/dist/transport.js": "72fd0683c878c3ecef21f1b44fcd403b09c874844e71d7f0e58143d4a5379fe1",
+    "packages/vite/dist/hmr.js": "4ffd043b78a2381c0df0e437d3a130daef479987bb28ce8d0444972049938f97",
+    "packages/vite/dist/index.js": "55ca3cc65b176ee188e5d089fa6d5d11bf39081051337c29bfabc59de812f6bf"
+  },
+  "env": {
+    "recordedAt": "2026-12-12T13:57:11.578Z",
+    "cpu": "Apple M1 Max",
+    "ram": 34359738368,
+    "os": "darwin",
+    "release": "27.0.0",
+    "arch": "arm64",
+    "power": "Now drawing from 'AC Power'",
+    "bun": "1.4.5",
+    "chrome": "159.0.8154.59",
+    "react": "19.3.1",
+    "vite": "8.4.2",
+    "build": "Vite production, NODE_ENV=production, installed Chrome in headless mode; performance.now() wall milliseconds"
+  },
+  "summaries": [
+    {
+      "key": "B-REACT/B0/cold",
+      "metrics": {
+        "mountMs": {
+          "median": 4.9000000059604645,
+          "q1": 4.799999997019768,
+          "q3": 5,
+          "p95": 5.0999999940395355
+        },
+        "leafMs": {
+          "median": 3,
+          "q1": 2.9000000059604645,
+          "q3": 3.0999999940395355,
+          "p95": 3.354999993741512
+        },
+        "parentMs": {
+          "median": 0.30000001192092896,
+          "q1": 0.29999999701976776,
+          "q3": 0.4000000022351742,
+          "p95": 0.5
+        }
+      }
+    },
+    {
+      "key": "B-REACT/B0/warm",
+      "metrics": {
+        "mountMs": {
+          "median": 1.5999999940395355,
+          "q1": 1.5,
+          "q3": 1.5999999940395355,
+          "p95": 1.6999999962747097
+        },
+        "leafMs": {
+          "median": 0.9000000059604645,
+          "q1": 0.9000000059604645,
+          "q3": 1,
+          "p95": 1.0549999967217443
+        },
+        "parentMs": {
+          "median": 0.20000000298023224,
+          "q1": 0.10000000894069672,
+          "q3": 0.20000000298023224,
+          "p95": 0.20000000298023224
+        }
+      }
+    },
+    {
+      "key": "B-REACT/B1/cold",
+      "metrics": {
+        "mountMs": {
+          "median": 5.600000008940697,
+          "q1": 5.5999999940395355,
+          "q3": 5.799999997019768,
+          "p95": 6.054999996721744
+        },
+        "leafMs": {
+          "median": 3.2999999970197678,
+          "q1": 3.2000000029802322,
+          "q3": 3.4000000059604645,
+          "p95": 3.6000000022351744
+        },
+        "parentMs": {
+          "median": 0.4000000059604645,
+          "q1": 0.3999999910593033,
+          "q3": 0.4000000059604645,
+          "p95": 0.5550000049173829
+        }
+      }
+    },
+    {
+      "key": "B-REACT/B1/warm",
+      "metrics": {
+        "mountMs": {
+          "median": 1.7000000029802322,
+          "q1": 1.699999988079071,
+          "q3": 1.7999999970197678,
+          "p95": 1.899999999254942
+        },
+        "leafMs": {
+          "median": 1.1000000089406967,
+          "q1": 1.0999999940395355,
+          "q3": 1.199999988079071,
+          "p95": 1.2549999997019765
+        },
+        "parentMs": {
+          "median": 0.20000000298023224,
+          "q1": 0.1250000037252903,
+          "q3": 0.20000000298023224,
+          "p95": 0.29999999701976776
+        }
+      }
+    },
+    {
+      "key": "B-HYD/B1/cold",
+      "metrics": {
+        "earlyMs": {
+          "median": 1.7000000029802322,
+          "q1": 1.6000000089406967,
+          "q3": 1.800000011920929,
+          "p95": 1.9000000059604645
+        },
+        "editMs": {
+          "median": 0.29999999701976776,
+          "q1": 0.22500000149011612,
+          "q3": 0.30000001192092896,
+          "p95": 0.39999999925494195
+        },
+        "lateMs": {
+          "median": 0.20000000298023224,
+          "q1": 0.09999999776482582,
+          "q3": 0.20000000298023224,
+          "p95": 0.20000000298023224
+        }
+      }
+    },
+    {
+      "key": "B-HYD/B1/warm",
+      "metrics": {
+        "earlyMs": {
+          "median": 0.7000000029802322,
+          "q1": 0.7000000029802322,
+          "q3": 0.7999999970197678,
+          "p95": 0.8550000004470345
+        },
+        "editMs": {
+          "median": 0.19999998807907104,
+          "q1": 0.10000000894069672,
+          "q3": 0.20000000298023224,
+          "p95": 0.2549999997019765
+        },
+        "lateMs": {
+          "median": 0.10000000149011612,
+          "q1": 0.09999999403953552,
+          "q3": 0.10000000894069672,
+          "p95": 0.20000000298023224
+        }
+      }
+    },
+    {
+      "key": "B-REACT/J1-E/cold",
+      "metrics": {
+        "mountMs": {
+          "median": 5.799999997019768,
+          "q1": 5.799999997019768,
+          "q3": 6,
+          "p95": 6.35500000193715
+        },
+        "leafMs": {
+          "median": 3.5,
+          "q1": 3.4000000059604645,
+          "q3": 3.6000000052154064,
+          "p95": 3.8000000052154066
+        },
+        "parentMs": {
+          "median": 0.4000000059604645,
+          "q1": 0.3999999910593033,
+          "q3": 0.4000000059604645,
+          "p95": 0.5
+        }
+      }
+    },
+    {
+      "key": "B-REACT/J1-E/warm",
+      "metrics": {
+        "mountMs": {
+          "median": 1.7000000029802322,
+          "q1": 1.7000000029802322,
+          "q3": 1.7999999970197678,
+          "p95": 1.899999999254942
+        },
+        "leafMs": {
+          "median": 1.199999988079071,
+          "q1": 1.0999999940395355,
+          "q3": 1.2000000029802322,
+          "p95": 1.2549999997019765
+        },
+        "parentMs": {
+          "median": 0.10000000894069672,
+          "q1": 0.09999999403953552,
+          "q3": 0.10000000894069672,
+          "p95": 0.20000000298023224
+        }
+      }
+    },
+    {
+      "key": "B-HYD/J1-E/cold",
+      "metrics": {
+        "earlyMs": {
+          "median": 2,
+          "q1": 1.9000000059604645,
+          "q3": 2,
+          "p95": 2.2549999997019765
+        },
+        "editMs": {
+          "median": 0.29999999701976776,
+          "q1": 0.29999999701976776,
+          "q3": 0.30000001192092896,
+          "p95": 0.3999999910593033
+        },
+        "lateMs": {
+          "median": 0.20000000298023224,
+          "q1": 0.10000000894069672,
+          "q3": 0.20000000298023224,
+          "p95": 0.20000000298023224
+        }
+      }
+    },
+    {
+      "key": "B-HYD/J1-E/warm",
+      "metrics": {
+        "earlyMs": {
+          "median": 0.7000000029802322,
+          "q1": 0.6999999918043613,
+          "q3": 0.7999999970197678,
+          "p95": 0.8550000086426732
+        },
+        "editMs": {
+          "median": 0.20000000298023224,
+          "q1": 0.20000000298023224,
+          "q3": 0.29999999701976776,
+          "p95": 0.30000001192092896
+        },
+        "lateMs": {
+          "median": 0.10000000894069672,
+          "q1": 0.09999999403953552,
+          "q3": 0.17499999329447746,
+          "p95": 0.20000000298023224
+        }
+      }
+    },
+    {
+      "key": "B-REACT/J1-C/cold",
+      "metrics": {
+        "mountMs": {
+          "median": 5.9000000059604645,
+          "q1": 5.799999997019768,
+          "q3": 6,
+          "p95": 6.055000004917383
+        },
+        "leafMs": {
+          "median": 3.5,
+          "q1": 3.3999999947845936,
+          "q3": 3.5,
+          "p95": 3.7000000029802322
+        },
+        "parentMs": {
+          "median": 0.3999999910593033,
+          "q1": 0.30000000074505806,
+          "q3": 0.4000000059604645,
+          "p95": 0.5
+        }
+      }
+    },
+    {
+      "key": "B-REACT/J1-C/warm",
+      "metrics": {
+        "mountMs": {
+          "median": 1.7000000029802322,
+          "q1": 1.7000000029802322,
+          "q3": 1.7999999970197678,
+          "p95": 1.8550000004470346
+        },
+        "leafMs": {
+          "median": 1.1000000089406967,
+          "q1": 1.0999999940395355,
+          "q3": 1.2000000029802322,
+          "p95": 1.2000000029802322
+        },
+        "parentMs": {
+          "median": 0.19999998807907104,
+          "q1": 0.09999999403953552,
+          "q3": 0.20000000298023224,
+          "p95": 0.20000000298023224
+        }
+      }
+    },
+    {
+      "key": "B-ARRAY/control/cold",
+      "metrics": {
+        "mountMs": {
+          "median": 0.027791999998953543,
+          "q1": 0.026666249998470448,
+          "q3": 0.03666624999959822,
+          "p95": 0.05798749999989921
+        },
+        "traceMs": {
+          "median": 0.09204150000050504,
+          "q1": 0.08890625000049113,
+          "q3": 0.1067087500002799,
+          "p95": 0.12565245000155298
+        }
+      }
+    },
+    {
+      "key": "B-ARRAY/control/warm",
+      "metrics": {
+        "mountMs": {
+          "median": 0.02287499999965803,
+          "q1": 0.019905999999991764,
+          "q3": 0.02751049999915267,
+          "p95": 0.05424200000013561
+        },
+        "traceMs": {
+          "median": 0.07762499999944339,
+          "q1": 0.06792724999922939,
+          "q3": 0.08747925000034229,
+          "p95": 0.13010435000014695
+        }
+      }
+    },
+    {
+      "key": "B-ARRAY/J1-E/cold",
+      "metrics": {
+        "mountMs": {
+          "median": 51.4786665000006,
+          "q1": 50.395593999999164,
+          "q3": 52.28717724999888,
+          "p95": 57.582137200000076
+        },
+        "traceMs": {
+          "median": 40.772374999999556,
+          "q1": 39.31893725000009,
+          "q3": 44.370177499999954,
+          "p95": 47.096918750000434
+        }
+      }
+    },
+    {
+      "key": "B-ARRAY/J1-E/warm",
+      "metrics": {
+        "mountMs": {
+          "median": 48.82685449999917,
+          "q1": 48.327396000000135,
+          "q3": 50.35222925000062,
+          "p95": 52.223320899998704
+        },
+        "traceMs": {
+          "median": 37.89156300000013,
+          "q1": 37.26494799999955,
+          "q3": 41.35179224999956,
+          "p95": 45.042139699997826
+        }
+      }
+    }
+  ],
+  "samples": [
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.4000000059604645,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.0999999940395355,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 1,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.699999988079071,
+        "editMs": 0.4000000059604645,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 1,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.9000000059604645,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.5,
+        "leafMs": 3.7999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 2,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 1,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.3999999910593033,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 1,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.800000011920929,
+        "leafMs": 3.5,
+        "parentMs": 0.5999999940395355
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 1,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 1,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.12962500000003274,
+        "traceMs": 0.5647910000002412
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 1,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.09029199999986304,
+        "traceMs": 0.17933300000004238
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 1,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 70.68387500000017,
+        "traceMs": 46.38349999999991
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 1,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 52.087582999999995,
+        "traceMs": 43.31079200000022
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.399999991059303,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 2,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.6000000089406967,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 2,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5999999940395355,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 2,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.1000000089406967,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 2,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5,
+        "leafMs": 3.0999999940395355,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 2,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 0.8999999910593033,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 2,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.82966699999997,
+        "traceMs": 39.20283399999971
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 2,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 52.27908400000024,
+        "traceMs": 40.26191699999981
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 2,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.06124999999974534,
+        "traceMs": 0.11083299999972951
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 2,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.03554200000007768,
+        "traceMs": 0.07837500000005093
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.200000002980232,
+        "leafMs": 3.5,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 3,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 3,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 3.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5999999940395355,
+        "leafMs": 3.199999988079071,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 3,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 3,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 3,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 3,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.05400000000008731,
+        "traceMs": 0.13170900000022812
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 3,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.06954200000018318,
+        "traceMs": 0.13029199999982666
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 3,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 56.75929099999939,
+        "traceMs": 45.8316249999998
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 3,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 56.68274999999994,
+        "traceMs": 38.13549999999941
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.7999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 3.0999999940395355,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 4,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.699999988079071,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 4,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.300000011920929,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 4,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 4,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 4,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 4,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.175083000000086,
+        "traceMs": 41.2049590000006
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 4,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.16679100000056,
+        "traceMs": 37.25812499999938
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 4,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.025750000000698492,
+        "traceMs": 0.09212500000012369
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 4,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.020583999999871594,
+        "traceMs": 0.09616700000060519
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 3,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 0.8999999910593033,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5999999940395355,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 5,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7000000029802322,
+        "editMs": 0.4000000059604645,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 5,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.10000000894069672,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.800000011920929,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 5,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.3999999910593033,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 5,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 5,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 5,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02883300000030431,
+        "traceMs": 0.10929200000009587
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 5,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02908300000035524,
+        "traceMs": 0.07929200000035053
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 5,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.906332999999904,
+        "traceMs": 40.60020900000018
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 5,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.31841700000041,
+        "traceMs": 37.3032919999996
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 6,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 6,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.0999999940395355,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 6,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 6,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5,
+        "leafMs": 2.8999999910593033,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 6,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 0.8999999910593033,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 6,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.553625000000466,
+        "traceMs": 39.8267079999996
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 6,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.45770799999991,
+        "traceMs": 42.46458300000086
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 6,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.03820799999994051,
+        "traceMs": 0.10333300000002055
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 6,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.028667000000496046,
+        "traceMs": 0.08062499999959982
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 7,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.8999999910593033,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 7,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.5999999940395355,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.5,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.799999997019768,
+        "leafMs": 3,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.800000011920929,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 7,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 7,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.699999988079071,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 7,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.10000000894069672,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 7,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.04341699999986304,
+        "traceMs": 0.10783400000036636
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 7,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.025125000000116415,
+        "traceMs": 0.07554100000015751
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 7,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.418000000000575,
+        "traceMs": 42.299708000000464
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 7,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.58012500000041,
+        "traceMs": 37.28541700000005
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.9000000059604645,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.700000002980232,
+        "leafMs": 2.9000000059604645,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 8,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.5999999940395355,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 8,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 8,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.800000011920929,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 8,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 8,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.699999988079071,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 8,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.73029199999928,
+        "traceMs": 45.626666000000114
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 8,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.06516600000032,
+        "traceMs": 37.83691699999872
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 8,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02375000000029104,
+        "traceMs": 0.09012499999880674
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 8,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.022499999999126885,
+        "traceMs": 0.08762500000011642
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 2.8999999910593033,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 0.8999999910593033,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.5999999940395355,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.8999999910593033,
+        "leafMs": 1.2999999970197678,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 9,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.5999999940395355,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 9,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 9,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.3999999910593033,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 9,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.800000011920929,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 9,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 9,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.03329200000007404,
+        "traceMs": 0.11524999999892316
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 9,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.025666999999884865,
+        "traceMs": 0.07849999999962165
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 9,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.94679200000064,
+        "traceMs": 40.88979199999994
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 9,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.244415999999546,
+        "traceMs": 37.621666999999434
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.600000008940697,
+        "leafMs": 3.5,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 10,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 10,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 10,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.3999999910593033,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 10,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.9000000059604645,
+        "leafMs": 3.7000000029802322,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5,
+        "leafMs": 2.8999999910593033,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 10,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 0.8999999910593033,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 10,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.359166999998706,
+        "traceMs": 41.57224999999926
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 10,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.228290999999444,
+        "traceMs": 39.21062499999971
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 10,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02691700000104902,
+        "traceMs": 0.08616599999913888
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 10,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.023041999998895335,
+        "traceMs": 0.08174999999937427
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.299999997019768,
+        "leafMs": 3.9000000059604645,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.800000011920929,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 11,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 11,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.899999991059303,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 3.0999999940395355,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 11,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.9000000059604645,
+        "leafMs": 1.2999999970197678,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 11,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.800000011920929,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 11,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.6000000089406967,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 11,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.032916000000113854,
+        "traceMs": 0.08975000000100408
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 11,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.019833000000289758,
+        "traceMs": 0.08704200000101991
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 11,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 52.29374999999891,
+        "traceMs": 45.26616599999943
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 11,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.55383299999994,
+        "traceMs": 37.90729199999987
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.299999997019768,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 12,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.8999999910593033,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 12,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.5999999940395355,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 12,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.800000011920929,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 12,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 12,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.699999988079071,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 12,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.20445800000016,
+        "traceMs": 40.403542000000016
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 12,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.470792000000074,
+        "traceMs": 37.875834000000395
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 12,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.03554199999962293,
+        "traceMs": 0.09825000000091677
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 12,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.020416999999724794,
+        "traceMs": 0.06616600000052131
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.0999999940395355,
+        "leafMs": 2.9000000059604645,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5999999940395355,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 13,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.6000000089406967,
+        "editMs": 0.3999999910593033,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 13,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 13,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.0999999940395355,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 13,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.800000011920929,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 13,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 13,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.027417000001150882,
+        "traceMs": 0.09108399999968242
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 13,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.028124999998908606,
+        "traceMs": 0.07687499999883585
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 13,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 53.160665999999765,
+        "traceMs": 42.13929100000132
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 13,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.89145800000006,
+        "traceMs": 36.56804100000045
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.699999988079071,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 14,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 14,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 14,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 14,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.699999988079071,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.0999999940395355,
+        "leafMs": 2.9000000059604645,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 14,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 14,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.72516600000017,
+        "traceMs": 47.68062500000087
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 14,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.019374999999854,
+        "traceMs": 38.37537499999962
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 14,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.025166999999783002,
+        "traceMs": 0.095208000000639
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 14,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.019500000000334694,
+        "traceMs": 0.06645800000114832
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 15,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 15,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 2.8999999910593033,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 15,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 15,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.3999999910593033,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 15,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.800000011920929,
+        "editMs": 0,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 15,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.027541999999812106,
+        "traceMs": 0.09895900000083202
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 15,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.016707999999198364,
+        "traceMs": 0.09154099999977916
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 15,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 52.69475000000057,
+        "traceMs": 49.812958000000435
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 15,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.47508299999936,
+        "traceMs": 44.10900000000038
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.9000000059604645,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.799999997019768,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.5,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.9000000059604645,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 16,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7999999970197678,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 16,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 16,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 16,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.800000011920929,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 16,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 16,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.50487500000054,
+        "traceMs": 41.463959000000614
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 16,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.81829199999993,
+        "traceMs": 38.119291999999405
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 16,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.026667000000088592,
+        "traceMs": 0.08604100000047765
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 16,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.020416999999724794,
+        "traceMs": 0.07004199999937555
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5,
+        "leafMs": 3,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.800000011920929,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.6000000089406967
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 17,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7000000029802322,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 17,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 17,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.1000000089406967,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 17,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.5999999940395355,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 17,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.800000011920929,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 17,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.027583999999478692,
+        "traceMs": 0.11591600000065228
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 17,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.019166000000041095,
+        "traceMs": 0.1115829999998823
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 17,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 52.26745899999878,
+        "traceMs": 41.244166000000405
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 17,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.727624999999534,
+        "traceMs": 37.476042000000234
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 18,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.800000011920929,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 18,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.699999988079071,
+        "editMs": 0.10000000894069672,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 18,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 18,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.9000000059604645,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.799999997019768,
+        "leafMs": 3,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 18,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 1,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 18,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 52.22558299999946,
+        "traceMs": 45.060333999999784
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 18,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.984832999998616,
+        "traceMs": 44.889500000001135
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 18,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.028207999999722233,
+        "traceMs": 0.09549999999944703
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 18,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.022708000000420725,
+        "traceMs": 0.12987500000053842
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.4000000059604645,
+        "leafMs": 3.7000000029802322,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 19,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 19,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.6000000089406967,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.9000000059604645,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.699999988079071,
+        "leafMs": 3,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 7.200000002980232,
+        "leafMs": 4.5,
+        "parentMs": 0.6000000089406967
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 19,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 19,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.0999999940395355,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 19,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.800000011920929,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 19,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.03854199999841512,
+        "traceMs": 0.11825000000317232
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 19,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.024999999997817213,
+        "traceMs": 0.09683399999994435
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 19,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 54.17449999999735,
+        "traceMs": 40.65495799999917
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 19,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.2724589999998,
+        "traceMs": 44.937708999997994
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5,
+        "leafMs": 3,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.4000000059604645,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 20,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.6000000089406967,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 20,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.10000000894069672,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 20,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.2999999970197678,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 20,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.2999999970197678,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 20,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.800000011920929,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 20,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.62016600000061,
+        "traceMs": 39.599709000001894
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 20,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.656417000001966,
+        "traceMs": 45.581749999997555
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 20,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02729199999885168,
+        "traceMs": 0.09033300000010058
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 20,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.0305000000007567,
+        "traceMs": 0.06287499999962165
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.799999997019768,
+        "leafMs": 2.9000000059604645,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.600000008940697,
+        "leafMs": 3,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 21,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.6000000089406967,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 21,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.5,
+        "parentMs": 0.6000000089406967
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 21,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 21,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.5999999940395355,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.9000000059604645,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 21,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 21,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.027999999998428393,
+        "traceMs": 0.08862500000032014
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 21,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.01729199999681441,
+        "traceMs": 0.08066699999835691
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 21,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.94562499999665,
+        "traceMs": 38.275667000001704
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 21,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.04804199999853,
+        "traceMs": 35.31658400000015
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.600000008940697,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 22,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.5999999940395355,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 22,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.5999999940395355,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.5999999940395355,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 22,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 22,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.9000000059604645,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 3,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 22,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 0.8999999910593033,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 22,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.511209000000235,
+        "traceMs": 38.83466599999883
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 22,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 47.91691699999865,
+        "traceMs": 45.127582999997685
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 22,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.030041000001801876,
+        "traceMs": 0.08654200000091805
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 22,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02479200000016135,
+        "traceMs": 0.06458299999940209
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 23,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.2000000029802322,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 23,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.9000000059604645,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5,
+        "leafMs": 2.800000011920929,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5999999940395355,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 23,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.800000011920929,
+        "leafMs": 1,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 23,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.8999999910593033,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 23,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.09999999403953552,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 23,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.022749999996449333,
+        "traceMs": 0.08808300000237068
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 23,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.017832999998063315,
+        "traceMs": 0.06983299999774317
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 23,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.79591699999946,
+        "traceMs": 39.12933299999713
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 23,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.354332999999315,
+        "traceMs": 38.57933299999786
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.5,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.899999991059303,
+        "leafMs": 3,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.4000000059604645,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.299999997019768,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 24,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.800000011920929,
+        "editMs": 0.19999998807907104,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 24,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.899999991059303,
+        "leafMs": 3.800000011920929,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 24,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 24,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 24,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.699999988079071,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 24,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.16179199999897,
+        "traceMs": 39.569375000002765
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 24,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.388167000000976,
+        "traceMs": 41.71508399999948
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 24,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.026665999997931067,
+        "traceMs": 0.08462499999950523
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 24,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02012499999909778,
+        "traceMs": 0.05983299999934388
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.899999991059303,
+        "leafMs": 3,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 0.8999999910593033,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 25,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.5999999940395355,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 25,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.699999988079071,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 25,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.8999999910593033,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 25,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.10000000894069672,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.9000000059604645,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 25,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 25,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.025417000000743428,
+        "traceMs": 0.09187499999825377
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 25,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02524999999877764,
+        "traceMs": 0.07283399999869289
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 25,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.84491699999853,
+        "traceMs": 38.307582999997976
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 25,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.544999999998254,
+        "traceMs": 35.533541000000696
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.9000000059604645,
+        "leafMs": 3.5,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 26,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.6000000089406967,
+        "editMs": 0.3999999910593033,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 26,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.699999988079071,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.899999991059303,
+        "leafMs": 3.5,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 26,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.30000001192092896,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 26,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.899999991059303,
+        "leafMs": 3.5,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.700000002980232,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 26,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 1,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 26,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.539333000000624,
+        "traceMs": 39.2354579999992
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 26,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 48.835416999998415,
+        "traceMs": 36.41783299999952
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 26,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.025667000001703855,
+        "traceMs": 0.07654200000251876
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 26,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.02070800000001327,
+        "traceMs": 0.0672919999997248
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.5,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 1.2999999970197678,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 27,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2.2000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 27,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.5999999940395355,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.199999988079071,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.9000000059604645,
+        "leafMs": 3.2999999970197678,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5999999940395355,
+        "leafMs": 3.4000000059604645,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 27,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.6000000089406967,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 27,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 27,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.8999999910593033,
+        "editMs": 0.10000000894069672,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 27,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.026458000000275206,
+        "traceMs": 0.09195800000088639
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 27,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.023042000000714324,
+        "traceMs": 0.07562500000130967
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 27,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 53.25316699999894,
+        "traceMs": 46.17729200000031
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 27,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 45.711834000001545,
+        "traceMs": 34.48691599999802
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6.100000008940697,
+        "leafMs": 3.7000000029802322,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.8999999910593033,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.799999997019768,
+        "leafMs": 3.0999999940395355,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.799999997019768,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 28,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 28,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.600000008940697,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 28,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 28,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.8999999910593033,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 28,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 28,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 50.04229200000191,
+        "traceMs": 34.94941699999981
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 28,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 51.86133300000074,
+        "traceMs": 37.38591699999961
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 28,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.042584000002534594,
+        "traceMs": 0.09191700000155834
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 28,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.03354199999739649,
+        "traceMs": 0.06145900000046822
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.0999999940395355,
+        "leafMs": 2.9000000059604645,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5999999940395355,
+        "leafMs": 0.9000000059604645,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.5999999940395355,
+        "leafMs": 3.1000000089406967,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7000000029802322,
+        "leafMs": 1,
+        "parentMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 29,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.6000000089406967,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 29,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.5,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.9000000059604645,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 29,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.7999999970197678,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 29,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.5
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 29,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.7999999970197678,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 29,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.026832999999896856,
+        "traceMs": 0.10224999999991269
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 29,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.019124999998894054,
+        "traceMs": 0.07137500000317232
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 29,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 58.25537500000064,
+        "traceMs": 40.004916000001685
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 29,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 47.285500000001775,
+        "traceMs": 34.37100000000282
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.700000002980232,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.4000000059604645
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.699999988079071,
+        "leafMs": 1.1000000089406967,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 30,
+      "variant": "B1",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 1.9000000059604645,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.19999998807907104
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 30,
+      "variant": "B1",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7999999970197678,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 5.899999991059303,
+        "leafMs": 3.6000000089406967,
+        "parentMs": 0.3999999910593033
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.8999999910593033,
+        "leafMs": 1.2000000029802322,
+        "parentMs": 0.09999999403953552
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 30,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 2,
+        "editMs": 0.20000000298023224,
+        "lateMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-HYD",
+      "round": 30,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "3cacff0daa78ec74d0510a3b655823b35039b478e0f8dc883580a2d4d1131a78",
+      "times": {
+        "earlyMs": 0.7000000029802322,
+        "editMs": 0.29999999701976776,
+        "lateMs": 0
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "J1-C",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 6,
+        "leafMs": 3.3999999910593033,
+        "parentMs": 0.30000001192092896
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "J1-C",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.800000011920929,
+        "leafMs": 1.0999999940395355,
+        "parentMs": 0.20000000298023224
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "B0",
+      "temperature": "cold",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 4.799999997019768,
+        "leafMs": 3.2000000029802322,
+        "parentMs": 0.29999999701976776
+      }
+    },
+    {
+      "kind": "B-REACT",
+      "round": 30,
+      "variant": "B0",
+      "temperature": "warm",
+      "output": "c75c42544ffe91fd53a48e8f7b7f9000271efc61711398c163ec9bef7841a1c2",
+      "times": {
+        "mountMs": 1.5,
+        "leafMs": 1,
+        "parentMs": 0.10000000894069672
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 30,
+      "variant": "J1-E",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 49.80079200000182,
+        "traceMs": 35.099083000000974
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 30,
+      "variant": "J1-E",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 52.155165999996825,
+        "traceMs": 35.13787500000035
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 30,
+      "variant": "control",
+      "temperature": "cold",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.037040999999589985,
+        "traceMs": 0.08004199999777484
+      }
+    },
+    {
+      "kind": "B-ARRAY",
+      "round": 30,
+      "variant": "control",
+      "temperature": "warm",
+      "output": "4852a92b32d64d07241eb6681d959368a64c0d192b6c3e74f70e7bb55c280796",
+      "times": {
+        "mountMs": 0.019667000000481494,
+        "traceMs": 0.06387499999982538
+      }
+    }
+  ]
+}

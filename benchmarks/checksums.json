@@ -2,7 +2,12 @@
   "benchmarks/compiler-di/macos-arm64.json": "93f5bf3463c10b4d2a3d52288512e026ba104a4382920367ae95f6059ec64179",
   "benchmarks/iteration-1.0/react-baseline.json": "d9f32c4524cd0deb0aef0cae959357b2bdff4d9b4198630832d1e69c100f7b2b",
   "benchmarks/iteration-1.1/signals.json": "a949227341d783be0722bf1fa803827a9c5d3bbcddf1ed8fd174ecb4472948c9",
+  "benchmarks/iteration-1.9/hmr.json": "96e98ad8eaf62dbec691d33cb21ddf4550f30e54a34fc83c1ce9081962f78846",
+  "benchmarks/iteration-1.9/integrated-final.json": "8151c8b12f8cde8e8a03d7fdac17bcf1592dfde364993f22697ae88f6be07814",
   "benchmarks/iteration-1.9/integrated.json": "90fd143346ea694ab13eb2dc416e8b6e97f293c5ee608923a8dca74913077840",
+  "benchmarks/iteration-1.9/owner-memory-extended.json": "c09c905149278ab2e6d0748f3cb7f2a07b63c8ebfe88a81bc9c1300a8c3807dc",
+  "benchmarks/iteration-1.9/owner-memory.json": "b0030e6bcb3390637871d94d2eb4277e1d19a4ab5a90301b29315d0eaa9c689f",
+  "benchmarks/iteration-1.9/runtime.json": "adffddf4609c0870040a1e3459e862a253a020e9da2025153cb160100ead0550",
   "benchmarks/iteration-1.9/size.json": "8c6cc9a4f08d738d9cc971866f5bf1d14fc6a5994abc0265d8e5de4d4af3debc",
   "benchmarks/iteration-1.L4/native.json": "d97c28c48a1cc45aebda2a3916e2e57e1617958be05c680e4c00f6210d0ca692",
   "benchmarks/iteration-1.L4/vscode.json": "a76a54be54d48aab5953f6ed7b14f7fd535ab5019a5ea04ee19cffbb124590ec"
