@@ -4,6 +4,46 @@ import type { ReferencePage } from '../src/model';
 import { content, figures, hash } from './figures';
 import { docsDir, root } from './program';
 
+const headingIds = (markdown: string) =>
+  new Set(
+    [
+      ...Bun.markdown.html(markdown, { headings: { ids: true } }).matchAll(/<h[1-6] id="([^"]+)"/g),
+    ].map((match) => match[1]),
+  );
+
+/** Validate local files, published guide routes and heading anchors, then rewrite each link to its
+ * published URL. Raw rewriting happens at build time while the original checkout is available. */
+export async function publishLinks(
+  body: string,
+  path: string,
+  links: ReadonlyMap<string, string>,
+  base = root,
+) {
+  const routes = new Map([...links].map(([source, url]) => [url, source]));
+  const broken = (destination: string) => new Error(`Broken guide link in ${path}: ${destination}`);
+  for (const [whole, destination] of body.matchAll(/\]\(([^\s)]+)\)/g)) {
+    if (/^(?:https?:\/\/|\/figures\/)/.test(destination)) continue;
+    const [name, fragment] = destination.split('#');
+    const route = routes.get(name);
+    const target = name ? (route ?? resolve(dirname(path), name)) : path;
+    if (
+      !route &&
+      (!target.startsWith(`${base}/`) || !(await stat(target).catch(() => null))?.isFile())
+    )
+      throw broken(destination);
+    if (fragment && target.endsWith('.md')) {
+      const markdown = target === path ? body : await readFile(target, 'utf8');
+      if (!headingIds(markdown).has(fragment)) throw broken(destination);
+    }
+    if (!name || route) continue;
+    const published =
+      links.get(target) ??
+      `https://github.com/knoxpo/joinbud/blob/phase/1-foundation/${relative(base, target)}`;
+    body = body.replaceAll(whole, `](${published}${fragment ? `#${fragment}` : ''})`);
+  }
+  return body;
+}
+
 export async function guidePages(): Promise<Array<Omit<ReferencePage, 'url'> & { slug: string }>> {
   const directory = join(root, 'docs');
   const sources = [
@@ -38,18 +78,7 @@ export async function guidePages(): Promise<Array<Omit<ReferencePage, 'url'> & {
       await copyFile(asset, join(output, file));
       body = body.replace(block, `![${caption}](/figures/${file})`);
     }
-    // Rewrite links at build time while the original checkout is available for validation.
-    for (const [whole, destination] of body.matchAll(/\]\(([^\s)]+)\)/g)) {
-      if (/^(?:https?:\/\/|#|\/figures\/)/.test(destination)) continue;
-      const [name, fragment] = destination.split('#');
-      const target = resolve(dirname(path), name);
-      if (!target.startsWith(`${root}/`) || !(await stat(target)).isFile())
-        throw new Error(`Broken guide link in ${path}: ${destination}`);
-      const published =
-        links.get(target) ??
-        `https://github.com/knoxpo/joinbud/blob/phase/1-foundation/${relative(root, target)}`;
-      body = body.replaceAll(whole, `](${published}${fragment ? `#${fragment}` : ''})`);
-    }
+    body = await publishLinks(body, path, links);
     const html = Bun.markdown.html(body, {
       headings: { ids: true },
       noHtmlBlocks: true,
