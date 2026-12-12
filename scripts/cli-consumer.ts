@@ -306,6 +306,10 @@ async function verify() {
         assert.equal(await state.getAttribute('data-mount'), mount);
         await click();
         await wait({ count: 3 });
+        // Vite coalesces same-path changes for 50 ms. Each scenario requires a
+        // distinct save, so leave that window before starting the next timer.
+        const betweenSavesMs = 100;
+        await Bun.sleep(betweenSavesMs);
         started = performance.now();
         write(
           name,
@@ -316,6 +320,7 @@ async function verify() {
         assert.match((await state.textContent()) ?? '', /previous generation retained/);
         await click();
         await wait({ count: 5 });
+        await Bun.sleep(betweenSavesMs);
         started = performance.now();
         write(
           name,
