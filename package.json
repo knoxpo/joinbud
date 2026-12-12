@@ -38,7 +38,8 @@
     "test:routing": "bun run --cwd packages/router test:browser",
     "bench:editor": "bun scripts/vscode-test.ts --benchmark",
     "test:cli": "bun scripts/cli-consumer.ts",
-    "bench:sizes": "bun benchmarks/size/run.ts"
+    "bench:sizes": "bun benchmarks/size/run.ts",
+    "test:editor:zed": "bun scripts/zed-test.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

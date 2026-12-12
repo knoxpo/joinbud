@@ -11,5 +11,6 @@
   "benchmarks/iteration-1.9/size.json": "8c6cc9a4f08d738d9cc971866f5bf1d14fc6a5994abc0265d8e5de4d4af3debc",
   "benchmarks/iteration-1.L4/native.json": "c72a399e90380c6947aa958f6d133832fcdfa8f4891e5fd7af29802e80726e7b",
   "benchmarks/iteration-1.L4/vscode.json": "a76a54be54d48aab5953f6ed7b14f7fd535ab5019a5ea04ee19cffbb124590ec",
+  "benchmarks/iteration-1.L4/zed-diagnostics.json": "de72d8611d4e40872fe625a0af121ee82c4dc21f6113cd4107ab9884a4a94953",
   "benchmarks/routing/macos-arm64.json": "129be5130fd8273f8a6c79c0b9d0fcdc61ce7d9a10d8443918573db2f7623e68"
 }
