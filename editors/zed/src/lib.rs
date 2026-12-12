@@ -1,7 +1,7 @@
 //! Zed host adapter for starting the native Joinbud server over stdio.
 //! Framework analysis lives in the native tool and is independent of this component.
 #![deny(missing_docs)]
-use zed_extension_api::{self as zed, LanguageServerId, Result, Worktree, settings::LspSettings};
+use zed_extension_api::{self as zed, LanguageServerId, Result, Worktree};
 
 struct Joinbud;
 
@@ -12,30 +12,16 @@ impl zed::Extension for Joinbud {
 
     fn language_server_command(
         &mut self,
-        server: &LanguageServerId,
+        _server: &LanguageServerId,
         worktree: &Worktree,
     ) -> Result<zed::Command> {
-        // `lsp.joinbud.binary.path` wins over PATH, matching Zed's built-in servers. Project
-        // settings can set it too, so a path inside the worktree is refused (LSP-18): a cloned
-        // repository must not choose the executable. Argv is fixed and no env is forwarded.
-        let configured = LspSettings::for_worktree(server.as_ref(), worktree)
-            .ok()
-            .and_then(|s| s.binary)
-            .and_then(|b| b.path);
-        if let Some(path) = &configured
-            && (!path.starts_with('/')
-                || path.contains("..")
-                || path.starts_with(&worktree.root_path()))
-        {
-            return Err(format!(
-                "lsp.joinbud.binary.path must be an absolute path outside the project: {path}"
-            ));
-        }
-        let command = configured
-            .or_else(|| worktree.which("joinbud"))
-            .ok_or_else(|| {
-                "No native joinbud executable: put it on PATH or set lsp.joinbud.binary.path, then run joinbud doctor --editor.".to_string()
-            })?;
+        // PATH only. `lsp.joinbud.binary.path` is deliberately unsupported: project `.zed`
+        // settings merge into it, so a cloned repository could choose the executable (LSP-18),
+        // and the sandboxed adapter cannot canonicalize paths to rule that out.
+        let command = worktree.which("joinbud").ok_or_else(|| {
+            "No native joinbud executable on PATH. Build the CLI and run joinbud doctor --editor."
+                .to_string()
+        })?;
         Ok(zed::Command {
             command,
             args: vec!["lsp".into(), "--stdio".into()],
