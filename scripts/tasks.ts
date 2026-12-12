@@ -73,6 +73,10 @@ const tasks: Record<string, () => void> = {
     tasks['examples:check']();
     tasks['docs:check']();
   },
+  'bench:signals'() {
+    run('bun', 'run', '--cwd', 'packages/signals', 'build');
+    run('bun', 'benchmarks/signals.ts');
+  },
   'verify:phase'() {
     tasks.build();
     run('bun', 'run', 'analyze');

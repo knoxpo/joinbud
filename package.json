@@ -26,7 +26,8 @@
     "bench": "bun scripts/browser.ts bench",
     "analyze": "bun scripts/analyze.ts",
     "verify:phase": "bun scripts/tasks.ts verify:phase",
-    "verify:install": "bun scripts/locked-install.ts"
+    "verify:install": "bun scripts/locked-install.ts",
+    "bench:signals": "bun scripts/tasks.ts bench:signals"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

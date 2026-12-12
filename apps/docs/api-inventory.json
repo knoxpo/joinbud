@@ -1,5 +1,54 @@
 [
   {
+    "name": "batch",
+    "description": "Defer value observers until the outermost synchronous batch completes.",
+    "signature": "export declare function batch<T>(change: () => T): T;",
+    "notes": [
+      "@typeParam T - Synchronous callback result.",
+      "@param change - Writes and explicit reads to perform in one notification boundary.",
+      "@returns The callback result after queued observers settle."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "combine",
+    "description": "Combine a tuple of signals into one stable tuple snapshot.",
+    "signature": "export declare function combine<const T extends readonly unknown[]>(sources: Sources<T>): ReadonlySignal<T>;",
+    "notes": [
+      "@typeParam T - Tuple of values corresponding to the input signals.",
+      "@param sources - Signals in tuple order.",
+      "@returns A derived tuple of their latest values."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "combine",
+        "description": "Combine a tuple of signals into one stable tuple snapshot.",
+        "signature": "export declare function combine<const T extends readonly unknown[]>(sources: Sources<T>): ReadonlySignal<T>;",
+        "notes": [
+          "@typeParam T - Tuple of values corresponding to the input signals.",
+          "@param sources - Signals in tuple order.",
+          "@returns A derived tuple of their latest values."
+        ]
+      },
+      {
+        "name": "combine",
+        "description": "Project a tuple of signal values into one derived snapshot.",
+        "signature": "export declare function combine<const T extends readonly unknown[], R>(sources: Sources<T>, projection: (values: T) => R): ReadonlySignal<R>;",
+        "notes": [
+          "@typeParam T - Tuple of values corresponding to the input signals.",
+          "@typeParam R - Projection result type.",
+          "@param sources - Signals in tuple order.",
+          "@param projection - Synchronous projection of the values tuple.",
+          "@returns The projected signal."
+        ]
+      }
+    ],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
     "name": "CompilerEnvironment",
     "description": "Runtime target that owns an independent revision stream for a source.",
     "signature": "export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';",
@@ -108,6 +157,20 @@
     "examples": ["/docs/examples/native-analysis"]
   },
   {
+    "name": "computed",
+    "description": "Cache a read-only derivation with dependencies discovered on each evaluation.",
+    "signature": "export declare function computed<T>(derive: () => T, options?: SignalOptions<T>): ReadonlySignal<T>;",
+    "notes": [
+      "@typeParam T - Value produced by the computation.",
+      "@param derive - Synchronous pure function that reads the current dependencies.",
+      "@param options - Optional comparator for retaining equivalent results.",
+      "@returns A lazy read-only signal."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
     "name": "createCompilerHost",
     "description": "Create a compiler host. The first admitted analysis launches the executable.",
     "signature": "export declare function createCompilerHost(options?: CompilerOptions): CompilerHost;",
@@ -118,6 +181,191 @@
     "packageName": "@joinbud/compiler",
     "members": [],
     "examples": ["/docs/examples/native-analysis"]
+  },
+  {
+    "name": "createReactiveScope",
+    "description": "Creates an inactive scope. Activation and disposal belong to its creator.",
+    "signature": "export declare function createReactiveScope(options?: ReactiveScopeOptions): ReactiveScope;",
+    "notes": [
+      "@param options - Policy for reporting errors from scheduled work.",
+      "@returns An independent owner with a scope-local effect queue."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "effect",
+    "description": "Schedules tracked work in the current scope and cleans it up before a rerun or deactivation.",
+    "signature": "export declare function effect(callback: () => CleanupResult): () => void;",
+    "notes": [
+      "@param callback - Synchronous work that may return a cleanup function.",
+      "@returns An idempotent function that stops the effect."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "flushEffects",
+    "description": "Settles the scope's scheduled jobs immediately and reports accumulated failures to the caller.",
+    "signature": "export declare function flushEffects(scope: ReactiveScope): void;",
+    "notes": ["@param scope - Owning scope whose queue should be drained."],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "LinkedPrevious",
+    "description": "Last successful source snapshot and the effective value before a linked reset.",
+    "signature": "export interface LinkedPrevious<S, T> {\n    source: S;\n    value: T;\n}",
+    "notes": ["@typeParam S - Source value type.", "@typeParam T - Linked signal value type."],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "source",
+        "description": "Source snapshot used by the previous computation.",
+        "signature": "source: S;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Value immediately before the source changed, including manual writes.",
+        "signature": "value: T;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "linkedSignal",
+    "description": "Create a writable derived value whose manual updates persist until its source changes.",
+    "signature": "export declare function linkedSignal<S, T>(options: LinkedSignalOptions<S, T>): WritableSignal<T>;",
+    "notes": [
+      "@typeParam S - Type read from the source.",
+      "@typeParam T - Writable derived value type.",
+      "@param options - Source, reset computation and output equality.",
+      "@returns A writable signal independent of its source's write API."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "LinkedSignalOptions",
+    "description": "Configure a writable value that can be reset or preserved when its source changes.",
+    "signature": "export interface LinkedSignalOptions<S, T> {\n    source: () => S;\n    computation: (source: S, previous: LinkedPrevious<S, T> | undefined) => T;\n    equal?: (left: T, right: T) => boolean;\n}",
+    "notes": [
+      "@typeParam S - Value tracked to decide when to recompute.",
+      "@typeParam T - Value produced by a reset and accepted by manual writes."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "source",
+        "description": "Read the dependencies that determine when the value may reset.",
+        "signature": "source: () => S;",
+        "notes": []
+      },
+      {
+        "name": "computation",
+        "description": "Choose a value using the new source and, after initialization, the previous state.",
+        "signature": "computation: (source: S, previous: LinkedPrevious<S, T> | undefined) => T;",
+        "notes": []
+      },
+      {
+        "name": "equal",
+        "description": "Decide whether to retain the previous output reference after a write or reset.",
+        "signature": "equal?: (left: T, right: T) => boolean;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "mergeSignals",
+    "description": "Collect named signals into one stable object snapshot.",
+    "signature": "export declare function mergeSignals<T extends Record<string, unknown>>(sources: Sources<T>): ReadonlySignal<T>;",
+    "notes": [
+      "@typeParam T - Record of values corresponding to the named inputs.",
+      "@param sources - Record of source signals, keyed by snapshot property.",
+      "@returns A read-only signal that retains its snapshot across equivalent values."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "ReactiveScope",
+    "description": "Owns restartable external work and final disposal callbacks.",
+    "signature": "export interface ReactiveScope {\n    run<T>(callback: () => T): T;\n    onActivate(start: () => CleanupResult): () => void;\n    onDispose(cleanup: () => void): () => void;\n    activate(): void;\n    deactivate(): void;\n    dispose(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "run",
+        "description": "Runs synchronous code with this scope as the owner for new effects and watches.",
+        "signature": "run<T>(callback: () => T): T;",
+        "notes": [
+          "@typeParam T - Callback return type.",
+          "@param callback - Work performed within the synchronous registration context.",
+          "@returns The result of the callback. Async continuations require explicit scope entry."
+        ]
+      },
+      {
+        "name": "onActivate",
+        "description": "Registers work that starts on activation and may return a matching cleanup.",
+        "signature": "onActivate(start: () => CleanupResult): () => void;",
+        "notes": [
+          "@param start - Called once per active period and immediately for an already active scope.",
+          "@returns A function to remove the registration and clean up active work."
+        ]
+      },
+      {
+        "name": "onDispose",
+        "description": "Registers final cleanup in reverse registration order.",
+        "signature": "onDispose(cleanup: () => void): () => void;",
+        "notes": [
+          "@param cleanup - Callback invoked once when the scope is disposed.",
+          "@returns A function to release the registration before disposal."
+        ]
+      },
+      {
+        "name": "activate",
+        "description": "Starts registered work. Repeated calls while active have no effect.",
+        "signature": "activate(): void;",
+        "notes": []
+      },
+      {
+        "name": "deactivate",
+        "description": "Stops active work and allows a later activation to restart it.",
+        "signature": "deactivate(): void;",
+        "notes": []
+      },
+      {
+        "name": "dispose",
+        "description": "Stops active work, invokes final cleanup, and closes the registration context.",
+        "signature": "dispose(): void;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "ReactiveScopeOptions",
+    "description": "Configures error delivery from a scope's scheduled effects.",
+    "signature": "export interface ReactiveScopeOptions {\n    onError?: (error: unknown) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "onError",
+        "description": "Receives failures after unrelated jobs finish. Without a handler, a microtask reports the error.",
+        "signature": "onError?: (error: unknown) => void;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/reactivity"]
   },
   {
     "name": "ReadonlySignal",
@@ -152,6 +400,22 @@
     "examples": ["/docs/examples/counter"]
   },
   {
+    "name": "select",
+    "description": "Select a portion of a signal and publish only distinct projected values.",
+    "signature": "export declare function select<S, T>(source: ReadonlySignal<S>, selector: (value: S) => T, equal?: (a: T, b: T) => boolean): ReadonlySignal<T>;",
+    "notes": [
+      "@typeParam S - Source value type.",
+      "@typeParam T - Selected value type.",
+      "@param source - Signal to project.",
+      "@param selector - Synchronous projection of the input.",
+      "@param equal - Comparator for selected values, defaulting to Object.is.",
+      "@returns A read-only selection."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
     "name": "signal",
     "description": "Creates an independently owned synchronous value and its observation API.",
     "signature": "export declare function signal<T>(initial: T, options?: SignalOptions<T>): WritableSignal<T>;",
@@ -163,7 +427,7 @@
     ],
     "packageName": "@joinbud/signals",
     "members": [],
-    "examples": ["/docs/examples/counter"]
+    "examples": ["/docs/examples/counter", "/docs/examples/reactivity"]
   },
   {
     "name": "SignalOptions",
@@ -224,6 +488,50 @@
       }
     ],
     "examples": ["/docs/examples/counter"]
+  },
+  {
+    "name": "untracked",
+    "description": "Read signals without adding dependencies to the surrounding evaluation.",
+    "signature": "export declare function untracked<T>(read: () => T): T;",
+    "notes": [
+      "@typeParam T - Synchronous callback result.",
+      "@param read - Operation whose reads should be isolated from the caller.",
+      "@returns The callback result."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "watch",
+    "description": "Observes explicit source reads. Reads inside the callback do not add dependencies.",
+    "signature": "export declare function watch<T>(source: () => T, callback: (value: T, previous: T | undefined) => CleanupResult, options?: WatchOptions): () => void;",
+    "notes": [
+      "@typeParam T - Snapshot returned by the source.",
+      "@param source - Synchronous reader of the values to observe.",
+      "@param callback - Receives the latest and previous snapshot and may return cleanup.",
+      "@param options - Initial delivery policy.",
+      "@returns An idempotent function to stop this watch."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/reactivity"]
+  },
+  {
+    "name": "WatchOptions",
+    "description": "Controls the first callback delivery for a watch in each active period.",
+    "signature": "export interface WatchOptions {\n    emitInitial?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "emitInitial",
+        "description": "Deliver the first source snapshot with an undefined previous value. Defaults to false.",
+        "signature": "emitInitial?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/reactivity"]
   },
   {
     "name": "WritableSignal",
