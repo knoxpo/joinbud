@@ -153,14 +153,34 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       if (options.routes) await generate(this.environment.name, (p) => this.addWatchFile(p));
     },
     async transform(code, id) {
-      if (
-        options.routes &&
-        this.environment.mode === 'dev' &&
-        id === resolve(root, '.joinbud/routes.ts')
-      ) {
+      if (options.routes && id === resolve(root, '.joinbud/routes.ts')) {
         if (routeError) throw new Error(routeError);
-        if (this.environment.config.consumer !== 'client') return null;
-        const source = new MagicString(code).append(routeUpdates);
+        const client = this.environment.config.consumer === 'client';
+        const source = new MagicString(code);
+        const marker =
+          /^\/\/ Joinbud target policies (.+)\nconst requiresRouteData = false;\nconst targetPolicies: [^\n]+$/m.exec(
+            code,
+          );
+        if (marker) {
+          const target = client ? 'client' : 'server';
+          const modules = JSON.parse(marker[1]);
+          const path = modules[target];
+          if (
+            path !== undefined &&
+            (typeof path !== 'string' || !path.startsWith('../') || !path.endsWith(`.${target}.ts`))
+          )
+            throw Error('Invalid generated policy module');
+          source.overwrite(
+            marker.index,
+            marker.index + marker[0].length,
+            `const requiresRouteData = ${client && Boolean(modules.server)};\n` +
+              (path
+                ? `import {policies as targetPolicies} from ${JSON.stringify(path)};`
+                : 'const targetPolicies = {};'),
+          );
+        }
+        if (client && this.environment.mode === 'dev') source.append(routeUpdates);
+        else if (!marker) return null;
         return { code: source.toString(), map: source.generateMap({ source: id, hires: true }) };
       }
       if (
@@ -233,8 +253,8 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         const s = state(name),
           dir = resolve(root, '.joinbud');
         await mkdir(dir, { recursive: true });
-        const path = resolve(dir, 'build-' + name + '.json'),
-          temp = path + '.' + randomUUID() + '.tmp';
+        const path = resolve(dir, `build-${name}.json`),
+          temp = `${path}.${randomUUID()}.tmp`;
         const report = relative(
           root,
           resolve(
@@ -248,12 +268,12 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         try {
           await writeFile(
             temp,
-            JSON.stringify({
+            `${JSON.stringify({
               generation: s.build,
               routeGeneration: s.routeGeneration,
               environment: name,
               report,
-            }) + '\n',
+            })}\n`,
             { flag: 'wx' },
           );
           await rename(temp, path);

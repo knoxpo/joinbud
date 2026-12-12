@@ -92,6 +92,8 @@ export type RouteResolver<Match extends RouteMatch = RouteMatch, Value = unknown
 
 /** Provider, guard, and resolver declaration fields shared by explicit and generated routes. */
 export interface RoutePolicies {
+  /** Generated browser manifests with server policies require an authoritative data endpoint for navigation. */
+  readonly requiresRouteData?: boolean;
   /** Mark a route with a required client-only entry decision. The initial server host reports a configuration error for this route. */
   readonly entryEnvironment?: 'shared' | 'client';
   /** Local dependencies. A changed route identity receives a distinct child injector. */

@@ -4214,6 +4214,12 @@
         "notes": []
       },
       {
+        "name": "requiresRouteData",
+        "description": "Generated browser manifests with server policies require an authoritative data endpoint for navigation.",
+        "signature": "readonly requiresRouteData?: boolean;",
+        "notes": []
+      },
+      {
         "name": "entryEnvironment",
         "description": "Mark a route with a required client-only entry decision. The initial server host reports a configuration error for this route.",
         "signature": "readonly entryEnvironment?: 'shared' | 'client';",
@@ -4483,12 +4489,18 @@
   {
     "name": "RoutePolicies",
     "description": "Provider, guard, and resolver declaration fields shared by explicit and generated routes.",
-    "signature": "export interface RoutePolicies {\n    readonly entryEnvironment?: 'shared' | 'client';\n    readonly providers?: readonly Provider[];\n    readonly canMatch?: readonly EntryGuard[];\n    readonly canActivate?: readonly EntryGuard[];\n    readonly canActivateChild?: readonly EntryGuard[];\n    readonly canDeactivate?: readonly LeaveGuard[];\n    readonly resolve?: Readonly<Record<string, RouteResolver>>;\n}",
+    "signature": "export interface RoutePolicies {\n    readonly requiresRouteData?: boolean;\n    readonly entryEnvironment?: 'shared' | 'client';\n    readonly providers?: readonly Provider[];\n    readonly canMatch?: readonly EntryGuard[];\n    readonly canActivate?: readonly EntryGuard[];\n    readonly canActivateChild?: readonly EntryGuard[];\n    readonly canDeactivate?: readonly LeaveGuard[];\n    readonly resolve?: Readonly<Record<string, RouteResolver>>;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "requiresRouteData",
+        "description": "Generated browser manifests with server policies require an authoritative data endpoint for navigation.",
+        "signature": "readonly requiresRouteData?: boolean;",
+        "notes": []
+      },
       {
         "name": "entryEnvironment",
         "description": "Mark a route with a required client-only entry decision. The initial server host reports a configuration error for this route.",

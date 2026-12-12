@@ -277,6 +277,8 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
           byTrail.set(JSON.stringify(match.trail), match);
           continue;
         }
+        if (match.route.requiresRouteData && !options.loadData)
+          reject('missing-route-data-endpoint', match.route.id);
         if (options.environment === 'server' && match.route.entryEnvironment === 'client')
           reject('client-entry-requires-boundary', match.route.id);
         for (let depth = 1; depth < match.trail.length; depth++) {

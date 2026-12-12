@@ -46,6 +46,8 @@ struct Config {
     entry: Option<String>,
     export_name: Option<String>,
     files: Option<String>,
+    client_policies: Option<String>,
+    server_policies: Option<String>,
 }
 
 #[derive(Default)]
@@ -416,6 +418,50 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
         }
         rows.extend(build.file_tree(&root, &dir, &dir, "", "primary", None)?);
     }
+    let mut targets = BTreeMap::new();
+    for (target, input) in [
+        ("server", cfg.server_policies),
+        ("client", cfg.client_policies),
+    ] {
+        if let Some(input) = input {
+            let file = inside(&root, &input)?;
+            let module = format!("../{}", relative(&root, &file)?);
+            if !module.ends_with(&format!(".{target}.ts")) || module.contains(['?', '#']) {
+                return Err(err(format!("expected a .{target}.ts policy module")));
+            }
+            let project = route_project::load(
+                &root,
+                Some(&file),
+                &Default::default(),
+                &mut Default::default(),
+                &|| false,
+            )?;
+            build.read(&file)?;
+            for (path, (source, _)) in project.files {
+                if !path.starts_with(root.join(".joinbud")) {
+                    build.track(&path, source.to_string())?;
+                }
+            }
+            targets.insert(target, module);
+        }
+    }
+    let binding = if targets.is_empty() {
+        "export const routes = authored as Saved<typeof authored>;".to_string()
+    } else {
+        format!(
+            r#"// Joinbud target policies {}
+const requiresRouteData = false;
+const targetPolicies: Record<string, TargetPolicy> = missingTarget();
+function missingTarget(): Record<string, TargetPolicy> {{ throw Error('Target policies require Joinbud Vite routing'); }}
+{}
+const knownIds = new Set<string>({});
+for (const id of Object.keys(targetPolicies)) if (!knownIds.has(id)) throw Error('Unknown policy route ' + id);
+export const routes = attachPolicies(authored, targetPolicies) as unknown as Saved<typeof authored>;"#,
+            serde_json::to_string(&targets)?,
+            include_str!("route-policies.ts.inc"),
+            serde_json::to_string(&build.ids)?
+        )
+    };
     let emitted = format!(
         r#"import {{ defineRoutes, type RouteDefinition, type RouteTarget, type RouteId as IdOf, type RouteMatchFor, type EntryGuard, type LeaveGuard, type RouteResolver }} from '@joinbud/router';
 {}
@@ -423,8 +469,8 @@ const authored = defineRoutes([{}]);
 // TypeScript can add the broad contextual RouteDefinition[] to a literal lazy import union.
 // The native analyzer accepted only a statically enumerable graph. Retain its inferred tuples.
 type Saved<T> = T extends readonly RouteDefinition[] ? number extends T['length'] ? never : {{ readonly [K in keyof T]: Saved<T[K]> }} : T extends RouteDefinition ? {{ [K in keyof T]: K extends 'loadChildren' ? T[K] extends () => Promise<infer G> ? () => Promise<Saved<G>> : never : K extends 'children' ? Saved<T[K]> : T[K] }} : T;
-/** Shared explicit and file-authored route declarations. */
-export const routes = authored as Saved<typeof authored>;
+/** Explicit and file-authored routes for this environment. */
+{binding}
 /** Typed navigation inputs inferred from the saved route tree and codec declarations. */
 export type NavigationTarget = RouteTarget<typeof routes>;
 /** Stable IDs for all saved primary and named routes. */
