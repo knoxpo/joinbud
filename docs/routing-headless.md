@@ -10,7 +10,9 @@
 
 A successful `recognize(href)` returns a candidate plan. `plan.get(id)` infers the inherited parameter and decoded query fields for the selected ID. `plan.url.queryPairs` retains repeated raw query fields, including fields outside an individual route's codec contract. The plan's `instanceKey` reflects the root ID, placement trail and consumed concrete segments. Retained ancestors keep their keys when a child outlet opens. Changing a business parameter produces a new key. Assign distinct root IDs to independent applications, and reuse the matching ID across one server/client pair.
 
-Query codecs validate raw repeated values and serialize typed inputs. The matcher calls each applicable parser with an empty list for an absent field. Defaults and required-value errors therefore belong to the codec. Share the same codec object when overlapping active routes use the same query key. Codec callbacks should be pure and return immutable application values.
+Use `defineQuery` to preserve the input type of each codec. A field with `required: true` needs a value on absolute navigation and in the URL, including when inherited by a child. An absent optional field passes an empty list to the parser. Share the same codec object when overlapping active routes use the same query key. Codec callbacks should be pure and return immutable application values.
+
+`query.integer` validates decimal safe integers against inclusive bounds. `query.enum` accepts declared choices. Both reject repeated scalar fields and omit the default on serialization. `query.repeated()` preserves string order, duplicates and empty values. For an active route, `matcher.queryHref(plan, 'invoices', { page: 2 }, ['tag'])` updates the page, removes the optional tag and preserves unrelated raw keys, the fragment and outlet assignments. The [checked example](../apps/docs/examples/routing.ts) exercises this merge and removal. Absolute navigation replaces the query.
 
 ## Build links
 

@@ -200,3 +200,20 @@ try {
   navigation.dispose();
   root.dispose();
 }
+
+import { defineQuery, query } from '@joinbud/router';
+
+const invoiceQuery = defineQuery({
+  view: query.enum(['full', 'compact'], { default: 'full' }),
+  page: query.integer({ min: 1, default: 1 }),
+  tag: query.repeated(),
+});
+const invoiceList = createRouteMatcher(
+  defineRoutes([{ id: 'invoices', path: 'invoices', query: invoiceQuery }]),
+  { rootId: 'invoice-list' },
+);
+const listPlan = await invoiceList.recognize('/invoices?tag=open&tag=due&locale=en');
+const nextPage = await invoiceList.queryHref(listPlan, 'invoices', { page: 2 }, ['tag']);
+const pagePlan = await invoiceList.recognize(nextPage);
+assert.equal(pagePlan.get('invoices')?.queryParams.page, 2);
+assert.equal(pagePlan.get('invoices')?.queryParamMap.get('locale'), 'en');

@@ -1,6 +1,13 @@
 import type { NavigationTarget } from './.joinbud/routes.ts';
 
 const accept = (target: NavigationTarget) => target;
+accept({ routeId: 'search', query: { term: 'invoice' } });
+// @ts-expect-error The generated target requires the search codec's input.
+accept({ routeId: 'search' });
+// @ts-expect-error An empty input table still omits the required search key.
+accept({ routeId: 'search', query: {} });
+// @ts-expect-error A no-parameter target cannot take path parameters.
+accept({ routeId: 'search', query: { term: 'invoice' }, params: { invoiceId: '1' } });
 accept({ routeId: 'audit', params: { workspaceId: 'west' }, query: { page: 2 } });
 // @ts-expect-error The dynamic owner parameter is required in its named outlet.
 accept({ routeId: 'audit' });

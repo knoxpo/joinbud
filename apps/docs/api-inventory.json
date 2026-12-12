@@ -829,6 +829,21 @@
     "examples": ["/docs/examples/streaming"]
   },
   {
+    "name": "defineQuery",
+    "description": "Retain field names and their individual input and output contracts.",
+    "signature": "export declare function defineQuery<const Fields extends Readonly<Record<string, QueryCodec<never, unknown>>>>(fields: Fields): Readonly<Fields>;",
+    "notes": [
+      "@typeParam Fields - Named codecs for a route or shared group of routes.",
+      "@param fields - One codec per decoded URL key.",
+      "@returns A frozen table preserving the supplied codec identities."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
     "name": "defineRoutes",
     "description": "Retain literal IDs, route patterns and codec types while checking the declaration shape.",
     "signature": "export declare function defineRoutes<const Routes extends readonly RouteDefinition[]>(routes: Routes): Routes;",
@@ -3143,9 +3158,20 @@
     "examples": []
   },
   {
+    "name": "query",
+    "description": "Standard URL codecs for scalar and repeated fields.",
+    "signature": "query: Readonly<{\n    integer(options: {\n        readonly default: number;\n        readonly min?: number;\n        readonly max?: number;\n    }): QueryCodec<number, number>;\n    enum<const Value extends string>(choices: readonly Value[], options: {\n        readonly default: NoInfer<Value>;\n    }): QueryCodec<Value, Value>;\n    repeated(): QueryCodec<readonly string[], readonly string[]>;\n}>",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
     "name": "QueryCodec",
     "description": "Convert one repeated raw query field into application data and encode typed navigation inputs.",
-    "signature": "export interface QueryCodec<Input, Output> {\n    parse(values: readonly string[]): Output;\n    serialize(value: Input): readonly string[];\n}",
+    "signature": "export interface QueryCodec<Input, Output> {\n    readonly required?: boolean;\n    parse(values: readonly string[]): Output;\n    serialize(value: Input): readonly string[];\n}",
     "notes": [
       "@typeParam Input - Value accepted when constructing a navigation URL.",
       "@typeParam Output - Validated value available to route consumers."
@@ -3154,6 +3180,12 @@
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "required",
+        "description": "Require an explicit value on absolute navigation and in incoming URLs.",
+        "signature": "readonly required?: boolean;",
+        "notes": []
+      },
       {
         "name": "parse",
         "description": "Validate all raw values for this key. Empty input can select the codec's default.",
@@ -4314,7 +4346,7 @@
   {
     "name": "RouteMatcher",
     "description": "Headless URL recognition and construction bound to one route tree.",
-    "signature": "export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {\n    recognize(href: string, options?: RecognitionOptions): Promise<RoutePlan<Routes>>;\n    href(target: RouteTarget<Routes>, validate?: boolean): Promise<string>;\n    outletHref(plan: RoutePlan<Routes>, owner: RouteMatch | null, name: string, segments: readonly string[] | null): Promise<string>;\n}",
+    "signature": "export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {\n    recognize(href: string, options?: RecognitionOptions): Promise<RoutePlan<Routes>>;\n    href(target: RouteTarget<Routes>, validate?: boolean): Promise<string>;\n    queryHref<Key extends RouteId<Routes>>(plan: RoutePlan<Routes>, id: Key, values: Partial<Inputs<ForId<Routes, NoInfer<Key>>['query']>>, remove?: readonly Exclude<keyof ForId<Routes, NoInfer<Key>>['query'], RequiredKeys<ForId<Routes, NoInfer<Key>>['query']>>[]): Promise<string>;\n    outletHref(plan: RoutePlan<Routes>, owner: RouteMatch | null, name: string, segments: readonly string[] | null): Promise<string>;\n}",
     "notes": [
       "@typeParam Routes - Root declarations providing route ID, inherited parameter and query types."
     ],
@@ -4340,6 +4372,19 @@
           "@param target - Route-specific inherited parameters and typed query inputs.",
           "@param validate - Verify structural recognition by default. A navigation pipeline can defer validation to guarded recognition.",
           "@returns A canonical URL. Cold lazy targets require a static ancestor hint."
+        ]
+      },
+      {
+        "name": "queryHref",
+        "description": "Merge typed changes into an active route while preserving other raw keys and outlets.",
+        "signature": "queryHref<Key extends RouteId<Routes>>(plan: RoutePlan<Routes>, id: Key, values: Partial<Inputs<ForId<Routes, NoInfer<Key>>['query']>>, remove?: readonly Exclude<keyof ForId<Routes, NoInfer<Key>>['query'], RequiredKeys<ForId<Routes, NoInfer<Key>>['query']>>[]): Promise<string>;",
+        "notes": [
+          "@typeParam Key - Active route that owns or inherits the changed fields.",
+          "@param plan - Recognized plan from this matcher.",
+          "@param id - Active declaration ID.",
+          "@param values - Query inputs to encode, leaving omitted keys unchanged.",
+          "@param remove - Optional fields to remove explicitly.",
+          "@returns Canonical URL validated against every active branch."
         ]
       },
       {
