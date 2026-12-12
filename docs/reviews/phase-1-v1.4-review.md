@@ -39,3 +39,19 @@ The implementation was planned from the v1.1 PRD and the design conversation; th
 ## Checks run for this review
 
 `cargo test --workspace`, `cargo clippy --workspace --all-targets -D warnings`, `bun run build:editor-adapters`, `bun run routes:generate && bun run routes:check`, `bun run test:editor:vscode` (VS Code 1.148.0, macOS ARM64). Zed was not driven interactively for this review.
+
+## Resolution of open items
+
+| #   | Resolution                                                                                                                                                                                                                                                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | Per-ID evidence map in [acceptance.md](../acceptance.md); six focused passes added tests or implementation for the gaps it listed. Independent agent review of this branch is recorded with the PR. Remaining partial IDs are listed in the map's Gaps section. |
+| O2  | `joinbud routes inspect [--json]` (IDs, composed paths, owners, lazy boundaries, policies, entry eligibility, file-authored routes).                                                                                                                            |
+| O3  | Binding moved to `@joinbud/react/router`; `@joinbud/router` has no React dependency. Router-free bundle audit in `bench:sizes` (A-74).                                                                                                                          |
+| O4  | [ADR-01–ADR-22](../decisions/README.md), [ARCHITECTURE](../ARCHITECTURE.md), [CONTRIBUTING](../CONTRIBUTING.md), [CODE_DOCUMENTATION](../CODE_DOCUMENTATION.md).                                                                                                |
+| O5  | LSP inside `joinbud-cli` recorded in ADR-18; `@joinbud/testing` deferred in ADR-21.                                                                                                                                                                             |
+| O6  | VS Code host test asserts Joinbud diagnostics, hover, definition, multi-root and restart, with a control launch. Zed multi-root/restart remain manual.                                                                                                          |
+| O7  | Measured below 1 ms on the fixture; not cached (ADR-18).                                                                                                                                                                                                        |
+| O8  | Forms status sweeps now visit only nodes that can hold a status: 1,000-field trace 12.3 → 4.6 ms warm (React control 1.2 ms, n=30). Remaining cost is whole-value recomputation in signals (ADR-22).                                                            |
+| O9  | `joinbud bench` records PERF-02 metadata; `test:ssr` covers request isolation, streams and router server requests.                                                                                                                                              |
+
+Additional defects found while closing gaps: retained routes reran checks and resolvers on sibling-outlet and unknown-query changes (ROUTE-21, fixed); guide anchors were never validated and escaped TSDoc braces kept their backslashes (docs gates, fixed); the route entry in `joinbud.routes.json` briefly replaced the app entry and dropped DI providers from `joinbud analyze` (fixed before merge).

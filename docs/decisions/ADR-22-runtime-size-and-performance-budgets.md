@@ -21,7 +21,7 @@ Phase 1 compute overhead is zero: `bun run analyze` and `tests/phase-dependencie
 
 ## Open item
 
-The invoice 1,000-field validation/edit trace measured 18.55 ms for Joinbud against 1.70 ms for the React control ([measurements](../../benchmarks/iteration-1.9/README.md)). There is no decision yet on whether this is acceptable, needs a fix, or needs a scoped budget. One of 1,260 client drafts stayed reachable after three GCs and is unexplained.
+The invoice 1,000-field validation/edit trace measured 18.55 ms for Joinbud against 1.70 ms for the React control ([measurements](../../benchmarks/iteration-1.9/README.md)). Root cause: every edit and `validate()` swept all ~2,000 nodes. After tracking only nodes that can hold a status, a paired local rerun (30 rounds, Chrome, M1 Max) measured 4.6 ms warm against a 1.2 ms React control, down from 12.3 ms on the same setup. The remainder is whole-value recomputation of 1,000 per-field signals per `validate()`. The archived dataset still shows the pre-fix numbers until `benchmarks/integration/run.ts` reruns on a committed head. One of 1,260 client drafts stayed reachable after three GCs and is unexplained.
 
 ## Proposed decision
 
