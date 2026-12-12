@@ -1,6 +1,7 @@
 //! Native Joinbud compiler transport. Stdout is exclusively for framed responses.
 #![deny(missing_docs, rustdoc::broken_intra_doc_links)]
 
+use joinbud_analysis::{ANALYZER_VERSION, analyze};
 use joinbud_compiler::{MAX_FRAME_BYTES, read_frame, write_frame};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -66,17 +67,22 @@ fn dispatch(active: &mut Option<String>, request: &Request) -> Result<Value, &'s
             return Err("invalid handshake");
         }
         *active = Some(h.session_id.clone());
-        return Ok(json!({"maxFrameBytes": MAX_FRAME_BYTES}));
+        return Ok(json!({"maxFrameBytes": MAX_FRAME_BYTES, "analyzerVersion": ANALYZER_VERSION}));
     }
     if active.as_ref() != Some(&h.session_id) {
         return Err("session handshake required");
     }
 
     match h.method.as_str() {
-        "analyze" => {
+        "analyze" | "inspect" => {
             let value: Source = serde_json::from_value(request.payload.clone())
                 .map_err(|_| "analyze requires a source string")?;
-            Ok(json!({"utf8Bytes": value.source.len(), "lines": value.source.lines().count()}))
+            let facts = analyze(std::path::Path::new(&h.source_id), &value.source);
+            let mut result = json!({"utf8Bytes": facts.utf8_bytes, "lines": facts.lines});
+            if h.method == "inspect" {
+                result["imports"] = json!(facts.imports);
+            }
+            Ok(result)
         }
         "shutdown" if request.payload == json!({}) => Ok(json!({})),
         _ => Err("unsupported method or payload"),
