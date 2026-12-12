@@ -117,6 +117,8 @@ const tasks: Record<string, () => void> = {
     };
     zed('build', '--release', '--target', 'wasm32-wasip2');
     zed('clippy', '--target', 'wasm32-wasip2', '--', '-D', 'warnings');
+    // The launch-command unit test calls no WASM import, so it runs on the host target.
+    zed('test');
     const tree = Bun.spawnSync(['cargo', 'tree', '--locked', '--prefix', 'none'], {
       cwd: 'editors/zed',
     });
