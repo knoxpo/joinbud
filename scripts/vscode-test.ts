@@ -37,7 +37,11 @@ writeFileSync(
 );
 writeFileSync(
   resolve(fixture, 'package.json'),
-  JSON.stringify({ name: 'joinbud-editor-fixture', private: true }),
+  JSON.stringify({
+    name: 'joinbud-editor-fixture',
+    private: true,
+    dependencies: { '@joinbud/signals': '*' },
+  }),
 );
 writeFileSync(
   resolve(fixture, 'tsconfig.json'),
@@ -60,6 +64,14 @@ writeFileSync(
   }),
 );
 const benchmark = process.argv.includes('--benchmark');
+const workspace = resolve(root, 'test-results/editor.code-workspace');
+if (!benchmark) {
+  const plain = resolve(root, 'test-results/editor-plain');
+  mkdirSync(plain, { recursive: true });
+  writeFileSync(resolve(plain, 'package.json'), JSON.stringify({ name: 'plain' }));
+  writeFileSync(resolve(plain, 'ordinary.ts'), 'export const name = "plain";\n');
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: fixture }, { path: plain }] }));
+}
 const control = resolve(root, 'test-results/empty-editor-extension');
 mkdirSync(control, { recursive: true });
 writeFileSync(
@@ -95,7 +107,7 @@ for (const enabled of order) {
       enabled ? resolve(root, 'editors/vscode') : control,
       '--extensionTestsPath',
       resolve(root, 'editors/vscode/test/host.cjs'),
-      fixture,
+      benchmark ? fixture : workspace,
     ],
     {
       env: {

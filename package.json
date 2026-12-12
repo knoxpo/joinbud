@@ -39,7 +39,9 @@
     "bench:editor": "bun scripts/vscode-test.ts --benchmark",
     "test:cli": "bun scripts/cli-consumer.ts",
     "bench:sizes": "bun benchmarks/size/run.ts",
-    "test:editor:zed": "bun scripts/zed-test.ts"
+    "test:editor:zed": "bun scripts/zed-test.ts",
+    "build:editor-adapters": "bun scripts/editor-build.ts zed",
+    "build:native-tools": "bun scripts/editor-build.ts native"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

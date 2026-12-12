@@ -11,7 +11,7 @@ interface Manifest {
 }
 
 const tools =
-  /^(?:@biomejs\/|@shikijs\/|@microsoft\/tsdoc$|fumadocs-|shiki$|typedoc$|typescript(?:-api)?$|vite$|@vitejs\/|@joinbud\/(?:compiler|vite|devtools|.*compute)|@webassemblyjs\/|@wasmer\/|wasm-bindgen)/;
+  /^(?:@biomejs\/|@shikijs\/|@microsoft\/tsdoc$|fumadocs-|shiki$|typedoc$|typescript(?:-api)?$|vite$|@vitejs\/|@joinbud\/(?:compiler|vite|devtools|editor|lsp|.*compute)|@webassemblyjs\/|@wasmer\/|wasm-bindgen|vscode(?:-|$)|@vscode\/|joinbud-(?:editor|zed|lsp)$)/;
 
 function manifestPath(name: string, from: string): string | undefined {
   const require = createRequire(from);

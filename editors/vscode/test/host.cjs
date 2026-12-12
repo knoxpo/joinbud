@@ -112,7 +112,22 @@ exports.run = async () => {
     assert(completion.items.some((item) => (item.label.label ?? item.label) === 'quantity'));
     samples.push({ editMs: submitted - t, completionMs: performance.now() - submitted });
   }
+  const mixed = vscode.workspace.workspaceFolders.length > 1;
+  if (api && mixed) {
+    const plain = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[1].uri, 'ordinary.ts');
+    await vscode.workspace.openTextDocument(plain);
+    assert.equal(await api.documentStatus(plain), undefined);
+    const prior = serverMemory();
+    await vscode.commands.executeCommand('joinbud.restart');
+    await until(async () => {
+      const state = await api.documentStatus(uri);
+      return state?.documentVersion === doc.version && state.imports.includes('@joinbud/router');
+    }, 'restart recovering current unsaved text');
+    assert.equal(await api.documentStatus(plain), undefined);
+    if (prior) assert.throws(() => process.kill(prior.pid, 0), { code: 'ESRCH' });
+  }
   const result = {
+    mixedWorkspaceAndRestart: !!api && mixed,
     host: vscode.version,
     server: api?.serverInfo.name ?? null,
     biome: biome.packageJSON.version,

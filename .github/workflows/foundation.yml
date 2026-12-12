@@ -19,6 +19,8 @@ jobs:
         run: bun run quality
       - name: Inspect phase boundary
         run: bun run verify:phase
+      - name: Verify staged native tools with a clean local consumer
+        run: bun run build:native-tools
       - name: Exercise production React and hydration
         env:
           CHROME_PATH: /usr/bin/google-chrome
