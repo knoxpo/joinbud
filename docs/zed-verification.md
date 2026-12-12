@@ -18,13 +18,21 @@ The harness launches a child with `ZED_STATELESS=1` and a dedicated user-data di
 
 ## Verify the interactive operations
 
-The diagnostics run leaves ordinary completion, an unsaved change and applied document formatting unverified. To exercise those operations, run `bun scripts/zed-test.ts --interactive` and select the **joinbud-zed-verification.ts** tab in the **zed-workspace** window. Follow the prompts in order.
+Run `bun scripts/zed-test.ts --interactive` and select **joinbud-zed-verification.ts** in the **zed-workspace** window. Keep the terminal visible and wait for each confirmation before continuing. The test uses Zed’s built-in [command palette](https://zed.dev/docs/getting-started) and leaves your keyboard shortcuts alone.
 
-1. At line 8, immediately after `item.`, press **Command+Option+1**. The test waits for vtsls to return the `quantity` completion.
-2. Press **Escape**, then **Space**. All three servers must receive the changed document while the saved file retains its original contents.
-3. Press **Command+Option+2**. The test waits for a nonempty Biome formatting response.
-4. Press **Command+S**. The test checks the formatted file and the absence of any Joinbud formatting request.
+1. On line 8 place the cursor between the dot and `quantity` in `item.quantity;`. Press **Command+Shift+P**, choose `editor: show completions` and press **Return**. Leave the suggestion open until the terminal confirms that vtsls returned `quantity`.
+2. Press **Escape**, then **Space**. Leave this change unsaved. All three servers must receive the changed document while the saved file retains its original contents.
+3. When the terminal confirms the unsaved edit, press **Command+Shift+P**, choose `editor: format` and press **Return**. The test waits for Biome to return edits for the entire document.
+4. At the save prompt, press **Command+S**. The test checks the formatted file and the absence of any Joinbud formatting request.
 
-The shortcuts exist only in the temporary fixture keymap. The runner allows ten minutes per operation and records observed steps in `test-results/zed-host/interactive.json`. [Zed completion commands](https://zed.dev/docs/completions) · [Zed editor actions](https://zed.dev/docs/all-actions)
+The runner allows ten minutes per operation and records observed steps in `test-results/zed-host/interactive.json`. If a previous run is still waiting for the completion shortcut, use the same palette command in that window. If it has timed out, start a new run. [Zed completion commands](https://zed.dev/docs/completions) · [Zed editor actions](https://zed.dev/docs/all-actions)
 
-The subsequent interactive run again observed all three diagnostic providers. Desktop control expired before the first completion request. The harness timed out at that step, restored the fixture and released its lock. Completion, unsaved editing and formatting remain open for this host.
+## Interactive result on December 12, 2026
+
+The first shortcut-based attempt recorded no completion request. At 21:53 IST the command palette run passed all four checks in Zed 1.32.0. The [interactive trace](../benchmarks/iteration-1.L4/zed-interactive.json) records the following sequence.
+
+- All three servers opened version 0 and reported their own diagnostics. At line 8, column 6, vtsls returned `quantity`.
+- All three servers received version 1 while the original file remained unchanged on disk.
+- Zed sent the formatting request to Biome alone. Biome returned 44 edits and all three servers received version 2. Joinbud received the save notification. The harness checked the saved text for `const item = { quantity: 2 }` and exited successfully.
+
+After teardown, the fixture and test settings matched their pre-run SHA-256 hashes. The harness terminates its isolated host after saving. This run does not measure graceful shutdown, rename or latency.

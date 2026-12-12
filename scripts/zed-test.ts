@@ -8,8 +8,7 @@ const interactive = process.argv.includes('--interactive');
 const profile = join(root, '.tools/editors/zed-profile'),
   workspace = join(root, 'test-results/zed-workspace');
 const fixture = join(workspace, 'joinbud-zed-verification.ts'),
-  settings = join(profile, 'config/settings.json'),
-  keymap = join(profile, 'config/keymap.json');
+  settings = join(profile, 'config/settings.json');
 const result = join(root, 'test-results/zed-host'),
   trace = join(result, 'trace.jsonl');
 const zed = process.env.ZED_BINARY ?? '/Applications/Zed.app/Contents/MacOS/zed';
@@ -108,18 +107,6 @@ async function run() {
     biome: wire('biome', biome, ['lsp-proxy']),
   };
   replace(settings, JSON.stringify(config));
-  replace(
-    keymap,
-    JSON.stringify([
-      {
-        context: 'Editor',
-        bindings: {
-          'cmd-alt-1': 'editor::ShowCompletions',
-          'cmd-alt-2': 'editor::Format',
-        },
-      },
-    ]),
-  );
   const text = [
     "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
     "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
@@ -198,7 +185,7 @@ async function run() {
     evidence();
     if (!interactive) return;
     console.log(
-      'In the joinbud-zed-verification.ts tab of zed-workspace, leave the cursor immediately after item. on line 8 and press Command+Option+1 for completion.',
+      'In zed-workspace, focus joinbud-zed-verification.ts on line 8 between the dot and quantity. Press Command+Shift+P, choose "editor: show completions" and press Return. Leave the suggestion open until this terminal confirms completion.',
     );
     await until(
       () => observed('vtsls', 'completed', (e) => !!e.labels?.includes('quantity')),
@@ -214,7 +201,9 @@ async function run() {
     assert.equal(readFileSync(fixture, 'utf8'), text);
     statuses.unsavedEdit = 'passed';
     evidence();
-    console.log('Unsaved edit verified. Press Command+Option+2 to format with Biome.');
+    console.log(
+      'Unsaved edit verified. Press Command+Shift+P, choose "editor: format" and press Return. Wait for the save prompt.',
+    );
     await until(
       () => observed('biome', 'formatted', (e) => (e.edits ?? 0) > 0),
       'Biome formatting edits',
