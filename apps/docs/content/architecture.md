@@ -1,6 +1,8 @@
 # Architecture diagrams
 
-These diagrams reproduce the fourteen figures in the readable v1.1 engineering specification. The later routing and editor decisions are documented in their own guides. The optional compute figures describe the planned Rust and Go phases.
+The first fourteen figures reproduce the readable v1.1 engineering specification. The optional compute figures describe the planned Rust and Go phases.
+
+The v1.3 announcement confirms three routing illustrations. Their original Library diagrams were unavailable. The three routing figures below were drawn for this gallery from the announced routing contract and the implemented router. The final figure reproduces the Mermaid source in the v1.4 editor announcement. [React dependency injection design conversation](https://chatgpt.com/c/6b1ce6fe-9444-83ee-8231-3f13b7d62c2c)
 
 ## Build-time and runtime separation
 
@@ -202,4 +204,60 @@ flowchart TD
   G1 -. "reproduce" .-> Compare
   G2 -. "compare" .-> Compare
   G3 -. "compare" .-> Compare
+```
+
+## One route model and owner-scoped outlets
+
+```mermaid
+flowchart TD
+  Explicit["Explicit route declarations"] --> Model["One route model with stable IDs"]
+  Files["File-authored routes"] --> Model
+  Model --> Children["loadChildren expands child declarations"]
+  Children --> Match["Match with inherited parameters and decoded query"]
+  Model --> Match
+  Match --> Owner["Router root and matched route instance"]
+  Owner --> Primary["Primary outlet"]
+  Owner --> Named["Named outlet identified by its local name"]
+  Match --> View["loadComponent supplies a view on demand"]
+```
+
+## Guarded navigation and cancelled drafts
+
+```mermaid
+flowchart TD
+  Intent["Navigation request"] --> Plan["Recognize candidate with an abortSignal"]
+  Plan --> Leave["Leave guard reads current owner and proposed destination"]
+  Leave --> Entry["Entry guard reads candidate owner"]
+  Entry --> Resolve["Resolve required candidate data"]
+  Resolve --> Commit["Publish accepted snapshot and render outlets"]
+  Leave -- "Denied" --> Keep["Release candidate work and retain committed route and dirty draft"]
+  Entry -- "Denied" --> Keep
+  Resolve -- "Aborted or superseded" --> Keep
+```
+
+## Guarded server data and matching hydration
+
+```mermaid
+flowchart TD
+  Document["Initial document request"] --> Guard["Recognize and authorize in a fresh request scope"]
+  Data["Later data request with expected generation and route identities"] --> Guard
+  Guard -- "Denied" --> Denied["Return denial"]
+  Guard -- "Expected plan differs" --> Conflict["Return conflict before critical resolution"]
+  Guard -- "Accepted" --> Approved["Resolve and select transferable data"]
+  Approved -- "Document" --> HTML["Render HTML with its initial snapshot"]
+  HTML --> Hydrate["Match root, generation and route identities before hydration"]
+  Approved -- "Data response" --> Publish["Publish only to the current matching navigation"]
+```
+
+## Shared native analysis for the editor and compiler
+
+```mermaid
+flowchart TD
+  Editor["Zed or VS Code"] --> Adapter["Joinbud editor adapter"]
+  Editor --> TS["Existing TypeScript service"]
+  Adapter --> LSP["Native Rust language server"]
+  LSP --> Analysis["Shared Joinbud analysis"]
+  Compiler["Joinbud compiler and CLI"] --> Analysis
+  Analysis --> Contracts["Generated application contracts"]
+  Contracts --> TS
 ```

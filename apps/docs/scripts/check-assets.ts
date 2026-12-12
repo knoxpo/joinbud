@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReferencePage } from '../src/model';
 import { restoreSearch } from '../src/search';
+import { galleryAdditions, galleryCount } from './figures';
 import { docsDir } from './program';
 
 const dist = join(docsDir, 'dist');
@@ -27,9 +28,16 @@ assert.ok(
     ),
 );
 const diagrams = published.pages.find((page) => page.title === 'Architecture diagrams');
-assert.equal(diagrams?.html?.match(/<img /g)?.length, 14);
-for (const match of diagrams?.html?.matchAll(/src="(\/figures\/[^"]+\.svg)"/g) ?? [])
-  assert.ok((await readFile(join(dist, match[1]), 'utf8')).includes('<svg'));
+assert.ok(diagrams?.html);
+assert.equal(diagrams.html.match(/<img /g)?.length, galleryCount);
+for (const title of galleryAdditions)
+  assert.ok(diagrams.html.includes(`alt="${title}"`), `Missing diagram ${title}`);
+// The source hash in the asset name identifies the verbatim diagram in the v1.4 design announcement.
+assert.ok(diagrams.html.includes('/figures/figure-fce9f9ee1178.svg'));
+for (const match of diagrams?.html?.matchAll(/src="(\/figures\/[^"]+\.svg)"/g) ?? []) {
+  const svg = await readFile(join(dist, match[1]), 'utf8');
+  assert.ok(svg.includes('<svg') && svg.includes('<title ') && svg.includes('aria-labelledby='));
+}
 const index = restoreSearch(published.search);
 assert.ok(index.search('signal').some((id) => published.pages[Number(id)].title === 'signal'));
 assert.equal(index.search('thereisnosuchsymbol').length, 0);

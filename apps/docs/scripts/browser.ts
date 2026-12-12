@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
+import { galleryAdditions, galleryCount } from './figures';
 
 const server = await preview({ preview: { port: 0, host: '127.0.0.1', open: false } });
 try {
@@ -44,15 +45,27 @@ try {
       .click();
     await page.getByRole('heading', { name: 'Build-time and runtime separation' }).waitFor();
     await page.waitForFunction(
-      () =>
-        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).length === 14 &&
+      (count) =>
+        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).length === count &&
         Array.from(document.querySelectorAll<HTMLImageElement>('article img')).every(
           (img) => img.complete && img.naturalWidth > 0 && Boolean(img.alt),
         ),
+      galleryCount,
     );
+    for (const title of galleryAdditions) {
+      const heading = page.getByRole('heading', { name: title, exact: true });
+      await heading.scrollIntoViewIfNeeded();
+      const image = page.getByRole('img', { name: title, exact: true });
+      await image.scrollIntoViewIfNeeded();
+      assert.ok(await image.isVisible());
+      const target = await image.evaluate((node: HTMLImageElement) => node.currentSrc);
+      const svg = await page.request.get(target);
+      assert.ok(svg.ok());
+      assert.match(await svg.text(), new RegExp(`<title[^>]*>${title}</title>`));
+    }
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} passed navigation, direct reload, highlighting and positive/negative docs search.`,
+      `Chrome ${browser.version()} passed navigation, direct reload, highlighting, positive/negative docs search and all 18 loaded architecture diagrams.`,
     );
   } finally {
     await browser.close();
