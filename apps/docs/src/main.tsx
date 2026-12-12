@@ -20,36 +20,60 @@ function Code({
   pages: ReferencePage[];
 }) {
   let offset = 0;
+  const [copyStatus, setCopyStatus] = useState('');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(tokens.map((token) => token.text).join(''));
+      setCopyStatus('Copied');
+    } catch {
+      setCopyStatus('Select the code to copy it.');
+    }
+  }
   return (
-    <pre>
-      <code>
-        {tokens.map((token) => {
-          const position = offset;
-          offset += token.text.length;
-          const target = pages.find(
-            (candidate) =>
-              candidate.title === token.text &&
-              candidate.section === page.section &&
-              candidate.url !== page.url,
-          );
-          if (target)
-            return (
-              <Link key={position} to={target.url} style={{ color: token.color }}>
-                {token.text}
-              </Link>
+    <div className="code-block">
+      <button type="button" onClick={copy}>
+        Copy code
+      </button>
+      <span role="status">{copyStatus}</span>
+      <pre>
+        <code>
+          {tokens.map((token) => {
+            const position = offset;
+            offset += token.text.length;
+            const target = pages.find(
+              (candidate) =>
+                candidate.title === token.text &&
+                candidate.section === page.section &&
+                candidate.url !== page.url,
             );
-          return (
-            <span key={position} style={{ color: token.color }}>
-              {token.text}
-            </span>
-          );
-        })}
-      </code>
-    </pre>
+            if (target)
+              return (
+                <Link key={position} to={target.url} style={{ color: token.color }}>
+                  {token.text}
+                </Link>
+              );
+            return (
+              <span key={position} style={{ color: token.color }}>
+                {token.text}
+              </span>
+            );
+          })}
+        </code>
+      </pre>
+    </div>
   );
 }
 
 function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] }) {
+  if (page.html)
+    return (
+      <article>
+        <p className="section">{page.section}</p>
+        <h1>{page.title}</h1>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Static repository Markdown, rendered with raw HTML disabled during the build. */}
+        <div dangerouslySetInnerHTML={{ __html: page.html }} />
+      </article>
+    );
   return (
     <article>
       <p className="section">{page.section}</p>
@@ -74,6 +98,8 @@ function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] 
                 <tr key={member.signature}>
                   <td>
                     <code>{member.signature}</code>
+                    {page.properties?.find((prop) => prop.name === member.name)?.required ===
+                      false && <small>Optional</small>}
                   </td>
                   <td>
                     {member.description}
@@ -150,7 +176,13 @@ function Reference({ data }: { data: ReferenceData }) {
             <Route path="/docs" element={<Guide pages={data.pages} />} />
             <Route
               path="*"
-              element={page ? <Article page={page} pages={data.pages} /> : <h1>Page not found</h1>}
+              element={
+                page ? (
+                  <Article key={page.url} page={page} pages={data.pages} />
+                ) : (
+                  <h1>Page not found</h1>
+                )
+              }
             />
           </Routes>
         </main>
@@ -168,6 +200,16 @@ function Guide({ pages }: { pages: ReferencePage[] }) {
         subscription. Use the native analysis example from a contributor checkout with the compiler
         built.
       </p>
+      <h2>Guides</h2>
+      <ul>
+        {pages
+          .filter((p) => p.section === 'Guides')
+          .map((p) => (
+            <li key={p.url}>
+              <Link to={p.url}>{p.title}</Link>
+            </li>
+          ))}
+      </ul>
       <h2>Examples</h2>
       <ul>
         {pages

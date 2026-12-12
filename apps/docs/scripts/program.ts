@@ -4,11 +4,23 @@ import ts from 'typescript-api';
 
 export const docsDir = resolve(import.meta.dir, '..');
 export const root = resolve(docsDir, '../..');
-export const examplePaths = readdirSync(join(docsDir, 'examples'))
+export const standaloneExamples = readdirSync(join(docsDir, 'examples'))
   .filter((name) => name.endsWith('.ts'))
   .sort()
   .map((name) => join(docsDir, 'examples', name));
 
+/** Contextual examples are compiled by their app and run through the indicated host test. */
+export const contextualExamples = new Map([
+  [
+    join(root, 'apps/invoice/src/Editor.tsx'),
+    {
+      slug: 'invoice-controls',
+      summary:
+        'Edit and validate route-owned invoice fields in React. Exercise this complete component with bun run test:forms.',
+    },
+  ],
+]);
+export const examplePaths = [...standaloneExamples, ...contextualExamples.keys()];
 /** Each public subpath contributes its declaration surface, including contributor-only tools. */
 export function entryPoints() {
   const entries = new Map<string, string>();
@@ -17,7 +29,7 @@ export function entryPoints() {
     if (!dir.isDirectory()) continue;
     const pkgDir = join(packages, dir.name);
     const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
-    if (!pkg.exports) continue;
+    if (!pkg.exports) throw new Error(`Missing public entry point for ${pkg.name}`);
     const paths =
       typeof pkg.exports === 'string' ||
       !Object.keys(pkg.exports).some((key) => key.startsWith('.'))
@@ -37,6 +49,7 @@ export function entryPoints() {
 export function createProgram(paths: string[]) {
   return ts.createProgram(paths, {
     target: ts.ScriptTarget.ES2023,
+    jsx: ts.JsxEmit.ReactJSX,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     allowImportingTsExtensions: true,

@@ -6,6 +6,10 @@ import type { ApiMember } from '../src/model';
 interface Entry extends ApiMember {
   /** Source package name. */
   packageName: string;
+  /** Whether consumers can invoke or instantiate the exported value. */
+  runtimeEntry: boolean;
+  /** Interface declarations also receive a Fumadocs property table. */
+  interfaceTable: boolean;
   /** Directly declared members in source order. */
   members: ApiMember[];
   /** Example filenames proving use through the package entry. */
@@ -183,7 +187,14 @@ export function inventory(
       const coveredBy = examples
         .filter(({ used }) => declarations.some((d) => used.has(d)))
         .map(({ path }) => path);
-      entries.push({ ...api, packageName, members, examples: coveredBy });
+      entries.push({
+        ...api,
+        packageName,
+        interfaceTable: ts.isInterfaceDeclaration(decl),
+        runtimeEntry: ts.isFunctionDeclaration(decl) || ts.isClassDeclaration(decl),
+        members,
+        examples: coveredBy,
+      });
     }
   }
   for (const packageName of packages.keys()) {
@@ -192,4 +203,13 @@ export function inventory(
   }
   if (entries.length === 0) throw new Error('Public API inventory is empty');
   return entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
+
+/** Fail when a public callable or class is absent from every checked example. */
+export function checkRuntimeExamples(entries: ReturnType<typeof inventory>) {
+  const missing = entries.filter((entry) => entry.runtimeEntry && !entry.examples.length);
+  if (missing.length)
+    throw new Error(
+      `Missing checked runtime examples for ${missing.map((e) => `${e.packageName}!${e.name}`).join(', ')}`,
+    );
 }

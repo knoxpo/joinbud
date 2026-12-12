@@ -22,6 +22,12 @@ export interface ReferencePage {
   section: string;
   /** Highlighted lines represented as text and foreground colors. */
   code: SyntaxToken[];
+  /** Build-time Fumadocs type information for named interface properties. */
+  properties?: Array<{ name: string; type: string; required: boolean }>;
+  /** Build-rendered authored Markdown with raw HTML disabled. */
+  html?: string;
+  /** Plain guide content indexed by the static search generator. */
+  searchText?: string;
   /** Public members declared directly on this entry. */
   members: ApiMember[];
   /** Canonical URLs for the examples that exercise this API. */

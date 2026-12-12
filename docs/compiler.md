@@ -8,14 +8,14 @@ Place `joinbud.routes.json` beside the application package manifest. The [workin
 
 Run `joinbud routes generate` in the application package, then typecheck. Import `routes`, `lazyAncestors` and the `NavigationTarget` type from `.joinbud/routes.ts`. Pass the index and a stable root ID to `createRouteMatcher`. All policies, codecs, React adapters, navigation and serialization then use the application router. `joinbud routes check` fails for missing or stale saved output. The Vite plugin's `routes: true` option builds this contract before bundling and regenerates it on watched changes. Generated output includes its SHA-256 revision. The compiler records inputs by package-relative name, takes an exclusive writer lock, rechecks the saved sources and replaces the complete module in a single rename. A conflict leaves the last complete generated module available for inspection and fails the build.
 
-| Source | Route semantics |
-| --- | --- |
-| `page.tsx` or `page.jsx` | The default export is loaded through `loadComponent`. Recognition does not evaluate it. |
-| `layout.tsx` | Owns the route's renderer and children. A page in the same directory becomes a primary index child. |
-| `route.ts` | Export `const route = { ... }` with a literal ID and any typed query codecs, providers, guards or resolvers. Structural properties are owned by the file convention. |
-| `[workspaceId]` | Adds a required path parameter inherited by descendants. Directories without a declaration fold into the next path. |
-| `@inspector` | Places the next route into that named outlet of the enclosing declaration. |
-| Literal sibling directories | Sorted ahead of parameter directories. Use explicit configuration for other matching priorities. |
+| Source                      | Route semantics                                                                                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page.tsx` or `page.jsx`    | The default export is loaded through `loadComponent`. Recognition does not evaluate it.                                                                              |
+| `layout.tsx`                | Owns the route's renderer and children. A page in the same directory becomes a primary index child.                                                                  |
+| `route.ts`                  | Export `const route = { ... }` with a literal ID and any typed query codecs, providers, guards or resolvers. Structural properties are owned by the file convention. |
+| `[workspaceId]`             | Adds a required path parameter inherited by descendants. Directories without a declaration fold into the next path.                                                  |
+| `@inspector`                | Places the next route into that named outlet of the enclosing declaration.                                                                                           |
+| Literal sibling directories | Sorted ahead of parameter directories. Use explicit configuration for other matching priorities.                                                                     |
 
 An authored ID survives file moves. The default ID uses the folder path relative to `files` with a `file:` prefix. A co-located page below a layout uses the owning ID plus `.index`. A duplicate ID or conflicting root mount across authoring modes fails generation. The generator reports unsupported static shapes. Arbitrary dynamic application code can still use the explicit runtime router. The checked fixture covers named outlets, inherited parameters, typed codecs and a cold link into separately imported route declarations. [Runnable comparison](../apps/compiled-routes/main.mts) · [Type acceptance cases](../apps/compiled-routes/types.mts)
 

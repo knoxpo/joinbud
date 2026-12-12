@@ -15,6 +15,7 @@ try {
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`http://127.0.0.1:${address.port}/docs`);
     await page.getByRole('heading', { name: 'Joinbud documentation' }).waitFor();
     const search = page.getByRole('searchbox');
@@ -23,6 +24,12 @@ try {
     await page.getByRole('heading', { name: 'ReadonlySignal' }).waitFor();
     assert.ok(await page.getByRole('cell', { name: /Registers an observer/ }).isVisible());
     assert.ok((await page.locator('pre span[style]').count()) > 1);
+    await page.getByRole('button', { name: 'Copy code' }).click();
+    await page.getByText('Copied', { exact: true }).waitFor();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      await page.locator('pre code').textContent(),
+    );
     await page.locator('article').getByRole('link', { name: 'counter' }).click();
     await page.getByRole('heading', { name: 'counter' }).waitFor();
     await page.reload();
@@ -30,6 +37,19 @@ try {
     assert.ok((await page.locator('pre').textContent())?.includes('unsubscribe()'));
     await search.fill('thereisnosuchsymbol');
     await page.getByText('No matching pages.').waitFor();
+    await search.fill('Architecture diagrams');
+    await page
+      .getByRole('navigation', { name: 'Documentation' })
+      .getByRole('link', { name: 'Architecture diagrams', exact: true })
+      .click();
+    await page.getByRole('heading', { name: 'Build-time and runtime separation' }).waitFor();
+    await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).length === 14 &&
+        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).every(
+          (img) => img.complete && img.naturalWidth > 0 && Boolean(img.alt),
+        ),
+    );
     assert.deepEqual(errors, []);
     console.log(
       `Chrome ${browser.version()} passed navigation, direct reload, highlighting and positive/negative docs search.`,

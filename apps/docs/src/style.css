@@ -126,3 +126,10 @@ td {
     border-top: 1px solid #d2d9d5;
   }
 }
+
+article img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+}

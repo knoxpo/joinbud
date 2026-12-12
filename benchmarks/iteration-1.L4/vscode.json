@@ -3,26 +3,14 @@
   "arch": "arm64",
   "binarySha256": "fa8cd84c56fca76e88b763713dd38b34a0587d3089b9a79b9281edc269f519dc",
   "scope": "Eight isolated VS Code processes using one dedicated profile, alternating four launches per variant with 30 identical edits and completion checks per launch. Peak RSS covers the extension host. Native RSS is sampled at the end of the trace when available.",
-  "order": [
-    false,
-    true,
-    true,
-    false,
-    false,
-    true,
-    true,
-    false
-  ],
+  "order": [false, true, true, false, false, true, true, false],
   "results": [
     {
       "host": "1.150.0",
       "server": null,
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": null,
       "imports": [],
       "readyMs": 141.587375,
@@ -158,15 +146,9 @@
       "server": "joinbud",
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": 2,
-      "imports": [
-        "@joinbud/router",
-        "@joinbud/signals"
-      ],
+      "imports": ["@joinbud/router", "@joinbud/signals"],
       "readyMs": 838.6777079999999,
       "indexMs": 838.8214579999999,
       "analysisMs": 7.882207999999991,
@@ -304,15 +286,9 @@
       "server": "joinbud",
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": 2,
-      "imports": [
-        "@joinbud/router",
-        "@joinbud/signals"
-      ],
+      "imports": ["@joinbud/router", "@joinbud/signals"],
       "readyMs": 370.530875,
       "indexMs": 797.303375,
       "analysisMs": 39.91208299999994,
@@ -450,10 +426,7 @@
       "server": null,
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": null,
       "imports": [],
       "readyMs": 120.61316599999998,
@@ -589,10 +562,7 @@
       "server": null,
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": null,
       "imports": [],
       "readyMs": 177.602458,
@@ -728,15 +698,9 @@
       "server": "joinbud",
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": 2,
-      "imports": [
-        "@joinbud/router",
-        "@joinbud/signals"
-      ],
+      "imports": ["@joinbud/router", "@joinbud/signals"],
       "readyMs": 347.53899999999993,
       "indexMs": 727.3805,
       "analysisMs": 15.962166999999909,
@@ -874,15 +838,9 @@
       "server": "joinbud",
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": 2,
-      "imports": [
-        "@joinbud/router",
-        "@joinbud/signals"
-      ],
+      "imports": ["@joinbud/router", "@joinbud/signals"],
       "readyMs": 404.018416,
       "indexMs": 779.904291,
       "analysisMs": 16.871667000000116,
@@ -1020,10 +978,7 @@
       "server": null,
       "biome": "3.8.1",
       "typescriptExtension": "10.0.0",
-      "diagnostics": [
-        "ts",
-        "biome"
-      ],
+      "diagnostics": ["ts", "biome"],
       "unsavedVersion": null,
       "imports": [],
       "readyMs": 124.30475000000001,

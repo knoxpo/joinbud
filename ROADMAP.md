@@ -14,7 +14,7 @@ The desktop reader retrieved the December 12 design conversation. Its latest rev
 | [Joinbud_Coding_Agent_Handoff.md](https://chatgpt.com/library?file_id=libfile_ba6dc01168848191b8051fec66350fba&account_id=d0492df4-ce5f-4869-8188-79f7086189ff) | Desktop preview queued. No v1.4 file contents or digest returned. |
 | [Joinbud_Peer_Review.md](https://chatgpt.com/library?file_id=libfile_10a9007c601c81918304287806196c62&account_id=d0492df4-ce5f-4869-8188-79f7086189ff)          | Desktop preview queued. No v1.4 file contents or digest returned. |
 
-The user-supplied handoff and the design conversation support starting implementation. Reconcile the current originals before reporting complete coverage of their numbered criteria. Keep the original revision headers and fingerprints with the source record once retrieved. The design review covers the specification. Each phase needs a separate review of its implementation.
+The exact PRD Library URL also showed a signed-out ChatGPT page in the desktop browser on December 12. The user-supplied handoff and the design conversation support starting implementation. Reconcile the current originals before reporting complete coverage of their numbered criteria. Keep the original revision headers and fingerprints with the source record once retrieved. The design review covers the specification. Each phase needs a separate review of its implementation.
 
 ## Architecture decisions
 

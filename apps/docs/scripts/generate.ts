@@ -8,13 +8,40 @@ import { Index } from 'flexsearch';
 import { loader, type StaticSource } from 'fumadocs-core/source';
 import type { ReferencePage } from '../src/model';
 import { checkLinks } from './check-links';
-import { inventory } from './coverage';
-import { createProgram, docsDir, entryPoints, examplePaths, root } from './program';
+import { checkRuntimeExamples, inventory } from './coverage';
+import { guidePages } from './guides';
+import {
+  contextualExamples,
+  createProgram,
+  docsDir,
+  entryPoints,
+  examplePaths,
+  root,
+} from './program';
 
 const packages = entryPoints();
 const program = createProgram([...packages.values(), ...examplePaths]);
 const entries = inventory(program, packages, examplePaths);
 checkLinks(entries);
+checkRuntimeExamples(entries);
+const tableRequests = entries
+  .filter((entry) => entry.interfaceTable)
+  .map((entry) => ({
+    key: `${entry.packageName}/${entry.name}`,
+    path: packages.get(entry.packageName),
+    name: entry.name,
+  }));
+const worker = Bun.spawnSync(['node', 'scripts/type-tables.mjs'], {
+  cwd: docsDir,
+  stdin: Buffer.from(JSON.stringify(tableRequests)),
+  stdout: 'pipe',
+  stderr: 'inherit',
+});
+if (worker.exitCode !== 0) throw new Error('Fumadocs property table generation failed');
+const tables = JSON.parse(worker.stdout.toString()) as Record<
+  string,
+  NonNullable<ReferencePage['properties']>
+>;
 const shiki = await createHighlighterCore({
   langs: [typescript],
   themes: [githubLight],
@@ -36,11 +63,15 @@ const files: StaticSource<{
   pageData: Omit<ReferencePage, 'url'>;
   metaData: { title: string };
 }>['files'] = [];
-const exampleUrl = (path: string) => `/docs/examples/${basename(path, '.ts')}`;
+for (const { slug, ...data } of await guidePages())
+  files.push({ type: 'page', path: `guides/${slug}.md`, data });
+const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? basename(path, '.ts');
+const exampleUrl = (path: string) => `/docs/examples/${exampleSlug(path)}`;
 for (const path of examplePaths) {
-  const title = basename(path, '.ts');
+  const title = exampleSlug(path);
   const code = await readFile(path, 'utf8');
-  const description = /^\/\*\* ([^\n]+) \*\//.exec(code)?.[1];
+  const description =
+    contextualExamples.get(path)?.summary ?? /^\/\*\* ([^\n]+) \*\//.exec(code)?.[1];
   if (!description) throw new Error(`Missing example summary on ${title}`);
   files.push({
     type: 'page',
@@ -66,6 +97,7 @@ for (const entry of entries) {
       notes: entry.notes,
       members: entry.members,
       section: entry.packageName,
+      properties: tables[`${entry.packageName}/${entry.name}`],
       code: highlight(entry.signature),
       examples: entry.examples.map(exampleUrl),
     },
@@ -89,6 +121,7 @@ for (const [id, page] of pages.entries()) {
       page.title,
       page.section,
       page.description,
+      page.searchText ?? '',
       ...page.members.map((m) => `${m.name} ${m.description}`),
     ].join(' '),
   );

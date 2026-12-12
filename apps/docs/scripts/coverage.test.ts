@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkLinks } from './check-links';
-import { inventory } from './coverage';
+import { checkRuntimeExamples, inventory } from './coverage';
 import { createProgram } from './program';
 
 // Construct a separate package for each mutation so failed samples never enter the
@@ -96,4 +96,11 @@ test('traverses nested members of an inferred public return type', () => {
   expect(() => inspect(surface.replace('/** Number of items currently held. */', ''))).toThrow(
     'Missing TSDoc for return.status.count',
   );
+});
+
+test('a covered interface cannot hide an unexercised public function', () => {
+  const entries = inspect(
+    `${documented}\n/** Clear the collection. */\nexport declare function clear(): void;`,
+  );
+  expect(() => checkRuntimeExamples(entries)).toThrow('@test/item!clear');
 });
