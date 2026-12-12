@@ -44,6 +44,12 @@ writeFileSync(
     dependencies: { '@joinbud/signals': 'workspace:*' },
   }),
 );
+// A real route graph so the host test exercises Joinbud features, not only coexistence.
+writeFileSync(
+  resolve(fixture, 'routes.ts'),
+  "import { createRouteMatcher, defineRoutes } from '@joinbud/router';\nexport const routes = defineRoutes([{ id: 'home', path: '' }, { id: 'home', path: 'dup' }, { id: 'invoice', path: 'invoices/:id' }]);\nconst m = createRouteMatcher(routes, { rootId: 'r' });\nm.href({ routeId: 'invoice', params: { id: '1' } });\n",
+);
+writeFileSync(resolve(fixture, 'joinbud.routes.json'), JSON.stringify({ entry: 'routes.ts' }));
 writeFileSync(
   resolve(fixture, 'tsconfig.json'),
   JSON.stringify({ compilerOptions: { strict: true, noEmit: true }, include: ['fixture.ts'] }),

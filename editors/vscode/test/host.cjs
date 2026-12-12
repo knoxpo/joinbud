@@ -112,7 +112,47 @@ exports.run = async () => {
     assert(completion.items.some((item) => (item.label.label ?? item.label) === 'quantity'));
     samples.push({ editMs: submitted - t, completionMs: performance.now() - submitted });
   }
+  let routeFeatures;
+  if (api) {
+    // Joinbud features in the real host: shared rule diagnostic, pending-contract notice,
+    // hover with the composed path, and definition back to the authored declaration.
+    const routesUri = vscode.Uri.joinPath(root, 'routes.ts');
+    const routesDoc = await vscode.workspace.openTextDocument(routesUri);
+    await vscode.window.showTextDocument(routesDoc);
+    const codes = await until(() => {
+      const found = vscode.languages
+        .getDiagnostics(routesUri)
+        .filter((d) => d.source === 'joinbud')
+        .map((d) => String(d.code?.value ?? d.code));
+      return found.includes('JB-ROUTE-001') && found.includes('JB-CONTRACT-PENDING') && found;
+    }, 'Joinbud route diagnostics');
+    const use = routesDoc.positionAt(routesDoc.getText().lastIndexOf("'invoice'") + 2);
+    const hovers = await vscode.commands.executeCommand(
+      'vscode.executeHoverProvider',
+      routesUri,
+      use,
+    );
+    const hoverText = hovers.flatMap((h) => h.contents.map((c) => c.value ?? String(c))).join('\n');
+    assert.match(hoverText, /\/invoices\/:id/);
+    const definitions = await vscode.commands.executeCommand(
+      'vscode.executeDefinitionProvider',
+      routesUri,
+      use,
+    );
+    const declared = routesDoc.getText().indexOf("'invoice'");
+    assert(
+      definitions.some((d) => {
+        const range = d.targetRange ?? d.range;
+        return (
+          routesDoc.offsetAt(range.start) <= declared + 1 &&
+          routesDoc.offsetAt(range.end) >= declared + 1
+        );
+      }),
+    );
+    routeFeatures = { codes: [...new Set(codes)].sort(), hover: true, definition: true };
+  }
   const result = {
+    routeFeatures,
     host: vscode.version,
     server: api?.serverInfo.name ?? null,
     biome: biome.packageJSON.version,
