@@ -1,0 +1,656 @@
+import {
+  batch,
+  computed,
+  type ReadonlySignal,
+  signal,
+  type WritableSignal,
+} from '@joinbud/signals';
+import type { EditOptions, FormIssue, FormNode, FormStatus } from './contracts.js';
+import type { RuntimeShape, Shape } from './shapes.js';
+
+interface Child {
+  key: string;
+  node: State;
+}
+export interface Saved {
+  id: string;
+  value: unknown;
+  children: { key: string; tree: Saved }[];
+  dirty: boolean;
+  touched: boolean;
+  disabled: boolean;
+  readonly: boolean;
+  hidden: boolean;
+}
+export interface Context {
+  prefix: string;
+  sequence: number;
+  count: number;
+  maxNodes: number;
+  maxDepth: number;
+  attachRules(node: State): void;
+  edit(): void;
+  blur(): void;
+}
+export interface State {
+  ctx: Context;
+  shape: RuntimeShape;
+  parent?: State;
+  depth: number;
+  alive: boolean;
+  api: FormNode<unknown>;
+  children: WritableSignal<readonly Child[]>;
+  base: WritableSignal<Saved>;
+  scalar: WritableSignal<unknown>;
+  stops: Set<() => void>;
+  flags: Record<'dirty' | 'touched' | 'disabled' | 'readonly' | 'hidden', WritableSignal<boolean>>;
+  issues: WritableSignal<readonly FormIssue[]>;
+  validation: WritableSignal<FormStatus>;
+}
+
+const empty = Object.freeze([]);
+export function live(n: State) {
+  if (!n.alive) throw Error('FORM_NODE_DISPOSED');
+}
+
+export function locked<T>(n: State, s: ReadonlySignal<T>): ReadonlySignal<T> {
+  const read = () => {
+    live(n);
+    return s();
+  };
+  return Object.assign(read, {
+    peek: () => {
+      live(n);
+      return s.peek();
+    },
+    subscribe(listener: (value: T) => void, options?: { emitInitial?: boolean }) {
+      live(n);
+      const release = s.subscribe(listener, options);
+      const stop = () => {
+        release();
+        n.stops.delete(stop);
+      };
+      if (n.alive) n.stops.add(stop);
+      else stop();
+      return stop;
+    },
+  });
+}
+
+export function immutable(value: unknown, seen = new Set<object>()): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) throw Error('Cyclic form value');
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) return Object.freeze(value.map((v) => immutable(v, seen)));
+    if (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+      return Object.freeze(
+        Object.fromEntries(Object.entries(value).map(([k, v]) => [k, immutable(v, seen)])),
+      );
+    return value;
+  } finally {
+    seen.delete(value);
+  }
+}
+function equal(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (
+    !a ||
+    !b ||
+    typeof a !== 'object' ||
+    typeof b !== 'object' ||
+    Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)
+  )
+    return false;
+  if (
+    !Array.isArray(a) &&
+    Object.getPrototypeOf(a) !== Object.prototype &&
+    Object.getPrototypeOf(a) !== null
+  )
+    return false;
+  const entries = Object.entries(a);
+  return (
+    entries.length === Object.keys(b).length &&
+    entries.every(([k, v]) => Object.hasOwn(b, k) && equal(v, (b as Record<string, unknown>)[k]))
+  );
+}
+
+type Part = [string, Shape<unknown>, unknown];
+function parts(shape: RuntimeShape, value: unknown): Part[] {
+  const object = value as Record<string, unknown>;
+  switch (shape.kind) {
+    case 'field':
+      return [];
+    case 'nullable':
+      return value === null ? [] : [['', shape.item as Shape<unknown>, value]];
+    case 'variant': {
+      const kind = object?.[shape.discriminant as string];
+      if (typeof kind !== 'string' || !Object.hasOwn(shape.members as object, kind))
+        throw Error('Unknown form branch');
+      return [[kind, (shape.members as Record<string, Shape<unknown>>)[kind], value]];
+    }
+    case 'tuple':
+    case 'array': {
+      if (!Array.isArray(value) || (shape.kind === 'tuple' && value.length !== shape.items?.length))
+        throw Error('Invalid ordered form shape');
+      return Array.from(value, (v, i) => [
+        String(i),
+        (shape.item ?? shape.items?.[i]) as Shape<unknown>,
+        v,
+      ]);
+    }
+    case 'record':
+    case 'group': {
+      if (!value || typeof value !== 'object' || Array.isArray(value))
+        throw Error('Invalid named form shape');
+      const keys = Object.keys(value);
+      if (
+        shape.members &&
+        (keys.length !== Object.keys(shape.members).length ||
+          keys.some((k) => !Object.hasOwn(shape.members as object, k)))
+      )
+        throw Error('Incomplete or unknown group fields');
+      return (shape.members ? Object.keys(shape.members) : keys).map((k) => [
+        k,
+        (shape.item ?? shape.members?.[k]) as Shape<unknown>,
+        object[k],
+      ]);
+    }
+  }
+}
+
+function size(
+  shape: RuntimeShape,
+  value: unknown,
+  depth: number,
+  ctx: Context,
+  budget = { count: 0 },
+): number {
+  if (depth > ctx.maxDepth || ++budget.count > ctx.maxNodes)
+    throw Error('Form structure limit exceeded');
+  for (const [, child, v] of parts(shape, value)) size(child, v, depth + 1, ctx, budget);
+  return budget.count;
+}
+function subtree(n: State): number {
+  return 1 + n.children.peek().reduce((sum, c) => sum + subtree(c.node), 0);
+}
+function capacity(n: State, shape: Shape<unknown>, value: unknown, delta: number, depth = n.depth) {
+  if (n.ctx.count + size(shape, value, depth, n.ctx) - delta > n.ctx.maxNodes)
+    throw Error('Form structure limit exceeded');
+}
+function assembled(n: State): unknown {
+  const list = n.children();
+  switch (n.shape.kind) {
+    case 'field':
+      return n.scalar();
+    case 'group':
+    case 'record':
+      return Object.freeze(Object.fromEntries(list.map((c) => [c.key, c.node.api.value()])));
+    case 'array':
+    case 'tuple':
+      return Object.freeze(list.map((c) => c.node.api.value()));
+    case 'variant':
+    case 'nullable':
+      return list[0]?.node.api.value() ?? null;
+  }
+}
+
+export function capture(n: State): Saved {
+  return {
+    id: n.api.id,
+    value: n.api.value.peek(),
+    children: n.children.peek().map(({ key, node }) => ({ key, tree: capture(node) })),
+    dirty: n.flags.dirty.peek(),
+    touched: n.flags.touched.peek(),
+    disabled: n.flags.disabled.peek(),
+    readonly: n.flags.readonly.peek(),
+    hidden: n.flags.hidden.peek(),
+  };
+}
+export function dispose(n: State) {
+  if (!n.alive) return;
+  n.alive = false;
+  for (const stop of n.stops) stop();
+  n.stops.clear();
+  for (const child of n.children.peek()) dispose(child.node);
+  n.ctx.count--;
+}
+function setChildren(n: State, children: Child[]) {
+  if (n.shape.kind === 'array')
+    children = children.map((c, i) => ({ key: String(i), node: c.node }));
+  n.children.set(Object.freeze(children));
+}
+function update(n: State, value: unknown) {
+  if (n.shape.kind === 'field') {
+    n.scalar.set(value);
+    return;
+  }
+  const specs = parts(n.shape, value);
+  const old = new Map(n.children.peek().map((c) => [c.key, c.node]));
+  const next: Child[] = [];
+  for (const [key, shape, v] of specs) {
+    const kept = old.get(key);
+    if (kept && n.shape.kind !== 'array' && kept.shape === shape) {
+      old.delete(key);
+      if (!equal(kept.api.value.peek(), v)) update(kept, v);
+      next.push({ key, node: kept });
+    } else next.push({ key, node: make(n.ctx, shape, v, n) });
+  }
+  for (const removed of old.values()) dispose(removed);
+  setChildren(n, next);
+}
+function savedState(n: State, saved: Saved, reset: boolean) {
+  const old = new Map(n.children.peek().map((c) => [c.node.api.id, c.node]));
+  const plan = parts(n.shape, saved.value);
+  const next = plan.map(([key, shape, v], index) => {
+    const tree = saved.children[index].tree;
+    const existing = old.get(tree.id);
+    const child = existing?.shape === shape ? existing : make(n.ctx, shape, v, n, tree);
+    if (child === existing) old.delete(tree.id);
+    savedState(child, tree, reset);
+    return { key, node: child };
+  });
+  for (const removed of old.values()) dispose(removed);
+  setChildren(n, next);
+  n.scalar.set(saved.value);
+  for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
+    n.flags[key].set(reset && (key === 'dirty' || key === 'touched') ? false : saved[key]);
+  n.issues.set(empty);
+  if (reset) n.base.set(saved);
+}
+function accept(n: State) {
+  for (const c of n.children.peek()) accept(c.node);
+  n.flags.dirty.set(false);
+  n.base.set(capture(n));
+}
+function acceptBranch(n: State) {
+  accept(n);
+  for (let child = n; child.parent; child = child.parent) {
+    const parent = child.parent,
+      base = parent.base.peek();
+    const index = base.children.findIndex((entry) => entry.tree.id === child.api.id);
+    if (index < 0) break;
+    const children = [...base.children];
+    children[index] = { ...children[index], tree: child.base.peek() };
+    let value: unknown;
+    switch (parent.shape.kind) {
+      case 'group':
+      case 'record':
+        value = Object.freeze(Object.fromEntries(children.map((c) => [c.key, c.tree.value])));
+        break;
+      case 'tuple':
+      case 'array':
+        value = Object.freeze(children.map((c) => c.tree.value));
+        break;
+      default:
+        value = children[0]?.tree.value ?? null;
+    }
+    parent.base.set({ ...base, value, children });
+  }
+}
+
+function patched(n: State, input: unknown): unknown {
+  if (n.shape.kind !== 'group') return input;
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw Error('Group patch requires named fields');
+  const children = new Map(n.children.peek().map((c) => [c.key, c.node]));
+  const updates = Object.entries(input).map(([key, v]) => {
+    const child = children.get(key);
+    if (!child) throw Error(`Unknown group field: ${key}`);
+    return [key, patched(child, v)];
+  });
+  return { ...(n.api.value.peek() as object), ...Object.fromEntries(updates) };
+}
+
+function edit(n: State, options: EditOptions | undefined, fn: () => void) {
+  live(n);
+  batch(() => {
+    fn();
+    if (options?.source === 'user') n.flags.dirty.set(true);
+    n.ctx.edit();
+  });
+}
+
+export function make(
+  ctx: Context,
+  shape: RuntimeShape,
+  value: unknown,
+  parent?: State,
+  saved?: Saved,
+): State {
+  const depth = parent ? parent.depth + 1 : 0;
+  if (!parent) size(shape, value, depth, ctx);
+  ctx.count++;
+  const id = saved?.id ?? `${ctx.prefix}-${++ctx.sequence}`;
+  const flags = {
+    dirty: signal(false),
+    touched: signal(false),
+    disabled: signal(false),
+    readonly: signal(false),
+    hidden: signal(false),
+  };
+  const n: State = {
+    ctx,
+    shape,
+    parent,
+    depth,
+    alive: true,
+    api: {} as FormNode<unknown>,
+    children: signal<readonly Child[]>(empty),
+    scalar: signal(value),
+    base: signal({} as Saved),
+    stops: new Set(),
+    flags,
+    issues: signal<readonly FormIssue[]>(empty),
+    validation: signal<FormStatus>('valid'),
+  };
+  const children = parts(shape, value).map(([key, s, v], i) => ({
+    key,
+    node: make(ctx, s, v, n, saved?.children[i].tree),
+  }));
+  n.children.set(children);
+  const view = <T>(read: () => T) => locked(n, computed(read));
+  const combined = (key: 'dirty' | 'touched') =>
+    view(() => flags[key]() || n.children().some((c) => c.node.api[key]()));
+  const inherited = (key: 'disabled' | 'readonly' | 'hidden') =>
+    view(() => flags[key]() || (parent?.api[key]() ?? false));
+  const disabled = inherited('disabled');
+  const status: ReadonlySignal<FormStatus> = view(() => {
+    if (disabled()) return 'disabled';
+    const statuses = n.children().map((c) => c.node.api.status());
+    if (
+      statuses.length &&
+      statuses.every((s) => s === 'disabled') &&
+      n.validation() === 'valid' &&
+      !n.issues().length
+    )
+      return 'disabled';
+    statuses.push(n.validation());
+    if (statuses.includes('pending')) return 'pending';
+    if (n.issues().length || statuses.includes('invalid')) return 'invalid';
+    return statuses.includes('unvalidated') ? 'unvalidated' : 'valid';
+  });
+  n.api = {
+    id,
+    isDisposed: () => !n.alive,
+    value: view(() => assembled(n)),
+    initialValue: view(() => n.base().value),
+    dirty: combined('dirty'),
+    touched: combined('touched'),
+    modified: view(
+      () =>
+        !equal(n.api.value(), n.base().value) ||
+        n
+          .children()
+          .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
+    ),
+    disabled,
+    readonly: inherited('readonly'),
+    hidden: inherited('hidden'),
+    status,
+    valid: view(() => status() === 'valid'),
+    invalid: view(() => status() === 'invalid'),
+    pending: view(() => status() === 'pending'),
+    errors: locked(n, n.issues),
+    setValue(input, options) {
+      live(n);
+      const next = immutable(input);
+      if (shape.kind !== 'array' && equal(n.api.value.peek(), next)) return;
+      capacity(n, shape, next, subtree(n));
+      edit(n, options, () => update(n, next));
+    },
+    markTouched(touched = true) {
+      live(n);
+      flags.touched.set(touched);
+      if (touched) ctx.blur();
+    },
+    markDirty(dirty = true) {
+      live(n);
+      flags.dirty.set(dirty);
+    },
+    setDisabled(v) {
+      live(n);
+      if (flags.disabled.peek() !== v) edit(n, undefined, () => flags.disabled.set(v));
+    },
+    setReadonly(v) {
+      live(n);
+      flags.readonly.set(v);
+    },
+    setHidden(v) {
+      live(n);
+      flags.hidden.set(v);
+    },
+    reset() {
+      live(n);
+      const base = n.base.peek();
+      capacity(n, shape, base.value, subtree(n));
+      edit(n, undefined, () => savedState(n, base, true));
+    },
+    commitBaseline() {
+      live(n);
+      batch(() => acceptBranch(n));
+    },
+  };
+  if (shape.kind === 'group' || shape.kind === 'record') {
+    const mapping = view(() =>
+      Object.freeze(Object.fromEntries(n.children().map((c) => [c.key, c.node.api]))),
+    );
+    if (shape.kind === 'group') {
+      Object.defineProperty(n.api, 'fields', { get: () => mapping() });
+      Object.assign(n.api, {
+        patchValue(patch: Record<string, unknown>, opts?: EditOptions) {
+          live(n);
+          n.api.setValue(patched(n, patch), opts);
+        },
+      });
+    } else
+      Object.assign(n.api, {
+        controls: mapping,
+        put(key: string, v: unknown, opts?: EditOptions) {
+          live(n);
+          n.api.setValue({ ...(n.api.value.peek() as object), [key]: v }, opts);
+          return mapping.peek()[key];
+        },
+        remove(key: string, opts?: EditOptions) {
+          live(n);
+          const copy = { ...(n.api.value.peek() as Record<string, unknown>) };
+          if (!Object.hasOwn(copy, key)) throw Error('Unknown record key');
+          delete copy[key];
+          n.api.setValue(copy, opts);
+        },
+      });
+  } else if (shape.kind === 'array')
+    arrayMethods(
+      n,
+      view(() => Object.freeze(n.children().map((c) => c.node.api))),
+    );
+  else if (shape.kind === 'tuple')
+    Object.assign(n.api, {
+      controls: view(() => Object.freeze(n.children().map((c) => c.node.api))),
+    });
+  else if (shape.kind === 'nullable' || shape.kind === 'variant')
+    Object.assign(n.api, { branch: view(() => n.children()[0]?.node.api ?? null) });
+  n.base.set(capture(n));
+  ctx.attachRules(n);
+  return n;
+}
+
+function arrayMethods(n: State, controls: ReadonlySignal<readonly FormNode<unknown>[]>) {
+  function existing(i: number) {
+    live(n);
+    if (!Number.isSafeInteger(i) || i < 0 || i >= n.children.peek().length)
+      throw Error('Invalid form array position');
+    return n.children.peek()[i];
+  }
+  function insert(i: number, v: unknown, opts?: EditOptions, replace = false) {
+    live(n);
+    const list = [...n.children.peek()];
+    if (!Number.isSafeInteger(i) || i < 0 || i > list.length)
+      throw Error('Invalid insertion position');
+    const old = replace ? existing(i) : undefined;
+    const shape = n.shape.item as Shape<unknown>,
+      value = immutable(v);
+    capacity(n, shape, value, old ? subtree(old.node) : 0, n.depth + 1);
+    const fresh = make(n.ctx, shape, value, n);
+    edit(n, opts, () => {
+      if (old) dispose(old.node);
+      list.splice(i, replace ? 1 : 0, { key: String(i), node: fresh });
+      setChildren(n, list);
+    });
+    return fresh.api;
+  }
+  function removeAt(i: number, opts?: EditOptions) {
+    const old = existing(i);
+    edit(n, opts, () => {
+      dispose(old.node);
+      setChildren(
+        n,
+        n.children.peek().filter((c) => c !== old),
+      );
+    });
+  }
+  function reorder(a: number, b: number, swap: boolean, opts?: EditOptions) {
+    const first = existing(a),
+      second = existing(b);
+    if (a === b) return;
+    const list = [...n.children.peek()];
+    if (swap) {
+      list[a] = second;
+      list[b] = first;
+    } else {
+      list.splice(a, 1);
+      list.splice(b, 0, first);
+    }
+    edit(n, opts, () => setChildren(n, list));
+  }
+  function reconcile(
+    input: unknown[],
+    opts: EditOptions & { key: (value: unknown) => string | number },
+  ) {
+    live(n);
+    const values = immutable(input) as unknown[];
+    capacity(n, n.shape, values, subtree(n));
+    function keys(items: unknown[]) {
+      const list = items.map((value) => opts.key(value));
+      if (
+        list.some(
+          (k) =>
+            !(typeof k === 'string' && k.length) && !(typeof k === 'number' && Number.isFinite(k)),
+        ) ||
+        new Set(list).size !== list.length
+      )
+        throw Error('Duplicate or missing reconcile key');
+      return list;
+    }
+    const old = n.children.peek(),
+      prior = keys(old.map((c) => c.node.api.value.peek())),
+      next = keys(values);
+    const byKey = new Map(prior.map((k, i) => [k, old[i].node]));
+    edit(n, opts, () => {
+      const children = next.map((k, i) => {
+        const reused = byKey.get(k);
+        byKey.delete(k);
+        if (reused && !equal(reused.api.value.peek(), values[i])) update(reused, values[i]);
+        return {
+          key: String(i),
+          node: reused ?? make(n.ctx, n.shape.item as Shape<unknown>, values[i], n),
+        };
+      });
+      for (const removed of byKey.values()) dispose(removed);
+      setChildren(n, children);
+    });
+  }
+  Object.assign(n.api, {
+    controls,
+    at: (i: number) => existing(i).node.api,
+    insert,
+    append: (v: unknown, opts?: EditOptions) => insert(n.children.peek().length, v, opts),
+    prepend: (v: unknown, opts?: EditOptions) => insert(0, v, opts),
+    removeAt,
+    remove: (id: string, opts?: EditOptions) =>
+      removeAt(
+        n.children.peek().findIndex((c) => c.node.api.id === id),
+        opts,
+      ),
+    replaceAt: (i: number, v: unknown, opts?: EditOptions) => insert(i, v, opts, true),
+    move: (a: number, b: number, opts?: EditOptions) => reorder(a, b, false, opts),
+    swap: (a: number, b: number, opts?: EditOptions) => reorder(a, b, true, opts),
+    clear: (opts?: EditOptions) => n.api.setValue([], opts),
+    replaceAll: n.api.setValue,
+    reconcile,
+  });
+}
+
+function portable(value: unknown, seen = new Set<object>()): void {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  )
+    return;
+  if (
+    typeof value !== 'object' ||
+    (!Array.isArray(value) &&
+      Object.getPrototypeOf(value) !== Object.prototype &&
+      Object.getPrototypeOf(value) !== null)
+  )
+    throw Error('Form snapshot requires plain serializable values');
+  if (seen.has(value)) throw Error('Cyclic form snapshot');
+  seen.add(value);
+  for (const v of Object.values(value)) portable(v, seen);
+  seen.delete(value);
+}
+
+export function validateSaved(shape: RuntimeShape, data: unknown, ctx: Context): Saved {
+  if (!data || typeof data !== 'object' || !Object.hasOwn(data, 'value'))
+    throw Error('Invalid form snapshot');
+  const saved = data as Saved;
+  size(shape, saved.value, 0, ctx);
+  portable(saved.value);
+  const ids = new Set<string>();
+  function inspect(s: RuntimeShape, tree: Saved, value: unknown) {
+    if (s.sensitive) throw Error('Sensitive form fields cannot be snapshotted');
+    if (
+      typeof tree?.id !== 'string' ||
+      !tree.id ||
+      ids.has(tree.id) ||
+      !equal(tree.value, value) ||
+      !Array.isArray(tree.children) ||
+      !['dirty', 'touched', 'hidden', 'readonly', 'disabled'].every(
+        (k) => typeof tree[k as keyof Saved] === 'boolean',
+      )
+    )
+      throw Error('Invalid form snapshot node');
+    ids.add(tree.id);
+    const specs = parts(s, value);
+    if (specs.length !== tree.children.length) throw Error('Invalid snapshot topology');
+    for (const [i, [key, child, v]] of specs.entries()) {
+      const captured = tree.children[i];
+      if (captured?.key !== key) throw Error('Invalid snapshot key');
+      inspect(child, captured.tree, v);
+    }
+  }
+  inspect(shape, saved, saved.value);
+  return immutable(saved) as Saved;
+}
+
+export function restoreTree(root: State, current: Saved, baseline: Saved) {
+  if (root.api.id !== current.id || baseline.id !== current.id)
+    throw Error('Snapshot belongs to a different logical form');
+  const bases = new Map<string, Saved>();
+  function collect(saved: Saved) {
+    bases.set(saved.id, saved);
+    for (const child of saved.children) collect(child.tree);
+  }
+  collect(baseline);
+  batch(() => {
+    savedState(root, current, false);
+    function apply(n: State) {
+      n.base.set(bases.get(n.api.id) ?? capture(n));
+      for (const c of n.children.peek()) apply(c.node);
+    }
+    apply(root);
+    root.ctx.edit();
+  });
+}
