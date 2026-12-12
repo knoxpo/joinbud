@@ -22,6 +22,9 @@ fn small_json(path: &Path) -> Option<Value> {
     }
     serde_json::from_slice(&bytes).ok()
 }
+fn sha256(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
+}
 fn contract(root: &Path) -> Option<String> {
     let mut header = String::new();
     let mut hash = String::new();
@@ -36,7 +39,7 @@ fn contract(root: &Path) -> Option<String> {
         return None;
     }
     let hash = hash.trim_end().strip_prefix("// Saved sources SHA-256 ")?;
-    (hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hash.to_owned())
+    sha256(hash).then(|| hash.to_owned())
 }
 fn build(root: &Path, environment: &str) -> Option<String> {
     let receipt = small_json(&root.join(format!(".joinbud/build-{environment}.json")))?;
@@ -55,12 +58,16 @@ fn build(root: &Path, environment: &str) -> Option<String> {
         return None;
     }
     let emitted = small_json(&path)?;
+    let route = receipt.get("routeGeneration")?;
+    if !route.is_null() && !route.as_str().is_some_and(sha256) {
+        return None;
+    }
     let generation = receipt.get("generation")?.as_str()?;
     if generation.is_empty()
         || generation.len() > 256
         || emitted.get("generation")?.as_str()? != generation
         || emitted.get("environment")?.as_str()? != environment
-        || emitted.get("routeGeneration") != receipt.get("routeGeneration")
+        || emitted.get("routeGeneration") != Some(route)
     {
         return None;
     }

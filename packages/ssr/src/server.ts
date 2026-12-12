@@ -43,7 +43,8 @@ export function createRequestScope(
     return closing;
   }
   function onAbort() {
-    void close(signal.reason);
+    // EventTarget cannot await cleanup. The original promise remains observable through close().
+    void close(signal.reason).catch(() => {});
   }
   if (signal.aborted) onAbort();
   else signal.addEventListener('abort', onAbort, { once: true });
@@ -76,7 +77,20 @@ export function bindRequestStream(
   scope: RequestScope,
   source: ReadableStream<Uint8Array>,
 ): ReadableStream<Uint8Array> {
-  const reader = source.getReader();
+  let reader: ReadableStreamDefaultReader<Uint8Array>;
+  try {
+    reader = source.getReader();
+  } catch (error) {
+    void scope.close(error).catch(() => {});
+    throw error;
+  }
+  async function cancelSource(reason: unknown) {
+    try {
+      await reader.cancel(reason);
+    } finally {
+      reader.releaseLock();
+    }
+  }
   let ended = false;
   function release(reason?: unknown) {
     if (!ended) {
@@ -90,8 +104,8 @@ export function bindRequestStream(
     if (ended) return;
     const reason = scope.signal.reason;
     output.error(reason);
-    void release(reason);
-    void reader.cancel(reason).catch(() => {});
+    void release(reason).catch(() => {});
+    void cancelSource(reason).catch(() => {});
   }
   return new ReadableStream(
     {
@@ -105,10 +119,12 @@ export function bindRequestStream(
           const result = await reader.read();
           if (ended) return;
           if (result.done) {
+            reader.releaseLock();
             await release();
             controller.close();
           } else controller.enqueue(result.value);
         } catch (error) {
+          if (!ended) reader.releaseLock();
           await release(error);
           controller.error(error);
         }
@@ -116,7 +132,7 @@ export function bindRequestStream(
       async cancel(reason) {
         const closed = release(reason);
         try {
-          await reader.cancel(reason);
+          await cancelSource(reason);
         } finally {
           await closed;
         }

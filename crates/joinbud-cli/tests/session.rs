@@ -637,3 +637,55 @@ fn unsaved_overlay_and_failed_generation_preserve_published_contract() {
     );
     client.shutdown();
 }
+
+#[test]
+fn completed_build_status_requires_matching_well_formed_route_revision() {
+    let dir = ProjectDir::new();
+    let entry = dir.0.join("main.ts");
+    let document = uri(&entry);
+    fs::write(&entry, "export const a=1").unwrap();
+    fs::write(dir.0.join("package.json"), r#"{"name":"app"}"#).unwrap();
+    fs::create_dir_all(dir.0.join(".joinbud")).unwrap();
+    fs::create_dir_all(dir.0.join("dist/joinbud")).unwrap();
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    client.notify("initialized", json!({}));
+    for (revision, valid) in [
+        (None, false),
+        (Some(json!({"generation":1})), false),
+        (Some(json!("stale")), false),
+        (Some(Value::Null), true),
+        (Some(json!("a".repeat(64))), true),
+    ] {
+        let mut receipt = json!({"report":"dist/joinbud/compiler-report.json","environment":"client","generation":"completed"});
+        let mut report = json!({"environment":"client","generation":"completed"});
+        if let Some(r) = revision {
+            receipt["routeGeneration"] = r.clone();
+            report["routeGeneration"] = r;
+        }
+        fs::write(
+            dir.0.join(".joinbud/build-client.json"),
+            serde_json::to_vec(&receipt).unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            dir.0.join("dist/joinbud/compiler-report.json"),
+            serde_json::to_vec(&report).unwrap(),
+        )
+        .unwrap();
+        let status = client.status(&document);
+        let wanted = if valid {
+            json!("completed")
+        } else {
+            Value::Null
+        };
+        assert_eq!(
+            status["result"]["runtimeBuildGeneration"], wanted,
+            "{status}"
+        );
+    }
+    client.shutdown();
+}
