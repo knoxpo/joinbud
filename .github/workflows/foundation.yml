@@ -50,7 +50,7 @@ jobs:
       - name: Exercise compiler modes and source maps in Chrome
         env:
           CHROME_PATH: /usr/bin/google-chrome
-        run: bun apps/compiled-routes/verify-browser.mts
+        run: bun run test:compiler-browser
       - name: Install and exercise a local scaffolded consumer
         env:
           CHROME_PATH: /usr/bin/google-chrome

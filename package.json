@@ -38,6 +38,7 @@
     "test:routing": "bun run --cwd packages/router test:browser",
     "bench:editor": "bun scripts/vscode-test.ts --benchmark",
     "test:cli": "bun scripts/cli-consumer.ts",
+    "test:compiler-browser": "bun apps/compiled-routes/verify-browser.mts",
     "bench:sizes": "bun benchmarks/size/run.ts",
     "test:editor:zed": "bun scripts/zed-test.ts",
     "routes:generate": "bun scripts/tasks.ts routes:generate",
