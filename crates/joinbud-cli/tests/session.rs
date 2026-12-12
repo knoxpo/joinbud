@@ -272,6 +272,22 @@ fn framing_exit_and_doctor_failures_reach_the_native_exit_code() {
 }
 
 #[test]
+fn editor_detaching_all_pipes_returns_the_transport_error_exit_code() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .args(["lsp", "--stdio"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The editor can close its diagnostic reader before EOF reaches the native reader.
+    drop(child.stderr.take().unwrap());
+    drop(child.stdout.take().unwrap());
+    drop(child.stdin.take().unwrap());
+    assert_eq!(child.wait().unwrap().code(), Some(1));
+}
+
+#[test]
 fn changing_nested_roots_rehomes_open_buffers_and_disk_edits_advance_generation() {
     let dir = ProjectDir::new();
     let inner = dir.0.join("inner");

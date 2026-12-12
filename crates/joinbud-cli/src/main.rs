@@ -8,7 +8,7 @@ mod generations;
 mod routes;
 mod wire;
 
-use std::io;
+use std::io::{self, Write};
 use std::process::ExitCode;
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -40,7 +40,8 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("joinbud: {error}");
+            // An editor closing the transport may already have disconnected its stderr reader.
+            let _ = writeln!(io::stderr().lock(), "joinbud: {error}");
             ExitCode::FAILURE
         }
     }
