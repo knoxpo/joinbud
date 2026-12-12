@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -58,13 +60,16 @@ async function serving(
   port: number,
   visit: (origin: string) => Promise<void>,
   cwd = app,
+  base: Record<string, string | undefined> = env,
 ) {
   const child = Bun.spawn(args, {
     cwd,
     env: {
-      ...env,
-      JOINBUD_COMPILER:
-        args[1] === 'dev' ? join(scratch, 'bin/compiler-trace') : env.JOINBUD_COMPILER,
+      ...base,
+      ...(base === env && {
+        JOINBUD_COMPILER:
+          args[1] === 'dev' ? join(scratch, 'bin/compiler-trace') : env.JOINBUD_COMPILER,
+      }),
       PORT: String(port),
     },
     stdout: 'pipe',
@@ -246,6 +251,34 @@ async function verify() {
     assert(!existsSync(join(target, 'public/joinbud/compiler-report.json')));
     run([cli, 'package', '--target', 'bun', '--out', target], app, /exists/i);
     await serving([process.execPath, 'server.ts'], freePort(), production, target);
+    // A-42: the package runs from a clean copy with an empty HOME and only Bun on PATH.
+    const clean = join(scratch, 'clean'),
+      home = join(clean, 'home'),
+      onlyBun = join(clean, 'bin'),
+      deployed = join(clean, 'server');
+    mkdirSync(home, { recursive: true });
+    mkdirSync(onlyBun);
+    symlinkSync(process.execPath, join(onlyBun, 'bun'));
+    cpSync(target, deployed, { recursive: true });
+    const { files } = JSON.parse(readFileSync(join(deployed, 'files.json'), 'utf8')) as {
+      files: Record<string, string>;
+    };
+    const listed = new Set(Object.values(files).map((file) => resolve(deployed, file)));
+    for (const file of listed) assert(existsSync(file), `files.json lists missing ${file}`);
+    for (const entry of readdirSync(deployed, { recursive: true, withFileTypes: true }))
+      if (entry.isFile() && !['files.json', 'server.ts'].includes(entry.name))
+        assert(listed.has(join(entry.parentPath, entry.name)), `Unlisted ${entry.name}`);
+    const served = new Set<string>();
+    page.on('response', (response) => {
+      if (response.ok()) served.add(new URL(response.url()).pathname);
+    });
+    await serving(['bun', 'server.ts'], freePort(), production, deployed, {
+      HOME: home,
+      PATH: onlyBun,
+    });
+    page.removeAllListeners('response');
+    assert(served.size >= 2);
+    for (const path of served) assert(path in files, `Served ${path} is not in files.json`);
     const dev = freePort();
     await serving(
       [cli, 'dev', '--host', '127.0.0.1', '--port', String(dev), '--strictPort'],
@@ -350,6 +383,36 @@ async function verify() {
           () => getComputedStyle(document.body).backgroundColor === 'rgb(12, 34, 56)',
         );
         times.css = performance.now() - started;
+        // Route edits regenerate the saved contract and hot-update its importers in place.
+        const routeIds = (ids: string) =>
+          page.locator(`#routes[data-ids="${ids}"]`).waitFor({ state: 'attached', timeout: 15000 });
+        const panel = page.getByRole('button', { name: 'panel-b 1' });
+        await routeIds('home');
+        const home = "{ id: 'home', path: '' }";
+        assert(savedRoutes.includes(home));
+        const withAbout = savedRoutes.replace(home, `${home}, { id: 'about', path: 'about' }`);
+        await Bun.sleep(betweenSavesMs);
+        started = performance.now();
+        write('src/routes.ts', withAbout);
+        await routeIds('home,about');
+        times.routeAdd = performance.now() - started;
+        await Bun.sleep(betweenSavesMs);
+        started = performance.now();
+        write('src/routes.ts', withAbout.replace("id: 'about'", "id: 'profile'"));
+        await routeIds('home,profile');
+        times.routeRename = performance.now() - started;
+        await panel.waitFor();
+        const lastGood = read('.joinbud/routes.ts');
+        const draft = withAbout.replace("id: 'about'", "id: 'home'");
+        await Bun.sleep(betweenSavesMs);
+        write('src/routes.ts', draft);
+        await Bun.sleep(1500);
+        await routeIds('home,profile');
+        await panel.waitFor();
+        assert.equal(read('src/routes.ts'), draft, 'Invalid route draft was rewritten');
+        assert.equal(read('.joinbud/routes.ts'), lastGood, 'Invalid route replaced last good');
+        write('src/routes.ts', savedRoutes);
+        await routeIds('home');
         const evidence = {
           scenario: 'cli-consumer-hmr/1',
           measuredAt: new Date().toISOString(),
@@ -388,7 +451,7 @@ async function verify() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} verified production preview, local Bun package, native descriptor identity, compatible transfer, last-good retention, remount, stale callback rejection and CSS HMR.`,
+      `Chrome ${browser.version()} verified production preview, local Bun package (clean HOME/PATH, complete files.json), route HMR with last-good retention, native descriptor identity, compatible transfer, last-good retention, remount, stale callback rejection and CSS HMR.`,
     );
   } finally {
     await browser.close();
