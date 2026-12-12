@@ -1,10 +1,13 @@
-import type { Injector, Resolution } from '@joinbud/di';
+import type { Injector, Resolution, Token } from '@joinbud/di';
 import type { LocationEntry } from './location.js';
 import type { RouteDefinition, RouteMatch, RouteMatcher, RouteTarget } from './model.js';
 import type {
   ActiveRoute,
+  ConfirmLeaveOptions,
   EntryContext,
   GuardDecision,
+  LeaveConfirmation,
+  LeaveDialogOpener,
   NavigateOptions,
   Navigation,
   NavigationOptions,
@@ -16,6 +19,56 @@ import { type RouteTransfer, readRouteTransfer } from './transfer.js';
 import { parseRouteUrl, RouteError, reject, serializeRouteUrl } from './url.js';
 
 const emptyData: ResolvedData = Object.freeze({});
+
+/** Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key.
+ * Declared as a frozen `Token` literal so router-only consumers keep no runtime DI import.
+ */
+export const LEAVE_CONFIRMATION: Token<LeaveConfirmation> = Object.freeze({
+  name: 'LeaveConfirmation',
+  multi: false,
+});
+
+/** Adapt a dialog opener to the cancellable leave-confirmation contract.
+ * An already-aborted signal resolves false without opening. Otherwise the opened dialog is closed exactly once,
+ * the abort listener is removed, and the promise settles once on Leave, Stay, dismissal, abort or supersession.
+ * Leave only allows navigation to continue; the draft survives until the whole navigation commits.
+ * @param open - Shows one dialog and returns a function closing only that dialog.
+ * @returns A provider value for `LEAVE_CONFIRMATION`.
+ */
+export function createLeaveConfirmation(open: LeaveDialogOpener): LeaveConfirmation {
+  return {
+    confirm(options: ConfirmLeaveOptions) {
+      const signal = options.abortSignal;
+      if (signal.aborted) return Promise.resolve(false);
+      return new Promise<boolean>((resolve, rejectPromise) => {
+        let settled = false;
+        let close: (() => void) | undefined;
+        const settle = (allowed: boolean) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener('abort', abort);
+          try {
+            close?.();
+            resolve(allowed && !signal.aborted);
+          } catch (error) {
+            rejectPromise(error);
+          }
+        };
+        const abort = () => settle(false);
+        signal.addEventListener('abort', abort, { once: true });
+        try {
+          const dispose = open(options, settle);
+          if (settled) dispose();
+          else close = dispose;
+        } catch (error) {
+          settled = true;
+          signal.removeEventListener('abort', abort);
+          rejectPromise(error);
+        }
+      });
+    },
+  };
+}
 interface Owner {
   injector: Injector;
   parent?: Owner;
@@ -93,6 +146,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
   let active: AbortController | undefined;
   let publishing = false;
   let disposed = false;
+  let attempts = 0;
   function report(error: unknown) {
     if (options.onHistoryError) options.onHistoryError(error);
     else
@@ -116,6 +170,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
     settings: NavigateOptions = {},
     initial?: RouteTransfer,
   ): Promise<NavigationResult<Routes>> {
+    attempts++;
     // Synchronous callbacks from committing user services cannot interrupt an atomic publication.
     if (publishing) await Promise.resolve();
     checkOpen();
@@ -306,11 +361,14 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
           Object.create(null),
           portable.get(match.instanceKey),
         );
-        for (const [key, fn] of Object.entries(initial ? {} : (match.route.resolve ?? {}))) {
-          check();
+        const resolvers = Object.entries(initial ? {} : (match.route.resolve ?? {}));
+        for (const [key] of resolvers)
           if (Object.hasOwn(data, key)) reject('conflicting-data-key', key);
-          data[key] = await wait(fn(stage));
-        }
+        const values = await wait(Promise.all(resolvers.map(([, fn]) => fn(stage))));
+        check();
+        resolvers.forEach(([key], index) => {
+          data[key] = values[index];
+        });
         const frame = Object.freeze({
           match,
           injector: pending.owner.injector,
@@ -415,7 +473,22 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
 
   return {
     current: () => current,
-    navigate: (target, settings) => navigate(target, settings),
+    async navigate(target, settings = {}) {
+      const limit = settings.maxRedirects ?? 0;
+      const seen = new Set<string>();
+      let attempt = attempts + 1;
+      let result = await navigate(target, settings);
+      while (result.status === 'redirect' && limit > 0) {
+        if (seen.has(result.href) || seen.size >= limit)
+          return { status: 'redirect-loop', href: result.href };
+        // A newer attempt owns navigation now; following would supersede it.
+        if (attempt !== attempts || disposed) return { status: 'superseded' };
+        seen.add(result.href);
+        attempt = attempts + 1;
+        result = await navigate(result.href, settings);
+      }
+      return result;
+    },
     async hydrate(input, generation, href) {
       checkOpen();
       if (current || active) reject('hydrate-only-initial');

@@ -608,6 +608,30 @@
     "examples": ["/docs/examples/reactivity", "/docs/examples/streaming"]
   },
   {
+    "name": "ConfirmLeaveOptions",
+    "description": "Inputs for one cancellable leave-confirmation operation.",
+    "signature": "export interface ConfirmLeaveOptions {\n    readonly message: string;\n    readonly abortSignal: AbortSignal;\n}",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "message",
+        "description": "Plain text explaining the pending navigation decision.",
+        "signature": "readonly message: string;",
+        "notes": []
+      },
+      {
+        "name": "abortSignal",
+        "description": "Cancels this dialog operation when its navigation is abandoned or superseded.",
+        "signature": "readonly abortSignal: AbortSignal;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
     "name": "createBrowserLocation",
     "description": "Adapt an explicitly supplied browser window. Only an initial empty history state is adopted.",
     "signature": "export declare function createBrowserLocation(host: BrowserLocationHost, rootId: string): LocationAdapter;",
@@ -698,6 +722,20 @@
       "/docs/examples/route-server",
       "/docs/examples/routing"
     ]
+  },
+  {
+    "name": "createLeaveConfirmation",
+    "description": "Adapt a dialog opener to the cancellable leave-confirmation contract.\nAn already-aborted signal resolves false without opening. Otherwise the opened dialog is closed exactly once,\nthe abort listener is removed, and the promise settles once on Leave, Stay, dismissal, abort or supersession.\nLeave only allows navigation to continue; the draft survives until the whole navigation commits.",
+    "signature": "export declare function createLeaveConfirmation(open: LeaveDialogOpener): LeaveConfirmation;",
+    "notes": [
+      "@param open - Shows one dialog and returns a function closing only that dialog.",
+      "@returns A provider value for `LEAVE_CONFIRMATION`."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
   },
   {
     "name": "createMemoryLocation",
@@ -2289,6 +2327,38 @@
     "examples": ["/docs/examples/compiler-build"]
   },
   {
+    "name": "LEAVE_CONFIRMATION",
+    "description": "Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key.\nDeclared as a frozen `Token` literal so router-only consumers keep no runtime DI import.",
+    "signature": "LEAVE_CONFIRMATION: Token<LeaveConfirmation>",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
+    "name": "LeaveConfirmation",
+    "description": "Application-provided asynchronous confirmation UI, registered under `LEAVE_CONFIRMATION`.",
+    "signature": "export interface LeaveConfirmation {\n    confirm(options: ConfirmLeaveOptions): Promise<boolean>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "confirm",
+        "description": "Ask whether to continue evaluating a navigation away from unsaved work.",
+        "signature": "confirm(options: ConfirmLeaveOptions): Promise<boolean>;",
+        "notes": [
+          "@param options - Message and the leave guard's cancellation signal.",
+          "@returns True for Leave; false for Stay, dismissal or cancellation. Never stays pending after abort."
+        ]
+      }
+    ],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
     "name": "LeaveContext",
     "description": "Leave checks use the current route and data, with the pending destination supplied separately.",
     "signature": "export interface LeaveContext<Match extends RouteMatch = RouteMatch, Routes extends readonly RouteDefinition[] = readonly RouteDefinition[]> {\n    readonly current: Match;\n    readonly data: ResolvedData;\n    readonly to: RoutePlan<Routes>;\n    readonly injector: Resolver;\n    readonly abortSignal: AbortSignal;\n}",
@@ -2329,6 +2399,28 @@
         "description": "Cancellation signal for this leave decision.",
         "signature": "readonly abortSignal: AbortSignal;",
         "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
+    "name": "LeaveDialogOpener",
+    "description": "Opens one dialog for a single confirmation operation.",
+    "signature": "export type LeaveDialogOpener = {\n    open(options: ConfirmLeaveOptions, settle: (allowed: boolean) => void): () => void;\n}['open'];",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "()",
+        "description": "Show a dialog that reports the user's answer through `settle`.",
+        "signature": "open(options: ConfirmLeaveOptions, settle: (allowed: boolean) => void): () => void;",
+        "notes": [
+          "@param options - Message and cancellation signal for this operation.",
+          "@param settle - Report Leave (true), Stay or dismissal (false). Calls after settlement are ignored.",
+          "@returns A function closing only this operation's dialog. It runs exactly once per opened dialog."
+        ]
       }
     ],
     "examples": ["/docs/examples/routing"]
@@ -2608,7 +2700,7 @@
   {
     "name": "NavigateOptions",
     "description": "Per-attempt settings, including the expected server branch plan for guarded data requests.",
-    "signature": "export interface NavigateOptions {\n    readonly abortSignal?: AbortSignal;\n    readonly history?: 'push' | 'replace' | 'none';\n    readonly expectedPlan?: readonly string[];\n    readonly expectedRootId?: string;\n    readonly expectedGeneration?: string;\n}",
+    "signature": "export interface NavigateOptions {\n    readonly abortSignal?: AbortSignal;\n    readonly history?: 'push' | 'replace' | 'none';\n    readonly expectedPlan?: readonly string[];\n    readonly expectedRootId?: string;\n    readonly expectedGeneration?: string;\n    readonly maxRedirects?: number;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -2643,6 +2735,12 @@
         "description": "Client generation required before critical server resolution.",
         "signature": "readonly expectedGeneration?: string;",
         "notes": []
+      },
+      {
+        "name": "maxRedirects",
+        "description": "Redirects to follow before settling. Defaults to 0, which returns the first redirect to the caller.\nA repeated target or exceeding this bound settles as `redirect-loop` with the offending href;\na newer navigation stops following with `superseded`.",
+        "signature": "readonly maxRedirects?: number;",
+        "notes": []
       }
     ],
     "examples": ["/docs/examples/routing"]
@@ -2673,7 +2771,7 @@
       },
       {
         "name": "navigate",
-        "description": "Begin a navigation and supersede any previous in-flight attempt.",
+        "description": "Begin a navigation and supersede any previous in-flight attempt.\nNavigating to an already committed route instance reuses its owner and skips its leave checks, while\nits entry checks and resolvers rerun as an explicit revalidation. A push to the committed href adds no history entry.",
         "signature": "navigate(target: RouteTarget<Routes> | string, options?: NavigateOptions): Promise<NavigationResult<Routes>>;",
         "notes": [
           "@param target - Typed route target or root-relative URL.",
@@ -2762,7 +2860,7 @@
   {
     "name": "NavigationResult",
     "description": "Outcome of a navigation request; rejected promises represent failed imports, resolvers or input.",
-    "signature": "export type NavigationResult<Routes extends readonly RouteDefinition[]> = {\n    readonly status: 'committed';\n    readonly snapshot: NavigationSnapshot<Routes>;\n} | {\n    readonly status: 'denied' | 'superseded' | 'cancelled' | 'route-match-conflict';\n} | {\n    readonly status: 'redirect';\n    readonly href: string;\n};",
+    "signature": "export type NavigationResult<Routes extends readonly RouteDefinition[]> = {\n    readonly status: 'committed';\n    readonly snapshot: NavigationSnapshot<Routes>;\n} | {\n    readonly status: 'denied' | 'superseded' | 'cancelled' | 'route-match-conflict';\n} | {\n    readonly status: 'redirect';\n    readonly href: string;\n} | {\n    readonly status: 'redirect-loop';\n    readonly href: string;\n};",
     "notes": ["@typeParam Routes - Route declarations used by the owned navigation."],
     "packageName": "@joinbud/router",
     "interfaceTable": false,
@@ -4225,7 +4323,7 @@
       },
       {
         "name": "resolve",
-        "description": "Named resolvers execute parent before child. Their output remains private until commit.",
+        "description": "Critical data. A route's entries start together after every entry check passes and settle as one group;\nparent groups settle before child groups start. Output remains private until commit. Deferred work belongs\nto route-owned providers instead, and is never placed in a frame's data.",
         "signature": "readonly resolve?: Readonly<Record<string, RouteResolver>>;",
         "notes": []
       }
@@ -4497,7 +4595,7 @@
       },
       {
         "name": "resolve",
-        "description": "Named resolvers execute parent before child. Their output remains private until commit.",
+        "description": "Critical data. A route's entries start together after every entry check passes and settle as one group;\nparent groups settle before child groups start. Output remains private until commit. Deferred work belongs\nto route-owned providers instead, and is never placed in a frame's data.",
         "signature": "readonly resolve?: Readonly<Record<string, RouteResolver>>;",
         "notes": []
       }

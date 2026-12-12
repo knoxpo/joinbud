@@ -200,3 +200,49 @@ try {
   navigation.dispose();
   root.dispose();
 }
+
+// A dirty draft asks the registered confirmation UI; Leave lets navigation continue, it does not discard.
+import {
+  type ConfirmLeaveOptions,
+  createLeaveConfirmation,
+  LEAVE_CONFIRMATION,
+  type LeaveConfirmation,
+  type LeaveDialogOpener,
+} from '@joinbud/router';
+
+const answers: boolean[] = [false, true];
+const openDialog: LeaveDialogOpener = (options: ConfirmLeaveOptions, settle) => {
+  queueMicrotask(() => settle(answers.shift() ?? false));
+  return () => assert.ok(options.message);
+};
+const confirmation: LeaveConfirmation = createLeaveConfirmation(openDialog);
+const confirmDraft: LeaveGuard = async (ctx) => {
+  if (!ctx.injector.get(scratch).text) return true;
+  const allowed = await ctx.injector.get(LEAVE_CONFIRMATION).confirm({
+    message: `Leave invoice ${ctx.current.params.id} with unsaved changes?`,
+    abortSignal: ctx.abortSignal,
+  });
+  return !ctx.abortSignal.aborted && allowed;
+};
+const confirmRoot = createInjector({
+  providers: [{ provide: LEAVE_CONFIRMATION, useValue: confirmation }],
+});
+const confirmRoutes = defineRoutes([
+  { id: 'edit', path: 'edit/:id', providers: [scratch], canDeactivate: [confirmDraft] },
+  { id: 'list', path: 'list' },
+]);
+const confirmNavigation = createNavigation(
+  createRouteMatcher(confirmRoutes, { rootId: 'confirm-app' }),
+  { injector: confirmRoot },
+);
+try {
+  const opened = await confirmNavigation.navigate('/edit/7');
+  assert(opened.status === 'committed');
+  const [editor] = opened.snapshot.routes.values();
+  editor.injector.get(scratch).text = 'unsaved note';
+  assert.deepEqual(await confirmNavigation.navigate('/list'), { status: 'denied' });
+  assert.equal((await confirmNavigation.navigate('/list')).status, 'committed');
+} finally {
+  confirmNavigation.dispose();
+  confirmRoot.dispose();
+}
