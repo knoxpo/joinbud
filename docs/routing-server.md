@@ -1,0 +1,33 @@
+# 1.R4 · Guarded route requests and initial transfer
+
+The server entry point is `@joinbud/router/server`. Declare authenticated request providers and server-only resolvers in a server module. Client declarations use the same stable IDs, paths, outlet model and shared recognition policies. Browser imports use `@joinbud/router`. [Executable server/client example](../apps/docs/examples/route-server.ts)
+
+## Document request
+
+`prepareRouteDocument(request, matcher, options)` creates a fresh injector and navigation controller for each GET. Server guards decide access before critical resolvers run. A client-only entry requirement marked `entryEnvironment: 'client'` produces a configuration error at initial SSR. This revision implements the explicit configuration-error branch of the design. Detection depends on marking browser-only preconditions in the shared declaration.
+
+For an accepted document, the host receives `navigation`, `snapshot`, `transfer` and `close()`. Render using the accepted request-owned snapshot. Keep the context open through stream completion, error or abort and call `close()` at that boundary. The request abort signal also releases the context. An unaccepted document returns a Fetch Response, including 403 for denial, 404 for an unmatched route or an explicit `RouteError('record-not-found')`, and 307 for an approved root-relative redirect.
+
+`selectData(frame)` explicitly chooses portable fields. The default selects none. The transfer contains protocol version 1, the saved generation, root ID, canonical href, ordered instance keys and approved records. The validator copies plain data, freezes the result, and rejects unsupported values, dangerous record keys, excessive size or depth. Applications must codec non-JSON types such as bigint deliberately. Embed transfer data in a CSP-compatible way with the correct HTML sink escaping.
+
+## Initial client snapshot
+
+Create the browser controller with the same root and generation, then call `await navigation.hydrate(transfer, generation, initialHref)` before the first render. The client verifies the URL and generation, repeats shared prefix recognition, and compares root and ordered instance keys. It reuses the server-approved data and defers further entry decisions, requests and resolution until a new navigation. A mismatched plan returns `route-match-conflict` without publishing anything. A browser-only fragment does not change the server snapshot used for this initial match.
+
+## Subsequent data requests
+
+Pass `createRouteDataLoader(endpoint, generation)` to the client's `loadData` navigation option. Use `handleRouteData(request, matcher, options)` for POST at that endpoint. The body carries protocol, generation, rootId, canonical href without a fragment, and the client's ordered instanceKeys. Browser requests carry same-origin credentials and the navigation abort signal. The server independently recognizes and authorizes the incoming target. It compares the generation, root and expected branches before running critical resolvers. The client validates the returned generation, URL, root and branch identities before publishing. Distinct client resolver keys can add local data.
+
+| HTTP result | Client behavior |
+| --- | --- |
+| 200 with data | Commit only the approved transfer for this still-current navigation. |
+| 200 with redirect | Return the explicit root-relative redirect to the host. |
+| 403 | Keep the committed route, owners and drafts. |
+| 409 | Report `route-match-conflict`. Recovery requires an explicit new action. |
+| Invalid input, unsupported method or failed resolver | Return the corresponding HTTP error and keep the previous UI on the client. |
+
+## Verified scope
+
+`bun test packages/router` exercises interleaved A/B request roots, explicit cleanup and abort, browser-only entry failure, independent authorization, plan/generation mismatch before data, redirects, allowlisted values, malformed transfer and first-hydration reuse.
+
+`bun run --cwd packages/router test:browser` also serves real local document and data endpoints to Chrome. It checks an unauthenticated document denial, one initial resolver execution, matching server HTML and client route data with zero hydration fetches, a successful typed navigation POST, and one POST each for denial and conflict. Both rejected navigations preserve the current URL, rendered title and edited draft. The fixture checks that the hard-coded server-only resolver field is absent from delivered HTML and that the browser never requests the server module. This is headless DOM snapshot evidence. React stream lifecycle, hydration of delayed React boundaries, RSC host compatibility and integrated routing benchmarks have independent gates.

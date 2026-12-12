@@ -35,6 +35,15 @@ export type {
   RouteResolver,
 } from './policy.js';
 export {
+  createRouteDataLoader,
+  type RouteDataLoader,
+  type RouteDataResponse,
+  type RouteTransfer,
+  readRouteTransfer,
+  type TransferredRoute,
+  type TransferValue,
+} from './transfer.js';
+export {
   type OutletBranch,
   type OwnerTrail,
   parseRouteUrl,

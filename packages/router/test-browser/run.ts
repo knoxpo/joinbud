@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { resolvedDocuments, wireRequest } from './request-fixture';
 
 const assets = new Map<string, string>();
 for (const [prefix, relative] of [
@@ -11,13 +12,15 @@ for (const [prefix, relative] of [
 ]) {
   const directory = join(import.meta.dir, relative);
   for (const file of await readdir(directory))
-    if (file.endsWith('.js')) assets.set(`/${prefix}/${file}`, join(directory, file));
+    if (file.endsWith('.js') && file !== 'server.js')
+      assets.set(`/${prefix}/${file}`, join(directory, file));
 }
 const server = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
   fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/wire/') || path === '/wire-data') return wireRequest(request);
     const asset = assets.get(path);
     if (asset) return new Response(Bun.file(asset));
     if (/^\/(?:dist|di|signals)\//.test(path)) return new Response(null, { status: 404 });
@@ -104,9 +107,44 @@ try {
       assert.equal(await page.getByLabel('Draft').inputValue(), 'unsaved form');
       assert.equal(await page.locator('#checks').textContent(), '1');
     }
+    const origin = server.url.origin;
+    const unauthorized = await page.request.get(`${origin}/wire/1`);
+    assert.equal(unauthorized.status(), 403);
+    await page.context().addCookies([{ name: 'fixtureViewer', value: 'sam', url: origin }]);
+    const requests: string[] = [];
+    page.on('request', (req) => requests.push(new URL(req.url()).pathname));
+    const initialResolutions = resolvedDocuments();
+    const doc = await page.goto(`${origin}/wire/1#initial`);
+    const documentHtml = await doc?.text();
+    assert(documentHtml?.includes('<h1>sam invoice 1</h1>'));
+    assert(!documentHtml?.includes('private-resolver-output'));
+    const status = page.locator('#status');
+    await page.waitForFunction(() => document.querySelector('#status')?.textContent === 'hydrated');
+    assert.equal(resolvedDocuments(), initialResolutions + 1);
+    assert(!requests.includes('/wire-data'));
+    await page.getByRole('button', { name: 'Next invoice' }).click();
+    await page.getByRole('heading', { name: 'sam invoice 2' }).waitFor();
+    await page.getByLabel('Draft').fill('unsaved edit');
+    for (const [label, state] of [
+      ['Denied invoice', 'denied'],
+      ['Conflicting invoice', 'route-match-conflict'],
+    ]) {
+      await page.getByRole('button', { name: label }).click();
+      await page.waitForFunction(
+        (expected) => document.querySelector('#status')?.textContent === expected,
+        state,
+      );
+      assert.equal(await status.textContent(), state);
+      assert.equal(await page.getByRole('heading').textContent(), 'sam invoice 2');
+      assert.equal(new URL(page.url()).pathname, '/wire/2');
+      assert.equal(await page.getByLabel('Draft').inputValue(), 'unsaved edit');
+    }
+    assert.equal(resolvedDocuments(), initialResolutions + 2);
+    assert.equal(requests.filter((path) => path === '/wire-data').length, 3);
+    assert(!requests.includes('/dist/server.js'));
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} passed encoded parameter, entry identity, push/replace/back/forward/reload foreign state preservation, guarded back restoration, and explicit foreign-entry recovery with the draft retained.`,
+      `Chrome ${browser.version()} passed encoded parameter, entry identity, push/replace/back/forward/reload foreign state preservation, guarded back restoration, and explicit foreign-entry recovery with the draft retained, plus guarded document/data requests and initial snapshot equivalence.`,
     );
   } finally {
     await browser.close();

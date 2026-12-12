@@ -12,6 +12,7 @@ import type {
   NavigationSnapshot,
   ResolvedData,
 } from './policy.js';
+import { type RouteTransfer, readRouteTransfer } from './transfer.js';
 import { parseRouteUrl, RouteError, reject, serializeRouteUrl } from './url.js';
 
 const emptyData: ResolvedData = Object.freeze({});
@@ -113,6 +114,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
   async function navigate(
     target: string | RouteTarget<Routes>,
     settings: NavigateOptions = {},
+    initial?: RouteTransfer,
   ): Promise<NavigationResult<Routes>> {
     // Synchronous callbacks from committing user services cannot interrupt an atomic publication.
     if (publishing) await Promise.resolve();
@@ -234,6 +236,12 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       const byTrail = new Map<string, RouteMatch>();
       for (const match of plan.matches) {
         const pending = prepare(match);
+        if (initial) {
+          byTrail.set(JSON.stringify(match.trail), match);
+          continue;
+        }
+        if (options.environment === 'server' && match.route.entryEnvironment === 'client')
+          reject('client-entry-requires-boundary', match.route.id);
         for (let depth = 1; depth < match.trail.length; depth++) {
           const ancestor = byTrail.get(JSON.stringify(match.trail.slice(0, depth)));
           if (!ancestor) reject('unprepared-route-parent');
@@ -257,6 +265,33 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
           plan.matches.some((m, i) => m.instanceKey !== settings.expectedPlan?.[i]))
       )
         throw new Halt('route-match-conflict');
+      if (
+        settings.expectedGeneration !== undefined &&
+        settings.expectedGeneration !== options.generation
+      )
+        throw new Halt('route-match-conflict');
+      if (settings.expectedRootId !== undefined && settings.expectedRootId !== plan.rootId)
+        throw new Halt('route-match-conflict');
+      let transfer = initial;
+      if (!initial && options.loadData) {
+        const response = await wait(options.loadData(plan, signal));
+        check();
+        if (response.status === 'denied' || response.status === 'route-match-conflict')
+          throw new Halt(response.status);
+        if (response.status === 'redirect') guard({ redirectTo: response.href });
+        if (response.status !== 'data') reject('invalid-data-response');
+        transfer = readRouteTransfer(response.transfer);
+      }
+      const sharedHref = serializeRouteUrl({ ...plan.url, fragment: null });
+      if (
+        transfer &&
+        (transfer.href !== sharedHref ||
+          transfer.rootId !== plan.rootId ||
+          transfer.routes.length !== plan.matches.length ||
+          transfer.routes.some((r, i) => r.instanceKey !== plan.matches[i].instanceKey))
+      )
+        throw new Halt('route-match-conflict');
+      const portable = new Map(transfer?.routes.map((row) => [row.instanceKey, row.data]));
       const frames = new Map<string, ActiveRoute>();
       for (const match of plan.matches) {
         check();
@@ -264,9 +299,13 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         const ancestor = byTrail.get(JSON.stringify(match.trail.slice(0, -1)));
         const parentData = ancestor && frames.get(ancestor.instanceKey)?.data;
         const stage = context(match, pending.draft, parentData);
-        const data: Record<string, unknown> = Object.create(null);
-        for (const [key, fn] of Object.entries(match.route.resolve ?? {})) {
+        const data: Record<string, unknown> = Object.assign(
+          Object.create(null),
+          portable.get(match.instanceKey),
+        );
+        for (const [key, fn] of Object.entries(initial ? {} : (match.route.resolve ?? {}))) {
           check();
+          if (Object.hasOwn(data, key)) reject('conflicting-data-key', key);
           data[key] = await wait(fn(stage));
         }
         const frame = Object.freeze({
@@ -373,7 +412,19 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
 
   return {
     current: () => current,
-    navigate,
+    navigate: (target, settings) => navigate(target, settings),
+    async hydrate(input, generation, href) {
+      checkOpen();
+      if (current || active) reject('hydrate-only-initial');
+      const transfer = readRouteTransfer(input);
+      const url = parseRouteUrl(href);
+      if (
+        transfer.generation !== generation ||
+        transfer.href !== serializeRouteUrl({ ...url, fragment: null })
+      )
+        return { status: 'route-match-conflict' };
+      return navigate(transfer.href, { history: 'none' }, transfer);
+    },
     subscribe(listener) {
       checkOpen();
       listeners.add(listener);

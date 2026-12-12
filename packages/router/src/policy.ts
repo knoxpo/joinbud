@@ -1,6 +1,7 @@
 import type { Injector, Provider, Resolver } from '@joinbud/di';
 import type { LocationAdapter } from './location.js';
 import type { RouteDefinition, RouteMatch, RoutePlan, RouteTarget } from './model.js';
+import type { RouteDataLoader } from './transfer.js';
 
 /** Values already resolved for one route. Resolver names are literal keys. */
 export type ResolvedData = Readonly<Record<string, unknown>>;
@@ -70,6 +71,8 @@ export type RouteResolver<Match extends RouteMatch = RouteMatch, Value = unknown
 
 /** Provider, guard, and resolver declaration fields shared by explicit and generated routes. */
 export interface RoutePolicies {
+  /** Mark a route with a required client-only entry decision. The initial server host reports a configuration error for this route. */
+  readonly entryEnvironment?: 'shared' | 'client';
   /** Local dependencies. A changed route identity receives a distinct child injector. */
   readonly providers?: readonly Provider[];
   /** Before loading child definitions, false skips this candidate and allows a sibling match. */
@@ -115,6 +118,12 @@ export type NavigationResult<Routes extends readonly RouteDefinition[]> =
 
 /** Browser or request-specific owner for one independent navigation pipeline. */
 export interface NavigationOptions {
+  /** Saved contract generation used for guarded server data requests. */
+  readonly generation?: string;
+  /** Server mode disallows required client-only entry decisions. Client is the default. */
+  readonly environment?: 'client' | 'server';
+  /** Optional authenticated data endpoint used after client guards and before client resolvers. */
+  readonly loadData?: RouteDataLoader;
   /** Root injector, owned and disposed by the caller. */
   readonly injector: Injector;
   /** Optional history adapter. Servers omit it. */
@@ -131,6 +140,10 @@ export interface NavigateOptions {
   readonly history?: 'push' | 'replace' | 'none';
   /** Expected route instance keys, in recognized order, checked before resolving protected data. */
   readonly expectedPlan?: readonly string[];
+  /** Expected router root for guarded server resolution. */
+  readonly expectedRootId?: string;
+  /** Client generation required before critical server resolution. */
+  readonly expectedGeneration?: string;
 }
 
 /** Browser or request-local navigation with cancellation, ordered policies and retained DI owners.
@@ -153,6 +166,13 @@ export interface Navigation<Routes extends readonly RouteDefinition[]> {
     target: RouteTarget<Routes> | string,
     options?: NavigateOptions,
   ): Promise<NavigationResult<Routes>>;
+  /** Restore an initial server snapshot only after verifying URL, generation, root and shared recognition.
+   * @param transfer - Unknown JSON from the original document, validated before use.
+   * @param generation - Client manifest generation.
+   * @param href - Initial client location including any browser-only fragment.
+   * @returns Committed state or an explicit match conflict. No data request or page resolver is repeated.
+   */
+  hydrate(transfer: unknown, generation: string, href: string): Promise<NavigationResult<Routes>>;
   /** Lease an active frame while its mounted UI needs its services, including ancestor owners.
    * @param instanceKey - Identity from the snapshot used for rendering.
    * @param snapshot - Snapshot that supplied this key. Defaults to current.
