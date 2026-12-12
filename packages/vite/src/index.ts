@@ -58,8 +58,29 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
   let root = '';
   function open() {
     const host = createCompilerHost(options.compiler);
+    const maximum = options.compiler?.maxPending ?? 32;
+    let inFlight = 0;
+    const waiting: (() => void)[] = [];
+    async function schedule<T>(work: () => Promise<T>): Promise<T> {
+      // Rolldown may present the entire import frontier simultaneously. Backpressure belongs
+      // here so a wide graph respects the native admission limit without dropping valid files.
+      if (inFlight < maximum) inFlight++;
+      else {
+        if (waiting.length >= 4096)
+          throw new Error('Joinbud Vite compiler queue exceeds 4096 waiting modules');
+        await new Promise<void>((resume) => waiting.push(resume));
+      }
+      try {
+        return await work();
+      } finally {
+        const next = waiting.shift();
+        if (next) next();
+        else inFlight--;
+      }
+    }
     return {
       host,
+      schedule,
       routeGeneration: null as string | null,
       build: host.beginBuild(),
       revisions: new Map<string, number>(),
@@ -76,7 +97,8 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
   }
   async function generate(name: string, watch: (p: string) => void) {
     const s = state(name);
-    const g = await s.host.generateRoutes(root, s.build);
+    const build = s.build;
+    const g = await s.schedule(() => s.host.generateRoutes(root, build));
     s.routeGeneration = g.revision;
     for (const f of g.watch) {
       const p = resolve(root, f);
@@ -120,18 +142,21 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       const s = state(this.environment.name);
       const revision = (s.revisions.get(sourceId) ?? 0) + 1;
       s.revisions.set(sourceId, revision);
-      const r = await s.host.transform({
-        sourceId,
-        source: code,
-        environment:
-          this.environment.name === 'rsc'
-            ? 'rsc'
-            : this.environment.config.consumer === 'server'
-              ? 'ssr'
-              : 'client',
-        sourceRevision: revision,
-        buildGeneration: s.build,
-      });
+      const build = s.build;
+      const r = await s.schedule(() =>
+        s.host.transform({
+          sourceId,
+          source: code,
+          environment:
+            this.environment.name === 'rsc'
+              ? 'rsc'
+              : this.environment.config.consumer === 'server'
+                ? 'ssr'
+                : 'client',
+          sourceRevision: revision,
+          buildGeneration: build,
+        }),
+      );
       s.report.set(sourceId, r.providers);
       return apply(code, r.edits, id);
     },

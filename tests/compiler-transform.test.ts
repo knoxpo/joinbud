@@ -70,3 +70,30 @@ export {plan};`;
     host.close();
   }
 });
+
+test('Vite queues an import frontier beyond the configured native concurrency limit', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { resolve, join } = await import('node:path');
+  const fixture = resolve(import.meta.dir, '../apps/compiled-routes/.cache');
+  mkdirSync(fixture, { recursive: true });
+  const root = mkdtempSync(join(fixture, 'admission-'));
+  try {
+    writeFileSync(
+      join(root, 'vite.config.mts'),
+      "import {joinbud} from '@joinbud/vite';export default {plugins:[joinbud({transforms:true,compiler:{maxPending:1}})],build:{ssr:'main.ts'}};",
+    );
+    const sources = Array.from({ length: 12 }, (_, i) => {
+      writeFileSync(join(root, `leaf${i}.ts`), `export const value=${i};`);
+      return `import {value as v${i}} from './leaf${i}';`;
+    });
+    writeFileSync(
+      join(root, 'main.ts'),
+      sources.join('\n') + '\nexport const sum=' + sources.map((_, i) => 'v' + i).join('+') + ';',
+    );
+    const build = Bun.spawnSync(['bun', '--bun', 'vite', 'build'], { cwd: root });
+    expect(build.exitCode, build.stderr.toString()).toBe(0);
+    expect((await import(join(root, 'dist/main.js'))).sum).toBe(66);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
