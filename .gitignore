@@ -1,0 +1,10 @@
+node_modules/
+.tools/
+.cache/
+dist/
+target/
+.react-router/
+.source/
+build/
+test-results/
+*.tsbuildinfo
