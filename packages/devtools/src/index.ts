@@ -67,14 +67,19 @@ export interface HotRegistry {
    * @typeParam S - Service facade.
    * @typeParam T - Transferable state.
    * @param definition - New source generation.
+   * @param previous - Handle at the accepting boundary, including a renamed descriptor.
    * @returns Stable handle for compatible generations and a fresh handle for remounts. */
-  apply<S extends object, T>(definition: HotDefinition<S, T>): HotHandle<S>;
+  apply<S extends object, T>(
+    definition: HotDefinition<S, T>,
+    previous?: HotHandle<S>,
+  ): HotHandle<S>;
   /** Inspect generation and diagnostic metadata, excluding service values and snapshots. */
   inspect(): readonly HotReport[];
   /** Dispose every active generation and invalidate its facade. */
   dispose(): void;
 }
 interface Entry {
+  id: string;
   current: HotGeneration<object, unknown>;
   handle: HotHandle<object>;
   contract: string;
@@ -131,6 +136,8 @@ function facade(get: () => Entry): object {
     set: () => false,
     deleteProperty: () => false,
     defineProperty: () => false,
+    preventExtensions: () => false,
+    setPrototypeOf: () => false,
   });
 }
 function collect(errors: unknown[], fn: () => void) {
@@ -164,13 +171,25 @@ export function createHotRegistry(options: HotRegistryOptions): HotRegistry {
       reason,
     });
     reports.set(id, event);
-    options.report?.(event);
+    try {
+      options.report?.(event);
+    } catch {
+      reports.set(
+        id,
+        Object.freeze({ ...event, reason: `${event.reason}; diagnostic observer failed` }),
+      );
+    }
   }
   return {
-    apply<S extends object, T>(definition: HotDefinition<S, T>) {
+    apply<S extends object, T>(definition: HotDefinition<S, T>, previous?: HotHandle<S>) {
       if (closed || working) throw Error('Unavailable hot registry');
-      const id = definition.descriptorId,
-        old = entries.get(id);
+      const id = definition.descriptorId;
+      const same = entries.get(id);
+      const old = previous
+        ? [...entries.values()].find((entry) => entry.handle === previous)
+        : same;
+      if (previous && (!old || (same && old !== same)))
+        throw Error('Hot handle does not own this replacement');
       if (!id.includes('#') || !definition.compatibility)
         throw Error('Expected canonical descriptor identity and compatibility version');
       working = true;
@@ -178,7 +197,7 @@ export function createHotRegistry(options: HotRegistryOptions): HotRegistry {
         stopped = false,
         published = false;
       try {
-        let compatible = !!old?.live && old.contract === definition.compatibility;
+        let compatible = !!old?.live && old.id === id && old.contract === definition.compatibility;
         next = definition.create(compatible ? (old?.current.capture() as T) : undefined);
         const shape = surface(next.service);
         if (compatible && old?.shape !== shape) {
@@ -202,8 +221,13 @@ export function createHotRegistry(options: HotRegistryOptions): HotRegistry {
           entry.current = next;
           entry.revision = revision;
         } else {
-          if (old) old.live = false;
+          if (old) {
+            old.live = false;
+            entries.delete(old.id);
+            reports.delete(old.id);
+          }
           entry = {
+            id,
             current: next,
             contract: definition.compatibility,
             shape,
@@ -214,9 +238,15 @@ export function createHotRegistry(options: HotRegistryOptions): HotRegistry {
           entries.set(id, entry);
         }
         published = true;
+        let cleanupFailed = false;
         try {
           prior?.dispose();
-        } finally {
+        } catch {
+          cleanupFailed = true;
+        }
+        if (cleanupFailed)
+          report(id, revision, 'error', 'Replacement active; retired generation cleanup failed');
+        else {
           report(
             id,
             revision,
@@ -246,7 +276,7 @@ export function createHotRegistry(options: HotRegistryOptions): HotRegistry {
           }
         }
         report(
-          id,
+          old?.id ?? id,
           old?.revision ?? 0,
           'error',
           old?.live

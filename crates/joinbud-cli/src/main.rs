@@ -1,5 +1,6 @@
 //! Native entry points for Joinbud contributor and editor tooling.
 #![deny(missing_docs, rustdoc::broken_intra_doc_links)]
+mod app;
 mod doctor;
 mod documents;
 mod editor;
@@ -22,8 +23,8 @@ fn main() -> ExitCode {
             *action == "check",
         )
         .map(|g| println!("Route generation {} (.joinbud/routes.ts)", g.revision)),
-        ["check"] => routes::check(None),
-        ["check", "--entry", entry] => routes::check(Some(std::path::Path::new(entry))),
+        ["check"] => app::check(None),
+        ["check", "--entry", entry] => app::check(Some(std::path::Path::new(entry))),
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
         ["doctor", "--editor"] => doctor::run(),
         ["--version"] => {
@@ -34,9 +35,7 @@ fn main() -> ExitCode {
             );
             Ok(())
         }
-        _ => Err(io::Error::other(
-            "usage: joinbud lsp --stdio | joinbud doctor --editor | joinbud check [--entry FILE] | joinbud --version",
-        )),
+        remaining => app::run(remaining),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

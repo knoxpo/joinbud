@@ -1,0 +1,9 @@
+import { useState } from 'react';
+export function LocalPanel() {
+  const [value, setValue] = useState(0);
+  return (
+    <button id="panel" type="button" onClick={() => setValue(value + 1)}>
+      panel-a {value}
+    </button>
+  );
+}
