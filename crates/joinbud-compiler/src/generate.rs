@@ -101,6 +101,13 @@ fn segment(name: &str) -> io::Result<String> {
 }
 impl Build {
     fn track(&mut self, file: &Path, text: String) -> io::Result<()> {
+        if let Some(previous) = self.inputs.get(file) {
+            return if previous == &text {
+                Ok(())
+            } else {
+                Err(err("route source changed during generation; retry"))
+            };
+        }
         self.bytes += text.len();
         if self.inputs.len() >= 2048 || self.bytes > 32 * 1024 * 1024 {
             return Err(err("route generation exceeds package source limits"));
@@ -153,7 +160,7 @@ impl Build {
         dir: &Path,
         path: &str,
         outlet: &str,
-        top: bool,
+        parent: Option<&str>,
     ) -> io::Result<Vec<String>> {
         if dir.components().count() - route_dir.components().count() > 48
             || self.directories.len() > 2048
@@ -192,6 +199,18 @@ impl Build {
         let mut properties = Vec::new();
         let companion = if let Some(f) = meta {
             let content = self.read(&f)?;
+            let project = route_project::load(
+                root,
+                Some(&f),
+                &Default::default(),
+                &mut Default::default(),
+                &|| false,
+            )?;
+            for (path, (source, _)) in project.files {
+                if !path.starts_with(root.join(".joinbud")) {
+                    self.track(&path, source.to_string())?;
+                }
+            }
             let id =
                 companion_id(&f, &content).map_err(|e| err(format!("{}: {e}", f.display())))?;
             let alias = format!("meta{}", self.imports.len());
@@ -217,7 +236,9 @@ impl Build {
         });
         if material {
             self.add_id(&id)?;
-            if top {
+            if let Some(owner) = parent {
+                self.mount(&format!("{owner}\0{outlet}"), path)?
+            } else {
                 self.mount(outlet, path)?
             }
             properties.extend([format!("id: {}", q(&id)), format!("path: {}", q(path))]);
@@ -279,7 +300,7 @@ impl Build {
                 &sub,
                 &pattern,
                 placed,
-                top && !owned,
+                if owned { Some(&id) } else { parent },
             )?);
         }
         if !material {
@@ -393,7 +414,7 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
         if dir == root {
             return Err(err("files must name an application subdirectory"));
         }
-        rows.extend(build.file_tree(&root, &dir, &dir, "", "primary", true)?);
+        rows.extend(build.file_tree(&root, &dir, &dir, "", "primary", None)?);
     }
     let emitted = format!(
         r#"import {{ defineRoutes, type RouteDefinition, type RouteTarget, type RouteId as IdOf, type RouteMatchFor, type EntryGuard, type LeaveGuard, type RouteResolver }} from '@joinbud/router';

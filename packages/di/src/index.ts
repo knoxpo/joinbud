@@ -237,6 +237,10 @@ class Draft implements Resolution {
     this.owner = owner;
   }
 
+  run<T>(fn: () => T): T {
+    this.assertOpen();
+    return context({ owner: this.owner, draft: this }, fn);
+  }
   private assertOpen() {
     if (this.state !== 'open') throw new Error('Resolution is closed');
     check(this.owner);
@@ -505,7 +509,9 @@ export function createInjector<const P extends readonly Provider[] = readonly Pr
  * @param fn - Work performed within this synchronous injection context.
  * @returns The callback result. Capture dependencies before any asynchronous continuation.
  */
-export function runInInjectionContext<T>(injector: Injector, fn: () => T): T {
+export function runInInjectionContext<T>(injector: Injector | Resolution, fn: () => T): T {
+  if (injector instanceof Draft) return injector.run(fn);
+  if (!('beginResolution' in injector)) throw Error('Unknown resolution');
   const owner = owners.get(injector);
   if (!owner) throw new Error('Unknown injector');
   check(owner);

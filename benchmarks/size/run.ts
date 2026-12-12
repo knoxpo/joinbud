@@ -28,7 +28,8 @@ const scenarios: Scenario[] = [
   {
     name: 'Invoice router and React outlets',
     entry: 'apps/invoice/src/client.tsx',
-    included: ['@joinbud/router'],
+    included: ['@joinbud/router', '@joinbud/react/router'],
+    budgetKiB: 12,
   },
 ];
 async function inspect(scenario: Scenario, integrated: boolean) {
@@ -68,7 +69,10 @@ async function inspect(scenario: Scenario, integrated: boolean) {
       sha256: createHash('sha256').update(chunk.code).digest('hex'),
     };
   });
-  assert.deepEqual([...packages].sort(), integrated ? [...scenario.included].sort() : []);
+  assert.deepEqual(
+    [...packages].sort(),
+    integrated ? scenario.included.map((p) => p.split('/').slice(0, 2).join('/')).sort() : [],
+  );
   return {
     packages: [...packages].sort(),
     files,

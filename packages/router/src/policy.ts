@@ -25,6 +25,8 @@ export interface EntryContext<Match extends RouteMatch = RouteMatch> {
 
 /** Committed state for one route instance, retained until successful navigation retires its owner. */
 export interface ActiveRoute {
+  /** Selected renderer staged before committing this snapshot. */
+  readonly component?: unknown;
   /** Matched committed parameters, query and placement. */
   readonly match: RouteMatch;
   /** Route-owned injector used by mounted consumers. */
@@ -153,6 +155,8 @@ export interface NavigationOptions {
 
 /** Per-attempt settings, including the expected server branch plan for guarded data requests. */
 export interface NavigateOptions {
+  /** Repeat authorization and resolution even when all declared inputs are unchanged. */
+  readonly revalidate?: boolean;
   /** Abort this attempt with its originating request. */
   readonly abortSignal?: AbortSignal;
   /** Browser push, replace or no history write. Defaults to push. */

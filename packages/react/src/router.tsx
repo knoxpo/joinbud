@@ -1,11 +1,11 @@
-import { InjectionProvider } from '@joinbud/react';
+import type { ActiveRoute, Navigation, NavigationResult, RouteDefinition } from '@joinbud/router';
+import { parseRouteUrl } from '@joinbud/router';
 import {
   type AnchorHTMLAttributes,
   type ComponentType,
   createContext,
   createElement,
   isValidElement,
-  lazy,
   type ReactNode,
   useContext,
   useEffect,
@@ -13,8 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { ActiveRoute, Navigation, NavigationResult, RouteDefinition } from './index.js';
-import { parseRouteUrl } from './url.js';
+import { InjectionProvider } from './index.js';
 
 /** Props for a rendering root backed by one request or application navigation.
  * @typeParam Routes - Declarations recognized by this navigation owner. */
@@ -47,24 +46,6 @@ function useRouterContext() {
   if (!value) throw new Error('RouterOutlet and RouterLink require RouterProvider');
   return value;
 }
-const renderers = new WeakMap<RouteDefinition, ComponentType>();
-function renderer(route: RouteDefinition) {
-  if (!route.loadComponent) return route.component;
-  let result = renderers.get(route);
-  if (!result) {
-    const load = route.loadComponent;
-    result = lazy(async () => {
-      const module = await load();
-      const view =
-        module && typeof module === 'object' && 'default' in module ? module.default : module;
-      if (!view) throw new Error(`Route ${route.id} has no component`);
-      return { default: view as ComponentType };
-    });
-    renderers.set(route, result);
-  }
-  return result;
-}
-
 /** Expose the active frame to a renderer or layout.
  * @returns Match, committed data and scoped injector for the nearest route. */
 export function useRoute(): ActiveRoute {
@@ -83,7 +64,7 @@ function RouteView({ frame, rendering }: { frame: ActiveRoute; rendering: Render
   }));
   if (mount.injector !== frame.injector) throw new Error('Route owner replaced without remount');
   useEffect(() => mount.retain(mount.key), [mount]);
-  const component = renderer(frame.match.route);
+  const component = frame.component;
   const view = isValidElement(component) ? (
     component
   ) : component ? (

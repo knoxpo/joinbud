@@ -177,7 +177,7 @@ const navigation: Navigation<typeof editorRoutes> = createNavigation(
   navigationOptions,
 );
 try {
-  const attempt: NavigateOptions = { history: 'replace' };
+  const attempt: NavigateOptions = { history: 'replace', revalidate: true };
   const result: NavigationResult<typeof editorRoutes> = await navigation.navigate(
     '/edit/42?view=compact',
     attempt,
@@ -188,6 +188,7 @@ try {
   assert(key);
   const frame: ActiveRoute | undefined = snapshot.routes.get(key);
   assert(frame);
+  assert.equal(frame.component, undefined);
   const data: ResolvedData = frame.data;
   assert.equal(data.summary, '42:compact');
   const release = navigation.retain(key, snapshot);

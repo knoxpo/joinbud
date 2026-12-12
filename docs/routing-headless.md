@@ -1,6 +1,6 @@
 # 1.R1 · Headless routing
 
-`@joinbud/router` matches first-party application URLs in Bun, a browser or a server host. It has zero package dependencies. The [invoice example](../apps/docs/examples/routing.ts) uses a lazy feature under a workspace path, inherits both parameter values and opens an invoice's named inspector alongside the items page.
+`@joinbud/router` matches first-party application URLs in Bun, a browser or a server host. Its only runtime dependency is `@joinbud/di`. Import outlets and links separately from `@joinbud/react/router`. The [invoice example](../apps/docs/examples/routing.ts) uses a lazy feature under a workspace path, inherits both parameter values and opens an invoice's named inspector alongside the items page.
 
 ## Declare and recognize routes
 
@@ -18,7 +18,7 @@ Use `defineQuery` to preserve the input type of each codec. A field with `requir
 
 `matcher.href(target)` infers placement from the declaration, accepts the target ID's inherited parameters, invokes its query serializers and verifies that the constructed URL actually recognizes the requested ID. A shadowed declaration or invalid query produces a diagnostic. A wildcard serves incoming URLs and cannot serve as a typed link target.
 
-A cold link to an ID inside an unloaded feature needs an index indicating where that ID is declared. `RouterOptions.lazyAncestors` supplies the ordered lazy owner IDs. An initial URL match can instead discover its branch directly. This iteration accepts the index explicitly for a cold typed link. The planned 1.R5 generator will supply it from source declarations. The runtime never searches unrelated lazy modules for a guessed target. Invalid or absent metadata produces `invalid-lazy-hint` or `unknown-route-id`.
+A cold link to an ID inside an unloaded feature needs an index indicating where that ID is declared. `RouterOptions.lazyAncestors` supplies the ordered lazy owner IDs. An initial URL match can instead discover its branch directly. This iteration accepts the index explicitly for a cold typed link. The 1.R5 generator supplies it from source declarations. The runtime never searches unrelated lazy modules for a guessed target. Invalid or absent metadata produces `invalid-lazy-hint` or `unknown-route-id`.
 
 `outletHref(plan, owner, name, segments)` edits one outlet in a recognized plan. A null owner selects this router's root. A null path closes the addressed outlet and descendants. Omitted sibling assignments survive. A handle from another plan is rejected. Empty and nested pathless owners are addressed through the [wire grammar](routing-url.md). The method validates the new complete plan before returning the shareable URL.
 
@@ -31,3 +31,9 @@ The memory and browser location adapters expose `current`, `push`, `replace`, `g
 From the workspace root, run `bun test packages/router`, `bun run typecheck` and `bun run examples:check`. Build the router with `bun run --cwd packages/router build`, then run `bun run --cwd packages/router test:browser` with an installed Chrome or `CHROME_PATH`. The browser fixture exercises an encoded slash through the address bar, managed and foreign history entries, replacement, backward/forward traversal and a direct reload.
 
 The executable tests use the [35-case URL corpus](../tests/fixtures/router/url-cases.json), lazy import failure/retry, shadowed targets, independent concurrent parameter views, nested named branches, preserved siblings and negative TypeScript targets. React rendering, SSR data authorization, hydration matching, generated file routes, VS Code/Zed IntelliSense and routing benchmarks have their own Phase 1 gates.
+
+## Committing a navigation
+
+The browser navigation owner resolves selected component loaders before changing history. A throwing loader or cancelled navigation leaves the prior route and its injector in place. Recognition alone still leaves component imports untouched. Guard and resolver callbacks may call `inject()` synchronously. Capture values before the first await. Candidate callbacks use their provisional resolution, ancestor guards use that ancestor’s scope and leave guards see the current committed owner.
+
+A navigation preserving every matched instance and parsed query value reuses its data. Fragments and undeclared query keys alone do not cause a refetch. When session permissions change, pass `{ revalidate: true }` to repeat entry and resolution. HTTP data requests authorize independently and reject cross-origin browser requests.

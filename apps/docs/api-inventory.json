@@ -42,12 +42,18 @@
   {
     "name": "ActiveRoute",
     "description": "Committed state for one route instance, retained until successful navigation retires its owner.",
-    "signature": "export interface ActiveRoute {\n    readonly match: RouteMatch;\n    readonly injector: Injector;\n    readonly data: ResolvedData;\n}",
+    "signature": "export interface ActiveRoute {\n    readonly component?: unknown;\n    readonly match: RouteMatch;\n    readonly injector: Injector;\n    readonly data: ResolvedData;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "component",
+        "description": "Selected renderer staged before committing this snapshot.",
+        "signature": "readonly component?: unknown;",
+        "notes": []
+      },
       {
         "name": "match",
         "description": "Matched committed parameters, query and placement.",
@@ -2623,12 +2629,18 @@
   {
     "name": "NavigateOptions",
     "description": "Per-attempt settings, including the expected server branch plan for guarded data requests.",
-    "signature": "export interface NavigateOptions {\n    readonly abortSignal?: AbortSignal;\n    readonly history?: 'push' | 'replace' | 'none';\n    readonly expectedPlan?: readonly string[];\n    readonly expectedRootId?: string;\n    readonly expectedGeneration?: string;\n}",
+    "signature": "export interface NavigateOptions {\n    readonly revalidate?: boolean;\n    readonly abortSignal?: AbortSignal;\n    readonly history?: 'push' | 'replace' | 'none';\n    readonly expectedPlan?: readonly string[];\n    readonly expectedRootId?: string;\n    readonly expectedGeneration?: string;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "revalidate",
+        "description": "Repeat authorization and resolution even when all declared inputs are unchanged.",
+        "signature": "readonly revalidate?: boolean;",
+        "notes": []
+      },
       {
         "name": "abortSignal",
         "description": "Abort this attempt with its originating request.",
@@ -3870,7 +3882,7 @@
         "notes": []
       },
       {
-        "name": "__@resultType@4421",
+        "name": "__@resultType@4422",
         "description": "Resolved type witness, absent at runtime.",
         "signature": "readonly [resultType]?: V;",
         "notes": []
@@ -4554,7 +4566,7 @@
       "@param props - A root-relative href and ordinary anchor properties.",
       "@returns A real anchor supporting opening in another tab and keyboard activation."
     ],
-    "packageName": "@joinbud/router/react",
+    "packageName": "@joinbud/react/router",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
@@ -4565,7 +4577,7 @@
     "description": "A same-origin application link with a real browser href, available during SSR.",
     "signature": "export interface RouterLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {\n    href: string;\n    onResult?: (result: {\n        readonly status: string;\n        readonly href?: string;\n    }) => void;\n}",
     "notes": [],
-    "packageName": "@joinbud/router/react",
+    "packageName": "@joinbud/react/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4616,7 +4628,7 @@
       "@param props - Outlet name and optional empty view.",
       "@returns The matching child under a keyed scope, or the supplied fallback."
     ],
-    "packageName": "@joinbud/router/react",
+    "packageName": "@joinbud/react/router",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
@@ -4627,7 +4639,7 @@
     "description": "The local outlet name selects a child of the nearest rendered route.",
     "signature": "export interface RouterOutletProps {\n    name?: string;\n    fallback?: ReactNode;\n}",
     "notes": [],
-    "packageName": "@joinbud/router/react",
+    "packageName": "@joinbud/react/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4655,7 +4667,7 @@
       "@param props - Owner and optional root layout.",
       "@returns The application's rendering context."
     ],
-    "packageName": "@joinbud/router/react",
+    "packageName": "@joinbud/react/router",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
@@ -4666,7 +4678,7 @@
     "description": "Props for a rendering root backed by one request or application navigation.",
     "signature": "export interface RouterProviderProps<Routes extends readonly RouteDefinition[]> {\n    navigation: Navigation<Routes>;\n    children?: ReactNode;\n}",
     "notes": ["@typeParam Routes - Declarations recognized by this navigation owner."],
-    "packageName": "@joinbud/router/react",
+    "packageName": "@joinbud/react/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4807,7 +4819,7 @@
   {
     "name": "runInInjectionContext",
     "description": "Install a synchronous lookup owner for a callback, restoring the previous one on return.",
-    "signature": "export declare function runInInjectionContext<T>(injector: Injector, fn: () => T): T;",
+    "signature": "export declare function runInInjectionContext<T>(injector: Injector | Resolution, fn: () => T): T;",
     "notes": [
       "@typeParam T - Callback result.",
       "@param injector - Explicit owner from which to resolve dependencies.",
@@ -5701,7 +5713,7 @@
     "description": "Expose the active frame to a renderer or layout.",
     "signature": "export declare function useRoute(): ActiveRoute;",
     "notes": ["@returns Match, committed data and scoped injector for the nearest route."],
-    "packageName": "@joinbud/router/react",
+    "packageName": "@joinbud/react/router",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],

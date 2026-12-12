@@ -1,4 +1,4 @@
-import type { Injector, Resolution } from '@joinbud/di';
+import { type Injector, type Resolution, runInInjectionContext } from '@joinbud/di';
 import type { LocationEntry } from './location.js';
 import type { RouteDefinition, RouteMatch, RouteMatcher, RouteTarget } from './model.js';
 import type {
@@ -15,6 +15,24 @@ import type {
 import { type RouteTransfer, readRouteTransfer } from './transfer.js';
 import { parseRouteUrl, RouteError, reject, serializeRouteUrl } from './url.js';
 
+// Parsed arrays and data records can be freshly allocated by a codec.
+function unchanged(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (depth > 32 || !a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const proto = Object.getPrototypeOf(a);
+  if (
+    proto !== Object.getPrototypeOf(b) ||
+    !(proto === null || proto === Object.prototype || Array.isArray(a))
+  )
+    return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (k) => Object.hasOwn(b, k) && unchanged(Reflect.get(a, k), Reflect.get(b, k), depth + 1),
+    )
+  );
+}
 const emptyData: ResolvedData = Object.freeze({});
 interface Owner {
   injector: Injector;
@@ -204,7 +222,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
             const stage = context(match, pending.draft);
             for (const fn of match.route.canMatch ?? []) {
               check();
-              const decision = await wait(fn(stage));
+              const decision = await wait(runInInjectionContext(pending.draft, () => fn(stage)));
               check();
               if (decision === false) return false;
               guard(decision);
@@ -230,14 +248,32 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         });
         for (const fn of frame.match.route.canDeactivate ?? []) {
           check();
-          guard(await wait(fn(stage)));
+          guard(await wait(runInInjectionContext(frame.injector, () => fn(stage))));
         }
       }
 
+      const reuse =
+        previous &&
+        !settings.expectedPlan &&
+        settings.expectedGeneration === undefined &&
+        settings.expectedRootId === undefined &&
+        !settings.revalidate &&
+        !initial &&
+        options.environment !== 'server' &&
+        previous.routes.size === plan.matches.length &&
+        plan.matches.every((m) => {
+          const old = previous.routes.get(m.instanceKey)?.match;
+          return (
+            old &&
+            old.route === m.route &&
+            unchanged(old.params, m.params) &&
+            unchanged(old.queryParams, m.queryParams)
+          );
+        });
       const byTrail = new Map<string, RouteMatch>();
       for (const match of plan.matches) {
         const pending = prepare(match);
-        if (initial) {
+        if (initial || reuse) {
           byTrail.set(JSON.stringify(match.trail), match);
           continue;
         }
@@ -249,13 +285,13 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
           const policy = context(match, prepare(ancestor).draft, emptyData, ancestor);
           for (const fn of ancestor.route.canActivateChild ?? []) {
             check();
-            guard(await wait(fn(policy)));
+            guard(await wait(runInInjectionContext(prepare(ancestor).draft, () => fn(policy))));
           }
         }
         const stage = context(match, pending.draft);
         for (const fn of match.route.canActivate ?? []) {
           check();
-          guard(await wait(fn(stage)));
+          guard(await wait(runInInjectionContext(pending.draft, () => fn(stage))));
         }
         byTrail.set(JSON.stringify(match.trail), match);
       }
@@ -274,7 +310,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       if (settings.expectedRootId !== undefined && settings.expectedRootId !== plan.rootId)
         throw new Halt('route-match-conflict');
       let transfer = initial;
-      if (!initial && options.loadData) {
+      if (!initial && !reuse && options.loadData) {
         const response = await wait(options.loadData(plan, signal));
         check();
         if (response.status === 'denied' || response.status === 'route-match-conflict')
@@ -303,14 +339,26 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         const stage = context(match, pending.draft, parentData);
         const data: Record<string, unknown> = Object.assign(
           Object.create(null),
-          portable.get(match.instanceKey),
+          reuse ? previous?.routes.get(match.instanceKey)?.data : portable.get(match.instanceKey),
         );
-        for (const [key, fn] of Object.entries(initial ? {} : (match.route.resolve ?? {}))) {
+        for (const [key, fn] of Object.entries(
+          initial || reuse ? {} : (match.route.resolve ?? {}),
+        )) {
           check();
           if (Object.hasOwn(data, key)) reject('conflicting-data-key', key);
-          data[key] = await wait(fn(stage));
+          data[key] = await wait(runInInjectionContext(pending.draft, () => fn(stage)));
+        }
+        let component = previous?.routes.get(match.instanceKey)?.component ?? match.route.component;
+        if (match.route.loadComponent && !component) {
+          check();
+          const module = await wait(match.route.loadComponent());
+          check();
+          component =
+            module && typeof module === 'object' && 'default' in module ? module.default : module;
+          if (!component) reject('missing-route-component', match.route.id);
         }
         const frame = Object.freeze({
+          component,
           match,
           injector: pending.owner.injector,
           data: Object.freeze(data),
