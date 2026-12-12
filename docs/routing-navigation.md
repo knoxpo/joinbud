@@ -12,6 +12,12 @@ Create one navigation controller per application mount or server request. Give i
 
 Any guard may return `false` (denial) or `{redirectTo: href}`. Redirects return an explicit outcome. The host decides whether to initiate a new navigation. Invalid input, imports and failed resolvers reject the attempt. Starting a new navigation aborts the older one. A callback that ignores cancellation can finish later, but its data cannot publish. Cancellation also discards uncommitted service resolutions. Guard/resolver callbacks can consult a draft, but should keep writes representing a successful save or confirmed navigation outside speculative work.
 
+## Revalidation, redirects and leave confirmation
+
+ROUTE-21: a retained route instance reruns its entry checks and resolvers only when its effective path parameters or declared query values change. Opening a sibling named outlet, changing an undeclared query key or a fragment keeps its accepted checks and data, and its children keep theirs unless an ancestor changed. A same-URL navigation, or `navigate(href, { revalidate: true })`, reruns them; leave guards do not run for a retained owner. Resolvers of one route start together; parents still resolve before children.
+
+`maxRedirects` (default 0) follows redirect chains; a repeated target or an exhausted budget settles as `redirect-loop`, and a newer navigation settles the chain as `superseded`. Leave guards that need a user decision resolve `LEAVE_CONFIRMATION` (create the provider with `createLeaveConfirmation`): the operation settles exactly once for leave, stay, dismiss, abort or supersession, removes its listeners, and a "leave" answer keeps the draft until the navigation commits. `prefetch(href)` on the matcher imports lazy children and components only; it runs no guards and creates no injectors.
+
 ## Ownership and React
 
 `current()` retains the same snapshot object while a new attempt is pending or denied. `subscribe` announces committed snapshots only. Each route instance has a child injector under its actual matched parent and accepts local `providers`. Navigation reuses a retained instance's injector while staging its new route data separately. Failed or abandoned candidates release their newly created services.
