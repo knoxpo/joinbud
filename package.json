@@ -1,0 +1,39 @@
+{
+  "name": "joinbud-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/baseline dev",
+    "build": "bun scripts/tasks.ts build",
+    "test": "bun scripts/tasks.ts test",
+    "typecheck": "bun scripts/tasks.ts typecheck",
+    "lint": "bun scripts/tasks.ts lint",
+    "format": "bun scripts/tasks.ts format",
+    "format:check": "bun scripts/tasks.ts format:check",
+    "docs:dev": "bun run --cwd apps/docs dev",
+    "docs:generate": "bun run --cwd apps/docs generate",
+    "docs:build": "bun run --cwd apps/docs build",
+    "docs:check": "bun run --cwd apps/docs check",
+    "examples:check": "bun scripts/tasks.ts examples:check",
+    "quality": "bun scripts/tasks.ts quality",
+    "test:browser": "bun scripts/browser.ts test",
+    "test:ssr": "bun test apps/baseline/src/ssr.test.tsx",
+    "bench": "bun scripts/browser.ts bench",
+    "analyze": "bun scripts/analyze.ts",
+    "verify:phase": "bun scripts/tasks.ts verify:phase"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/bun": "1.4.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "playwright-core": "1.66.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

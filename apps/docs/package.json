@@ -1,0 +1,35 @@
+{
+  "name": "@joinbud/docs",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run generate && vite",
+    "build": "bun run generate && vite build",
+    "generate": "bun scripts/generate.ts",
+    "check": "bun scripts/generate.ts --check && tsc -p tsconfig.json && bun test scripts/coverage.test.ts && bun examples/counter.ts && vite build && bun scripts/check-assets.ts"
+  },
+  "dependencies": {
+    "@joinbud/signals": "workspace:*",
+    "fumadocs-core": "16.20.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.4",
+    "flexsearch": "0.8.212",
+    "@joinbud/compiler": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "typescript-api": "npm:typescript@6.0.3",
+    "vite": "8.4.2",
+    "@microsoft/tsdoc": "0.17.1",
+    "@shikijs/core": "4.6.1",
+    "@shikijs/langs": "4.6.1",
+    "@shikijs/themes": "4.6.1",
+    "@shikijs/engine-javascript": "4.6.1"
+  }
+}
