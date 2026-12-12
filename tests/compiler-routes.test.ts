@@ -79,6 +79,14 @@ test('saved CLI and Vite generations agree, typecheck inherited targets, and pre
     writeFileSync(owner, savedOwner);
     ok(cli, 'routes', 'generate');
     ok('bun', '--bun', 'tsc', '-p', 'tsconfig.json');
+    const mounted = join(temp, 'app/workspaces/[other]');
+    mkdirSync(mounted);
+    writeFileSync(join(mounted, 'page.tsx'), "export default function Other() { return 'other'; }");
+    const remount = run(cli, 'routes', 'generate');
+    expect(remount.exitCode).not.toBe(0);
+    expect(remount.stderr.toString()).toContain('JB-ROUTE-003');
+    expect(readFileSync(output, 'utf8')).toBe(before);
+    rmSync(mounted, { recursive: true });
     const duplicate = join(temp, 'app/workspaces/[workspaceId]/@inspector/history/route.ts');
     writeFileSync(duplicate, "export const route = {id:'billing.invoice'};");
     const conflict = run(cli, 'routes', 'generate');
