@@ -51,3 +51,9 @@ For the edit comparison run `bun scripts/zed-test.ts --measure --control`, then 
 | Saved references renamed by TypeScript | 2                                                                | 2                                                                        |
 
 These numbers measure protocol responses, excluding time to paint the suggestions. Filter events to server `vtsls`, method `completed` and labels containing `quantity`. The two sessions had different idle times, screen capture was briefly interrupted between enabled samples and other verification ran during part of the enabled session. The traces establish coexistence and observed latency. They cannot establish a speedup. Regular Zed reopened on its original project and the test settings and fixtures matched their prior hashes.
+
+## Two projects and host restart
+
+Run `bun scripts/zed-test.ts --mixed` with the prepared profile. Zed opens a Joinbud project and an ordinary TypeScript project together. Both contain repeated route-like IDs. The ordinary file binds its own local helper and deliberately assigns a string to a number. The test requires TypeScript error 2322 there and an empty Joinbud diagnostic list. The Joinbud project must still report JB-ROUTE-001 beside TypeScript and Biome diagnostics.
+
+The [two-session trace](../benchmarks/iteration-1.L4/zed-mixed-restart.json) records two native Joinbud sessions, two vtsls processes and two Biome proxies per launch. The harness checks termination before relaunching Zed with both roots, then checks termination again. All 12 observed processes exited. The profile uses explicit server selection, so Zed starts Joinbud for the ordinary worktree too. This exercises a full host restart. The in-window language server restart command remains unverified.

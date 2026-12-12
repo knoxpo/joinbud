@@ -16,6 +16,31 @@ function event(item) {
   );
 }
 function observe(direction, msg) {
+  if (process.env.JOINBUD_PLAIN_FILE) {
+    const plain = process.env.JOINBUD_PLAIN_FILE;
+    if (direction === 'in' && msg.method === 'initialize')
+      event({
+        method: 'roots',
+        plain: msg.params.rootUri === process.env.JOINBUD_PLAIN_ROOT,
+        folders: msg.params.workspaceFolders?.length,
+      });
+    if (direction === 'in' && msg.params?.textDocument?.uri === plain) {
+      event({ method: 'plain:' + msg.method });
+      if (msg.id !== undefined)
+        pending.set(msg.id, { method: msg.method, plain: true, start: now() });
+    }
+    if (direction === 'out' && (msg.params?.uri === plain || pending.get(msg.id)?.plain)) {
+      const findings = msg.params?.diagnostics ?? msg.result?.items;
+      if (
+        Array.isArray(findings) &&
+        (msg.method === 'textDocument/publishDiagnostics' ||
+          pending.get(msg.id)?.method === 'textDocument/diagnostic')
+      )
+        event({ method: 'plain:diagnostics', rules: findings.map((d) => String(d.code)) });
+      pending.delete(msg.id);
+      return;
+    }
+  }
   if (direction === 'in' && msg.method) {
     const doc = msg.params?.textDocument;
     if (msg.id !== undefined && doc?.uri === process.env.JOINBUD_ZED_FILE)

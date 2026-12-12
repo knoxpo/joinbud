@@ -4,12 +4,14 @@ import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dir, '..');
+const mixed = process.argv.includes('--mixed');
 const measure = process.argv.includes('--measure');
 const startup = process.argv.includes('--startup');
 const control = process.argv.includes('--control');
 const interactive = measure || process.argv.includes('--interactive');
 assert(!control || measure || startup);
 assert(!startup || !interactive);
+assert(!mixed || (!startup && !interactive));
 const servers = control ? ['biome', 'vtsls'] : ['joinbud', 'biome', 'vtsls'];
 const mode = control ? 'control' : 'enabled';
 const profile = join(root, '.tools/editors/zed-profile'),
@@ -49,6 +51,7 @@ interface Event {
   labels?: string[];
   edits?: number;
   version?: number;
+  plain?: boolean;
   synthetic?: boolean;
   pid?: number;
   atMs?: number;
@@ -99,7 +102,9 @@ async function run() {
   writeFileSync(trace, '');
   assert(node, 'A Node runtime is required for the local vtsls instance');
   const host = command([join(dirname(zed), 'cli'), '--version']).trim();
-  const config = JSON.parse(readFileSync(settings, 'utf8'));
+  // The second launch must use the original Biome path, not the observer
+  // executable installed in the temporary settings during the first launch.
+  const config = JSON.parse(saved.get(settings)?.toString() ?? readFileSync(settings, 'utf8'));
   config.session = { trust_all_worktrees: true };
   config.autosave = 'off';
   config.format_on_save = 'off';
@@ -144,22 +149,44 @@ async function run() {
   };
   replace(tsconfig, JSON.stringify(types));
   replace(fixture, text);
+  const plain = join(root, 'test-results/zed-plain');
+  const plainFile = join(plain, 'plain.ts');
+  if (mixed) {
+    mkdirSync(plain, { recursive: true });
+    replace(join(plain, 'package.json'), JSON.stringify({ name: 'plain', private: true }));
+    replace(join(plain, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true } }));
+    replace(
+      plainFile,
+      "const defineRoutes = (v:unknown)=>v; export const routes=defineRoutes([{id:'home'},{id:'home'}]); export const count:number='whoops'; debugger;",
+    );
+  }
   const started = Date.now();
-  const child = Bun.spawn([zed, '--user-data-dir', profile, workspace, `${fixture}:8:6`], {
-    cwd: workspace,
-    env: {
-      ...process.env,
-      ZED_STATELESS: '1',
-      XDG_CONFIG_HOME: join(root, '.tools/editors/zed-config'),
-      PATH: [dirname(native), dirname(node), process.env.PATH].join(delimiter),
-      JOINBUD_ZED_TRACE: trace,
-      JOINBUD_ZED_START: String(started),
-      JOINBUD_ZED_ROOT: pathToFileURL(workspace).href,
-      JOINBUD_ZED_FILE: pathToFileURL(fixture).href,
+  const child = Bun.spawn(
+    [
+      zed,
+      '--user-data-dir',
+      profile,
+      ...(mixed ? [plain, workspace, plainFile] : [workspace]),
+      `${fixture}:8:6`,
+    ],
+    {
+      cwd: workspace,
+      env: {
+        ...process.env,
+        ZED_STATELESS: '1',
+        XDG_CONFIG_HOME: join(root, '.tools/editors/zed-config'),
+        PATH: [dirname(native), dirname(node), process.env.PATH].join(delimiter),
+        JOINBUD_ZED_TRACE: trace,
+        JOINBUD_PLAIN_FILE: mixed ? pathToFileURL(plainFile).href : undefined,
+        JOINBUD_PLAIN_ROOT: mixed ? pathToFileURL(plain).href : undefined,
+        JOINBUD_ZED_START: String(started),
+        JOINBUD_ZED_ROOT: pathToFileURL(workspace).href,
+        JOINBUD_ZED_FILE: pathToFileURL(fixture).href,
+      },
+      stdout: 'ignore',
+      stderr: Bun.file(join(result, 'zed.log')),
     },
-    stdout: 'ignore',
-    stderr: Bun.file(join(result, 'zed.log')),
-  });
+  );
   console.log('Isolated editor PID', child.pid);
   writeFileSync(join(result, 'pid'), String(child.pid));
   try {
@@ -179,7 +206,20 @@ async function run() {
     );
     console.log('Received diagnostics from', servers);
     assert.equal(observed('joinbud', 'spawn'), !control);
+    if (mixed) {
+      await until(
+        () =>
+          observed('vtsls', 'plain:diagnostics', (e) => !!e.rules?.includes('2322')) &&
+          observed('joinbud', 'plain:diagnostics', (e) => e.rules?.length === 0),
+        'unrelated TS root',
+      );
+      assert(!observed('joinbud', 'plain:diagnostics', (e) => !!e.rules?.length));
+      console.log('Unrelated root reported only ordinary TS diagnostics.');
+      assert(observed('joinbud', 'roots', (e) => e.plain === true));
+      assert(observed('joinbud', 'roots', (e) => e.plain === false));
+    }
     const statuses = {
+      ...(mixed ? { unrelatedWorkspace: 'passed' } : {}),
       diagnostics: 'passed',
       completion: 'unverified',
       unsavedEdit: 'unverified',
@@ -187,7 +227,7 @@ async function run() {
     };
     function evidence() {
       writeFileSync(
-        join(result, interactive ? 'interactive.json' : 'diagnostics.json'),
+        join(result, interactive ? 'interactive.json' : mixed ? 'mixed.json' : 'diagnostics.json'),
         `${JSON.stringify({ host, platform: process.platform, arch: process.arch, verifiedAt: new Date().toISOString(), checks: statuses, events: events() }, null, 2)}\n`,
       );
     }
@@ -303,7 +343,40 @@ mkdirSync(result, { recursive: true });
 const lock = join(result, 'active-run');
 writeFileSync(lock, String(process.pid), { flag: 'wx' });
 try {
-  await run();
+  if (!mixed) await run();
+  else {
+    const sessions = [];
+    const seen = new Set<number>();
+    for (let i = 0; i < 2; i++) {
+      await run();
+      const children = events().filter((e) => e.method === 'spawn');
+      for (const server of servers) {
+        assert.equal(children.filter((e) => e.server === server).length, 2);
+      }
+      for (const child of children) {
+        assert(child.pid && !seen.has(child.pid));
+        seen.add(child.pid);
+      }
+      await until(
+        () => {
+          const active = new Set(command(['ps', '-axo', 'pid=']).trim().split(/\s+/).map(Number));
+          return [...seen].every((pid) => !active.has(pid));
+        },
+        'both roots releasing their language servers',
+        7000,
+      );
+      sessions.push(JSON.parse(readFileSync(join(result, 'mixed.json'), 'utf8')));
+    }
+    writeFileSync(
+      join(result, 'mixed-restart.json'),
+      JSON.stringify({ sessions, exited: seen.size }, null, 2) + '\n',
+    );
+    console.log(
+      'Relaunched Zed with both roots. All',
+      seen.size,
+      'observed server processes exited.',
+    );
+  }
 } finally {
   try {
     for (const [file, data] of saved)
