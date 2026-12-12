@@ -249,3 +249,29 @@ test('a stale transfer from a custom data loader preserves the current route and
     root.dispose();
   }
 });
+
+test('cross-origin browser data requests stop before providers or resolution', async () => {
+  const { matcher, options, log } = fixture();
+  for (const headers of [
+    { origin: 'https://other.test' },
+    { origin: 'null' },
+    { 'sec-fetch-site': 'cross-site' },
+  ]) {
+    const response = await handleRouteData(
+      new Request('https://fixture.test/data', {
+        method: 'POST',
+        headers: new Headers(Object.entries(headers)),
+        body: '{}',
+      }),
+      matcher,
+      {
+        ...options,
+        providers() {
+          throw Error('untrusted request reached provider');
+        },
+      },
+    );
+    expect(response.status).toBe(403);
+  }
+  expect(log).toEqual([]);
+});

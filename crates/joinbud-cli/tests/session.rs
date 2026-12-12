@@ -986,6 +986,8 @@ fn route_refactor_is_versioned_and_never_writes_generated_sources() {
                 json!([])
             );
         } else {
+            let filtered=cli.request("textDocument/codeAction",json!({"textDocument":doc,"range":{"start":pos,"end":pos},"context":{"only":["quickfix"]}}));
+            assert_eq!(filtered["result"], json!([]));
             let action = &list["result"][0];
             assert_eq!(action["kind"], "refactor.rewrite", "{list}");
             assert!(action["edit"].is_null());

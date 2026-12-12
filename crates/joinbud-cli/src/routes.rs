@@ -318,9 +318,24 @@ impl Request {
                 json!({"title":format!("Rename {} to {}",literal.value,new_name),"preview":changes,"data":proof}),
             )
         };
+        let wants = |kind: &str| {
+            self.params["context"]["only"]
+                .as_array()
+                .is_none_or(|filters| {
+                    filters.iter().filter_map(Value::as_str).any(|prefix| {
+                        kind == prefix
+                            || kind
+                                .strip_prefix(prefix)
+                                .is_some_and(|rest| rest.starts_with('.'))
+                    })
+                })
+        };
         match m {
             "textDocument/codeAction" | "codeAction/resolve"
-                if defs.len() == 1 && self.can_edit && literal.value.contains('_') =>
+                if defs.len() == 1
+                    && self.can_edit
+                    && wants("refactor.rewrite")
+                    && literal.value.contains('_') =>
             {
                 let target = literal.value.replace('_', "-");
                 let title = format!(
@@ -404,6 +419,7 @@ impl Request {
             }
             "textDocument/codeAction" | "codeAction/resolve"
                 if self.can_edit
+                    && wants("quickfix")
                     && writable(&root, file, text)
                     && !is_definition
                     && defs.is_empty()
