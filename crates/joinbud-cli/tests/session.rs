@@ -935,3 +935,63 @@ DI.createInjector({providers:[{provide:key,useFactory:()=>42}]});
     );
     cli.shutdown();
 }
+
+#[test]
+fn configured_entry_and_unimported_open_consumers_share_one_route_graph() {
+    // Regression: the editor ignored `joinbud.routes.json`, so every feature request failed
+    // with a JSON-RPC error unless package.json happened to name the route module.
+    let dir = ProjectDir::new();
+    fs::create_dir_all(dir.0.join("src")).unwrap();
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"app","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.0.join("joinbud.routes.json"),
+        r#"{"entry":"src/routes.ts"}"#,
+    )
+    .unwrap();
+    let routes = "import { defineRoutes } from '@joinbud/router';\nexport const routes = defineRoutes([{ id: 'invoice', path: 'invoices/:id' }]);";
+    let page = "import { createRouteMatcher } from '@joinbud/router';\nimport { routes } from './routes';\nconst m = createRouteMatcher(routes, { rootId: 'r' });\nm.href({ routeId: 'invoice', params: { id: '1' } });";
+    fs::write(dir.0.join("src/routes.ts"), routes).unwrap();
+    fs::write(dir.0.join("src/page.ts"), page).unwrap();
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    client.notify("initialized", json!({}));
+    let file = uri(&dir.0.join("src/page.ts"));
+    client.open(&file, page, 1);
+    let at = json!({"textDocument":{"uri":file},"position":{"line":3,"character":22}});
+    let hover = client.request("textDocument/hover", at.clone());
+    assert!(
+        hover["result"]["contents"]["value"]
+            .as_str()
+            .is_some_and(|v| v.contains("/invoices/:id")),
+        "{hover}"
+    );
+    let definition = client.request("textDocument/definition", at.clone());
+    assert_eq!(
+        definition["result"]["uri"],
+        uri(&dir.0.join("src/routes.ts")),
+        "{definition}"
+    );
+    // No contract generated yet: completion is withheld (LSP-08) and the reason is visible.
+    let diagnostics = client.request(
+        "textDocument/diagnostic",
+        json!({"textDocument":{"uri":file}}),
+    );
+    assert_eq!(
+        diagnostics["result"]["items"][0]["code"], "JB-CONTRACT-PENDING",
+        "{diagnostics}"
+    );
+    // A file outside every workspace folder gets an empty answer, not an error popup.
+    let outside = client.request(
+        "textDocument/hover",
+        json!({"textDocument":{"uri":"file:///elsewhere/x.ts"},"position":{"line":0,"character":0}}),
+    );
+    assert!(outside.get("error").is_none(), "{outside}");
+    client.shutdown();
+}

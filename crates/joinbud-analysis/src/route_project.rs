@@ -78,14 +78,33 @@ fn member(file: &Path, root: &Path) -> bool {
     }
     true
 }
+fn collect_sources(dir: &Path, depth: usize, out: &mut VecDeque<PathBuf>) {
+    // ponytail: depth/count bounds mirror the generator's limits; the graph walk enforces bytes.
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    if depth > 48 || out.len() > 2048 {
+        return;
+    }
+    let mut paths: Vec<_> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() && !path.is_symlink() {
+            collect_sources(&path, depth + 1, out);
+        } else if source_file(&path) {
+            out.push_back(path);
+        }
+    }
+}
 /// Per-workspace syntax and symbol cache. Only unchanged, reachable source text is reused.
 #[derive(Default)]
 pub struct Cache {
     modules: BTreeMap<PathBuf, (Arc<str>, routes::Module)>,
 }
 /// Load a declared application source entry and its reachable imports.
-/// A source-only package may supply `src/index.ts` or `src/main.tsx` as its entry.
-/// An explicit entry follows the same workspace boundary and module resolution rules.
+/// Entry order: the explicit `entry`, then `joinbud.routes.json` (`entry` plus every module under
+/// `files`), then package `source`/`module`/`main`, then conventional `src/` entries.
+/// Every root follows the same workspace boundary and module resolution rules.
 ///
 /// # Errors
 /// Returns an error for an invalid package, unavailable entry, unreadable source, or exceeded graph limit.
@@ -117,7 +136,14 @@ pub fn load(
             "this package does not declare a supported Joinbud dependency",
         ));
     }
-    let candidates: Vec<_> = if let Some(path) = entry {
+    // The CLI, compiler and editor resolve one configured graph: an explicit editor entry,
+    // then `joinbud.routes.json`, then conventional package entries.
+    let config: Value = fs::read(root.join("joinbud.routes.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or(Value::Null);
+    let configured = config["entry"].as_str().map(Path::new);
+    let candidates: Vec<_> = if let Some(path) = entry.or(configured) {
         vec![normalized(&root.join(path))]
     } else {
         let mut values: Vec<PathBuf> = ["source", "module", "main"]
@@ -138,13 +164,28 @@ pub fn load(
         values
     };
     let exists = |p: &Path| overlays.contains_key(p) || p.is_file();
-    let selected = candidates
+    let mut pending: VecDeque<_> = candidates
         .into_iter()
         .find(|p| member(p, root) && source_file(p) && exists(p))
-        .ok_or_else(|| {
-            io::Error::other("no source entry found; supply a package-relative entry path")
-        })?;
-    let mut pending = VecDeque::from([selected]);
+        .into_iter()
+        .collect();
+    // File-authored routes are roots of their own; no entry needs to import them.
+    if let Some(dir) = config["files"].as_str() {
+        collect_sources(&normalized(&root.join(dir)), 0, &mut pending);
+    }
+    // Open editor documents (e.g. a component calling `navigate`) are roots too, so their route
+    // references resolve even when the configured entry never imports them. The CLI has none.
+    pending.extend(
+        overlays
+            .keys()
+            .filter(|p| member(p, root) && source_file(p))
+            .cloned(),
+    );
+    if pending.is_empty() {
+        return Err(io::Error::other(
+            "no source entry found; set \"entry\" in joinbud.routes.json",
+        ));
+    }
     let mut seen = BTreeSet::new();
     let mut files = BTreeMap::new();
     let mut modules = BTreeMap::new();

@@ -102,7 +102,7 @@ fn fingerprint(p: &ProjectRoutes) -> String {
     }
     format!("{:016x}", h.finish())
 }
-fn empty(method: &str) -> Value {
+pub(crate) fn empty(method: &str) -> Value {
     match method {
         "textDocument/diagnostic" => json!({"kind":"full","items":[]}),
         "textDocument/codeAction" | "textDocument/references" => json!([]),
@@ -136,13 +136,12 @@ impl Request {
             cancelled,
         ) {
             Ok(p) => p,
-            Err(e)
-                if e.to_string()
-                    .contains("does not declare a supported Joinbud dependency") =>
-            {
-                return outside();
+            // Project configuration problems are not request errors: editors would show a
+            // popup per keystroke. `joinbud doctor --editor` and `joinbud check` report them.
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {
+                return Err((-32800, e.to_string()));
             }
-            Err(e) => return Err((-32602, e.to_string())),
+            Err(_) => return outside(),
         };
         if !p.files.contains_key(file) {
             return outside();
@@ -150,9 +149,31 @@ impl Request {
         let text = &p.files[file].0;
         let enc = self.encoding;
         if m == "textDocument/diagnostic" {
-            return Ok(
-                json!({"kind":"full","resultId":fingerprint(&p),"items":p.catalog.findings.iter().filter(|f|f.site.file==file).map(|f|diagnostic(f,&p,enc)).collect::<Vec<_>>() }),
-            );
+            let mut items: Vec<_> = p
+                .catalog
+                .findings
+                .iter()
+                .filter(|f| f.site.file == file)
+                .map(|f| diagnostic(f, &p, enc))
+                .collect();
+            // LSP-08: route completion is withheld while the contract is pending; say why, once,
+            // on the first route ID this file declares or uses.
+            let first = p.catalog.collections.iter().find_map(|c| {
+                let lit = c
+                    .routes
+                    .iter()
+                    .filter(|r| r.file == file)
+                    .map(|r| &r.id)
+                    .chain(c.uses.iter().filter(|u| u.file == file).map(|u| &u.literal))
+                    .min_by_key(|l| l.start)?;
+                pending_declarations(c, &p, &root).then_some(lit)
+            });
+            if let Some(lit) = first {
+                items.push(json!({"source":"joinbud","severity":3,"code":"JB-CONTRACT-PENDING",
+                    "message":"Route contract is pending: save, then run `joinbud routes generate`. Route completion resumes once the generated contract matches.",
+                    "range":range(text,lit,enc)}));
+            }
+            return Ok(json!({"kind":"full","resultId":fingerprint(&p),"items":items}));
         }
         let data = &self.params["data"];
         if resolve

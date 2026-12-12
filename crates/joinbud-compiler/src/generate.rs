@@ -308,6 +308,10 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
     let dir = root.join(".joinbud");
     if !check {
         fs::create_dir_all(&dir)?
+    } else if !dir.join("routes.ts").is_file() {
+        return Err(err(
+            "generated route contract .joinbud/routes.ts is missing; run `joinbud routes generate`",
+        ));
     }
     if dir.canonicalize()?.parent() != Some(root.as_path()) {
         return Err(err("invalid generated output directory"));
