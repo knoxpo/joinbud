@@ -1211,6 +1211,42 @@
     "examples": []
   },
   {
+    "name": "FormInspection",
+    "description": "Identity and validation state for a form node.",
+    "signature": "export interface FormInspection {\n    kind: 'form';\n    id: string;\n    status: string;\n    dirty: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant for narrowing inspection results.",
+        "signature": "kind: 'form';",
+        "notes": []
+      },
+      {
+        "name": "id",
+        "description": "Stable identity suitable for correlating rows and edits.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "status",
+        "description": "Aggregate validation status or disposed for a detached handle.",
+        "signature": "status: string;",
+        "notes": []
+      },
+      {
+        "name": "dirty",
+        "description": "Whether the live node has recorded a user edit.",
+        "signature": "dirty: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "FormIssue",
     "description": "Failure with the revision and identity to which it belongs.",
     "signature": "export interface FormIssue {\n    message: string;\n    code: string;\n    source: 'schema' | 'system' | 'server' | 'validator';\n    nodeId: string;\n    path: readonly PropertyKey[];\n    revision: number;\n}",
@@ -1680,7 +1716,7 @@
   {
     "name": "HotRegistry",
     "description": "Tracks explicit HMR contracts for one development application and environment.",
-    "signature": "export interface HotRegistry {\n    apply<S extends object, T>(definition: HotDefinition<S, T>): HotHandle<S>;\n    inspect(): readonly HotReport[];\n    dispose(): void;\n}",
+    "signature": "export interface HotRegistry {\n    apply<S extends object, T>(definition: HotDefinition<S, T>, previous?: HotHandle<S>): HotHandle<S>;\n    inspect(): readonly HotReport[];\n    dispose(): void;\n}",
     "notes": [],
     "packageName": "@joinbud/devtools",
     "interfaceTable": true,
@@ -1689,11 +1725,12 @@
       {
         "name": "apply",
         "description": "Prepare and atomically activate one replacement, or retain the last good version.",
-        "signature": "apply<S extends object, T>(definition: HotDefinition<S, T>): HotHandle<S>;",
+        "signature": "apply<S extends object, T>(definition: HotDefinition<S, T>, previous?: HotHandle<S>): HotHandle<S>;",
         "notes": [
           "@typeParam S - Service facade.",
           "@typeParam T - Transferable state.",
           "@param definition - New source generation.",
+          "@param previous - Handle at the accepting boundary, including a renamed descriptor.",
           "@returns Stable handle for compatible generations and a fresh handle for remounts."
         ]
       },
@@ -2112,6 +2149,54 @@
     "examples": []
   },
   {
+    "name": "InjectorInspection",
+    "description": "Committed provider graph for the specified injector owner.",
+    "signature": "export interface InjectorInspection {\n    kind: 'injector';\n    state: 'active' | 'inactive' | 'disposed';\n    hasParent: boolean;\n    children: number;\n    bindings: readonly string[];\n    providers: readonly ProviderInspection[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant for narrowing inspection results.",
+        "signature": "kind: 'injector';",
+        "notes": []
+      },
+      {
+        "name": "state",
+        "description": "Current ownership state.",
+        "signature": "state: 'active' | 'inactive' | 'disposed';",
+        "notes": []
+      },
+      {
+        "name": "hasParent",
+        "description": "Whether resolution can continue through a parent injector.",
+        "signature": "hasParent: boolean;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Child injectors attached to this owner.",
+        "signature": "children: number;",
+        "notes": []
+      },
+      {
+        "name": "bindings",
+        "description": "Explicit registrations, without instantiating lazy providers.",
+        "signature": "bindings: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "providers",
+        "description": "Already committed instances and direct dependencies, without instance data.",
+        "signature": "providers: readonly ProviderInspection[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "InjectorOptions",
     "description": "Initial registrations for one independent injector boundary.",
     "signature": "export interface InjectorOptions<P extends readonly Provider[] = readonly Provider[]> {\n    providers?: P & NoInfer<CheckedProviders<P>>;\n}",
@@ -2130,6 +2215,20 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "inspectRuntime",
+    "description": "Inspect a single framework object created with Vite development instrumentation enabled.",
+    "signature": "export declare function inspectRuntime(target: object): RuntimeInspection | undefined;",
+    "notes": [
+      "@param target - A selected signal, scope, injector, form node or resource.",
+      "@returns Fresh metadata, or undefined when the target has no development instrumentation."
+    ],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/hot-replacement"]
   },
   {
     "name": "joinbud",
@@ -2994,6 +3093,30 @@
     "examples": []
   },
   {
+    "name": "ProviderInspection",
+    "description": "A materialized provider and its direct injection dependencies.",
+    "signature": "export interface ProviderInspection {\n    name: string;\n    dependencies: readonly string[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Display name of this provider.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "dependencies",
+        "description": "Display names requested while constructing this provider.",
+        "signature": "dependencies: readonly string[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "QueryCodec",
     "description": "Convert one repeated raw query field into application data and encode typed navigation inputs.",
     "signature": "export interface QueryCodec<Input, Output> {\n    parse(values: readonly string[]): Output;\n    serialize(value: Input): readonly string[];\n}",
@@ -3683,9 +3806,51 @@
         "notes": []
       },
       {
-        "name": "__@resultType@4402",
+        "name": "__@resultType@4421",
         "description": "Resolved type witness, absent at runtime.",
         "signature": "readonly [resultType]?: V;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ResourceInspection",
+    "description": "Operation ownership and scheduling status for one resource.",
+    "signature": "export interface ResourceInspection {\n    kind: 'resource';\n    revision: number;\n    status: string;\n    active: boolean;\n    disposed: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant for narrowing inspection results.",
+        "signature": "kind: 'resource';",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Monotonic count of initiated operations, including superseded operations.",
+        "signature": "revision: number;",
+        "notes": []
+      },
+      {
+        "name": "status",
+        "description": "Current resource loading or result state.",
+        "signature": "status: string;",
+        "notes": []
+      },
+      {
+        "name": "active",
+        "description": "Whether parameter observation currently belongs to an active owner.",
+        "signature": "active: boolean;",
+        "notes": []
+      },
+      {
+        "name": "disposed",
+        "description": "Whether the resource has reached final disposal.",
+        "signature": "disposed: boolean;",
         "notes": []
       }
     ],
@@ -4554,6 +4719,59 @@
     "examples": ["/docs/examples/injector"]
   },
   {
+    "name": "RuntimeInspection",
+    "description": "Development-only, value-redacted view of an explicitly selected framework object.",
+    "signature": "export type RuntimeInspection = SignalInspection | ScopeInspection | InjectorInspection | FormInspection | ResourceInspection;",
+    "notes": [],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ScopeInspection",
+    "description": "Restartable work and final release obligations for one reactive scope.",
+    "signature": "export interface ScopeInspection {\n    kind: 'scope';\n    state: 'active' | 'inactive' | 'disposed';\n    registrations: number;\n    cleanups: number;\n    finalizers: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant for narrowing inspection results.",
+        "signature": "kind: 'scope';",
+        "notes": []
+      },
+      {
+        "name": "state",
+        "description": "Current ownership state.",
+        "signature": "state: 'active' | 'inactive' | 'disposed';",
+        "notes": []
+      },
+      {
+        "name": "registrations",
+        "description": "Restartable registrations, including effects and watches.",
+        "signature": "registrations: number;",
+        "notes": []
+      },
+      {
+        "name": "cleanups",
+        "description": "Number of registered start callbacks with a live cleanup.",
+        "signature": "cleanups: number;",
+        "notes": []
+      },
+      {
+        "name": "finalizers",
+        "description": "Number of final disposal callbacks still attached.",
+        "signature": "finalizers: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "select",
     "description": "Select a portion of a signal and publish only distinct projected values.",
     "signature": "export declare function select<S, T>(source: ReadonlySignal<S>, selector: (value: S) => T, equal?: (a: T, b: T) => boolean): ReadonlySignal<T>;",
@@ -4770,6 +4988,36 @@
       "/docs/examples/resources",
       "/docs/examples/streaming"
     ]
+  },
+  {
+    "name": "SignalInspection",
+    "description": "Live observer edges and accepted changes of one signal cell.",
+    "signature": "export interface SignalInspection {\n    kind: 'signal';\n    observers: number;\n    revision: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant for narrowing inspection results.",
+        "signature": "kind: 'signal';",
+        "notes": []
+      },
+      {
+        "name": "observers",
+        "description": "Direct reverse edges currently attached to the cell.",
+        "signature": "observers: number;",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Monotonic accepted value or failure revision.",
+        "signature": "revision: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "SignalOptions",
