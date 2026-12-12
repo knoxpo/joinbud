@@ -21,6 +21,8 @@ function resolve(checker: ts.TypeChecker, symbol: ts.Symbol) {
 }
 
 const parser = new TSDocParser();
+/** Records hold display text: TSDoc requires `\{`, `\}` and `\@` escapes that readers never see. */
+const tsdocText = (text: string) => text.replace(/\\([{}@\\])/g, '$1');
 
 function signatureText(node: ts.Declaration) {
   const source = node.getSourceFile();
@@ -69,12 +71,11 @@ function describe(node: ts.Declaration, name: string): ApiMember {
   if (problems.length) throw new Error(`${name}: ${problems.join(', ')}`);
   return {
     name,
-    description,
+    description: tsdocText(description),
     signature: signatureText(node),
     notes:
       doc.tags?.map((tag) =>
-        tag
-          .getText()
+        tsdocText(tag.getText())
           .replace(/\n\s*\* ?/g, '\n')
           .trimEnd(),
       ) ?? [],
@@ -212,4 +213,21 @@ export function checkRuntimeExamples(entries: ReturnType<typeof inventory>) {
     throw new Error(
       `Missing checked runtime examples for ${missing.map((e) => `${e.packageName}!${e.name}`).join(', ')}`,
     );
+}
+
+/** The checked-in inventory records example URLs rather than local source paths. */
+export function inventorySnapshot(
+  entries: ReturnType<typeof inventory>,
+  exampleUrl: (path: string) => string,
+) {
+  return entries.map(({ examples, ...entry }) => ({
+    ...entry,
+    examples: examples.map(exampleUrl),
+  }));
+}
+
+/** Fail when the checked-in inventory differs from the one generated from current comments. */
+export function checkSnapshot(stored: string, snapshot: ReturnType<typeof inventorySnapshot>) {
+  if (JSON.stringify(JSON.parse(stored)) !== JSON.stringify(snapshot))
+    throw new Error('Stale API inventory. Run bun run docs:generate and review the change.');
 }
