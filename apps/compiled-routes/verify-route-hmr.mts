@@ -102,6 +102,9 @@ try {
       definitions.replace('dirty:true', 'dirty:false'),
       definitions.replace('slowRead()', 'slowRead(1)'),
     ]) {
+      // Vite's Linux watcher suppresses same-path changes for 50 ms.
+      // These are distinct editor saves, outside any measured latency window.
+      await Bun.sleep(150);
       write('routes.ts', change);
       await page.waitForFunction((last) => {
         const value = document
@@ -112,12 +115,13 @@ try {
       const next = await notice.getAttribute('data-joinbud-routes');
       assert(next);
       revision = next;
-      assert(contract().includes('export const routeGeneration = "' + revision + '"'));
+      assert(contract().includes(`export const routeGeneration = "${revision}"`));
       const ssr = await server.ssrLoadModule('/.joinbud/routes.ts');
       assert.equal(ssr.routeGeneration, revision);
       assert.equal(ssr.routeGenerationSignal, undefined);
       assert.equal(await input.inputValue(), 'keep me');
       assert.equal(await output.textContent(), 'cancelled/cancelled/true');
+      console.log('Verified route revision', revision);
     }
     await page.reload();
     await page.locator('body[data-pending=yes]').waitFor();
