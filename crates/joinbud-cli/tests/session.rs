@@ -1049,3 +1049,380 @@ fn routes_inspect_reports_ids_paths_lazy_boundaries_owners_and_eligibility() {
         "{text}"
     );
 }
+
+/// Strictly split raw server output into JSON-RPC messages; any byte outside a frame fails.
+fn framed_messages(mut bytes: &[u8]) -> Vec<Value> {
+    let mut messages = Vec::new();
+    while !bytes.is_empty() {
+        let header_end = bytes
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+            .expect("stdout bytes outside an LSP frame");
+        let header = std::str::from_utf8(&bytes[..header_end]).unwrap();
+        let length: usize = header
+            .strip_prefix("Content-Length: ")
+            .unwrap_or_else(|| panic!("unexpected stdout header {header:?}"))
+            .parse()
+            .unwrap();
+        let body = &bytes[header_end + 4..header_end + 4 + length];
+        let message: Value = serde_json::from_slice(body).expect("frame body is JSON");
+        assert_eq!(message["jsonrpc"], "2.0", "{message}");
+        messages.push(message);
+        bytes = &bytes[header_end + 4 + length..];
+    }
+    messages
+}
+
+#[test]
+fn every_stdout_byte_is_framed_json_rpc_and_a_failed_server_leaves_a_fresh_start_working() {
+    let dir = ProjectDir::new();
+    let main = dir.0.join("main.ts");
+    let text = "import { defineRoutes, createRouteMatcher } from '@joinbud/router';\nconst routes = defineRoutes([{ id: 'home', path: 'home' }]);\nconst m = createRouteMatcher(routes, { rootId: 'r' });\nm.href({ routeId: 'home' });\nm.href({ routeId: 'nope' });\n";
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"main":"main.ts","dependencies":{"@joinbud/router":"*"}}"#,
+    )
+    .unwrap();
+    fs::write(&main, text).unwrap();
+    let doc = uri(&main);
+    let at = json!({"textDocument":{"uri":doc},"position":{"line":3,"character":22},"context":{"includeDeclaration":true}});
+    let mut session = Vec::new();
+    let frame = |session: &mut Vec<u8>, msg: Value| {
+        let body = serde_json::to_vec(&msg).unwrap();
+        write!(session, "Content-Length: {}\r\n\r\n", body.len()).unwrap();
+        session.extend(body);
+    };
+    let requests: [(&str, Value); 8] = [
+        (
+            "initialize",
+            json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+        ),
+        (
+            "joinbud/documentStatus",
+            json!({"textDocument":{"uri":doc}}),
+        ),
+        (
+            "textDocument/diagnostic",
+            json!({"textDocument":{"uri":doc}}),
+        ),
+        ("textDocument/completion", at.clone()),
+        ("textDocument/hover", at.clone()),
+        ("textDocument/definition", at.clone()),
+        ("textDocument/references", at),
+        ("joinbud/unknownMethod", json!({})),
+    ];
+    for (id, (method, params)) in requests.iter().enumerate() {
+        frame(
+            &mut session,
+            json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}),
+        );
+        if id == 0 {
+            frame(
+                &mut session,
+                json!({"jsonrpc":"2.0","method":"initialized","params":{}}),
+            );
+            frame(
+                &mut session,
+                json!({"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":doc,"languageId":"typescript","version":2,"text":text}}}),
+            );
+            // A rejected notification is reported as a framed log message, never a stray print.
+            frame(
+                &mut session,
+                json!({"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":doc,"version":1},"contentChanges":[{"text":""}]}}),
+            );
+        }
+    }
+    session.extend(b"Content-Length: 1\r\n\r\n{");
+    frame(
+        &mut session,
+        json!({"jsonrpc":"2.0","id":"last","method":"shutdown"}),
+    );
+    frame(&mut session, json!({"jsonrpc":"2.0","method":"exit"}));
+    let mut child = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .args(["lsp", "--stdio"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&session).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let messages = framed_messages(&output.stdout);
+    let reply = |id: Value| -> Vec<&Value> {
+        messages
+            .iter()
+            .filter(|m| m.get("id") == Some(&id))
+            .collect()
+    };
+    for id in 0..requests.len() {
+        assert_eq!(reply(json!(id)).len(), 1, "one reply for request {id}");
+    }
+    assert_eq!(reply(json!(7))[0]["error"]["code"], -32601);
+    assert_eq!(reply(json!("last"))[0]["result"], Value::Null);
+    assert_eq!(reply(Value::Null)[0]["error"]["code"], -32700);
+    assert!(messages.iter().any(|m| m["method"] == "window/logMessage"));
+    assert_eq!(messages.len(), requests.len() + 3);
+
+    // Failure: a corrupt frame ends the server with an error status and no unframed output.
+    let mut broken = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .args(["lsp", "--stdio"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    broken
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"Content-Length: nope\r\n\r\n")
+        .unwrap();
+    let failed = broken.wait_with_output().unwrap();
+    assert!(!failed.status.success());
+    assert!(framed_messages(&failed.stdout).is_empty());
+    // The editor restarts the server; the fresh process serves the same workspace normally.
+    let mut cli = Client::start();
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    cli.notify("initialized", json!({}));
+    let hover = cli.request(
+        "textDocument/hover",
+        json!({"textDocument":{"uri":doc},"position":{"line":3,"character":22}}),
+    );
+    assert!(
+        hover["result"]["contents"]["value"]
+            .as_str()
+            .is_some_and(|v| v.contains("home")),
+        "{hover}"
+    );
+    cli.shutdown();
+}
+
+#[test]
+fn edit_undo_close_and_reopen_report_imports_and_versions_at_each_step() {
+    let dir = ProjectDir::new();
+    let file = dir.0.join("panel.ts");
+    fs::write(&file, "import '@joinbud/saved';\n").unwrap();
+    let doc = uri(&file);
+    let mut cli = Client::start();
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    cli.notify("initialized", json!({}));
+    let original = "import '@joinbud/signals';\n";
+    cli.open(&doc, original, 1);
+    let opened = cli.status(&doc)["result"].clone();
+    assert_eq!(opened["documentVersion"], 1);
+    assert_eq!(opened["imports"], json!(["@joinbud/signals"]));
+    let word = |start: usize, end: usize| json!({"start":{"line":0,"character":start},"end":{"line":0,"character":end}});
+    // `signals` occupies characters 17..24; the edit and its inverse touch only that span.
+    cli.change(&doc, 2, json!([{"range":word(17, 24),"text":"forms"}]));
+    let edited = cli.status(&doc)["result"].clone();
+    assert_eq!(edited["documentVersion"], 2);
+    assert_eq!(edited["imports"], json!(["@joinbud/forms"]));
+    cli.change(&doc, 3, json!([{"range":word(17, 22),"text":"signals"}]));
+    let undone = cli.status(&doc)["result"].clone();
+    assert_eq!(undone["documentVersion"], 3);
+    assert_eq!(undone["imports"], json!(["@joinbud/signals"]));
+    assert_eq!(undone["utf8Bytes"], opened["utf8Bytes"]);
+    assert!(undone["analysisGeneration"].as_u64() > edited["analysisGeneration"].as_u64());
+    cli.notify("textDocument/didClose", json!({"textDocument":{"uri":doc}}));
+    let closed = cli.status(&doc)["result"].clone();
+    assert_eq!(closed["documentVersion"], Value::Null);
+    assert_eq!(closed["imports"], json!(["@joinbud/saved"]));
+    // Reopening restarts the version sequence with the editor's new text, not the old overlay.
+    cli.open(&doc, "import '@joinbud/router';\n", 1);
+    let reopened = cli.status(&doc)["result"].clone();
+    assert_eq!(reopened["documentVersion"], 1);
+    assert_eq!(reopened["imports"], json!(["@joinbud/router"]));
+    cli.change(&doc, 2, json!([{"text":"import '@joinbud/di';\n"}]));
+    let next = cli.status(&doc)["result"].clone();
+    assert_eq!(next["documentVersion"], 2);
+    assert_eq!(next["imports"], json!(["@joinbud/di"]));
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "import '@joinbud/saved';\n"
+    );
+    cli.shutdown();
+}
+
+#[test]
+fn renamed_then_deleted_route_module_leaves_no_stale_navigation_or_diagnostics() {
+    let dir = ProjectDir::new();
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"main":"main.ts","dependencies":{"@joinbud/router":"*"}}"#,
+    )
+    .unwrap();
+    let main = dir.0.join("main.ts");
+    let routes = dir.0.join("routes.ts");
+    let moved = dir.0.join("paths.ts");
+    let consumer = |module: &str| {
+        format!(
+            "import {{ createRouteMatcher }} from '@joinbud/router';\nimport {{ routes }} from './{module}.js';\nconst m = createRouteMatcher(routes, {{ rootId: 'r' }});\nm.href({{ routeId: 'invoice' }});\nm.href({{ routeId: 'bad' }});\n"
+        )
+    };
+    fs::write(&main, consumer("routes")).unwrap();
+    fs::write(&routes, "import { defineRoutes } from '@joinbud/router';\nexport const routes = defineRoutes([{ id: 'invoice', path: 'invoices/:id' }]);\n").unwrap();
+    let mut cli = Client::start();
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    cli.notify("initialized", json!({}));
+    let at = json!({"textDocument":{"uri":uri(&main)},"position":{"line":3,"character":22},"context":{"includeDeclaration":true}});
+    let observe = |cli: &mut Client| {
+        let def = cli.request("textDocument/definition", at.clone())["result"].clone();
+        let refs = cli.request("textDocument/references", at.clone())["result"].clone();
+        let diag = cli.request(
+            "textDocument/diagnostic",
+            json!({"textDocument":{"uri":uri(&main)}}),
+        )["result"]["items"]
+            .clone();
+        (def, refs, diag)
+    };
+    let uris = |refs: &Value| -> Vec<String> {
+        refs.as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["uri"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let (def, refs, diag) = observe(&mut cli);
+    assert_eq!(def["uri"], uri(&routes));
+    assert_eq!(uris(&refs), [uri(&routes), uri(&main)]);
+    assert_eq!(diag.as_array().unwrap().len(), 1);
+    assert_eq!(diag[0]["code"], "JB-ROUTE-002");
+
+    fs::rename(&routes, &moved).unwrap();
+    fs::write(&main, consumer("paths")).unwrap();
+    cli.notify(
+        "workspace/didChangeWatchedFiles",
+        json!({"changes":[{"uri":uri(&routes),"type":3},{"uri":uri(&moved),"type":1},{"uri":uri(&main),"type":2}]}),
+    );
+    let (def, refs, diag) = observe(&mut cli);
+    assert_eq!(def["uri"], uri(&moved), "{def}");
+    assert_eq!(uris(&refs), [uri(&moved), uri(&main)]);
+    assert_eq!(diag.as_array().unwrap().len(), 1);
+    assert_eq!(diag[0]["code"], "JB-ROUTE-002");
+
+    fs::remove_file(&moved).unwrap();
+    cli.notify(
+        "workspace/didChangeWatchedFiles",
+        json!({"changes":[{"uri":uri(&moved),"type":3}]}),
+    );
+    let (def, refs, diag) = observe(&mut cli);
+    assert_eq!(def, Value::Null);
+    assert_eq!(refs, json!([]));
+    // With the declarations gone the collection is unknown: no definite error remains.
+    assert_eq!(diag, json!([]));
+    cli.shutdown();
+}
+
+#[test]
+fn lazy_definition_targets_the_authored_literal_without_executing_the_module() {
+    let dir = ProjectDir::new();
+    let main = dir.0.join("main.ts");
+    let lazy = dir.0.join("lazy.ts");
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"app","main":"main.ts","dependencies":{"@joinbud/router":"*"}}"#,
+    )
+    .unwrap();
+    fs::write(dir.0.join("joinbud.routes.json"), r#"{"entry":"main.ts"}"#).unwrap();
+    // Executing this module (by any tool) would leave a marker file behind.
+    let lazy_src = "import { writeFileSync } from 'node:fs';\nwriteFileSync(new URL('./executed.txt', import.meta.url), 'ran');\nimport * as R from '@joinbud/router';\nexport const lazy = R.defineRoutes([{ id: 'billing.item', path: 'items/:itemId' }]);\n";
+    fs::write(&lazy, lazy_src).unwrap();
+    let main_src = "import { defineRoutes, createRouteMatcher } from '@joinbud/router';\nexport const routes = defineRoutes([{ id: 'area', path: 'areas/:areaId', loadChildren: () => import('./lazy.js').then((m) => m.lazy) }]);\nconst match = createRouteMatcher(routes, { rootId: 'root' });\nmatch.href({ routeId: 'billing.item' });\n";
+    fs::write(&main, main_src).unwrap();
+    let generated = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .args(["routes", "generate"])
+        .current_dir(&dir.0)
+        .output()
+        .unwrap();
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    assert!(dir.0.join(".joinbud/routes.ts").is_file());
+    let mut cli = Client::start();
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    cli.notify("initialized", json!({}));
+    let at = json!({"textDocument":{"uri":uri(&main)},"position":{"line":3,"character":25}});
+    let def = cli.request("textDocument/definition", at.clone());
+    let line = 3;
+    let start = lazy_src
+        .lines()
+        .nth(line)
+        .unwrap()
+        .find("billing.item")
+        .unwrap();
+    // The target is the authored declaration's literal, never the generated contract.
+    assert_eq!(def["result"]["uri"], uri(&lazy), "{def}");
+    assert_eq!(
+        def["result"]["range"],
+        json!({"start":{"line":line,"character":start},"end":{"line":line,"character":start + "billing.item".len()}}),
+        "{def}"
+    );
+    assert!(cli.request("textDocument/hover", at)["result"].is_object());
+    assert!(!dir.0.join("executed.txt").exists());
+    cli.shutdown();
+}
+
+#[test]
+fn advertised_capabilities_match_the_documented_joinbud_feature_ownership() {
+    let docs =
+        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/editor.md")).unwrap();
+    let row = |provider: &str| {
+        docs.lines()
+            .find(|l| l.starts_with(&format!("| {provider} ")))
+            .unwrap_or_else(|| panic!("docs/editor.md lists no {provider} row"))
+            .to_owned()
+    };
+    let joinbud = row("Joinbud");
+    let owned = [
+        ("diagnostics", "diagnosticProvider"),
+        ("route IDs and outlet names", "completionProvider"),
+        ("hover", "hoverProvider"),
+        ("navigation to authored declarations", "definitionProvider"),
+        ("references", "referencesProvider"),
+        ("safe actions", "codeActionProvider"),
+    ];
+    let dir = ProjectDir::new();
+    let mut cli = Client::start();
+    let init = cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    let capabilities = init["result"]["capabilities"].as_object().unwrap();
+    for (claim, key) in owned {
+        assert!(
+            joinbud.contains(claim),
+            "Joinbud row no longer claims {claim}"
+        );
+        assert!(
+            capabilities.contains_key(key),
+            "documented {claim} lacks {key}"
+        );
+    }
+    // Rename, formatting and semantic coloring stay with the TypeScript service and Biome.
+    assert!(row("TypeScript service").contains("rename") && row("Biome").contains("Formatting"));
+    let providers: Vec<_> = capabilities
+        .keys()
+        .filter(|k| k.ends_with("Provider"))
+        .map(String::as_str)
+        .collect();
+    let mut documented: Vec<_> = owned.iter().map(|(_, key)| *key).collect();
+    documented.sort_unstable();
+    assert_eq!(providers, documented, "undocumented provider advertised");
+    cli.notify("initialized", json!({}));
+    cli.shutdown();
+}
