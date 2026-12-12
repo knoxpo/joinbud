@@ -91,7 +91,7 @@ for (const enabled of order) {
   const child = Bun.spawn(
     [
       app,
-      ...(process.platform === 'linux' ? ['--disable-gpu', '--verbose'] : ['--wait']),
+      '--wait',
       '--disable-workspace-trust',
       '--disable-extension',
       'GitHub.copilot',
