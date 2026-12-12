@@ -56,6 +56,10 @@ function configError(error: unknown) {
       'root-relative-required',
       'inactive-owner',
       'unknown-outlet',
+      'unknown-query-key',
+      'missing-required-outlet',
+      'url-too-long',
+      'outlet-too-deep',
     ].includes(error.code)
   )
     return json({ error: error.code }, 400);

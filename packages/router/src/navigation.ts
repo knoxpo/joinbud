@@ -215,6 +215,8 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       check();
       if (typeof target !== 'string' && !plan.matches.some((m) => m.route.id === target.routeId))
         reject('shadowed-route', target.routeId);
+      const redirect = plan.matches.find((m) => m.route.redirectTo !== undefined)?.route.redirectTo;
+      if (redirect !== undefined) guard({ redirectTo: redirect });
       for (const match of plan.matches) selected.add(match.instanceKey);
       const previousFrames = [...(previous?.routes.values() ?? [])];
       for (const frame of previousFrames

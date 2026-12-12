@@ -16,6 +16,8 @@ export interface QueryCodec<Input, Output> {
    * @returns Decoded query values for the URL serializer.
    */
   serialize(value: Input): readonly string[];
+  /** When true, typed navigation must supply this field and link construction rejects its omission. */
+  readonly required?: boolean;
 }
 
 /** Static authoring model used by explicit configuration and generated route declarations. */
@@ -36,6 +38,12 @@ export interface RouteDefinition extends RoutePolicies {
   readonly loadChildren?: () => Promise<readonly RouteDefinition[]>;
   /** Query codecs inherited by descendants. Reuse the same codec for shared keys. */
   readonly query?: Readonly<Record<string, QueryCodec<never, unknown>>>;
+  /** When matched, reject URL query keys that no active route declares instead of preserving them. */
+  readonly strictQuery?: boolean;
+  /** Local named outlets that must carry a branch in every URL activating this route. */
+  readonly requiredOutlets?: readonly string[];
+  /** Root-relative URL returned as a redirect outcome. Cannot be combined with components, children or resolvers. */
+  readonly redirectTo?: string;
 }
 
 /** Retain literal IDs, route patterns and codec types while checking the declaration shape.
@@ -83,8 +91,12 @@ interface Signature {
   query: object;
   path: string;
 }
-type Inputs<Q> = {
-  readonly [K in keyof Q]?: Q[K] extends QueryCodec<infer I, unknown> ? I : never;
+type Input<C> = C extends QueryCodec<infer I, unknown> ? I : never;
+type RequiredKeys<Q> = {
+  [K in keyof Q]: Q[K] extends { readonly required: true } ? K : never;
+}[keyof Q];
+type Inputs<Q> = { readonly [K in Exclude<keyof Q, RequiredKeys<Q>>]?: Input<Q[K]> } & {
+  readonly [K in RequiredKeys<Q>]: Input<Q[K]>;
 };
 type Outputs<Q> = { readonly [K in keyof Q]: Q[K] extends QueryCodec<never, infer O> ? O : never };
 type Target<E> = E extends Signature
@@ -95,7 +107,9 @@ type Target<E> = E extends Signature
         : { readonly params: Readonly<Record<E['params'], string>> }) &
         (keyof E['query'] extends never
           ? { readonly query?: never }
-          : { readonly query?: Inputs<E['query']> })
+          : [RequiredKeys<E['query']>] extends [never]
+            ? { readonly query?: Inputs<E['query']> }
+            : { readonly query: Inputs<E['query']> })
   : never;
 
 /** Typed navigation inputs for this tree, including inherited path parameters and query codecs.
@@ -204,6 +218,12 @@ export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {
    * @returns A canonical URL. Cold lazy targets require a static ancestor hint.
    */
   href(target: RouteTarget<Routes>, validate?: boolean): Promise<string>;
+  /** Import lazy definitions and components for one URL without guards, injectors, dialogs or commits.
+   * Routes declaring canMatch stop prefetching, since an import cannot prove a future guard passes.
+   * @param href - Raw root-relative URL.
+   * @returns Settles after imports; rejects with a RouteError, and a later attempt retries failed imports.
+   */
+  prefetch(href: string): Promise<void>;
   /** Apply a named outlet edit relative to a recognized owner, preserving sibling branches.
    * @param plan - Candidate supplying the existing URL and owner identities.
    * @param owner - An instance from this same plan, or null for this router's root.
