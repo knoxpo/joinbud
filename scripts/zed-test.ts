@@ -4,7 +4,14 @@ import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dir, '..');
-const interactive = process.argv.includes('--interactive');
+const measure = process.argv.includes('--measure');
+const startup = process.argv.includes('--startup');
+const control = process.argv.includes('--control');
+const interactive = measure || process.argv.includes('--interactive');
+assert(!control || measure || startup);
+assert(!startup || !interactive);
+const servers = control ? ['biome', 'vtsls'] : ['joinbud', 'biome', 'vtsls'];
+const mode = control ? 'control' : 'enabled';
 const profile = join(root, '.tools/editors/zed-profile'),
   workspace = join(root, 'test-results/zed-workspace');
 const fixture = join(workspace, 'joinbud-zed-verification.ts'),
@@ -43,6 +50,9 @@ interface Event {
   edits?: number;
   version?: number;
   synthetic?: boolean;
+  pid?: number;
+  atMs?: number;
+  elapsedMs?: number;
 }
 function events(): Event[] {
   return readFileSync(trace, 'utf8')
@@ -94,9 +104,9 @@ async function run() {
   config.autosave = 'off';
   config.format_on_save = 'off';
   config.show_edit_predictions = false;
-  config.show_completions_on_input = false;
+  config.show_completions_on_input = measure;
   config.languages.TypeScript.formatter = { language_server: { name: 'biome' } };
-  config.languages.TypeScript.language_servers = ['joinbud', 'biome', 'vtsls'];
+  config.languages.TypeScript.language_servers = servers;
   const biome = config.lsp.biome.binary.path;
   config.lsp = {
     joinbud: wire('joinbud', native, ['lsp', '--stdio']),
@@ -134,6 +144,7 @@ async function run() {
   };
   replace(tsconfig, JSON.stringify(types));
   replace(fixture, text);
+  const started = Date.now();
   const child = Bun.spawn([zed, '--user-data-dir', profile, workspace, `${fixture}:8:6`], {
     cwd: workspace,
     env: {
@@ -142,6 +153,7 @@ async function run() {
       XDG_CONFIG_HOME: join(root, '.tools/editors/zed-config'),
       PATH: [dirname(native), dirname(node), process.env.PATH].join(delimiter),
       JOINBUD_ZED_TRACE: trace,
+      JOINBUD_ZED_START: String(started),
       JOINBUD_ZED_ROOT: pathToFileURL(workspace).href,
       JOINBUD_ZED_FILE: pathToFileURL(fixture).href,
     },
@@ -152,19 +164,21 @@ async function run() {
   writeFileSync(join(result, 'pid'), String(child.pid));
   try {
     await until(
-      () => ['biome', 'joinbud', 'vtsls'].every((s) => observed(s, 'textDocument/didOpen')),
-      'three language servers opening the fixture',
+      () => servers.every((s) => observed(s, 'textDocument/didOpen')),
+      'configured language servers opening the fixture',
       25000,
     );
     await until(
       () =>
-        observed('joinbud', 'diagnostics', (e) => !!e.rules?.includes('JB-ROUTE-001')) &&
+        (control ||
+          observed('joinbud', 'diagnostics', (e) => !!e.rules?.includes('JB-ROUTE-001'))) &&
         observed('vtsls', 'diagnostics', (e) => !!e.rules?.includes('2322')) &&
         observed('biome', 'diagnostics', (e) => !!e.rules?.includes('lint/suspicious/noDebugger')),
       'independent Joinbud, TypeScript and Biome diagnostics',
       25000,
     );
-    console.log('Received independent framework, TypeScript and Biome diagnostics.');
+    console.log('Received diagnostics from', servers);
+    assert.equal(observed('joinbud', 'spawn'), !control);
     const statuses = {
       diagnostics: 'passed',
       completion: 'unverified',
@@ -178,10 +192,68 @@ async function run() {
       );
     }
     assert(
-      ['joinbud', 'vtsls', 'biome'].every((name) =>
-        observed(name, 'initialize', (event) => event.synthetic === true),
-      ),
+      servers.every((name) => observed(name, 'initialize', (event) => event.synthetic === true)),
     );
+    if (startup || measure) {
+      const resources = () => {
+        const pids = events().filter((e) => e.method === 'spawn' && e.pid);
+        const rows = command(['ps', '-axo', 'pid=,ppid=,rss=,time='])
+          .trim()
+          .split('\n')
+          .map((row) => row.trim().split(/\s+/));
+        const sample = (server: string, pid: number) => {
+          const row = rows.find(([id]) => Number(id) === pid);
+          assert(row && Number(row[2]) > 0 && row[3]);
+          return { server, pid, rssKiB: Number(row[2]), cpuTime: row[3] };
+        };
+        const result = [sample('zed', child.pid)];
+        for (const { server, pid } of pids) {
+          assert(pid);
+          result.push(sample(server, pid));
+          for (const [id, parent] of rows)
+            if (Number(parent) === pid) result.push(sample(`${server} child`, Number(id)));
+        }
+        return result;
+      };
+      const ready = resources();
+      if (measure) {
+        console.log(
+          'Repeat Backspace then dot at item.quantity 30 times. Wait for the rename prompt.',
+        );
+        await until(
+          () =>
+            events().filter(
+              (e) =>
+                e.server === 'vtsls' && e.method === 'completed' && e.labels?.includes('quantity'),
+            ).length >= 30,
+          '30 ordinary completion responses',
+        );
+        assert.equal(readFileSync(fixture, 'utf8'), text);
+        console.log('Rename quantity to units with the TypeScript rename command, then save.');
+        await until(
+          () => observed('vtsls', 'renamed', (e) => e.edits === 2),
+          'TypeScript rename of both references',
+        );
+        await until(
+          () => readFileSync(fixture, 'utf8') === text.replaceAll('quantity', 'units'),
+          'the exact renamed file',
+        );
+        assert(!observed('joinbud', 'textDocument/rename'));
+        assert(
+          servers.every((s) =>
+            observed(s, 'textDocument/didChange', (e) => (e.version ?? 0) >= 60),
+          ),
+        );
+      }
+      assert.equal(observed('joinbud', 'spawn'), !control);
+      const data = { host, mode, started, ready, end: resources(), events: events() };
+      writeFileSync(
+        join(result, `${startup ? 'startup' : 'measure'}-${mode}.json`),
+        JSON.stringify(data),
+      );
+      console.log('Recorded', mode, measure ? 'completion and rename' : 'launch');
+      return;
+    }
     evidence();
     if (!interactive) return;
     console.log(
