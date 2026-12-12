@@ -1,0 +1,136 @@
+import { createInjector, type Injector, type Provider, type Token } from '@joinbud/di';
+import {
+  createReactiveScope,
+  effect,
+  type ReadonlySignal,
+  signal,
+  type WritableSignal,
+} from '@joinbud/signals';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+
+const Context = createContext<Injector | null>(null);
+
+/** Defines a stable injector boundary for the mounted React subtree. */
+export interface InjectionProviderProps {
+  /** Registrations fixed for this mount. Remount with a new key to replace the configuration. */
+  providers?: readonly Provider[];
+  /** Externally managed injector. Its creator controls activation and final disposal. */
+  injector?: Injector;
+  /** Descendants that can resolve values at this boundary. */
+  children?: ReactNode;
+}
+
+/**
+ * Creates a scoped injector or exposes an explicitly owned application or request injector.
+ * @param props - Stable registrations or an external injector, and its descendants.
+ * @returns A React context boundary with a stable injector identity.
+ */
+export function InjectionProvider(props: InjectionProviderProps): ReactNode {
+  const parent = useContext(Context);
+  const [lease] = useState(() => {
+    if (props.injector && props.providers)
+      throw new Error('Supply an injector or providers, not both');
+    const injector =
+      props.injector ??
+      parent?.createChild({ providers: props.providers }) ??
+      createInjector({ providers: props.providers });
+    return {
+      injector,
+      parent,
+      provided: props.injector,
+      providers: props.providers,
+      generation: 0,
+    };
+  });
+  if (
+    lease.parent !== parent ||
+    lease.provided !== props.injector ||
+    lease.providers !== props.providers
+  ) {
+    throw new Error('Remount InjectionProvider with a new key to replace its configuration');
+  }
+  useEffect(() => {
+    if (lease.provided) return;
+    lease.generation++;
+    lease.injector.activate();
+    return () => {
+      const exiting = ++lease.generation;
+      try {
+        lease.injector.deactivate();
+      } finally {
+        // A replayed setup in the same commit renews the lease before finalization.
+        queueMicrotask(() => {
+          if (lease.generation === exiting) lease.injector.dispose();
+        });
+      }
+    };
+  }, [lease]);
+  return <Context.Provider value={lease.injector}>{props.children}</Context.Provider>;
+}
+
+/**
+ * Resolves a service during render and publishes its proposed dependencies on commit.
+ * @typeParam T - Value described by the token.
+ * @param key - Service descriptor or registered token to resolve.
+ * @returns The owner's service or value. Signal observation uses a separate hook.
+ */
+export function useInject<T>(key: Token<T>): T {
+  const owner = useContext(Context);
+  if (!owner) throw new Error('useInject requires an InjectionProvider');
+  const proposal = useMemo(() => {
+    const draft = owner.beginResolution();
+    try {
+      return { draft, value: draft.get(key) };
+    } catch (error) {
+      draft.discard();
+      throw error;
+    }
+  }, [key, owner]);
+  useEffect(() => proposal.draft.commit(), [proposal]);
+  return proposal.value;
+}
+
+/**
+ * Observes a single signal through React's external store subscription.
+ * @typeParam T - Signal value selected by this component.
+ * @param source - Signal with stable snapshots between changes.
+ * @param getServerSnapshot - Optional request-specific initial snapshot for server rendering and hydration.
+ * @returns The selected value for the current render.
+ */
+export function useSignalValue<T>(
+  source: ReadonlySignal<T>,
+  getServerSnapshot: () => T = source.peek,
+): T {
+  return useSyncExternalStore(source.subscribe, source.peek, getServerSnapshot);
+}
+
+/**
+ * Creates private component state backed by a writable signal for this mount.
+ * @typeParam T - Stored value type.
+ * @param initial - Starting value used on mount.
+ * @returns A stable writable signal. Observe it with useSignalValue.
+ */
+export function useSignal<T>(initial: T): WritableSignal<T> {
+  return useState(() => signal(initial))[0];
+}
+
+/**
+ * Runs a signal-tracked effect after commit. A changed callback restarts the effect with fresh props.
+ * @param callback - Work to run while mounted, optionally returning cleanup.
+ */
+export function useSignalEffect(callback: Parameters<typeof effect>[0]): void {
+  useEffect(() => {
+    const scope = createReactiveScope();
+    scope.run(() => effect(callback));
+    scope.activate();
+    return () => scope.dispose();
+  }, [callback]);
+}
