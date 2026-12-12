@@ -2700,7 +2700,7 @@
   {
     "name": "NavigateOptions",
     "description": "Per-attempt settings, including the expected server branch plan for guarded data requests.",
-    "signature": "export interface NavigateOptions {\n    readonly abortSignal?: AbortSignal;\n    readonly history?: 'push' | 'replace' | 'none';\n    readonly expectedPlan?: readonly string[];\n    readonly expectedRootId?: string;\n    readonly expectedGeneration?: string;\n    readonly maxRedirects?: number;\n}",
+    "signature": "export interface NavigateOptions {\n    readonly abortSignal?: AbortSignal;\n    readonly history?: 'push' | 'replace' | 'none';\n    readonly expectedPlan?: readonly string[];\n    readonly expectedRootId?: string;\n    readonly expectedGeneration?: string;\n    readonly revalidate?: boolean;\n    readonly maxRedirects?: number;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -2734,6 +2734,12 @@
         "name": "expectedGeneration",
         "description": "Client generation required before critical server resolution.",
         "signature": "readonly expectedGeneration?: string;",
+        "notes": []
+      },
+      {
+        "name": "revalidate",
+        "description": "Rerun entry checks and resolvers of retained routes whose path parameters and declared query\nvalues are unchanged. Defaults to true for a same-URL navigation and false otherwise (ROUTE-21).",
+        "signature": "readonly revalidate?: boolean;",
         "notes": []
       },
       {

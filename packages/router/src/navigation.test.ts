@@ -261,6 +261,13 @@ test('a retained scope and its committed query/data remain stable while its new 
       id: 'i',
       path: 'i/:id',
       providers: [state],
+      // ROUTE-21: only declared query values make a retained route refetch.
+      query: {
+        mode: {
+          parse: (values: readonly string[]) => values[0] ?? null,
+          serialize: (value: string | null) => (value === null ? [] : [value]),
+        },
+      },
       resolve: {
         view: (ctx) => {
           if (ctx.route.queryParamMap.get('mode') === 'later') {
@@ -768,6 +775,39 @@ test('A-78: redirect cycles settle as a bounded redirect-loop and same-URL navig
   expect(checks).toBe(3);
   expect(leaves).toBe(left);
   expect(loc.current().index).toBe(index);
+  nav.dispose();
+  root.dispose();
+});
+
+test('ROUTE-21: retained routes keep checks and data when only an unknown key or a sibling changes', async () => {
+  const root = createInjector();
+  const calls: string[] = [];
+  const routes = defineRoutes([
+    {
+      id: 'order',
+      path: 'orders/:id',
+      canActivate: [() => (calls.push('guard'), true)],
+      resolve: { order: () => (calls.push('resolve'), 'loaded') },
+      children: [
+        { id: 'order.view', path: '' },
+        { id: 'notes', path: 'notes', outlet: 'side' },
+      ],
+    },
+  ]);
+  const matcher = createRouteMatcher(routes, { rootId: 'r' });
+  const nav = createNavigation(matcher, { injector: root });
+  await nav.navigate('/orders/1');
+  expect(calls).toEqual(['guard', 'resolve']);
+  const opened = await matcher.href({ routeId: 'notes', params: { id: '1' } });
+  await nav.navigate(opened);
+  await nav.navigate('/orders/1?utm=x');
+  expect(calls).toEqual(['guard', 'resolve']);
+  await nav.navigate('/orders/2');
+  expect(calls).toEqual(['guard', 'resolve', 'guard', 'resolve']);
+  await nav.navigate('/orders/2', { history: 'replace' });
+  expect(calls.length).toBe(6);
+  await nav.navigate('/orders/2?utm=y', { revalidate: true });
+  expect(calls.length).toBe(8);
   nav.dispose();
   root.dispose();
 });

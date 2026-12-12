@@ -165,6 +165,10 @@ export interface NavigateOptions {
   readonly expectedRootId?: string;
   /** Client generation required before critical server resolution. */
   readonly expectedGeneration?: string;
+  /** Rerun entry checks and resolvers of retained routes whose path parameters and declared query
+   * values are unchanged. Defaults to true for a same-URL navigation and false otherwise (ROUTE-21).
+   */
+  readonly revalidate?: boolean;
   /** Redirects to follow before settling. Defaults to 0, which returns the first redirect to the caller.
    * A repeated target or exceeding this bound settles as `redirect-loop` with the offending href;
    * a newer navigation stops following with `superseded`.

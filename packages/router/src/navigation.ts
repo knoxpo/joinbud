@@ -290,9 +290,40 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         }
       }
 
+      // ROUTE-21: a retained instance whose path params and declared query values are unchanged
+      // keeps its accepted checks and data. Same-URL navigation and `revalidate` rerun everything;
+      // a changed ancestor makes every descendant rerun, since its data and context may differ.
+      const sameUrl =
+        previous !== undefined &&
+        serializeRouteUrl({ ...previous.plan.url, fragment: null }) ===
+          serializeRouteUrl({ ...plan.url, fragment: null });
+      const reusable = new Map<string, ActiveRoute>();
+      if (!initial && !options.loadData && !(settings.revalidate ?? sameUrl)) {
+        const kept = new Set<string>();
+        for (const match of plan.matches) {
+          const frame = previous?.routes.get(match.instanceKey);
+          const parent = match.trail.length > 1 ? JSON.stringify(match.trail.slice(0, -1)) : '';
+          // ponytail: JSON equality is exact for codec outputs that are plain JSON values; a codec
+          // producing class instances is treated as changed, which only costs a rerun.
+          if (
+            frame &&
+            frame.match.route === match.route &&
+            (parent === '' || kept.has(parent)) &&
+            JSON.stringify(frame.match.params) === JSON.stringify(match.params) &&
+            JSON.stringify(frame.match.queryParams) === JSON.stringify(match.queryParams)
+          ) {
+            kept.add(JSON.stringify(match.trail));
+            reusable.set(match.instanceKey, frame);
+          }
+        }
+      }
       const byTrail = new Map<string, RouteMatch>();
       for (const match of plan.matches) {
         const pending = prepare(match);
+        if (reusable.has(match.instanceKey)) {
+          byTrail.set(JSON.stringify(match.trail), match);
+          continue;
+        }
         if (initial) {
           byTrail.set(JSON.stringify(match.trail), match);
           continue;
@@ -354,6 +385,13 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       for (const match of plan.matches) {
         check();
         const pending = prepare(match);
+        const kept = reusable.get(match.instanceKey);
+        if (kept) {
+          const frame = Object.freeze({ match, injector: pending.owner.injector, data: kept.data });
+          frames.set(match.instanceKey, frame);
+          ownersByFrame.set(frame, pending.owner);
+          continue;
+        }
         const ancestor = byTrail.get(JSON.stringify(match.trail.slice(0, -1)));
         const parentData = ancestor && frames.get(ancestor.instanceKey)?.data;
         const stage = context(match, pending.draft, parentData);
