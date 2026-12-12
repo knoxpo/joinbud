@@ -5,7 +5,8 @@
   "packageManager": "bun@1.4.5",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "editors/vscode"
   ],
   "scripts": {
     "dev": "bun run --cwd apps/baseline dev",
@@ -27,7 +28,15 @@
     "analyze": "bun scripts/analyze.ts",
     "verify:phase": "bun scripts/tasks.ts verify:phase",
     "verify:install": "bun scripts/locked-install.ts",
-    "bench:signals": "bun scripts/tasks.ts bench:signals"
+    "bench:signals": "bun scripts/tasks.ts bench:signals",
+    "build:packages": "bun --filter './packages/*' build",
+    "test:react": "bun scripts/react-browser.ts",
+    "test:forms": "bun scripts/forms-browser.ts",
+    "test:editor:vscode": "bun scripts/vscode-test.ts",
+    "test:streaming": "bun scripts/tasks.ts test:streaming",
+    "test:rsc": "bun run --cwd apps/rsc test:browser",
+    "test:routing": "bun run --cwd packages/router test:browser",
+    "bench:editor": "bun scripts/vscode-test.ts --benchmark"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

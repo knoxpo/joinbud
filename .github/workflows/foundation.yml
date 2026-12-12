@@ -23,6 +23,30 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: bun run test:browser
+      - name: Verify development React ownership
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:react
+      - name: Verify guarded navigation and accessible invoice controls
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:forms
+      - name: Exercise headless routing and real SSR/data transport
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:routing
+      - name: Exercise Bun and Node streaming plus delayed hydration
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:streaming
+      - name: Exercise the named RSC host
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:rsc
+      - name: Exercise compiler modes and source maps in Chrome
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun apps/compiled-routes/verify-browser.mts
       - name: Exercise documentation navigation and search
         env:
           CHROME_PATH: /usr/bin/google-chrome

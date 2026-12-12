@@ -39,12 +39,24 @@ try {
   const metadata = JSON.parse(
     run(['cargo', 'metadata', '--format-version', '1', '--locked', '--offline', '--no-deps'], root),
   );
-  for (const crate of metadata.packages) stageFile(relative(root, crate.manifest_path));
+  for (const crate of metadata.packages) {
+    stageFile(relative(root, crate.manifest_path));
+    // Cargo discovers implicit crate targets on disk even for fetch-only checks.
+    for (const target of crate.targets) stageFile(relative(root, target.src_path));
+  }
 
   const cacheDir = resolve(root, process.env.BUN_INSTALL_CACHE_DIR ?? '.cache/bun');
   process.stdout.write(
     run(
-      [process.execPath, 'install', '--frozen-lockfile', '--offline', '--cache-dir', cacheDir],
+      [
+        process.execPath,
+        'install',
+        '--frozen-lockfile',
+        '--offline',
+        '--ignore-scripts',
+        '--cache-dir',
+        cacheDir,
+      ],
       stage,
     ),
   );

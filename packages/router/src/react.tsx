@@ -160,7 +160,8 @@ export interface RouterLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEle
 /** Navigate on an ordinary primary click while preserving native link semantics.
  * @param props - A root-relative href and ordinary anchor properties.
  * @returns A real anchor supporting opening in another tab and keyboard activation. */
-export function RouterLink({ href, onResult, onClick, ...anchor }: RouterLinkProps): ReactNode {
+export function RouterLink(props: RouterLinkProps): ReactNode {
+  const { href, onResult, onClick, ...anchor } = props;
   parseRouteUrl(href);
   const rendering = useRouterContext();
   const [error, reportError] = useState<Error>();

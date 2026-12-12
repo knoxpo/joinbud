@@ -1,0 +1,15 @@
+# Paired routing, invoice and SSR workloads
+
+Run `NODE_ENV=production bun benchmarks/integration/run.ts` from a frozen workspace with installed Chrome. The full run requires committed measurement inputs. It writes `test-results/integrated.json`. A one-round development check adds `--smoke` and writes a separate file.
+
+The runner builds the participating packages and one production client. Both variants load this same bundle before timing begins. The browser compares a React selective external-store implementation with explicit Joinbud APIs. Each workload verifies the complete trace, resulting element tree and field values before contributing times. Every pair must produce the same output digest.
+
+| Workload | Measured operations |
+| --- | --- |
+| B-FORM | Mount 10, 100 or 1,000 controlled quantity fields inside an invoice/lines/row model. Perform the same three delegated DOM input events and two validation clicks. A shared validator first rejects zero, then returns the corrected invoice sum. Both variants read identical values and validate twice. Record mount, trace and release separately. |
+| B-ROUTE | Mount nested order routes with 32 static siblings and a parameterized record. Change six order identities, alternating an owner-addressed history outlet. For each order, write a draft, deny a candidate, and verify the mounted input, draft, committed URL, guard/resolver counts and outlet DOM. The React control implements this fixed grammar and shares the policy callbacks. |
+| B-SSR | Render personalized HTML over loopback under Bun at 1, 10 and 100 concurrent requests. Both variants use a 2 ms backend timer. Joinbud resolves each viewer from a fresh request injector. The control uses a fresh explicit request object. Check each complete response, each owner release and every response byte. Measure an actual client disconnect after the shell separately at concurrency one and wait for suspended loader cleanup. |
+
+Thirty paired rounds rotate browser workload order and alternate variants. Every browser variant gets a fresh context and page per workload and round. Cold measures its first mount. Warm measures a second mount in that same realm after disposal. The SSR pair gets a fresh listener per concurrency and variant, then measures the first batch and a repeat on the same port. OS caches and CPU state persist. Browser timings cover delegated DOM events and React commits, excluding physical-device latency and paint. Server times include localhost transport. The report retains all sample times, per-request header/finish times, spread statistics and source/artifact hashes.
+
+The route fixture uses a memory location and the real React outlet stack. Browser history and guarded server-data correctness have separate fixtures. The one-quantity-per-row form exercises nested validation without structural mutations or asynchronous validation. Compiler-mode output, deep React scenarios, store/resource timing, editor latency and production-deployment throughput need their own evidence. A p95 from 30 batch samples is descriptive for this run.

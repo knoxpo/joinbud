@@ -18,7 +18,16 @@
     "apps/baseline/**/*.tsx",
     "scripts/**/*.ts",
     "tests/**/*.ts",
-    "benchmarks/**/*.ts"
+    "benchmarks/**/*.ts",
+    "packages/**/*.tsx",
+    "apps/ownership/**/*.tsx",
+    "apps/ownership/**/*.ts",
+    "apps/invoice/**/*.tsx",
+    "apps/invoice/**/*.ts",
+    "apps/rsc/**/*.ts",
+    "apps/rsc/**/*.tsx",
+    "apps/streaming/**/*.ts",
+    "apps/streaming/**/*.tsx"
   ],
   "exclude": ["**/node_modules", "**/dist"]
 }

@@ -6,19 +6,28 @@ import { inspectRuntimeDependencies } from './phase-dependencies';
 
 const forbidden =
   /(?:\.wasm\b|WebAssembly\s*\.|@joinbud\/(?:compute|compiler|go-compute|rust-compute)\b|wasm_exec\.js)/;
-const assets = [
-  ...new Bun.Glob('**/*').scanSync({ cwd: 'apps/baseline/dist', onlyFiles: true }),
-].sort();
-if (!assets.some((name) => name.endsWith('.js')) || !assets.includes('index.html')) {
-  throw new Error('Build the baseline application before inspecting its output');
-}
+const apps = ['baseline', 'ownership', 'invoice'];
+const assets = apps.flatMap((app) => {
+  const dist = `apps/${app}/dist`;
+  const files = [...new Bun.Glob('**/*').scanSync({ cwd: dist, onlyFiles: true })].sort();
+  if (!files.includes('index.html') || !files.some((f) => f.endsWith('.js')))
+    throw new Error(`Missing production build for ${app}`);
+  return files.map((path) => `${dist}/${path}`);
+});
 const inspected = inspectRuntimeDependencies([
   'apps/baseline/package.json',
+  'apps/ownership/package.json',
   'packages/signals/package.json',
+  'packages/di/package.json',
+  'packages/router/package.json',
+  'apps/invoice/package.json',
+  ...['forms', 'ssr', 'resource', 'interop', 'store', 'http'].map(
+    (name) => `packages/${name}/package.json`,
+  ),
 ]);
 const outputs = [];
 for (const name of assets) {
-  const bytes = await readFile(`apps/baseline/dist/${name}`);
+  const bytes = await readFile(name);
   if (
     forbidden.test(name) ||
     bytes.subarray(0, 4).equals(Buffer.from([0, 97, 115, 109])) ||

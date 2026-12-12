@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { nativeEnvironment } from './native-env';
 
 function run(...cmd: string[]) {
@@ -11,21 +10,16 @@ function run(...cmd: string[]) {
   if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);
 }
 const rust = (...args: string[]) => run('cargo', ...args);
-function packages() {
-  for (const manifest of new Bun.Glob('packages/*/package.json').scanSync('.')) {
-    const cwd = manifest.slice(0, -'/package.json'.length);
-    const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
-    if (pkg.scripts?.build) run('bun', 'run', '--cwd', cwd, 'build');
-  }
-}
-const native = () => rust('build', '--locked', '-p', 'joinbud-compiler');
+const packages = () => run('bun', 'run', 'build:packages');
+const native = () => rust('build', '--workspace', '--locked');
 const docs = (task: string) => run('bun', 'run', '--cwd', 'apps/docs', task);
 const biome = (...args: string[]) => run('bun', 'run', 'biome', ...args);
 const tasks: Record<string, () => void> = {
   build() {
     packages();
     native();
-    run('bun', 'run', '--cwd', 'apps/baseline', 'build');
+    for (const app of ['baseline', 'ownership', 'invoice'])
+      run('bun', 'run', '--cwd', `apps/${app}`, 'build');
   },
   typecheck() {
     packages();
@@ -48,7 +42,12 @@ const tasks: Record<string, () => void> = {
     packages();
     native();
     rust('test', '--workspace', '--locked');
-    run('bun', 'test', 'packages', 'apps/baseline', 'tests');
+    run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests');
+  },
+  'test:streaming'() {
+    run('bun', 'apps/streaming/test-host.mjs');
+    run('node', 'apps/streaming/test-host.mjs');
+    run('bun', 'run', '--cwd', 'apps/streaming', 'test:browser');
   },
   'examples:check'() {
     native();
