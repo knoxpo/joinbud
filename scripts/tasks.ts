@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { nativeEnvironment } from './native-env';
+
 function run(...cmd: string[]) {
   const result = Bun.spawnSync(cmd, {
     env: nativeEnvironment,
@@ -65,6 +66,7 @@ const tasks: Record<string, () => void> = {
   },
   quality() {
     tasks['format:check']();
+    biome('ci', '--error-on-warnings', '.');
     tasks.lint();
     tasks.typecheck();
     tasks.test();

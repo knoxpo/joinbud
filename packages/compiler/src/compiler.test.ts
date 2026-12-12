@@ -86,6 +86,24 @@ test('bounded concurrency, frame size and disposal are observable', async () => 
   expect(() => host.beginBuild()).toThrow('closed');
 });
 
+test('wire-size rejections preserve the current snapshot and permit a corrected next revision', async () => {
+  const { host, input } = owner();
+  const first = host.analyze(input);
+  for (const source of ['x'.repeat(1_048_576), 'α'.repeat(530_000), '\0'.repeat(176_000)]) {
+    await expect(host.analyze({ ...input, sourceRevision: 2, source })).rejects.toThrow(
+      'frame limit',
+    );
+  }
+  await expect(host.analyze({ ...input, sourceRevision: 2, source: '\ud800' })).rejects.toThrow(
+    'valid Unicode',
+  );
+  const before = await first;
+  expect(before.lines).toBe(2);
+  const corrected = await host.analyze({ ...input, sourceRevision: 2, source: '🍎\n' });
+  expect(corrected.utf8Bytes).toBe(5);
+  expect(corrected.sessionId).toBe(before.sessionId);
+});
+
 test('a crashed process rejects pending jobs and the next call starts a native session', async () => {
   let pidFile = '';
   const binary = faultyBinary((directory) => {

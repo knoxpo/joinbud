@@ -23,5 +23,9 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: bun run test:browser
-      - name: Check tracked-source cleanliness
-        run: git diff --exit-code HEAD
+      - name: Exercise documentation navigation and search
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run --cwd apps/docs test:browser
+      - name: Check workspace cleanliness
+        run: test -z "$(git status --porcelain --untracked-files=all)"

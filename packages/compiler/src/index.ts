@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { digest, Transport } from './transport.ts';
+import { digest, prepareRequest, Transport } from './transport.ts';
 
 /** Runtime target that owns an independent revision stream for a source. */
 export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';
@@ -95,7 +95,10 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       if (!generation || generation !== buildGeneration)
         throw new Error('Obsolete build generation');
       if (
+        typeof sourceId !== 'string' ||
         !sourceId ||
+        /[\uD800-\uDFFF]/u.test(sourceId) ||
+        !['client', 'ssr', 'rsc'].includes(environment) ||
         Buffer.byteLength(sourceId) > 4096 ||
         !Number.isSafeInteger(sourceRevision) ||
         sourceRevision < 0
@@ -104,6 +107,8 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       }
       if (typeof source !== 'string' || source.length > 1_048_576)
         throw new Error('Compiler source exceeds frame limit');
+      if (/[\uD800-\uDFFF]/u.test(source))
+        throw new Error('Compiler source requires valid Unicode');
       if (pending >= maxPending) throw new Error('Compiler concurrency limit reached');
       const key = JSON.stringify([sourceId, environment]);
       const contentHash = digest(source);
@@ -115,22 +120,25 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       ) {
         throw new Error('Obsolete or conflicting source revision');
       }
-      revisions.set(key, { revision: sourceRevision, hash: contentHash });
+      const sessionId = active?.sessionId ?? randomUUID();
+      const request = prepareRequest(
+        sessionId,
+        'analyze',
+        { sourceId, environment, sourceRevision, buildGeneration, contentHash, optionsHash },
+        { source },
+      );
       if (!active) {
-        const transport = new Transport(binary, timeoutMs, () => {
+        const transport = new Transport(binary, timeoutMs, sessionId, () => {
           if (active === transport) active = undefined;
         });
         active = transport;
       }
       const transport = active;
+      revisions.set(key, { revision: sourceRevision, hash: contentHash });
       pending++;
       try {
         await transport.ready;
-        const result = await transport.send(
-          'analyze',
-          { sourceId, environment, sourceRevision, buildGeneration, contentHash, optionsHash },
-          { source },
-        );
+        const result = await transport.send(request);
         if (generation !== buildGeneration || revisions.get(key)?.revision !== sourceRevision)
           throw new Error('Obsolete compiler response');
         const { utf8Bytes, lines } = result;

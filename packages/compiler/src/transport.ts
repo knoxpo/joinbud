@@ -28,8 +28,30 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Encode once before admission. Escapes and the complete UTF-8 envelope count toward the limit. */
+export function prepareRequest(
+  sessionId: string,
+  method: 'hello' | 'analyze',
+  identity: Identity,
+  payload: Record<string, unknown>,
+) {
+  const header = {
+    protocol: 1,
+    sessionId,
+    requestId: randomUUID(),
+    method,
+    ...identity,
+  };
+  const body = Buffer.from(JSON.stringify({ ...header, payload }));
+  if (body.length > maxBytes) throw new Error('Compiler request exceeds frame limit');
+  const frame = Buffer.allocUnsafe(4 + body.length);
+  frame.writeUInt32BE(body.length);
+  body.copy(frame, 4);
+  return { header, frame };
+}
+
 export class Transport {
-  readonly sessionId = randomUUID();
+  readonly sessionId: string;
   private readonly child;
   private readonly pending = new Map<string, Pending>();
   private buffered = Buffer.alloc(0);
@@ -39,7 +61,8 @@ export class Transport {
   private readonly timeoutMs: number;
   private readonly onEnd: () => void;
 
-  constructor(binary: string, timeoutMs: number, onEnd: () => void) {
+  constructor(binary: string, timeoutMs: number, sessionId: string, onEnd: () => void) {
+    this.sessionId = sessionId;
     this.timeoutMs = timeoutMs;
     this.onEnd = onEnd;
     this.child = spawn(binary, ['--stdio'], { stdio: ['pipe', 'pipe', 'inherit'] });
@@ -63,7 +86,7 @@ export class Transport {
       contentHash: emptyHash,
       optionsHash: emptyHash,
     };
-    this.ready = this.send('hello', control, {})
+    this.ready = this.send(prepareRequest(sessionId, 'hello', control, {}))
       .then((result) => {
         if (result.maxFrameBytes !== maxBytes) {
           throw new Error('Incompatible compiler handshake');
@@ -75,28 +98,11 @@ export class Transport {
       });
   }
 
-  send(
-    method: 'hello' | 'analyze',
-    identity: Identity,
-    payload: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
+  send({ header, frame }: ReturnType<typeof prepareRequest>): Promise<Record<string, unknown>> {
     if (this.failure) return Promise.reject(this.failure);
-    const header = {
-      protocol: 1,
-      sessionId: this.sessionId,
-      requestId: randomUUID(),
-      method,
-      ...identity,
-    };
-    const body = Buffer.from(JSON.stringify({ ...header, payload }));
-    if (body.length > maxBytes)
-      return Promise.reject(new Error('Compiler request exceeds frame limit'));
-    const frame = Buffer.allocUnsafe(4 + body.length);
-    frame.writeUInt32BE(body.length);
-    body.copy(frame, 4);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
-        () => this.stop(new Error(`Compiler ${method} timed out`)),
+        () => this.stop(new Error(`Compiler ${header.method} timed out`)),
         this.timeoutMs,
       );
       this.pending.set(header.requestId, {

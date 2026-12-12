@@ -26,3 +26,5 @@ Open the localhost address Vite prints to interact with the local-state and exte
 | `bun run format`       | Apply the project's web and Rust source formatting                                                                 |
 
 The private docs app uses Fumadocs with React Router and Vite. The first-party application router, RSC fixture and editor integrations have their own release gates in the roadmap.
+
+See the [milestone record](docs/status.md) for test results and the local and GitHub checkpoint revisions.

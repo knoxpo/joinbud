@@ -22,6 +22,11 @@ test('format, lint and TypeScript reject separate representative defects', () =>
       [biome, 'lint', '--error-on-warnings', '--config-path', config, file],
       'useConsistentTypeDefinitions',
     );
+    writeFileSync(
+      file,
+      "import { join } from 'node:path';\nimport { readFileSync } from 'node:fs';\nexport const data = readFileSync(join('one', 'two'));\n",
+    );
+    check([biome, 'ci', '--error-on-warnings', '--config-path', config, file], 'organizeImports');
     writeFileSync(file, "export const count: number = 'zero';\n");
     check([resolve('node_modules/.bin/tsc'), '--ignoreConfig', '--noEmit', file], 'TS2322');
   } finally {
