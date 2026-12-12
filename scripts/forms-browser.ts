@@ -82,8 +82,29 @@ try {
     assert.equal(await page.getByLabel('Attachments', { exact: true }).count(), 0);
     assert.equal(await page.getByLabel('Attachment names').textContent(), 'invoice.txt');
     await page.getByRole('button', { name: 'Show attachments' }).click();
+    const initialUrl = page.url();
+    await page.getByRole('link', { name: 'Inspect invoice' }).click();
+    await page.getByRole('heading', { name: 'Inspector for invoice' }).waitFor();
+    const panelUrl = page.url();
+    assert.notEqual(panelUrl, initialUrl);
+    const retainedInput = await customer.elementHandle();
+    assert(retainedInput);
+    await page.getByRole('link', { name: 'Invoice list' }).click();
+    await page.getByText('denied', { exact: true }).waitFor();
+    assert.equal(page.url(), panelUrl);
+    assert.equal(await customer.inputValue(), '田中');
+    assert.equal(await retainedInput.evaluate((el) => el.isConnected), true);
+    await page.goBack();
+    await page.waitForURL(initialUrl);
+    await page
+      .getByRole('heading', { name: 'Inspector for invoice' })
+      .waitFor({ state: 'detached' });
+    assert.equal(await customer.inputValue(), '田中');
     await save.click();
     await page.getByText('Saved 田中 with 1 lines').waitFor();
+    await page.getByRole('link', { name: 'Invoice list' }).click();
+    await page.getByRole('heading', { name: 'All invoices' }).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/list');
     assert.deepEqual(errors, []);
     console.log(
       `Chrome ${browser.version()} passed accessible invoice validation, IME composition, nullable decimal edits, keyed removal focus, keyboard selection, file retention and submission.`,
