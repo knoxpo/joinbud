@@ -119,13 +119,16 @@ const tasks: Record<string, () => void> = {
     zed('clippy', '--target', 'wasm32-wasip2', '--', '-D', 'warnings');
     // The launch-command unit test calls no WASM import, so it runs on the host target.
     zed('test');
-    const tree = Bun.spawnSync(['cargo', 'tree', '--locked', '--prefix', 'none'], {
-      cwd: 'editors/zed',
-    });
+    const tree = Bun.spawnSync(
+      ['cargo', 'tree', '--locked', '--target', 'all', '-e', 'normal,build', '--prefix', 'none'],
+      {
+        cwd: 'editors/zed',
+      },
+    );
     const leaked = tree.stdout
       .toString()
       .split('\n')
-      .filter((line) => /^joinbud-(analysis|compiler|cli)\b/.test(line));
+      .filter((line) => /\bjoinbud-(analysis|compiler|cli)\b/.test(line));
     if (tree.exitCode !== 0 || leaked.length) {
       console.error(leaked.join('\n') || tree.stderr.toString());
       process.exit(1);

@@ -80,15 +80,26 @@ fn member(file: &Path, root: &Path) -> bool {
 }
 fn collect_sources(dir: &Path, depth: usize, out: &mut VecDeque<PathBuf>) {
     // ponytail: depth/count bounds mirror the generator's limits; the graph walk enforces bytes.
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
     if depth > 48 || out.len() > 2048 {
         return;
     }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     let mut paths: Vec<_> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
     paths.sort();
     for path in paths {
+        // The graph walk rejects more than 2048 files; stop queueing past that bound.
+        if out.len() > 2048 {
+            return;
+        }
+        let hidden = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with('.') || n == "node_modules");
+        if hidden {
+            continue;
+        }
         if path.is_dir() && !path.is_symlink() {
             collect_sources(&path, depth + 1, out);
         } else if source_file(&path) {
@@ -103,8 +114,9 @@ pub struct Cache {
 }
 /// Load a declared application source entry and its reachable imports.
 /// Roots: the explicit `entry`, else the first of package `source`/`module`/`main` and conventional
-/// `src/` entries; plus the `joinbud.routes.json` `entry`, every module under its `files`, and
-/// open editor documents. Every root follows the same workspace boundary and resolution rules.
+/// `src/` entries; plus the `joinbud.routes.json` `entry`, every module under its `files`.
+/// Every root follows the same workspace boundary and resolution rules. Open editor buffers
+/// replace saved text but never add roots, so the CLI and the editor analyze one graph.
 ///
 /// # Errors
 /// Returns an error for an invalid package, unavailable entry, unreadable source, or exceeded graph limit.
@@ -177,16 +189,12 @@ pub fn load(
         }
     }
     if let Some(dir) = config["files"].as_str() {
-        collect_sources(&normalized(&root.join(dir)), 0, &mut pending);
+        let dir = normalized(&root.join(dir));
+        // Same boundary as the generator: an application subdirectory, never `..` or absolute.
+        if dir.starts_with(root) && dir != root {
+            collect_sources(&dir, 0, &mut pending);
+        }
     }
-    // Open editor documents (e.g. a component calling `navigate`) are roots too, so their route
-    // references resolve even when the configured entry never imports them. The CLI has none.
-    pending.extend(
-        overlays
-            .keys()
-            .filter(|p| member(p, root) && source_file(p))
-            .cloned(),
-    );
     if pending.is_empty() {
         return Err(io::Error::other(
             "no source entry found; set \"entry\" in joinbud.routes.json",

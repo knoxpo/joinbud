@@ -30,6 +30,17 @@ fn log(message: &str) -> Value {
 }
 
 const OUTSIDE: &str = "file does not belong to an initialized workspace folder";
+/// Request failures that only mean "no Joinbud answer for this file". Malformed requests, busy
+/// queues and duplicate IDs remain protocol errors.
+const NOT_OURS: &[&str] = &[
+    OUTSIDE,
+    "document requires full text resynchronization",
+    "saved document unavailable",
+    "saved document outside project",
+    "expected a regular file",
+    "saved document requires UTF-8",
+    "document exceeds limit",
+];
 type Pending = Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>;
 struct Work {
     route: Option<crate::routes::Request>,
@@ -333,10 +344,12 @@ impl Session {
             | "joinbud/previewRouteIdRename"
             | "joinbud/resolveRouteIdRename" => match self.enqueue(id, method, params) {
                 Ok(()) => None,
-                // Files outside every workspace folder (library sources, scratch buffers) are
-                // simply not Joinbud's: answer like any other non-participating file.
-                Err(OUTSIDE)
-                    if !method.contains("resolve") && method != "joinbud/documentStatus" =>
+                // Files outside every folder, unreadable/oversized closed files and buffers awaiting
+                // resync have no Joinbud answer; an error here would surface as an editor popup.
+                Err(msg)
+                    if !method.contains("resolve")
+                        && method != "joinbud/documentStatus"
+                        && NOT_OURS.contains(&msg) =>
                 {
                     Some(answer(id, crate::routes::empty(method)))
                 }

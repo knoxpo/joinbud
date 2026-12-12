@@ -43,10 +43,22 @@ async function start() {
 
 async function activate(context) {
   if (!vscode.workspace.isTrusted || !(await isJoinbudWorkspace())) return;
+  // The palette shows the restart command only where this is true (package.json `when`).
+  vscode.commands.executeCommand('setContext', 'joinbud.active', true);
+  // Serialize restarts: overlapping clicks must not orphan a second server, and a failed stop
+  // must not block the next start. dispose() also releases the old output channel.
+  let restarting = Promise.resolve();
   context.subscriptions.push(
-    vscode.commands.registerCommand('joinbud.restartServer', async () => {
-      if (client) await client.stop();
-      await start();
+    vscode.commands.registerCommand('joinbud.restartServer', () => {
+      restarting = restarting.then(async () => {
+        const old = client;
+        client = undefined;
+        try {
+          if (old) await (old.dispose ?? old.stop).call(old);
+        } catch {}
+        await start();
+      });
+      return restarting;
     }),
   );
   await start();

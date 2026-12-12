@@ -86,12 +86,22 @@ fn located<'a>(
                 .map(|r| (c, &r.id, true))
         })
 }
-fn pending_declarations(set: &Collection, p: &ProjectRoutes, root: &Path) -> bool {
+/// Unsaved edits to any file declaring routes in this collection.
+fn dirty_declarations(set: &Collection, p: &ProjectRoutes) -> bool {
     set.declaration_files.iter().any(|f| {
         p.files[f].1.is_some()
             && std::fs::read_to_string(f).ok().as_deref() != Some(p.files[f].0.as_ref())
-    }) || (root.join("joinbud.routes.json").is_file()
-        && joinbud_compiler::generate::routes(root, true).is_err())
+    })
+}
+/// Why the saved generated contract cannot be trusted, if it cannot. Runs the saved-input
+/// `routes check` at most once per request (see `Request::result`).
+fn contract_problem(root: &Path) -> Option<String> {
+    if !root.join("joinbud.routes.json").is_file() {
+        return None;
+    }
+    joinbud_compiler::generate::routes(root, true)
+        .err()
+        .map(|e| e.to_string())
 }
 fn fingerprint(p: &ProjectRoutes) -> String {
     let mut h = DefaultHasher::new();
@@ -148,6 +158,11 @@ impl Request {
         }
         let text = &p.files[file].0;
         let enc = self.encoding;
+        let problem = std::cell::OnceCell::new();
+        let contract = || problem.get_or_init(|| contract_problem(&root)).as_deref();
+        let pending_declarations = |set: &Collection, p: &ProjectRoutes| {
+            dirty_declarations(set, p) || contract().is_some()
+        };
         if m == "textDocument/diagnostic" {
             let mut items: Vec<_> = p
                 .catalog
@@ -166,12 +181,19 @@ impl Request {
                     .map(|r| &r.id)
                     .chain(c.uses.iter().filter(|u| u.file == file).map(|u| &u.literal))
                     .min_by_key(|l| l.start)?;
-                pending_declarations(c, &p, &root).then_some(lit)
+                pending_declarations(c, &p).then_some(lit)
             });
             if let Some(lit) = first {
-                items.push(json!({"source":"joinbud","severity":3,"code":"JB-CONTRACT-PENDING",
-                    "message":"Route contract is pending: save, then run `joinbud routes generate`. Route completion resumes once the generated contract matches.",
-                    "range":range(text,lit,enc)}));
+                let message = match contract() {
+                    Some(why) if !why.contains("stale") && !why.contains("missing") => format!(
+                        "Route contract check failed: {why}. Fix it, then run `joinbud routes generate`."
+                    ),
+                    _ => "Route contract is pending: save, then run `joinbud routes generate`. Route completion resumes once the generated contract matches.".into(),
+                };
+                items.push(
+                    json!({"source":"joinbud","severity":3,"code":"JB-CONTRACT-PENDING",
+                    "message":message,"range":range(text,lit,enc)}),
+                );
             }
             return Ok(json!({"kind":"full","resultId":fingerprint(&p),"items":items}));
         }
@@ -200,7 +222,7 @@ impl Request {
                 if let Some((site, owner)) = set.outlet_uses.iter().find(|(s, _)| {
                     s.file == file && s.literal.start <= byte && byte <= s.literal.end
                 }) {
-                    if pending_declarations(set, &p, &root) {
+                    if pending_declarations(set, &p) {
                         return Ok(json!({"isIncomplete":true,"items":[]}));
                     }
                     let names: std::collections::BTreeSet<_> = set
@@ -317,7 +339,7 @@ impl Request {
             "textDocument/completion" if !is_definition => {
                 // Suggestions from dirty declarations are explicitly pending. Their presence never
                 // claims successful type generation or changes the normal TS service's contract.
-                if pending_declarations(set, &p, &root) {
+                if pending_declarations(set, &p) {
                     return Ok(json!({"isIncomplete":true,"items":[]}));
                 }
                 Ok(

@@ -956,6 +956,8 @@ fn configured_entry_and_unimported_open_consumers_share_one_route_graph() {
     let page = "import { createRouteMatcher } from '@joinbud/router';\nimport { routes } from './routes';\nconst m = createRouteMatcher(routes, { rootId: 'r' });\nm.href({ routeId: 'invoice', params: { id: '1' } });";
     fs::write(dir.0.join("src/routes.ts"), routes).unwrap();
     fs::write(dir.0.join("src/page.ts"), page).unwrap();
+    // The app entry imports the page; the route module is the configured route entry.
+    fs::write(dir.0.join("src/main.ts"), "import './page';").unwrap();
     let mut client = Client::start();
     client.request(
         "initialize",
@@ -1425,4 +1427,39 @@ fn advertised_capabilities_match_the_documented_joinbud_feature_ownership() {
     assert_eq!(providers, documented, "undocumented provider advertised");
     cli.notify("initialized", json!({}));
     cli.shutdown();
+}
+
+#[test]
+fn an_open_file_outside_the_app_graph_does_not_change_cli_editor_parity() {
+    let dir = ProjectDir::new();
+    fs::create_dir_all(dir.0.join("src")).unwrap();
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"app","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+    )
+    .unwrap();
+    fs::write(dir.0.join("src/main.ts"), "export {};").unwrap();
+    let stray = "import { defineRoutes } from '@joinbud/router';\nexport const routes = defineRoutes([{ id: 'x', path: '' }, { id: 'x', path: 'y' }]);";
+    fs::write(dir.0.join("src/stray.ts"), stray).unwrap();
+    let check = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .args(["check"])
+        .current_dir(&dir.0)
+        .output()
+        .unwrap();
+    let cli = String::from_utf8_lossy(&check.stdout).to_string();
+    assert!(!cli.contains("JB-ROUTE-001"), "{cli}");
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    client.notify("initialized", json!({}));
+    let file = uri(&dir.0.join("src/stray.ts"));
+    client.open(&file, stray, 1);
+    let diagnostics = client.request(
+        "textDocument/diagnostic",
+        json!({"textDocument":{"uri":file}}),
+    );
+    assert_eq!(diagnostics["result"]["items"], json!([]), "{diagnostics}");
+    client.shutdown();
 }

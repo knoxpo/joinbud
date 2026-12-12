@@ -322,7 +322,15 @@ fn bench(root: &Path) -> io::Result<()> {
     });
     let dir = root.join("bench-results");
     fs::create_dir_all(&dir)?;
-    let name = results["scenario"].as_str().unwrap_or("bench");
+    let name = results["scenario"]
+        .as_str()
+        .filter(|s| {
+            !s.is_empty()
+                && !s.starts_with('.')
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        })
+        .unwrap_or("bench");
     let out = dir.join(format!("{name}-{}.json", report["recordedAtUnix"]));
     write_json(&out, &report)?;
     println!("Benchmark recorded in {}", out.display());
