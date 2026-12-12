@@ -73,3 +73,24 @@ test('A-51: DCE and parser fixtures keep semantics under a narrow check profile'
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('runtime dependency audit rejects editor protocol and host-adapter packages', () => {
+  const root = mkdtempSync(join(tmpdir(), 'joinbud-phase-'));
+  try {
+    const runtime = join(root, 'package.json');
+    for (const dep of [
+      'vscode-languageclient',
+      'vscode-languageserver',
+      'vscode-languageserver-protocol',
+      '@zed-industries/extension-api',
+      'zed_extension_api',
+    ]) {
+      writeFileSync(runtime, JSON.stringify({ name: 'app', dependencies: { [dep]: '1' } }));
+      expect(() => inspectRuntimeDependencies([runtime])).toThrow(
+        `Unexpected tooling/compute dependency in app: ${dep}`,
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

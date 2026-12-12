@@ -10,8 +10,9 @@ interface Manifest {
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 }
 
+// A-95: editor protocol and host-adapter packages belong to editors/*, never to app runtimes.
 const tools =
-  /^(?:@biomejs\/|@shikijs\/|@microsoft\/tsdoc$|fumadocs-|shiki$|typedoc$|typescript(?:-api)?$|vite$|@vitejs\/|@joinbud\/(?:compiler|vite|devtools|.*compute)|@webassemblyjs\/|@wasmer\/|wasm-bindgen)/;
+  /^(?:@biomejs\/|@shikijs\/|@microsoft\/tsdoc$|fumadocs-|shiki$|typedoc$|typescript(?:-api)?$|vite$|@vitejs\/|@joinbud\/(?:compiler|vite|devtools|.*compute)|@webassemblyjs\/|@wasmer\/|wasm-bindgen|vscode-languageclient|vscode-languageserver|@zed-industries\/|zed_extension_api$)/;
 
 function manifestPath(name: string, from: string): string | undefined {
   const require = createRequire(from);
