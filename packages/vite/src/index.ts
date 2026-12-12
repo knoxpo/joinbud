@@ -12,6 +12,32 @@ import {
 import MagicString from 'magic-string';
 import type { Plugin } from 'vite';
 
+// Inject only into the generated browser module in serve mode. Keep the running
+// document alive until its owner explicitly resets it, including on syntax errors.
+const routeUpdates = `
+if (import.meta.hot) {
+  const lifetime = new AbortController();
+  routeGenerationSignal = lifetime.signal;
+  let notice;
+  import.meta.hot.on('joinbud:routes', ({revision, error}) => {
+    if (!error && revision === routeGeneration && !lifetime.signal.aborted) {
+      notice?.remove();
+      return;
+    }
+    if (!error) lifetime.abort();
+    notice ??= document.createElement('aside');
+    notice.setAttribute('role', 'alert');
+    notice.dataset.joinbudRoutes = error ? 'error' : revision;
+    notice.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:2147483647;background:#291f32;color:white;padding:12px;font:14px system-ui';
+    notice.textContent = error
+      ? 'Joinbud retained the last valid routes. ' + error
+      : 'Routes changed. Preserve your draft before reloading to use the new routes.';
+    document.body.append(notice);
+  });
+  import.meta.hot.dispose(() => { lifetime.abort(); notice?.remove(); });
+}
+`;
+
 /** Select the native compiler and the application features enabled in this Vite project. */
 export interface JoinbudOptions {
   /** Native executable and bounded transport settings for build tooling. */
@@ -55,6 +81,8 @@ function apply(source: string, edits: readonly SourceEdit[], id: string) {
 export function joinbud(options: JoinbudOptions = {}): Plugin {
   const envs = new Map<string, ReturnType<typeof open>>();
   const watched = new Set<string>();
+  let pendingEdit = 0;
+  let routeError: string | undefined;
   let root = '';
   function open() {
     const host = createCompilerHost(options.compiler);
@@ -125,6 +153,16 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       if (options.routes) await generate(this.environment.name, (p) => this.addWatchFile(p));
     },
     async transform(code, id) {
+      if (
+        options.routes &&
+        this.environment.mode === 'dev' &&
+        id === resolve(root, '.joinbud/routes.ts')
+      ) {
+        if (routeError) throw new Error(routeError);
+        if (this.environment.config.consumer !== 'client') return null;
+        const source = new MagicString(code).append(routeUpdates);
+        return { code: source.toString(), map: source.generateMap({ source: id, hires: true }) };
+      }
       if (
         !options.transforms ||
         id.includes('?') ||
@@ -230,8 +268,35 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       });
     },
     async hotUpdate(ctx) {
-      if (options.routes && (watched.has(ctx.file) || watched.has(resolve(ctx.file, '..'))))
-        await generate(this.environment.name, (p) => ctx.server.watcher.add(p));
+      if (!options.routes) return;
+      const generated = resolve(root, '.joinbud/routes.ts');
+      if (ctx.file !== generated && !watched.has(ctx.file) && !watched.has(resolve(ctx.file, '..')))
+        return;
+      // A single writer updates the saved module shared by dev environments.
+      // Never let Vite's fallback reload discard a dirty form on a route edit.
+      if (ctx.file !== generated && this.environment.name === 'client') {
+        const edit = ++pendingEdit;
+        routeError = 'Joinbud is updating the saved route generation';
+        try {
+          await generate('client', (p) => ctx.server.watcher.add(p));
+          if (edit === pendingEdit) {
+            routeError = undefined;
+            const revision = state('client').routeGeneration;
+            for (const s of envs.values()) s.routeGeneration = revision;
+            ctx.server.ws.send('joinbud:routes', { revision });
+          }
+        } catch (error) {
+          if (edit === pendingEdit) {
+            routeError = String(error).slice(0, 2048);
+            ctx.server.ws.send('joinbud:routes', { error: routeError });
+          }
+        }
+      }
+      const graph = this.environment.moduleGraph;
+      const invalidated = new Set<(typeof ctx.modules)[number]>();
+      for (const module of [...ctx.modules, ...(graph.getModulesByFile(generated) ?? [])])
+        graph.invalidateModule(module, invalidated, ctx.timestamp, true);
+      return [];
     },
     closeBundle() {
       if (this.environment.mode === 'build') close(this.environment.name);

@@ -127,7 +127,8 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
     const signal = controller.signal;
     const cancel = () => controller.abort(new Halt('cancelled'));
     settings.abortSignal?.addEventListener('abort', cancel, { once: true });
-    if (settings.abortSignal?.aborted) cancel();
+    options.generationSignal?.addEventListener('abort', cancel, { once: true });
+    if (settings.abortSignal?.aborted || options.generationSignal?.aborted) cancel();
     const allocated = new Set<Owner>();
     const staged = new Map<string, Prepared>();
     const trails = new Map<string, Owner>();
@@ -354,6 +355,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       if (!accepted && !signal.aborted) cancel();
       if (active === controller) active = undefined;
       settings.abortSignal?.removeEventListener('abort', cancel);
+      options.generationSignal?.removeEventListener('abort', cancel);
       for (const { draft } of [...staged.values()].reverse()) safe(() => draft.discard());
       for (const owner of [...allocated].reverse()) safe(() => retire(owner));
     }

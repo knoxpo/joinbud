@@ -53,3 +53,11 @@ For an unused top-level private descriptor, the compiler can mark a recognized t
 The native service caches successful transform payloads by source content, logical module, compiler process, environment, options and active build. A new build invalidates cached transform eligibility. The host checks source revisions, generation and framing and rejects late or malformed responses. An enabled compiler feature fails explicitly when its native process is unavailable.
 
 A completed Vite build emits `joinbud/compiler-report.json` in the environment's output directory. `.joinbud/build-<environment>.json` records that path, the completed build generation and the saved route generation when enabled. Editor overlays remain separate from these saved build records. [Compiler API example](../apps/docs/examples/compiler-build.ts)
+
+## Live route edits
+
+The generated route module exports `routeGeneration` and `routeGenerationSignal`. Pass them as `generation` and `generationSignal` to `createNavigation` along with the application injector. The first value identifies the saved contract for data requests and hydration. Only the Vite development browser supplies the signal.
+
+A rejected edit leaves the saved declarations and active page intact. The browser shows the diagnostic and a new SSR import fails closed until the edit is corrected. When a new revision succeeds, the plugin announces the revision instead of reloading the page. Navigation using the expired signal cancels outstanding attempts and declines new ones. The committed route, form and history stay available. Preserve any draft, then explicitly reload to adopt the new contract. This conservative reset applies even if a change might be compatible. The plugin does not replay submissions or migrate business data.
+
+Run `bun apps/compiled-routes/verify-route-hmr.mts` after the workspace build. Chrome keeps an edited input and a delayed resolver open while a duplicate ID is introduced, then tests addition, removal and changes to the ID, path, query, provider and resolver. Each accepted browser notification must match the saved declarations and Vite SSR import. The test also verifies cancellation, snapshot identity and the explicit reload.

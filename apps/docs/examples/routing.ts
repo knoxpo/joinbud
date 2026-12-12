@@ -168,6 +168,7 @@ const recognition: RecognitionOptions = { allow: (route) => route.route.id !== '
 assert.equal((await editorMatcher.recognize('/list', recognition)).matches.length, 1);
 const root = createInjector();
 const navigationOptions: NavigationOptions = {
+  generationSignal: new AbortController().signal,
   injector: root,
   location: createMemoryLocation('/list'),
 };

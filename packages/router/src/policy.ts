@@ -137,6 +137,8 @@ export type NavigationResult<Routes extends readonly RouteDefinition[]> =
 export interface NavigationOptions {
   /** Saved contract generation used for guarded server data requests. */
   readonly generation?: string;
+  /** Cancel pending and future attempts when this manifest expires, retaining the committed draft. */
+  readonly generationSignal?: AbortSignal;
   /** Server mode disallows required client-only entry decisions. Client is the default. */
   readonly environment?: 'client' | 'server';
   /** Optional authenticated data endpoint used after client guards and before client resolvers. */

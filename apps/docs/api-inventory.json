@@ -2729,7 +2729,7 @@
   {
     "name": "NavigationOptions",
     "description": "Browser or request-specific owner for one independent navigation pipeline.",
-    "signature": "export interface NavigationOptions {\n    readonly generation?: string;\n    readonly environment?: 'client' | 'server';\n    readonly loadData?: RouteDataLoader;\n    readonly injector: Injector;\n    readonly location?: LocationAdapter;\n    readonly onHistoryError?: (error: unknown) => void;\n}",
+    "signature": "export interface NavigationOptions {\n    readonly generation?: string;\n    readonly generationSignal?: AbortSignal;\n    readonly environment?: 'client' | 'server';\n    readonly loadData?: RouteDataLoader;\n    readonly injector: Injector;\n    readonly location?: LocationAdapter;\n    readonly onHistoryError?: (error: unknown) => void;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -2739,6 +2739,12 @@
         "name": "generation",
         "description": "Saved contract generation used for guarded server data requests.",
         "signature": "readonly generation?: string;",
+        "notes": []
+      },
+      {
+        "name": "generationSignal",
+        "description": "Cancel pending and future attempts when this manifest expires, retaining the committed draft.",
+        "signature": "readonly generationSignal?: AbortSignal;",
         "notes": []
       },
       {

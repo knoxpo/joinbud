@@ -423,6 +423,8 @@ export type CanDeactivateFn<Id extends RouteId> = LeaveGuard<RouteMatchFor<typeo
 export type ResolveFn<Id extends RouteId, Value> = RouteResolver<RouteMatchFor<typeof routes, Id>, Value>;
 /** Ordered lazy declaration owners for a cold named navigation. */
 export const lazyAncestors = {} as const;
+/** Vite development invalidation for navigation. Absent in production and on the server. */
+export let routeGenerationSignal: AbortSignal | undefined;
 "#,
         build.imports.join("\n"),
         rows.join(",\n"),
@@ -439,7 +441,9 @@ export const lazyAncestors = {} as const;
         }
     }
     let revision = format!("{:x}", hash.finalize());
-    let output = format!("{HEADER}\n// Saved sources SHA-256 {revision}\n{emitted}");
+    let output = format!(
+        "{HEADER}\n// Saved sources SHA-256 {revision}\n{emitted}/** Saved contract identity for server data and hydration. */\nexport const routeGeneration = \"{revision}\";\n"
+    );
     for (p, s) in &build.inputs {
         if fs::read_to_string(p)? != *s {
             return Err(err("route source changed during generation; retry"));
