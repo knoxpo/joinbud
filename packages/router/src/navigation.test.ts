@@ -786,8 +786,18 @@ test('ROUTE-21: retained routes keep checks and data when only an unknown key or
     {
       id: 'order',
       path: 'orders/:id',
-      canActivate: [() => (calls.push('guard'), true)],
-      resolve: { order: () => (calls.push('resolve'), 'loaded') },
+      canActivate: [
+        () => {
+          calls.push('guard');
+          return true;
+        },
+      ],
+      resolve: {
+        order: () => {
+          calls.push('resolve');
+          return 'loaded';
+        },
+      },
       children: [
         { id: 'order.view', path: '' },
         { id: 'notes', path: 'notes', outlet: 'side' },
