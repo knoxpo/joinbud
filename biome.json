@@ -13,7 +13,9 @@
       "!!**/.cache",
       "!!**/.tools",
       "!!**/target",
-      "!!**/node_modules"
+      "!!**/node_modules",
+      "!!benchmarks/iteration-*/**/*.json",
+      "!!benchmarks/compiler-di/macos-arm64.json"
     ]
   },
   "formatter": {

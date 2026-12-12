@@ -69,6 +69,7 @@ const tasks: Record<string, () => void> = {
     tasks.lint();
     tasks.typecheck();
     tasks.test();
+    run('bun', 'benchmarks/records.ts');
     tasks['examples:check']();
     tasks['docs:check']();
   },
