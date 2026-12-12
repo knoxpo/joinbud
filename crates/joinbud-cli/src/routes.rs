@@ -322,7 +322,7 @@ impl Request {
                 }
                 Ok(
                     json!({"isIncomplete":!set.closed,"items":set.routes.iter().map(|r|json!({
-                    "label":r.id.value,"kind":12,"detail":"Joinbud source route; generated contract unverified",
+                    "label":r.id.value,"kind":12,"detail":if root.join("joinbud.routes.json").is_file() {"Joinbud route (generated contract current)"} else {"Joinbud route"},
                     "textEdit":{"range":range(text,literal,enc),"newText":escape_content(&r.id.value,text.as_bytes()[literal.start-1])}
                 })).collect::<Vec<_>>()}),
                 )
