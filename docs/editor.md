@@ -95,3 +95,13 @@ Run `bun run build:native-tools` from the checkout with its pinned Rust toolchai
 - **Saved types** come from `joinbud routes generate`. Run `joinbud routes check` after saving. A newer unsaved editor analysis cannot update TypeScript declarations or establish that the application has been built.
 
 The interactive traces cover macOS ARM64. Linux x64 native verification is separate from graphical host verification. Windows, browser-only and remote editor combinations have no compatibility claim here.
+
+## Acceptance budgets for the native fixture
+
+These local regression limits apply to the debug native server on the M1 Max and the small compiled-routes application. They were selected during implementation review, before rerunning the expanded trace. The earlier six-launch sample established single-digit millisecond medians. The limits allow cold starts and scheduler variability without accepting visibly stalled interactive requests. They are project decisions for this workload, not universal guarantees.
+
+Run `bun --bun vite build` in `apps/compiled-routes`, then `node benchmarks/editor.mjs` in the repository root. Across 30 processes require p95 readiness and first index within 100 ms each. Across 900 edits require p95 change-to-diagnostic, completion, hover and cancellation settlement within 50 ms each. At least one in-flight request must return cancellation. A reply that wins the race counts as a completion. Require sampled native RSS below 64 MiB, with a cumulative CPU allowance of 300 ms over 9 seconds of post-close idle samples. These samples exclude the independent TypeScript service. The editor-host comparisons are descriptive observations of their recorded sessions.
+
+## Route actions
+
+Use **Code Actions** on a static ID such as `invoice_detail` to preview the Joinbud underscore-to-hyphen refactor. The title shows the proposed new ID and the number of known sites. All affected sources must be open. The server resolves the edit only after checking versions, reachability and the proposed name. It rejects generated paths, ambiguous references and collisions with unresolved uses. Ordinary TypeScript rename remains with the TypeScript provider. External bookmarks, persisted IDs and paths require separate application decisions.
