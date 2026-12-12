@@ -52,6 +52,41 @@ test('saved CLI and Vite generations agree, typecheck inherited targets, and pre
     ok(cli, 'routes', 'check');
     ok('bun', '--bun', 'tsc', '-p', 'tsconfig.json');
     ok('bun', 'dist/main.js');
+    // A-76: the file-route app owns exactly one navigation; generated routes construct none.
+    const generated = readFileSync(join(temp, '.joinbud/routes.ts'), 'utf8');
+    expect(generated).not.toMatch(/createNavigation|createBrowserLocation|createMemoryLocation/);
+    const ssr = readFileSync(join(temp, 'dist/main.js'), 'utf8');
+    expect(ssr.match(/\bcreateNavigation\(/g)).toHaveLength(2); // definition + one call site
+    // A-80: an unlinked lazy route keeps its client chunk and stays out of the entry graph.
+    writeFileSync(
+      join(temp, 'client-entry.mts'),
+      "import { routes } from './.joinbud/routes.ts';\nexport const count = routes.length;\n",
+    );
+    writeFileSync(
+      join(temp, 'client.config.mts'),
+      `import { joinbud } from '@joinbud/vite';
+import { defineConfig } from 'vite';
+export default defineConfig({
+  plugins: [joinbud({ routes: true })],
+  build: { outDir: 'dist/client', manifest: true, minify: false,
+    rolldownOptions: { input: 'client-entry.mts', preserveEntrySignatures: 'strict' } },
+});
+`,
+    );
+    ok('bun', '--bun', 'vite', 'build', '--config', 'client.config.mts');
+    const manifest = JSON.parse(
+      readFileSync(join(temp, 'dist/client/.vite/manifest.json'), 'utf8'),
+    ) as Record<string, { file: string; imports?: string[]; dynamicImports?: string[] }>;
+    const entry = manifest['client-entry.mts'];
+    expect(entry.dynamicImports).toContain('lazy.mts');
+    expect(entry.imports ?? []).not.toContain('lazy.mts');
+    const lazyChunk = manifest['lazy.mts'].file;
+    expect(readFileSync(join(temp, 'dist/client', lazyChunk), 'utf8')).toContain(
+      'invoices/:invoiceId',
+    );
+    expect(readFileSync(join(temp, 'dist/client', entry.file), 'utf8')).not.toContain(
+      'invoices/:invoiceId',
+    );
     const output = join(temp, '.joinbud/routes.ts');
     const before = readFileSync(output, 'utf8');
     const lazy = join(temp, 'lazy.mts'),
@@ -87,6 +122,15 @@ test('saved CLI and Vite generations agree, typecheck inherited targets, and pre
     expect(remount.stderr.toString()).toContain('JB-ROUTE-003');
     expect(readFileSync(output, 'utf8')).toBe(before);
     rmSync(mounted, { recursive: true });
+    // A-76: a dynamic segment mixed into a literal folder name is an unsupported placement.
+    const misplaced = join(temp, 'app/workspaces/[workspaceId]/v-[version]');
+    mkdirSync(misplaced);
+    writeFileSync(join(misplaced, 'route.ts'), "export const route = {id:'misplaced'};");
+    const unsupported = run(cli, 'routes', 'generate');
+    expect(unsupported.exitCode).not.toBe(0);
+    expect(unsupported.stderr.toString()).toContain('unsupported route folder v-[version]');
+    expect(readFileSync(output, 'utf8')).toBe(before);
+    rmSync(misplaced, { recursive: true });
     const duplicate = join(temp, 'app/workspaces/[workspaceId]/@inspector/history/route.ts');
     writeFileSync(duplicate, "export const route = {id:'billing.invoice'};");
     const conflict = run(cli, 'routes', 'generate');
