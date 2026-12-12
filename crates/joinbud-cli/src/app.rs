@@ -450,7 +450,7 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         }
         ["--help"] | ["help"] => {
             println!(
-                "joinbud create <directory> [--packages DIR] | dev | check [--entry FILE] | build | test | bench | analyze [--json] | preview | package --target bun [--out DIR] | doctor [--editor] | routes generate|check | lsp --stdio"
+                "joinbud create <directory> [--packages DIR] | dev | check [--entry FILE] | build | test | bench | analyze [--json] | preview | package --target bun [--out DIR] | doctor [--editor] | routes generate|check|inspect [--json] | lsp --stdio"
             );
             return Ok(());
         }

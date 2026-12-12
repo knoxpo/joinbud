@@ -58,6 +58,10 @@ struct Build {
     lazy: BTreeMap<String, Vec<String>>,
     directories: BTreeMap<PathBuf, Vec<PathBuf>>,
     bytes: usize,
+    /// File-authored routes in emission order: (id, path, outlet).
+    listed: Vec<FileRoute>,
+    /// Effective paths of enclosing file routes, for listing composed paths.
+    base: Vec<String>,
 }
 fn list(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
@@ -146,6 +150,14 @@ impl Build {
             Self::module(root, file)?
         ))
     }
+    fn full(&self, local: &str) -> String {
+        let parent = self.base.last().map_or("", |p| p.trim_end_matches('/'));
+        match (parent, local) {
+            ("", "") => "/".into(),
+            (p, "") => p.into(),
+            (p, l) => format!("{p}/{l}"),
+        }
+    }
     fn file_tree(
         &mut self,
         root: &Path,
@@ -220,6 +232,13 @@ impl Build {
             if top {
                 self.mount(outlet, path)?
             }
+            let full = self.full(path);
+            self.listed.push(FileRoute {
+                id: id.clone(),
+                path: full.clone(),
+                outlet: outlet.into(),
+            });
+            self.base.push(full);
             properties.extend([format!("id: {}", q(&id)), format!("path: {}", q(path))]);
             if outlet != "primary" {
                 properties.push(format!("outlet: {}", q(outlet)))
@@ -231,6 +250,11 @@ impl Build {
             if let Some(f) = page {
                 let child = format!("{id}.index");
                 self.add_id(&child)?;
+                self.listed.push(FileRoute {
+                    id: child.clone(),
+                    path: self.full(""),
+                    outlet: "primary".into(),
+                });
                 children.push(format!(
                     "{{ id: {}, path: '', {} }}",
                     q(&child),
@@ -285,11 +309,36 @@ impl Build {
         if !material {
             return Ok(children);
         }
+        self.base.pop();
         if !children.is_empty() {
             properties.push(format!("children: [{}]", children.join(",\n")))
         }
         Ok(vec![format!("{{ {} }}", properties.join(", "))])
     }
+}
+/// A route declared by the optional file-convention module.
+#[derive(Clone, Debug)]
+pub struct FileRoute {
+    /// Stable ID (`route.ts` companion ID or `file:<dir>`).
+    pub id: String,
+    /// Effective path pattern.
+    pub path: String,
+    /// Outlet the route occupies under its parent.
+    pub outlet: String,
+}
+/// List file-authored routes configured by `joinbud.routes.json` `files` without writing output.
+///
+/// # Errors
+/// Returns the same diagnostics as generation for invalid configuration or route folders.
+pub fn file_routes(root: &Path) -> io::Result<Vec<FileRoute>> {
+    let root = root.canonicalize()?;
+    let mut build = Build::default();
+    let cfg: Config = serde_json::from_str(&build.read(&inside(&root, CONFIG)?)?)?;
+    if let Some(files) = cfg.files {
+        let dir = inside(&root, &files)?;
+        build.file_tree(&root, &dir, &dir, "", "primary", true)?;
+    }
+    Ok(build.listed)
 }
 /// Result of checking or generating the saved route contract.
 pub struct Generation {

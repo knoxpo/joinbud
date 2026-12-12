@@ -995,3 +995,57 @@ fn configured_entry_and_unimported_open_consumers_share_one_route_graph() {
     assert!(outside.get("error").is_none(), "{outside}");
     client.shutdown();
 }
+
+#[test]
+fn routes_inspect_reports_ids_paths_lazy_boundaries_owners_and_eligibility() {
+    let dir = ProjectDir::new();
+    fs::create_dir_all(dir.0.join("app/settings")).unwrap();
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"app","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.0.join("joinbud.routes.json"),
+        r#"{"entry":"routes.ts","files":"app"}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.0.join("routes.ts"),
+        "import { defineRoutes } from '@joinbud/router';\nexport const routes = defineRoutes([{ id: 'shop', path: 'shop', canActivate: [() => true], children: [{ id: 'cart', path: 'cart', outlet: 'side', entryEnvironment: 'client', loadComponent: () => import('./cart') }] }]);",
+    )
+    .unwrap();
+    fs::write(dir.0.join("cart.ts"), "export default 1;").unwrap();
+    fs::write(dir.0.join("app/settings/page.tsx"), "export default 1;").unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+            .args(args)
+            .current_dir(&dir.0)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let report: Value = serde_json::from_str(&run(&["routes", "inspect", "--json"])).unwrap();
+    let routes = &report["collections"][0]["routes"];
+    assert_eq!(routes[0]["id"], "shop");
+    assert_eq!(routes[0]["policies"], json!(["canActivate"]));
+    assert_eq!(routes[1]["path"], "/shop/cart");
+    assert_eq!(routes[1]["owner"], "shop");
+    assert_eq!(routes[1]["outlet"], "side");
+    assert_eq!(routes[1]["eligibility"], "client");
+    assert_eq!(routes[1]["lazyComponent"], true);
+    assert_eq!(
+        report["fileRoutes"],
+        json!([{"id":"file:settings","path":"/settings","outlet":"primary"}])
+    );
+    let text = run(&["routes", "inspect"]);
+    assert!(
+        text.contains("cart") && text.contains("client-only") && text.contains("lazy component"),
+        "{text}"
+    );
+}

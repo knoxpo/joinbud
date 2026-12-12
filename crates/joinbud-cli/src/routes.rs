@@ -457,3 +457,92 @@ pub(crate) fn check(entry: Option<&Path>) -> io::Result<()> {
         )))
     }
 }
+
+/// `joinbud routes inspect [--json]`: the statically analyzed route graph of this package.
+/// Eligibility: `shared` entries render on the server and client; `client` entries require a
+/// client-only decision, so initial SSR reports a configuration error unless a fallback exists.
+pub(crate) fn inspect(json_output: bool) -> io::Result<()> {
+    let cwd = std::env::current_dir()?;
+    let root = cwd
+        .ancestors()
+        .find(|p| p.join("package.json").is_file())
+        .ok_or_else(|| io::Error::other("run inspect inside the application package"))?;
+    let p = route_project::load(
+        root,
+        None,
+        &Default::default(),
+        &mut Cache::default(),
+        &|| false,
+    )?;
+    let rel = |f: &Path| f.strip_prefix(root).unwrap_or(f).display().to_string();
+    let collections: Vec<_> = p
+        .catalog
+        .collections
+        .iter()
+        .filter(|c| !c.routes.is_empty())
+        .map(|c| {
+            json!({"file":rel(&c.file),"closed":c.closed,"routes":c.routes.iter().map(|r|json!({
+                "id":r.id.value,"path":r.path,"outlet":r.outlet,"owner":r.owner,
+                "lazyAncestors":r.lazy_ancestors,"lazyComponent":r.lazy_component,
+                "eligibility":if r.entry_environment=="client" {"client"} else {"shared"},
+                "policies":r.policies,"query":r.query,"file":rel(&r.file)
+            })).collect::<Vec<_>>()})
+        })
+        .collect();
+    let files = if root.join("joinbud.routes.json").is_file() {
+        joinbud_compiler::generate::file_routes(root)?
+    } else {
+        Vec::new()
+    };
+    if json_output {
+        let files: Vec<_> = files
+            .iter()
+            .map(|f| json!({"id":f.id,"path":f.path,"outlet":f.outlet}))
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({"collections":collections,"fileRoutes":files}))?
+        );
+        return Ok(());
+    }
+    for c in &p.catalog.collections {
+        if c.routes.is_empty() {
+            continue;
+        }
+        let open = if c.closed {
+            ""
+        } else {
+            " (dynamic parts not enumerated)"
+        };
+        println!("{}{open}", rel(&c.file));
+        for r in &c.routes {
+            let lazy = match (r.lazy_ancestors.is_empty(), r.lazy_component) {
+                (false, _) => format!(" lazy via {}", r.lazy_ancestors.join(" > ")),
+                (true, true) => " lazy component".into(),
+                _ => String::new(),
+            };
+            let owner = r.owner.as_deref().unwrap_or("root");
+            let lane = if r.entry_environment == "client" {
+                "client-only"
+            } else {
+                "shared"
+            };
+            let policies = if r.policies.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", r.policies.join(", "))
+            };
+            println!(
+                "  {:<28} {:<32} outlet {}@{owner} {lane}{lazy}{policies}",
+                r.id.value, r.path, r.outlet
+            );
+        }
+    }
+    if !files.is_empty() {
+        println!("file-authored routes");
+        for f in &files {
+            println!("  {:<28} {:<32} outlet {}", f.id, f.path, f.outlet);
+        }
+    }
+    Ok(())
+}
