@@ -70,3 +70,26 @@ mod tests {
 pub mod route_project;
 pub mod routes;
 pub mod transform;
+
+// Examine literal objects whose own-member values and lookup semantics are known.
+pub(crate) fn properties<'a, 'b>(
+    object: &'b oxc_ast::ast::ObjectExpression<'a>,
+) -> Option<std::collections::BTreeMap<String, &'b oxc_ast::ast::Expression<'a>>> {
+    use oxc_ast::ast::{ObjectPropertyKind, PropertyKey};
+    let mut fields = std::collections::BTreeMap::new();
+    for prop in &object.properties {
+        let ObjectPropertyKind::ObjectProperty(p) = prop else {
+            return None;
+        };
+        let key = match &p.key {
+            PropertyKey::StaticIdentifier(i) => i.name.as_str(),
+            PropertyKey::StaticStringLiteral(s) => s.value.as_str()?,
+            _ => return None,
+        };
+        if key == "__proto__" {
+            return None;
+        }
+        fields.insert(key.into(), &p.value);
+    }
+    Some(fields)
+}

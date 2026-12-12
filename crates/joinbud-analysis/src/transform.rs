@@ -12,6 +12,22 @@ use std::{
     path::Path,
 };
 
+#[derive(Clone)]
+pub(crate) struct Problem {
+    pub(crate) code: &'static str,
+    pub(crate) span: Span,
+    pub(crate) message: String,
+}
+impl Problem {
+    fn new(code: &'static str, span: Span, message: &str) -> Self {
+        Self {
+            code,
+            span,
+            message: message.into(),
+        }
+    }
+}
+
 struct Transform<'s> {
     scope: &'s Scoping,
     imports: HashMap<SymbolId, (String, String)>,
@@ -19,7 +35,7 @@ struct Transform<'s> {
     providers: Vec<Value>,
     retained: bool,
     hooks: BTreeMap<&'static str, String>,
-    errors: Vec<String>,
+    errors: Vec<Problem>,
     recognized: BTreeSet<u32>,
 }
 impl Transform<'_> {
@@ -46,9 +62,16 @@ impl Transform<'_> {
         }
     }
     fn api_name(&self, name: &str) -> Option<&'static str> {
-        ["signal", "computed", "inject", "token", "service"]
-            .into_iter()
-            .find(|n| *n == name)
+        [
+            "signal",
+            "computed",
+            "inject",
+            "token",
+            "service",
+            "createInjector",
+        ]
+        .into_iter()
+        .find(|n| *n == name)
     }
     fn edit(&mut self, span: Span, text: &str) {
         self.edits
@@ -135,7 +158,7 @@ impl Transform<'_> {
         }
         self.recognized.insert(body.span.start);
         let mut stable = HashSet::new();
-        let fail = |at: Span, why: &str| format!("JB-REACT-001 at byte {}: {why}", at.start);
+        let fail = |at: Span, why: &str| Problem::new("JB-REACT-001", at, why);
         if func.r#async
             || func.generator
             || func
@@ -345,7 +368,44 @@ pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
     }
     let program = &parsed.program;
     let sem = SemanticBuilder::new_compiler().build(program).semantic;
-    let scope = sem.scoping();
+    let mut out = inspect(file, program, sem.scoping());
+    if !out.errors.is_empty() {
+        return Err(out
+            .errors
+            .iter()
+            .map(|p| format!("{} at byte {}: {}", p.code, p.span.start, p.message))
+            .collect::<Vec<_>>()
+            .join("\n"));
+    }
+    if !out.hooks.is_empty() {
+        let after = program.directives.last().map_or_else(
+            || program.hashbang.as_ref().map_or(0, |h| h.span.end),
+            |d| d.span.end,
+        );
+        let spec = out
+            .hooks
+            .iter()
+            .filter(|(n, _)| **n != "useState")
+            .map(|(n, a)| format!("{n} as {a}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let state = out.hooks.get("useState").map_or(String::new(), |alias| {
+            format!("import {{ useState as {alias} }} from 'react';\n")
+        });
+        out.edit(
+            Span::new(after, after),
+            &format!("\nimport {{ {spec} }} from '@joinbud/react';\n{state}"),
+        );
+    }
+    Ok(json!({"edits":out.edits,"providers":out.providers}))
+}
+
+/// Run the same rules on an already parsed, symbol-resolved editor snapshot.
+pub(crate) fn diagnostics(file: &Path, program: &Program<'_>, scope: &Scoping) -> Vec<Problem> {
+    inspect(file, program, scope).errors
+}
+
+fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transform<'s> {
     let mut out = Transform {
         scope,
         imports: HashMap::new(),
@@ -408,38 +468,86 @@ pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
     let mut marked = Marked::default();
     marked.visit_program(program);
     for start in marked.0.difference(&out.recognized) {
-        out.errors.push(format!("JB-REACT-001 at byte {start}: only named top-level component functions support use joinbud"));
+        out.errors.push(Problem::new(
+            "JB-REACT-001",
+            Span::new(*start, *start + 1),
+            "only named top-level component functions support use joinbud",
+        ));
     }
-    if program
-        .directives
-        .iter()
-        .any(|d| d.directive == "use joinbud")
+    for directive in &program.directives {
+        if directive.directive == "use joinbud" {
+            out.errors.push(Problem::new(
+                "JB-REACT-001",
+                directive.span,
+                "place use joinbud inside a supported component function",
+            ));
+        }
+    }
+    if out
+        .imports
+        .values()
+        .any(|(module, _)| module == "@joinbud/di")
     {
-        out.errors
-            .push("JB-REACT-001: place use joinbud inside a supported component function".into());
+        let mut checker = DiCalls {
+            transform: &out,
+            findings: Vec::new(),
+        };
+        checker.visit_program(program);
+        out.errors.extend(checker.findings);
     }
-    if !out.errors.is_empty() {
-        return Err(out.errors.join("\n"));
+    out
+}
+
+struct DiCalls<'a, 's> {
+    transform: &'a Transform<'s>,
+    findings: Vec<Problem>,
+}
+impl<'a> Visit<'a> for DiCalls<'_, '_> {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        let object = |i: usize| match call
+            .arguments
+            .get(i)?
+            .as_expression()?
+            .get_inner_expression()
+        {
+            Expression::ObjectExpression(o) => Some(o),
+            _ => None,
+        };
+        match self.transform.bound(&call.callee) {
+            Some(("@joinbud/di", "inject")) => {
+                if let Some(opt) = object(1)
+                    && let Some(fields) = crate::properties(opt)
+                {
+                    let on = |key: &str| matches!(fields.get(key).map(|e|e.get_inner_expression()),Some(Expression::BooleanLiteral(v)) if v.value);
+                    if on("self") && (on("skipSelf") || on("includeParent")) {
+                        self.findings.push(Problem::new("JB-DI-001",opt.span,"A self-only injection cannot skip its owner or include parent contributions."));
+                    }
+                }
+            }
+            Some(("@joinbud/di", "createInjector")) => {
+                if let Some(opts) = object(0).and_then(|o| crate::properties(o))
+                    && let Some(Expression::ArrayExpression(providers)) =
+                        opts.get("providers").map(|e| e.get_inner_expression())
+                {
+                    for p in &providers.elements {
+                        if let Some(Expression::ObjectExpression(def)) =
+                            p.as_expression().map(Expression::get_inner_expression)
+                            && let Some(fields) = crate::properties(def)
+                            && fields.contains_key("provide")
+                            && !fields.contains_key("replacement")
+                            && ["useValue", "useFactory", "useExisting"]
+                                .iter()
+                                .filter(|k| fields.contains_key(**k))
+                                .count()
+                                != 1
+                        {
+                            self.findings.push(Problem::new("JB-DI-002",def.span,"A provider registration must choose exactly one of useValue, useFactory or useExisting."));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        walk::walk_call_expression(self, call)
     }
-    if !out.hooks.is_empty() {
-        let after = program.directives.last().map_or_else(
-            || program.hashbang.as_ref().map_or(0, |h| h.span.end),
-            |d| d.span.end,
-        );
-        let spec = out
-            .hooks
-            .iter()
-            .filter(|(n, _)| **n != "useState")
-            .map(|(n, a)| format!("{n} as {a}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let state = out.hooks.get("useState").map_or(String::new(), |alias| {
-            format!("import {{ useState as {alias} }} from 'react';\n")
-        });
-        out.edit(
-            Span::new(after, after),
-            &format!("\nimport {{ {spec} }} from '@joinbud/react';\n{state}"),
-        );
-    }
-    Ok(json!({"edits":out.edits,"providers":out.providers}))
 }

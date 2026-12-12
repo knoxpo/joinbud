@@ -337,6 +337,19 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
     if let Some(entry) = cfg.entry {
         let file = inside(&root, &entry)?;
         let export = cfg.export_name.as_deref().unwrap_or("routes");
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(root.join("package.json"))?)?;
+        if ![
+            "dependencies",
+            "devDependencies",
+            "peerDependencies",
+            "optionalDependencies",
+        ]
+        .iter()
+        .any(|k| manifest[k].get("@joinbud/router").is_some())
+        {
+            return Err(err("this package does not declare @joinbud/router"));
+        }
         let project = route_project::load(
             &root,
             Some(&file),

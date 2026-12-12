@@ -104,10 +104,17 @@ pub fn load(
         "optionalDependencies",
     ]
     .iter()
-    .any(|k| manifest[k].get("@joinbud/router").is_some());
+    .any(|k| {
+        [
+            "router", "di", "react", "signals", "compiler", "vite", "forms", "resource", "store",
+            "http", "interop", "devtools", "ssr",
+        ]
+        .iter()
+        .any(|name| manifest[k].get(format!("@joinbud/{name}")).is_some())
+    });
     if !participates {
         return Err(io::Error::other(
-            "this package does not declare @joinbud/router",
+            "this package does not declare a supported Joinbud dependency",
         ));
     }
     let candidates: Vec<_> = if let Some(path) = entry {

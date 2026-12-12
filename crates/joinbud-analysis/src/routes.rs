@@ -1,5 +1,6 @@
 //! Route facts from explicit, import-resolved Joinbud calls. Unknown authoring expressions
 //! leave a collection open for additional IDs and never prove an unknown-target error.
+use super::properties;
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_ast_visit::{Visit, walk};
@@ -28,6 +29,8 @@ pub struct Route {
     pub file: PathBuf,
     /// Whether this declaration is a top-level mount in this collection.
     pub root: bool,
+    /// ID of the declaration owning this outlet, or None for a root outlet.
+    pub owner: Option<String>,
     /// Authored stable route ID and its source location.
     pub id: Literal,
     /// Effective pattern including inline parent paths.
@@ -61,6 +64,27 @@ pub struct Finding {
     /// Location of the conflicting declaration or use.
     pub site: Site,
 }
+/// A statically recognized parent selector passed to the matcher's outlet URL builder.
+#[derive(Clone, Debug)]
+pub enum OutletOwner {
+    /// The application-level outlet namespace.
+    Root,
+    /// The selected declaration's child outlets.
+    Route(String),
+    /// The selected declaration's child outlets, falling back to root when unmatched.
+    RouteOrRoot(String),
+}
+impl OutletOwner {
+    /// Whether a route is mounted beneath a possible parent of this outlet operation.
+    #[must_use]
+    pub fn includes(&self, owner: Option<&str>) -> bool {
+        match self {
+            Self::Root => owner.is_none(),
+            Self::Route(id) => owner == Some(id.as_str()),
+            Self::RouteOrRoot(id) => owner.is_none() || owner == Some(id.as_str()),
+        }
+    }
+}
 /// One resolved collection and the references proven to use its matcher.
 #[derive(Clone, Debug, Default)]
 pub struct Collection {
@@ -72,12 +96,17 @@ pub struct Collection {
     pub closed: bool,
     /// Reference sites resolved to this collection via matcher identity.
     pub uses: Vec<Site>,
+    /// Native matcher outlet uses with a proven owner in this collection.
+    pub outlet_uses: Vec<(Site, OutletOwner)>,
+    /// Source modules contributing declarations, including empty or dynamic groups.
+    pub declaration_files: std::collections::BTreeSet<PathBuf>,
     /// Export names that denote this exact route collection in its authoring module.
     pub exports: Vec<String>,
     child_groups: Vec<ChildGroup>,
 }
 #[derive(Clone, Debug)]
 struct ChildGroup {
+    owner: String,
     path: String,
     query: Vec<String>,
     lazy_owner: Option<String>,
@@ -96,10 +125,23 @@ pub struct Catalog {
     pub uncertain_uses: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 enum Binding {
     Local(SymbolId),
     Import(String, String),
+}
+#[derive(Clone, Copy)]
+enum Receiver {
+    Matcher,
+    Navigation,
+    Plan,
+}
+#[derive(Clone)]
+struct OutletUse {
+    matcher: Binding,
+    plan: Binding,
+    owner: OutletOwner,
+    name: Literal,
 }
 #[derive(Clone, Default)]
 pub(crate) struct Module {
@@ -108,7 +150,11 @@ pub(crate) struct Module {
     collections: HashMap<SymbolId, Collection>,
     unbound: Vec<Collection>,
     matchers: HashMap<SymbolId, Binding>,
-    references: Vec<(Binding, Literal)>,
+    navigations: HashMap<SymbolId, Binding>,
+    plans: HashMap<SymbolId, Binding>,
+    references: Vec<(Receiver, Binding, Literal)>,
+    outlets: Vec<OutletUse>,
+    framework_findings: Vec<Finding>,
     pub(crate) relative: Vec<String>,
     literals: Vec<Literal>,
     uncertain_uses: bool,
@@ -119,21 +165,6 @@ fn literal(s: &StringLiteral<'_>) -> Option<Literal> {
         start: s.span.start as usize + 1,
         end: s.span.end as usize - 1,
     })
-}
-fn properties<'a, 'b>(o: &'b ObjectExpression<'a>) -> Option<BTreeMap<String, &'b Expression<'a>>> {
-    let mut fields = BTreeMap::new();
-    for p in &o.properties {
-        let ObjectPropertyKind::ObjectProperty(p) = p else {
-            return None;
-        };
-        let name = match &p.key {
-            PropertyKey::StaticIdentifier(i) => i.name.as_str(),
-            PropertyKey::StringLiteral(s) => s.value.as_str()?,
-            _ => return None,
-        };
-        fields.insert(name.to_owned(), &p.value);
-    }
-    Some(fields)
 }
 fn field_literal(fields: &BTreeMap<String, &Expression<'_>>, name: &str) -> Option<Literal> {
     match fields.get(name)?.get_inner_expression() {
@@ -146,7 +177,7 @@ fn declarations(
     array: &ArrayExpression<'_>,
     parent: &str,
     inherited: &[String],
-    root: bool,
+    owner: Option<&str>,
     collector: &Collector<'_, '_>,
     out: &mut Collection,
 ) {
@@ -195,7 +226,8 @@ fn declarations(
             });
         out.routes.push(Route {
             file: collector.file.into(),
-            root,
+            root: owner.is_none(),
+            owner: owner.map(str::to_owned),
             id: id.clone(),
             lazy_ancestors: Vec::new(),
             path: format!("/{path}"),
@@ -206,6 +238,7 @@ fn declarations(
         if let Some(load) = fields.get("loadChildren") {
             if let Some(target) = collector.lazy_binding(load) {
                 out.child_groups.push(ChildGroup {
+                    owner: id.value.clone(),
                     path: path.clone(),
                     query: query.clone(),
                     lazy_owner: Some(id.value.clone()),
@@ -218,11 +251,12 @@ fn declarations(
         if let Some(children) = fields.get("children") {
             match children.get_inner_expression() {
                 Expression::ArrayExpression(arr) => {
-                    declarations(arr, &path, &query, false, collector, out)
+                    declarations(arr, &path, &query, Some(&id.value), collector, out)
                 }
                 value => {
                     if let Some(target) = collector.binding(value) {
                         out.child_groups.push(ChildGroup {
+                            owner: id.value.clone(),
                             path: path.clone(),
                             query: query.clone(),
                             lazy_owner: None,
@@ -316,6 +350,35 @@ impl Collector<'_, '_> {
         };
         Some(Binding::Import(src.value.as_str()?.into(), export.into()))
     }
+    fn outlet_owner(&self, e: &Expression<'_>, plan: &Binding) -> Option<OutletOwner> {
+        match e.get_inner_expression() {
+            Expression::NullLiteral(_) => Some(OutletOwner::Root),
+            Expression::LogicalExpression(b)
+                if b.operator == LogicalOperator::Coalesce
+                    && matches!(b.right.get_inner_expression(), Expression::NullLiteral(_)) =>
+            {
+                match self.outlet_owner(&b.left, plan)? {
+                    OutletOwner::Route(id) => Some(OutletOwner::RouteOrRoot(id)),
+                    _ => None,
+                }
+            }
+            Expression::CallExpression(c) => {
+                let Expression::StaticMemberExpression(m) = c.callee.get_inner_expression() else {
+                    return None;
+                };
+                if m.property.name != "get" || self.binding(&m.object).as_ref() != Some(plan) {
+                    return None;
+                }
+                let Expression::StringLiteral(s) =
+                    c.arguments.first()?.as_expression()?.get_inner_expression()
+                else {
+                    return None;
+                };
+                Some(OutletOwner::Route(s.value.as_str()?.into()))
+            }
+            _ => None,
+        }
+    }
     fn api(&self, e: &Expression<'_>, name: &str) -> bool {
         let binding = match e.get_inner_expression() {
             Expression::StaticMemberExpression(m) if m.property.name == name => {
@@ -346,16 +409,29 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
                     Expression::CallExpression(call) if self.api(&call.callee, "defineRoutes") => {
                         self.calls.insert(call.span.start, sym);
                     }
-                    Expression::CallExpression(call)
-                        if self.api(&call.callee, "createRouteMatcher") =>
-                    {
-                        if let Some(routes) = call
+                    Expression::CallExpression(call) => {
+                        let Some(first) = call
                             .arguments
                             .first()
                             .and_then(Argument::as_expression)
                             .and_then(|e| self.binding(e))
+                        else {
+                            continue;
+                        };
+                        if self.api(&call.callee, "createRouteMatcher") {
+                            self.module.matchers.insert(sym, first);
+                        } else if self.api(&call.callee, "createNavigation") {
+                            self.module.navigations.insert(sym, first);
+                        }
+                    }
+                    Expression::AwaitExpression(a) => {
+                        if let Expression::CallExpression(c) = a.argument.get_inner_expression()
+                            && let Expression::StaticMemberExpression(m) =
+                                c.callee.get_inner_expression()
+                            && m.property.name == "recognize"
+                            && let Some(matcher) = self.binding(&m.object)
                         {
-                            self.module.matchers.insert(sym, routes);
+                            self.module.plans.insert(sym, matcher);
                         }
                     }
                     _ => {}
@@ -377,7 +453,7 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
                 .map(Expression::get_inner_expression)
             {
                 set.closed = true;
-                declarations(a, "", &[], true, self, &mut set);
+                declarations(a, "", &[], None, self, &mut set);
             }
             if let Some(sym) = self.calls.get(&call.span.start) {
                 self.module.collections.insert(*sym, set);
@@ -385,18 +461,48 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
                 self.module.unbound.push(set);
             }
         } else if let Expression::StaticMemberExpression(m) = call.callee.get_inner_expression()
-            && m.property.name == "href"
-            && let Some(matcher) = self.binding(&m.object)
+            && let Some(receiver) = self.binding(&m.object)
             && let Some(arg) = call.arguments.first().and_then(Argument::as_expression)
         {
-            let id = match arg.get_inner_expression() {
-                Expression::ObjectExpression(o) => {
-                    properties(o).and_then(|f| field_literal(&f, "routeId"))
+            match (m.property.name.as_str(), arg.get_inner_expression()) {
+                (method @ ("href" | "navigate"), Expression::ObjectExpression(o)) => {
+                    if let Some(id) =
+                        properties(o).and_then(|fields| field_literal(&fields, "routeId"))
+                    {
+                        let receiver_kind = if method == "href" {
+                            Receiver::Matcher
+                        } else {
+                            Receiver::Navigation
+                        };
+                        self.module.references.push((receiver_kind, receiver, id));
+                    }
                 }
-                _ => None,
-            };
-            if let Some(id) = id {
-                self.module.references.push((matcher, id));
+                ("get", Expression::StringLiteral(s)) => {
+                    if let Some(id) = literal(s) {
+                        self.module.references.push((Receiver::Plan, receiver, id));
+                    }
+                }
+                ("outletHref", _) => {
+                    let get_arg = |i: usize| {
+                        call.arguments
+                            .get(i)
+                            .and_then(Argument::as_expression)
+                            .map(Expression::get_inner_expression)
+                    };
+                    if let Some(plan) = self.binding(arg)
+                        && let Some(owner) = get_arg(1).and_then(|e| self.outlet_owner(e, &plan))
+                        && let Some(Expression::StringLiteral(s)) = get_arg(2)
+                        && let Some(name) = literal(s)
+                    {
+                        self.module.outlets.push(OutletUse {
+                            matcher: receiver,
+                            plan,
+                            owner,
+                            name,
+                        });
+                    }
+                }
+                _ => {}
             }
         }
         if let Expression::StaticMemberExpression(m) = call.callee.get_inner_expression()
@@ -444,7 +550,25 @@ pub(crate) fn inspect(file: &Path, source: &str) -> Module {
     }
     let program = &parsed.program;
     let semantic = SemanticBuilder::new_compiler().build(program).semantic;
-    let mut module = Module::default();
+    let mut module = Module {
+        framework_findings: crate::transform::diagnostics(file, program, semantic.scoping())
+            .into_iter()
+            .map(|p| Finding {
+                code: p.code,
+                message: p.message,
+                site: Site {
+                    file: file.into(),
+                    literal: Literal {
+                        value: String::new(),
+                        start: p.span.start as usize,
+                        end: p.span.end as usize,
+                    },
+                    declaration: false,
+                },
+            })
+            .collect(),
+        ..Module::default()
+    };
     // Gather imports up front: ES modules bind imported names independently of their statement order.
     for s in &program.body {
         match s {
@@ -529,6 +653,7 @@ fn expand(
     budget: &mut usize,
 ) -> Collection {
     let mut out = set.clone();
+    out.declaration_files.insert(set.file.clone());
     for binding in &set.child_groups {
         let (prefix, keys, child) = (&binding.path, &binding.query, &binding.target);
         let Some((file, symbol)) = resolve(&set.file, child, modules) else {
@@ -549,8 +674,12 @@ fn expand(
         let child = expand(group, modules, stack, budget);
         stack.pop();
         out.closed &= child.closed;
+        out.declaration_files.extend(child.declaration_files);
         for mut r in child.routes {
-            r.root = false;
+            if r.root {
+                r.owner = Some(binding.owner.clone());
+                r.root = false;
+            }
             if let Some(owner) = &binding.lazy_owner {
                 r.lazy_ancestors.insert(0, owner.clone());
             }
@@ -573,29 +702,53 @@ fn expand(
 }
 pub(crate) fn index(modules: BTreeMap<PathBuf, Module>) -> Catalog {
     let mut uses: HashMap<(PathBuf, SymbolId), Vec<Site>> = HashMap::new();
+    let mut outlets: HashMap<_, Vec<_>> = HashMap::new();
+    let matcher_id = |file: &Path,
+                      receiver: &Binding,
+                      kind: Receiver|
+     -> Option<(PathBuf, SymbolId)> {
+        let (file, sym) = resolve(file, receiver, &modules)?;
+        let matcher = match kind {
+            Receiver::Matcher => (file, sym),
+            Receiver::Navigation => resolve(file, modules[file].navigations.get(&sym)?, &modules)?,
+            Receiver::Plan => resolve(file, modules[file].plans.get(&sym)?, &modules)?,
+        };
+        Some((matcher.0.into(), matcher.1))
+    };
+    let collection = |matcher: &(PathBuf, SymbolId)| {
+        let (file, sym) = matcher;
+        let (origin, group) = resolve(file, modules[file].matchers.get(sym)?, &modules)?;
+        Some((origin.to_owned(), group))
+    };
     for (file, module) in &modules {
-        for (matcher, literal) in &module.references {
-            let Some((owner, sym)) = resolve(file, matcher, &modules) else {
-                continue;
-            };
-            let Some(b) = modules[owner].matchers.get(&sym) else {
-                continue;
-            };
-            let Some((origin, group)) = resolve(owner, b, &modules) else {
-                continue;
-            };
-            uses.entry((origin.to_owned(), group))
-                .or_default()
-                .push(Site {
-                    file: file.clone(),
-                    literal: literal.clone(),
-                    declaration: false,
-                });
+        let site = |literal: &Literal| Site {
+            file: file.clone(),
+            literal: literal.clone(),
+            declaration: false,
+        };
+        for (kind, receiver, literal) in &module.references {
+            if let Some(key) = matcher_id(file, receiver, *kind).and_then(|m| collection(&m)) {
+                uses.entry(key).or_default().push(site(literal));
+            }
+        }
+        for outlet in &module.outlets {
+            let matcher = matcher_id(file, &outlet.matcher, Receiver::Matcher);
+            if matcher == matcher_id(file, &outlet.plan, Receiver::Plan)
+                && let Some(key) = matcher.and_then(|m| collection(&m))
+            {
+                outlets
+                    .entry(key)
+                    .or_default()
+                    .push((site(&outlet.name), outlet.owner.clone()));
+            }
         }
     }
     let mut result = Catalog::default();
     for (file, module) in &modules {
         result.uncertain_uses |= module.uncertain_uses;
+        result
+            .findings
+            .extend(module.framework_findings.iter().cloned());
         result
             .literals
             .insert(file.clone(), module.literals.clone());
@@ -611,6 +764,7 @@ pub(crate) fn index(modules: BTreeMap<PathBuf, Module>) -> Catalog {
                     .map(|(name, _)| name.clone())
                     .collect();
                 c.exports.sort();
+                c.outlet_uses = outlets.remove(&(file.clone(), *key)).unwrap_or_default();
                 c.uses = uses.remove(&(file.clone(), *key)).unwrap_or_default();
                 c
             })

@@ -689,3 +689,229 @@ fn completed_build_status_requires_matching_well_formed_route_revision() {
     }
     client.shutdown();
 }
+
+#[test]
+fn navigation_and_outlet_features_follow_bound_matcher_and_plan_owners() {
+    let dir = ProjectDir::new();
+    let main = dir.0.join("main.ts");
+    let features = dir.0.join("feature.ts");
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"main":"main.ts","dependencies":{"@joinbud/router":"*"}} "#,
+    )
+    .unwrap();
+    let graph = r#"import * as R from '@joinbud/router';
+export const routes = R.defineRoutes([
+  {id:'area',path:'a',children:[{id:'detail',path:'d',outlet:'inspector'}]},
+  {id:'user',path:'u',children:[{id:'alerts',path:'alerts',outlet:'notifications'}]},
+  {id:'help',path:'help',outlet:'overlay'}
+]);
+export const match = R.createRouteMatcher(routes,{rootId:'one'});
+export const nav = R.createNavigation(match,{root});
+export const other = R.createRouteMatcher(routes,{rootId:'two'});
+"#;
+    let main_src = r#"import {nav as app,match,other} from './feature.js';
+app.navigate({routeId:'detail'});
+app.navigate({routeId:'missing'});
+const plan = await match.recognize('/a');
+match.outletHref(plan, null, 'rootName', []);
+match.outletHref(plan, plan.get('area')!, 'childName', []);
+match.outletHref(plan, plan.get('area') ?? null, 'maybeName', []);
+other.outletHref(plan, null, 'anotherMatcher', []);
+function unrelated(app: any) {app.navigate({routeId:'shadow'});}
+"#;
+    fs::write(&features, graph).unwrap();
+    fs::write(&main, main_src).unwrap();
+    let check = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .arg("check")
+        .current_dir(&dir.0)
+        .output()
+        .unwrap();
+    let output = String::from_utf8(check.stdout).unwrap();
+    assert!(
+        !check.status.success()
+            && output.contains("JB-ROUTE-002")
+            && output.contains("missing")
+            && !output.contains("shadow"),
+        "{output}"
+    );
+    let mut cli = Client::start();
+    cli.request("initialize",json!({"rootUri":uri(&dir.0),"capabilities":{"workspace":{"workspaceEdit":{"documentChanges":true}}}}));
+    cli.notify("initialized", json!({}));
+    cli.open(&uri(&main), main_src, 1);
+    cli.open(&uri(&features), graph, 1);
+    let at = |word: &str| {
+        let (line, text) = main_src
+            .lines()
+            .enumerate()
+            .find(|(_, t)| t.contains(word))
+            .unwrap();
+        json!({"textDocument":{"uri":uri(&main)},"position":{"line":line,"character":text.find(word).unwrap()+1}})
+    };
+    let codes = cli.request(
+        "textDocument/diagnostic",
+        json!({"textDocument":{"uri":uri(&main)}}),
+    );
+    assert_eq!(codes["result"]["items"].as_array().unwrap().len(), 1);
+    assert_eq!(codes["result"]["items"][0]["code"], "JB-ROUTE-002");
+    assert_eq!(
+        cli.request("textDocument/definition", at("detail"))["result"]["uri"],
+        uri(&features)
+    );
+    let mut params = at("detail");
+    params["context"] = json!({"includeDeclaration":true});
+    assert_eq!(
+        cli.request("textDocument/references", params)["result"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let completion = |cli: &mut Client, word: &str| -> Value {
+        cli.request("textDocument/completion", at(word))["result"].clone()
+    };
+    let labels = |v: Value| {
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["label"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert!(labels(completion(&mut cli, "missing")).contains(&"detail".to_owned()));
+    assert_eq!(labels(completion(&mut cli, "rootName")), ["overlay"]);
+    assert_eq!(labels(completion(&mut cli, "childName")), ["inspector"]);
+    assert_eq!(
+        labels(completion(&mut cli, "maybeName")),
+        ["inspector", "overlay"]
+    );
+    assert_eq!(completion(&mut cli, "anotherMatcher"), Value::Null);
+    assert_eq!(completion(&mut cli, "shadow"), Value::Null);
+    fs::write(
+        dir.0.join("joinbud.routes.json"),
+        r#"{"entry":"feature.ts","exportName":"routes"}"#,
+    )
+    .unwrap();
+    let generated = dir.0.join(".joinbud/routes.ts");
+    assert_eq!(
+        completion(&mut cli, "childName"),
+        json!({"isIncomplete":true,"items":[]})
+    );
+    assert!(!generated.exists());
+    let generate = || {
+        Command::new(env!("CARGO_BIN_EXE_joinbud"))
+            .args(["routes", "generate"])
+            .current_dir(&dir.0)
+            .output()
+            .unwrap()
+    };
+    let first = generate();
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    assert_eq!(labels(completion(&mut cli, "childName")), ["inspector"]);
+    let contract = fs::read(&generated).unwrap();
+    let saved_new = graph.replace("inspector", "saved-new");
+    fs::write(&features, &saved_new).unwrap();
+    cli.notify(
+        "textDocument/didClose",
+        json!({"textDocument":{"uri":uri(&features)}}),
+    );
+    assert_eq!(
+        completion(&mut cli, "childName"),
+        json!({"isIncomplete":true,"items":[]})
+    );
+    assert_eq!(fs::read(&generated).unwrap(), contract);
+    assert!(generate().status.success());
+    assert_eq!(labels(completion(&mut cli, "childName")), ["saved-new"]);
+    cli.open(&uri(&features), &saved_new, 1);
+    cli.change(
+        &uri(&features),
+        2,
+        json!([{"text":graph.replace("inspector","unpublished")}]),
+    );
+    assert_eq!(
+        completion(&mut cli, "childName"),
+        json!({"isIncomplete":true,"items":[]})
+    );
+    cli.shutdown();
+}
+
+#[test]
+fn cli_and_editor_share_di_and_component_rules_for_a_non_router_project() {
+    let dir = ProjectDir::new();
+    let main = dir.0.join("main.tsx");
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"source":"main.tsx","dependencies":{"@joinbud/di":"*","@joinbud/react":"*"}} "#,
+    )
+    .unwrap();
+    let source = r#"import {inject as take} from '@joinbud/di';
+import * as DI from '@joinbud/di';
+take(key, {self:true,skipSelf:true});
+DI.createInjector({providers:[{provide:key,useValue:42,useExisting:key2}]});
+function Panel(){'use joinbud'; if (flag) return null; return <p/>;}
+function shadow(take: any){take(key,{self:true,skipSelf:true});}
+take(key, {self:true,...dynamic,skipSelf:true});
+take(key, {self:false,skipSelf:true});
+DI.createInjector({providers:[{provide:key,useValue:42,...rest}]});
+DI.createInjector({providers:[{provide:key,useFactory:()=>42}]});
+"#;
+    fs::write(&main, source).unwrap();
+    let check = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .arg("check")
+        .current_dir(&dir.0)
+        .output()
+        .unwrap();
+    assert!(!check.status.success());
+    let output = String::from_utf8(check.stdout).unwrap();
+    let mut cli = Client::start();
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    cli.notify("initialized", json!({}));
+    let doc = json!({"textDocument":{"uri":uri(&main)}});
+    cli.open(&uri(&main), source, 1);
+    let result = cli.request("textDocument/diagnostic", doc.clone());
+    let items = result["result"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 3, "{result}");
+    for (finding, (line, needle, code)) in items.iter().zip([
+        (2, "{self", "JB-DI-001"),
+        (3, "{provide:", "JB-DI-002"),
+        (4, "if (flag)", "JB-REACT-001"),
+    ]) {
+        let character = source.lines().nth(line).unwrap().find(needle).unwrap();
+        assert_eq!(finding["code"], code);
+        assert_eq!(
+            finding["range"]["start"],
+            json!({"line":line,"character":character})
+        );
+        assert!(
+            output.contains(&format!("main.tsx:{}:{} {code}", line + 1, character + 1)),
+            "{output}"
+        );
+    }
+    let repaired = source
+        .replace("self:true,skipSelf:true", "self:false,skipSelf:true")
+        .replace(",useExisting:key2", "")
+        .replace("if (flag) return null; ", "");
+    cli.change(&uri(&main), 2, json!([{"text":repaired}]));
+    assert_eq!(
+        cli.request("textDocument/diagnostic", doc.clone())["result"]["items"],
+        json!([])
+    );
+    assert_eq!(fs::read_to_string(&main).unwrap(), source);
+    assert!(!dir.0.join(".joinbud").exists());
+    cli.notify("textDocument/didClose", doc.clone());
+    assert_eq!(
+        cli.request("textDocument/diagnostic", doc)["result"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    cli.shutdown();
+}

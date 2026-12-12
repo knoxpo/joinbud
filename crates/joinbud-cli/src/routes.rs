@@ -86,6 +86,13 @@ fn located<'a>(
                 .map(|r| (c, &r.id, true))
         })
 }
+fn pending_declarations(set: &Collection, p: &ProjectRoutes, root: &Path) -> bool {
+    set.declaration_files.iter().any(|f| {
+        p.files[f].1.is_some()
+            && std::fs::read_to_string(f).ok().as_deref() != Some(p.files[f].0.as_ref())
+    }) || (root.join("joinbud.routes.json").is_file()
+        && joinbud_compiler::generate::routes(root, true).is_err())
+}
 fn fingerprint(p: &ProjectRoutes) -> String {
     let mut h = DefaultHasher::new();
     for (file, (text, version)) in &p.files {
@@ -129,7 +136,10 @@ impl Request {
             cancelled,
         ) {
             Ok(p) => p,
-            Err(e) if e.to_string().contains("does not declare @joinbud/router") => {
+            Err(e)
+                if e.to_string()
+                    .contains("does not declare a supported Joinbud dependency") =>
+            {
                 return outside();
             }
             Err(e) => return Err((-32602, e.to_string())),
@@ -164,6 +174,25 @@ impl Request {
             .ok()
             .and_then(|pos| pos.offset(text, enc).ok())
             .ok_or((-32602, "invalid source position".into()))?;
+        if m == "textDocument/completion" {
+            for set in &p.catalog.collections {
+                if let Some((site, owner)) = set.outlet_uses.iter().find(|(s, _)| {
+                    s.file == file && s.literal.start <= byte && byte <= s.literal.end
+                }) {
+                    if pending_declarations(set, &p, &root) {
+                        return Ok(json!({"isIncomplete":true,"items":[]}));
+                    }
+                    let names: std::collections::BTreeSet<_> = set
+                        .routes
+                        .iter()
+                        .filter(|r| owner.includes(r.owner.as_deref()) && r.outlet != "primary")
+                        .map(|r| &r.outlet)
+                        .collect();
+                    let items = names.iter().map(|name|json!({"label":name,"kind":12,"detail":"Joinbud named outlet on this owner","textEdit":{"range":range(text,&site.literal,enc),"newText":escape_content(name,text.as_bytes()[site.literal.start-1])}})).collect::<Vec<_>>();
+                    return Ok(json!({"isIncomplete":!set.closed,"items":items}));
+                }
+            }
+        }
         let Some((set, literal, is_definition)) = located(&p, file, byte) else {
             return if resolve {
                 Err((-32801, "action source changed".into()))
@@ -267,18 +296,7 @@ impl Request {
             "textDocument/completion" if !is_definition => {
                 // Suggestions from dirty declarations are explicitly pending. Their presence never
                 // claims successful type generation or changes the normal TS service's contract.
-                let pending = set
-                    .routes
-                    .iter()
-                    .map(|r| &r.file)
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .iter()
-                    .any(|f| {
-                        p.files[*f].1.is_some()
-                            && std::fs::read_to_string(f).ok().as_deref()
-                                != Some(p.files[*f].0.as_ref())
-                    });
-                if pending {
+                if pending_declarations(set, &p, &root) {
                     return Ok(json!({"isIncomplete":true,"items":[]}));
                 }
                 Ok(
@@ -413,7 +431,7 @@ pub(crate) fn check(entry: Option<&Path>) -> io::Result<()> {
         Ok(())
     } else {
         Err(io::Error::other(format!(
-            "{} Joinbud route diagnostic(s)",
+            "{} Joinbud diagnostic(s)",
             p.catalog.findings.len()
         )))
     }
