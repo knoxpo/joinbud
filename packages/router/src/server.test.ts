@@ -3,10 +3,13 @@ import { createInjector, onDispose, service, token } from '@joinbud/di';
 import {
   createMemoryLocation,
   createNavigation,
+  createRouteDataLoader,
   createRouteMatcher,
   defineRoutes,
+  RouteError,
   type RouteTransfer,
   readRouteTransfer,
+  serializeRouteUrl,
 } from './index';
 import { handleRouteData, prepareRouteDocument, type RouteServerOptions } from './server';
 
@@ -248,4 +251,288 @@ test('a stale transfer from a custom data loader preserves the current route and
     nav.dispose();
     root.dispose();
   }
+});
+
+test('A-59: a resolver not-found is 404 and an outlet-scoped wildcard does not capture a primary miss', async () => {
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      { id: 'home', path: '' },
+      {
+        id: 'record',
+        path: 'r/:id',
+        resolve: {
+          row: (ctx) => {
+            if (ctx.route.params.id === 'gone') throw new RouteError('record-not-found');
+            return ctx.route.params.id;
+          },
+        },
+      },
+      { id: 'inspector.missing', path: '**', outlet: 'inspector' },
+    ]),
+    { rootId: 'nf' },
+  );
+  const options: RouteServerOptions = { generation: 'g' };
+  const get = (href: string) =>
+    prepareRouteDocument(new Request(`http://fixture.test${href}`), matcher, options);
+  const missing = await get('/r/gone');
+  if (!(missing instanceof Response)) throw new Error('Expected not-found response');
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toEqual({ error: 'not-found' });
+  const gone = await matcher.recognize('/r/gone');
+  const data = await handleRouteData(
+    new Request('http://fixture.test/route-data', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        protocol: 1,
+        generation: 'g',
+        rootId: 'nf',
+        href: '/r/gone',
+        instanceKeys: gone.matches.map((m) => m.instanceKey),
+      }),
+    }),
+    matcher,
+    options,
+  );
+  expect(data.status).toBe(404);
+  const primaryMiss = await get('/nowhere');
+  if (!(primaryMiss instanceof Response)) throw new Error('Expected unmatched primary');
+  expect(primaryMiss.status).toBe(404);
+  const outletMiss = serializeRouteUrl({
+    primary: [],
+    queryPairs: [],
+    outlets: [[[], 'inspector', ['nowhere']]],
+    fragment: null,
+  });
+  const captured = await get(outletMiss);
+  if (captured instanceof Response) throw new Error('Expected the outlet wildcard to match');
+  expect([...captured.snapshot.routes.values()].map((f) => f.match.route.id)).toEqual([
+    'home',
+    'inspector.missing',
+  ]);
+  captured.close();
+});
+
+test('A-70: a streamed document with a late failure and an aborted body reports once and closes once', async () => {
+  const { matcher, options, log } = fixture();
+  const abort = new AbortController();
+  const prepared = await prepareRouteDocument(
+    new Request('http://fixture.test/d/1', {
+      headers: { 'x-fixture-user': 'A' },
+      signal: abort.signal,
+    }),
+    matcher,
+    options,
+  );
+  if (prepared instanceof Response) throw new Error('Expected document');
+  const reported: unknown[] = [];
+  let lateReject: (error: unknown) => void = () => {};
+  const late = new Promise<string>((_, rejectLate) => {
+    lateReject = rejectLate;
+  });
+  const encoder = new TextEncoder();
+  // Host policy under test: the status and shell flush first, a later failure is reported and
+  // errors the stream, and every terminal path calls the idempotent close().
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      controller.enqueue(encoder.encode('<!doctype html><h1>shell</h1>'));
+      try {
+        controller.enqueue(encoder.encode(await late));
+        controller.close();
+      } catch (error) {
+        reported.push(error);
+        controller.error(error);
+      } finally {
+        prepared.close();
+      }
+    },
+    cancel() {
+      prepared.close();
+    },
+  });
+  const response = new Response(body, { status: 200 });
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('Expected body');
+  expect(new TextDecoder().decode((await reader.read()).value)).toContain('shell');
+  // Constructing and flushing the Response is not completion: the route scope remains open.
+  expect(log.filter((s) => s === 'closed')).toEqual([]);
+  lateReject(new RouteError('record-not-found'));
+  abort.abort();
+  await expect(reader.read()).rejects.toThrow('record-not-found');
+  await reader.cancel().catch(() => {});
+  prepared.close();
+  expect(response.status).toBe(200);
+  expect(reported).toHaveLength(1);
+  expect(log.filter((s) => s === 'closed')).toHaveLength(1);
+});
+
+test('A-71: a foreign Origin is refused and transport failure differs from cancellation', async () => {
+  const { data, matcher, options, log } = fixture();
+  const forged = await handleRouteData(
+    new Request('http://fixture.test/route-data', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://attacker.test',
+        'x-fixture-user': 'A',
+      },
+      body: JSON.stringify({
+        protocol: 1,
+        generation: 'abc',
+        rootId: 'test',
+        href: '/d/1',
+        instanceKeys: [],
+      }),
+    }),
+    matcher,
+    options,
+  );
+  expect(forged.status).toBe(403);
+  expect(await forged.json()).toEqual({ error: 'forbidden-origin' });
+  expect(log.some((s) => s.startsWith('loaded:'))).toBe(false);
+  const sameOrigin = await handleRouteData(
+    new Request('http://fixture.test/route-data', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://fixture.test',
+        'x-fixture-user': 'A',
+      },
+      body: JSON.stringify({
+        protocol: 1,
+        generation: 'abc',
+        rootId: 'test',
+        href: '/d/1',
+        instanceKeys: ['wrong'],
+      }),
+    }),
+    matcher,
+    options,
+  );
+  expect(sameOrigin.status).toBe(409);
+  expect((await data('A', { protocol: 1 })).status).toBe(400);
+
+  const client = createRouteMatcher(defineRoutes([{ id: 'doc', path: 'd/:id' }]), {
+    rootId: 'test',
+  });
+  const root = createInjector();
+  let mode: 'offline' | 'http' | 'hang' = 'offline';
+  const nav = createNavigation(client, {
+    injector: root,
+    generation: 'abc',
+    loadData: createRouteDataLoader('http://fixture.test/route-data', 'abc', (_, init) => {
+      if (mode === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+      if (mode === 'http') return Promise.resolve(new Response('busy', { status: 503 }));
+      return new Promise((_, fail) => {
+        init.signal?.addEventListener('abort', () =>
+          fail(new DOMException('aborted', 'AbortError')),
+        );
+      });
+    }),
+  });
+  try {
+    const offline = await nav.navigate('/d/1').catch((e: unknown) => e);
+    expect(offline).toBeInstanceOf(RouteError);
+    expect((offline as RouteError).code).toBe('request-failed');
+    mode = 'http';
+    const failed = await nav.navigate('/d/1').catch((e: unknown) => e);
+    expect((failed as RouteError).code).toBe('request-failed');
+    mode = 'hang';
+    const abort = new AbortController();
+    const pending = nav.navigate('/d/1', { abortSignal: abort.signal });
+    await Promise.resolve();
+    abort.abort();
+    expect((await pending).status).toBe('cancelled');
+    expect(nav.current()).toBeUndefined();
+  } finally {
+    nav.dispose();
+    root.dispose();
+  }
+});
+
+test('A-72: a newer deployment generation triggers one explicit recovery and keeps the dirty draft', async () => {
+  let draftsDisposed = 0;
+  const draft = service(
+    () => {
+      onDispose(() => {
+        draftsDisposed++;
+      });
+      return { value: '' };
+    },
+    { name: 'draft', providedIn: null },
+  );
+  const routes = defineRoutes([
+    {
+      id: 'doc',
+      path: 'd/:id',
+      providers: [draft],
+      resolve: {
+        ready: (ctx) => {
+          ctx.injector.get(draft);
+          return true;
+        },
+      },
+    },
+  ]);
+  const serverMatcher = createRouteMatcher(routes, { rootId: 'deploy' });
+  // The document was rendered by v1; the data endpoint has since been redeployed as v2.
+  const v1: RouteServerOptions = { generation: 'v1' };
+  const v2: RouteServerOptions = { generation: 'v2' };
+  const initial = await prepareRouteDocument(
+    new Request('http://fixture.test/d/1'),
+    serverMatcher,
+    v1,
+  );
+  if (initial instanceof Response) throw new Error('Expected document');
+  const transfer: unknown = JSON.parse(JSON.stringify(initial.transfer));
+  initial.close();
+  expect(draftsDisposed).toBe(1);
+  draftsDisposed = 0;
+  const clientMatcher = createRouteMatcher(
+    defineRoutes([{ id: 'doc', path: 'd/:id', providers: [draft] }]),
+    { rootId: 'deploy' },
+  );
+  let requests = 0;
+  const recoveries: string[] = [];
+  const root = createInjector();
+  const history = createMemoryLocation('/d/1');
+  const nav = createNavigation(clientMatcher, {
+    injector: root,
+    location: history,
+    generation: 'v1',
+    loadData: createRouteDataLoader(
+      'http://fixture.test/route-data',
+      'v1',
+      (url, init) => {
+        requests++;
+        return handleRouteData(new Request(url, init), serverMatcher, v2);
+      },
+      { onStaleGeneration: () => recoveries.push(history.current().href) },
+    ),
+  });
+  try {
+    expect((await nav.hydrate(transfer, 'v1', '/d/1')).status).toBe('committed');
+    const committed = nav.current();
+    const frame = committed?.routes.values().next().value;
+    if (!frame) throw new Error('Expected frame');
+    const release = nav.retain(frame.match.instanceKey);
+    const edited = frame.injector.get(draft);
+    edited.value = 'unsaved edit';
+    for (const href of ['/d/2', '/d/3', '/d/2']) {
+      expect((await nav.navigate(href)).status).toBe('route-match-conflict');
+      expect(nav.current()).toBe(committed);
+    }
+    expect(requests).toBe(3);
+    // One explicit recovery notification; repeated attempts do not loop or reload.
+    expect(recoveries).toEqual(['/d/1']);
+    expect(history.current().href).toBe('/d/1');
+    expect(frame.injector.get(draft)).toBe(edited);
+    expect(edited.value).toBe('unsaved edit');
+    expect(draftsDisposed).toBe(0);
+    release();
+  } finally {
+    nav.dispose();
+    root.dispose();
+  }
+  expect(draftsDisposed).toBe(1);
 });

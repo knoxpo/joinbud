@@ -165,6 +165,8 @@ export async function prepareRouteDocument<Routes extends readonly RouteDefiniti
  * @param matcher - Server's static declarations and callbacks.
  * @param options - Request provider policy and transfer allowlist.
  * @returns JSON containing approved data, explicit redirect, conflict, denial or a bounded error.
+ * A cross-origin `Origin` header is refused with 403 and a different generation with 409
+ * `stale-generation`, both before recognition or resolution.
  */
 export async function handleRouteData<Routes extends readonly RouteDefinition[]>(
   request: Request,
@@ -173,6 +175,9 @@ export async function handleRouteData<Routes extends readonly RouteDefinition[]>
 ): Promise<Response> {
   if (request.method !== 'POST')
     return new Response(null, { status: 405, headers: { allow: 'POST' } });
+  const origin = request.headers.get('origin');
+  if (origin !== null && origin !== new URL(request.url).origin)
+    return json({ error: 'forbidden-origin' }, 403);
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
   )
@@ -197,6 +202,9 @@ export async function handleRouteData<Routes extends readonly RouteDefinition[]>
     data.instanceKeys.some((x) => typeof x !== 'string')
   )
     return json({ error: 'invalid-request' }, 400);
+  // A different deployment cannot share this plan or codec. Nothing is recognized or resolved.
+  if (options.generation && data.generation !== options.generation)
+    return json({ status: 'stale-generation' }, 409);
   try {
     const url = parseRouteUrl(data.href);
     if (url.fragment !== null) return json({ error: 'fragment-in-data-request' }, 400);

@@ -43,6 +43,7 @@ export type {
 export {
   createRouteDataLoader,
   type RouteDataLoader,
+  type RouteDataLoaderOptions,
   type RouteDataResponse,
   type RouteTransfer,
   readRouteTransfer,
