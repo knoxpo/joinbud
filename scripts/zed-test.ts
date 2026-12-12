@@ -4,6 +4,7 @@ import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dir, '..');
+const refactor = process.argv.includes('--refactor');
 const mixed = process.argv.includes('--mixed');
 const measure = process.argv.includes('--measure');
 const startup = process.argv.includes('--startup');
@@ -122,17 +123,29 @@ async function run() {
     biome: wire('biome', biome, ['lsp-proxy']),
   };
   replace(settings, JSON.stringify(config));
-  const text = [
-    "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
-    "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
-    "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
-    "matcher.href({routeId:'wrong'});",
-    "export const count: number='invalid';",
-    'debugger;',
-    'const item={quantity:2};',
-    'item.quantity;',
-    '',
-  ].join('\n');
+  const text = (
+    refactor
+      ? [
+          "import {createRouteMatcher,defineRoutes} from '@joinbud/router';",
+          "const routes=defineRoutes([{id:'invoice_detail',path:'invoices/:id'}]);",
+          "const matcher=createRouteMatcher(routes,{rootId:'demo'});",
+          "matcher.href({routeId:'invoice_detail',params:{id:'23'}});",
+          "export const count: number='invalid';",
+          'debugger;',
+          '',
+        ]
+      : [
+          "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
+          "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
+          "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
+          "matcher.href({routeId:'wrong'});",
+          "export const count: number='invalid';",
+          'debugger;',
+          'const item={quantity:2};',
+          'item.quantity;',
+          '',
+        ]
+  ).join('\n');
   const manifest = join(workspace, 'package.json'),
     tsconfig = join(workspace, 'tsconfig.json');
   replace(
@@ -167,7 +180,7 @@ async function run() {
       '--user-data-dir',
       profile,
       ...(mixed ? [plain, workspace, plainFile] : [workspace]),
-      `${fixture}:8:6`,
+      refactor ? `${fixture}:4:28` : `${fixture}:8:6`,
     ],
     {
       cwd: workspace,
@@ -195,6 +208,44 @@ async function run() {
       'configured language servers opening the fixture',
       25000,
     );
+    if (refactor) {
+      await until(
+        () => observed('joinbud', 'offeredRefactor'),
+        'route-ID refactor available',
+        25000,
+      );
+      console.log(
+        'Use code actions, choose Joinbud rename invoice_detail to invoice-detail, then save.',
+      );
+      await until(
+        () => observed('joinbud', 'resolvedRefactor', (e) => e.edits === 2),
+        'resolved two-site edit',
+        180000,
+      );
+      await until(
+        () => readFileSync(fixture, 'utf8') === text.replaceAll('invoice_detail', 'invoice-detail'),
+        'exact saved two-site change',
+        120000,
+      );
+      assert(servers.every((s) => observed(s, 'textDocument/didChange')));
+      writeFileSync(
+        join(result, 'refactor.json'),
+        JSON.stringify(
+          {
+            host,
+            platform: process.platform,
+            arch: process.arch,
+            verifiedAt: new Date().toISOString(),
+            savedReferences: 2,
+            events: events(),
+          },
+          null,
+          2,
+        ) + '\n',
+      );
+      console.log('Verified saved Joinbud route refactor in Zed');
+      return;
+    }
     await until(
       () =>
         (control ||

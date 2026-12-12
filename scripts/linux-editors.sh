@@ -29,7 +29,7 @@ echo '{"name":"joinbud-editor-fixture","private":true,"dependencies":{"@joinbud/
 echo '{"compilerOptions":{"strict":true,"noEmit":true}}' > test-results/zed-workspace/tsconfig.json
 echo '{"root":true,"linter":{"enabled":true},"formatter":{"enabled":true}}' > test-results/zed-workspace/biome.json
 {
-  echo "VSCODE_CLI=$tools/VSCode-linux-x64/bin/code"
+  echo "VSCODE_CLI=$tools/VSCode-linux-x64/code"
   echo "ZED_BINARY=$tools/zed.app/libexec/zed-editor"
   echo "ZED_TEST_CLI=$tools/zed.app/bin/zed"
   echo "ZED_TEST_NODE=$(command -v node)"

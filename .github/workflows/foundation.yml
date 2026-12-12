@@ -76,13 +76,16 @@ jobs:
       - name: Prepare the disposable desktop
         run: |
           sudo apt-get update -qq
-          sudo apt-get install --no-install-recommends -y xvfb xauth mesa-vulkan-drivers libxkbcommon-x11-0 libasound2t64 libgtk-3-0t64 libxcb-xkb1 libxcb-xinput0 libxcb-xfixes0
+          sudo apt-get install --no-install-recommends -y xvfb xauth xdotool mesa-vulkan-drivers libxkbcommon-x11-0 libasound2t64 libgtk-3-0t64 libxcb-xkb1 libxcb-xinput0 libxcb-xfixes0
           bun install --frozen-lockfile --ignore-scripts
           bun run build:packages
           cargo build --locked
           bash scripts/linux-editors.sh
       - name: Exercise VS Code and TypeScript alongside Biome and Joinbud
-        run: timeout 150s xvfb-run -a bun run test:editor:vscode
+        run: |
+          timeout 150s xvfb-run -a bun run test:editor:vscode > test-results/vscode.log 2>&1 || { tail -90 test-results/vscode.log; exit 1; }
+          tail -3 test-results/vscode.log
+          rm test-results/vscode.log
       - name: Exercise both Zed roots and server shutdown
         if: always() && env.ZED_BINARY != ''
         run: |
@@ -93,3 +96,8 @@ jobs:
           }
           test -f test-results/zed-host/mixed-restart.json
           test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Apply and save the native route refactor through the Zed action menu
+        if: always() && env.ZED_BINARY != ''
+        env:
+          XVFB_FIXTURE: "1"
+        run: timeout 100s xvfb-run -a bash scripts/linux-zed-refactor.sh

@@ -43,6 +43,12 @@ function observe(direction, msg) {
   }
   if (direction === 'in' && msg.method) {
     const doc = msg.params?.textDocument;
+    if (
+      msg.method === 'codeAction/resolve' &&
+      msg.params?.kind === 'refactor.rewrite' &&
+      msg.params?.title?.startsWith('Joinbud:')
+    )
+      pending.set(msg.id, { method: msg.method, start: now() });
     if (msg.id !== undefined && doc?.uri === process.env.JOINBUD_ZED_FILE)
       pending.set(msg.id, { method: msg.method, start: now() });
     if (msg.method === '$/cancelRequest' && pending.has(msg.params?.id))
@@ -50,6 +56,8 @@ function observe(direction, msg) {
     if (msg.method === 'initialize')
       event({
         method: 'initialize',
+        documentChanges: msg.params.capabilities?.workspace?.workspaceEdit?.documentChanges,
+        resolveEdit: msg.params.capabilities?.textDocument?.codeAction?.resolveSupport?.properties,
         synthetic:
           msg.params.rootUri === process.env.JOINBUD_ZED_ROOT ||
           msg.params.workspaceFolders?.every((f) => f.uri === process.env.JOINBUD_ZED_ROOT),
@@ -83,6 +91,17 @@ function observe(direction, msg) {
     return;
   }
   const result = msg.result;
+  if (
+    method === 'textDocument/codeAction' &&
+    Array.isArray(result) &&
+    result.some((a) => a.kind === 'refactor.rewrite' && a.title.includes('invoice-detail'))
+  )
+    event({ method: 'offeredRefactor' });
+  if (method === 'codeAction/resolve' && result?.edit?.documentChanges)
+    event({
+      method: 'resolvedRefactor',
+      edits: result.edit.documentChanges.reduce((sum, d) => sum + d.edits.length, 0),
+    });
   if (method === 'textDocument/hover') event({ method: 'hovered', elapsedMs });
   if (method === 'textDocument/diagnostic')
     event({

@@ -138,13 +138,25 @@ pub fn load(
         values
     };
     let exists = |p: &Path| overlays.contains_key(p) || p.is_file();
+    let configured = if entry.is_none() && root.join("joinbud.routes.json").is_file() {
+        let config: Value =
+            serde_json::from_reader(fs::File::open(root.join("joinbud.routes.json"))?.take(65536))?;
+        config["entry"]
+            .as_str()
+            .map(|path| normalized(&root.join(path)))
+            .filter(|p| member(p, root) && source_file(p) && exists(p))
+    } else {
+        None
+    };
     let selected = candidates
         .into_iter()
         .find(|p| member(p, root) && source_file(p) && exists(p))
+        .or_else(|| configured.clone())
         .ok_or_else(|| {
             io::Error::other("no source entry found; supply a package-relative entry path")
         })?;
     let mut pending = VecDeque::from([selected]);
+    pending.extend(configured);
     let mut seen = BTreeSet::new();
     let mut files = BTreeMap::new();
     let mut modules = BTreeMap::new();

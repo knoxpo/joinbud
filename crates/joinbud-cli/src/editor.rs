@@ -169,7 +169,7 @@ impl Session {
             "capabilities":{"positionEncoding":self.encoding.name(),
             "diagnosticProvider":{"identifier":"joinbud","interFileDependencies":true,"workspaceDiagnostics":false},
             "completionProvider":{},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,
-            "codeActionProvider":{"codeActionKinds":["quickfix"],"resolveProvider":self.can_edit},"textDocumentSync":{"openClose":true,"change":2,"save":true},
+            "codeActionProvider":{"codeActionKinds":["quickfix","refactor.rewrite"],"resolveProvider":self.can_edit},"textDocumentSync":{"openClose":true,"change":2,"save":true},
             "workspace":{"workspaceFolders":{"supported":true,"changeNotifications":true}},
             "experimental":{"joinbud":{"analyzerVersion":ANALYZER_VERSION,"documentStatus":true,"routeIdRenamePreview":self.can_edit}}}}),
         )

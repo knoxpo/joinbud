@@ -394,6 +394,10 @@ function unrelated(match: any) { match.href({routeId: 'phantom'}); }
     let dup=cli.request("textDocument/diagnostic",json!({"textDocument":route_doc}))["result"]["items"].clone();
     assert_eq!(dup.as_array().unwrap().len(), 1);
     assert_eq!(dup[0]["code"], "JB-ROUTE-001");
+    assert_eq!(
+        dup[0]["relatedInformation"][0]["location"]["uri"],
+        route_doc["uri"]
+    );
     let offset = |line: usize, needle: &str| json!({"line":line,"character":main_src.lines().nth(line).unwrap().find(needle).unwrap()+1});
     let good = json!({"textDocument":main_doc,"position":offset(3,"invoice"),"context":{"includeDeclaration":true}});
     let bad = json!({"textDocument":main_doc,"position":offset(4,"bad")});
@@ -429,6 +433,11 @@ function unrelated(match: any) { match.href({routeId: 'phantom'}); }
     );
     cli.open(&uri(&routes), route_src, 1);
     let mut rename = good.clone();
+    rename["newName"] = json!("bad");
+    assert_eq!(
+        cli.request("joinbud/previewRouteIdRename", rename.clone())["error"]["code"],
+        -32602
+    );
     rename["newName"] = json!("invoiceDetail");
     let proposed = cli.request("joinbud/previewRouteIdRename", rename.clone());
     assert_eq!(
@@ -934,4 +943,63 @@ DI.createInjector({providers:[{provide:key,useFactory:()=>42}]});
         3
     );
     cli.shutdown();
+}
+
+#[test]
+fn route_refactor_is_versioned_and_never_writes_generated_sources() {
+    let dir = ProjectDir::new();
+    fs::create_dir(dir.0.join(".joinbud")).unwrap();
+    let src = "import {defineRoutes,createRouteMatcher} from '@joinbud/router';\nconst routes=defineRoutes([{id:'invoice_detail',path:'invoices'}]);\nconst m=createRouteMatcher(routes,{rootId:'test'});\nm.href({routeId:'invoice_detail'});\nm.href({routeId:'typo'});";
+    for name in ["main.ts", ".joinbud/routes.ts"] {
+        let generated = name.starts_with('.');
+        fs::write(
+            dir.0.join("package.json"),
+            json!({"main":name,"dependencies":{"@joinbud/router":"*"}}).to_string(),
+        )
+        .unwrap();
+        let path = dir.0.join(name);
+        fs::write(&path, src).unwrap();
+        let mut cli = Client::start();
+        cli.request("initialize",json!({"rootUri":uri(&dir.0),"capabilities":{"workspace":{"workspaceEdit":{"documentChanges":true}},"textDocument":{"codeAction":{"resolveSupport":{"properties":["edit"]}}}}}));
+        cli.notify("initialized", json!({}));
+        cli.open(&uri(&path), src, 1);
+        let doc = json!({"uri":uri(&path)});
+        let pos = json!({"line":3,"character":19});
+        let list = cli.request(
+            "textDocument/codeAction",
+            json!({"textDocument":doc,"range":{"start":pos,"end":pos}}),
+        );
+        if generated {
+            assert_eq!(list["result"], json!([]));
+            assert_eq!(
+                cli.request(
+                    "joinbud/previewRouteIdRename",
+                    json!({"textDocument":doc,"position":pos,"newName":"other"})
+                )["error"]["code"],
+                -32602
+            );
+            assert_eq!(
+                cli.request(
+                    "textDocument/codeAction",
+                    json!({"textDocument":doc,"range":{"start":{"line":4,"character":19}}})
+                )["result"],
+                json!([])
+            );
+        } else {
+            let action = &list["result"][0];
+            assert_eq!(action["kind"], "refactor.rewrite", "{list}");
+            assert!(action["edit"].is_null());
+            let resolved = cli.request("codeAction/resolve", action.clone());
+            let change = &resolved["result"]["edit"]["documentChanges"][0];
+            assert_eq!(change["textDocument"]["version"], 1);
+            assert_eq!(change["edits"].as_array().unwrap().len(), 2);
+            assert_eq!(change["edits"][0]["newText"], "invoice-detail");
+            cli.change(&uri(&path), 2, json!([{"text":format!("{src}\n")}]));
+            assert_eq!(
+                cli.request("codeAction/resolve", action.clone())["error"]["code"],
+                -32801
+            );
+        }
+        cli.shutdown();
+    }
 }

@@ -39,8 +39,9 @@ writeFileSync(
   resolve(fixture, 'package.json'),
   JSON.stringify({
     name: 'joinbud-editor-fixture',
+    main: 'fixture.ts',
     private: true,
-    dependencies: { '@joinbud/signals': '*' },
+    dependencies: { '@joinbud/signals': '*', '@joinbud/router': '*' },
   }),
 );
 writeFileSync(
@@ -90,7 +91,7 @@ for (const enabled of order) {
   const child = Bun.spawn(
     [
       app,
-      '--wait',
+      ...(process.platform === 'linux' ? ['--disable-gpu', '--verbose'] : ['--wait']),
       '--disable-workspace-trust',
       '--disable-extension',
       'GitHub.copilot',
@@ -122,8 +123,10 @@ for (const enabled of order) {
     },
   );
   const code = await child.exited;
-  if (code !== 0) process.exit(code);
+  if (code !== 0 && !existsSync(resultPath)) process.exit(code);
   const report = await Bun.file(resultPath).json();
+  if (report.failure) throw Error(report.failure);
+  if (code !== 0) process.exit(code);
   if (report.native) {
     const pid = report.native.pid;
     try {
