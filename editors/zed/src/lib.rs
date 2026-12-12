@@ -15,14 +15,23 @@ impl zed::Extension for Joinbud {
         server: &LanguageServerId,
         worktree: &Worktree,
     ) -> Result<zed::Command> {
-        // `lsp.joinbud.binary.path` wins over PATH, matching Zed's built-in servers. Arguments
-        // stay fixed: the adapter never forwards configurable argv to the native process.
-        let binary = LspSettings::for_worktree(server.as_ref(), worktree)
+        // `lsp.joinbud.binary.path` wins over PATH, matching Zed's built-in servers. Project
+        // settings can set it too, so a path inside the worktree is refused (LSP-18): a cloned
+        // repository must not choose the executable. Argv is fixed and no env is forwarded.
+        let configured = LspSettings::for_worktree(server.as_ref(), worktree)
             .ok()
-            .and_then(|s| s.binary);
-        let command = binary
-            .as_ref()
-            .and_then(|b| b.path.clone())
+            .and_then(|s| s.binary)
+            .and_then(|b| b.path);
+        if let Some(path) = &configured
+            && (!path.starts_with('/')
+                || path.contains("..")
+                || path.starts_with(&worktree.root_path()))
+        {
+            return Err(format!(
+                "lsp.joinbud.binary.path must be an absolute path outside the project: {path}"
+            ));
+        }
+        let command = configured
             .or_else(|| worktree.which("joinbud"))
             .ok_or_else(|| {
                 "No native joinbud executable: put it on PATH or set lsp.joinbud.binary.path, then run joinbud doctor --editor.".to_string()
@@ -30,10 +39,7 @@ impl zed::Extension for Joinbud {
         Ok(zed::Command {
             command,
             args: vec!["lsp".into(), "--stdio".into()],
-            env: binary
-                .and_then(|b| b.env)
-                .map(|env| env.into_iter().collect())
-                .unwrap_or_default(),
+            env: Vec::new(),
         })
     }
 }
