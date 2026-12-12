@@ -36,7 +36,7 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
     (route.component !== undefined && route.loadComponent)
   )
     reject('conflicting-route-fields', route.id);
-  if (route.outlet !== undefined && (typeof route.outlet !== 'string' || !route.outlet))
+  if (route.outlet !== undefined && (typeof route.outlet !== 'string' || !route.outlet.trim()))
     reject('invalid-outlet-name', route.id);
   const pattern = route.path === '' ? [] : route.path.split('/');
   const parameters = new Set(parent?.parameters);

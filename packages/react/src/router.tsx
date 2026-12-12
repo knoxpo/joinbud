@@ -32,7 +32,52 @@ export interface RouterOutletProps {
   fallback?: ReactNode;
 }
 
+// Inspect committed placements only. A StrictMode cleanup or an abandoned
+// render must never report an outlet missing from the subsequent commit.
+function placements(frames: readonly ActiveRoute[]) {
+  const required = new Set(
+    frames.map(({ match: { trail } }) => JSON.stringify([trail.slice(0, -1), trail.at(-1)?.[0]])),
+  );
+  const counts = new Map<string, number>();
+  let live = false,
+    scheduled = false;
+  let reported = new Set<string>();
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      if (!live) return;
+      const errors = new Set<string>();
+      for (const key of required) if (!counts.has(key)) errors.add(`missing-router-outlet ${key}`);
+      for (const [key, n] of counts) if (n > 1) errors.add(`duplicate-router-outlet ${key}`);
+      for (const error of errors) if (!reported.has(error)) console.error(error);
+      reported = errors;
+    });
+  }
+  return {
+    start() {
+      live = true;
+      schedule();
+      return () => {
+        live = false;
+      };
+    },
+    register(key: string) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      schedule();
+      return () => {
+        const n = (counts.get(key) ?? 1) - 1;
+        if (n) counts.set(key, n);
+        else counts.delete(key);
+        schedule();
+      };
+    },
+  };
+}
+
 interface RenderContext {
+  outlets: ReturnType<typeof placements>;
   frames: readonly ActiveRoute[];
   retain(key: string): () => void;
   navigate(
@@ -86,10 +131,15 @@ export function RouterOutlet(props: RouterOutletProps): ReactNode {
   const rendering = useRouterContext(),
     owner = useContext(Frame);
   const ancestors = owner?.match.trail ?? [];
+  const name = props.name ?? null;
+  const key = JSON.stringify([ancestors, name]);
+  useEffect(() => rendering.outlets.register(key), [rendering, key]);
+  if (props.name !== undefined && (typeof name !== 'string' || !name.trim()))
+    throw new Error('invalid-outlet-name');
   const frame = rendering.frames.find(
     ({ match }) =>
       match.trail.length === ancestors.length + 1 &&
-      match.trail[ancestors.length][0] === (props.name ?? null) &&
+      match.trail[ancestors.length][0] === name &&
       ancestors.every(([edge, id], i) => match.trail[i][0] === edge && match.trail[i][1] === id),
   );
   return frame ? (
@@ -114,14 +164,17 @@ export function RouterProvider<Routes extends readonly RouteDefinition[]>(
     navigation.current,
     navigation.current,
   );
+  const frames = useMemo(() => (snapshot ? Array.from(snapshot.routes.values()) : []), [snapshot]);
   const rendering = useMemo<RenderContext>(
     () => ({
-      frames: snapshot ? Array.from(snapshot.routes.values()) : [],
+      frames,
+      outlets: placements(frames),
       retain: (key) => navigation.retain(key, snapshot),
       navigate: (href) => navigation.navigate(href),
     }),
-    [snapshot, navigation],
+    [snapshot, navigation, frames],
   );
+  useEffect(() => rendering.outlets.start(), [rendering]);
   return (
     <Router.Provider value={rendering}>
       <Frame.Provider value={null}>{props.children ?? <RouterOutlet />}</Frame.Provider>
