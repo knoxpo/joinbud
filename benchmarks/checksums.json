@@ -7,6 +7,7 @@
   "benchmarks/iteration-1.9/integrated.json": "90fd143346ea694ab13eb2dc416e8b6e97f293c5ee608923a8dca74913077840",
   "benchmarks/iteration-1.9/owner-memory-extended.json": "c09c905149278ab2e6d0748f3cb7f2a07b63c8ebfe88a81bc9c1300a8c3807dc",
   "benchmarks/iteration-1.9/owner-memory.json": "b0030e6bcb3390637871d94d2eb4277e1d19a4ab5a90301b29315d0eaa9c689f",
+  "benchmarks/iteration-1.9/routing-final.json": "42dd035be764ac107958f5c0621cea0a0f2e66ca87d5e2e1bba27ef3d4e5e022",
   "benchmarks/iteration-1.9/runtime.json": "adffddf4609c0870040a1e3459e862a253a020e9da2025153cb160100ead0550",
   "benchmarks/iteration-1.9/size.json": "8c6cc9a4f08d738d9cc971866f5bf1d14fc6a5994abc0265d8e5de4d4af3debc",
   "benchmarks/iteration-1.L4/native.json": "c72a399e90380c6947aa958f6d133832fcdfa8f4891e5fd7af29802e80726e7b",

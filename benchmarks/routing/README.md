@@ -38,3 +38,7 @@ Both strategies returned identical document and data transfers under fresh reque
 ## Reproduce
 
 Run `bun benchmarks/routing/run.mjs` from a checkout with the pinned workspace toolchain and dependencies. It builds the native CLI and the TypeScript packages, checks clean measured inputs, constructs temporary applications under the compiled-routes workspace and writes `test-results/routing.json`. Add `--smoke` for one pair. Runtime timings use production mode. Comparison with a selective React application remains in the separate browser benchmark. [Runner](run.mjs)
+
+## Saved policy contracts
+
+The same 30 paired rounds ran at `48caa0f9a0937b37e622efa87e037e787c65ecdd` after the generator added route-specific guard, resolver and leave types. Across the 64 routes, median initial generation was 22.58 ms for explicit declarations and 19.93 ms for file routes. Regenerating after an edit measured 19.42 ms and 17.40 ms respectively. Warm navigation medians were 0.115 ms for eager and 0.112 ms for lazy routing. Both authoring modes produced matching semantic checksums. The runner checked denied departures, guarded requests and release of retired owners. [Final paired observations and input hashes](../iteration-1.9/routing-final.json)
