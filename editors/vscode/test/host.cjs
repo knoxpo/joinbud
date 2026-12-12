@@ -1,7 +1,13 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { writeFileSync } = require('node:fs');
 const vscode = require('vscode');
+
+async function hoverText(uri, position) {
+  const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', uri, position);
+  return hovers.flatMap((h) => h.contents.map((c) => c.value ?? String(c))).join('\n');
+}
 
 async function until(check, label) {
   const deadline = Date.now() + 30000;
@@ -112,6 +118,29 @@ exports.run = async () => {
     assert(completion.items.some((item) => (item.label.label ?? item.label) === 'quantity'));
     samples.push({ editMs: submitted - t, completionMs: performance.now() - submitted });
   }
+  // A-90: Joinbud adds no completion or hover entries for TS symbols. The runner compares this
+  // semantic-token digest with a control launch that has no Joinbud extension.
+  const member = doc.getText().indexOf('item.quantity') + 'item.'.length;
+  const symbols = await vscode.commands.executeCommand(
+    'vscode.executeCompletionItemProvider',
+    uri,
+    doc.positionAt(member),
+    '.',
+  );
+  assert.equal(
+    symbols.items.filter((item) => (item.label.label ?? item.label) === 'quantity').length,
+    1,
+  );
+  assert(!symbols.items.some((item) => /joinbud/i.test(item.detail ?? '')));
+  const symbolHovers = await vscode.commands.executeCommand(
+    'vscode.executeHoverProvider',
+    uri,
+    doc.positionAt(member + 1),
+  );
+  assert.equal(symbolHovers.length, 1);
+  const tokens = await vscode.commands.executeCommand('vscode.provideDocumentSemanticTokens', uri);
+  assert(tokens?.data.length > 0, 'TypeScript semantic tokens');
+  const semanticTokens = createHash('sha256').update(tokens.data.join(',')).digest('hex');
   let routeFeatures;
   if (api) {
     // Joinbud features in the real host: shared rule diagnostic, pending-contract notice,
@@ -127,13 +156,7 @@ exports.run = async () => {
       return found.includes('JB-ROUTE-001') && found.includes('JB-CONTRACT-PENDING') && found;
     }, 'Joinbud route diagnostics');
     const use = routesDoc.positionAt(routesDoc.getText().lastIndexOf("'invoice'") + 2);
-    const hovers = await vscode.commands.executeCommand(
-      'vscode.executeHoverProvider',
-      routesUri,
-      use,
-    );
-    const hoverText = hovers.flatMap((h) => h.contents.map((c) => c.value ?? String(c))).join('\n');
-    assert.match(hoverText, /\/invoices\/:id/);
+    assert.match(await hoverText(routesUri, use), /\/invoices\/:id/);
     const definitions = await vscode.commands.executeCommand(
       'vscode.executeDefinitionProvider',
       routesUri,
@@ -150,9 +173,31 @@ exports.run = async () => {
       }),
     );
     routeFeatures = { codes: [...new Set(codes)].sort(), hover: true, definition: true };
+    // A-91: each document belongs to its own root, and a restarted server serves it again.
+    const folders = vscode.workspace.workspaceFolders;
+    if (folders.length > 1) {
+      const otherUri = vscode.Uri.joinPath(folders[1].uri, 'other.ts');
+      const otherDoc = await vscode.workspace.openTextDocument(otherUri);
+      await vscode.window.showTextDocument(otherDoc);
+      assert.equal((await api.documentStatus(otherUri)).project, folders[1].uri.toString());
+      assert.equal((await api.documentStatus(routesUri)).project, root.toString());
+      const literal = otherDoc.positionAt(otherDoc.getText().indexOf("'invoice'") + 2);
+      assert.doesNotMatch(await hoverText(otherUri, literal), /\/invoices\/:id/);
+      assert(!vscode.languages.getDiagnostics(otherUri).some((d) => d.source === 'joinbud'));
+      await vscode.commands.executeCommand('joinbud.restartServer');
+      assert.equal(api.serverInfo.name, 'joinbud');
+      await until(
+        async () => /\/invoices\/:id/.test(await hoverText(routesUri, use)),
+        'Joinbud hover after restart',
+      );
+      assert.equal((await api.documentStatus(otherUri)).project, folders[1].uri.toString());
+      routeFeatures.multiRoot = folders.length;
+      routeFeatures.restarted = true;
+    }
   }
   const result = {
     routeFeatures,
+    semanticTokens,
     host: vscode.version,
     server: api?.serverInfo.name ?? null,
     biome: biome.packageJSON.version,

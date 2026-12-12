@@ -8,13 +8,22 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { delimiter, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
 const app =
   process.env.VSCODE_CLI ??
   resolve(root, '.tools/editors/Visual Studio Code.app/Contents/Resources/app/bin/code');
-const profile = resolve(root, '.tools/editors/vscode-profile');
+const localProfile = resolve(root, '.tools/editors/vscode-profile');
+// VS Code puts its main IPC socket inside the profile; macOS caps socket paths at 103 bytes.
+const profile =
+  localProfile.length > 80
+    ? resolve(
+        tmpdir(),
+        `joinbud-vscode-${createHash('sha256').update(root).digest('hex').slice(0, 12)}`,
+      )
+    : localProfile;
 const extensions = resolve(root, '.tools/editors/vscode-extensions');
 const fixture = resolve(root, 'test-results/editor-workspace');
 const input = resolve(root, 'target/debug/joinbud');
@@ -71,6 +80,19 @@ writeFileSync(
   }),
 );
 const benchmark = process.argv.includes('--benchmark');
+// A-91: the functional run opens a multi-root workspace. The second root has no routes, so
+// Joinbud must attribute each document to its own folder. Benchmarks keep the single folder.
+const other = resolve(root, 'test-results/editor-workspace-other');
+mkdirSync(other, { recursive: true });
+writeFileSync(resolve(other, 'other.ts'), "export const routeId = 'invoice';\n");
+const multiRoot = resolve(root, 'test-results/editor.code-workspace');
+writeFileSync(
+  multiRoot,
+  JSON.stringify({
+    folders: [{ path: fixture }, { path: other }],
+    settings: { 'biome.lsp.bin': resolve(root, 'node_modules/.bin/biome') },
+  }),
+);
 const control = resolve(root, 'test-results/empty-editor-extension');
 mkdirSync(control, { recursive: true });
 writeFileSync(
@@ -82,7 +104,8 @@ writeFileSync(
     engines: { vscode: '^1.91.0' },
   }),
 );
-const order = benchmark ? [false, true, true, false, false, true, true, false] : [true];
+// The functional run adds one control launch so A-90 can compare TS semantic tokens.
+const order = benchmark ? [false, true, true, false, false, true, true, false] : [true, false];
 const results = [];
 for (const enabled of order) {
   rmSync(resultPath, { force: true });
@@ -106,7 +129,7 @@ for (const enabled of order) {
       enabled ? resolve(root, 'editors/vscode') : control,
       '--extensionTestsPath',
       resolve(root, 'editors/vscode/test/host.cjs'),
-      fixture,
+      benchmark ? fixture : multiRoot,
     ],
     {
       env: {
@@ -137,6 +160,20 @@ for (const enabled of order) {
   console.log(
     `VS Code ${report.host}: ${enabled ? 'Joinbud enabled' : 'control'}, ${report.samples.length} verified edit/completion samples.`,
   );
+}
+if (!benchmark) {
+  // A-90: Joinbud must leave the TypeScript semantic tokens exactly as the control host sees them.
+  const [joinbud, baseline] = results;
+  if (joinbud.semanticTokens !== baseline.semanticTokens)
+    throw new Error(
+      `TS semantic tokens differ with Joinbud enabled: ${joinbud.semanticTokens} vs ${baseline.semanticTokens}`,
+    );
+  // A-91: the enabled launch must have exercised both roots and a server restart.
+  if (joinbud.routeFeatures?.multiRoot !== 2 || !joinbud.routeFeatures.restarted)
+    throw new Error(
+      `Multi-root restart checks did not run: ${JSON.stringify(joinbud.routeFeatures)}`,
+    );
+  console.log(`Joinbud route features: ${JSON.stringify(joinbud.routeFeatures)}`);
 }
 if (benchmark)
   writeFileSync(
