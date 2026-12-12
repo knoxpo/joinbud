@@ -8,7 +8,7 @@ import { Index } from 'flexsearch';
 import { loader, type StaticSource } from 'fumadocs-core/source';
 import type { ReferencePage } from '../src/model';
 import { checkLinks } from './check-links';
-import { checkRuntimeExamples, inventory } from './coverage';
+import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
 import { guidePages } from './guides';
 import {
   contextualExamples,
@@ -134,13 +134,9 @@ const output = join(docsDir, '.source');
 await mkdir(output, { recursive: true });
 await writeFile(join(output, 'reference.json'), JSON.stringify({ pages, search }));
 const snapshotPath = join(docsDir, 'api-inventory.json');
-const snapshot = entries.map(({ examples, ...entry }) => ({
-  ...entry,
-  examples: examples.map(exampleUrl),
-}));
+const snapshot = inventorySnapshot(entries, exampleUrl);
 if (process.argv.includes('--check')) {
-  if (JSON.stringify(JSON.parse(await readFile(snapshotPath, 'utf8'))) !== JSON.stringify(snapshot))
-    throw new Error('Stale API inventory. Run bun run docs:generate and review the change.');
+  checkSnapshot(await readFile(snapshotPath, 'utf8'), snapshot);
 } else {
   // Use the same formatter as CI so regenerating a checked-in inventory is byte-idempotent.
   const formatted = Bun.spawnSync(
