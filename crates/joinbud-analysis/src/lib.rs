@@ -66,3 +66,6 @@ mod tests {
         assert_eq!(analyze(Path::new("broken.ts"), "import {").imports, None);
     }
 }
+
+pub mod route_project;
+pub mod routes;

@@ -43,7 +43,7 @@ impl Encoding {
             Self::Utf32 => "utf-32",
         }
     }
-    fn units(self, c: char) -> usize {
+    pub(crate) fn units(self, c: char) -> usize {
         match self {
             Self::Utf8 => c.len_utf8(),
             Self::Utf16 => c.len_utf16(),
@@ -53,12 +53,12 @@ impl Encoding {
 }
 
 #[derive(Deserialize)]
-struct Position {
+pub(crate) struct Position {
     line: usize,
     character: usize,
 }
 impl Position {
-    fn offset(&self, text: &str, encoding: Encoding) -> Result<usize, &'static str> {
+    pub(crate) fn offset(&self, text: &str, encoding: Encoding) -> Result<usize, &'static str> {
         let mut start = 0;
         for _ in 0..self.line {
             let end = text[start..]
@@ -102,14 +102,14 @@ pub(crate) struct Change {
 }
 
 pub(crate) struct Snapshot {
-    pub(crate) text: String,
+    pub(crate) text: Arc<str>,
     pub(crate) version: Option<i32>,
     pub(crate) facts: OnceLock<Analysis>,
 }
 impl Snapshot {
     fn new(text: String, version: Option<i32>) -> Arc<Self> {
         Arc::new(Self {
-            text,
+            text: text.into(),
             version,
             facts: OnceLock::new(),
         })
@@ -136,6 +136,7 @@ pub(crate) struct Project {
     pub(crate) uri: String,
     pub(crate) root: PathBuf,
     pub(crate) generation: Arc<AtomicU64>,
+    pub(crate) route_cache: Arc<std::sync::Mutex<joinbud_analysis::route_project::Cache>>,
     overlays: HashMap<PathBuf, (Arc<Snapshot>, bool)>,
     saved: HashMap<PathBuf, Arc<Snapshot>>,
 }
@@ -146,6 +147,7 @@ impl Project {
             uri,
             root,
             generation: Arc::new(AtomicU64::new(0)),
+            route_cache: Arc::default(),
             overlays: HashMap::new(),
             saved: HashMap::new(),
         })
@@ -190,7 +192,7 @@ impl Project {
         if *needs_full && changes[0].range.is_some() {
             return Err("document requires full text resynchronization");
         }
-        let mut text = previous.text.clone();
+        let mut text = previous.text.to_string();
         // A rejected incremental batch leaves the last accepted contents intact. The next
         // incremental change could refer to the rejected contents, so require a full replacement.
         self.generation.fetch_add(1, Ordering::AcqRel);
@@ -224,6 +226,25 @@ impl Project {
         if self.overlays.remove(path).is_some() {
             self.changed();
         }
+    }
+    pub(crate) fn route_overlays(
+        &self,
+    ) -> Result<joinbud_analysis::route_project::Overlays, &'static str> {
+        self.overlays
+            .iter()
+            .map(|(path, (doc, needs_full))| {
+                if *needs_full {
+                    return Err("document requires full text resynchronization");
+                }
+                Ok((
+                    path.clone(),
+                    (
+                        doc.text.clone(),
+                        doc.version.expect("open document version"),
+                    ),
+                ))
+            })
+            .collect()
     }
     pub(crate) fn saved(&self) {
         self.changed();
@@ -259,7 +280,7 @@ impl Project {
             return Err("document exceeds limit");
         }
         if let Some(previous) = self.saved.get(path)
-            && previous.text == text
+            && previous.text.as_ref() == text
         {
             return Ok(previous.clone());
         }

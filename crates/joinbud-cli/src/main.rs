@@ -3,6 +3,7 @@
 mod doctor;
 mod documents;
 mod editor;
+mod routes;
 mod wire;
 
 use std::io;
@@ -15,6 +16,8 @@ fn main() -> ExitCode {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["check"] => routes::check(None),
+        ["check", "--entry", entry] => routes::check(Some(std::path::Path::new(entry))),
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
         ["doctor", "--editor"] => doctor::run(),
         ["--version"] => {
@@ -26,7 +29,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         _ => Err(io::Error::other(
-            "usage: joinbud lsp --stdio | joinbud doctor --editor | joinbud --version",
+            "usage: joinbud lsp --stdio | joinbud doctor --editor | joinbud check [--entry FILE] | joinbud --version",
         )),
     };
     match result {

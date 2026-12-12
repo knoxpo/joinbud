@@ -308,3 +308,262 @@ fn changing_nested_roots_rehomes_open_buffers_and_disk_edits_advance_generation(
     assert!(next["analysisGeneration"].as_u64() > first["analysisGeneration"].as_u64());
     cli.shutdown();
 }
+
+#[test]
+fn route_features_share_saved_diagnostics_and_guard_versioned_repairs() {
+    let dir = ProjectDir::new();
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"demo","main":"./main.ts","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+    )
+    .unwrap();
+    let route_src = r#"import { defineRoutes as routesOf } from '@joinbud/router';
+export const routes = routesOf([
+  { id: 'workspace', path: 'workspaces/:workspaceId', children: [
+    /** Open the invoice worksheet. */
+    { id: 'invoice', path: 'invoices/:id', outlet: 'details', query: { page: codec } },
+    { id: 'twice', path: 'x' }, { id: 'twice', path: 'y' }
+  ] }
+]);
+function shadow(routesOf: any) { return routesOf([{ id: 'shadow', path: 's' }, { id: 'shadow', path: 't' }]); }
+"#;
+    let main_src = r#"import { createRouteMatcher as make } from '@joinbud/router';
+import { routes } from './routes.js';
+const match = make(routes, { rootId: 'disk' });
+match.href({routeId: 'invoice'});
+match.href({routeId: 'bad'});
+function unrelated(match: any) { match.href({routeId: 'phantom'}); }
+"#;
+    let main = dir.0.join("main.ts");
+    let routes = dir.0.join("routes.ts");
+    fs::write(&main, main_src).unwrap();
+    fs::write(&routes, route_src).unwrap();
+    fs::write(
+        dir.0.join("unreachable.ts"),
+        route_src.replace("twice", "outside"),
+    )
+    .unwrap();
+    let check = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .arg("check")
+        .current_dir(&dir.0)
+        .output()
+        .unwrap();
+    assert!(!check.status.success());
+    let output = String::from_utf8(check.stdout).unwrap();
+    assert!(
+        output.contains("JB-ROUTE-001") && output.contains("JB-ROUTE-002"),
+        "{output}"
+    );
+    assert!(
+        !output.contains("phantom")
+            && !output.contains("shadow")
+            && !output.contains("unreachable")
+    );
+    let mut cli = Client::start();
+    cli.request("initialize",json!({"rootUri":uri(&dir.0),"capabilities":{
+        "workspace":{"workspaceEdit":{"documentChanges":true}},"textDocument":{"codeAction":{"resolveSupport":{"properties":["edit"]}}}}}));
+    cli.notify("initialized", json!({}));
+    cli.open(&uri(&main), main_src, 1);
+    let main_doc = json!({"uri":uri(&main)});
+    let route_doc = json!({"uri":uri(&routes)});
+    let problems =
+        cli.request("textDocument/diagnostic", json!({"textDocument":main_doc}))["result"]["items"]
+            .clone();
+    assert_eq!(problems.as_array().unwrap().len(), 1);
+    assert_eq!(problems[0]["code"], "JB-ROUTE-002");
+    let dup=cli.request("textDocument/diagnostic",json!({"textDocument":route_doc}))["result"]["items"].clone();
+    assert_eq!(dup.as_array().unwrap().len(), 1);
+    assert_eq!(dup[0]["code"], "JB-ROUTE-001");
+    let offset = |line: usize, needle: &str| json!({"line":line,"character":main_src.lines().nth(line).unwrap().find(needle).unwrap()+1});
+    let good = json!({"textDocument":main_doc,"position":offset(3,"invoice"),"context":{"includeDeclaration":true}});
+    let bad = json!({"textDocument":main_doc,"position":offset(4,"bad")});
+    let completions =
+        cli.request("textDocument/completion", bad.clone())["result"]["items"].clone();
+    assert!(
+        completions
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["label"] == "invoice")
+    );
+    let hover = cli.request("textDocument/hover", good.clone())["result"]["contents"]["value"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for term in [
+        "workspaces/:workspaceId/invoices/:id",
+        "details",
+        "page",
+        "Open the invoice worksheet.",
+    ] {
+        assert!(hover.contains(term), "{hover}");
+    }
+    let def = cli.request("textDocument/definition", good.clone());
+    assert_eq!(def["result"]["uri"], route_doc["uri"]);
+    assert_eq!(
+        cli.request("textDocument/references", good.clone())["result"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    cli.open(&uri(&routes), route_src, 1);
+    let mut rename = good.clone();
+    rename["newName"] = json!("invoiceDetail");
+    let proposed = cli.request("joinbud/previewRouteIdRename", rename.clone());
+    assert_eq!(
+        proposed["result"]["preview"].as_array().unwrap().len(),
+        2,
+        "{proposed}"
+    );
+    let proof = json!({"data":proposed["result"]["data"]});
+    let commit = cli.request("joinbud/resolveRouteIdRename", proof.clone());
+    assert_eq!(
+        commit["result"]["documentChanges"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let action=cli.request("textDocument/codeAction",json!({"textDocument":main_doc,"range":problems[0]["range"],"context":{"diagnostics":problems}}))["result"]
+        .as_array().unwrap().iter().find(|a|a["data"]["replacement"]=="invoice").unwrap().clone();
+    assert!(action.get("edit").is_none());
+    let resolved = cli.request("codeAction/resolve", action.clone());
+    assert_eq!(
+        resolved["result"]["edit"]["documentChanges"][0]["textDocument"]["version"],
+        1
+    );
+    assert_eq!(
+        resolved["result"]["edit"]["documentChanges"][0]["edits"][0]["newText"],
+        "invoice"
+    );
+    cli.change(
+        &uri(&main),
+        2,
+        json!([{"text":main_src.replace("'bad'","'invoice'")}]),
+    );
+    assert_eq!(
+        cli.request("codeAction/resolve", action)["error"]["code"],
+        -32801
+    );
+    assert_eq!(
+        cli.request("joinbud/resolveRouteIdRename", proof)["error"]["code"],
+        -32801
+    );
+    assert_eq!(
+        cli.request("textDocument/diagnostic", json!({"textDocument":main_doc}))["result"]["items"],
+        json!([])
+    );
+    cli.change(
+        &uri(&routes),
+        2,
+        json!([{"text":route_src.replace("'invoice'","'unsaved-only'")} ]),
+    );
+    let pending = cli.request("textDocument/completion", good.clone());
+    assert!(
+        pending["result"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["label"] != "unsaved-only")
+    );
+    assert_eq!(fs::read_to_string(main).unwrap(), main_src);
+    cli.shutdown();
+}
+
+#[test]
+fn literal_lazy_module_navigation_inherits_the_parent_and_dynamic_loaders_remain_unknown() {
+    let root = ProjectDir::new();
+    let main = root.0.join("main.ts");
+    let lazy = root.0.join("lazy.ts");
+    fs::write(
+        root.0.join("package.json"),
+        r#"{"source":"main.ts","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+    )
+    .unwrap();
+    fs::write(&lazy,"import * as R from '@joinbud/router';\nexport const lazy = R.defineRoutes([{id: 'billing.item', path: 'items/:itemId'}]);").unwrap();
+    let text = r#"import {defineRoutes,createRouteMatcher} from '@joinbud/router';
+const routes=defineRoutes([{id:'area',path:'areas/:areaId',loadChildren:()=>import('./lazy.js').then(m=>m.lazy)}]);
+const match=createRouteMatcher(routes,{rootId:'root'});
+match.href({routeId:'billing.item'});
+const unknown=defineRoutes([{id:'nav',path:'nav',loadChildren:getRuntimeChildren}]);
+const maybe=createRouteMatcher(unknown,{rootId:'other'});
+maybe.href({routeId:'dynamic.item'});
+"#;
+    fs::write(&main, text).unwrap();
+    let mut cli = Client::start();
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&root.0),"capabilities":{}}),
+    );
+    cli.notify("initialized", json!({}));
+    let pos = json!({"textDocument":{"uri":uri(&main)},"position":{"line":3,"character":23}});
+    let def = cli.request("textDocument/definition", pos.clone());
+    assert_eq!(def["result"]["uri"], uri(&lazy), "{def}");
+    let hover = cli.request("textDocument/hover", pos);
+    assert!(
+        hover["result"]["contents"]["value"]
+            .as_str()
+            .unwrap()
+            .contains("/areas/:areaId/items/:itemId")
+    );
+    let references = cli.request("textDocument/references",json!({"textDocument":{"uri":uri(&lazy)},"position":{"line":1,"character":43},"context":{"includeDeclaration":false}}));
+    assert_eq!(references["result"][0]["uri"], uri(&main), "{references}");
+    let diag = cli.request(
+        "textDocument/diagnostic",
+        json!({"textDocument":{"uri":uri(&main)}}),
+    );
+    assert_eq!(diag["result"]["items"], json!([]));
+    cli.shutdown();
+}
+
+#[test]
+fn route_graph_requests_cancel_and_remain_isolated_across_two_packages() {
+    let root = ProjectDir::new();
+    let a = root.0.join("one");
+    let b = root.0.join("two");
+    let text = "import {defineRoutes, createRouteMatcher} from '@joinbud/router';\nconst routes = defineRoutes([{id:'same',path:'reports'}]);\nconst matcher = createRouteMatcher(routes,{rootId:'root'});\nmatcher.href({routeId:'same'});\n";
+    for dir in [&a, &b] {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(
+            dir.join("package.json"),
+            r#"{"main":"main.ts","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+        )
+        .unwrap();
+        fs::write(dir.join("main.ts"), text).unwrap();
+    }
+    // Keep the first request busy with a cold parse while the transport accepts cancellation.
+    let mut sizable = text.to_owned();
+    for i in 0..12_000 {
+        sizable.push_str(&format!("export const fixture{i} = {i};\n"));
+    }
+    fs::write(a.join("main.ts"), sizable).unwrap();
+    let mut client = Client::start();
+    let roots = json!([{"uri":uri(&a),"name":"one"},{"uri":uri(&b),"name":"two"}]);
+    client.request(
+        "initialize",
+        json!({"workspaceFolders":roots,"capabilities":{}}),
+    );
+    client.notify("initialized", json!({}));
+    let diag = json!({"textDocument":{"uri":uri(&a.join("main.ts"))}});
+    for id in [100, 101] {
+        client.send(
+            json!({"jsonrpc":"2.0","id":id,"method":"textDocument/diagnostic","params":diag}),
+        );
+    }
+    client.notify("$/cancelRequest", json!({"id":101}));
+    let first = client.recv();
+    let cancelled = client.recv();
+    assert_eq!(first["id"], 100, "{first}");
+    assert_eq!(first["result"]["items"], json!([]));
+    assert_eq!(cancelled["id"], 101, "{cancelled}");
+    assert_eq!(cancelled["error"]["code"], -32800, "{cancelled}");
+    for dir in [&a, &b] {
+        let document = uri(&dir.join("main.ts"));
+        let refs=client.request("textDocument/references",json!({"textDocument":{"uri":document},"position":{"line":3,"character":25},"context":{"includeDeclaration":true}}));
+        let entries = refs["result"].as_array().unwrap();
+        assert_eq!(entries.len(), 2, "{refs}");
+        assert!(entries.iter().all(|s| s["uri"] == document), "{refs}");
+    }
+    client.shutdown();
+}

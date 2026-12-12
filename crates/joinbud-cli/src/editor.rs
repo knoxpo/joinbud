@@ -31,6 +31,7 @@ fn log(message: &str) -> Value {
 
 type Pending = Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>;
 struct Work {
+    route: Option<crate::routes::Request>,
     id: Value,
     key: String,
     path: PathBuf,
@@ -54,6 +55,12 @@ impl Work {
         if let Some(stale) = self.stale() {
             return stale;
         }
+        if let Some(request) = &self.route {
+            return match request.result(&self.path, self.generation, &|| self.stale().is_some()) {
+                Ok(value) => answer(&self.id, value),
+                Err((code, why)) => error(&self.id, code, &why),
+            };
+        }
         let facts = self
             .doc
             .facts
@@ -76,6 +83,8 @@ enum Phase {
     Shutdown,
 }
 struct Session {
+    can_edit: bool,
+    entry: Option<PathBuf>,
     phase: Phase,
     projects: Vec<Project>,
     encoding: Encoding,
@@ -134,12 +143,25 @@ impl Session {
         documents::update_projects(&mut self.projects, &[], projects)?;
         self.encoding =
             Encoding::negotiate(&params["capabilities"]["general"]["positionEncodings"]);
+        self.can_edit = params.pointer("/capabilities/workspace/workspaceEdit/documentChanges")
+            == Some(&Value::Bool(true))
+            && params
+                .pointer("/capabilities/textDocument/codeAction/resolveSupport/properties")
+                .and_then(Value::as_array)
+                .is_some_and(|v| v.iter().any(|field| field == "edit"));
+        self.entry = params
+            .pointer("/initializationOptions/joinbud/entry")
+            .and_then(Value::as_str)
+            .map(PathBuf::from);
         self.phase = Phase::Negotiated;
         Ok(
             json!({"serverInfo":{"name":"joinbud","version":env!("CARGO_PKG_VERSION")},
-            "capabilities":{"positionEncoding":self.encoding.name(),"textDocumentSync":{"openClose":true,"change":2,"save":true},
+            "capabilities":{"positionEncoding":self.encoding.name(),
+            "diagnosticProvider":{"identifier":"joinbud","interFileDependencies":true,"workspaceDiagnostics":false},
+            "completionProvider":{},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,
+            "codeActionProvider":{"codeActionKinds":["quickfix"],"resolveProvider":self.can_edit},"textDocumentSync":{"openClose":true,"change":2,"save":true},
             "workspace":{"workspaceFolders":{"supported":true,"changeNotifications":true}},
-            "experimental":{"joinbud":{"analyzerVersion":ANALYZER_VERSION,"documentStatus":true}}}}),
+            "experimental":{"joinbud":{"analyzerVersion":ANALYZER_VERSION,"documentStatus":true,"routeIdRenamePreview":self.can_edit}}}}),
         )
     }
 
@@ -213,17 +235,39 @@ impl Session {
         Ok(())
     }
 
-    fn status(&mut self, id: &Value, params: &Value) -> Result<(), &'static str> {
-        let path = documents::path(
-            params["textDocument"]["uri"]
-                .as_str()
-                .ok_or("missing document URI")?,
-        )?;
+    fn enqueue(&mut self, id: &Value, method: &str, params: &Value) -> Result<(), &'static str> {
+        let uri = if matches!(
+            method,
+            "codeAction/resolve" | "joinbud/resolveRouteIdRename"
+        ) {
+            &params["data"]["uri"]
+        } else {
+            &params["textDocument"]["uri"]
+        };
+        let path = documents::path(uri.as_str().ok_or("missing document URI")?)?;
+        let encoding = self.encoding;
+        let can_edit = self.can_edit;
+        let entry = self.entry.clone();
         let project = self.project(&path)?;
         let doc = project.snapshot(&path)?;
+        let route = if method == "joinbud/documentStatus" {
+            None
+        } else {
+            Some(crate::routes::Request {
+                method: method.into(),
+                params: params.clone(),
+                workspace: project.root.clone(),
+                overlays: project.route_overlays()?,
+                cache: project.route_cache.clone(),
+                encoding,
+                can_edit,
+                entry,
+            })
+        };
         let cancelled = Arc::new(AtomicBool::new(false));
         let key = id.to_string();
         let job = Work {
+            route,
             id: id.clone(),
             key: key.clone(),
             path,
@@ -265,8 +309,17 @@ impl Session {
                 }
                 Some(answer(id, Value::Null))
             }
-            "joinbud/documentStatus" => self
-                .status(id, params)
+            "joinbud/documentStatus"
+            | "textDocument/diagnostic"
+            | "textDocument/completion"
+            | "textDocument/hover"
+            | "textDocument/definition"
+            | "textDocument/references"
+            | "textDocument/codeAction"
+            | "codeAction/resolve"
+            | "joinbud/previewRouteIdRename"
+            | "joinbud/resolveRouteIdRename" => self
+                .enqueue(id, method, params)
                 .err()
                 .map(|msg| error(id, -32602, msg)),
             _ => Some(error(id, -32601, "method not found")),
@@ -292,6 +345,8 @@ pub(crate) fn run(mut input: impl BufRead, output: impl Write + Send) -> io::Res
             Ok(())
         });
         let mut state = Session {
+            can_edit: false,
+            entry: None,
             phase: Phase::New,
             projects: Vec::new(),
             encoding: Encoding::Utf16,
@@ -349,6 +404,8 @@ mod tests {
     fn cancelled_and_superseded_requests_cannot_publish_source_facts() {
         let (jobs, work) = mpsc::sync_channel(1);
         let mut state = Session {
+            can_edit: false,
+            entry: None,
             phase: Phase::Running,
             encoding: Encoding::Utf16,
             projects: vec![Project::new("file:///workspace".into()).unwrap()],
