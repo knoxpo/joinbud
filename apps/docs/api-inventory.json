@@ -818,12 +818,13 @@
   {
     "name": "createRouteDataLoader",
     "description": "Construct the matching POST transport for subsequent guarded client navigation.",
-    "signature": "export declare function createRouteDataLoader(endpoint: string, generation: string, transport?: (url: string, init: RequestInit) => Promise<Response>): RouteDataLoader;",
+    "signature": "export declare function createRouteDataLoader(endpoint: string, generation: string, transport?: (url: string, init: RequestInit) => Promise<Response>, recovery?: RouteDataLoaderOptions): RouteDataLoader;",
     "notes": [
       "@param endpoint - Same-origin data endpoint in a browser, or an absolute test/server endpoint.",
       "@param generation - Current route manifest and data contract generation.",
       "@param transport - Fetch implementation, defaulting to the host fetch.",
-      "@returns An abort-aware data loader that validates the response and reports conflicts explicitly."
+      "@param recovery - Optional one-time stale-generation notification.",
+      "@returns An abort-aware data loader that validates the response and reports conflicts explicitly.\nA network or HTTP failure rejects with `RouteError('request-failed')`, distinct from a\n`cancelled` navigation outcome."
     ],
     "packageName": "@joinbud/router",
     "interfaceTable": false,
@@ -1618,7 +1619,7 @@
       "@param request - JSON body with protocol, generation, rootId, href and expected instanceKeys.",
       "@param matcher - Server's static declarations and callbacks.",
       "@param options - Request provider policy and transfer allowlist.",
-      "@returns JSON containing approved data, explicit redirect, conflict, denial or a bounded error."
+      "@returns JSON containing approved data, explicit redirect, conflict, denial or a bounded error.\nA cross-origin `Origin` header is refused with 403 and a different generation with 409\n`stale-generation`, both before recognition or resolution."
     ],
     "packageName": "@joinbud/router/server",
     "interfaceTable": false,
@@ -4206,6 +4207,24 @@
     "examples": ["/docs/examples/route-server"]
   },
   {
+    "name": "RouteDataLoaderOptions",
+    "description": "Optional recovery policy for a route data loader.",
+    "signature": "export interface RouteDataLoaderOptions {\n    readonly onStaleGeneration?: () => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "onStaleGeneration",
+        "description": "Called at most once per loader when the server reports a different deployment generation.\nThe navigation still settles as `route-match-conflict` and keeps its committed route and drafts;\nthe host decides explicitly how to recover, for example by saving drafts before a document load.",
+        "signature": "readonly onStaleGeneration?: () => void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "RouteDataResponse",
     "description": "Structured result of an independently guarded data request.",
     "signature": "export type RouteDataResponse = {\n    readonly status: 'data';\n    readonly transfer: RouteTransfer;\n} | {\n    readonly status: 'denied' | 'route-match-conflict';\n} | {\n    readonly status: 'redirect';\n    readonly href: string;\n};",
@@ -4634,7 +4653,7 @@
   },
   {
     "name": "RouterLink",
-    "description": "Navigate on an ordinary primary click while preserving native link semantics.",
+    "description": "Navigate on an ordinary primary click while preserving native link semantics.\nModified clicks, non-self targets and downloads keep the browser's behavior. A link whose path\nand query equal the committed page receives `aria-current=\"page\"` unless one is supplied.\nNavigation errors are rethrown to the nearest error boundary; their messages carry route codes\nand keys, never query or form values.",
     "signature": "export declare function RouterLink(props: RouterLinkProps): ReactNode;",
     "notes": [
       "@param props - A root-relative href and ordinary anchor properties.",
@@ -4750,7 +4769,7 @@
   {
     "name": "RouterProviderProps",
     "description": "Props for a rendering root backed by one request or application navigation.",
-    "signature": "export interface RouterProviderProps<Routes extends readonly RouteDefinition[]> {\n    navigation: Navigation<Routes>;\n    children?: ReactNode;\n}",
+    "signature": "export interface RouterProviderProps<Routes extends readonly RouteDefinition[]> {\n    navigation: Navigation<Routes>;\n    children?: ReactNode;\n    title?: (snapshot: NavigationSnapshot<Routes>) => string | undefined;\n    focus?: false | ((snapshot: NavigationSnapshot<Routes>) => Element | null | undefined);\n    location?: LocationAdapter;\n}",
     "notes": ["@typeParam Routes - Declarations recognized by this navigation owner."],
     "packageName": "@joinbud/react/router",
     "interfaceTable": true,
@@ -4766,6 +4785,24 @@
         "name": "children",
         "description": "Root layout. Defaults to a primary outlet.",
         "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "title",
+        "description": "Derive `document.title` from each committed snapshot, including the first. Return\nundefined to leave the title unchanged.",
+        "signature": "title?: (snapshot: NavigationSnapshot<Routes>) => string | undefined;",
+        "notes": []
+      },
+      {
+        "name": "focus",
+        "description": "Select the element focused after a later navigation changes the path or query. The default\nis the first `[data-route-focus]` element, else the first `h1`. A target without a\n`tabindex` receives `tabindex=\"-1\"`. Pass false to leave focus to the application.",
+        "signature": "focus?: false | ((snapshot: NavigationSnapshot<Routes>) => Element | null | undefined);",
+        "notes": []
+      },
+      {
+        "name": "location",
+        "description": "The browser history adapter given to the navigation. When supplied, the provider takes manual\nscroll restoration: a new entry scrolls to its fragment target or the top, and a revisited\nentry restores its saved position.",
+        "signature": "location?: LocationAdapter;",
         "notes": []
       }
     ],
