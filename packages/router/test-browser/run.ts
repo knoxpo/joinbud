@@ -3,21 +3,29 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
-const dist = join(import.meta.dir, '../dist');
-const assets = new Set((await readdir(dist)).filter((name) => name.endsWith('.js')));
-assert(assets.has('index.js'), 'Build @joinbud/router before the browser test');
+const assets = new Map<string, string>();
+for (const [prefix, relative] of [
+  ['dist', '../dist'],
+  ['di', '../../di/dist'],
+  ['signals', '../../signals/dist'],
+]) {
+  const directory = join(import.meta.dir, relative);
+  for (const file of await readdir(directory))
+    if (file.endsWith('.js')) assets.set(`/${prefix}/${file}`, join(directory, file));
+}
 const server = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
   fetch(request) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith('/dist/')) {
-      const name = path.slice('/dist/'.length);
-      return assets.has(name)
-        ? new Response(Bun.file(join(dist, name)))
-        : new Response(null, { status: 404 });
-    }
-    return new Response(Bun.file(join(import.meta.dir, 'index.html')));
+    const asset = assets.get(path);
+    if (asset) return new Response(Bun.file(asset));
+    if (/^\/(?:dist|di|signals)\//.test(path)) return new Response(null, { status: 404 });
+    return new Response(
+      Bun.file(
+        join(import.meta.dir, path.startsWith('/guard/') ? 'navigation.html' : 'index.html'),
+      ),
+    );
   },
 });
 try {
@@ -68,9 +76,37 @@ try {
     assert.equal((await entry(replacement.href, 3)).key, item.key);
     await page.reload();
     assert.equal((await entry(replacement.href, 0)).key, item.key);
+    for (const foreign of [false, true]) {
+      await page.goto(new URL('/guard/home', server.url).href);
+      await page.waitForFunction(
+        () => document.querySelector('#committed')?.textContent === '/guard/home',
+      );
+      if (foreign) await page.getByRole('button', { name: 'Add external entry' }).click();
+      await page.getByRole('button', { name: 'Edit invoice' }).click();
+      await page.waitForFunction(
+        () => document.querySelector('#committed')?.textContent === '/guard/invoice/1',
+      );
+      await page.getByLabel('Draft').fill('unsaved form');
+      await page.goBack();
+      if (foreign) {
+        await page.waitForFunction(
+          () => document.querySelector('#error')?.textContent === 'history-recovery-required',
+        );
+        assert.equal(new URL(page.url()).pathname, '/guard/foreign');
+      } else {
+        await page.waitForFunction(
+          () =>
+            document.querySelector('#checks')?.textContent === '1' &&
+            location.pathname === '/guard/invoice/1',
+        );
+      }
+      assert.equal(await page.locator('#committed').textContent(), '/guard/invoice/1');
+      assert.equal(await page.getByLabel('Draft').inputValue(), 'unsaved form');
+      assert.equal(await page.locator('#checks').textContent(), '1');
+    }
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} passed encoded parameter, entry identity, push/replace/back/forward/reload and foreign state preservation.`,
+      `Chrome ${browser.version()} passed encoded parameter, entry identity, push/replace/back/forward/reload foreign state preservation, guarded back restoration, and explicit foreign-entry recovery with the draft retained.`,
     );
   } finally {
     await browser.close();

@@ -13,5 +13,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test:browser": "bun test-browser/run.ts"
+  },
+  "dependencies": {
+    "@joinbud/di": "workspace:*"
   }
 }

@@ -118,3 +118,79 @@ if (typeof window !== 'undefined') {
   });
   stop();
 }
+
+// Route policies use the candidate's context for entry and the committed owner's draft for exit.
+import { createInjector, service } from '@joinbud/di';
+import {
+  type ActiveRoute,
+  createNavigation,
+  type EntryContext,
+  type EntryGuard,
+  type GuardDecision,
+  type LeaveContext,
+  type NavigateOptions,
+  type Navigation,
+  type NavigationOptions,
+  type NavigationResult,
+  type NavigationSnapshot,
+  type QueryParamMap,
+  type RecognitionOptions,
+  type ResolvedData,
+  type RoutePolicies,
+  type RouteResolver,
+} from '@joinbud/router';
+
+const scratch = service(() => ({ text: '' }), { name: 'Draft', providedIn: null });
+const mayEdit: EntryGuard = (ctx: EntryContext): GuardDecision =>
+  !ctx.abortSignal.aborted && ctx.route.params.id !== 'locked';
+const summary: RouteResolver<RouteMatch, string> = (ctx) => {
+  const query: QueryParamMap = ctx.route.queryParamMap;
+  return `${ctx.route.params.id}:${query.get('view') ?? 'full'}`;
+};
+const policies: RoutePolicies = {
+  providers: [scratch],
+  canActivate: [mayEdit],
+  canDeactivate: [(ctx: LeaveContext) => Boolean(ctx.to.href) && !ctx.injector.get(scratch).text],
+  resolve: { summary },
+};
+const editorRoutes = defineRoutes([
+  { id: 'edit', path: 'edit/:id', ...policies },
+  { id: 'list', path: 'list' },
+]);
+const editorMatcher = createRouteMatcher(editorRoutes, { rootId: 'invoice-app' });
+const recognition: RecognitionOptions = { allow: (route) => route.route.id !== 'disabled' };
+assert.equal((await editorMatcher.recognize('/list', recognition)).matches.length, 1);
+const root = createInjector();
+const navigationOptions: NavigationOptions = {
+  injector: root,
+  location: createMemoryLocation('/list'),
+};
+const navigation: Navigation<typeof editorRoutes> = createNavigation(
+  editorMatcher,
+  navigationOptions,
+);
+try {
+  const attempt: NavigateOptions = { history: 'replace' };
+  const result: NavigationResult<typeof editorRoutes> = await navigation.navigate(
+    '/edit/42?view=compact',
+    attempt,
+  );
+  assert(result.status === 'committed');
+  const snapshot: NavigationSnapshot<typeof editorRoutes> = result.snapshot;
+  const key = snapshot.plan.get('edit')?.instanceKey;
+  assert(key);
+  const frame: ActiveRoute | undefined = snapshot.routes.get(key);
+  assert(frame);
+  const data: ResolvedData = frame.data;
+  assert.equal(data.summary, '42:compact');
+  const release = navigation.retain(key, snapshot);
+  frame.injector.get(scratch).text = 'unsaved note';
+  assert.deepEqual(await navigation.navigate({ routeId: 'list' }), { status: 'denied' });
+  assert.equal(navigation.current(), snapshot);
+  frame.injector.get(scratch).text = '';
+  assert.equal((await navigation.navigate({ routeId: 'list' })).status, 'committed');
+  release();
+} finally {
+  navigation.dispose();
+  root.dispose();
+}

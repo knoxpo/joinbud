@@ -1,3 +1,4 @@
+import type { RecognitionOptions, RoutePolicies } from './policy.js';
 import type { OwnerTrail, RouteUrl } from './url.js';
 
 /** Convert one repeated raw query field into application data and encode typed navigation inputs.
@@ -18,7 +19,7 @@ export interface QueryCodec<Input, Output> {
 }
 
 /** Static authoring model used by explicit configuration and generated route declarations. */
-export interface RouteDefinition {
+export interface RouteDefinition extends RoutePolicies {
   /** Stable application-wide identifier, independent of path and ancestry. */
   readonly id: string;
   /** Relative slash-separated pattern supporting literals, :parameters, an empty path or terminal **. */
@@ -102,6 +103,18 @@ type Target<E> = E extends Signature
  */
 export type RouteTarget<Routes extends readonly RouteDefinition[]> = Target<Entry<Routes[number]>>;
 
+/** Read-only view of decoded query fields on a route snapshot. */
+export interface QueryParamMap {
+  /** First raw decoded value, or null if absent.
+   * @param name - Ordinary query parameter name.
+   */
+  get(name: string): string | null;
+  /** All raw decoded values for one name in their original relative order.
+   * @param name - Ordinary query parameter name.
+   */
+  getAll(name: string): readonly string[];
+}
+
 /** One recognized route instance in a candidate plan.
  * @typeParam Params - Decoded inherited path parameter fields.
  * @typeParam Query - Validated values produced by codecs visible to this route.
@@ -118,6 +131,10 @@ export interface RouteMatch<
   readonly instanceKey: string;
   /** Decoded path parameter values from this route and its ancestors. */
   readonly params: Params;
+  /** Raw repeated values from the navigation URL. */
+  readonly queryParamMap: QueryParamMap;
+  /** Browser fragment for this attempt, or null on an HTTP document/data request. */
+  readonly fragment: string | null;
   /** Parsed query values available on this route. */
   readonly queryParams: Query;
 }
@@ -165,14 +182,16 @@ export interface RouterOptions {
 export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {
   /** Match a complete URL without importing route components or committing state.
    * @param href - Raw root-relative URL.
+   * @param options - Optional policy for approving prefixes before loading child definitions.
    * @returns All matched route instances and decoded data, or rejects with a RouteError.
    */
-  recognize(href: string): Promise<RoutePlan<Routes>>;
+  recognize(href: string, options?: RecognitionOptions): Promise<RoutePlan<Routes>>;
   /** Construct an absolute root-relative link by stable route ID.
    * @param target - Route-specific inherited parameters and typed query inputs.
+   * @param validate - Verify structural recognition by default. A navigation pipeline can defer validation to guarded recognition.
    * @returns A canonical URL. Cold lazy targets require a static ancestor hint.
    */
-  href(target: RouteTarget<Routes>): Promise<string>;
+  href(target: RouteTarget<Routes>, validate?: boolean): Promise<string>;
   /** Apply a named outlet edit relative to a recognized owner, preserving sibling branches.
    * @param plan - Candidate supplying the existing URL and owner identities.
    * @param owner - An instance from this same plan, or null for this router's root.

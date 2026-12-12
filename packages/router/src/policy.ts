@@ -1,0 +1,164 @@
+import type { Injector, Provider, Resolver } from '@joinbud/di';
+import type { LocationAdapter } from './location.js';
+import type { RouteDefinition, RouteMatch, RoutePlan, RouteTarget } from './model.js';
+
+/** Values already resolved for one route. Resolver names are literal keys. */
+export type ResolvedData = Readonly<Record<string, unknown>>;
+/** A guard may allow, deny or return a redirect that the caller can follow explicitly. */
+export type GuardDecision = boolean | { readonly redirectTo: string };
+/** Context for candidate recognition, entry, and resolution.
+ * @typeParam Match - Route-specific typed parameter and query view.
+ */
+export interface EntryContext<Match extends RouteMatch = RouteMatch> {
+  /** Immutable snapshot for the candidate route being evaluated. */
+  readonly route: Match;
+  /** Lookup scoped to the candidate route or the ancestor declaring a child policy. */
+  readonly injector: Resolver;
+  /** Aborted on cancellation, supersession, request abort or navigation disposal. */
+  readonly abortSignal: AbortSignal;
+  /** Immediate parent's resolved data, available in resolution after entry checks. */
+  readonly parentData: ResolvedData;
+  /** Ancestor whose child guard is running. Other policy stages omit this value. */
+  readonly policyOwner?: RouteMatch;
+}
+
+/** Committed state for one route instance, retained until successful navigation retires its owner. */
+export interface ActiveRoute {
+  /** Matched committed parameters, query and placement. */
+  readonly match: RouteMatch;
+  /** Route-owned injector used by mounted consumers. */
+  readonly injector: Injector;
+  /** Resolved data for this committed snapshot. */
+  readonly data: ResolvedData;
+}
+
+/** Leave checks use the current route and data, with the pending destination supplied separately. */
+export interface LeaveContext {
+  /** Current committed route's match. */
+  readonly current: RouteMatch;
+  /** Data belonging to current, including edits only if explicitly stored by the application. */
+  readonly data: ResolvedData;
+  /** Immutable proposed plan, distinct from the currently committed route. */
+  readonly to: RoutePlan<readonly RouteDefinition[]>;
+  /** Lookup rooted in the exiting route, where dirty-form services live. */
+  readonly injector: Resolver;
+  /** Cancellation signal for this leave decision. */
+  readonly abortSignal: AbortSignal;
+}
+
+/** Candidate-stage policy callback, synchronous or asynchronous.
+ * @typeParam Match - Match contract for this policy's route.
+ */
+export type EntryGuard<Match extends RouteMatch = RouteMatch> = {
+  /** Decide whether this attempt may continue.
+   * @param context - Immutable candidate values and the attempt's lookup and cancellation handles.
+   * @returns Authorization, denial or an explicit redirect.
+   */
+  evaluate(context: EntryContext<Match>): GuardDecision | Promise<GuardDecision>;
+}['evaluate'];
+/** Return data for one resolver key after authorization. Parent resolver data is available.
+ * @typeParam Match - Match contract for this resolver's route.
+ * @typeParam Value - Value made available in the committed frame's data.
+ */
+export type RouteResolver<Match extends RouteMatch = RouteMatch, Value = unknown> = {
+  /** Resolve a value for one candidate route.
+   * @param context - Validated route and data from the immediate resolved parent.
+   * @returns Data held until successful navigation publication.
+   */
+  evaluate(context: EntryContext<Match>): Value | Promise<Value>;
+}['evaluate'];
+
+/** Provider, guard, and resolver declaration fields shared by explicit and generated routes. */
+export interface RoutePolicies {
+  /** Local dependencies. A changed route identity receives a distinct child injector. */
+  readonly providers?: readonly Provider[];
+  /** Before loading child definitions, false skips this candidate and allows a sibling match. */
+  readonly canMatch?: readonly EntryGuard[];
+  /** Run against the candidate route before any resolver is allowed to execute. */
+  readonly canActivate?: readonly EntryGuard[];
+  /** Evaluate descendants from this ancestor's policy injector. */
+  readonly canActivateChild?: readonly EntryGuard[];
+  /** Deepest departing committed routes decide first. A denial preserves current owners and data. */
+  readonly canDeactivate?: readonly ((
+    context: LeaveContext,
+  ) => GuardDecision | Promise<GuardDecision>)[];
+  /** Named resolvers execute parent before child. Their output remains private until commit. */
+  readonly resolve?: Readonly<Record<string, RouteResolver>>;
+}
+
+/** Hook for recognition policy. Direct headless matching can omit it for structural analysis. */
+export interface RecognitionOptions {
+  /** Evaluate a structurally matching prefix before importing children.
+   * @param route - Recognized ancestor parameters, query, placement and identity.
+   * @returns False to try the next declared candidate.
+   */
+  readonly allow?: (route: RouteMatch) => boolean | Promise<boolean>;
+}
+
+/** Navigation's immutable published state. There is no active snapshot until the first commit.
+ * @typeParam Routes - Root declarations and their typed lookup surface.
+ */
+export interface NavigationSnapshot<Routes extends readonly RouteDefinition[]> {
+  /** Complete recognized URL and route tree. */
+  readonly plan: RoutePlan<Routes>;
+  /** Route-owned frames in dependency order, accessible by match.instanceKey. */
+  readonly routes: ReadonlyMap<string, ActiveRoute>;
+}
+
+/** Outcome of a navigation request; rejected promises represent failed imports, resolvers or input.
+ * @typeParam Routes - Route declarations used by the owned navigation.
+ */
+export type NavigationResult<Routes extends readonly RouteDefinition[]> =
+  | { readonly status: 'committed'; readonly snapshot: NavigationSnapshot<Routes> }
+  | { readonly status: 'denied' | 'superseded' | 'cancelled' | 'route-match-conflict' }
+  | { readonly status: 'redirect'; readonly href: string };
+
+/** Browser or request-specific owner for one independent navigation pipeline. */
+export interface NavigationOptions {
+  /** Root injector, owned and disposed by the caller. */
+  readonly injector: Injector;
+  /** Optional history adapter. Servers omit it. */
+  readonly location?: LocationAdapter;
+  /** Receive history recovery errors and errors thrown by publication subscribers or finalizers. */
+  readonly onHistoryError?: (error: unknown) => void;
+}
+
+/** Per-attempt settings, including the expected server branch plan for guarded data requests. */
+export interface NavigateOptions {
+  /** Abort this attempt with its originating request. */
+  readonly abortSignal?: AbortSignal;
+  /** Browser push, replace or no history write. Defaults to push. */
+  readonly history?: 'push' | 'replace' | 'none';
+  /** Expected route instance keys, in recognized order, checked before resolving protected data. */
+  readonly expectedPlan?: readonly string[];
+}
+
+/** Browser or request-local navigation with cancellation, ordered policies and retained DI owners.
+ * @typeParam Routes - Route declarations accepted by typed navigation.
+ */
+export interface Navigation<Routes extends readonly RouteDefinition[]> {
+  /** Read the last accepted state. */
+  current(): NavigationSnapshot<Routes> | undefined;
+  /** Observe committed changes only.
+   * @param listener - Callback notified after publishing the new snapshot.
+   * @returns An idempotent unsubscribe function.
+   */
+  subscribe(listener: () => void): () => void;
+  /** Begin a navigation and supersede any previous in-flight attempt.
+   * @param target - Typed route target or root-relative URL.
+   * @param options - Cancellation, history and optional expected-plan policy.
+   * @returns The explicit outcome of this attempt.
+   */
+  navigate(
+    target: RouteTarget<Routes> | string,
+    options?: NavigateOptions,
+  ): Promise<NavigationResult<Routes>>;
+  /** Lease an active frame while its mounted UI needs its services, including ancestor owners.
+   * @param instanceKey - Identity from the snapshot used for rendering.
+   * @param snapshot - Snapshot that supplied this key. Defaults to current.
+   * @returns An idempotent function releasing activation and deferred retirement.
+   */
+  retain(instanceKey: string, snapshot?: NavigationSnapshot<Routes>): () => void;
+  /** Cancel pending work, unsubscribe history and release unleased route owners. */
+  dispose(): void;
+}

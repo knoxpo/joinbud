@@ -7,6 +7,7 @@ import type {
   RouterOptions,
   RuntimeTarget,
 } from './model.js';
+import type { RecognitionOptions } from './policy.js';
 import {
   checkSegment,
   type OutletBranch,
@@ -186,26 +187,56 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
   const tree = registry(routes);
   const plans = new WeakSet<RoutePlan<Routes>>();
 
-  async function branch(
-    items: readonly Declaration[],
-    segments: readonly string[],
-    edge: string | null,
-    parent?: Candidate,
-  ): Promise<Candidate[] | undefined> {
-    for (const item of items) {
-      if ((item.route.outlet ?? null) !== edge) continue;
-      const match = consume(item, segments, parent);
-      if (!match) continue;
-      const children = await tree.children(item);
-      const nested = await branch(children, match.next, null, match.node);
-      if (nested) return [match.node, ...nested];
-      if (!match.next.length) return [match.node];
-    }
-    return undefined;
-  }
-
-  async function recognize(href: string): Promise<RoutePlan<Routes>> {
+  async function recognize(
+    href: string,
+    policy: RecognitionOptions = {},
+  ): Promise<RoutePlan<Routes>> {
     const url = parseRouteUrl(href);
+    const raw = new Map<string, string[]>();
+    for (const [key, value] of url.queryPairs) {
+      const current = raw.get(key);
+      if (current) current.push(value);
+      else raw.set(key, [value]);
+    }
+    const queryParamMap = Object.freeze({
+      get: (key: string) => raw.get(key)?.[0] ?? null,
+      getAll: (key: string) => Object.freeze([...(raw.get(key) ?? [])]),
+    });
+    const cache = new WeakMap<Candidate, RouteMatch>();
+    function snapshot(node: Candidate): RouteMatch {
+      const existing = cache.get(node);
+      if (existing) return existing;
+      const match = Object.freeze({
+        route: node.declaration.route,
+        trail: node.trail,
+        params: Object.freeze(node.params),
+        queryParams: readQuery(node.declaration.codecs, raw),
+        queryParamMap,
+        fragment: url.fragment,
+        instanceKey: JSON.stringify([options.rootId, node.trail, node.path]),
+      });
+      cache.set(node, match);
+      return match;
+    }
+    async function branch(
+      items: readonly Declaration[],
+      segments: readonly string[],
+      edge: string | null,
+      parent?: Candidate,
+    ): Promise<Candidate[] | undefined> {
+      for (const item of items) {
+        if ((item.route.outlet ?? null) !== edge) continue;
+        const match = consume(item, segments, parent);
+        if (!match) continue;
+        if (policy.allow && !(await policy.allow(snapshot(match.node)))) continue;
+        const children = await tree.children(item);
+        const nested = await branch(children, match.next, null, match.node);
+        if (nested) return [match.node, ...nested];
+        if (!match.next.length) return [match.node];
+      }
+      return undefined;
+    }
+
     // A router containing only named roots can have an empty primary branch.
     const primary = await branch(tree.root, url.primary, null);
     if (!primary && (url.primary.length || tree.root.some((item) => !item.route.outlet)))
@@ -222,27 +253,15 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
       if (!found) reject('unmatched-outlet', edge);
       nodes.push(...found);
     }
-    const raw = new Map<string, string[]>();
-    for (const [key, value] of url.queryPairs) {
-      const current = raw.get(key);
-      if (current) current.push(value);
-      else raw.set(key, [value]);
-    }
     const activeCodecs = new Map<string, unknown>();
     const matches: RouteMatch[] = nodes.map((node) => {
-      const { route, codecs } = node.declaration;
+      const { codecs } = node.declaration;
       for (const [key, codec] of codecs) {
         if (activeCodecs.has(key) && activeCodecs.get(key) !== codec)
           reject('query-codec-conflict', key);
         activeCodecs.set(key, codec);
       }
-      return Object.freeze({
-        route,
-        trail: node.trail,
-        params: Object.freeze(node.params),
-        queryParams: readQuery(codecs, raw),
-        instanceKey: JSON.stringify([options.rootId, node.trail, node.path]),
-      });
+      return snapshot(node);
     });
     const plan: RoutePlan<Routes> = {
       rootId: options.rootId,
@@ -256,7 +275,7 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
     return Object.freeze(plan);
   }
 
-  async function href(target: RuntimeTarget) {
+  async function href(target: RuntimeTarget, validate = true) {
     if (!tree.byId.has(target.routeId)) {
       const hints =
         options.lazyAncestors && Object.hasOwn(options.lazyAncestors, target.routeId)
@@ -316,6 +335,7 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
       queryPairs,
       fragment: target.fragment ?? null,
     });
+    if (!validate) return result;
     const plan = await recognize(result);
     if (!plan.matches.some((match) => match.route.id === target.routeId))
       reject('shadowed-route', target.routeId);
@@ -324,7 +344,7 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
 
   return {
     recognize,
-    href: (target) => href(target as RuntimeTarget),
+    href: (target, validate) => href(target as RuntimeTarget, validate),
     async outletHref(plan, owner, name, segments) {
       if (!plans.has(plan) || (owner && !plan.matches.includes(owner))) reject('foreign-owner');
       const declaration = owner ? tree.byId.get(owner.route.id) : undefined;

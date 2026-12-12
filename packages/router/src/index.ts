@@ -6,6 +6,7 @@ export {
   type LocationEntry,
 } from './location.js';
 export { createRouteMatcher } from './matcher.js';
+export type { QueryParamMap } from './model.js';
 export {
   defineRoutes,
   type QueryCodec,
@@ -16,6 +17,23 @@ export {
   type RouterOptions,
   type RouteTarget,
 } from './model.js';
+export { createNavigation } from './navigation.js';
+export type {
+  ActiveRoute,
+  EntryContext,
+  EntryGuard,
+  GuardDecision,
+  LeaveContext,
+  NavigateOptions,
+  Navigation,
+  NavigationOptions,
+  NavigationResult,
+  NavigationSnapshot,
+  RecognitionOptions,
+  ResolvedData,
+  RoutePolicies,
+  RouteResolver,
+} from './policy.js';
 export {
   type OutletBranch,
   type OwnerTrail,
