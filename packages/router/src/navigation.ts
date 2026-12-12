@@ -285,7 +285,8 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       const sharedHref = serializeRouteUrl({ ...plan.url, fragment: null });
       if (
         transfer &&
-        (transfer.href !== sharedHref ||
+        ((options.generation !== undefined && transfer.generation !== options.generation) ||
+          transfer.href !== sharedHref ||
           transfer.rootId !== plan.rootId ||
           transfer.routes.length !== plan.matches.length ||
           transfer.routes.some((r, i) => r.instanceKey !== plan.matches[i].instanceKey))
@@ -423,7 +424,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         transfer.href !== serializeRouteUrl({ ...url, fragment: null })
       )
         return { status: 'route-match-conflict' };
-      return navigate(transfer.href, { history: 'none' }, transfer);
+      return navigate(serializeRouteUrl(url), { history: 'none' }, transfer);
     },
     subscribe(listener) {
       checkOpen();
