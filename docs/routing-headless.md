@@ -1,0 +1,31 @@
+# 1.R1 · Headless routing
+
+`@joinbud/router` matches first-party application URLs in Bun, a browser or a server host. It has zero package dependencies. The [invoice example](../apps/docs/examples/routing.ts) uses a lazy feature under a workspace path, inherits both parameter values and opens an invoice's named inspector alongside the items page.
+
+## Declare and recognize routes
+
+`defineRoutes` preserves literal route IDs, paths, children and codec types. The same route model accepts a static component, a separate `loadComponent` callback, an inline child list or a `loadChildren` callback. A group may omit its component. Paths support literals, whole-segment `:name` parameters, empty paths and terminal `**` wildcards scoped to their branch. A route's ID is globally unique within the router. Ancestry follows the declared tree.
+
+`createRouteMatcher(routes, {rootId})` builds the index of eagerly declared routes. Recognition evaluates declarations in order and selects the first complete match. It loads the child definitions needed along candidate paths. Recognizing or formatting a URL leaves lazy component loaders untouched. Concurrent calls through the same matcher share one in-flight child import. The matcher publishes a loaded group only after validating its declarations. A failed import rejects with `lazy-load-failed` and releases its pending entry, allowing a later explicit request to try again.
+
+A successful `recognize(href)` returns a candidate plan. `plan.get(id)` infers the inherited parameter and decoded query fields for the selected ID. `plan.url.queryPairs` retains repeated raw query fields, including fields outside an individual route's codec contract. The plan's `instanceKey` reflects the root ID, placement trail and consumed concrete segments. Retained ancestors keep their keys when a child outlet opens. Changing a business parameter produces a new key. Assign distinct root IDs to independent applications, and reuse the matching ID across one server/client pair.
+
+Query codecs validate raw repeated values and serialize typed inputs. The matcher calls each applicable parser with an empty list for an absent field. Defaults and required-value errors therefore belong to the codec. Share the same codec object when overlapping active routes use the same query key. Codec callbacks should be pure and return immutable application values.
+
+## Build links
+
+`matcher.href(target)` infers placement from the declaration, accepts the target ID's inherited parameters, invokes its query serializers and verifies that the constructed URL actually recognizes the requested ID. A shadowed declaration or invalid query produces a diagnostic. A wildcard serves incoming URLs and cannot serve as a typed link target.
+
+A cold link to an ID inside an unloaded feature needs an index indicating where that ID is declared. `RouterOptions.lazyAncestors` supplies the ordered lazy owner IDs. An initial URL match can instead discover its branch directly. This iteration accepts the index explicitly for a cold typed link. The planned 1.R5 generator will supply it from source declarations. The runtime never searches unrelated lazy modules for a guessed target. Invalid or absent metadata produces `invalid-lazy-hint` or `unknown-route-id`.
+
+`outletHref(plan, owner, name, segments)` edits one outlet in a recognized plan. A null owner selects this router's root. A null path closes the addressed outlet and descendants. Omitted sibling assignments survive. A handle from another plan is rejected. Empty and nested pathless owners are addressed through the [wire grammar](routing-url.md). The method validates the new complete plan before returning the shareable URL.
+
+## Coordinate history
+
+The memory and browser location adapters expose `current`, `push`, `replace`, `go` and `onPop`. Each managed entry has a lineage, index and unique key. A replacement preserves its key. Browser traversals are asynchronous. Subscribe to `onPop` to observe the resulting entry. Foreign browser entries have null coordinates and retain their existing history state on replacement. This supplies coordinates for later cancellation/recovery work. Navigation commit, guards, resolver execution, DI scopes and dirty-draft confirmation belong to 1.R2.
+
+## Verification
+
+From the workspace root, run `bun test packages/router`, `bun run typecheck` and `bun run examples:check`. Build the router with `bun run --cwd packages/router build`, then run `bun run --cwd packages/router test:browser` with an installed Chrome or `CHROME_PATH`. The browser fixture exercises an encoded slash through the address bar, managed and foreign history entries, replacement, backward/forward traversal and a direct reload.
+
+The executable tests use the [35-case URL corpus](../tests/fixtures/router/url-cases.json), lazy import failure/retry, shadowed targets, independent concurrent parameter views, nested named branches, preserved siblings and negative TypeScript targets. React rendering, SSR data authorization, hydration matching, generated file routes, VS Code/Zed IntelliSense and routing benchmarks have their own Phase 1 gates.

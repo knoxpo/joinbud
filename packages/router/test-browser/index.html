@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Router history fixture</title></head>
+  <body>
+    <button id="push" type="button">Open item</button>
+    <button id="replace" type="button">Replace fragment</button>
+    <button id="foreign" type="button">Visit foreign entry</button>
+    <output id="entry"></output>
+    <script type="module">
+      import { createBrowserLocation, createRouteMatcher, defineRoutes } from '/dist/index.js';
+
+      const location = createBrowserLocation(window, 'history-fixture');
+      const matcher = createRouteMatcher(defineRoutes([
+        { id: 'root', path: '' }, { id: 'item', path: 'items/:id' }, { id: 'other', path: 'outside' }
+      ]), { rootId: 'history-fixture' });
+      let pops = 0;
+      const show = async () => {
+        const entry = location.current();
+        const plan = await matcher.recognize(entry.href);
+        document.querySelector('#entry').textContent = JSON.stringify({
+          ...entry, pops, itemId: plan.get('item')?.params.id, foreignValue: history.state?.other
+        });
+      };
+      location.onPop(() => { pops++; void show(); });
+      document.querySelector('#push').onclick = async () => {
+        location.push(await matcher.href({ routeId: 'item', params: { id: 'a/b' }, fragment: 'first' }));
+        await show();
+      };
+      document.querySelector('#replace').onclick = async () => {
+        location.replace(`${location.current().href.split('#')[0]}#replaced`);
+        await show();
+      };
+      document.querySelector('#foreign').onclick = async () => {
+        history.pushState({other: 'owned elsewhere'}, '', '/outside');
+        await show();
+      };
+      await show();
+    </script>
+  </body>
+</html>
