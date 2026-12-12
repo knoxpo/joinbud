@@ -28,7 +28,7 @@ Explicitly owned effects schedule a deduplicated microtask at activation or afte
 | A-08  | Build a diamond and observe its final sum. Change a source while a selected value remains equal. Verify coherent reads, reference reuse and the exact delivery count.                      |
 | A-09  | Write during nested batches, read explicitly before their outer exit and throw. Verify the retained value, settled notification count and successful subsequent subscriptions and updates. |
 
-These semantics follow §7 and the three acceptance descriptions in the recovered v1.1 PRD. The repository source ledger tracks the outstanding v1.4 comparison.
+The [v1.4 PRD](specification/v1.4/Joinbud_PRD.md) describes the reactive contract in §7 and A-07–09.
 
 ## Scope lifetime and error delivery
 
