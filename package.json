@@ -18,14 +18,15 @@
     "docs:dev": "bun run --cwd apps/docs dev",
     "docs:generate": "bun run --cwd apps/docs generate",
     "docs:build": "bun run --cwd apps/docs build",
-    "docs:check": "bun run --cwd apps/docs check",
+    "docs:check": "bun scripts/tasks.ts docs:check",
     "examples:check": "bun scripts/tasks.ts examples:check",
     "quality": "bun scripts/tasks.ts quality",
     "test:browser": "bun scripts/browser.ts test",
     "test:ssr": "bun test apps/baseline/src/ssr.test.tsx",
     "bench": "bun scripts/browser.ts bench",
     "analyze": "bun scripts/analyze.ts",
-    "verify:phase": "bun scripts/tasks.ts verify:phase"
+    "verify:phase": "bun scripts/tasks.ts verify:phase",
+    "verify:install": "bun scripts/locked-install.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

@@ -1,12 +1,13 @@
 //! Native Joinbud compiler transport. Stdout is exclusively for framed responses.
+#![deny(missing_docs, rustdoc::broken_intra_doc_links)]
 
+use joinbud_compiler::{MAX_FRAME_BYTES, read_frame, write_frame};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 const PROTOCOL: u8 = 1;
-const MAX_FRAME: usize = 1_048_576;
 const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
 #[derive(Deserialize, Serialize)]
@@ -37,40 +38,6 @@ struct Source {
     source: String,
 }
 
-fn invalid(message: &str) -> io::Error {
-    io::Error::new(ErrorKind::InvalidData, message)
-}
-
-fn read_frame(reader: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
-    let mut length = [0; 4];
-    // Distinguish clean EOF between requests from a truncated header.
-    loop {
-        match reader.read(&mut length[..1]) {
-            Ok(0) => return Ok(None),
-            Ok(_) => break,
-            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    reader.read_exact(&mut length[1..])?;
-    let length = u32::from_be_bytes(length) as usize;
-    if !(1..=MAX_FRAME).contains(&length) {
-        return Err(invalid("invalid frame length"));
-    }
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body)?;
-    Ok(Some(body))
-}
-
-fn write_frame(writer: &mut impl Write, body: &[u8]) -> io::Result<()> {
-    if !(1..=MAX_FRAME).contains(&body.len()) {
-        return Err(invalid("invalid response length"));
-    }
-    writer.write_all(&(body.len() as u32).to_be_bytes())?;
-    writer.write_all(body)?;
-    writer.flush()
-}
-
 fn digest_valid(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -99,7 +66,7 @@ fn dispatch(active: &mut Option<String>, request: &Request) -> Result<Value, &'s
             return Err("invalid handshake");
         }
         *active = Some(h.session_id.clone());
-        return Ok(json!({"maxFrameBytes": MAX_FRAME}));
+        return Ok(json!({"maxFrameBytes": MAX_FRAME_BYTES}));
     }
     if active.as_ref() != Some(&h.session_id) {
         return Err("session handshake required");

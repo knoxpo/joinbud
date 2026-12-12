@@ -1,21 +1,8 @@
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-
-const localTools = resolve('.tools');
-const environment = { ...process.env, RUSTDOCFLAGS: '-D warnings' };
-if (existsSync(resolve(localTools, 'cargo/bin/cargo'))) {
-  Object.assign(environment, {
-    CARGO_HOME: resolve(localTools, 'cargo'),
-    RUSTUP_HOME: resolve(localTools, 'rustup'),
-    PATH: [resolve(localTools, 'cargo/bin'), process.env.PATH].join(
-      process.platform === 'win32' ? ';' : ':',
-    ),
-  });
-}
-
+import { readFileSync } from 'node:fs';
+import { nativeEnvironment } from './native-env';
 function run(...cmd: string[]) {
   const result = Bun.spawnSync(cmd, {
-    env: environment,
+    env: nativeEnvironment,
     stdin: 'inherit',
     stdout: 'inherit',
     stderr: 'inherit',
@@ -23,18 +10,24 @@ function run(...cmd: string[]) {
   if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);
 }
 const rust = (...args: string[]) => run('cargo', ...args);
-const signals = () => run('bun', 'run', '--cwd', 'packages/signals', 'build');
+function packages() {
+  for (const manifest of new Bun.Glob('packages/*/package.json').scanSync('.')) {
+    const cwd = manifest.slice(0, -'/package.json'.length);
+    const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
+    if (pkg.scripts?.build) run('bun', 'run', '--cwd', cwd, 'build');
+  }
+}
 const native = () => rust('build', '--locked', '-p', 'joinbud-compiler');
 const docs = (task: string) => run('bun', 'run', '--cwd', 'apps/docs', task);
 const biome = (...args: string[]) => run('bun', 'run', 'biome', ...args);
 const tasks: Record<string, () => void> = {
   build() {
-    signals();
+    packages();
     native();
     run('bun', 'run', '--cwd', 'apps/baseline', 'build');
   },
   typecheck() {
-    signals();
+    packages();
     run('bun', 'run', 'tsc', '-p', 'tsconfig.json');
     run('bun', 'run', 'tsc', '-p', 'apps/docs/tsconfig.json');
   },
@@ -51,17 +44,24 @@ const tasks: Record<string, () => void> = {
     rust('fmt', '--all', '--', '--check');
   },
   test() {
+    packages();
     native();
     rust('test', '--workspace', '--locked');
     run('bun', 'test', 'packages', 'apps/baseline', 'tests');
   },
   'examples:check'() {
     native();
-    signals();
+    packages();
     run('bun', 'run', 'tsc', '-p', 'apps/docs/tsconfig.json');
     const files = [...new Bun.Glob('apps/docs/examples/*.{ts,tsx}').scanSync('.')].sort();
     if (files.length === 0) throw new Error('No runnable API examples');
     for (const file of files) run('bun', file);
+  },
+  'docs:check'() {
+    native();
+    rust('doc', '--locked', '--workspace', '--no-deps');
+    rust('test', '--locked', '--workspace', '--doc');
+    docs('check');
   },
   quality() {
     tasks['format:check']();
@@ -69,8 +69,7 @@ const tasks: Record<string, () => void> = {
     tasks.typecheck();
     tasks.test();
     tasks['examples:check']();
-    rust('doc', '--locked', '--workspace', '--no-deps');
-    docs('check');
+    tasks['docs:check']();
   },
   'verify:phase'() {
     tasks.build();
@@ -78,5 +77,5 @@ const tasks: Record<string, () => void> = {
   },
 };
 const task = process.argv[2];
-if (!Object.hasOwn(tasks, task)) throw new Error('Unknown workspace task: ' + task);
+if (!Object.hasOwn(tasks, task)) throw new Error(`Unknown workspace task: ${task}`);
 tasks[task]();

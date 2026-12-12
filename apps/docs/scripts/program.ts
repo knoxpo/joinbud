@@ -1,0 +1,47 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import ts from 'typescript-api';
+
+export const docsDir = resolve(import.meta.dir, '..');
+export const root = resolve(docsDir, '../..');
+export const examplePaths = readdirSync(join(docsDir, 'examples'))
+  .filter((name) => name.endsWith('.ts'))
+  .sort()
+  .map((name) => join(docsDir, 'examples', name));
+
+/** Each public subpath contributes its declaration surface, including contributor-only tools. */
+export function entryPoints() {
+  const entries = new Map<string, string>();
+  const packages = join(root, 'packages');
+  for (const dir of readdirSync(packages, { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue;
+    const pkgDir = join(packages, dir.name);
+    const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
+    if (!pkg.exports) continue;
+    const paths =
+      typeof pkg.exports === 'string' ||
+      !Object.keys(pkg.exports).some((key) => key.startsWith('.'))
+        ? { '.': pkg.exports }
+        : pkg.exports;
+    for (const [key, target] of Object.entries(paths)) {
+      const path = typeof target === 'string' ? target : (target as { types?: string }).types;
+      if (!path || key.includes('*'))
+        throw new Error(`Unresolved public export: ${pkg.name} ${key}`);
+      entries.set(pkg.name + key.slice(1), join(pkgDir, path));
+    }
+  }
+  return entries;
+}
+
+/** Use the compiler's package resolver for examples, including type-only and aliased imports. */
+export function createProgram(paths: string[]) {
+  return ts.createProgram(paths, {
+    target: ts.ScriptTarget.ES2023,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    allowImportingTsExtensions: true,
+    strict: true,
+    skipLibCheck: true,
+    noEmit: true,
+  });
+}

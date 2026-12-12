@@ -1,0 +1,27 @@
+name: Foundation
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Install locked JS dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build baseline and native compiler
+        run: bun run build
+      - name: Run foundation quality checks
+        run: bun run quality
+      - name: Inspect phase boundary
+        run: bun run verify:phase
+      - name: Exercise production React and hydration
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:browser
+      - name: Check tracked-source cleanliness
+        run: git diff --exit-code HEAD

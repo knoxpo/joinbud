@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
+import { nativeEnvironment } from './native-env';
 
 interface Manifest {
   name: string;
@@ -24,7 +25,7 @@ function inspectPackage(name: string) {
   if (inspected.has(name)) return;
   inspected.add(name);
   const manifest = manifests.get(name);
-  if (!manifest) throw new Error('Unresolved first-party package: ' + name);
+  if (!manifest) throw new Error(`Unresolved first-party package: ${name}`);
   for (const dep of Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies })) {
     if (forbidden.test(dep))
       throw new Error(`Unexpected tooling/compute dependency in ${name}: ${dep}`);
@@ -35,14 +36,34 @@ inspectPackage('@joinbud/react-baseline');
 inspectPackage('@joinbud/signals');
 const outputs = [];
 for (const name of assets) {
-  const bytes = await readFile('apps/baseline/dist/' + name);
+  const bytes = await readFile(`apps/baseline/dist/${name}`);
   if (
     forbidden.test(name) ||
     bytes.subarray(0, 4).equals(Buffer.from([0, 97, 115, 109])) ||
     forbidden.test(bytes.toString('utf8'))
   ) {
-    throw new Error('Unexpected compute or tooling in browser asset ' + name);
+    throw new Error(`Unexpected compute or tooling in browser asset ${name}`);
   }
   outputs.push({ name, bytes: bytes.length, gzip: gzipSync(bytes).length });
 }
-console.log(JSON.stringify({ inspectedPackages: [...inspected], outputs }, null, 2));
+// Cargo's resolved default graph includes active transitive native dependencies.
+const tree = Bun.spawnSync(
+  ['cargo', 'tree', '--workspace', '--locked', '--edges', 'normal,build', '--prefix', 'none'],
+  { env: nativeEnvironment },
+);
+if (tree.exitCode !== 0) throw new Error(tree.stderr.toString());
+const crates = [
+  ...new Set(
+    tree.stdout
+      .toString()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.split(' ')[0]),
+  ),
+].sort();
+for (const crate of crates) {
+  if (/^(?:wasm-|wasmtime|wasmer|js-sys|web-sys|joinbud-(?:rust|go)-compute)/.test(crate)) {
+    throw new Error(`Phase 1 native dependency graph contains ${crate}`);
+  }
+}
+console.log(JSON.stringify({ inspectedPackages: [...inspected], crates, outputs }, null, 2));

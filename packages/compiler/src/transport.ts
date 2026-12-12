@@ -63,13 +63,16 @@ export class Transport {
       contentHash: emptyHash,
       optionsHash: emptyHash,
     };
-    this.ready = this.send('hello', control, {}).then((result) => {
-      if (result.maxFrameBytes !== maxBytes) {
-        const error = new Error('Incompatible compiler handshake');
+    this.ready = this.send('hello', control, {})
+      .then((result) => {
+        if (result.maxFrameBytes !== maxBytes) {
+          throw new Error('Incompatible compiler handshake');
+        }
+      })
+      .catch((error: Error) => {
         this.stop(error);
         throw error;
-      }
-    });
+      });
   }
 
   send(

@@ -1,0 +1,278 @@
+[
+  {
+    "name": "CompilerEnvironment",
+    "description": "Runtime target that owns an independent revision stream for a source.",
+    "signature": "export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "members": [],
+    "examples": ["/docs/examples/native-analysis"]
+  },
+  {
+    "name": "CompilerHost",
+    "description": "Owns one lazy native compiler process and a single current build generation.",
+    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    close(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "members": [
+      {
+        "name": "beginBuild",
+        "description": "Start a build, superseding outstanding work from earlier builds.",
+        "signature": "beginBuild(): string;",
+        "notes": ["@returns The generation token required by analyze."]
+      },
+      {
+        "name": "analyze",
+        "description": "Measure a source using the persistent native analyzer.",
+        "signature": "analyze(input: CompilerInput): Promise<SourceMetrics>;",
+        "notes": [
+          "@param input - Current build, source revision and complete module contents.",
+          "@returns Metrics for this snapshot after checking request and session identity."
+        ]
+      },
+      {
+        "name": "close",
+        "description": "Terminate the process and reject any pending work. Idempotent.",
+        "signature": "close(): void;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-analysis"]
+  },
+  {
+    "name": "CompilerInput",
+    "description": "A source snapshot belonging to one active build.",
+    "signature": "export interface CompilerInput {\n    sourceId: string;\n    environment: CompilerEnvironment;\n    sourceRevision: number;\n    buildGeneration: string;\n    source: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "members": [
+      {
+        "name": "sourceId",
+        "description": "Stable logical module identifier used to track edits within the target.",
+        "signature": "sourceId: string;",
+        "notes": []
+      },
+      {
+        "name": "environment",
+        "description": "Runtime for which the module is being analyzed.",
+        "signature": "environment: CompilerEnvironment;",
+        "notes": []
+      },
+      {
+        "name": "sourceRevision",
+        "description": "Nonnegative integer increasing when this module's contents change.",
+        "signature": "sourceRevision: number;",
+        "notes": []
+      },
+      {
+        "name": "buildGeneration",
+        "description": "Opaque token returned by the most recent beginBuild call.",
+        "signature": "buildGeneration: string;",
+        "notes": []
+      },
+      {
+        "name": "source",
+        "description": "Complete source text encoded as UTF-8 across the native boundary.",
+        "signature": "source: string;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-analysis"]
+  },
+  {
+    "name": "CompilerOptions",
+    "description": "Native compiler process and resource limits for a single host.",
+    "signature": "export interface CompilerOptions {\n    binary?: string;\n    timeoutMs?: number;\n    maxPending?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "members": [
+      {
+        "name": "binary",
+        "description": "Path to a built joinbud-compiler; defaults to the workspace debug build.",
+        "signature": "binary?: string;",
+        "notes": []
+      },
+      {
+        "name": "timeoutMs",
+        "description": "Deadline in milliseconds for each protocol operation, including the handshake.",
+        "signature": "timeoutMs?: number;",
+        "notes": []
+      },
+      {
+        "name": "maxPending",
+        "description": "Maximum number of source analyses admitted concurrently.",
+        "signature": "maxPending?: number;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-analysis"]
+  },
+  {
+    "name": "createCompilerHost",
+    "description": "Create a compiler host. The first admitted analysis launches the executable.",
+    "signature": "export declare function createCompilerHost(options?: CompilerOptions): CompilerHost;",
+    "notes": [
+      "@param options - Native executable path, deadline and concurrency limits.",
+      "@returns A build owner that must be closed when its workspace is disposed."
+    ],
+    "packageName": "@joinbud/compiler",
+    "members": [],
+    "examples": ["/docs/examples/native-analysis"]
+  },
+  {
+    "name": "ReadonlySignal",
+    "description": "Provides synchronous reads and observation of one value.",
+    "signature": "export interface ReadonlySignal<T> {\n    (): T;\n    peek(): T;\n    subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;\n}",
+    "notes": ["@typeParam T - Value delivered to readers and observers."],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "()",
+        "description": "Reads the current value.",
+        "signature": "(): T;",
+        "notes": ["@returns The most recently accepted value."]
+      },
+      {
+        "name": "peek",
+        "description": "Reads without registering a dependency.",
+        "signature": "peek(): T;",
+        "notes": ["@returns The current value by reference."]
+      },
+      {
+        "name": "subscribe",
+        "description": "Registers an observer for subsequent changes.",
+        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "notes": [
+          "@param listener - Receives each published value.",
+          "@param options - Controls synchronous initial delivery.",
+          "@returns An idempotent function that removes this subscription."
+        ]
+      }
+    ],
+    "examples": ["/docs/examples/counter"]
+  },
+  {
+    "name": "signal",
+    "description": "Creates an independently owned synchronous value and its observation API.",
+    "signature": "export declare function signal<T>(initial: T, options?: SignalOptions<T>): WritableSignal<T>;",
+    "notes": [
+      "@typeParam T - Type of the initial and subsequent values.",
+      "@param initial - Starting value, retained by reference.",
+      "@param options - Optional value equality policy.",
+      "@returns A callable writable signal."
+    ],
+    "packageName": "@joinbud/signals",
+    "members": [],
+    "examples": ["/docs/examples/counter"]
+  },
+  {
+    "name": "SignalOptions",
+    "description": "Configures how writes are compared before publication.",
+    "signature": "export interface SignalOptions<T> {\n    equal?: (left: T, right: T) => boolean;\n}",
+    "notes": ["@typeParam T - Stored value type."],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "equal",
+        "description": "Treat two values as equivalent. The default comparator is Object.is.",
+        "signature": "equal?: (left: T, right: T) => boolean;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/counter"]
+  },
+  {
+    "name": "SourceMetrics",
+    "description": "Measurements returned by the iteration 1.0 native analyzer.",
+    "signature": "export interface SourceMetrics {\n    utf8Bytes: number;\n    lines: number;\n    sessionId: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "members": [
+      {
+        "name": "utf8Bytes",
+        "description": "Number of bytes occupied by the source after UTF-8 encoding.",
+        "signature": "utf8Bytes: number;",
+        "notes": []
+      },
+      {
+        "name": "lines",
+        "description": "Line count including a final unterminated line, excluding a trailing empty line.",
+        "signature": "lines: number;",
+        "notes": []
+      },
+      {
+        "name": "sessionId",
+        "description": "Native session that served this snapshot, renewed when the process restarts.",
+        "signature": "sessionId: string;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-analysis"]
+  },
+  {
+    "name": "SubscribeOptions",
+    "description": "Controls initial delivery to a new value observer.",
+    "signature": "export interface SubscribeOptions {\n    emitInitial?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "emitInitial",
+        "description": "Deliver the current value synchronously on subscription. Defaults to false.",
+        "signature": "emitInitial?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/counter"]
+  },
+  {
+    "name": "WritableSignal",
+    "description": "Adds value replacement and updates to a readable signal.",
+    "signature": "export interface WritableSignal<T> extends ReadonlySignal<T> {\n    set(value: T): void;\n    update(updater: (value: T) => T): void;\n    asReadonly(): ReadonlySignal<T>;\n}",
+    "notes": ["@typeParam T - Stored value type."],
+    "packageName": "@joinbud/signals",
+    "members": [
+      {
+        "name": "()",
+        "description": "Reads the current value.",
+        "signature": "(): T;",
+        "notes": ["@returns The most recently accepted value."]
+      },
+      {
+        "name": "set",
+        "description": "Publishes a replacement when the equality comparator detects a change.",
+        "signature": "set(value: T): void;",
+        "notes": ["@param value - Candidate replacement."]
+      },
+      {
+        "name": "update",
+        "description": "Applies a synchronous update to the current value.",
+        "signature": "update(updater: (value: T) => T): void;",
+        "notes": ["@param updater - Computes a replacement from the last accepted value."]
+      },
+      {
+        "name": "asReadonly",
+        "description": "Returns a stable read-only view of this signal.",
+        "signature": "asReadonly(): ReadonlySignal<T>;",
+        "notes": ["@returns A callable view sharing the underlying value and subscriptions."]
+      },
+      {
+        "name": "peek",
+        "description": "Reads without registering a dependency.",
+        "signature": "peek(): T;",
+        "notes": ["@returns The current value by reference."]
+      },
+      {
+        "name": "subscribe",
+        "description": "Registers an observer for subsequent changes.",
+        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "notes": [
+          "@param listener - Receives each published value.",
+          "@param options - Controls synchronous initial delivery.",
+          "@returns An idempotent function that removes this subscription."
+        ]
+      }
+    ],
+    "examples": ["/docs/examples/counter"]
+  }
+]

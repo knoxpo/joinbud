@@ -1,7 +1,16 @@
 {
   "name": "@joinbud/compiler",
   "version": "0.0.0",
-  "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  }
 }

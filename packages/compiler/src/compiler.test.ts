@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type CompilerHost, type CompilerOptions, createCompilerHost } from './index.ts';
+import { type CompilerHost, type CompilerOptions, createCompilerHost } from '@joinbud/compiler';
 
 const hosts: CompilerHost[] = [];
 const fixtures: string[] = [];
