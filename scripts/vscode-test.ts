@@ -37,7 +37,12 @@ writeFileSync(
 );
 writeFileSync(
   resolve(fixture, 'package.json'),
-  JSON.stringify({ name: 'joinbud-editor-fixture', private: true }),
+  // The extension only starts in Joinbud projects (LSP-15), so the fixture must be one.
+  JSON.stringify({
+    name: 'joinbud-editor-fixture',
+    private: true,
+    dependencies: { '@joinbud/signals': 'workspace:*' },
+  }),
 );
 writeFileSync(
   resolve(fixture, 'tsconfig.json'),

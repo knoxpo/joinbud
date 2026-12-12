@@ -19,6 +19,10 @@ jobs:
         run: bun run quality
       - name: Inspect phase boundary
         run: bun run verify:phase
+      - name: Generate and recheck route contracts
+        run: bun run routes:generate && bun run routes:check
+      - name: Build and audit the isolated Zed host adapter (PH-04)
+        run: bun run build:editor-adapters
       - name: Exercise production React and hydration
         env:
           CHROME_PATH: /usr/bin/google-chrome

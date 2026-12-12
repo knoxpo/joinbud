@@ -39,7 +39,13 @@
     "bench:editor": "bun scripts/vscode-test.ts --benchmark",
     "test:cli": "bun scripts/cli-consumer.ts",
     "bench:sizes": "bun benchmarks/size/run.ts",
-    "test:editor:zed": "bun scripts/zed-test.ts"
+    "test:editor:zed": "bun scripts/zed-test.ts",
+    "routes:generate": "bun scripts/tasks.ts routes:generate",
+    "routes:check": "bun scripts/tasks.ts routes:check",
+    "test:lsp": "bun scripts/tasks.ts test:lsp",
+    "test:editors": "bun scripts/tasks.ts test:editors",
+    "build:editor-adapters": "bun scripts/tasks.ts build:editor-adapters",
+    "test:router": "bun run test:routing"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

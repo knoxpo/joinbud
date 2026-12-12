@@ -14,6 +14,23 @@ const packages = () => run('bun', 'run', 'build:packages');
 const native = () => rust('build', '--workspace', '--locked');
 const docs = (task: string) => run('bun', 'run', '--cwd', 'apps/docs', task);
 const biome = (...args: string[]) => run('bun', 'run', 'biome', ...args);
+// Every app that declares joinbud.routes.json owns a generated contract.
+function routes(action: 'generate' | 'check') {
+  native();
+  for (const config of new Bun.Glob('{apps,packages}/*/joinbud.routes.json').scanSync('.')) {
+    const app = config.slice(0, -'/joinbud.routes.json'.length);
+    const result = Bun.spawnSync([`${process.cwd()}/target/debug/joinbud`, 'routes', action], {
+      cwd: app,
+      env: nativeEnvironment,
+      stdout: 'inherit',
+      stderr: 'inherit',
+    });
+    if (result.exitCode !== 0) {
+      console.error(`routes ${action} failed in ${app}`);
+      process.exit(result.exitCode ?? 1);
+    }
+  }
+}
 const tasks: Record<string, () => void> = {
   build() {
     packages();
@@ -76,6 +93,46 @@ const tasks: Record<string, () => void> = {
   'bench:signals'() {
     run('bun', 'run', '--cwd', 'packages/signals', 'build');
     run('bun', 'benchmarks/signals.ts');
+  },
+  'routes:generate'() {
+    routes('generate');
+  },
+  'routes:check'() {
+    routes('check');
+  },
+  'test:lsp'() {
+    rust('test', '--locked', '-p', 'joinbud-cli');
+  },
+  // PH-04: build the Zed host adapter on its own toolchain file, then prove its dependency graph
+  // holds no Joinbud analysis, compiler or CLI crate. The root workspace never needs WASM.
+  'build:editor-adapters'() {
+    // cwd selects editors/zed/rust-toolchain.toml, the only toolchain file naming wasm32-wasip2.
+    const zed = (command: string, ...args: string[]) => {
+      const result = Bun.spawnSync(['cargo', command, '--locked', ...args], {
+        cwd: 'editors/zed',
+        stdout: 'inherit',
+        stderr: 'inherit',
+      });
+      if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);
+    };
+    zed('build', '--release', '--target', 'wasm32-wasip2');
+    zed('clippy', '--target', 'wasm32-wasip2', '--', '-D', 'warnings');
+    const tree = Bun.spawnSync(['cargo', 'tree', '--locked', '--prefix', 'none'], {
+      cwd: 'editors/zed',
+    });
+    const leaked = tree.stdout
+      .toString()
+      .split('\n')
+      .filter((line) => /^joinbud-(analysis|compiler|cli)\b/.test(line));
+    if (tree.exitCode !== 0 || leaked.length) {
+      console.error(leaked.join('\n') || tree.stderr.toString());
+      process.exit(1);
+    }
+  },
+  'test:editors'() {
+    tasks['test:lsp']();
+    tasks['build:editor-adapters']();
+    run('bun', 'scripts/vscode-test.ts');
   },
   'verify:phase'() {
     tasks.build();

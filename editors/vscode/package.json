@@ -12,6 +12,7 @@
     "Programming Languages"
   ],
   "activationEvents": [
+    "workspaceContains:**/joinbud.routes.json",
     "onLanguage:typescript",
     "onLanguage:typescriptreact"
   ],
@@ -32,7 +33,14 @@
           "description": "Path to the native Joinbud executable."
         }
       }
-    }
+    },
+    "commands": [
+      {
+        "command": "joinbud.restartServer",
+        "title": "Restart Language Server",
+        "category": "Joinbud"
+      }
+    ]
   },
   "dependencies": {
     "vscode-languageclient": "12.0.0"
