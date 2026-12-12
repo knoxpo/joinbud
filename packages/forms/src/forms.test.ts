@@ -476,3 +476,44 @@ test('opaque and explicitly sensitive fields cannot enter a portable snapshot', 
   expect(() => file.snapshot()).toThrow('plain serializable');
   file.dispose();
 });
+
+test('failed dynamic rule attachment rolls back new rows, retained edits, IDs and capacity', () => {
+  let failAt = 0,
+    calls = 0;
+  const row = group({
+    key: field<string>(),
+    amount: validateWith(
+      field<number>(),
+      schema<number, number>((v) => ({ value: v as number })),
+      () => {
+        if (++calls === failAt) throw new Error('rule unavailable');
+        return 1;
+      },
+    ),
+  });
+  const doc = form({
+    structure: array(row),
+    maxNodes: 10,
+    initialValue: () => [{ key: 'a', amount: 1 }],
+  });
+  doc.activate();
+  const original = doc.at(0);
+  failAt = calls + 2;
+  const input = [
+    { key: 'a', amount: 9 },
+    { key: 'b', amount: 2 },
+    { key: 'c', amount: 3 },
+  ];
+  expect(() => doc.reconcile(input, { key: (v) => v.key })).toThrow('rule unavailable');
+  expect(doc.value()).toEqual([{ key: 'a', amount: 1 }]);
+  expect(doc.at(0)).toBe(original);
+  expect(doc.dirty()).toBe(false);
+  failAt = calls + 1;
+  expect(() => doc.append({ key: 'b', amount: 2 })).toThrow('rule unavailable');
+  expect(doc.value()).toEqual([{ key: 'a', amount: 1 }]);
+  failAt = 0;
+  doc.reconcile(input, { key: (v) => v.key });
+  expect(doc.value()).toEqual(input);
+  expect(doc.at(0)).toBe(original);
+  doc.dispose();
+});

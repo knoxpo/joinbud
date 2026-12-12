@@ -220,43 +220,67 @@ function setChildren(n: State, children: Child[]) {
     children = children.map((c, i) => ({ key: String(i), node: c.node }));
   n.children.set(Object.freeze(children));
 }
-function update(n: State, value: unknown) {
+// A user-defined rule dependency can throw while a new subtree is constructed. Prepare
+// every new node and subscription before mutating retained siblings or disposing old rows.
+interface Changes {
+  create(parent: State, shape: RuntimeShape, value: unknown, saved?: Saved): State;
+  steps: (() => void)[];
+}
+function changeTree(plan: (changes: Changes) => void) {
+  const fresh: State[] = [];
+  const steps: (() => void)[] = [];
+  try {
+    plan({
+      steps,
+      create(parent, shape, value, saved) {
+        return allocate(parent.ctx, shape, value, parent, saved, fresh);
+      },
+    });
+  } catch (error) {
+    for (const node of fresh.reverse()) dispose(node);
+    throw error;
+  }
+  for (const step of steps) step();
+}
+function update(n: State, value: unknown, changes: Changes) {
   if (n.shape.kind === 'field') {
-    n.scalar.set(value);
+    changes.steps.push(() => n.scalar.set(value));
     return;
   }
-  const specs = parts(n.shape, value);
   const old = new Map(n.children.peek().map((c) => [c.key, c.node]));
   const next: Child[] = [];
-  for (const [key, shape, v] of specs) {
+  for (const [key, shape, v] of parts(n.shape, value)) {
     const kept = old.get(key);
     if (kept && n.shape.kind !== 'array' && kept.shape === shape) {
       old.delete(key);
-      if (!equal(kept.api.value.peek(), v)) update(kept, v);
+      if (!equal(kept.api.value.peek(), v)) update(kept, v, changes);
       next.push({ key, node: kept });
-    } else next.push({ key, node: make(n.ctx, shape, v, n) });
+    } else next.push({ key, node: changes.create(n, shape, v) });
   }
-  for (const removed of old.values()) dispose(removed);
-  setChildren(n, next);
+  changes.steps.push(() => {
+    for (const removed of old.values()) dispose(removed);
+    setChildren(n, next);
+  });
 }
-function savedState(n: State, saved: Saved, reset: boolean) {
+function savedState(n: State, saved: Saved, reset: boolean, changes: Changes) {
   const old = new Map(n.children.peek().map((c) => [c.node.api.id, c.node]));
-  const plan = parts(n.shape, saved.value);
-  const next = plan.map(([key, shape, v], index) => {
+  const next = parts(n.shape, saved.value).map(([key, shape, v], index) => {
     const tree = saved.children[index].tree;
     const existing = old.get(tree.id);
-    const child = existing?.shape === shape ? existing : make(n.ctx, shape, v, n, tree);
+    const child = existing?.shape === shape ? existing : changes.create(n, shape, v, tree);
     if (child === existing) old.delete(tree.id);
-    savedState(child, tree, reset);
+    savedState(child, tree, reset, changes);
     return { key, node: child };
   });
-  for (const removed of old.values()) dispose(removed);
-  setChildren(n, next);
-  n.scalar.set(saved.value);
-  for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
-    n.flags[key].set(reset && (key === 'dirty' || key === 'touched') ? false : saved[key]);
-  n.issues.set(empty);
-  if (reset) n.base.set(saved);
+  changes.steps.push(() => {
+    for (const removed of old.values()) dispose(removed);
+    setChildren(n, next);
+    n.scalar.set(saved.value);
+    for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
+      n.flags[key].set(reset && (key === 'dirty' || key === 'touched') ? false : saved[key]);
+    n.issues.set(empty);
+    if (reset) n.base.set(saved);
+  });
 }
 function accept(n: State) {
   for (const c of n.children.peek()) accept(c.node);
@@ -318,6 +342,22 @@ export function make(
   parent?: State,
   saved?: Saved,
 ): State {
+  const fresh: State[] = [];
+  try {
+    return allocate(ctx, shape, value, parent, saved, fresh);
+  } catch (error) {
+    for (const node of fresh.reverse()) dispose(node);
+    throw error;
+  }
+}
+function allocate(
+  ctx: Context,
+  shape: RuntimeShape,
+  value: unknown,
+  parent: State | undefined,
+  saved: Saved | undefined,
+  fresh: State[],
+): State {
   const depth = parent ? parent.depth + 1 : 0;
   if (!parent) size(shape, value, depth, ctx);
   ctx.count++;
@@ -344,9 +384,10 @@ export function make(
     issues: signal<readonly FormIssue[]>(empty),
     validation: signal<FormStatus>('valid'),
   };
+  fresh.push(n);
   const children = parts(shape, value).map(([key, s, v], i) => ({
     key,
-    node: make(ctx, s, v, n, saved?.children[i].tree),
+    node: allocate(ctx, s, v, n, saved?.children[i].tree, fresh),
   }));
   n.children.set(children);
   const view = <T>(read: () => T) => locked(n, computed(read));
@@ -397,7 +438,7 @@ export function make(
       const next = immutable(input);
       if (shape.kind !== 'array' && equal(n.api.value.peek(), next)) return;
       capacity(n, shape, next, subtree(n));
-      edit(n, options, () => update(n, next));
+      edit(n, options, () => changeTree((changes) => update(n, next, changes)));
     },
     markTouched(touched = true) {
       live(n);
@@ -424,7 +465,7 @@ export function make(
       live(n);
       const base = n.base.peek();
       capacity(n, shape, base.value, subtree(n));
-      edit(n, undefined, () => savedState(n, base, true));
+      edit(n, undefined, () => changeTree((changes) => savedState(n, base, true, changes)));
     },
     commitBaseline() {
       live(n);
@@ -546,19 +587,24 @@ function arrayMethods(n: State, controls: ReadonlySignal<readonly FormNode<unkno
       prior = keys(old.map((c) => c.node.api.value.peek())),
       next = keys(values);
     const byKey = new Map(prior.map((k, i) => [k, old[i].node]));
-    edit(n, opts, () => {
-      const children = next.map((k, i) => {
-        const reused = byKey.get(k);
-        byKey.delete(k);
-        if (reused && !equal(reused.api.value.peek(), values[i])) update(reused, values[i]);
-        return {
-          key: String(i),
-          node: reused ?? make(n.ctx, n.shape.item as Shape<unknown>, values[i], n),
-        };
-      });
-      for (const removed of byKey.values()) dispose(removed);
-      setChildren(n, children);
-    });
+    edit(n, opts, () =>
+      changeTree((changes) => {
+        const children = next.map((k, i) => {
+          const reused = byKey.get(k);
+          byKey.delete(k);
+          if (reused && !equal(reused.api.value.peek(), values[i]))
+            update(reused, values[i], changes);
+          return {
+            key: String(i),
+            node: reused ?? changes.create(n, n.shape.item as Shape<unknown>, values[i]),
+          };
+        });
+        changes.steps.push(() => {
+          for (const removed of byKey.values()) dispose(removed);
+          setChildren(n, children);
+        });
+      }),
+    );
   }
   Object.assign(n.api, {
     controls,
@@ -645,7 +691,7 @@ export function restoreTree(root: State, current: Saved, baseline: Saved) {
   }
   collect(baseline);
   batch(() => {
-    savedState(root, current, false);
+    changeTree((changes) => savedState(root, current, false, changes));
     function apply(n: State) {
       n.base.set(bases.get(n.api.id) ?? capture(n));
       for (const c of n.children.peek()) apply(c.node);
