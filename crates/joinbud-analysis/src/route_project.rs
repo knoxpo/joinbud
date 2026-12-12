@@ -102,9 +102,9 @@ pub struct Cache {
     modules: BTreeMap<PathBuf, (Arc<str>, routes::Module)>,
 }
 /// Load a declared application source entry and its reachable imports.
-/// Entry order: the explicit `entry`, then `joinbud.routes.json` (`entry` plus every module under
-/// `files`), then package `source`/`module`/`main`, then conventional `src/` entries.
-/// Every root follows the same workspace boundary and module resolution rules.
+/// Roots: the explicit `entry`, else the first of package `source`/`module`/`main` and conventional
+/// `src/` entries; plus the `joinbud.routes.json` `entry`, every module under its `files`, and
+/// open editor documents. Every root follows the same workspace boundary and resolution rules.
 ///
 /// # Errors
 /// Returns an error for an invalid package, unavailable entry, unreadable source, or exceeded graph limit.
@@ -142,8 +142,7 @@ pub fn load(
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or(Value::Null);
-    let configured = config["entry"].as_str().map(Path::new);
-    let candidates: Vec<_> = if let Some(path) = entry.or(configured) {
+    let candidates: Vec<_> = if let Some(path) = entry {
         vec![normalized(&root.join(path))]
     } else {
         let mut values: Vec<PathBuf> = ["source", "module", "main"]
@@ -169,7 +168,14 @@ pub fn load(
         .find(|p| member(p, root) && source_file(p) && exists(p))
         .into_iter()
         .collect();
-    // File-authored routes are roots of their own; no entry needs to import them.
+    // The configured route entry and file-authored routes are roots of their own: an app
+    // entry need not import them, and they must not replace it (providers live there).
+    if let Some(path) = config["entry"].as_str() {
+        let path = normalized(&root.join(path));
+        if member(&path, root) && source_file(&path) && exists(&path) && !pending.contains(&path) {
+            pending.push_back(path);
+        }
+    }
     if let Some(dir) = config["files"].as_str() {
         collect_sources(&normalized(&root.join(dir)), 0, &mut pending);
     }
