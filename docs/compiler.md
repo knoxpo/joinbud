@@ -19,6 +19,25 @@ Run `joinbud routes generate` in the application package, then typecheck. Import
 
 An authored ID survives file moves. The default ID uses the folder path relative to `files` with a `file:` prefix. A co-located page below a layout uses the owning ID plus `.index`. A duplicate ID or conflicting root mount across authoring modes fails generation. The generator reports unsupported static shapes. Arbitrary dynamic application code can still use the explicit runtime router. The checked fixture covers named outlets, inherited parameters, typed codecs and a cold link into separately imported route declarations. [Runnable comparison](../apps/compiled-routes/main.mts) · [Type acceptance cases](../apps/compiled-routes/types.mts)
 
+## Typed policy callbacks
+
+The saved module exports `CanActivateFn<Id>`, `CanDeactivateFn<Id>` and `ResolveFn<Id, Value>` for its application’s `RouteId` union. An entry guard or resolver reads decoded parameters and codec outputs from `context.route`. A leave guard reads the exiting owner through `context.current` and `context.injector`. It can inspect a different route in the proposed destination with `context.to.get(id)`. Each stage receives the attempt’s `abortSignal`. The router package also exposes `RouteMatchFor<Routes, Id>` for explicit route trees.
+
+A callback that helps define its own route tree needs a declaration boundary for TypeScript inference. For an individually exported guard, type the exported value as `EntryGuard` and check the implementation with the saved `CanActivateFn` type. The declaration can then import the guard by name and use `canActivate: [mayRead]`.
+
+```ts
+import type { EntryGuard } from '@joinbud/router';
+import type { CanActivateFn } from './.joinbud/routes.ts';
+
+export const mayRead: EntryGuard = (({ route, abortSignal }) => {
+  const workspace: string = route.params.workspaceId;
+  const compact: boolean = route.queryParams.view.compact;
+  return !abortSignal.aborted && workspace.length > 0 && compact;
+}) satisfies CanActivateFn<'audit'>;
+```
+
+For grouped policies, the individual callbacks can carry the saved aliases directly. Export their registrations under an explicit `RoutePolicies` annotation. Reference the individual policy fields from a file companion, whose structural fields must remain statically enumerable. Both patterns keep the route declarations independent of the callback implementation types. The fixture covers a named child which inherits an ancestor’s workspace parameter and query codecs, plus a denied departure that preserves its dirty draft. [Authored callbacks](../apps/compiled-routes/policies.mts), [runtime proof](../apps/compiled-routes/main.mts) and [positive and negative type cases](../apps/compiled-routes/types.mts)
+
 ## Component instrumentation
 
 Enable `joinbud({ transforms: true })` in the Vite plugins. Put `'use joinbud'` inside a synchronous, named, top-level component function whose body ends in a returned render expression. The native pass resolves imported bindings and aliases. Unconditional local `const` bindings can allocate a one-argument signal, inject one service token, or compute from preceding stable local signals using a zero-argument arrow and ordinary arithmetic, logical or conditional expressions. The rendered expression can depend on changing props and conditional signal reads. Unsupported captures, conditional state and hooks inside the return expression produce `JB-REACT-001` with a source byte offset.

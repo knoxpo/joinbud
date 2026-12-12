@@ -33,14 +33,20 @@ export interface ActiveRoute {
   readonly data: ResolvedData;
 }
 
-/** Leave checks use the current route and data, with the pending destination supplied separately. */
-export interface LeaveContext {
+/** Leave checks use the current route and data, with the pending destination supplied separately.
+ * @typeParam Match - Typed snapshot of the currently committed route.
+ * @typeParam Routes - Application tree available for candidate destination lookups.
+ */
+export interface LeaveContext<
+  Match extends RouteMatch = RouteMatch,
+  Routes extends readonly RouteDefinition[] = readonly RouteDefinition[],
+> {
   /** Current committed route's match. */
-  readonly current: RouteMatch;
+  readonly current: Match;
   /** Data belonging to current, including edits only if explicitly stored by the application. */
   readonly data: ResolvedData;
   /** Immutable proposed plan, distinct from the currently committed route. */
-  readonly to: RoutePlan<readonly RouteDefinition[]>;
+  readonly to: RoutePlan<Routes>;
   /** Lookup rooted in the exiting route, where dirty-form services live. */
   readonly injector: Resolver;
   /** Cancellation signal for this leave decision. */
@@ -56,6 +62,19 @@ export type EntryGuard<Match extends RouteMatch = RouteMatch> = {
    * @returns Authorization, denial or an explicit redirect.
    */
   evaluate(context: EntryContext<Match>): GuardDecision | Promise<GuardDecision>;
+}['evaluate'];
+/** Callback evaluated against the exiting route's retained state.
+ * @typeParam Match - Match for the current route.
+ * @typeParam Routes - Application tree for typed destination lookup.
+ */
+export type LeaveGuard<
+  Match extends RouteMatch = RouteMatch,
+  Routes extends readonly RouteDefinition[] = readonly RouteDefinition[],
+> = {
+  /** Allow, deny or redirect before retiring the current owner.
+   * @param context - Committed match, retained injector, separate destination and cancellation signal.
+   */
+  evaluate(context: LeaveContext<Match, Routes>): GuardDecision | Promise<GuardDecision>;
 }['evaluate'];
 /** Return data for one resolver key after authorization. Parent resolver data is available.
  * @typeParam Match - Match contract for this resolver's route.
@@ -82,9 +101,7 @@ export interface RoutePolicies {
   /** Evaluate descendants from this ancestor's policy injector. */
   readonly canActivateChild?: readonly EntryGuard[];
   /** Deepest departing committed routes decide first. A denial preserves current owners and data. */
-  readonly canDeactivate?: readonly ((
-    context: LeaveContext,
-  ) => GuardDecision | Promise<GuardDecision>)[];
+  readonly canDeactivate?: readonly LeaveGuard[];
   /** Named resolvers execute parent before child. Their output remains private until commit. */
   readonly resolve?: Readonly<Record<string, RouteResolver>>;
 }

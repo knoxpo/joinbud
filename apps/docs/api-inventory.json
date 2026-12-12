@@ -2291,8 +2291,11 @@
   {
     "name": "LeaveContext",
     "description": "Leave checks use the current route and data, with the pending destination supplied separately.",
-    "signature": "export interface LeaveContext {\n    readonly current: RouteMatch;\n    readonly data: ResolvedData;\n    readonly to: RoutePlan<readonly RouteDefinition[]>;\n    readonly injector: Resolver;\n    readonly abortSignal: AbortSignal;\n}",
-    "notes": [],
+    "signature": "export interface LeaveContext<Match extends RouteMatch = RouteMatch, Routes extends readonly RouteDefinition[] = readonly RouteDefinition[]> {\n    readonly current: Match;\n    readonly data: ResolvedData;\n    readonly to: RoutePlan<Routes>;\n    readonly injector: Resolver;\n    readonly abortSignal: AbortSignal;\n}",
+    "notes": [
+      "@typeParam Match - Typed snapshot of the currently committed route.",
+      "@typeParam Routes - Application tree available for candidate destination lookups."
+    ],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
     "runtimeEntry": false,
@@ -2300,7 +2303,7 @@
       {
         "name": "current",
         "description": "Current committed route's match.",
-        "signature": "readonly current: RouteMatch;",
+        "signature": "readonly current: Match;",
         "notes": []
       },
       {
@@ -2312,7 +2315,7 @@
       {
         "name": "to",
         "description": "Immutable proposed plan, distinct from the currently committed route.",
-        "signature": "readonly to: RoutePlan<readonly RouteDefinition[]>;",
+        "signature": "readonly to: RoutePlan<Routes>;",
         "notes": []
       },
       {
@@ -2326,6 +2329,29 @@
         "description": "Cancellation signal for this leave decision.",
         "signature": "readonly abortSignal: AbortSignal;",
         "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
+    "name": "LeaveGuard",
+    "description": "Callback evaluated against the exiting route's retained state.",
+    "signature": "export type LeaveGuard<Match extends RouteMatch = RouteMatch, Routes extends readonly RouteDefinition[] = readonly RouteDefinition[]> = {\n    evaluate(context: LeaveContext<Match, Routes>): GuardDecision | Promise<GuardDecision>;\n}['evaluate'];",
+    "notes": [
+      "@typeParam Match - Match for the current route.",
+      "@typeParam Routes - Application tree for typed destination lookup."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "()",
+        "description": "Allow, deny or redirect before retiring the current owner.",
+        "signature": "evaluate(context: LeaveContext<Match, Routes>): GuardDecision | Promise<GuardDecision>;",
+        "notes": [
+          "@param context - Committed match, retained injector, separate destination and cancellation signal."
+        ]
       }
     ],
     "examples": ["/docs/examples/routing"]
@@ -4170,7 +4196,7 @@
       {
         "name": "canDeactivate",
         "description": "Deepest departing committed routes decide first. A denial preserves current owners and data.",
-        "signature": "readonly canDeactivate?: readonly ((context: LeaveContext) => GuardDecision | Promise<GuardDecision>)[];",
+        "signature": "readonly canDeactivate?: readonly LeaveGuard[];",
         "notes": []
       },
       {
@@ -4216,6 +4242,17 @@
       }
     ],
     "examples": ["/docs/examples/compiler-build"]
+  },
+  {
+    "name": "RouteId",
+    "description": "All saved or explicitly authored IDs, including wildcard and named branches.",
+    "signature": "export type RouteId<Routes extends readonly RouteDefinition[]> = Entry<Routes[number]>['id'];",
+    "notes": ["@typeParam Routes - Route declarations containing the candidate IDs."],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
   },
   {
     "name": "RouteMatch",
@@ -4321,9 +4358,23 @@
     "examples": ["/docs/examples/routing"]
   },
   {
+    "name": "RouteMatchFor",
+    "description": "Route-specific match with inherited decoded parameters and codec outputs.",
+    "signature": "export type RouteMatchFor<Routes extends readonly RouteDefinition[], Key extends RouteId<Routes>> = SpecificMatch<ForId<Routes, Key>>;",
+    "notes": [
+      "@typeParam Routes - Route tree for the current application.",
+      "@typeParam Key - Route whose own or inherited contract to read."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
     "name": "RoutePlan",
     "description": "A fully recognized candidate. Reading a plan never commits navigation.",
-    "signature": "export interface RoutePlan<Routes extends readonly RouteDefinition[]> {\n    readonly rootId: string;\n    readonly url: RouteUrl;\n    readonly href: string;\n    readonly matches: readonly RouteMatch[];\n    get<Key extends Id<Routes>>(id: Key): SpecificMatch<ForId<Routes, Key>> | undefined;\n}",
+    "signature": "export interface RoutePlan<Routes extends readonly RouteDefinition[]> {\n    readonly rootId: string;\n    readonly url: RouteUrl;\n    readonly href: string;\n    readonly matches: readonly RouteMatch[];\n    get<Key extends RouteId<Routes>>(id: Key): RouteMatchFor<Routes, Key> | undefined;\n}",
     "notes": ["@typeParam Routes - Root declarations giving the plan its typed lookup contract."],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -4356,7 +4407,7 @@
       {
         "name": "get",
         "description": "Find a matched ID in this candidate.",
-        "signature": "get<Key extends Id<Routes>>(id: Key): SpecificMatch<ForId<Routes, Key>> | undefined;",
+        "signature": "get<Key extends RouteId<Routes>>(id: Key): RouteMatchFor<Routes, Key> | undefined;",
         "notes": [
           "@typeParam Key - Known route ID to locate.",
           "@param id - Stable declaration ID.",
@@ -4369,7 +4420,7 @@
   {
     "name": "RoutePolicies",
     "description": "Provider, guard, and resolver declaration fields shared by explicit and generated routes.",
-    "signature": "export interface RoutePolicies {\n    readonly entryEnvironment?: 'shared' | 'client';\n    readonly providers?: readonly Provider[];\n    readonly canMatch?: readonly EntryGuard[];\n    readonly canActivate?: readonly EntryGuard[];\n    readonly canActivateChild?: readonly EntryGuard[];\n    readonly canDeactivate?: readonly ((context: LeaveContext) => GuardDecision | Promise<GuardDecision>)[];\n    readonly resolve?: Readonly<Record<string, RouteResolver>>;\n}",
+    "signature": "export interface RoutePolicies {\n    readonly entryEnvironment?: 'shared' | 'client';\n    readonly providers?: readonly Provider[];\n    readonly canMatch?: readonly EntryGuard[];\n    readonly canActivate?: readonly EntryGuard[];\n    readonly canActivateChild?: readonly EntryGuard[];\n    readonly canDeactivate?: readonly LeaveGuard[];\n    readonly resolve?: Readonly<Record<string, RouteResolver>>;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -4408,7 +4459,7 @@
       {
         "name": "canDeactivate",
         "description": "Deepest departing committed routes decide first. A denial preserves current owners and data.",
-        "signature": "readonly canDeactivate?: readonly ((context: LeaveContext) => GuardDecision | Promise<GuardDecision>)[];",
+        "signature": "readonly canDeactivate?: readonly LeaveGuard[];",
         "notes": []
       },
       {

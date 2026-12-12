@@ -20,7 +20,7 @@ test('saved CLI and Vite generations agree, typecheck inherited targets, and pre
   const run = (...cmd: string[]) => Bun.spawnSync(cmd, { cwd: temp, env: process.env });
   const ok = (...cmd: string[]) => {
     const result = run(...cmd);
-    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
     return result.stdout.toString();
   };
   try {
@@ -32,6 +32,7 @@ test('saved CLI and Vite generations agree, typecheck inherited targets, and pre
       'vite.config.mts',
       'main.mts',
       'types.mts',
+      'policies.mts',
       'explicit.mts',
       'lazy.mts',
       'fallback.mjs',
@@ -63,6 +64,21 @@ test('saved CLI and Vite generations agree, typecheck inherited targets, and pre
     writeFileSync(lazy, saved);
     ok(cli, 'routes', 'generate');
     expect(readFileSync(output, 'utf8')).toBe(before);
+    const owner = join(temp, 'app/workspaces/[workspaceId]/route.ts');
+    const savedOwner = readFileSync(owner, 'utf8');
+    const changed = savedOwner.replace(
+      "({ compact: values[0] === 'compact' })",
+      'String(values[0])',
+    );
+    expect(changed).not.toBe(savedOwner);
+    writeFileSync(owner, changed);
+    ok(cli, 'routes', 'generate');
+    const incompatible = run('bun', '--bun', 'tsc', '-p', 'tsconfig.json');
+    expect(incompatible.exitCode).not.toBe(0);
+    expect(incompatible.stdout.toString()).toMatch(/policies\.mts.*compact/);
+    writeFileSync(owner, savedOwner);
+    ok(cli, 'routes', 'generate');
+    ok('bun', '--bun', 'tsc', '-p', 'tsconfig.json');
     const duplicate = join(temp, 'app/workspaces/[workspaceId]/@inspector/history/route.ts');
     writeFileSync(duplicate, "export const route = {id:'billing.invoice'};");
     const conflict = run(cli, 'routes', 'generate');

@@ -139,7 +139,10 @@ export interface RouteMatch<
   readonly queryParams: Query;
 }
 
-type Id<Routes extends readonly RouteDefinition[]> = Entry<Routes[number]>['id'];
+/** All saved or explicitly authored IDs, including wildcard and named branches.
+ * @typeParam Routes - Route declarations containing the candidate IDs.
+ */
+export type RouteId<Routes extends readonly RouteDefinition[]> = Entry<Routes[number]>['id'];
 type ForId<Routes extends readonly RouteDefinition[], Key extends string> = Extract<
   Entry<Routes[number]>,
   { id: Key }
@@ -147,6 +150,15 @@ type ForId<Routes extends readonly RouteDefinition[], Key extends string> = Extr
 type SpecificMatch<E> = E extends Signature
   ? RouteMatch<Readonly<Record<E['params'], string>>, Outputs<E['query']>>
   : never;
+
+/** Route-specific match with inherited decoded parameters and codec outputs.
+ * @typeParam Routes - Route tree for the current application.
+ * @typeParam Key - Route whose own or inherited contract to read.
+ */
+export type RouteMatchFor<
+  Routes extends readonly RouteDefinition[],
+  Key extends RouteId<Routes>,
+> = SpecificMatch<ForId<Routes, Key>>;
 
 /** A fully recognized candidate. Reading a plan never commits navigation.
  * @typeParam Routes - Root declarations giving the plan its typed lookup contract.
@@ -165,7 +177,7 @@ export interface RoutePlan<Routes extends readonly RouteDefinition[]> {
    * @param id - Stable declaration ID.
    * @returns Typed match when this route is active in the candidate.
    */
-  get<Key extends Id<Routes>>(id: Key): SpecificMatch<ForId<Routes, Key>> | undefined;
+  get<Key extends RouteId<Routes>>(id: Key): RouteMatchFor<Routes, Key> | undefined;
 }
 
 /** Static root identity and optional lazy-route hints for cold ID-based URL construction. */

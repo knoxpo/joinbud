@@ -396,7 +396,34 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
         rows.extend(build.file_tree(&root, &dir, &dir, "", "primary", true)?);
     }
     let emitted = format!(
-        "import {{ defineRoutes, type RouteDefinition, type RouteTarget }} from '@joinbud/router';\n{}\nconst authored = defineRoutes([{}]);\n// TypeScript can add the broad contextual RouteDefinition[] to a literal lazy import union.\n// The native analyzer accepted only a statically enumerable graph. Retain its inferred tuples.\ntype Saved<T> = T extends readonly RouteDefinition[] ? number extends T['length'] ? never : {{ readonly [K in keyof T]: Saved<T[K]> }} : T extends RouteDefinition ? {{ [K in keyof T]: K extends 'loadChildren' ? T[K] extends () => Promise<infer G> ? () => Promise<Saved<G>> : never : K extends 'children' ? Saved<T[K]> : T[K] }} : T;\n/** Shared explicit and file-authored route declarations. */\nexport const routes = authored as Saved<typeof authored>;\n/** Typed navigation inputs inferred from the saved route tree and codec declarations. */\nexport type NavigationTarget = RouteTarget<typeof routes>;\n/** Ordered lazy declaration owners for a cold named navigation. */\nexport const lazyAncestors = {} as const;\n",
+        r#"import {{ defineRoutes, type RouteDefinition, type RouteTarget, type RouteId as IdOf, type RouteMatchFor, type EntryGuard, type LeaveGuard, type RouteResolver }} from '@joinbud/router';
+{}
+const authored = defineRoutes([{}]);
+// TypeScript can add the broad contextual RouteDefinition[] to a literal lazy import union.
+// The native analyzer accepted only a statically enumerable graph. Retain its inferred tuples.
+type Saved<T> = T extends readonly RouteDefinition[] ? number extends T['length'] ? never : {{ readonly [K in keyof T]: Saved<T[K]> }} : T extends RouteDefinition ? {{ [K in keyof T]: K extends 'loadChildren' ? T[K] extends () => Promise<infer G> ? () => Promise<Saved<G>> : never : K extends 'children' ? Saved<T[K]> : T[K] }} : T;
+/** Shared explicit and file-authored route declarations. */
+export const routes = authored as Saved<typeof authored>;
+/** Typed navigation inputs inferred from the saved route tree and codec declarations. */
+export type NavigationTarget = RouteTarget<typeof routes>;
+/** Stable IDs for all saved primary and named routes. */
+export type RouteId = IdOf<typeof routes>;
+/** Candidate entry guard, including decoded query outputs.
+ * @typeParam Id - Saved route ID receiving this guard.
+ */
+export type CanActivateFn<Id extends RouteId> = EntryGuard<RouteMatchFor<typeof routes, Id>>;
+/** Guard for the exiting route. The destination stays a separate typed plan.
+ * @typeParam Id - Saved route ID whose committed owner may be retired.
+ */
+export type CanDeactivateFn<Id extends RouteId> = LeaveGuard<RouteMatchFor<typeof routes, Id>, typeof routes>;
+/** Candidate resolver with its application-selected result type.
+ * @typeParam Id - Saved route being resolved.
+ * @typeParam Value - Value produced after resolution.
+ */
+export type ResolveFn<Id extends RouteId, Value> = RouteResolver<RouteMatchFor<typeof routes, Id>, Value>;
+/** Ordered lazy declaration owners for a cold named navigation. */
+export const lazyAncestors = {} as const;
+"#,
         build.imports.join("\n"),
         rows.join(",\n"),
         serde_json::to_string(&build.lazy)?

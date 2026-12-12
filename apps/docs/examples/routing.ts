@@ -15,8 +15,10 @@ import {
   type QueryPair,
   type RouteDefinition,
   RouteError,
+  type RouteId,
   type RouteMatch,
   type RouteMatcher,
+  type RouteMatchFor,
   type RoutePlan,
   type RouterOptions,
   type RouteTarget,
@@ -75,7 +77,8 @@ const href = await router.href(target);
 assert.equal(href, '/workspaces/acme/invoices/INV-101/items?page=2');
 
 const plan: RoutePlan<typeof routes> = await router.recognize(href);
-const editor: RouteMatch | undefined = plan.get('invoice.editor');
+const editorId: RouteId<typeof routes> = 'invoice.editor';
+const editor: RouteMatchFor<typeof routes, typeof editorId> | undefined = plan.get(editorId);
 assert(editor);
 const declaration: RouteDefinition = editor.route;
 assert.equal(declaration.id, 'invoice.editor');
@@ -128,6 +131,7 @@ import {
   type EntryGuard,
   type GuardDecision,
   type LeaveContext,
+  type LeaveGuard,
   type NavigateOptions,
   type Navigation,
   type NavigationOptions,
@@ -147,10 +151,12 @@ const summary: RouteResolver<RouteMatch, string> = (ctx) => {
   const query: QueryParamMap = ctx.route.queryParamMap;
   return `${ctx.route.params.id}:${query.get('view') ?? 'full'}`;
 };
+const protectDraft: LeaveGuard = (ctx: LeaveContext) =>
+  Boolean(ctx.to.href) && !ctx.injector.get(scratch).text;
 const policies: RoutePolicies = {
   providers: [scratch],
   canActivate: [mayEdit],
-  canDeactivate: [(ctx: LeaveContext) => Boolean(ctx.to.href) && !ctx.injector.get(scratch).text],
+  canDeactivate: [protectDraft],
   resolve: { summary },
 };
 const editorRoutes = defineRoutes([
