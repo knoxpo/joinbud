@@ -25,7 +25,7 @@ LSP-02 requires the compiler, `joinbud check` and the language server to share o
 
 ## Consequences
 
-`cargo test -p joinbud-cli` covers both CLI and LSP. `pending_declarations` runs the saved routes check per request in a route file; measured below 1 ms on the fixture, so it is not cached until ADR-20 budgets show a need.
+`cargo test -p joinbud-cli` covers both CLI and LSP. The saved-contract check runs at most once per request; it runs the saved routes check per request in a route file; measured below 1 ms on the fixture, so it is not cached until ADR-20 budgets show a need.
 
 ## Evidence
 

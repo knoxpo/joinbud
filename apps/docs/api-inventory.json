@@ -4789,13 +4789,13 @@
       },
       {
         "name": "title",
-        "description": "Derive `document.title` from each committed snapshot, including the first. Return\nundefined to leave the title unchanged.",
+        "description": "Derive `document.title` from each committed snapshot, including the first. Return\nundefined to leave the title unchanged. Pass a stable (module-level or memoized) function;\na new function each render reapplies the title.",
         "signature": "title?: (snapshot: NavigationSnapshot<Routes>) => string | undefined;",
         "notes": []
       },
       {
         "name": "focus",
-        "description": "Select the element focused after a later navigation changes the path or query. The default\nis the first `[data-route-focus]` element, else the first `h1`. A target without a\n`tabindex` receives `tabindex=\"-1\"`. Pass false to leave focus to the application.",
+        "description": "Select the element focused after a later navigation changes the path or query. The default\nis the first `[data-route-focus]` element, else the first `h1`. A target without a\n`tabindex` receives `tabindex=\"-1\"`. Pass false to leave focus to the application. Pass a\nstable function, as for `title`.",
         "signature": "focus?: false | ((snapshot: NavigationSnapshot<Routes>) => Element | null | undefined);",
         "notes": []
       },
