@@ -211,19 +211,41 @@ test('transfer validator rejects unsupported values, unsafe keys and oversized r
 });
 
 test('a stale transfer from a custom data loader preserves the current route and browser entry', async () => {
-  const matcher = createRouteMatcher(defineRoutes([{id:'doc',path:'d/:id'}]),{rootId:'reports'});
-  const root=createInjector();
-  const history=createMemoryLocation('/d/1');
-  let generation='current';
-  const nav=createNavigation(matcher,{injector:root,location:history,generation:'current',async loadData(plan){
-    return {status:'data',transfer:{protocol:1,generation,rootId:plan.rootId,href:plan.href,routes:plan.matches.map(m=>({instanceKey:m.instanceKey,data:{generation}}))}};
-  }});
+  const matcher = createRouteMatcher(defineRoutes([{ id: 'doc', path: 'd/:id' }]), {
+    rootId: 'reports',
+  });
+  const root = createInjector();
+  const history = createMemoryLocation('/d/1');
+  let generation = 'current';
+  const nav = createNavigation(matcher, {
+    injector: root,
+    location: history,
+    generation: 'current',
+    async loadData(plan) {
+      return {
+        status: 'data',
+        transfer: {
+          protocol: 1,
+          generation,
+          rootId: plan.rootId,
+          href: plan.href,
+          routes: plan.matches.map((m) => ({ instanceKey: m.instanceKey, data: { generation } })),
+        },
+      };
+    },
+  });
   try {
     expect((await nav.navigate('/d/1')).status).toBe('committed');
-    const first=nav.current(),entry=history.current();
-    generation='previous';
+    const first = nav.current(),
+      entry = history.current();
+    generation = 'previous';
     expect((await nav.navigate('/d/2')).status).toBe('route-match-conflict');
-    expect(nav.current()).toBe(first);expect(history.current()).toEqual(entry);
-    generation='current';expect((await nav.navigate('/d/2')).status).toBe('committed');
-  }finally{nav.dispose();root.dispose()}
+    expect(nav.current()).toBe(first);
+    expect(history.current()).toEqual(entry);
+    generation = 'current';
+    expect((await nav.navigate('/d/2')).status).toBe('committed');
+  } finally {
+    nav.dispose();
+    root.dispose();
+  }
 });
