@@ -271,6 +271,63 @@ fn script(root: &Path, name: &str) -> io::Result<()> {
     }
     succeeded(name, bun(root)?.args(["run", name]).status()?)
 }
+/// PERF-02: run the app's frozen `bench` script and record its output with the metadata needed
+/// to reproduce it. Results go to `bench-results/`; nothing in the baseline is rewritten.
+fn bench(root: &Path) -> io::Result<()> {
+    use sha2::{Digest, Sha256};
+    let pkg = read_json(&root.join("package.json"))?;
+    let spec = pkg["scripts"]["bench"]
+        .as_str()
+        .filter(|v| !v.trim().is_empty() && v.trim() != "joinbud bench")
+        .ok_or_else(|| err("No bench script configured in package.json"))?;
+    let hash = |bytes: &[u8]| format!("{:x}", Sha256::digest(bytes));
+    let file_hash = |name: &str| fs::read(root.join(name)).ok().map(|b| hash(&b));
+    // The scenario is the script text plus every file it names that exists in the package.
+    let mut scenario = Sha256::new();
+    scenario.update(spec.as_bytes());
+    for word in spec.split_whitespace() {
+        if let Ok(bytes) = fs::read(root.join(word)) {
+            scenario.update(&bytes);
+        }
+    }
+    let output = bun(root)?.args(["run", "--silent", "bench"]).output()?;
+    succeeded("bench", output.status)?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let results: Value = stdout
+        .lines()
+        .rev()
+        .find_map(|l| serde_json::from_str(l).ok())
+        .ok_or_else(|| err("bench script must print one JSON result line"))?;
+    let tool = |cmd: &str, args: &[&str]| {
+        Command::new(cmd)
+            .args(args)
+            .current_dir(root)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    };
+    let report = json!({
+        "schemaVersion": 1,
+        "scenarioChecksum": format!("{:x}", scenario.finalize()),
+        "outputChecksum": hash(stdout.as_bytes()),
+        "sourceSha": tool("git", &["rev-parse", "HEAD"]),
+        "dirty": tool("git", &["status", "--porcelain"]).map(|s| !s.is_empty()),
+        "lockfiles": {"bun.lock": file_hash("bun.lock")},
+        "toolchain": {"joinbud": env!("CARGO_PKG_VERSION"), "bun": tool("bun", &["--version"])},
+        "platform": {"os": env::consts::OS, "arch": env::consts::ARCH,
+            "cpus": std::thread::available_parallelism().map(|n| n.get()).ok()},
+        "recordedAtUnix": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+        "results": results,
+    });
+    let dir = root.join("bench-results");
+    fs::create_dir_all(&dir)?;
+    let name = results["scenario"].as_str().unwrap_or("bench");
+    let out = dir.join(format!("{name}-{}.json", report["recordedAtUnix"]));
+    write_json(&out, &report)?;
+    println!("Benchmark recorded in {}", out.display());
+    Ok(())
+}
 fn vite(root: &Path, args: &[&str]) -> io::Result<Command> {
     let mut cmd = bun(root)?;
     cmd.arg("--bun").arg(bin(root, "vite")?).args(args);
@@ -474,7 +531,8 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             args.extend_from_slice(flags);
             server(vite(&root, &args)?)
         }
-        [name @ ("test" | "bench")] => script(&root, name),
+        ["test"] => script(&root, "test"),
+        ["bench"] => bench(&root),
         ["analyze"] => analyze(&root, false),
         ["analyze", "--json"] => analyze(&root, true),
         ["doctor"] => {

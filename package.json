@@ -23,7 +23,7 @@
     "examples:check": "bun scripts/tasks.ts examples:check",
     "quality": "bun scripts/tasks.ts quality",
     "test:browser": "bun scripts/browser.ts test",
-    "test:ssr": "bun test apps/baseline/src/ssr.test.tsx",
+    "test:ssr": "bun test apps/baseline/src/ssr.test.tsx apps/ownership/src/server.test.tsx packages/ssr packages/router/src/server.test.ts && bun scripts/tasks.ts test:streaming",
     "bench": "bun scripts/browser.ts bench",
     "analyze": "bun scripts/analyze.ts",
     "verify:phase": "bun scripts/tasks.ts verify:phase",

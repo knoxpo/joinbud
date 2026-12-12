@@ -154,7 +154,13 @@ async function verify() {
   assert.match(read('.joinbud/routes.ts'), /export type NavigationTarget = RouteTarget/);
   run([cli, 'test']);
   console.log('Native doctor', run([cli, 'doctor']).trim());
-  console.log('Application benchmark', run([cli, 'bench']).trim());
+  const recorded = /Benchmark recorded in (.+\.json)/.exec(run([cli, 'bench']))?.[1];
+  assert(recorded, 'joinbud bench must record a report');
+  const benchReport = JSON.parse(readFileSync(recorded, 'utf8'));
+  assert.equal(benchReport.schemaVersion, 1);
+  assert.match(benchReport.scenarioChecksum, /^[0-9a-f]{64}$/);
+  assert.equal(benchReport.results.scenario, 'derived-read-after-write-v1');
+  console.log('Application benchmark', recorded);
   const testScript = read('tests/counter.test.ts');
   write('tests/counter.test.ts', `${testScript}\nthrow Error('broken test');\n`);
   run([cli, 'test'], app, /broken test/);
