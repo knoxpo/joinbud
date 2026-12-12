@@ -14,7 +14,7 @@ async function until(check, label) {
 }
 
 function serverMemory() {
-  if (process.platform !== 'darwin') return undefined;
+  if (!['darwin', 'linux'].includes(process.platform)) return undefined;
   // Only examine descendants of this synthetic extension host.
   const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,command='], { encoding: 'utf8' }).split(
     '\n',

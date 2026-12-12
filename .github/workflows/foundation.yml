@@ -65,3 +65,31 @@ jobs:
         run: bun run --cwd apps/docs test:browser
       - name: Check workspace cleanliness
         run: test -z "$(git status --porcelain --untracked-files=all)"
+  linux-editors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Prepare the disposable desktop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y xvfb xauth mesa-vulkan-drivers libxkbcommon-x11-0 libasound2t64 libgtk-3-0t64 libxcb-xkb1 libxcb-xinput0 libxcb-xfixes0
+          bun install --frozen-lockfile --ignore-scripts
+          bun run build:packages
+          cargo build --locked
+          bash scripts/linux-editors.sh
+      - name: Exercise VS Code and TypeScript alongside Biome and Joinbud
+        run: timeout 150s xvfb-run -a bun run test:editor:vscode
+      - name: Exercise both Zed roots and server shutdown
+        if: always() && env.ZED_BINARY != ''
+        run: |
+          timeout 150s xvfb-run -a bun scripts/zed-test.ts --mixed || {
+            tail -50 test-results/zed-host/zed.log
+            tail -45 test-results/zed-host/trace.jsonl
+            exit 1
+          }
+          test -f test-results/zed-host/mixed-restart.json
+          test -z "$(git status --porcelain --untracked-files=all)"

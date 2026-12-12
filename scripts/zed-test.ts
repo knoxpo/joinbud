@@ -92,16 +92,16 @@ function observed(server: string, method: string, field?: (e: Event) => boolean)
 }
 async function run() {
   assert(
-    process.platform === 'darwin' &&
+    ['darwin', 'linux'].includes(process.platform) &&
       existsSync(settings) &&
       existsSync(join(workspace, 'package.json')) &&
       !!node,
-    'A prepared, isolated macOS Zed fixture is required',
+    'A prepared, isolated Zed fixture is required',
   );
   mkdirSync(result, { recursive: true });
   writeFileSync(trace, '');
   assert(node, 'A Node runtime is required for the local vtsls instance');
-  const host = command([join(dirname(zed), 'cli'), '--version']).trim();
+  const host = command([process.env.ZED_TEST_CLI ?? join(dirname(zed), 'cli'), '--version']).trim();
   // The second launch must use the original Biome path, not the observer
   // executable installed in the temporary settings during the first launch.
   const config = JSON.parse(saved.get(settings)?.toString() ?? readFileSync(settings, 'utf8'));
