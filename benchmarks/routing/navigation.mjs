@@ -1,0 +1,219 @@
+import { heapStats } from 'bun:jsc';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createInjector, onDispose, service } from '../../packages/di/dist/index.js';
+import {
+  createMemoryLocation,
+  createNavigation,
+  createRouteMatcher,
+  defineRoutes,
+} from '../../packages/router/dist/index.js';
+import { handleRouteData, prepareRouteDocument } from '../../packages/router/dist/server.js';
+
+const mode = process.argv[2];
+assert(['eager', 'lazy'].includes(mode));
+const now = Bun.nanoseconds;
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+const root = createInjector(),
+  location = createMemoryLocation('/');
+let stages,
+  created = 0,
+  disposed = 0,
+  deny = false,
+  definitions = 0,
+  renderImports = 0;
+const draft = service(
+  () => {
+    created++;
+    onDispose(() => {
+      disposed++;
+    });
+    return { note: '' };
+  },
+  { name: 'order draft', providedIn: null },
+);
+const guarded = {
+  draft,
+  enter: async (ctx) => {
+    const start = now();
+    await Promise.resolve();
+    assert(!ctx.abortSignal.aborted);
+    stages.enterNs += now() - start;
+    stages.enters++;
+    return true;
+  },
+  leave: async (ctx) => {
+    const start = now();
+    await Promise.resolve();
+    assert(ctx.current.params.orderId);
+    stages.leaves++;
+    stages.leaveNs += now() - start;
+    return !deny;
+  },
+  data: async (ctx) => {
+    const start = now();
+    ctx.injector.get(draft);
+    await Promise.resolve();
+    stages.resolves++;
+    stages.resolverNs += now() - start;
+    return `${ctx.route.params.account}:${ctx.route.params.orderId}`;
+  },
+  view: () => component(),
+};
+let loadedView;
+async function component() {
+  if (!loadedView) {
+    const start = now();
+    loadedView = (await import('./view.mjs')).default;
+    stages.viewLoadNs += now() - start;
+    renderImports++;
+  }
+  return loadedView;
+}
+async function feature() {
+  const start = now();
+  const child = (await import('./feature.mjs')).declarations(guarded);
+  stages.definitionLoadNs += now() - start;
+  definitions++;
+  return child;
+}
+function counters() {
+  return {
+    enterNs: 0,
+    leaveNs: 0,
+    resolverNs: 0,
+    definitionLoadNs: 0,
+    viewLoadNs: 0,
+    enters: 0,
+    leaves: 0,
+    resolves: 0,
+  };
+}
+stages = counters();
+const setupStart = now();
+const children = mode === 'eager' ? { children: await feature() } : { loadChildren: feature };
+if (mode === 'eager') await component();
+const matcher = createRouteMatcher(
+  defineRoutes([{ id: 'account', path: 'accounts/:account', ...children }]),
+  { rootId: 'orders' },
+);
+const nav = createNavigation(matcher, { injector: root, location });
+const setup = { totalNs: now() - setupStart, ...stages };
+const weakDrafts = [];
+async function visit(id) {
+  stages = counters();
+  const start = now();
+  const result = await nav.navigate(`/accounts/a/orders/${id}`);
+  const published = now();
+  assert.equal(result.status, 'committed');
+  const frame = [...result.snapshot.routes.values()].at(-1);
+  assert.equal(frame.match.route.id, 'order');
+  assert.equal(frame.match.params.account, 'a');
+  assert.equal(frame.data.label, `a:${id}`);
+  assert.equal(location.current().href, `/accounts/a/orders/${id}`);
+  const record = frame.injector.get(draft);
+  weakDrafts.push(new WeakRef(record));
+  record.note = `draft-${id}`;
+  const render = await frame.match.route.loadComponent();
+  assert.equal(render(frame.data.label), `Order detail — a:${id}`);
+  assert.equal(stages.enters, 1);
+  assert.equal(stages.resolves, 1);
+  return { id, totalNs: published - start, withViewNs: now() - start, ...stages };
+}
+const cold = await visit(1);
+const warm = [];
+for (let id = 2; id <= 21; id++) {
+  const row = await visit(id);
+  assert.equal(row.leaves, 1);
+  warm.push(row);
+}
+assert.equal(definitions, 1);
+assert.equal(renderImports, 1);
+async function denial() {
+  const prior = nav.current(),
+    entry = location.current();
+  stages = counters();
+  deny = true;
+  const start = now();
+  const result = await nav.navigate('/accounts/a/orders/denied');
+  const totalNs = now() - start;
+  assert.equal(result.status, 'denied');
+  assert.equal(nav.current(), prior);
+  assert.deepEqual(location.current(), entry);
+  assert.equal([...prior.routes.values()].at(-1).injector.get(draft).note, 'draft-21');
+  assert.equal(stages.leaves, 1);
+  assert.equal(stages.enters, 0);
+  assert.equal(stages.resolves, 0);
+  deny = false;
+  return { totalNs, ...stages };
+}
+const cancelled = await denial();
+nav.dispose();
+root.dispose();
+assert.equal(created, 21);
+assert.equal(disposed, created);
+
+// The Server Web Request boundary excludes sockets, HTML rendering and client hydration.
+stages = counters();
+const options = {
+  generation: 'route-bench-v1',
+  selectData: (frame) => (frame.match.route.id === 'order' ? { label: frame.data.label } : {}),
+};
+const url = 'http://route.test/accounts/b/orders/22';
+const webStart = now();
+const doc = await prepareRouteDocument(new Request(url), matcher, options);
+assert(!(doc instanceof Response));
+const transfer = doc.transfer;
+doc.close();
+const documentNs = now() - webStart;
+assert.equal(transfer.routes.at(-1).data.label, 'b:22');
+const body = {
+  protocol: 1,
+  rootId: 'orders',
+  generation: options.generation,
+  href: '/accounts/b/orders/22',
+  instanceKeys: transfer.routes.map((r) => r.instanceKey),
+};
+const postStart = now();
+const response = await handleRouteData(
+  new Request('http://route.test/data', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }),
+  matcher,
+  options,
+);
+assert.equal(response.status, 200);
+const payload = await response.text();
+const dataNs = now() - postStart;
+const responseTransfer = JSON.parse(payload).transfer;
+assert.deepEqual(responseTransfer, JSON.parse(JSON.stringify(transfer)));
+assert.equal(created, 23);
+assert.equal(disposed, 23);
+for (let i = 0; i < 3; i++) {
+  await turn();
+  Bun.gc(true);
+}
+const retained = weakDrafts.filter((ref) => ref.deref() !== undefined).length;
+const heapAfterGcBytes = heapStats().heapSize;
+const digest = createHash('sha256')
+  .update(JSON.stringify([cold.id, warm.map((r) => r.id), transfer]))
+  .digest('hex');
+console.log(
+  JSON.stringify({
+    setup,
+    cold,
+    warm,
+    cancelled,
+    server: { documentNs, dataNs, bytes: Buffer.byteLength(payload) },
+    owners: {
+      created,
+      disposed,
+      weakClientObjects: weakDrafts.length,
+      liveAfterGc: retained,
+      heapAfterGcBytes,
+    },
+    digest,
+  }),
+);

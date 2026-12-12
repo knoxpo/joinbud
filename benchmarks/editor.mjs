@@ -1,6 +1,6 @@
 /** Measure native stdio round trips against a Vite-built, saved route contract with real unsaved overlays. */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -9,7 +9,61 @@ import { pathToFileURL } from 'node:url';
 const root = resolve(import.meta.dirname, '..');
 const app = resolve(root, 'apps/compiled-routes');
 const cli = resolve(root, 'target/debug/joinbud');
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+const paths = [
+  'benchmarks/editor.mjs',
+  'Cargo.toml',
+  'Cargo.lock',
+  'bun.lock',
+  'rust-toolchain.toml',
+  'crates/joinbud-cli',
+  'crates/joinbud-compiler',
+  'crates/joinbud-analysis',
+  'packages/compiler',
+  'packages/vite',
+  'apps/compiled-routes',
+];
+const sourceHead = git('rev-parse', 'HEAD');
+const clean = () =>
+  assert.equal(
+    git('status', '--porcelain=v1', '--untracked-files=all', '--', ...paths),
+    '',
+    'Commit relevant editor measurement inputs first.',
+  );
+clean();
+const digest = async (file) =>
+  createHash('sha256')
+    .update(await readFile(resolve(root, file)))
+    .digest('hex');
+const sourceSha256 = Object.fromEntries(
+  await Promise.all(
+    git('ls-files', '--', ...paths)
+      .split('\n')
+      .map(async (file) => [file, await digest(file)]),
+  ),
+);
+const binarySha256 = await digest(cli);
 const receipt = JSON.parse(await readFile(resolve(app, '.joinbud/build-ssr.json'), 'utf8'));
+const builds = {};
+for (const environment of ['ssr', 'client']) {
+  try {
+    const last = JSON.parse(
+      await readFile(resolve(app, `.joinbud/build-${environment}.json`), 'utf8'),
+    );
+    const report = JSON.parse(await readFile(resolve(app, last.report), 'utf8'));
+    if (
+      last.generation === report.generation &&
+      last.environment === environment &&
+      report.environment === environment &&
+      last.routeGeneration === report.routeGeneration
+    )
+      builds[environment] = last.generation;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+assert(builds.ssr && builds.ssr === receipt.generation);
+const expectedBuild = builds.client ?? builds.ssr;
 const uri = pathToFileURL(resolve(app, 'main.mts')).href;
 const saved = await readFile(resolve(app, 'main.mts'), 'utf8');
 const samples = [];
@@ -70,7 +124,7 @@ async function run() {
     });
     const before = await request('joinbud/documentStatus', { textDocument: doc });
     assert.equal(before.generatedContractGeneration, receipt.routeGeneration);
-    assert.equal(before.runtimeBuildGeneration, receipt.generation);
+    assert.equal(before.runtimeBuildGeneration, expectedBuild);
     const cold = performance.now();
     const diagnostics = await request('textDocument/diagnostic', { textDocument: doc });
     assert.equal(diagnostics.items.length, 0);
@@ -99,7 +153,7 @@ async function run() {
       const status = await request('joinbud/documentStatus', { textDocument: doc });
       assert.equal(status.documentVersion, i + 2);
       assert.equal(status.generatedContractGeneration, receipt.routeGeneration);
-      assert.equal(status.runtimeBuildGeneration, receipt.generation);
+      assert.equal(status.runtimeBuildGeneration, expectedBuild);
       edits.push({ editMs, completionMs });
     }
     send('textDocument/didClose', { textDocument: doc });
@@ -113,6 +167,10 @@ async function run() {
   }
 }
 for (let i = 0; i < 6; i++) await run();
+clean();
+assert.equal(await digest(cli), binarySha256);
+for (const [file, expected] of Object.entries(sourceSha256))
+  assert.equal(await digest(file), expected, file);
 const output = resolve(root, 'test-results/native-editor.json');
 await mkdir(resolve(root, 'test-results'), { recursive: true });
 await writeFile(
@@ -121,13 +179,14 @@ await writeFile(
     {
       platform: process.platform,
       arch: process.arch,
-      binarySha256: createHash('sha256')
-        .update(await readFile(cli))
-        .digest('hex'),
+      sourceHead,
+      sourceSha256,
+      binarySha256,
       routeGeneration: receipt.routeGeneration,
-      runtimeBuildGeneration: receipt.generation,
+      runtimeBuildGeneration: expectedBuild,
+      completedEnvironmentBuilds: builds,
       method:
-        'Six fresh native stdio sessions, initial saved indexing and 30 diagnostic/completion requests for successive unsaved bad route IDs per session. The emitted contract and completed SSR build remain the original versions.',
+        'Six fresh native stdio sessions, initial saved indexing and 30 diagnostic/completion requests for successive unsaved bad route IDs per session. The emitted contract and completed SSR build remain the original versions. Each applicable client/SSR receipt is checked against its emitted report; when both are present, project status selects the completed client build.',
       samples,
     },
     null,
