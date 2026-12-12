@@ -411,6 +411,14 @@ function cell<T>(
     },
     asReadonly: () => readonly,
   });
+  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+    const info = {
+      value: () => ({ kind: 'signal', revision: node.version, observers: observers.size }),
+    };
+    const key = Symbol.for('joinbud.inspect.v1');
+    Object.defineProperty(readonly, key, info);
+    Object.defineProperty(writable, key, info);
+  }
   return { readonly, writable };
 }
 

@@ -222,6 +222,17 @@ export function createReactiveScope(options: ReactiveScopeOptions = {}): Reactiv
       }
     },
   };
+  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+    Object.defineProperty(scope, Symbol.for('joinbud.inspect.v1'), {
+      value: () => ({
+        kind: 'scope',
+        state,
+        registrations: registrations.size,
+        cleanups: [...registrations].filter((entry) => entry.stop).length,
+        finalizers: finalizers.size,
+      }),
+    });
+  }
   schedulers.set(scope, createScheduler(options.onError));
   return scope;
 }

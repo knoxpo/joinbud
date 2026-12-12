@@ -512,6 +512,16 @@ function allocate(
   else if (shape.kind === 'nullable' || shape.kind === 'variant')
     Object.assign(n.api, { branch: view(() => n.children()[0]?.node.api ?? null) });
   n.base.set(capture(n));
+  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+    Object.defineProperty(n.api, Symbol.for('joinbud.inspect.v1'), {
+      value: () => ({
+        kind: 'form',
+        id: n.api.id,
+        status: n.alive ? status.peek() : 'disposed',
+        dirty: n.alive && n.api.dirty.peek(),
+      }),
+    });
+  }
   ctx.attachRules(n);
   return n;
 }

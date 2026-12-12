@@ -466,6 +466,21 @@ function makeInjector(options: InjectorOptions, parent?: Owner): Injector {
     state: 'inactive',
     publishing: false,
   };
+  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+    Object.defineProperty(api, Symbol.for('joinbud.inspect.v1'), {
+      value: () => ({
+        kind: 'injector',
+        state: owner.state,
+        hasParent: !!owner.parent,
+        children: owner.children.size,
+        bindings: [...owner.bindings.keys()].map((key) => key.name),
+        providers: [...owner.acquired].map((entry) => ({
+          name: entry.binding.key.name,
+          dependencies: [...entry.deps].map((dep) => dep.binding.key.name),
+        })),
+      }),
+    });
+  }
   definitions(options, owner);
   owners.set(api, owner);
   return api;

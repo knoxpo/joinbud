@@ -75,5 +75,5 @@ assert.equal(events.length, 3);
 registry.dispose();
 
 // Production and uninstrumented roots expose no diagnostic metadata.
-const {inspectRuntime}=await import('@joinbud/devtools');
-assert.equal(inspectRuntime(next),undefined);
+const { inspectRuntime } = await import('@joinbud/devtools');
+assert.equal(inspectRuntime(next), undefined);

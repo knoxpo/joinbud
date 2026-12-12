@@ -173,6 +173,7 @@ export function resource<P, V>(options: ResourceOptions<P, V>): Resource<V> {
     lastStart = 0,
     loadedAt = 0,
     loadedKey: string | undefined;
+  let revision = 0;
   let stopParams: (() => void) | undefined, current: AbortController | undefined;
   const releases: (() => void)[] = [];
   function assertOpen() {
@@ -192,6 +193,8 @@ export function resource<P, V>(options: ResourceOptions<P, V>): Resource<V> {
   }
   async function run(p: P, kind: 'auto' | 'refresh' | 'preload'): Promise<ResourceResult<V>> {
     const prior = current;
+    if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true)
+      revision++;
     const op = new AbortController();
     current = op;
     prior?.abort();
@@ -357,6 +360,11 @@ export function resource<P, V>(options: ResourceOptions<P, V>): Resource<V> {
       for (const release of releases.splice(0)) release();
     },
   };
+  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+    Object.defineProperty(api, Symbol.for('joinbud.inspect.v1'), {
+      value: () => ({ kind: 'resource', revision, status: status.peek(), active, disposed }),
+    });
+  }
   if (options.owner) {
     releases.push(
       options.owner.onActivate(() => {
