@@ -36,3 +36,18 @@ The first shortcut-based attempt recorded no completion request. At 21:53 IST th
 - Zed sent the formatting request to Biome alone. Biome returned 44 edits and all three servers received version 2. Joinbud received the save notification. The harness checked the saved text for `const item = { quantity: 2 }` and exited successfully.
 
 After teardown, the fixture and test settings matched their pre-run SHA-256 hashes. The harness terminates its isolated host after saving. This run does not measure graceful shutdown, rename or latency.
+
+## Paired startup, completion and rename
+
+Run `bun benchmarks/zed.mjs` to capture startup with the prepared profile. The [startup record](../benchmarks/iteration-1.L4/zed-launches.json) contains 30 alternating pairs of fresh Zed processes on the M1 Max. The profile and OS caches were warm. Time to the last required provider's first nonempty diagnostic had a median of 1,996.01 ms without Joinbud and 1,985.72 ms with it. The enabled case also required Joinbud diagnostics. All 390 sampled process IDs across the 60 launches were gone after teardown. RSS and CPU time are process snapshots, not lifetime peaks.
+
+For the edit comparison run `bun scripts/zed-test.ts --measure --control`, then `bun scripts/zed-test.ts --measure`. On line 8, start between the dot and `quantity`. Repeat Escape, Backspace and a dot 30 times, allowing the suggestion to appear each time. Dismiss it, move into the property name and use **F2** to rename it to `units`. Confirm and save. The harness requires a two-edit vtsls response and compares the entire saved file against the expected result.
+
+| Observed in Zed 1.32.0                 | [Control](../benchmarks/iteration-1.L4/zed-measure-control.json) | [Joinbud enabled](../benchmarks/iteration-1.L4/zed-measure-enabled.json) |
+| -------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| vtsls completions containing quantity  | 30                                                               | 30                                                                       |
+| Median vtsls response                  | 5.94 ms                                                          | 5.69 ms                                                                  |
+| Nearest-rank p95                       | 14.54 ms                                                         | 8.58 ms                                                                  |
+| Saved references renamed by TypeScript | 2                                                                | 2                                                                        |
+
+These numbers measure protocol responses, excluding time to paint the suggestions. Filter events to server `vtsls`, method `completed` and labels containing `quantity`. The two sessions had different idle times, screen capture was briefly interrupted between enabled samples and other verification ran during part of the enabled session. The traces establish coexistence and observed latency. They cannot establish a speedup. Regular Zed reopened on its original project and the test settings and fixtures matched their prior hashes.

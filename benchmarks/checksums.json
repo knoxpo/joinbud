@@ -11,8 +11,12 @@
   "benchmarks/iteration-1.9/runtime.json": "adffddf4609c0870040a1e3459e862a253a020e9da2025153cb160100ead0550",
   "benchmarks/iteration-1.9/size.json": "8c6cc9a4f08d738d9cc971866f5bf1d14fc6a5994abc0265d8e5de4d4af3debc",
   "benchmarks/iteration-1.L4/native.json": "c72a399e90380c6947aa958f6d133832fcdfa8f4891e5fd7af29802e80726e7b",
+  "benchmarks/iteration-1.L4/vscode-mixed.json": "27991046ac9282fb04c86ca81c8ec432569172e37656fca0e7be4580086ee794",
   "benchmarks/iteration-1.L4/vscode.json": "a76a54be54d48aab5953f6ed7b14f7fd535ab5019a5ea04ee19cffbb124590ec",
   "benchmarks/iteration-1.L4/zed-diagnostics.json": "de72d8611d4e40872fe625a0af121ee82c4dc21f6113cd4107ab9884a4a94953",
   "benchmarks/iteration-1.L4/zed-interactive.json": "d022e1215c814990007341282e19c9cde7b7aedfb233573a67dc53c92be71014",
+  "benchmarks/iteration-1.L4/zed-launches.json": "b6fdc0fdb27f1d8554a82863ad9756d6dfdc8c89149f74631995b2d60e26050b",
+  "benchmarks/iteration-1.L4/zed-measure-control.json": "4c396c26c836e53603167171e1ad530c78a6862b017080db542adf6e94af13bc",
+  "benchmarks/iteration-1.L4/zed-measure-enabled.json": "09d60743381f83e711acc7c0e81e17498685c0add54dfee3be132add3c9b0ce7",
   "benchmarks/routing/macos-arm64.json": "129be5130fd8273f8a6c79c0b9d0fcdc61ce7d9a10d8443918573db2f7623e68"
 }
