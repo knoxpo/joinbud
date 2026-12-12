@@ -186,9 +186,16 @@ test('hydration verifies saved generation, root, url and recognition and reuses 
   expect(browserResolutions).toBe(0);
   expect(browserEntry).toBe(0);
   await expect(nav.hydrate(transfer, 'abc', '/d/1')).rejects.toThrow('hydrate-only-initial');
-  await nav.navigate('/d/2');
+  // A hydrated frame holds only transferred data, so the first client navigation resolves it
+  // even when ROUTE-21 would otherwise keep a retained route (here: an undeclared query key).
+  await nav.navigate('/d/1?utm=x');
   expect(browserResolutions).toBe(1);
   expect(browserEntry).toBe(1);
+  await nav.navigate('/d/1?utm=y');
+  expect(browserResolutions).toBe(1);
+  await nav.navigate('/d/2');
+  expect(browserResolutions).toBe(2);
+  expect(browserEntry).toBe(2);
   nav.dispose();
   root.dispose();
 });

@@ -58,8 +58,16 @@ export function createLeaveConfirmation(open: LeaveDialogOpener): LeaveConfirmat
         signal.addEventListener('abort', abort, { once: true });
         try {
           const dispose = open(options, settle);
-          if (settled) dispose();
-          else close = dispose;
+          if (!settled) close = dispose;
+          else
+            try {
+              dispose();
+            } catch (error) {
+              // Already settled: report the cleanup failure instead of losing it in rejectPromise.
+              queueMicrotask(() => {
+                throw error;
+              });
+            }
         } catch (error) {
           settled = true;
           signal.removeEventListener('abort', abort);
@@ -139,6 +147,9 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
 ): Navigation<Routes> {
   const listeners = new Set<() => void>();
   const ownersByFrame = new WeakMap<ActiveRoute, Owner>();
+  // Hydrated frames carry only server-selected transfer data; their client resolvers never ran,
+  // so ROUTE-21 reuse must not keep them past the first client navigation.
+  const hydratedFrames = new WeakSet<ActiveRoute>();
   const location = options.location;
   let current: NavigationSnapshot<Routes> | undefined;
   let committedEntry: LocationEntry | undefined;
@@ -307,6 +318,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
           // producing class instances is treated as changed, which only costs a rerun.
           if (
             frame &&
+            !hydratedFrames.has(frame) &&
             frame.match.route === match.route &&
             (parent === '' || kept.has(parent)) &&
             JSON.stringify(frame.match.params) === JSON.stringify(match.params) &&
@@ -414,6 +426,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         });
         frames.set(match.instanceKey, frame);
         ownersByFrame.set(frame, pending.owner);
+        if (initial) hydratedFrames.add(frame);
       }
       check();
       publishing = true;

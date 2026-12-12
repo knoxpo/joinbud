@@ -33,11 +33,13 @@ export interface RouterProviderProps<Routes extends readonly RouteDefinition[]> 
   /** Root layout. Defaults to a primary outlet. */
   children?: ReactNode;
   /** Derive `document.title` from each committed snapshot, including the first. Return
-   * undefined to leave the title unchanged. */
+   * undefined to leave the title unchanged. Pass a stable (module-level or memoized) function;
+   * a new function each render reapplies the title. */
   title?: (snapshot: NavigationSnapshot<Routes>) => string | undefined;
   /** Select the element focused after a later navigation changes the path or query. The default
    * is the first `[data-route-focus]` element, else the first `h1`. A target without a
-   * `tabindex` receives `tabindex="-1"`. Pass false to leave focus to the application. */
+   * `tabindex` receives `tabindex="-1"`. Pass false to leave focus to the application. Pass a
+   * stable function, as for `title`. */
   focus?: false | ((snapshot: NavigationSnapshot<Routes>) => Element | null | undefined);
   /** The browser history adapter given to the navigation. When supplied, the provider takes manual
    * scroll restoration: a new entry scrolls to its fragment target or the top, and a revisited
