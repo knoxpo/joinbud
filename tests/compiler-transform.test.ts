@@ -24,6 +24,8 @@ test('native transform rejects unsupported hooks, props in a computed capture an
       "const A=()=>{'use joinbud';return <b/>}",
       "function A(){'use joinbud';return <b>{local(1)()}</b>}",
       "function A(local:()=>number){'use joinbud';const x=local();return <b>{x}</b>}",
+      "function A(){'use joinbud';for(let i=0;i<2;i++){local(1)}return <b/>}",
+      "function A(flag:boolean){'use joinbud';flag&&local(1);return <b/>}",
     ]) {
       await expect(
         host.transform(
