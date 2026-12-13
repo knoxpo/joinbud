@@ -22,7 +22,7 @@ try {
     assert(file);
     const path = join(dir, 'assets', file),
       code = readFileSync(path, 'utf8'),
-      sourceMap = new TraceMap(JSON.parse(readFileSync(path + '.map', 'utf8')));
+      sourceMap = new TraceMap(JSON.parse(readFileSync(`${path}.map`, 'utf8')));
     assert.equal(
       code.includes('compiler-runtime'),
       mode === 'react-compiler',
@@ -47,7 +47,7 @@ try {
       port: 0,
       fetch(req) {
         const name = decodeURIComponent(new URL(req.url).pathname);
-        return new Response(Bun.file(resolve(dir, '.' + (name === '/' ? '/index.html' : name))));
+        return new Response(Bun.file(resolve(dir, `.${name === '/' ? '/index.html' : name}`)));
       },
     });
     const page = await browser.newPage();
@@ -60,10 +60,7 @@ try {
     });
     async function both(text: string) {
       for (const id of ['automatic', 'explicit'])
-        await page
-          .locator('#' + id)
-          .getByRole('button', { name: text, exact: true })
-          .waitFor();
+        await page.locator(`#${id}`).getByRole('button', { name: text, exact: true }).waitFor();
     }
     // Record every DOM text the page ever shows, so an abandoned render cannot leak unnoticed.
     await page.addInitScript(() => {

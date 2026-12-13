@@ -390,7 +390,7 @@ async function verify() {
           for (let i = 0; i <= 100; i++) {
             if (i) {
               await Bun.sleep(betweenSavesMs);
-              write(name, compatible.replace('const step = 2', 'const step = ' + (i + 2)));
+              write(name, compatible.replace('const step = 2', `const step = ${i + 2}`));
               await wait({
                 status: 'updated',
                 generation: i + 3,

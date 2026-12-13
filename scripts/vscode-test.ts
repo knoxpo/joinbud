@@ -165,7 +165,7 @@ if (!benchmark) {
 if (benchmark)
   writeFileSync(
     resolve(root, 'test-results/editor-benchmark.json'),
-    JSON.stringify(
+    `${JSON.stringify(
       {
         platform: process.platform,
         arch: process.arch,
@@ -177,5 +177,5 @@ if (benchmark)
       },
       null,
       2,
-    ) + '\n',
+    )}\n`,
   );

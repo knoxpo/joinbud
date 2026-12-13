@@ -51,7 +51,7 @@ async function sync() {
       throw Error('Joinbud requires an absolute machine serverPath or joinbud on PATH.');
     const client = new LanguageClient(
       'joinbud',
-      'Joinbud (' + folder.name + ')',
+      `Joinbud (${folder.name})`,
       { command, args: ['lsp', '--stdio'] },
       {
         workspaceFolder: folder,

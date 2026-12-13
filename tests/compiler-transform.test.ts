@@ -30,7 +30,7 @@ test('native transform rejects unsupported hooks, props in a computed capture an
       await expect(
         host.transform(
           src(
-            "import {signal as local,computed} from '@joinbud/signals';" + declaration,
+            `import {signal as local,computed} from '@joinbud/signals';${declaration}`,
             ++version,
           ),
         ),
@@ -90,7 +90,7 @@ test('Vite queues an import frontier beyond the configured native concurrency li
     });
     writeFileSync(
       join(root, 'main.ts'),
-      sources.join('\n') + '\nexport const sum=' + sources.map((_, i) => 'v' + i).join('+') + ';',
+      `${sources.join('\n')}\nexport const sum=${sources.map((_, i) => `v${i}`).join('+')};`,
     );
     const build = Bun.spawnSync(['bun', '--bun', 'vite', 'build'], { cwd: root });
     expect(build.exitCode, build.stderr.toString()).toBe(0);

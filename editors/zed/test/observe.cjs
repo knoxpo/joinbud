@@ -25,7 +25,7 @@ function observe(direction, msg) {
         folders: msg.params.workspaceFolders?.length,
       });
     if (direction === 'in' && msg.params?.textDocument?.uri === plain) {
-      event({ method: 'plain:' + msg.method });
+      event({ method: `plain:${msg.method}` });
       if (msg.id !== undefined)
         pending.set(msg.id, { method: msg.method, plain: true, start: now() });
     }

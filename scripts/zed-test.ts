@@ -230,7 +230,7 @@ async function run() {
       assert(servers.every((s) => observed(s, 'textDocument/didChange')));
       writeFileSync(
         join(result, 'refactor.json'),
-        JSON.stringify(
+        `${JSON.stringify(
           {
             host,
             platform: process.platform,
@@ -241,7 +241,7 @@ async function run() {
           },
           null,
           2,
-        ) + '\n',
+        )}\n`,
       );
       console.log('Verified saved Joinbud route refactor in Zed');
       return;
@@ -420,7 +420,7 @@ try {
     }
     writeFileSync(
       join(result, 'mixed-restart.json'),
-      JSON.stringify({ sessions, exited: seen.size }, null, 2) + '\n',
+      `${JSON.stringify({ sessions, exited: seen.size }, null, 2)}\n`,
     );
     console.log(
       'Relaunched Zed with both roots. All',
