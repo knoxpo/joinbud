@@ -455,6 +455,8 @@ async function verify() {
           await page.evaluate(() => 'routeEditMarker' in window),
           'Route edit reloaded the page',
         );
+        // Vite's Linux watcher drops a same-path change within 50 ms of the last one.
+        await Bun.sleep(betweenSavesMs);
         write('src/routes.ts', savedRoutes);
         await contractChanged(contract);
         await page.reload();
