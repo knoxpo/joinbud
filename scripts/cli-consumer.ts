@@ -23,6 +23,8 @@ const app = join(scratch, 'counter');
 const cli = join(scratch, 'bin/joinbud');
 const env = {
   ...process.env,
+  // A dev install's shell exports this, which would switch `create` to linked packages.
+  JOINBUD_DEV_ROOT: undefined,
   PATH: [join(scratch, 'bin'), dirname(process.execPath), process.env.PATH].join(delimiter),
   JOINBUD_COMPILER: join(scratch, 'bin/joinbud-compiler'),
   JOINBUD_BUILD_TRACE: join(scratch, 'external-build.log'),
@@ -129,7 +131,10 @@ async function verify() {
       [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', vendor],
       join(root, 'packages', name),
     );
-    const spec = `file:./.joinbud/packages/joinbud-${name}-0.0.0.tgz`;
+    const { version } = JSON.parse(
+      readFileSync(join(root, 'packages', name, 'package.json'), 'utf8'),
+    );
+    const spec = `file:./.joinbud/packages/joinbud-${name}-${version}.tgz`;
     original.dependencies[`@joinbud/${name}`] = spec;
     original.overrides[`@joinbud/${name}`] = spec;
   }

@@ -92,8 +92,10 @@ fn tsc(root: &Path) -> io::Result<()> {
     }
     succeeded(
         "TypeScript",
-        Command::new(bin(root, "tsc")?)
-            .current_dir(root)
+        // Run through Bun so a separate Node.js installation is not required.
+        bun(root)?
+            .arg("--bun")
+            .arg(bin(root, "tsc")?)
             .args(["-p", "tsconfig.json", "--noEmit"])
             .status()?,
     )
@@ -189,9 +191,48 @@ fn produce_directory(
     }
     result
 }
-fn create(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
-    let name = dest
-        .file_name()
+/// Where a new application takes its `@joinbud/*` packages from.
+enum Packages<'a> {
+    /// Copy prebuilt archives from a directory (`--packages DIR`).
+    Archives(&'a Path),
+    /// Link the live workspace packages registered by `bun run dev:install` (`--link`).
+    Linked,
+    /// Pack the workspace this CLI was built from, when its packages are built.
+    Workspace,
+    /// Depend on the published packages matching this CLI's version.
+    Registry,
+}
+fn create(dest: &Path, source: Option<&Path>, link: bool) -> io::Result<()> {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mode = match source {
+        Some(dir) => Packages::Archives(dir),
+        None if link || env::var_os("JOINBUD_DEV_ROOT").is_some() => Packages::Linked,
+        None if repo.join("packages/signals/dist/index.js").is_file() => Packages::Workspace,
+        None => Packages::Registry,
+    };
+    match mode {
+        Packages::Archives(dir) => create_from(dest, Some(dir)),
+        Packages::Workspace => create_from(dest, None),
+        Packages::Linked | Packages::Registry => {
+            let linked = matches!(mode, Packages::Linked);
+            create_with_specs(dest, |pkg| {
+                if linked {
+                    format!("link:@joinbud/{pkg}")
+                } else {
+                    format!("^{}", env!("CARGO_PKG_VERSION"))
+                }
+            })?;
+            if linked {
+                println!(
+                    "Linked live workspace packages. Rebuilt packages are picked up without reinstalling."
+                );
+            }
+            Ok(())
+        }
+    }
+}
+fn app_name(dest: &Path) -> io::Result<&str> {
+    dest.file_name()
         .and_then(|s| s.to_str())
         .filter(|s| {
             !s.is_empty()
@@ -200,7 +241,42 @@ fn create(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
         })
         .ok_or_else(|| {
             err("Choose an application directory with an alphanumeric, dash or underscore name")
-        })?;
+        })
+}
+fn write_template(dest: &Path, manifest: &Value) -> io::Result<()> {
+    for (file, text) in FILES {
+        let path = dest.join(file);
+        fs::create_dir_all(path.parent().unwrap_or(dest))?;
+        fs::write(path, text)?;
+    }
+    write_json(&dest.join("package.json"), manifest)
+}
+fn dependency_section(pkg: &str) -> &'static str {
+    if ["vite", "compiler"].contains(&pkg) {
+        "devDependencies"
+    } else {
+        "dependencies"
+    }
+}
+fn create_with_specs(dest: &Path, spec: impl Fn(&str) -> String) -> io::Result<()> {
+    let name = app_name(dest)?;
+    produce_directory(dest, |dest| {
+        let mut manifest: Value =
+            serde_json::from_str(include_str!("../templates/app/package.json"))?;
+        manifest["name"] = json!(name.to_lowercase());
+        for pkg in PACKAGES {
+            manifest[dependency_section(pkg)][format!("@joinbud/{pkg}")] = json!(spec(pkg));
+        }
+        write_template(dest, &manifest)
+    })?;
+    println!(
+        "Created {}. Install it with bun install, then run joinbud dev.",
+        dest.display()
+    );
+    Ok(())
+}
+fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
+    let name = app_name(dest)?;
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut sources = Vec::new();
     for pkg in PACKAGES {
@@ -239,20 +315,10 @@ fn create(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
             }
             let key = format!("@joinbud/{pkg}");
             let spec = json!(format!("file:./.joinbud/packages/{filename}"));
-            let section = if ["vite", "compiler"].contains(pkg) {
-                "devDependencies"
-            } else {
-                "dependencies"
-            };
-            manifest[section][&key] = spec.clone();
+            manifest[dependency_section(pkg)][&key] = spec.clone();
             manifest["overrides"][&key] = spec;
         }
-        for (file, text) in FILES {
-            let path = dest.join(file);
-            fs::create_dir_all(path.parent().unwrap_or(dest))?;
-            fs::write(path, text)?;
-        }
-        write_json(&dest.join("package.json"), &manifest)
+        write_template(dest, &manifest)
     })?;
     println!(
         "Created {}. Install its local package graph with bun install, then run joinbud dev.",
@@ -509,13 +575,14 @@ fn package(root: &Path, out: &Path) -> io::Result<()> {
 }
 pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     match args {
-        ["create", name] => return create(Path::new(name), None),
+        ["create", name] => return create(Path::new(name), None, false),
+        ["create", name, "--link"] => return create(Path::new(name), None, true),
         ["create", name, "--packages", dir] => {
-            return create(Path::new(name), Some(Path::new(dir)));
+            return create(Path::new(name), Some(Path::new(dir)), false);
         }
         ["--help"] | ["help"] => {
             println!(
-                "joinbud create <directory> [--packages DIR] | dev | check [--entry FILE] | build | test | bench | analyze [--json] | preview | package --target bun [--out DIR] | doctor [--editor] | routes generate|check|inspect [--json] | lsp --stdio"
+                "joinbud create <directory> [--packages DIR | --link] | dev | check [--entry FILE] | build | test | bench | analyze [--json] | preview | package --target bun [--out DIR] | doctor [--editor] | routes generate|check|inspect [--json] | lsp --stdio"
             );
             return Ok(());
         }
@@ -553,7 +620,11 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             succeeded("Bun", bun(&root)?.arg("--version").status()?)?;
             succeeded(
                 "TypeScript",
-                Command::new(bin(&root, "tsc")?).arg("--version").status()?,
+                bun(&root)?
+                    .arg("--bun")
+                    .arg(bin(&root, "tsc")?)
+                    .arg("--version")
+                    .status()?,
             )?;
             succeeded("Vite", vite(&root, &["--version"])?.status()?)?;
             if !root.join("tsconfig.json").is_file() {

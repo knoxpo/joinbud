@@ -115,7 +115,8 @@ for (const enabled of order) {
       '--extensions-dir',
       extensions,
       '--extensionDevelopmentPath',
-      enabled ? resolve(root, 'editors/vscode') : control,
+      // JOINBUD_VSCODE_EXTENSION selects the bundled package stage instead of the source folder.
+      enabled ? resolve(root, process.env.JOINBUD_VSCODE_EXTENSION ?? 'editors/vscode') : control,
       '--extensionTestsPath',
       resolve(root, 'editors/vscode/test/host.cjs'),
       benchmark ? fixture : workspace,
