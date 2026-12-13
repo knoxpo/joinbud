@@ -1,6 +1,6 @@
 # Editor architecture and session contract
 
-The 1.L0 contract below records the native editor design from the v1.4 conversation and handoff. The later sections record implemented CLI, stdio and host checks with their measurement scope. The source ledger identifies the available evidence for LSP-01–20 and A-81–A-96. [Source ledger](../ROADMAP.md#source-ledger) · [Editor design amendment](https://chatgpt.com/c/6b1ce6fe-9444-83ee-8231-3f13b7d62c2c)
+The 1.L0 contract below records the native editor design from the v1.4 conversation and handoff. The later sections record implemented CLI, stdio and host checks with their measurement scope. The source ledger identifies the available evidence for LSP-01–20 and A-81–A-96. [Source ledger](../ROADMAP.md#source-ledger) · Editor design amendment (held privately)
 
 ## Entry points and process lifetime
 

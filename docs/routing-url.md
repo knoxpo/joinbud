@@ -1,6 +1,6 @@
 # 1.R0 · Router URLs, ownership and matching
 
-**Decision status** — Proposed wire format for the first-party application router. The v1.3 routing amendment, reaffirmed at v1.4, explicitly leaves encoding, canonicalization and pathless ownership to 1.R0. The [v1.4 PRD](specification/v1.4/Joinbud_PRD.md) requires URL tree round trips and canonicalization in ROUTE-14 and A-67. Runtime conformance, browser history and SSR parity require separate evidence. [Design conversation](https://chatgpt.com/c/6b1ce6fe-9444-83ee-8231-3f13b7d62c2c) · [Source ledger](../ROADMAP.md)
+**Decision status** — Proposed wire format for the first-party application router. The v1.3 routing amendment, reaffirmed at v1.4, explicitly leaves encoding, canonicalization and pathless ownership to 1.R0. The [v1.4 PRD](specification/v1.4/Joinbud_PRD.md) requires URL tree round trips and canonicalization in ROUTE-14 and A-67. Runtime conformance, browser history and SSR parity require separate evidence. Design conversation (held privately) · [Source ledger](../ROADMAP.md)
 
 The design example gives `/workspaces/acme/invoices/INV-101/items`, inherited `workspaceId` and `invoiceId`, the query `?view=compact&page=2`, and an inspector owned by the invoice route. It specifies a URL tree with independently shareable branches, a primary outlet and named outlets local to their owning route instance. Typed navigation ordinarily infers placement. App and lazy feature declarations determine ancestry. Dots in route IDs have no structural meaning.
 
