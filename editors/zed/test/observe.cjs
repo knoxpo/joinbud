@@ -129,6 +129,17 @@ function observe(direction, msg) {
       labels: ['quantity', 'invoice', 'home'].filter((i) => labels.includes(i)),
     });
   }
+  if (method === 'textDocument/definition') {
+    const locations = Array.isArray(result) ? result : result ? [result] : [];
+    event({
+      method: 'defined',
+      elapsedMs,
+      targets: locations.map((l) => ({
+        uri: l.uri ?? l.targetUri,
+        line: (l.range ?? l.targetSelectionRange)?.start.line,
+      })),
+    });
+  }
   if (method === 'textDocument/formatting')
     event({ method: 'formatted', edits: Array.isArray(result) ? result.length : 0 });
   if (method === 'textDocument/rename')

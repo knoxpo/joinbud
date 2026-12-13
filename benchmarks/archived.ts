@@ -119,6 +119,25 @@ function zedDiagnostics(events: Json[], control: boolean) {
       server,
     );
 }
+function zedHover(mode: 'control' | 'enabled') {
+  return (a: Json) => {
+    assert.equal(a.mode, mode);
+    assert.equal(a.host, 'Zed 1.32.0 – /Applications/Zed.app');
+    assert.match(a.hover, hex);
+    assert.match(a.tokens, hex);
+    assert.equal(a.joinbudHover, false);
+    assert.equal(observed(a.events, 'joinbud', 'spawn'), mode === 'enabled');
+    const last = (method: string) =>
+      a.events.findLast((e: Json) => e.server === 'vtsls' && e.method === method)?.digest;
+    assert.equal(last('hovered'), a.hover);
+    assert.equal(last('tokens'), a.tokens);
+    if (mode === 'enabled') {
+      const control = JSON.parse(source('benchmarks/iteration-1.L4/zed-hover-control.json'));
+      assert.equal(a.hover, control.hover, 'TypeScript hover unchanged by Joinbud');
+      assert.equal(a.tokens, control.tokens, 'TypeScript highlighting unchanged by Joinbud');
+    }
+  };
+}
 function zedMeasure(mode: 'control' | 'enabled') {
   return (a: Json) => {
     assert.equal(a.mode, mode);
@@ -430,6 +449,25 @@ export const archivedChecks: Record<string, (archived: Json) => void> = {
     assert.equal(a.exited, pids.size);
   },
   // The earlier `--refactor --restart` revision: a manual restart from the language server menu.
+  // A-90: equal vtsls hover and semantic-token digests with Joinbud off and on, no Joinbud hover.
+  'benchmarks/iteration-1.L4/zed-hover-control.json': zedHover('control'),
+  'benchmarks/iteration-1.L4/zed-hover-enabled.json': zedHover('enabled'),
+  // A-91: Joinbud route-ID completion and go-to-definition in the real Zed host.
+  'benchmarks/iteration-1.L4/zed-navigate.json': (a) => {
+    assert.equal(a.host, 'Zed 1.32.0 – /Applications/Zed.app');
+    assert(
+      observed(a.events, 'joinbud', 'completed', (e) =>
+        ['invoice', 'home'].every((id) => e.labels?.includes(id)),
+      ),
+    );
+    assert(
+      observed(a.events, 'joinbud', 'defined', (e) =>
+        e.targets?.some(
+          (t: Json) => t.uri?.endsWith('/joinbud-zed-verification.ts') && t.line === 1,
+        ),
+      ),
+    );
+  },
   'benchmarks/iteration-1.L4/zed-refactor-restart.json': (a) => {
     assert.equal(a.host, 'Zed 1.32.0 – /Applications/Zed.app');
     assert.equal(a.savedReferences, 2);

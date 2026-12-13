@@ -9,11 +9,13 @@ const mixed = process.argv.includes('--mixed');
 const measure = process.argv.includes('--measure');
 const startup = process.argv.includes('--startup');
 const hover = process.argv.includes('--hover');
+const navigate = process.argv.includes('--navigate');
 const control = process.argv.includes('--control');
 const interactive = measure || process.argv.includes('--interactive');
 assert(!control || measure || startup || hover);
 assert(!startup || !interactive);
 assert(!mixed || (!startup && !interactive));
+assert(!navigate || !(refactor || mixed || hover || control || startup || interactive));
 const servers = control ? ['biome', 'vtsls'] : ['joinbud', 'biome', 'vtsls'];
 const mode = control ? 'control' : 'enabled';
 const profile = join(root, '.tools/editors/zed-profile'),
@@ -53,6 +55,7 @@ interface Event {
   digest?: string | null;
   labels?: string[];
   edits?: number;
+  targets?: { uri?: string; line?: number }[];
   version?: number;
   plain?: boolean;
   synthetic?: boolean;
@@ -146,27 +149,35 @@ async function run() {
   };
   replace(settings, JSON.stringify(config));
   const text = (
-    refactor
+    navigate
       ? [
-          "import {createRouteMatcher,defineRoutes} from '@joinbud/router';",
-          "const routes=defineRoutes([{id:'invoice_detail',path:'invoices/:id'}]);",
-          "const matcher=createRouteMatcher(routes,{rootId:'demo'});",
-          "matcher.href({routeId:'invoice_detail',params:{id:'23'}});",
-          "export const count: number='invalid';",
-          'debugger;',
-          '',
-        ]
-      : [
           "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
-          "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
+          "export const routes=defineRoutes([{id:'home',path:''},{id:'invoice',path:'invoices'}]);",
           "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
-          "matcher.href({routeId:'wrong'});",
-          "export const count: number='invalid';",
-          'debugger;',
-          'const item={quantity:2};',
-          'item.quantity;',
+          "matcher.href({routeId:'invoice'});",
           '',
         ]
+      : refactor
+        ? [
+            "import {createRouteMatcher,defineRoutes} from '@joinbud/router';",
+            "const routes=defineRoutes([{id:'invoice_detail',path:'invoices/:id'}]);",
+            "const matcher=createRouteMatcher(routes,{rootId:'demo'});",
+            "matcher.href({routeId:'invoice_detail',params:{id:'23'}});",
+            "export const count: number='invalid';",
+            'debugger;',
+            '',
+          ]
+        : [
+            "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
+            "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
+            "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
+            "matcher.href({routeId:'wrong'});",
+            "export const count: number='invalid';",
+            'debugger;',
+            'const item={quantity:2};',
+            'item.quantity;',
+            '',
+          ]
   ).join('\n');
   const manifest = join(workspace, 'package.json'),
     tsconfig = join(workspace, 'tsconfig.json');
@@ -202,7 +213,8 @@ async function run() {
       '--user-data-dir',
       profile,
       ...(mixed ? [plain, workspace, plainFile] : [workspace]),
-      refactor ? `${fixture}:4:28` : `${fixture}:8:6`,
+      // --navigate opens inside the route ID reference, after `inv`.
+      navigate ? `${fixture}:4:27` : refactor ? `${fixture}:4:28` : `${fixture}:8:6`,
     ],
     {
       cwd: workspace,
@@ -230,6 +242,49 @@ async function run() {
       'configured language servers opening the fixture',
       25000,
     );
+    if (navigate) {
+      // A-91: Joinbud completes and navigates a route ID reference in the real Zed host.
+      await until(() => observed('joinbud', 'diagnostics'), 'Joinbud analyzing the fixture', 25000);
+      palette(child.pid, 'editor: show completions');
+      await until(
+        () =>
+          observed(
+            'joinbud',
+            'completed',
+            (e) => !!e.labels?.includes('invoice') && !!e.labels?.includes('home'),
+          ),
+        'Joinbud route-ID completion offering home and invoice',
+        600000,
+      );
+      palette(child.pid, 'editor: go to definition');
+      const declaration = pathToFileURL(fixture).href;
+      await until(
+        () =>
+          observed(
+            'joinbud',
+            'defined',
+            (e) => !!e.targets?.some((t) => t.uri === declaration && t.line === 1),
+          ),
+        'Joinbud go-to-definition reaching the invoice declaration',
+        600000,
+      );
+      writeFileSync(
+        join(result, 'navigate.json'),
+        `${JSON.stringify(
+          {
+            host,
+            platform: process.platform,
+            arch: process.arch,
+            verifiedAt: new Date().toISOString(),
+            events: events(),
+          },
+          null,
+          2,
+        )}\n`,
+      );
+      console.log('Verified Joinbud route-ID completion and go-to-definition in Zed');
+      return;
+    }
     if (refactor) {
       await until(
         () => observed('joinbud', 'offeredRefactor'),
