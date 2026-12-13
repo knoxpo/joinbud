@@ -1,0 +1,407 @@
+/**
+ * Version, bundle, verify and publish Joinbud release artifacts.
+ *
+ *   bun scripts/release.ts version <x.y.z>   bump every published manifest in lockstep
+ *   bun scripts/release.ts check             verify all versions agree
+ *   bun scripts/release.ts npm               pack the 13 framework packages and @joinbud/cli
+ *   bun scripts/release.ts native            build this host's CLI archive and npm platform package
+ *   bun scripts/release.ts editors           package the VS Code .vsix and the Zed component
+ *   bun scripts/release.ts sums              write SHA256SUMS for the GitHub release assets
+ *   bun scripts/release.ts all               npm + native + editors + sums
+ *   bun scripts/release.ts smoke             install the host artifacts into a scratch app and use them
+ *   bun scripts/release.ts publish [--yes]   publish everything in dist/release (dry run without --yes)
+ *
+ * Artifacts are written to dist/release/{npm,github,vscode,zed}. CI builds `native` once per
+ * platform, gathers every artifact, then runs `sums` and `publish`.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { nativeEnvironment } from './native-env';
+
+const root = resolve(import.meta.dir, '..');
+const out = join(root, 'dist/release');
+const dirs = {
+  npm: join(out, 'npm'),
+  github: join(out, 'github'),
+  vscode: join(out, 'vscode'),
+  zed: join(out, 'zed'),
+};
+const packages = readdirSync(join(root, 'packages'))
+  .filter((name) => existsSync(join(root, 'packages', name, 'package.json')))
+  .sort();
+const cliPackage = join(root, 'npm/cli');
+const licenses = ['LICENSE-MIT', 'LICENSE-APACHE'];
+
+/** Release target triples and the npm platform packages that carry them. */
+const platforms: Record<
+  string,
+  { npm: string; os: string; cpu: string; libc?: string; exe: string }
+> = {
+  'aarch64-apple-darwin': { npm: 'darwin-arm64', os: 'darwin', cpu: 'arm64', exe: '' },
+  'x86_64-apple-darwin': { npm: 'darwin-x64', os: 'darwin', cpu: 'x64', exe: '' },
+  'aarch64-unknown-linux-gnu': {
+    npm: 'linux-arm64-gnu',
+    os: 'linux',
+    cpu: 'arm64',
+    libc: 'glibc',
+    exe: '',
+  },
+  'x86_64-unknown-linux-gnu': {
+    npm: 'linux-x64-gnu',
+    os: 'linux',
+    cpu: 'x64',
+    libc: 'glibc',
+    exe: '',
+  },
+  'x86_64-pc-windows-msvc': { npm: 'win32-x64', os: 'win32', cpu: 'x64', exe: '.exe' },
+};
+
+function run(cmd: string[], cwd = root, env: Record<string, string | undefined> = process.env) {
+  const result = Bun.spawnSync(cmd, { cwd, env, stdout: 'inherit', stderr: 'inherit' });
+  assert.equal(result.exitCode, 0, `${cmd.join(' ')} failed in ${cwd}`);
+}
+function capture(cmd: string[], cwd = root, env: Record<string, string | undefined> = process.env) {
+  const result = Bun.spawnSync(cmd, { cwd, env, stdout: 'pipe', stderr: 'pipe' });
+  assert.equal(result.exitCode, 0, `${cmd.join(' ')}: ${result.stderr}`);
+  return result.stdout.toString().trim();
+}
+function readJson(file: string) {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+function writeJson(file: string, value: unknown) {
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+function sha256(file: string) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex');
+}
+function fresh(dir: string) {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+}
+
+const cargoManifests = [
+  ...readdirSync(join(root, 'crates')).map((name) => join(root, 'crates', name, 'Cargo.toml')),
+  join(root, 'editors/zed/Cargo.toml'),
+];
+const tomlVersion = /^version = "([^"]+)"/m;
+
+/** Every version that must match, keyed by the file that declares it. */
+function versions() {
+  const found: Record<string, string> = {};
+  for (const name of packages)
+    found[`packages/${name}/package.json`] = readJson(
+      join(root, 'packages', name, 'package.json'),
+    ).version;
+  const cli = readJson(join(cliPackage, 'package.json'));
+  found['npm/cli/package.json'] = cli.version;
+  for (const [name, version] of Object.entries(cli.optionalDependencies as Record<string, string>))
+    found[`npm/cli optionalDependencies ${name}`] = version;
+  found['editors/vscode/package.json'] = readJson(
+    join(root, 'editors/vscode/package.json'),
+  ).version;
+  found['editors/zed/extension.toml'] =
+    readFileSync(join(root, 'editors/zed/extension.toml'), 'utf8').match(tomlVersion)?.[1] ?? '';
+  for (const file of cargoManifests)
+    found[file.slice(root.length + 1)] = readFileSync(file, 'utf8').match(tomlVersion)?.[1] ?? '';
+  return found;
+}
+export function releaseVersion() {
+  const found = versions();
+  const distinct = new Set(Object.values(found));
+  assert.equal(
+    distinct.size,
+    1,
+    `Versions disagree:\n${Object.entries(found)
+      .map(([file, v]) => `  ${v}  ${file}`)
+      .join('\n')}`,
+  );
+  return [...distinct][0];
+}
+
+function setVersion(version: string) {
+  assert.match(version, /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/, 'Use a semver version such as 0.1.0');
+  for (const name of packages) {
+    const file = join(root, 'packages', name, 'package.json');
+    writeJson(file, { ...readJson(file), version });
+  }
+  const cliFile = join(cliPackage, 'package.json');
+  const cli = readJson(cliFile);
+  cli.version = version;
+  for (const name of Object.keys(cli.optionalDependencies))
+    cli.optionalDependencies[name] = version;
+  writeJson(cliFile, cli);
+  const vscodeFile = join(root, 'editors/vscode/package.json');
+  writeJson(vscodeFile, { ...readJson(vscodeFile), version });
+  for (const file of [join(root, 'editors/zed/extension.toml'), ...cargoManifests])
+    writeFileSync(file, readFileSync(file, 'utf8').replace(tomlVersion, `version = "${version}"`));
+  run(['cargo', 'update', '--workspace', '--offline'], root, nativeEnvironment);
+  run(
+    ['cargo', 'update', '--workspace', '--offline', '--manifest-path', 'editors/zed/Cargo.toml'],
+    root,
+    nativeEnvironment,
+  );
+  assert.equal(releaseVersion(), version);
+  console.log(`All manifests now at ${version}. Review the diff, then commit and tag v${version}.`);
+}
+
+/** Read a packed tarball's package.json without unpacking it to disk. */
+function packedManifest(tarball: string) {
+  return JSON.parse(capture(['tar', '-xOzf', tarball, 'package/package.json']));
+}
+function pack(directory: string) {
+  for (const file of licenses) copyFileSync(join(root, file), join(directory, file));
+  const name = capture(
+    [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', dirs.npm],
+    directory,
+  )
+    .split('\n')
+    .at(-1);
+  assert(name, `bun pm pack printed no tarball name in ${directory}`);
+  const tarball = resolve(dirs.npm, basename(name));
+  assert(existsSync(tarball), `bun pm pack did not write ${tarball}`);
+  const manifest = packedManifest(tarball);
+  for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies'])
+    for (const [dep, spec] of Object.entries((manifest[section] ?? {}) as Record<string, string>))
+      assert(!spec.startsWith('workspace:'), `${manifest.name} ${section}.${dep} is ${spec}`);
+  assert(!manifest.private, `${manifest.name} is private`);
+  const files = capture(['tar', '-tzf', tarball]);
+  for (const file of licenses)
+    assert(files.includes(`package/${file}`), `${tarball} lacks ${file}`);
+  return tarball;
+}
+
+function npmPackages() {
+  const version = releaseVersion();
+  fresh(dirs.npm);
+  run([process.execPath, 'run', 'build:packages']);
+  for (const name of packages) {
+    const dir = join(root, 'packages', name);
+    const targets = (value: unknown): string[] =>
+      typeof value === 'string'
+        ? [value]
+        : Object.values((value ?? {}) as Record<string, unknown>).flatMap(targets);
+    for (const target of targets(readJson(join(dir, 'package.json')).exports))
+      assert(existsSync(join(dir, target)), `${name} export ${target} was not built`);
+    console.log(`packed ${basename(pack(dir))}`);
+  }
+  console.log(`packed ${basename(pack(cliPackage))}`);
+  return version;
+}
+
+function hostTriple() {
+  const host = capture(['rustc', '-vV'], root, nativeEnvironment).match(/^host: (.+)$/m)?.[1];
+  assert(host, 'rustc -vV reported no host triple');
+  return host;
+}
+
+/** Build the release CLI for this host into a GitHub archive and an npm platform package. */
+function native() {
+  const version = releaseVersion();
+  const triple = process.env.JOINBUD_TARGET ?? hostTriple();
+  const platform = platforms[triple];
+  assert(platform, `No release platform for ${triple}`);
+  run(
+    ['cargo', 'build', '--workspace', '--release', '--locked', '--target', triple],
+    root,
+    nativeEnvironment,
+  );
+  const built = join(root, 'target', triple, 'release');
+  const tools = ['joinbud', 'joinbud-compiler'].map((name) => name + platform.exe);
+
+  mkdirSync(dirs.github, { recursive: true });
+  const stage = mkdtempSync(join(tmpdir(), 'joinbud-archive-'));
+  for (const tool of tools) copyFileSync(join(built, tool), join(stage, tool));
+  for (const file of licenses) copyFileSync(join(root, file), join(stage, file));
+  const archive = join(
+    dirs.github,
+    `joinbud-${version}-${triple}.${platform.os === 'win32' ? 'zip' : 'tar.gz'}`,
+  );
+  rmSync(archive, { force: true });
+  run(
+    platform.os === 'win32'
+      ? ['tar', '-a', '-cf', archive, ...tools, ...licenses]
+      : ['tar', '-czf', archive, ...tools, ...licenses],
+    stage,
+  );
+  rmSync(stage, { recursive: true, force: true });
+
+  const name = `@joinbud/cli-${platform.npm}`;
+  const pkgDir = join(out, 'platform', platform.npm);
+  fresh(pkgDir);
+  for (const tool of tools) copyFileSync(join(built, tool), join(pkgDir, tool));
+  writeJson(join(pkgDir, 'package.json'), {
+    name,
+    version,
+    description: `The Joinbud CLI for ${platform.npm}.`,
+    license: 'MIT OR Apache-2.0',
+    repository: { type: 'git', url: 'git+https://github.com/knoxpo/joinbud.git' },
+    os: [platform.os],
+    cpu: [platform.cpu],
+    ...(platform.libc && { libc: [platform.libc] }),
+    files: [...tools, ...licenses],
+    preferUnplugged: true,
+    publishConfig: { access: 'public', provenance: true },
+  });
+  mkdirSync(dirs.npm, { recursive: true });
+  console.log(`built ${basename(archive)} and packed ${basename(pack(pkgDir))}`);
+}
+
+async function editors() {
+  releaseVersion();
+  fresh(dirs.vscode);
+  const { packageVscode } = await import('./vscode-package');
+  const vsix = await packageVscode();
+  copyFileSync(vsix, join(dirs.vscode, basename(vsix)));
+  fresh(dirs.zed);
+  run([process.execPath, 'scripts/editor-build.ts', 'zed'], root, nativeEnvironment);
+  copyFileSync(
+    join(root, 'editors/zed/target/wasm32-wasip2/release/joinbud_zed.wasm'),
+    join(dirs.zed, 'extension.wasm'),
+  );
+  copyFileSync(join(root, 'editors/zed/extension.toml'), join(dirs.zed, 'extension.toml'));
+  console.log(`packaged ${basename(vsix)} and the Zed component`);
+}
+
+function sums() {
+  mkdirSync(dirs.github, { recursive: true });
+  copyFileSync(join(root, 'scripts/install.sh'), join(dirs.github, 'install.sh'));
+  for (const dir of [dirs.vscode])
+    if (existsSync(dir))
+      for (const file of readdirSync(dir)) copyFileSync(join(dir, file), join(dirs.github, file));
+  const assets = readdirSync(dirs.github)
+    .filter((file) => file !== 'SHA256SUMS')
+    .sort();
+  writeFileSync(
+    join(dirs.github, 'SHA256SUMS'),
+    assets.map((file) => `${sha256(join(dirs.github, file))}  ${file}\n`).join(''),
+  );
+  console.log(`SHA256SUMS covers ${assets.length} assets`);
+}
+
+/** Install the host artifacts the way users would and exercise them. */
+function smoke() {
+  const version = releaseVersion();
+  const triple = process.env.JOINBUD_TARGET ?? hostTriple();
+  const platform = platforms[triple];
+  const scratch = mkdtempSync(join(tmpdir(), 'joinbud-release-'));
+  const tarball = (name: string) => join(dirs.npm, `joinbud-${name}-${version}.tgz`);
+  const consumer = join(scratch, 'consumer');
+  mkdirSync(consumer);
+  const local: Record<string, string> = {
+    '@joinbud/cli': `file:${tarball('cli')}`,
+    [`@joinbud/cli-${platform.npm}`]: `file:${tarball(`cli-${platform.npm}`)}`,
+  };
+  for (const name of packages) local[`@joinbud/${name}`] = `file:${tarball(name)}`;
+  writeJson(join(consumer, 'package.json'), {
+    name: 'consumer',
+    private: true,
+    dependencies: local,
+    overrides: local,
+  });
+  run([process.execPath, 'install'], consumer);
+  const launcher = join(consumer, 'node_modules/@joinbud/cli/bin/joinbud.js');
+  const reported = capture([process.execPath, launcher, '--version'], consumer);
+  assert.match(reported, new RegExp(`^joinbud ${version.replaceAll('.', '\\.')} `));
+  console.log(`npm launcher: ${reported}`);
+
+  // The CLI scaffolds an application from the packed framework packages.
+  const env = { ...process.env, JOINBUD_DEV_ROOT: undefined };
+  run([process.execPath, launcher, 'create', 'app', '--packages', dirs.npm], scratch, env);
+  run([process.execPath, 'install'], join(scratch, 'app'), env);
+  run([process.execPath, launcher, 'check'], join(scratch, 'app'), env);
+
+  // The install script verifies the checksum and installs from the release assets.
+  const prefix = join(scratch, 'prefix');
+  run(['sh', join(dirs.github, 'install.sh')], scratch, {
+    ...process.env,
+    JOINBUD_BASE_URL: `file://${dirs.github}`,
+    JOINBUD_VERSION: version,
+    JOINBUD_INSTALL: prefix,
+  });
+  assert.match(capture([join(prefix, 'bin/joinbud'), '--version']), /^joinbud /);
+  rmSync(scratch, { recursive: true, force: true });
+  console.log('Smoke test passed: npm launcher, create/check from packed packages and install.sh.');
+}
+
+/** Publish gathered artifacts. Without --yes every command runs in dry-run mode. */
+function publish() {
+  const live = process.argv.includes('--yes');
+  const version = releaseVersion();
+  // Platform binaries first, then framework packages, and the launcher that depends on both last.
+  const cliTarball = `joinbud-cli-${version}.tgz`;
+  const rank = (file: string) =>
+    file === cliTarball ? 2 : file.startsWith('joinbud-cli-') ? 0 : 1;
+  const sorted = readdirSync(dirs.npm)
+    .filter((file) => file.endsWith('.tgz'))
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  for (const platform of Object.values(platforms))
+    assert(
+      sorted.includes(`joinbud-cli-${platform.npm}-${version}.tgz`),
+      `Missing platform package for ${platform.npm}; gather every native job first`,
+    );
+  const tag = version.includes('-') ? 'next' : 'latest';
+  for (const file of sorted)
+    run([
+      'npm',
+      'publish',
+      join(dirs.npm, file),
+      '--access',
+      'public',
+      '--tag',
+      tag,
+      ...(live && process.env.CI ? ['--provenance'] : []),
+      ...(live ? [] : ['--dry-run']),
+    ]);
+  const vsix = readdirSync(dirs.vscode).find((file) => file.endsWith('.vsix'));
+  assert(vsix, 'Missing .vsix; run the editors step');
+  const vsce = join(root, 'node_modules/@vscode/vsce/vsce');
+  const ovsx = join(root, 'node_modules/ovsx/lib/ovsx');
+  if (live) {
+    run([process.execPath, vsce, 'publish', '--packagePath', join(dirs.vscode, vsix)]);
+    run([process.execPath, ovsx, 'publish', join(dirs.vscode, vsix)]);
+  } else {
+    console.log(`dry run: would publish ${vsix} to the VS Code Marketplace and Open VSX`);
+  }
+  console.log(
+    live
+      ? `Published ${version}. Create the GitHub release from dist/release/github and open the Zed registry PR (docs/releasing.md).`
+      : 'Dry run complete. Rerun with --yes to publish.',
+  );
+}
+
+const command = process.argv[2];
+const commands: Record<string, () => unknown> = {
+  version: () => setVersion(process.argv[3] ?? ''),
+  check: () => console.log(releaseVersion()),
+  npm: npmPackages,
+  native,
+  editors,
+  sums,
+  all: async () => {
+    npmPackages();
+    native();
+    await editors();
+    sums();
+  },
+  smoke,
+  publish,
+};
+if (import.meta.main) {
+  assert(
+    command && command in commands,
+    `Usage: bun scripts/release.ts ${Object.keys(commands).join('|')}`,
+  );
+  await commands[command]();
+}

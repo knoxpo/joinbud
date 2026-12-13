@@ -11,3 +11,7 @@ test-results/
 .joinbud/
 graphify-out/
 .claude/worktrees/
+packages/*/LICENSE-MIT
+packages/*/LICENSE-APACHE
+npm/*/LICENSE-MIT
+npm/*/LICENSE-APACHE
