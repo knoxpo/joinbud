@@ -182,6 +182,95 @@ function nativeEditor(sessions: number, full: boolean) {
     assert.deepEqual(a.metrics, expected, 'metrics');
   };
 }
+/** `node benchmarks/editor.mjs --churn`: recompute boundedness and lifecycle cleanup from raw rows. */
+function nativeChurn(a: Json) {
+  assert.deepEqual([a.platform, a.arch], ['darwin', 'arm64']);
+  assert.equal(a.binary, 'target/release/joinbud');
+  for (const digest of [a.binarySha256, ...Object.values(a.generatedSha256)])
+    assert.match(digest as string, hex);
+  for (const path of a.dirtyInputs) assert(path in a.sourceSha256, path);
+  const paths = Object.keys(a.sourceSha256);
+  sameGitInputs(a.sourceHead, a.sourceSha256, paths.length - a.dirtyInputs.length, a.dirtyInputs);
+  // The workload and bounds are the current `--churn` definition.
+  const text = source('benchmarks/editor.mjs');
+  const [, warmup, cycles, launches, retained] =
+    text
+      .match(/const warmup = (\d+),\s*cycles = (\d+),\s*launches = (\d+),\s*retained = (\d+);/)
+      ?.map(Number) ?? [];
+  assert.deepEqual(
+    [a.warmup, a.cycles.length, a.launches.length, a.retained.length],
+    [warmup, warmup + cycles, launches, retained],
+    'workload',
+  );
+  const bounds = Object.entries(a.bounds)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(', ');
+  assert(text.includes(`const bounds = { ${bounds} };`), 'current bounds');
+  a.cycles.forEach((r: Json, i: number) => {
+    assert.deepEqual([r.cycle, r.warmup], [i, i < warmup]);
+    assert(r.rssKiB > 0 && r.cycleMs > 0);
+  });
+  a.retained.forEach((r: Json, i: number) => {
+    assert.equal(r.cycle, i);
+  });
+  for (const s of [a.session, a.retainedSession]) assert.equal(s.exitCode, 0);
+  assert.equal(a.session.folders, 2 * a.cycles.length);
+  assert.equal(a.retainedSession.folders, 2 * a.retained.length);
+  a.launches.forEach((l: Json, i: number) => {
+    assert.deepEqual([l.launch, l.exitCode, l.signal, l.remaining], [i, 0, null, 0], `launch ${i}`);
+    assert.equal(l.harnessChildren, a.metrics.harnessChildrenBaseline);
+  });
+  // Recompute the published metrics with the same arithmetic as benchmarks/editor.mjs.
+  const measured = a.cycles.filter((r: Json) => !r.warmup);
+  const warm = a.cycles[warmup - 1],
+    last = a.cycles.at(-1);
+  const mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+  const slope = (points: Json[]) => {
+    const xs = points.map((r) => r.cycle),
+      ys = points.map((r) => r.rssKiB);
+    const mx = mean(xs),
+      my = mean(ys);
+    return (
+      xs.reduce((n, x, k) => n + (x - mx) * (ys[k] - my), 0) /
+      xs.reduce((n, x) => n + (x - mx) ** 2, 0)
+    );
+  };
+  const rows = [...a.cycles, ...a.retained];
+  const sessions = [a.session, a.retainedSession];
+  const expected = {
+    warmRssKiB: warm.rssKiB,
+    finalRssKiB: last.rssKiB,
+    peakRssKiB: Math.max(...a.cycles.map((r: Json) => r.rssKiB)),
+    rssGrowthKiB: last.rssKiB - warm.rssKiB,
+    rssSlopeKiBPerCycle: slope(measured),
+    controlGrowthKiB: a.retained.at(-1).rssKiB - a.retained[0].rssKiB,
+    controlSlopeKiBPerCycle: slope(a.retained),
+    threads: [...new Set(rows.map((r: Json) => r.threads))].sort((x, y) => x - y),
+    childProcesses: Math.max(...rows.map((r: Json) => r.children)),
+    maxExitMs: Math.max(...sessions.map((s) => s.exitMs), ...a.launches.map((l: Json) => l.exitMs)),
+    maxShutdownMs: Math.max(
+      ...sessions.map((s) => s.shutdownMs),
+      ...a.launches.map((l: Json) => l.shutdownMs),
+    ),
+    cleanExits: a.launches.filter((l: Json) => l.exitCode === 0 && l.signal === null).length + 2,
+    inFlightCancelled: a.launches.filter((l: Json) => l.inFlightCancelled).length,
+    harnessChildrenBaseline: a.metrics.harnessChildrenBaseline,
+    harnessChildrenAfter: Math.max(...a.launches.map((l: Json) => l.harnessChildren)),
+    orphans: a.metrics.orphans,
+  };
+  assert.deepEqual(a.metrics, expected, 'metrics');
+  const m = a.metrics,
+    b = a.bounds;
+  assert(m.rssGrowthKiB <= b.rssGrowthKiB, 'RSS growth after warm-up');
+  assert(m.rssSlopeKiBPerCycle <= b.rssSlopeKiBPerCycle, 'RSS slope');
+  assert(m.controlSlopeKiBPerCycle >= 2 * b.rssSlopeKiBPerCycle, 'control sensitivity');
+  assert.equal(m.threads.length, 1, 'thread count changed');
+  assert.equal(m.childProcesses, 0);
+  assert(m.maxExitMs <= b.exitMs && m.maxShutdownMs <= b.shutdownMs);
+  assert.equal(m.cleanExits, launches + 2);
+  assert.equal(m.harnessChildrenAfter, m.harnessChildrenBaseline);
+  assert.equal(m.orphans, 0);
+}
 function vscodeSession(refactor: boolean) {
   return (a: Json) => {
     const host = source('editors/vscode/test/host.cjs');
@@ -269,6 +358,7 @@ export const archivedChecks: Record<string, (archived: Json) => void> = {
   },
   'benchmarks/iteration-1.L4/native.json': nativeEditor(6, false),
   'benchmarks/iteration-1.L4/native-review.json': nativeEditor(30, true),
+  'benchmarks/iteration-1.L4/native-churn.json': nativeChurn,
   'benchmarks/iteration-1.L4/vscode.json': (a) => {
     assert.equal(a.order.length, 8);
     assert.equal(a.order.filter(Boolean).length, 4);
