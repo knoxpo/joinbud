@@ -526,7 +526,11 @@ async function container(
   page: Page,
 ) {
   const bunImage = 'oven/bun:1.4.5';
-  if (Bun.spawnSync(['docker', 'info'], { stdout: 'ignore', stderr: 'ignore' }).exitCode !== 0) {
+  // Bun.spawnSync throws when the executable is missing, so a machine without Docker skips too.
+  if (
+    !Bun.which('docker') ||
+    Bun.spawnSync(['docker', 'info'], { stdout: 'ignore', stderr: 'ignore' }).exitCode !== 0
+  ) {
     console.log(`Skipping the ${bunImage} container check (A-42): docker info failed.`);
     return;
   }
