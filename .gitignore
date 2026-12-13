@@ -9,3 +9,7 @@ build/
 test-results/
 *.tsbuildinfo
 .joinbud/
+packages/*/LICENSE-MIT
+packages/*/LICENSE-APACHE
+npm/*/LICENSE-MIT
+npm/*/LICENSE-APACHE
