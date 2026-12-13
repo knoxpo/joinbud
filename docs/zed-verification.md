@@ -78,7 +78,17 @@ Run `bun scripts/zed-test.ts --hover --control`, then `bun scripts/zed-test.ts -
 
 When the app that launches the test has macOS Accessibility permission, the harness runs these palette actions itself through System Events. Otherwise it prints the keys to press. The code action choice in `--refactor` stays manual.
 
-On December 13, 2026, on an M5 Max without that permission, an enabled `--hover` run recorded the vtsls hover and token digests. The token digest matched a Joinbud-off diagnostics run. The control hover was not completed there and remains open. The refactor and restart were recorded on the M1 Max, below.
+On December 13, 2026, on an M5 Max without that permission, an enabled `--hover` run recorded the vtsls hover and token digests. The token digest matched a Joinbud-off diagnostics run. The control hover was not completed there. The refactor and restart were recorded on the M1 Max, above.
+
+### Result: hover and highlighting on the M1 Max, December 13, 2026
+
+In Zed 1.32.0 the control run (vtsls and Biome only) and the enabled run (with Joinbud) recorded the same vtsls hover digest and the same `semanticTokens/full` digest. Joinbud returned no hover for the ordinary `item.quantity` symbol. [Control](../benchmarks/iteration-1.L4/zed-hover-control.json) · [Enabled](../benchmarks/iteration-1.L4/zed-hover-enabled.json)
+
+## Route-ID completion and navigation
+
+Run `bun scripts/zed-test.ts --navigate`. The fixture declares the route IDs `home` and `invoice` and opens with the cursor inside the `invoice` reference passed to `matcher.href`. The harness runs **editor: show completions**, then **editor: go to definition**. The observer requires a Joinbud completion list containing both IDs and a Joinbud definition result on the `invoice` declaration line, and writes `navigate.json`.
+
+On December 13, 2026, on the M1 Max in Zed 1.32.0, Joinbud answered the completion in 1.8 ms with `invoice` and `home`, and the definition in 0.9 ms with the declaration on line 2. [Recorded trace](../benchmarks/iteration-1.L4/zed-navigate.json)
 
 ### Preparing a profile
 
