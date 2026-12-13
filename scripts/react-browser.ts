@@ -93,6 +93,8 @@ interface RouterFixture {
   log: string[];
   commits(): number;
   openGate(): void;
+  releaseSlow(): void;
+  nestedHref: string;
 }
 declare global {
   interface Window {
@@ -209,6 +211,60 @@ async function routerFixture(browser: Browser) {
     assert(count('activate:2') >= 1);
     assert.equal(count('activate:2'), count('deactivate:2'));
 
+    // A-64: a committed view that suspends on use() is abandoned before it renders: its route
+    // services never activate and dispose once, even after the data arrives.
+    const diagnostics: string[] = [];
+    page.on('console', (m) => diagnostics.push(m.text()));
+    await link('Slow').click();
+    await page.getByText('Loading route').waitFor();
+    assert.equal(new URL(page.url()).pathname, '/slow');
+    await link('Home').click();
+    await page.getByRole('heading', { name: 'Home' }).waitFor();
+    await page.waitForFunction(() => window.routerFixture.log.includes('dispose:slow'));
+    await page.evaluate(() => window.routerFixture.releaseSlow());
+    await page.waitForTimeout(100);
+    const slowLog = await page.evaluate(() => [...window.routerFixture.log]);
+    assert.equal(slowLog.filter((e) => e === 'activate:slow').length, 0);
+    assert.equal(slowLog.filter((e) => e === 'dispose:slow').length, 1);
+
+    // A-75: a named-outlet inspector opens and closes by keyboard; focus moves into it and
+    // returns to its opener.
+    await link('Doc').click();
+    await page.getByRole('heading', { name: 'Doc 7' }).waitFor();
+    const opener = page.getByRole('link', { name: 'Open inspector' });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const inspector = page.getByRole('complementary', { name: 'Inspector' });
+    await inspector.getByRole('heading', { name: 'Inspector summary' }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Inspector summary');
+    await inspector.getByRole('link', { name: 'Close inspector' }).focus();
+    await page.keyboard.press('Enter');
+    await inspector.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Open inspector');
+    assert.equal(new URL(page.url()).search, '');
+
+    // A-67: a nested named-outlet URL opened directly and reloaded rebuilds the same tree and
+    // keeps its canonical URL.
+    const nested = await page.evaluate(() => window.routerFixture.nestedHref);
+    for (const load of [() => page.goto(`${origin}${nested}`), () => page.reload()]) {
+      await load();
+      await page.getByRole('heading', { name: 'Doc 7' }).waitFor();
+      await page.getByRole('heading', { name: 'Inspector summary' }).waitFor();
+      await page.locator('#notes').waitFor();
+      assert.equal(page.url(), `${origin}${nested}`);
+      assert.equal(await page.title(), 'Doc 7 · Fixture');
+    }
+    // An inspector branch the route tree does not declare fails without echoing its value.
+    const unknown = nested.replace(
+      encodeURIComponent('"notes"]'),
+      encodeURIComponent('"secret-token"]'),
+    );
+    assert.notEqual(unknown, nested);
+    await page.goto(`${origin}${unknown}`);
+    await page.waitForTimeout(300);
+    await page.goto(`${origin}/`);
+    await page.getByRole('heading', { name: 'Home' }).waitFor();
+
     // A-75: route error text carries the code and key, not the query value.
     await link('Bad page').click();
     const alert = await page.getByRole('alert').textContent();
@@ -219,10 +275,13 @@ async function routerFixture(browser: Browser) {
     // A-68: an ordinary external link performs a document navigation.
     await nav.getByRole('link', { name: 'External' }).click();
     await page.waitForURL('http://external.test/');
-    assert.deepEqual(errors, []);
+    for (const text of [...errors, ...diagnostics])
+      assert(!/secret-value|secret-token/.test(text), `diagnostic leaked a value: ${text}`);
+    // The only page error is the undeclared branch, reported by code and outlet name.
+    assert.deepEqual(errors, ['unmatched-outlet: notes']);
     await context.close();
     console.log(
-      'Chrome verified router links (aria-current, keyboard, modified/new-tab/external), title, focus, scroll restore and a superseded lazy route.',
+      'Chrome verified router links (aria-current, keyboard, modified/new-tab/external), title, focus, scroll restore, a superseded lazy route, an abandoned suspended view, a keyboard inspector outlet and a reloaded nested outlet URL.',
       lifecycle,
     );
   } finally {

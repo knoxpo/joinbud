@@ -111,6 +111,29 @@ fn located<'a>(
                 .map(|r| (c, &r.id, true))
         })
 }
+/// Route docs are authored source text. Break every non-web URI scheme (`command:`,
+/// `vscode:`, `file:` …) with a word joiner so no client linkifies it from a hover.
+fn inert_links(docs: &str) -> String {
+    let mut out = String::with_capacity(docs.len());
+    let mut word = 0;
+    for (i, c) in docs.char_indices() {
+        if c == ':' {
+            let scheme = &docs[word..i];
+            let next = docs[i + 1..].chars().next();
+            if scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+                && next.is_some_and(|n| !n.is_whitespace())
+                && !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https")
+            {
+                out.push('\u{2060}');
+            }
+        }
+        if !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
+            word = i + c.len_utf8();
+        }
+        out.push(c);
+    }
+    out
+}
 /// Unsaved edits to any file declaring routes in this collection.
 fn dirty_declarations(set: &Collection, p: &ProjectRoutes) -> bool {
     set.declaration_files.iter().any(|f| {
@@ -441,7 +464,7 @@ impl Request {
                     value.push_str("\nGenerated contract pending or stale");
                 }
                 if let Some(docs) = &r.docs {
-                    value.push_str(&format!("\n{docs}"));
+                    value.push_str(&format!("\n{}", inert_links(docs)));
                 }
                 Ok(
                     json!({"contents":{"kind":"plaintext","value":value},"range":range(text,literal,enc)}),

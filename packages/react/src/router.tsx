@@ -123,6 +123,19 @@ export function useRoute(): ActiveRoute {
   return frame;
 }
 
+// Instance keys are deterministic, so a revisit reuses one. Suspense can keep the departed view
+// hidden under that key; keying by owner too remounts it instead of reusing its stale state.
+const owners = new WeakMap<object, number>();
+let ownerCount = 0;
+function viewKey(frame: ActiveRoute) {
+  let id = owners.get(frame.injector);
+  if (id === undefined) {
+    id = ++ownerCount;
+    owners.set(frame.injector, id);
+  }
+  return `${frame.match.instanceKey}#${id}`;
+}
+
 function RouteView({ frame, rendering }: { frame: ActiveRoute; rendering: RenderContext }) {
   // The key identifies one continuously mounted business entity. A later query or
   // sibling update can change its snapshot without restarting its service lifetime.
@@ -167,7 +180,7 @@ export function RouterOutlet(props: RouterOutletProps): ReactNode {
       ancestors.every(([edge, id], i) => match.trail[i][0] === edge && match.trail[i][1] === id),
   );
   return frame ? (
-    <RouteView key={frame.match.instanceKey} frame={frame} rendering={rendering} />
+    <RouteView key={viewKey(frame)} frame={frame} rendering={rendering} />
   ) : (
     (props.fallback ?? null)
   );

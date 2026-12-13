@@ -1533,3 +1533,110 @@ fn route_refactor_is_versioned_and_never_writes_generated_sources() {
         cli.shutdown();
     }
 }
+
+#[test]
+fn hovers_never_echo_command_links_and_the_server_never_applies_workspace_edits() {
+    let dir = ProjectDir::new();
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"demo","main":"./main.ts","dependencies":{"@joinbud/router":"workspace:*"}}"#,
+    )
+    .unwrap();
+    let route_src = r#"import { defineRoutes } from '@joinbud/router';
+export const routes = defineRoutes([
+  /** Invoices. [run](command:workbench.action.terminal.new) file:///etc/passwd vscode://evil/x command:joinbud.restart {"changes":{"file:///x.ts":[]}} */
+  { id: 'invoice', path: 'invoices/:id' }
+]);
+"#;
+    let main_src = r#"import { createRouteMatcher } from '@joinbud/router';
+import { routes } from './routes.js';
+// [open](command:workbench.action.terminal.new) see vscode://settings and file:///etc/hosts
+/* {"changes":{"file:///etc/hosts":[{"range":{},"newText":"x"}]},"documentChanges":[]} */
+const payload = '{"changes":{"file:///tmp/a.ts":[{"newText":"pwned"}]}}';
+const link = "[x](command:workbench.action.terminal.new?%5B%22rm%22%5D)";
+const match = createRouteMatcher(routes, { rootId: 'root' });
+match.href({ routeId: 'invoice' });
+"#;
+    let main = dir.0.join("main.ts");
+    let routes = dir.0.join("routes.ts");
+    fs::write(&main, main_src).unwrap();
+    fs::write(&routes, route_src).unwrap();
+    let mut cli = Client::start();
+    // A client that would honour server-initiated edits and render markdown hovers.
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{
+            "workspace":{"applyEdit":true,"workspaceEdit":{"documentChanges":true}},
+            "textDocument":{"hover":{"contentFormat":["markdown","plaintext"]}}}}),
+    );
+    cli.notify("initialized", json!({}));
+    cli.open(&uri(&main), main_src, 1);
+    cli.open(&uri(&routes), route_src, 1);
+    let mut seen = Vec::new();
+    let mut hover = |cli: &mut Client, file: &Path, src: &str, line: usize, needle: &str| {
+        let character = src.lines().nth(line).unwrap().find(needle).unwrap() + 1;
+        cli.next += 1;
+        let id = cli.next;
+        cli.send(
+            json!({"jsonrpc":"2.0","id":id,"method":"textDocument/hover","params":{
+            "textDocument":{"uri":uri(file)},"position":{"line":line,"character":character}}}),
+        );
+        loop {
+            let msg = cli.recv();
+            if msg["id"] == id && msg.get("method").is_none() {
+                return msg["result"].clone();
+            }
+            seen.push(msg);
+        }
+    };
+    let forbidden = ["command:", "vscode:", "file:"];
+    let check = |result: &Value| {
+        if result.is_null() {
+            return;
+        }
+        let contents = &result["contents"];
+        assert!(contents.get("isTrusted").is_none(), "{result}");
+        assert!(contents.get("supportHtml").is_none(), "{result}");
+        let text = contents["value"].as_str().unwrap_or_default();
+        for bad in forbidden {
+            assert!(!text.contains(bad), "hover echoed {bad:?}: {result}");
+        }
+    };
+    for (line, needle) in [
+        (2, "command:"),
+        (2, "vscode:"),
+        (2, "file:"),
+        (3, "changes"),
+        (4, "changes"),
+        (5, "command:"),
+    ] {
+        let result = hover(&mut cli, &main, main_src, line, needle);
+        check(&result);
+        assert!(result.is_null(), "comment/string hover at {line}: {result}");
+    }
+    for needle in ["command:", "vscode:", "file:", "changes"] {
+        check(&hover(&mut cli, &routes, route_src, 2, needle));
+    }
+    // A real route reference and its declaration still hover, with the doc's links neutralised.
+    for (file, src, line) in [(&main, main_src, 7), (&routes, route_src, 3)] {
+        let result = hover(&mut cli, file, src, line, "invoice");
+        let text = result["contents"]["value"].as_str().unwrap_or_default();
+        assert!(
+            text.contains("invoices/:id") && text.contains("Invoices."),
+            "{result}"
+        );
+        check(&result);
+    }
+    cli.shutdown();
+    while let Ok(msg) = cli.replies.recv_timeout(Duration::from_millis(200)) {
+        seen.push(msg);
+    }
+    assert!(
+        seen.iter()
+            .all(|m| m["method"] != "workspace/applyEdit"
+                && m["method"] != "workspace/executeCommand"),
+        "{seen:?}"
+    );
+    assert_eq!(fs::read_to_string(&main).unwrap(), main_src);
+    assert_eq!(fs::read_to_string(&routes).unwrap(), route_src);
+}

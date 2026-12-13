@@ -22,5 +22,6 @@
   "benchmarks/iteration-1.L4/zed-measure-control.json": "4c396c26c836e53603167171e1ad530c78a6862b017080db542adf6e94af13bc",
   "benchmarks/iteration-1.L4/zed-measure-enabled.json": "09d60743381f83e711acc7c0e81e17498685c0add54dfee3be132add3c9b0ce7",
   "benchmarks/iteration-1.L4/zed-mixed-restart.json": "ef6ca858e53a42d345f44d17c01b4bd3f41b9cde059e553c1da99790bb15805c",
+  "benchmarks/routing/macos-arm64-ssr.json": "4e2b88de6d3c78bb42b79fc7c091edfc891f5a7fa6b9d7aba48a7b792fdc53b5",
   "benchmarks/routing/macos-arm64.json": "129be5130fd8273f8a6c79c0b9d0fcdc61ce7d9a10d8443918573db2f7623e68"
 }

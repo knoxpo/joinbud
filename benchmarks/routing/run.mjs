@@ -7,7 +7,9 @@ import { nativeEnvironment } from '../../scripts/native-env.ts';
 import { typegen } from './typegen.mjs';
 
 const root = resolve(import.meta.dir, '../..'),
-  smoke = process.argv.includes('--smoke');
+  smoke = process.argv.includes('--smoke'),
+  // Record uncommitted measured inputs by path and content hash instead of refusing to run.
+  allowDirty = process.argv.includes('--allow-dirty');
 const env = { ...nativeEnvironment, NODE_ENV: 'production' };
 const rounds = smoke ? 1 : 30;
 function invoke(cmd, cwd = root) {
@@ -44,7 +46,12 @@ const inputs = [
 ];
 const dirty = () =>
   invoke(['git', 'status', '--porcelain=v1', '--untracked-files=all', '--', ...inputs]);
-if (!smoke) assert.equal(dirty(), '', 'Commit benchmark inputs before recording');
+const dirtyInputs = dirty()
+  .split('\n')
+  .filter(Boolean)
+  .map((line) => line.trim());
+if (!smoke && !allowDirty)
+  assert.deepEqual(dirtyInputs, [], 'Commit benchmark inputs before recording');
 const head = invoke(['git', 'rev-parse', 'HEAD']);
 const source = hashes(inputs);
 invoke(['cargo', 'build', '--locked', '-p', 'joinbud-cli']);
@@ -93,6 +100,7 @@ try {
         ),
       );
     assert.equal(navigation.eager.digest, navigation.lazy.digest);
+    assert.equal(navigation.eager.ssrDigest, navigation.lazy.ssrDigest);
     raw.push({
       round: i + 1,
       typegenOrder: styles,
@@ -106,7 +114,14 @@ try {
 }
 assert.deepEqual(hashes(inputs), source);
 assert.deepEqual(hashes(artifacts), built);
-if (!smoke) assert.equal(dirty(), '', 'Measured inputs changed');
+assert.deepEqual(
+  dirty()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.trim()),
+  dirtyInputs,
+  'Measured inputs changed',
+);
 function distribution(values) {
   const sorted = values.toSorted((a, b) => a - b);
   const quantile = (q) => {
@@ -154,6 +169,10 @@ const navigationNs = Object.fromEntries(
         serverPost: pick((n) => n.server.dataNs),
         outletOpen: pick((n) => distribution(n.outlets.map((v) => v.openNs)).median),
         outletClose: pick((n) => distribution(n.outlets.map((v) => v.closeNs)).median),
+        // B-ROUTE-SSR: first streamed document per process, then the median of the later nine.
+        ssrFirstDocument: pick((n) => n.ssr[0].documentNs),
+        ssrFirstByte: pick((n) => distribution(n.ssr.slice(1).map((v) => v.firstByteNs)).median),
+        ssrDocument: pick((n) => distribution(n.ssr.slice(1).map((v) => v.documentNs)).median),
       },
     ];
   }),
@@ -167,6 +186,7 @@ navigationNs.disabled = {
 };
 const result = {
   sourceHead: head,
+  dirtyInputs,
   sourceSha256: source,
   artifactSha256: built,
   smoke,

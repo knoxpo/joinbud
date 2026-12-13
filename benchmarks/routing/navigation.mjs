@@ -223,6 +223,76 @@ const responseTransfer = JSON.parse(payload).transfer;
 assert.deepEqual(responseTransfer, JSON.parse(JSON.stringify(transfer)));
 assert.equal(created, 23);
 assert.equal(disposed, 23);
+
+// B-ROUTE-SSR: stream a routed HTML document from prepareRouteDocument through a Web Response,
+// releasing the request owners when the stream completes. Timings end when the reader has
+// received the full document; firstByteNs marks the shell chunk.
+const encoder = new TextEncoder(),
+  decoder = new TextDecoder();
+async function streamDocument(id) {
+  const start = now();
+  const prepared = await prepareRouteDocument(
+    new Request(`http://route.test/accounts/b/orders/${id}`),
+    matcher,
+    options,
+  );
+  assert(!(prepared instanceof Response));
+  const preparedNs = now() - start;
+  const frame = [...prepared.snapshot.routes.values()].at(-1);
+  assert.equal(frame.match.route.id, 'order');
+  const body = new ReadableStream({
+    async start(controller) {
+      try {
+        controller.enqueue(
+          encoder.encode('<!doctype html><html><head><title>Order</title></head><body><main>'),
+        );
+        const render = await frame.match.route.loadComponent();
+        controller.enqueue(encoder.encode(`<h1>${render(frame.data.label)}</h1></main>`));
+        const transfer = JSON.stringify(prepared.transfer).replaceAll('<', '\\u003c');
+        controller.enqueue(
+          encoder.encode(
+            `<script type="application/json" id="route-transfer">${transfer}</script></body></html>`,
+          ),
+        );
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+      } finally {
+        prepared.close();
+      }
+    },
+  });
+  const response = new Response(body, {
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+  const reader = response.body.getReader();
+  let html = '',
+    chunks = 0,
+    firstByteNs;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    firstByteNs ??= now() - start;
+    chunks++;
+    html += decoder.decode(value, { stream: true });
+  }
+  html += decoder.decode();
+  const documentNs = now() - start;
+  assert.equal(chunks, 3);
+  assert(html.endsWith('</html>'));
+  assert(html.includes(`<h1>Order detail — b:${id}</h1>`));
+  const json = html.match(/id="route-transfer">(.*)<\/script>/)[1];
+  assert.equal(JSON.parse(json).routes.at(-1).data.label, `b:${id}`);
+  return { id, preparedNs, firstByteNs, documentNs, bytes: Buffer.byteLength(html), html };
+}
+const ssrRows = [];
+for (let id = 30; id < 40; id++) ssrRows.push(await streamDocument(id));
+assert.equal(created, 33);
+assert.equal(disposed, 33);
+const ssrDigest = createHash('sha256')
+  .update(JSON.stringify(ssrRows.map((r) => r.html)))
+  .digest('hex');
+const ssr = ssrRows.map(({ html, ...row }) => row);
 for (let i = 0; i < 3; i++) {
   await turn();
   Bun.gc(true);
@@ -240,6 +310,8 @@ console.log(
     cancelled,
     outlets,
     server: { documentNs, dataNs, bytes: Buffer.byteLength(payload) },
+    ssr,
+    ssrDigest,
     owners: {
       created,
       disposed,

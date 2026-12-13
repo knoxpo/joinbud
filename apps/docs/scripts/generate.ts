@@ -137,7 +137,8 @@ const snapshotPath = join(docsDir, 'api-inventory.json');
 const snapshot = inventorySnapshot(entries, exampleUrl);
 if (process.argv.includes('--check')) {
   checkSnapshot(await readFile(snapshotPath, 'utf8'), snapshot);
-} else {
+} else if (!process.argv.includes('--live')) {
+  // `--live` (dev server refresh) leaves the reviewed inventory untouched.
   // Use the same formatter as CI so regenerating a checked-in inventory is byte-idempotent.
   const formatted = Bun.spawnSync(
     [process.execPath, 'run', 'biome', 'format', '--stdin-file-path', snapshotPath],
