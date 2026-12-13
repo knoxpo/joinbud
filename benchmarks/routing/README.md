@@ -1,6 +1,6 @@
 # Routing generation and navigation stages
 
-Thirty paired rounds ran on the development M1 Max at `a3df99b0b18db2b0b6e71eb81b6081a6a3c609aa`. Each round alternated execution order. The runner checked the bytes of 48 source/toolchain inputs and 17 built artifacts before and after measuring. The R6 design identifies router size, navigation, guard/data/loading stages, retained memory, server work and type generation. This workload adds stage timings and generated-contract comparisons to the existing Chrome interaction and production bundle measurements. [Raw timings and hashes](macos-arm64.json) · [Design conversation](https://chatgpt.com/c/6b1ce6fe-9444-83ee-8231-3f13b7d62c2c) · [Integrated browser workload](../iteration-1.9/README.md) · [Bundle measurements](../iteration-1.9/size.json)
+Thirty paired rounds ran on the development M1 Max at `a3df99b0b18db2b0b6e71eb81b6081a6a3c609aa`. Each round alternated execution order. The runner checked the bytes of 48 source/toolchain inputs and 17 built artifacts before and after measuring. The R6 design identifies router size, navigation, guard/data/loading stages, retained memory, server work and type generation. This workload adds stage timings and generated-contract comparisons to the existing Chrome interaction and production bundle measurements. [Raw timings and hashes](macos-arm64.json) · Design conversation (held privately) · [Integrated browser workload](../iteration-1.9/README.md) · [Bundle measurements](../iteration-1.9/size.json)
 
 ## Saved-source route generation
 
