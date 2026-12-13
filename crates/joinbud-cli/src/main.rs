@@ -29,9 +29,11 @@ fn main() -> ExitCode {
         ["doctor", "--editor"] => doctor::run(),
         ["--version"] => {
             println!(
-                "joinbud {} (analyzer {})",
+                "joinbud {} (analyzer {}, {} {})",
                 env!("CARGO_PKG_VERSION"),
-                joinbud_analysis::ANALYZER_VERSION
+                joinbud_analysis::ANALYZER_VERSION,
+                env!("JOINBUD_BUILD_REVISION"),
+                env!("JOINBUD_BUILD_PROFILE"),
             );
             Ok(())
         }

@@ -41,13 +41,21 @@
     "bench:sizes": "bun benchmarks/size/run.ts",
     "test:editor:zed": "bun scripts/zed-test.ts",
     "build:editor-adapters": "bun scripts/editor-build.ts zed",
-    "build:native-tools": "bun scripts/editor-build.ts native"
+    "build:native-tools": "bun scripts/editor-build.ts native",
+    "dev:install": "bun scripts/dev-install.ts install",
+    "dev:build": "bun scripts/dev-install.ts build",
+    "dev:watch": "bun scripts/dev-install.ts watch",
+    "dev:status": "bun scripts/dev-install.ts status",
+    "dev:uninstall": "bun scripts/dev-install.ts uninstall",
+    "package:vscode": "bun scripts/vscode-package.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/bun": "1.4.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@vscode/vsce": "4.1.1",
+    "ovsx": "1.5.0",
     "playwright-core": "1.66.0",
     "typescript": "7.0.2",
     "vite": "8.4.2"
