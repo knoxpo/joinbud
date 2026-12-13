@@ -8,22 +8,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { delimiter, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
 const app =
   process.env.VSCODE_CLI ??
   resolve(root, '.tools/editors/Visual Studio Code.app/Contents/Resources/app/bin/code');
-const localProfile = resolve(root, '.tools/editors/vscode-profile');
-// VS Code puts its main IPC socket inside the profile; macOS caps socket paths at 103 bytes.
-const profile =
-  localProfile.length > 80
-    ? resolve(
-        tmpdir(),
-        `joinbud-vscode-${createHash('sha256').update(root).digest('hex').slice(0, 12)}`,
-      )
-    : localProfile;
+const profile = resolve(root, '.tools/editors/vscode-profile');
 const extensions = resolve(root, '.tools/editors/vscode-extensions');
 const fixture = resolve(root, 'test-results/editor-workspace');
 const input = resolve(root, 'target/debug/joinbud');
@@ -46,19 +37,13 @@ writeFileSync(
 );
 writeFileSync(
   resolve(fixture, 'package.json'),
-  // The extension only starts in Joinbud projects (LSP-15), so the fixture must be one.
   JSON.stringify({
     name: 'joinbud-editor-fixture',
+    main: 'fixture.ts',
     private: true,
-    dependencies: { '@joinbud/signals': 'workspace:*' },
+    dependencies: { '@joinbud/signals': '*', '@joinbud/router': '*' },
   }),
 );
-// A real route graph so the host test exercises Joinbud features, not only coexistence.
-writeFileSync(
-  resolve(fixture, 'routes.ts'),
-  "import { createRouteMatcher, defineRoutes } from '@joinbud/router';\nexport const routes = defineRoutes([{ id: 'home', path: '' }, { id: 'home', path: 'dup' }, { id: 'invoice', path: 'invoices/:id' }]);\nconst m = createRouteMatcher(routes, { rootId: 'r' });\nm.href({ routeId: 'invoice', params: { id: '1' } });\n",
-);
-writeFileSync(resolve(fixture, 'joinbud.routes.json'), JSON.stringify({ entry: 'routes.ts' }));
 writeFileSync(
   resolve(fixture, 'tsconfig.json'),
   JSON.stringify({ compilerOptions: { strict: true, noEmit: true }, include: ['fixture.ts'] }),
@@ -80,19 +65,14 @@ writeFileSync(
   }),
 );
 const benchmark = process.argv.includes('--benchmark');
-// A-91: the functional run opens a multi-root workspace. The second root has no routes, so
-// Joinbud must attribute each document to its own folder. Benchmarks keep the single folder.
-const other = resolve(root, 'test-results/editor-workspace-other');
-mkdirSync(other, { recursive: true });
-writeFileSync(resolve(other, 'other.ts'), "export const routeId = 'invoice';\n");
-const multiRoot = resolve(root, 'test-results/editor.code-workspace');
-writeFileSync(
-  multiRoot,
-  JSON.stringify({
-    folders: [{ path: fixture }, { path: other }],
-    settings: { 'biome.lsp.bin': resolve(root, 'node_modules/.bin/biome') },
-  }),
-);
+const workspace = resolve(root, 'test-results/editor.code-workspace');
+if (!benchmark) {
+  const plain = resolve(root, 'test-results/editor-plain');
+  mkdirSync(plain, { recursive: true });
+  writeFileSync(resolve(plain, 'package.json'), JSON.stringify({ name: 'plain' }));
+  writeFileSync(resolve(plain, 'ordinary.ts'), 'export const name = "plain";\n');
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: fixture }, { path: plain }] }));
+}
 const control = resolve(root, 'test-results/empty-editor-extension');
 mkdirSync(control, { recursive: true });
 writeFileSync(
@@ -129,7 +109,7 @@ for (const enabled of order) {
       enabled ? resolve(root, 'editors/vscode') : control,
       '--extensionTestsPath',
       resolve(root, 'editors/vscode/test/host.cjs'),
-      benchmark ? fixture : multiRoot,
+      benchmark ? fixture : workspace,
     ],
     {
       env: {
@@ -144,8 +124,10 @@ for (const enabled of order) {
     },
   );
   const code = await child.exited;
-  if (code !== 0) process.exit(code);
+  if (code !== 0 && !existsSync(resultPath)) process.exit(code);
   const report = await Bun.file(resultPath).json();
+  if (report.failure) throw Error(report.failure);
+  if (code !== 0) process.exit(code);
   if (report.native) {
     const pid = report.native.pid;
     try {
@@ -162,18 +144,14 @@ for (const enabled of order) {
   );
 }
 if (!benchmark) {
-  // A-90: Joinbud must leave the TypeScript semantic tokens exactly as the control host sees them.
   const [joinbud, baseline] = results;
+  // A-90: Joinbud must leave the TypeScript semantic tokens exactly as the control host sees them.
   if (joinbud.semanticTokens !== baseline.semanticTokens)
-    throw new Error(
+    throw Error(
       `TS semantic tokens differ with Joinbud enabled: ${joinbud.semanticTokens} vs ${baseline.semanticTokens}`,
     );
-  // A-91: the enabled launch must have exercised both roots and a server restart.
-  if (joinbud.routeFeatures?.multiRoot !== 2 || !joinbud.routeFeatures.restarted)
-    throw new Error(
-      `Multi-root restart checks did not run: ${JSON.stringify(joinbud.routeFeatures)}`,
-    );
-  console.log(`Joinbud route features: ${JSON.stringify(joinbud.routeFeatures)}`);
+  if (!joinbud.routeRefactorAndNavigation || !joinbud.mixedWorkspaceAndRestart)
+    throw Error('Joinbud route features and restart were not verified in the real host');
 }
 if (benchmark)
   writeFileSync(

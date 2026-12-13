@@ -1,4 +1,4 @@
-import type { Injector, Resolution, Token } from '@joinbud/di';
+import { type Injector, type Resolution, runInInjectionContext, type Token } from '@joinbud/di';
 import type { LocationEntry } from './location.js';
 import type { RouteDefinition, RouteMatch, RouteMatcher, RouteTarget } from './model.js';
 import type {
@@ -18,11 +18,27 @@ import type {
 import { type RouteTransfer, readRouteTransfer } from './transfer.js';
 import { parseRouteUrl, RouteError, reject, serializeRouteUrl } from './url.js';
 
+// Parsed arrays and data records can be freshly allocated by a codec.
+function unchanged(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (depth > 32 || !a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const proto = Object.getPrototypeOf(a);
+  if (
+    proto !== Object.getPrototypeOf(b) ||
+    !(proto === null || proto === Object.prototype || Array.isArray(a))
+  )
+    return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (k) => Object.hasOwn(b, k) && unchanged(Reflect.get(a, k), Reflect.get(b, k), depth + 1),
+    )
+  );
+}
 const emptyData: ResolvedData = Object.freeze({});
 
-/** Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key.
- * Declared as a frozen `Token` literal so router-only consumers keep no runtime DI import.
- */
+/** Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key. */
 export const LEAVE_CONFIRMATION: Token<LeaveConfirmation> = Object.freeze({
   name: 'LeaveConfirmation',
   multi: false,
@@ -193,7 +209,8 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
     const signal = controller.signal;
     const cancel = () => controller.abort(new Halt('cancelled'));
     settings.abortSignal?.addEventListener('abort', cancel, { once: true });
-    if (settings.abortSignal?.aborted) cancel();
+    options.generationSignal?.addEventListener('abort', cancel, { once: true });
+    if (settings.abortSignal?.aborted || options.generationSignal?.aborted) cancel();
     const allocated = new Set<Owner>();
     const staged = new Map<string, Prepared>();
     const trails = new Map<string, Owner>();
@@ -269,7 +286,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
             const stage = context(match, pending.draft);
             for (const fn of match.route.canMatch ?? []) {
               check();
-              const decision = await wait(fn(stage));
+              const decision = await wait(runInInjectionContext(pending.draft, () => fn(stage)));
               check();
               if (decision === false) return false;
               guard(decision);
@@ -297,32 +314,39 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         });
         for (const fn of frame.match.route.canDeactivate ?? []) {
           check();
-          guard(await wait(fn(stage)));
+          guard(await wait(runInInjectionContext(frame.injector, () => fn(stage))));
         }
       }
 
       // ROUTE-21: a retained instance whose path params and declared query values are unchanged
       // keeps its accepted checks and data. Same-URL navigation and `revalidate` rerun everything;
       // a changed ancestor makes every descendant rerun, since its data and context may differ.
+      // A fragment-only change is not the same URL: anchors must not refetch.
       const sameUrl =
         previous !== undefined &&
-        serializeRouteUrl({ ...previous.plan.url, fragment: null }) ===
-          serializeRouteUrl({ ...plan.url, fragment: null });
+        serializeRouteUrl(previous.plan.url) === serializeRouteUrl(plan.url);
       const reusable = new Map<string, ActiveRoute>();
-      if (!initial && !options.loadData && !(settings.revalidate ?? sameUrl)) {
+      if (
+        previous &&
+        !initial &&
+        !options.loadData &&
+        options.environment !== 'server' &&
+        !settings.expectedPlan &&
+        settings.expectedGeneration === undefined &&
+        settings.expectedRootId === undefined &&
+        !(settings.revalidate ?? sameUrl)
+      ) {
         const kept = new Set<string>();
         for (const match of plan.matches) {
-          const frame = previous?.routes.get(match.instanceKey);
+          const frame = previous.routes.get(match.instanceKey);
           const parent = match.trail.length > 1 ? JSON.stringify(match.trail.slice(0, -1)) : '';
-          // ponytail: JSON equality is exact for codec outputs that are plain JSON values; a codec
-          // producing class instances is treated as changed, which only costs a rerun.
           if (
             frame &&
             !hydratedFrames.has(frame) &&
             frame.match.route === match.route &&
             (parent === '' || kept.has(parent)) &&
-            JSON.stringify(frame.match.params) === JSON.stringify(match.params) &&
-            JSON.stringify(frame.match.queryParams) === JSON.stringify(match.queryParams)
+            unchanged(frame.match.params, match.params) &&
+            unchanged(frame.match.queryParams, match.queryParams)
           ) {
             kept.add(JSON.stringify(match.trail));
             reusable.set(match.instanceKey, frame);
@@ -332,14 +356,12 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       const byTrail = new Map<string, RouteMatch>();
       for (const match of plan.matches) {
         const pending = prepare(match);
-        if (reusable.has(match.instanceKey)) {
+        if (initial || reusable.has(match.instanceKey)) {
           byTrail.set(JSON.stringify(match.trail), match);
           continue;
         }
-        if (initial) {
-          byTrail.set(JSON.stringify(match.trail), match);
-          continue;
-        }
+        if (match.route.requiresRouteData && !options.loadData)
+          reject('missing-route-data-endpoint', match.route.id);
         if (options.environment === 'server' && match.route.entryEnvironment === 'client')
           reject('client-entry-requires-boundary', match.route.id);
         for (let depth = 1; depth < match.trail.length; depth++) {
@@ -348,13 +370,13 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
           const policy = context(match, prepare(ancestor).draft, emptyData, ancestor);
           for (const fn of ancestor.route.canActivateChild ?? []) {
             check();
-            guard(await wait(fn(policy)));
+            guard(await wait(runInInjectionContext(prepare(ancestor).draft, () => fn(policy))));
           }
         }
         const stage = context(match, pending.draft);
         for (const fn of match.route.canActivate ?? []) {
           check();
-          guard(await wait(fn(stage)));
+          guard(await wait(runInInjectionContext(pending.draft, () => fn(stage))));
         }
         byTrail.set(JSON.stringify(match.trail), match);
       }
@@ -399,7 +421,12 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         const pending = prepare(match);
         const kept = reusable.get(match.instanceKey);
         if (kept) {
-          const frame = Object.freeze({ match, injector: pending.owner.injector, data: kept.data });
+          const frame = Object.freeze({
+            component: kept.component,
+            match,
+            injector: pending.owner.injector,
+            data: kept.data,
+          });
           frames.set(match.instanceKey, frame);
           ownersByFrame.set(frame, pending.owner);
           continue;
@@ -414,12 +441,26 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         const resolvers = Object.entries(initial ? {} : (match.route.resolve ?? {}));
         for (const [key] of resolvers)
           if (Object.hasOwn(data, key)) reject('conflicting-data-key', key);
-        const values = await wait(Promise.all(resolvers.map(([, fn]) => fn(stage))));
+        const values = await wait(
+          Promise.all(
+            resolvers.map(([, fn]) => runInInjectionContext(pending.draft, () => fn(stage))),
+          ),
+        );
         check();
         resolvers.forEach(([key], index) => {
           data[key] = values[index];
         });
+        let component = previous?.routes.get(match.instanceKey)?.component ?? match.route.component;
+        if (match.route.loadComponent && !component) {
+          check();
+          const module = await wait(match.route.loadComponent());
+          check();
+          component =
+            module && typeof module === 'object' && 'default' in module ? module.default : module;
+          if (!component) reject('missing-route-component', match.route.id);
+        }
         const frame = Object.freeze({
+          component,
           match,
           injector: pending.owner.injector,
           data: Object.freeze(data),
@@ -465,6 +506,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       if (!accepted && !signal.aborted) cancel();
       if (active === controller) active = undefined;
       settings.abortSignal?.removeEventListener('abort', cancel);
+      options.generationSignal?.removeEventListener('abort', cancel);
       for (const { draft } of [...staged.values()].reverse()) safe(() => draft.discard());
       for (const owner of [...allocated].reverse()) safe(() => retire(owner));
     }

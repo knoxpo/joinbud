@@ -6,13 +6,15 @@ Plan recorded before iteration 1.0 on `phase/1-foundation`. The starting checkou
 
 ## Source ledger
 
-The authoritative specification is the v1.4 set installed under [docs/spec](docs/spec). Its fingerprints match the peer-review record (§13.1):
+The authoritative specification is the v1.4 set under [docs/specification/v1.4](docs/specification/v1.4). Its fingerprints match the peer-review record (§13.1):
 
-| Document                                                                     | UTF-8 bytes | SHA-256                                                            |
-| ---------------------------------------------------------------------------- | ----------: | ------------------------------------------------------------------ |
-| [Joinbud_PRD.md](docs/spec/Joinbud_PRD.md) v1.4                              |     314,869 | `46a9f78dca953356e5fb2aa5e861a4a0af780db58ece674a355db2a077322e62` |
-| [Joinbud_Coding_Agent_Handoff.md](docs/spec/Joinbud_Coding_Agent_Handoff.md) |      37,383 | `7a0862d63791a5d48f9b1f4e4a82acd797485fc97846c921dc9b48a1956c5c3c` |
-| [Joinbud_Peer_Review.md](docs/spec/Joinbud_Peer_Review.md)                   |      53,759 | `4bd896c657e2fa5ece5eede2b9bbd1326f83ee30f32d782f73f71a3932334f55` |
+| Requested v1.4 original                                                                                                                                         | Local v1.4 original · SHA-256                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [Joinbud_PRD.md](https://chatgpt.com/library?file_id=libfile_20479685d4848191a2931ccf847d9408&account_id=d0492df4-ce5f-4869-8188-79f7086189ff)                  | [Local copy](docs/specification/v1.4/Joinbud_PRD.md) `46a9f78dca953356e5fb2aa5e861a4a0af780db58ece674a355db2a077322e62`                  |
+| [Joinbud_Coding_Agent_Handoff.md](https://chatgpt.com/library?file_id=libfile_ba6dc01168848191b8051fec66350fba&account_id=d0492df4-ce5f-4869-8188-79f7086189ff) | [Local copy](docs/specification/v1.4/Joinbud_Coding_Agent_Handoff.md) `7a0862d63791a5d48f9b1f4e4a82acd797485fc97846c921dc9b48a1956c5c3c` |
+| [Joinbud_Peer_Review.md](https://chatgpt.com/library?file_id=libfile_10a9007c601c81918304287806196c62&account_id=d0492df4-ce5f-4869-8188-79f7086189ff)          | [Local copy](docs/specification/v1.4/Joinbud_Peer_Review.md) `4bd896c657e2fa5ece5eede2b9bbd1326f83ee30f32d782f73f71a3932334f55`          |
+
+All three project-local originals identify 12 December 2026 and PRD revision 1.4. The hashes above cover the original bytes. The repository copies use backslash Markdown hard breaks in place of trailing spaces. The Library links are the supplied locators. The earlier direct lookup returned no bytes for independent comparison. Use the local PRD §§8A, 18.3 and 20–24 for acceptance. The peer review covers the specification only.
 
 Earlier work on this branch was planned from the v1.1 PRD plus the design conversation, because the v1.4 originals were unavailable. Where this roadmap and the PRD differ, the PRD wins. The reconciliation is recorded in [the v1.4 review](docs/reviews/phase-1-v1.4-review.md).
 
@@ -84,7 +86,7 @@ Branch from the proven Phase 2 head. These five ordered stories follow PRD §20.
 
 ## Acceptance ledger
 
-Entries below identify **required evidence**; per-ID wording is PRD §21.1–21.6. The Phase 1 status record tracks which checks actually ran. No test is yet mapped to an individual A-ID; that mapping is a 1.9 gate.
+The v1.4 PRD contains 96 acceptance cases, 25 routing requirements and 20 editor requirements. A-28 through A-41 belong to later compute phases. A-27, A-80 and A-96 have separate later-phase obligations. See the [implementation review](docs/foundation-review.md) for measured coverage and limits. Per-ID evidence and remaining gaps are in [docs/acceptance.md](docs/acceptance.md).
 
 | Source criteria              | Behavior to prove                                                                                                                                                                                                             | Checkpoint                                 |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |

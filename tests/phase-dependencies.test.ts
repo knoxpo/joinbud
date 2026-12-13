@@ -21,6 +21,15 @@ test('runtime dependency audit rejects indirect docs and peer tool requirements'
       expect(() => inspectRuntimeDependencies([runtime])).toThrow(
         'Unexpected tooling/compute dependency in helper',
       );
+      for (const name of ['vscode-languageclient', 'joinbud-editor', '@joinbud/lsp']) {
+        writeFileSync(
+          join(helper, 'package.json'),
+          JSON.stringify({ name: 'helper', [key]: { [name]: '1' } }),
+        );
+        expect(() => inspectRuntimeDependencies([runtime])).toThrow(
+          `Unexpected tooling/compute dependency in helper: ${name}`,
+        );
+      }
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

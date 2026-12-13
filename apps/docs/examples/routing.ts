@@ -168,6 +168,7 @@ const recognition: RecognitionOptions = { allow: (route) => route.route.id !== '
 assert.equal((await editorMatcher.recognize('/list', recognition)).matches.length, 1);
 const root = createInjector();
 const navigationOptions: NavigationOptions = {
+  generationSignal: new AbortController().signal,
   injector: root,
   location: createMemoryLocation('/list'),
 };
@@ -176,7 +177,7 @@ const navigation: Navigation<typeof editorRoutes> = createNavigation(
   navigationOptions,
 );
 try {
-  const attempt: NavigateOptions = { history: 'replace' };
+  const attempt: NavigateOptions = { history: 'replace', revalidate: true };
   const result: NavigationResult<typeof editorRoutes> = await navigation.navigate(
     '/edit/42?view=compact',
     attempt,
@@ -187,6 +188,7 @@ try {
   assert(key);
   const frame: ActiveRoute | undefined = snapshot.routes.get(key);
   assert(frame);
+  assert.equal(frame.component, undefined);
   const data: ResolvedData = frame.data;
   assert.equal(data.summary, '42:compact');
   const release = navigation.retain(key, snapshot);
@@ -246,3 +248,20 @@ try {
   confirmNavigation.dispose();
   confirmRoot.dispose();
 }
+
+import { defineQuery, query } from '@joinbud/router';
+
+const invoiceQuery = defineQuery({
+  view: query.enum(['full', 'compact'], { default: 'full' }),
+  page: query.integer({ min: 1, default: 1 }),
+  tag: query.repeated(),
+});
+const invoiceList = createRouteMatcher(
+  defineRoutes([{ id: 'invoices', path: 'invoices', query: invoiceQuery }]),
+  { rootId: 'invoice-list' },
+);
+const listPlan = await invoiceList.recognize('/invoices?tag=open&tag=due&locale=en');
+const nextPage = await invoiceList.queryHref(listPlan, 'invoices', { page: 2 }, ['tag']);
+const pagePlan = await invoiceList.recognize(nextPage);
+assert.equal(pagePlan.get('invoices')?.queryParams.page, 2);
+assert.equal(pagePlan.get('invoices')?.queryParamMap.get('locale'), 'en');

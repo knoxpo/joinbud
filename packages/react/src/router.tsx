@@ -14,7 +14,6 @@ import {
   createContext,
   createElement,
   isValidElement,
-  lazy,
   type ReactNode,
   useContext,
   useEffect,
@@ -55,7 +54,52 @@ export interface RouterOutletProps {
   fallback?: ReactNode;
 }
 
+// Inspect committed placements only. A StrictMode cleanup or an abandoned
+// render must never report an outlet missing from the subsequent commit.
+function placements(frames: readonly ActiveRoute[]) {
+  const required = new Set(
+    frames.map(({ match: { trail } }) => JSON.stringify([trail.slice(0, -1), trail.at(-1)?.[0]])),
+  );
+  const counts = new Map<string, number>();
+  let live = false,
+    scheduled = false;
+  let reported = new Set<string>();
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      if (!live) return;
+      const errors = new Set<string>();
+      for (const key of required) if (!counts.has(key)) errors.add(`missing-router-outlet ${key}`);
+      for (const [key, n] of counts) if (n > 1) errors.add(`duplicate-router-outlet ${key}`);
+      for (const error of errors) if (!reported.has(error)) console.error(error);
+      reported = errors;
+    });
+  }
+  return {
+    start() {
+      live = true;
+      schedule();
+      return () => {
+        live = false;
+      };
+    },
+    register(key: string) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      schedule();
+      return () => {
+        const n = (counts.get(key) ?? 1) - 1;
+        if (n) counts.set(key, n);
+        else counts.delete(key);
+        schedule();
+      };
+    },
+  };
+}
+
 interface RenderContext {
+  outlets: ReturnType<typeof placements>;
   frames: readonly ActiveRoute[];
   /** Committed path and query without a fragment, for current-page links. */
   page?: string;
@@ -71,24 +115,6 @@ function useRouterContext() {
   if (!value) throw new Error('RouterOutlet and RouterLink require RouterProvider');
   return value;
 }
-const renderers = new WeakMap<RouteDefinition, ComponentType>();
-function renderer(route: RouteDefinition) {
-  if (!route.loadComponent) return route.component;
-  let result = renderers.get(route);
-  if (!result) {
-    const load = route.loadComponent;
-    result = lazy(async () => {
-      const module = await load();
-      const view =
-        module && typeof module === 'object' && 'default' in module ? module.default : module;
-      if (!view) throw new Error(`Route ${route.id} has no component`);
-      return { default: view as ComponentType };
-    });
-    renderers.set(route, result);
-  }
-  return result;
-}
-
 /** Expose the active frame to a renderer or layout.
  * @returns Match, committed data and scoped injector for the nearest route. */
 export function useRoute(): ActiveRoute {
@@ -107,7 +133,7 @@ function RouteView({ frame, rendering }: { frame: ActiveRoute; rendering: Render
   }));
   if (mount.injector !== frame.injector) throw new Error('Route owner replaced without remount');
   useEffect(() => mount.retain(mount.key), [mount]);
-  const component = renderer(frame.match.route);
+  const component = frame.component;
   const view = isValidElement(component) ? (
     component
   ) : component ? (
@@ -129,10 +155,15 @@ export function RouterOutlet(props: RouterOutletProps): ReactNode {
   const rendering = useRouterContext(),
     owner = useContext(Frame);
   const ancestors = owner?.match.trail ?? [];
+  const name = props.name ?? null;
+  const key = JSON.stringify([ancestors, name]);
+  useEffect(() => rendering.outlets.register(key), [rendering, key]);
+  if (props.name !== undefined && (typeof name !== 'string' || !name.trim()))
+    throw new Error('invalid-outlet-name');
   const frame = rendering.frames.find(
     ({ match }) =>
       match.trail.length === ancestors.length + 1 &&
-      match.trail[ancestors.length][0] === (props.name ?? null) &&
+      match.trail[ancestors.length][0] === name &&
       ancestors.every(([edge, id], i) => match.trail[i][0] === edge && match.trail[i][1] === id),
   );
   return frame ? (
@@ -157,15 +188,18 @@ export function RouterProvider<Routes extends readonly RouteDefinition[]>(
     navigation.current,
     navigation.current,
   );
+  const frames = useMemo(() => (snapshot ? Array.from(snapshot.routes.values()) : []), [snapshot]);
   const rendering = useMemo<RenderContext>(
     () => ({
-      frames: snapshot ? Array.from(snapshot.routes.values()) : [],
+      frames,
+      outlets: placements(frames),
       page: snapshot && serializeRouteUrl({ ...snapshot.plan.url, fragment: null }),
       retain: (key) => navigation.retain(key, snapshot),
       navigate: (href) => navigation.navigate(href),
     }),
-    [snapshot, navigation],
+    [snapshot, navigation, frames],
   );
+  useEffect(() => rendering.outlets.start(), [rendering]);
   const { location } = props;
   const policy = useRef({
     previous: snapshot,

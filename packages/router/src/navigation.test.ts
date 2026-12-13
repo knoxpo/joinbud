@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { createInjector, onActivate, onDispose, service, token } from '@joinbud/di';
+import { createInjector, inject, onActivate, onDispose, service, token } from '@joinbud/di';
 import {
   createLeaveConfirmation,
   createMemoryLocation,
@@ -820,4 +820,71 @@ test('ROUTE-21: retained routes keep checks and data when only an unknown key or
   expect(calls.length).toBe(8);
   nav.dispose();
   root.dispose();
+});
+
+test('scoped synchronous policies, selective refresh and failed renderer staging preserve committed data', async () => {
+  const root = createInjector(),
+    location = createMemoryLocation('/');
+  const local = service(() => ({ value: 3 }), { name: 'local', providedIn: null });
+  let reads = 0,
+    access = 0,
+    leave = 0,
+    loads = 0;
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'edit',
+        path: 'edit',
+        providers: [local],
+        canMatch: [() => inject(local).value === 3],
+        canActivate: [
+          () => {
+            access++;
+            return inject(local).value === 3;
+          },
+        ],
+        canDeactivate: [
+          () => {
+            leave++;
+            return inject(local).value === 3;
+          },
+        ],
+        resolve: {
+          n: () => {
+            reads++;
+            return inject(local).value;
+          },
+        },
+        loadComponent: async () => {
+          loads++;
+          return { default: () => null };
+        },
+      },
+      {
+        id: 'broken',
+        path: 'broken',
+        loadComponent: async () => {
+          throw Error('missing chunk');
+        },
+      },
+    ]),
+    { rootId: 'staging' },
+  );
+  const navigation = createNavigation(matcher, { injector: root, location });
+  try {
+    for (const url of ['/edit', '/edit#here', '/edit?extra=1#here'])
+      expect((await navigation.navigate(url)).status).toBe('committed');
+    expect([loads, access, reads]).toEqual([1, 1, 1]);
+    await navigation.navigate('/edit', { revalidate: true });
+    expect([loads, access, reads]).toEqual([1, 2, 2]);
+    const before = navigation.current(),
+      entry = location.current();
+    await assert.rejects(navigation.navigate('/broken'), /missing chunk/);
+    expect(leave).toBe(1);
+    expect(navigation.current()).toBe(before);
+    expect(location.current()).toEqual(entry);
+  } finally {
+    navigation.dispose();
+    root.dispose();
+  }
 });

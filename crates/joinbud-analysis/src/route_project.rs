@@ -152,6 +152,7 @@ pub fn load(
     // then `joinbud.routes.json`, then conventional package entries.
     let config: Value = fs::read(root.join("joinbud.routes.json"))
         .ok()
+        .filter(|b| b.len() <= 65536)
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or(Value::Null);
     let candidates: Vec<_> = if let Some(path) = entry {

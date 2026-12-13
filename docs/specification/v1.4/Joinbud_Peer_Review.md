@@ -1,8 +1,8 @@
 # Joinbud — PRD Peer Review and Resolution Record
 
-**Date:** 12 December 2026  
-**PRD version:** 1.4, with the version 1.0–1.3 review history retained below.  
-**Final disposition:** accepted as a specification for phased implementation planning, with explicit prototype and release gates.  
+**Date:** 12 December 2026\
+**PRD version:** 1.4, with the version 1.0–1.3 review history retained below.\
+**Final disposition:** accepted as a specification for phased implementation planning, with explicit prototype and release gates.\
 **Scope:** architecture, requirements, API examples, implementation phases, technical constraints and acceptance criteria. No implementation or performance certification is implied.
 
 **Review coverage:** sections 1–8 preserve the original three-agent version 1.0 review. Section 10 records the two-agent version 1.1 formatting, linting, interface and documentation review. Section 11 records the targeted version 1.2 Fumadocs amendment review. Section 12 records the version 1.3 Phase 1 routing amendment, retrospective integration, independent findings and final fingerprints. Section 13 records the version 1.4 language-server/editor amendment, host constraints and PH-04 clarification. Earlier fingerprints, scope wording and tool choices are historical; they are not presented as reviews or requirements for later revisions.
@@ -164,8 +164,8 @@ The PRD is the complete source of requirements. The handoff is the short entry p
 
 ## 10. Version 1.1 — Formatting, linting and documentation amendment
 
-**Date:** 12 December 2026.  
-**Disposition:** accepted for phased implementation planning after targeted independent peer review.  
+**Date:** 12 December 2026.\
+**Disposition:** accepted for phased implementation planning after targeted independent peer review.\
 **Scope:** the owner's follow-up requirement for Biome formatting/linting, clear code comments, documented interfaces and generated API documentation, plus the agreed interface/type convention.
 
 ### 10.1 Version 1.1 reviewed fingerprint
@@ -225,8 +225,8 @@ Future changes must retain this review history, identify the actual new reviewed
 
 ## 11. Version 1.2 — Fumadocs documentation platform
 
-**Date:** 12 December 2026.  
-**Disposition:** accepted for phased implementation planning after a focused independent-agent review.  
+**Date:** 12 December 2026.\
+**Disposition:** accepted for phased implementation planning after a focused independent-agent review.\
 **Scope:** the owner's preference for Fumadocs instead of TypeDoc, while preserving source documentation, quality gates, full API coverage and the existing phase boundaries.
 
 ### 11.1 Current reviewed fingerprints
@@ -264,8 +264,8 @@ No Fumadocs application, package install, API exporter, highlighter/search build
 
 ## 12. Version 1.3 — First-party routing in Phase 1
 
-**Date:** 12 December 2026.  
-**Disposition:** accepted for specification planning and implementation kickoff, subject to the explicit prototype and release gates below.  
+**Date:** 12 December 2026.\
+**Disposition:** accepted for specification planning and implementation kickoff, subject to the explicit prototype and release gates below.\
 **Scope:** the owner's confirmation that Joinbud's custom functional router, including lazy routes, belongs in Phase 1; retrospective integration across the PRD, implementation handoff and review record. This is a specification amendment, not a working router delivery.
 
 ### 12.1 Final artifacts and review provenance
@@ -374,8 +374,8 @@ The coding agent may start iteration 1.0 once the owner supplies the implementat
 
 ## 13. Version 1.4 — Native language server and editor integrations
 
-**Date:** 12 December 2026.  
-**Disposition:** accepted for specification planning and implementation kickoff, subject to the stated implementation and host-compatibility gates.  
+**Date:** 12 December 2026.\
+**Disposition:** accepted for specification planning and implementation kickoff, subject to the stated implementation and host-compatibility gates.\
 **Scope:** the owner's request for Joinbud-specific LSP/editor support, including Zed and VS Code, in Phase 1 alongside the native compiler. This amendment adds a language-server delivery contract; it does not claim that an LSP or extension has already been implemented.
 
 ### 13.1 Reviewed artifacts and responsibilities

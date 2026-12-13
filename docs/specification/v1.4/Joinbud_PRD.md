@@ -1,9 +1,9 @@
 # Joinbud — Product Requirements and Engineering Specification
 
-**Version:** 1.4 · **Date:** 12 December 2026 · **Status:** implementation specification, subject to the acceptance gates below.  
-**Requested deliverable:** a self-contained Markdown PRD that a coding agent can use to plan and implement the platform.  
-**Product name:** Joinbud, adopted as the working name in this conversation. Package, domain and trademark ownership are not established by this document.  
-**Implementation status:** no Joinbud repository, implementation, benchmark results, or production compatibility certification is being claimed.  
+**Version:** 1.4 · **Date:** 12 December 2026 · **Status:** implementation specification, subject to the acceptance gates below.\
+**Requested deliverable:** a self-contained Markdown PRD that a coding agent can use to plan and implement the platform.\
+**Product name:** Joinbud, adopted as the working name in this conversation. Package, domain and trademark ownership are not established by this document.\
+**Implementation status:** no Joinbud repository, implementation, benchmark results, or production compatibility certification is being claimed.\
 **Review record:** see the companion `Joinbud_Peer_Review.md` for independent reviews, corrections and remaining implementation risks.
 
 **Revision 1.1:** makes Biome formatting/linting, interface conventions, source documentation, generated API references and quality gates explicit from iteration 1.0. The TypeScript/React/Rust foundation, later Rust Compute and final Go phase retain their existing boundaries. See sections 5.4–5.7 and acceptance cases A-44–A-51.

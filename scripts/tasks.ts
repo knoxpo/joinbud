@@ -103,35 +103,20 @@ const tasks: Record<string, () => void> = {
   'test:lsp'() {
     rust('test', '--locked', '-p', 'joinbud-cli');
   },
-  // PH-04: build the Zed host adapter on its own toolchain file, then prove its dependency graph
-  // holds no Joinbud analysis, compiler or CLI crate. The root workspace never needs WASM.
+  // PH-04: editor-build.ts builds the Zed adapter and audits its isolated dependency graph;
+  // this adds lint and the host-target launch-command test on the adapter's own toolchain file.
   'build:editor-adapters'() {
-    // cwd selects editors/zed/rust-toolchain.toml, the only toolchain file naming wasm32-wasip2.
-    const zed = (command: string, ...args: string[]) => {
-      const result = Bun.spawnSync(['cargo', command, '--locked', ...args], {
+    run('bun', 'scripts/editor-build.ts', 'zed');
+    for (const args of [
+      ['clippy', '--locked', '--target', 'wasm32-wasip2', '--', '-D', 'warnings'],
+      ['test', '--locked'],
+    ]) {
+      const result = Bun.spawnSync(['cargo', ...args], {
         cwd: 'editors/zed',
         stdout: 'inherit',
         stderr: 'inherit',
       });
       if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);
-    };
-    zed('build', '--release', '--target', 'wasm32-wasip2');
-    zed('clippy', '--target', 'wasm32-wasip2', '--', '-D', 'warnings');
-    // The launch-command unit test calls no WASM import, so it runs on the host target.
-    zed('test');
-    const tree = Bun.spawnSync(
-      ['cargo', 'tree', '--locked', '--target', 'all', '-e', 'normal,build', '--prefix', 'none'],
-      {
-        cwd: 'editors/zed',
-      },
-    );
-    const leaked = tree.stdout
-      .toString()
-      .split('\n')
-      .filter((line) => /\bjoinbud-(analysis|compiler|cli)\b/.test(line));
-    if (tree.exitCode !== 0 || leaked.length) {
-      console.error(leaked.join('\n') || tree.stderr.toString());
-      process.exit(1);
     }
   },
   'test:editors'() {

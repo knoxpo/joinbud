@@ -70,6 +70,16 @@ const samples = [];
 async function run() {
   const start = performance.now();
   const process = spawn(cli, ['lsp', '--stdio'], { cwd: app, stdio: ['pipe', 'pipe', 'inherit'] });
+  const resources = () => {
+    const [rss, cpu] = execFileSync('ps', ['-p', String(process.pid), '-o', 'rss=,time='], {
+      encoding: 'utf8',
+    })
+      .trim()
+      .split(/\s+/);
+    const seconds = cpu.split(':').reduce((v, s) => 60 * v + Number(s), 0);
+    assert(Number(rss) > 0 && Number.isFinite(seconds));
+    return { rssKiB: Number(rss), cpuSeconds: seconds };
+  };
   let seq = 0,
     buffer = Buffer.alloc(0);
   const pending = new Map();
@@ -129,12 +139,14 @@ async function run() {
     const diagnostics = await request('textDocument/diagnostic', { textDocument: doc });
     assert.equal(diagnostics.items.length, 0);
     const indexMs = performance.now() - cold;
+    const indexed = resources();
     const edits = [];
     for (let i = 0; i < 30; i++) {
       const lookup = `match.href({routeId:'unknown${i}'});`;
       const text =
         "import {routes} from './explicit.mts';\nimport {createRouteMatcher} from '@joinbud/router';\nconst match=createRouteMatcher(routes,{rootId:'sample'});\n" +
-        lookup;
+        lookup +
+        "\nmatch.href({routeId:'billing'});";
       const editStart = performance.now();
       send('textDocument/didChange', {
         textDocument: { uri, version: i + 2 },
@@ -146,7 +158,7 @@ async function run() {
       const completionStart = performance.now();
       const completion = await request('textDocument/completion', {
         textDocument: doc,
-        position: { line: text.split('\n').length - 1, character: lookup.indexOf('unknown') + 2 },
+        position: { line: 3, character: lookup.indexOf('unknown') + 2 },
       });
       assert(completion.items.some((item) => item.label === 'billing'));
       const completionMs = performance.now() - completionStart;
@@ -154,20 +166,73 @@ async function run() {
       assert.equal(status.documentVersion, i + 2);
       assert.equal(status.generatedContractGeneration, receipt.routeGeneration);
       assert.equal(status.runtimeBuildGeneration, expectedBuild);
-      edits.push({ editMs, completionMs });
+      const target = { textDocument: doc, position: { line: 4, character: 23 } };
+      const hoverStart = performance.now();
+      const hover = await request('textDocument/hover', target);
+      assert(hover.contents.value.includes('billing'));
+      const hoverMs = performance.now() - hoverStart;
+      const cancelStart = performance.now();
+      const late = request('textDocument/references', {
+        ...target,
+        context: { includeDeclaration: true },
+      });
+      send('$/cancelRequest', { id: seq });
+      let cancelled = false;
+      try {
+        await late;
+      } catch (e) {
+        assert.equal(JSON.parse(e.message).code, -32800);
+        cancelled = true;
+      }
+      const settleMs = performance.now() - cancelStart;
+      edits.push({ editMs, completionMs, hoverMs, cancelled, settleMs });
     }
+    const active = resources();
     send('textDocument/didClose', { textDocument: doc });
+    await new Promise((done) => setTimeout(done, 100));
+    const idleStart = resources();
+    await new Promise((done) => setTimeout(done, 300));
+    const idleEnd = resources();
     await request('shutdown', null);
     send('exit', null);
     process.stdin.end();
     assert.equal(await exited, 0);
-    samples.push({ readyMs, indexMs, edits });
+    samples.push({ readyMs, indexMs, indexed, active, idleStart, idleEnd, edits });
   } finally {
     if (process.exitCode === null) process.kill();
   }
 }
-for (let i = 0; i < 6; i++) await run();
+for (let i = 0; i < 30; i++) await run();
 clean();
+const p95 = (values) => values.sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
+const edits = samples.flatMap((s) => s.edits);
+const metrics = {
+  readyMs: p95(samples.map((s) => s.readyMs)),
+  indexMs: p95(samples.map((s) => s.indexMs)),
+  ...Object.fromEntries(
+    ['editMs', 'completionMs', 'hoverMs', 'settleMs'].map((key) => [
+      key,
+      p95(edits.map((e) => e[key])),
+    ]),
+  ),
+  cancelled: edits.filter((e) => e.cancelled).length,
+  peakSampleKiB: Math.max(
+    ...samples.flatMap((s) => [s.indexed.rssKiB, s.active.rssKiB, s.idleEnd.rssKiB]),
+  ),
+  idleSeconds: samples.reduce((n, s) => n + s.idleEnd.cpuSeconds - s.idleStart.cpuSeconds, 0),
+};
+console.log(metrics);
+assert(
+  metrics.cancelled > 0 &&
+    metrics.readyMs <= 100 &&
+    metrics.indexMs <= 100 &&
+    metrics.editMs <= 50 &&
+    metrics.completionMs <= 50 &&
+    metrics.hoverMs <= 50 &&
+    metrics.settleMs <= 50 &&
+    metrics.peakSampleKiB <= 65536 &&
+    metrics.idleSeconds <= 0.3,
+);
 assert.equal(await digest(cli), binarySha256);
 for (const [file, expected] of Object.entries(sourceSha256))
   assert.equal(await digest(file), expected, file);
@@ -186,13 +251,14 @@ await writeFile(
       runtimeBuildGeneration: expectedBuild,
       completedEnvironmentBuilds: builds,
       method:
-        'Six fresh native stdio sessions, initial saved indexing and 30 diagnostic/completion requests for successive unsaved bad route IDs per session. The emitted contract and completed SSR build remain the original versions. Each applicable client/SSR receipt is checked against its emitted report; when both are present, project status selects the completed client build.',
+        'Thirty fresh native stdio sessions, initial saved indexing and 30 diagnostic/completion/hover and immediately cancelled reference requests (late successful replies counted separately), with post-close RSS and cumulative CPU snapshots 300 ms apart for successive unsaved bad route IDs per session. The emitted contract and completed SSR build remain the original versions. Each applicable client/SSR receipt is checked against its emitted report; when both are present, project status selects the completed client build.',
       samples,
+      metrics,
     },
     null,
     2,
   )}\n`,
 );
 console.log(
-  'Verified 6 launches and 180 unsaved route diagnostic/completion sequences using the saved Vite generation.',
+  'Verified 30 launches and 900 unsaved route diagnostic/completion sequences using the saved Vite generation.',
 );

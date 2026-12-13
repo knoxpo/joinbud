@@ -40,6 +40,7 @@ export type {
   RoutePolicies,
   RouteResolver,
 } from './policy.js';
+export { defineQuery, query } from './query.js';
 export {
   createRouteDataLoader,
   type RouteDataLoader,

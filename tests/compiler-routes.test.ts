@@ -143,3 +143,45 @@ export default defineConfig({
     rmSync(temp, { recursive: true, force: true });
   }
 }, 30_000);
+
+test('file-only manifests track imported policy edits and reject nested sibling parameter conflicts', () => {
+  const repo = resolve(import.meta.dir, '..'),
+    cache = join(repo, '.cache');
+  mkdirSync(cache, { recursive: true });
+  const dir = mkdtempSync(join(cache, 'file-routes-'));
+  const generate = () =>
+    Bun.spawnSync([join(repo, 'target/debug/joinbud'), 'routes', 'generate'], { cwd: dir });
+  try {
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ dependencies: { '@joinbud/router': '*' } }),
+    );
+    writeFileSync(join(dir, 'joinbud.routes.json'), JSON.stringify({ files: 'app' }));
+    const app = join(dir, 'app');
+    mkdirSync(join(app, '[id]'), { recursive: true });
+    writeFileSync(join(app, 'layout.tsx'), 'export default function Parent(){return null}');
+    writeFileSync(join(app, '[id]', 'page.tsx'), 'export default function View(){return null}');
+    writeFileSync(
+      join(app, 'route.ts'),
+      "import {allow} from '../policy';export const route={id:'parent',canActivate:[allow]} as const;",
+    );
+    const policy = join(dir, 'policy.ts'),
+      contract = join(dir, '.joinbud', 'routes.ts');
+    writeFileSync(policy, 'export const allow=()=>false;');
+    const first = generate();
+    expect(first.exitCode, first.stderr.toString()).toBe(0);
+    const before = readFileSync(contract, 'utf8');
+    writeFileSync(policy, 'export const allow=()=>true;');
+    expect(generate().exitCode).toBe(0);
+    const latest = readFileSync(contract, 'utf8');
+    expect(latest).not.toBe(before);
+    mkdirSync(join(app, '[other]'));
+    writeFileSync(join(app, '[other]', 'page.tsx'), 'export default function Other(){return null}');
+    const conflict = generate();
+    expect(conflict.exitCode).not.toBe(0);
+    expect(conflict.stderr.toString()).toContain('JB-ROUTE-003');
+    expect(readFileSync(contract, 'utf8')).toBe(latest);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

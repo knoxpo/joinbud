@@ -6,20 +6,62 @@ const [name, program, ...args] = process.argv.slice(2);
 if (!['joinbud', 'vtsls', 'biome'].includes(name) || !program || !process.env.JOINBUD_ZED_TRACE)
   throw Error('Missing isolated observer settings');
 const pending = new Map();
+const epoch = Number(process.env.JOINBUD_ZED_START);
+const now = () => performance.timeOrigin + performance.now();
 function event(item) {
-  appendFileSync(process.env.JOINBUD_ZED_TRACE, `${JSON.stringify({ server: name, ...item })}\n`);
+  const atMs = Number.isFinite(epoch) ? now() - epoch : undefined;
+  appendFileSync(
+    process.env.JOINBUD_ZED_TRACE,
+    `${JSON.stringify({ server: name, atMs, ...item })}\n`,
+  );
 }
 function observe(direction, msg) {
+  if (process.env.JOINBUD_PLAIN_FILE) {
+    const plain = process.env.JOINBUD_PLAIN_FILE;
+    if (direction === 'in' && msg.method === 'initialize')
+      event({
+        method: 'roots',
+        plain: msg.params.rootUri === process.env.JOINBUD_PLAIN_ROOT,
+        folders: msg.params.workspaceFolders?.length,
+      });
+    if (direction === 'in' && msg.params?.textDocument?.uri === plain) {
+      event({ method: 'plain:' + msg.method });
+      if (msg.id !== undefined)
+        pending.set(msg.id, { method: msg.method, plain: true, start: now() });
+    }
+    if (direction === 'out' && (msg.params?.uri === plain || pending.get(msg.id)?.plain)) {
+      const findings = msg.params?.diagnostics ?? msg.result?.items;
+      if (
+        Array.isArray(findings) &&
+        (msg.method === 'textDocument/publishDiagnostics' ||
+          pending.get(msg.id)?.method === 'textDocument/diagnostic')
+      )
+        event({ method: 'plain:diagnostics', rules: findings.map((d) => String(d.code)) });
+      pending.delete(msg.id);
+      return;
+    }
+  }
   if (direction === 'in' && msg.method) {
-    if (msg.id !== undefined) pending.set(msg.id, msg.method);
+    const doc = msg.params?.textDocument;
+    if (
+      msg.method === 'codeAction/resolve' &&
+      msg.params?.kind === 'refactor.rewrite' &&
+      msg.params?.title?.startsWith('Joinbud:')
+    )
+      pending.set(msg.id, { method: msg.method, start: now() });
+    if (msg.id !== undefined && doc?.uri === process.env.JOINBUD_ZED_FILE)
+      pending.set(msg.id, { method: msg.method, start: now() });
+    if (msg.method === '$/cancelRequest' && pending.has(msg.params?.id))
+      event({ method: 'cancel', request: pending.get(msg.params.id).method });
     if (msg.method === 'initialize')
       event({
         method: 'initialize',
+        documentChanges: msg.params.capabilities?.workspace?.workspaceEdit?.documentChanges,
+        resolveEdit: msg.params.capabilities?.textDocument?.codeAction?.resolveSupport?.properties,
         synthetic:
           msg.params.rootUri === process.env.JOINBUD_ZED_ROOT ||
           msg.params.workspaceFolders?.every((f) => f.uri === process.env.JOINBUD_ZED_ROOT),
       });
-    const doc = msg.params?.textDocument;
     if (doc?.uri === process.env.JOINBUD_ZED_FILE)
       event({
         method: msg.method,
@@ -39,16 +81,39 @@ function observe(direction, msg) {
       rules: params.diagnostics.map((d) => String(d.code)),
       version: params.version,
     });
-  const method = pending.get(msg.id);
-  if (!method) return;
+  const request = pending.get(msg.id);
+  if (!request) return;
+  const { method, start } = request;
+  const elapsedMs = now() - start;
   pending.delete(msg.id);
+  if (msg.error) {
+    event({ method: 'error', request: method, code: msg.error.code });
+    return;
+  }
   const result = msg.result;
+  if (
+    method === 'textDocument/codeAction' &&
+    Array.isArray(result) &&
+    result.some((a) => a.kind === 'refactor.rewrite' && a.title.includes('invoice-detail'))
+  )
+    event({ method: 'offeredRefactor' });
+  if (method === 'codeAction/resolve' && result?.edit?.documentChanges)
+    event({
+      method: 'resolvedRefactor',
+      edits: result.edit.documentChanges.reduce((sum, d) => sum + d.edits.length, 0),
+    });
+  if (method === 'textDocument/hover') event({ method: 'hovered', elapsedMs });
   if (method === 'textDocument/diagnostic')
-    event({ method: 'diagnostics', rules: (result?.items ?? []).map((d) => String(d.code)) });
+    event({
+      method: 'diagnostics',
+      elapsedMs,
+      rules: (result?.items ?? []).map((d) => String(d.code)),
+    });
   if (method === 'textDocument/completion') {
     const labels = (Array.isArray(result) ? result : (result?.items ?? [])).map((i) => i.label);
     event({
       method: 'completed',
+      elapsedMs,
       labels: ['quantity', 'invoice', 'home'].filter((i) => labels.includes(i)),
     });
   }
@@ -57,6 +122,7 @@ function observe(direction, msg) {
   if (method === 'textDocument/rename')
     event({
       method: 'renamed',
+      elapsedMs,
       edits:
         result?.documentChanges?.reduce((sum, d) => sum + (d.edits?.length ?? 0), 0) ??
         Object.values(result?.changes ?? {}).flat().length,

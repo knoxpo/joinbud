@@ -46,10 +46,10 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
   if (
     route.requiredOutlets !== undefined &&
     (!Array.isArray(route.requiredOutlets) ||
-      route.requiredOutlets.some((name) => typeof name !== 'string' || !name))
+      route.requiredOutlets.some((name) => typeof name !== 'string' || !name.trim()))
   )
     reject('invalid-outlet-name', route.id);
-  if (route.outlet !== undefined && (typeof route.outlet !== 'string' || !route.outlet))
+  if (route.outlet !== undefined && (typeof route.outlet !== 'string' || !route.outlet.trim()))
     reject('invalid-outlet-name', route.id);
   const pattern = route.path === '' ? [] : route.path.split('/');
   const parameters = new Set(parent?.parameters);
@@ -160,11 +160,35 @@ function consume(item: Declaration, remaining: readonly string[], parent?: Candi
   };
 }
 
+function encodeQuery(codecs: QueryMap, values: object) {
+  const queryPairs: QueryPair[] = [];
+  for (const [key, input] of Object.entries(values)) {
+    const codec = codecs.get(key);
+    if (!codec) reject('unknown-query-key', key);
+    try {
+      const fields = codec.serialize(input);
+      if (
+        !Array.isArray(fields) ||
+        (codec.required && !fields.length) ||
+        fields.some((value) => typeof value !== 'string')
+      )
+        reject('invalid-query', key);
+      for (const value of fields) queryPairs.push([key, value]);
+    } catch (cause) {
+      throw Object.assign(new RouteError('invalid-query', key), { cause });
+    }
+  }
+
+  return queryPairs;
+}
+
 function readQuery(codecs: QueryMap, raw: Map<string, string[]>) {
   const output: Record<string, unknown> = Object.create(null);
   for (const [key, codec] of codecs) {
     try {
-      output[key] = codec.parse(raw.get(key) ?? []);
+      const fields = raw.get(key) ?? [];
+      if (codec.required && !fields.length) reject('invalid-query', key);
+      output[key] = codec.parse(Object.freeze([...fields]));
     } catch (cause) {
       throw Object.assign(new RouteError('invalid-query', key), { cause });
     }
@@ -344,22 +368,9 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
         segments.push(value);
       }
     }
+    const queryPairs = encodeQuery(leaf.codecs, target.query ?? {});
     for (const [key, codec] of leaf.codecs)
-      if (codec.required && !Object.hasOwn(target.query ?? {}, key))
-        reject('missing-query-field', key);
-    const queryPairs: QueryPair[] = [];
-    for (const [key, input] of Object.entries(target.query ?? {})) {
-      const codec = leaf.codecs.get(key);
-      if (!codec) reject('unknown-query-key', key);
-      try {
-        const fields = codec.serialize(input);
-        if (!Array.isArray(fields) || fields.some((value) => typeof value !== 'string'))
-          reject('invalid-query', key);
-        for (const value of fields) queryPairs.push([key, value]);
-      } catch (cause) {
-        throw Object.assign(new RouteError('invalid-query', key), { cause });
-      }
-    }
+      if (codec.required && !queryPairs.some(([k]) => k === key)) reject('invalid-query', key);
     const result = serializeRouteUrl({
       primary,
       outlets,
@@ -400,6 +411,21 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
     recognize,
     prefetch,
     href: (target, validate) => href(target as RuntimeTarget, validate),
+    async queryHref(plan, id, values, remove = []) {
+      if (!plans.has(plan) || !plan.get(id)) reject('foreign-owner');
+      const item = tree.byId.get(id);
+      if (!item) reject('foreign-owner');
+      const changed = new Set(Object.keys(values));
+      for (const key of remove) {
+        if (typeof key !== 'string' || !item.codecs.has(key))
+          reject('unknown-query-key', String(key));
+        if (changed.has(key) || item.codecs.get(key)?.required) reject('invalid-query', key);
+        changed.add(key);
+      }
+      const queryPairs = plan.url.queryPairs.filter(([key]) => !changed.has(key));
+      queryPairs.push(...encodeQuery(item.codecs, values));
+      return (await recognize(serializeRouteUrl({ ...plan.url, queryPairs }))).href;
+    },
     async outletHref(plan, owner, name, segments) {
       if (!plans.has(plan) || (owner && !plan.matches.includes(owner))) reject('foreign-owner');
       const declaration = owner ? tree.byId.get(owner.route.id) : undefined;

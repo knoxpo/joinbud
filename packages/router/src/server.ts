@@ -176,7 +176,10 @@ export async function handleRouteData<Routes extends readonly RouteDefinition[]>
   if (request.method !== 'POST')
     return new Response(null, { status: 405, headers: { allow: 'POST' } });
   const origin = request.headers.get('origin');
-  if (origin !== null && origin !== new URL(request.url).origin)
+  if (
+    (origin !== null && origin !== new URL(request.url).origin) ||
+    request.headers.get('sec-fetch-site') === 'cross-site'
+  )
     return json({ error: 'forbidden-origin' }, 403);
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json'

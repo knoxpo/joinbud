@@ -42,12 +42,18 @@
   {
     "name": "ActiveRoute",
     "description": "Committed state for one route instance, retained until successful navigation retires its owner.",
-    "signature": "export interface ActiveRoute {\n    readonly match: RouteMatch;\n    readonly injector: Injector;\n    readonly data: ResolvedData;\n}",
+    "signature": "export interface ActiveRoute {\n    readonly component?: unknown;\n    readonly match: RouteMatch;\n    readonly injector: Injector;\n    readonly data: ResolvedData;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "component",
+        "description": "Selected renderer staged before committing this snapshot.",
+        "signature": "readonly component?: unknown;",
+        "notes": []
+      },
       {
         "name": "match",
         "description": "Matched committed parameters, query and placement.",
@@ -866,6 +872,21 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/streaming"]
+  },
+  {
+    "name": "defineQuery",
+    "description": "Retain field names and their individual input and output contracts.",
+    "signature": "export declare function defineQuery<const Fields extends Readonly<Record<string, QueryCodec<never, unknown>>>>(fields: Fields): Readonly<Fields>;",
+    "notes": [
+      "@typeParam Fields - Named codecs for a route or shared group of routes.",
+      "@param fields - One codec per decoded URL key.",
+      "@returns A frozen table preserving the supplied codec identities."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
   },
   {
     "name": "defineRoutes",
@@ -2329,7 +2350,7 @@
   },
   {
     "name": "LEAVE_CONFIRMATION",
-    "description": "Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key.\nDeclared as a frozen `Token` literal so router-only consumers keep no runtime DI import.",
+    "description": "Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key.",
     "signature": "LEAVE_CONFIRMATION: Token<LeaveConfirmation>",
     "notes": [],
     "packageName": "@joinbud/router",
@@ -2819,7 +2840,7 @@
   {
     "name": "NavigationOptions",
     "description": "Browser or request-specific owner for one independent navigation pipeline.",
-    "signature": "export interface NavigationOptions {\n    readonly generation?: string;\n    readonly environment?: 'client' | 'server';\n    readonly loadData?: RouteDataLoader;\n    readonly injector: Injector;\n    readonly location?: LocationAdapter;\n    readonly onHistoryError?: (error: unknown) => void;\n}",
+    "signature": "export interface NavigationOptions {\n    readonly generation?: string;\n    readonly generationSignal?: AbortSignal;\n    readonly environment?: 'client' | 'server';\n    readonly loadData?: RouteDataLoader;\n    readonly injector: Injector;\n    readonly location?: LocationAdapter;\n    readonly onHistoryError?: (error: unknown) => void;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -2829,6 +2850,12 @@
         "name": "generation",
         "description": "Saved contract generation used for guarded server data requests.",
         "signature": "readonly generation?: string;",
+        "notes": []
+      },
+      {
+        "name": "generationSignal",
+        "description": "Cancel pending and future attempts when this manifest expires, retaining the committed draft.",
+        "signature": "readonly generationSignal?: AbortSignal;",
         "notes": []
       },
       {
@@ -3248,9 +3275,20 @@
     "examples": []
   },
   {
+    "name": "query",
+    "description": "Standard URL codecs for scalar and repeated fields.",
+    "signature": "query: Readonly<{\n    integer(options: {\n        readonly default: number;\n        readonly min?: number;\n        readonly max?: number;\n    }): QueryCodec<number, number>;\n    enum<const Value extends string>(choices: readonly Value[], options: {\n        readonly default: NoInfer<Value>;\n    }): QueryCodec<Value, Value>;\n    repeated(): QueryCodec<readonly string[], readonly string[]>;\n}>",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/routing"]
+  },
+  {
     "name": "QueryCodec",
     "description": "Convert one repeated raw query field into application data and encode typed navigation inputs.",
-    "signature": "export interface QueryCodec<Input, Output> {\n    parse(values: readonly string[]): Output;\n    serialize(value: Input): readonly string[];\n    readonly required?: boolean;\n}",
+    "signature": "export interface QueryCodec<Input, Output> {\n    readonly required?: boolean;\n    parse(values: readonly string[]): Output;\n    serialize(value: Input): readonly string[];\n}",
     "notes": [
       "@typeParam Input - Value accepted when constructing a navigation URL.",
       "@typeParam Output - Validated value available to route consumers."
@@ -3259,6 +3297,12 @@
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "required",
+        "description": "Require an explicit value on absolute navigation and in incoming URLs.",
+        "signature": "readonly required?: boolean;",
+        "notes": []
+      },
       {
         "name": "parse",
         "description": "Validate all raw values for this key. Empty input can select the codec's default.",
@@ -3276,12 +3320,6 @@
           "@param value - Application navigation input.",
           "@returns Decoded query values for the URL serializer."
         ]
-      },
-      {
-        "name": "required",
-        "description": "When true, typed navigation must supply this field and link construction rejects its omission.",
-        "signature": "readonly required?: boolean;",
-        "notes": []
       }
     ],
     "examples": ["/docs/examples/routing"]
@@ -3943,7 +3981,7 @@
         "notes": []
       },
       {
-        "name": "__@resultType@4421",
+        "name": "__@resultType@4422",
         "description": "Resolved type witness, absent at runtime.",
         "signature": "readonly [resultType]?: V;",
         "notes": []
@@ -4311,6 +4349,12 @@
         "notes": []
       },
       {
+        "name": "requiresRouteData",
+        "description": "Generated browser manifests with server policies require an authoritative data endpoint for navigation.",
+        "signature": "readonly requiresRouteData?: boolean;",
+        "notes": []
+      },
+      {
         "name": "entryEnvironment",
         "description": "Mark a route with a required client-only entry decision. The initial server host reports a configuration error for this route.",
         "signature": "readonly entryEnvironment?: 'shared' | 'client';",
@@ -4461,7 +4505,7 @@
   {
     "name": "RouteMatcher",
     "description": "Headless URL recognition and construction bound to one route tree.",
-    "signature": "export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {\n    recognize(href: string, options?: RecognitionOptions): Promise<RoutePlan<Routes>>;\n    href(target: RouteTarget<Routes>, validate?: boolean): Promise<string>;\n    prefetch(href: string): Promise<void>;\n    outletHref(plan: RoutePlan<Routes>, owner: RouteMatch | null, name: string, segments: readonly string[] | null): Promise<string>;\n}",
+    "signature": "export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {\n    recognize(href: string, options?: RecognitionOptions): Promise<RoutePlan<Routes>>;\n    href(target: RouteTarget<Routes>, validate?: boolean): Promise<string>;\n    prefetch(href: string): Promise<void>;\n    queryHref<Key extends RouteId<Routes>>(plan: RoutePlan<Routes>, id: Key, values: Partial<Inputs<ForId<Routes, NoInfer<Key>>['query']>>, remove?: readonly Exclude<keyof ForId<Routes, NoInfer<Key>>['query'], RequiredKeys<ForId<Routes, NoInfer<Key>>['query']>>[]): Promise<string>;\n    outletHref(plan: RoutePlan<Routes>, owner: RouteMatch | null, name: string, segments: readonly string[] | null): Promise<string>;\n}",
     "notes": [
       "@typeParam Routes - Root declarations providing route ID, inherited parameter and query types."
     ],
@@ -4496,6 +4540,19 @@
         "notes": [
           "@param href - Raw root-relative URL.",
           "@returns Settles after imports; rejects with a RouteError, and a later attempt retries failed imports."
+        ]
+      },
+      {
+        "name": "queryHref",
+        "description": "Merge typed changes into an active route while preserving other raw keys and outlets.",
+        "signature": "queryHref<Key extends RouteId<Routes>>(plan: RoutePlan<Routes>, id: Key, values: Partial<Inputs<ForId<Routes, NoInfer<Key>>['query']>>, remove?: readonly Exclude<keyof ForId<Routes, NoInfer<Key>>['query'], RequiredKeys<ForId<Routes, NoInfer<Key>>['query']>>[]): Promise<string>;",
+        "notes": [
+          "@typeParam Key - Active route that owns or inherits the changed fields.",
+          "@param plan - Recognized plan from this matcher.",
+          "@param id - Active declaration ID.",
+          "@param values - Query inputs to encode, leaving omitted keys unchanged.",
+          "@param remove - Optional fields to remove explicitly.",
+          "@returns Canonical URL validated against every active branch."
         ]
       },
       {
@@ -4576,12 +4633,18 @@
   {
     "name": "RoutePolicies",
     "description": "Provider, guard, and resolver declaration fields shared by explicit and generated routes.",
-    "signature": "export interface RoutePolicies {\n    readonly entryEnvironment?: 'shared' | 'client';\n    readonly providers?: readonly Provider[];\n    readonly canMatch?: readonly EntryGuard[];\n    readonly canActivate?: readonly EntryGuard[];\n    readonly canActivateChild?: readonly EntryGuard[];\n    readonly canDeactivate?: readonly LeaveGuard[];\n    readonly resolve?: Readonly<Record<string, RouteResolver>>;\n}",
+    "signature": "export interface RoutePolicies {\n    readonly requiresRouteData?: boolean;\n    readonly entryEnvironment?: 'shared' | 'client';\n    readonly providers?: readonly Provider[];\n    readonly canMatch?: readonly EntryGuard[];\n    readonly canActivate?: readonly EntryGuard[];\n    readonly canActivateChild?: readonly EntryGuard[];\n    readonly canDeactivate?: readonly LeaveGuard[];\n    readonly resolve?: Readonly<Record<string, RouteResolver>>;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "requiresRouteData",
+        "description": "Generated browser manifests with server policies require an authoritative data endpoint for navigation.",
+        "signature": "readonly requiresRouteData?: boolean;",
+        "notes": []
+      },
       {
         "name": "entryEnvironment",
         "description": "Mark a route with a required client-only entry decision. The initial server host reports a configuration error for this route.",
@@ -4930,7 +4993,7 @@
   {
     "name": "runInInjectionContext",
     "description": "Install a synchronous lookup owner for a callback, restoring the previous one on return.",
-    "signature": "export declare function runInInjectionContext<T>(injector: Injector, fn: () => T): T;",
+    "signature": "export declare function runInInjectionContext<T>(injector: Injector | Resolution, fn: () => T): T;",
     "notes": [
       "@typeParam T - Callback result.",
       "@param injector - Explicit owner from which to resolve dependencies.",

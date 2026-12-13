@@ -4,7 +4,17 @@ import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dir, '..');
-const interactive = process.argv.includes('--interactive');
+const refactor = process.argv.includes('--refactor');
+const mixed = process.argv.includes('--mixed');
+const measure = process.argv.includes('--measure');
+const startup = process.argv.includes('--startup');
+const control = process.argv.includes('--control');
+const interactive = measure || process.argv.includes('--interactive');
+assert(!control || measure || startup);
+assert(!startup || !interactive);
+assert(!mixed || (!startup && !interactive));
+const servers = control ? ['biome', 'vtsls'] : ['joinbud', 'biome', 'vtsls'];
+const mode = control ? 'control' : 'enabled';
 const profile = join(root, '.tools/editors/zed-profile'),
   workspace = join(root, 'test-results/zed-workspace');
 const fixture = join(workspace, 'joinbud-zed-verification.ts'),
@@ -42,7 +52,11 @@ interface Event {
   labels?: string[];
   edits?: number;
   version?: number;
+  plain?: boolean;
   synthetic?: boolean;
+  pid?: number;
+  atMs?: number;
+  elapsedMs?: number;
 }
 function events(): Event[] {
   return readFileSync(trace, 'utf8')
@@ -79,24 +93,26 @@ function observed(server: string, method: string, field?: (e: Event) => boolean)
 }
 async function run() {
   assert(
-    process.platform === 'darwin' &&
+    ['darwin', 'linux'].includes(process.platform) &&
       existsSync(settings) &&
       existsSync(join(workspace, 'package.json')) &&
       !!node,
-    'A prepared, isolated macOS Zed fixture is required',
+    'A prepared, isolated Zed fixture is required',
   );
   mkdirSync(result, { recursive: true });
   writeFileSync(trace, '');
   assert(node, 'A Node runtime is required for the local vtsls instance');
-  const host = command([join(dirname(zed), 'cli'), '--version']).trim();
-  const config = JSON.parse(readFileSync(settings, 'utf8'));
+  const host = command([process.env.ZED_TEST_CLI ?? join(dirname(zed), 'cli'), '--version']).trim();
+  // The second launch must use the original Biome path, not the observer
+  // executable installed in the temporary settings during the first launch.
+  const config = JSON.parse(saved.get(settings)?.toString() ?? readFileSync(settings, 'utf8'));
   config.session = { trust_all_worktrees: true };
   config.autosave = 'off';
   config.format_on_save = 'off';
   config.show_edit_predictions = false;
-  config.show_completions_on_input = false;
+  config.show_completions_on_input = measure;
   config.languages.TypeScript.formatter = { language_server: { name: 'biome' } };
-  config.languages.TypeScript.language_servers = ['joinbud', 'biome', 'vtsls'];
+  config.languages.TypeScript.language_servers = servers;
   const biome = config.lsp.biome.binary.path;
   config.lsp = {
     joinbud: wire('joinbud', native, ['lsp', '--stdio']),
@@ -107,17 +123,29 @@ async function run() {
     biome: wire('biome', biome, ['lsp-proxy']),
   };
   replace(settings, JSON.stringify(config));
-  const text = [
-    "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
-    "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
-    "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
-    "matcher.href({routeId:'wrong'});",
-    "export const count: number='invalid';",
-    'debugger;',
-    'const item={quantity:2};',
-    'item.quantity;',
-    '',
-  ].join('\n');
+  const text = (
+    refactor
+      ? [
+          "import {createRouteMatcher,defineRoutes} from '@joinbud/router';",
+          "const routes=defineRoutes([{id:'invoice_detail',path:'invoices/:id'}]);",
+          "const matcher=createRouteMatcher(routes,{rootId:'demo'});",
+          "matcher.href({routeId:'invoice_detail',params:{id:'23'}});",
+          "export const count: number='invalid';",
+          'debugger;',
+          '',
+        ]
+      : [
+          "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
+          "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
+          "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
+          "matcher.href({routeId:'wrong'});",
+          "export const count: number='invalid';",
+          'debugger;',
+          'const item={quantity:2};',
+          'item.quantity;',
+          '',
+        ]
+  ).join('\n');
   const manifest = join(workspace, 'package.json'),
     tsconfig = join(workspace, 'tsconfig.json');
   replace(
@@ -134,38 +162,115 @@ async function run() {
   };
   replace(tsconfig, JSON.stringify(types));
   replace(fixture, text);
-  const child = Bun.spawn([zed, '--user-data-dir', profile, workspace, `${fixture}:8:6`], {
-    cwd: workspace,
-    env: {
-      ...process.env,
-      ZED_STATELESS: '1',
-      XDG_CONFIG_HOME: join(root, '.tools/editors/zed-config'),
-      PATH: [dirname(native), dirname(node), process.env.PATH].join(delimiter),
-      JOINBUD_ZED_TRACE: trace,
-      JOINBUD_ZED_ROOT: pathToFileURL(workspace).href,
-      JOINBUD_ZED_FILE: pathToFileURL(fixture).href,
+  const plain = join(root, 'test-results/zed-plain');
+  const plainFile = join(plain, 'plain.ts');
+  if (mixed) {
+    mkdirSync(plain, { recursive: true });
+    replace(join(plain, 'package.json'), JSON.stringify({ name: 'plain', private: true }));
+    replace(join(plain, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true } }));
+    replace(
+      plainFile,
+      "const defineRoutes = (v:unknown)=>v; export const routes=defineRoutes([{id:'home'},{id:'home'}]); export const count:number='whoops'; debugger;",
+    );
+  }
+  const started = Date.now();
+  const child = Bun.spawn(
+    [
+      zed,
+      '--user-data-dir',
+      profile,
+      ...(mixed ? [plain, workspace, plainFile] : [workspace]),
+      refactor ? `${fixture}:4:28` : `${fixture}:8:6`,
+    ],
+    {
+      cwd: workspace,
+      env: {
+        ...process.env,
+        ZED_STATELESS: '1',
+        XDG_CONFIG_HOME: join(root, '.tools/editors/zed-config'),
+        PATH: [dirname(native), dirname(node), process.env.PATH].join(delimiter),
+        JOINBUD_ZED_TRACE: trace,
+        JOINBUD_PLAIN_FILE: mixed ? pathToFileURL(plainFile).href : undefined,
+        JOINBUD_PLAIN_ROOT: mixed ? pathToFileURL(plain).href : undefined,
+        JOINBUD_ZED_START: String(started),
+        JOINBUD_ZED_ROOT: pathToFileURL(workspace).href,
+        JOINBUD_ZED_FILE: pathToFileURL(fixture).href,
+      },
+      stdout: 'ignore',
+      stderr: Bun.file(join(result, 'zed.log')),
     },
-    stdout: 'ignore',
-    stderr: Bun.file(join(result, 'zed.log')),
-  });
+  );
   console.log('Isolated editor PID', child.pid);
   writeFileSync(join(result, 'pid'), String(child.pid));
   try {
     await until(
-      () => ['biome', 'joinbud', 'vtsls'].every((s) => observed(s, 'textDocument/didOpen')),
-      'three language servers opening the fixture',
+      () => servers.every((s) => observed(s, 'textDocument/didOpen')),
+      'configured language servers opening the fixture',
       25000,
     );
+    if (refactor) {
+      await until(
+        () => observed('joinbud', 'offeredRefactor'),
+        'route-ID refactor available',
+        25000,
+      );
+      console.log(
+        'Use code actions, choose Joinbud rename invoice_detail to invoice-detail, then save.',
+      );
+      await until(
+        () => observed('joinbud', 'resolvedRefactor', (e) => e.edits === 2),
+        'resolved two-site edit',
+        180000,
+      );
+      await until(
+        () => readFileSync(fixture, 'utf8') === text.replaceAll('invoice_detail', 'invoice-detail'),
+        'exact saved two-site change',
+        120000,
+      );
+      assert(servers.every((s) => observed(s, 'textDocument/didChange')));
+      writeFileSync(
+        join(result, 'refactor.json'),
+        JSON.stringify(
+          {
+            host,
+            platform: process.platform,
+            arch: process.arch,
+            verifiedAt: new Date().toISOString(),
+            savedReferences: 2,
+            events: events(),
+          },
+          null,
+          2,
+        ) + '\n',
+      );
+      console.log('Verified saved Joinbud route refactor in Zed');
+      return;
+    }
     await until(
       () =>
-        observed('joinbud', 'diagnostics', (e) => !!e.rules?.includes('JB-ROUTE-001')) &&
+        (control ||
+          observed('joinbud', 'diagnostics', (e) => !!e.rules?.includes('JB-ROUTE-001'))) &&
         observed('vtsls', 'diagnostics', (e) => !!e.rules?.includes('2322')) &&
         observed('biome', 'diagnostics', (e) => !!e.rules?.includes('lint/suspicious/noDebugger')),
       'independent Joinbud, TypeScript and Biome diagnostics',
       25000,
     );
-    console.log('Received independent framework, TypeScript and Biome diagnostics.');
+    console.log('Received diagnostics from', servers);
+    assert.equal(observed('joinbud', 'spawn'), !control);
+    if (mixed) {
+      await until(
+        () =>
+          observed('vtsls', 'plain:diagnostics', (e) => !!e.rules?.includes('2322')) &&
+          observed('joinbud', 'plain:diagnostics', (e) => e.rules?.length === 0),
+        'unrelated TS root',
+      );
+      assert(!observed('joinbud', 'plain:diagnostics', (e) => !!e.rules?.length));
+      console.log('Unrelated root reported only ordinary TS diagnostics.');
+      assert(observed('joinbud', 'roots', (e) => e.plain === true));
+      assert(observed('joinbud', 'roots', (e) => e.plain === false));
+    }
     const statuses = {
+      ...(mixed ? { unrelatedWorkspace: 'passed' } : {}),
       diagnostics: 'passed',
       completion: 'unverified',
       unsavedEdit: 'unverified',
@@ -173,15 +278,73 @@ async function run() {
     };
     function evidence() {
       writeFileSync(
-        join(result, interactive ? 'interactive.json' : 'diagnostics.json'),
+        join(result, interactive ? 'interactive.json' : mixed ? 'mixed.json' : 'diagnostics.json'),
         `${JSON.stringify({ host, platform: process.platform, arch: process.arch, verifiedAt: new Date().toISOString(), checks: statuses, events: events() }, null, 2)}\n`,
       );
     }
     assert(
-      ['joinbud', 'vtsls', 'biome'].every((name) =>
-        observed(name, 'initialize', (event) => event.synthetic === true),
-      ),
+      servers.every((name) => observed(name, 'initialize', (event) => event.synthetic === true)),
     );
+    if (startup || measure) {
+      const resources = () => {
+        const pids = events().filter((e) => e.method === 'spawn' && e.pid);
+        const rows = command(['ps', '-axo', 'pid=,ppid=,rss=,time='])
+          .trim()
+          .split('\n')
+          .map((row) => row.trim().split(/\s+/));
+        const sample = (server: string, pid: number) => {
+          const row = rows.find(([id]) => Number(id) === pid);
+          assert(row && Number(row[2]) > 0 && row[3]);
+          return { server, pid, rssKiB: Number(row[2]), cpuTime: row[3] };
+        };
+        const result = [sample('zed', child.pid)];
+        for (const { server, pid } of pids) {
+          assert(pid);
+          result.push(sample(server, pid));
+          for (const [id, parent] of rows)
+            if (Number(parent) === pid) result.push(sample(`${server} child`, Number(id)));
+        }
+        return result;
+      };
+      const ready = resources();
+      if (measure) {
+        console.log(
+          'Repeat Backspace then dot at item.quantity 30 times. Wait for the rename prompt.',
+        );
+        await until(
+          () =>
+            events().filter(
+              (e) =>
+                e.server === 'vtsls' && e.method === 'completed' && e.labels?.includes('quantity'),
+            ).length >= 30,
+          '30 ordinary completion responses',
+        );
+        assert.equal(readFileSync(fixture, 'utf8'), text);
+        console.log('Rename quantity to units with the TypeScript rename command, then save.');
+        await until(
+          () => observed('vtsls', 'renamed', (e) => e.edits === 2),
+          'TypeScript rename of both references',
+        );
+        await until(
+          () => readFileSync(fixture, 'utf8') === text.replaceAll('quantity', 'units'),
+          'the exact renamed file',
+        );
+        assert(!observed('joinbud', 'textDocument/rename'));
+        assert(
+          servers.every((s) =>
+            observed(s, 'textDocument/didChange', (e) => (e.version ?? 0) >= 60),
+          ),
+        );
+      }
+      assert.equal(observed('joinbud', 'spawn'), !control);
+      const data = { host, mode, started, ready, end: resources(), events: events() };
+      writeFileSync(
+        join(result, `${startup ? 'startup' : 'measure'}-${mode}.json`),
+        JSON.stringify(data),
+      );
+      console.log('Recorded', mode, measure ? 'completion and rename' : 'launch');
+      return;
+    }
     evidence();
     if (!interactive) return;
     console.log(
@@ -231,7 +394,40 @@ mkdirSync(result, { recursive: true });
 const lock = join(result, 'active-run');
 writeFileSync(lock, String(process.pid), { flag: 'wx' });
 try {
-  await run();
+  if (!mixed) await run();
+  else {
+    const sessions = [];
+    const seen = new Set<number>();
+    for (let i = 0; i < 2; i++) {
+      await run();
+      const children = events().filter((e) => e.method === 'spawn');
+      for (const server of servers) {
+        assert.equal(children.filter((e) => e.server === server).length, 2);
+      }
+      for (const child of children) {
+        assert(child.pid && !seen.has(child.pid));
+        seen.add(child.pid);
+      }
+      await until(
+        () => {
+          const active = new Set(command(['ps', '-axo', 'pid=']).trim().split(/\s+/).map(Number));
+          return [...seen].every((pid) => !active.has(pid));
+        },
+        'both roots releasing their language servers',
+        7000,
+      );
+      sessions.push(JSON.parse(readFileSync(join(result, 'mixed.json'), 'utf8')));
+    }
+    writeFileSync(
+      join(result, 'mixed-restart.json'),
+      JSON.stringify({ sessions, exited: seen.size }, null, 2) + '\n',
+    );
+    console.log(
+      'Relaunched Zed with both roots. All',
+      seen.size,
+      'observed server processes exited.',
+    );
+  }
 } finally {
   try {
     for (const [file, data] of saved)

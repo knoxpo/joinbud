@@ -1,6 +1,6 @@
 # Phase 1 acceptance evidence (PRD §21)
 
-This ledger maps each Phase 1 row of [PRD §21](spec/Joinbud_PRD.md) (A-01–A-96) to the automated test or recorded benchmark that exercises it. It was re-audited on branch `phase/1-review-fixes` against the tree after commit `25295e2`.
+This ledger maps each Phase 1 row of [PRD §21](specification/v1.4/Joinbud_PRD.md) (A-01–A-96) to the automated test or recorded benchmark that exercises it. It was re-audited on branch `phase/1-review-fixes` against the tree after commit `25295e2`.
 
 - **Evidenced** means an existing automated test or recorded benchmark asserts the exact pass condition.
 - **Partial** means some of the condition is covered. The status cell names what is missing.

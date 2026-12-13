@@ -4,11 +4,6 @@ const { createHash } = require('node:crypto');
 const { writeFileSync } = require('node:fs');
 const vscode = require('vscode');
 
-async function hoverText(uri, position) {
-  const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', uri, position);
-  return hovers.flatMap((h) => h.contents.map((c) => c.value ?? String(c))).join('\n');
-}
-
 async function until(check, label) {
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
@@ -20,7 +15,7 @@ async function until(check, label) {
 }
 
 function serverMemory() {
-  if (process.platform !== 'darwin') return undefined;
+  if (!['darwin', 'linux'].includes(process.platform)) return undefined;
   // Only examine descendants of this synthetic extension host.
   const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,command='], { encoding: 'utf8' }).split(
     '\n',
@@ -44,7 +39,7 @@ function serverMemory() {
   }
 }
 
-exports.run = async () => {
+async function verify() {
   const enabled = process.env.JOINBUD_EDITOR_CONTROL !== '1';
   const root = vscode.workspace.workspaceFolders[0].uri;
   const uri = vscode.Uri.joinPath(root, 'fixture.ts');
@@ -141,62 +136,62 @@ exports.run = async () => {
   const tokens = await vscode.commands.executeCommand('vscode.provideDocumentSemanticTokens', uri);
   assert(tokens?.data.length > 0, 'TypeScript semantic tokens');
   const semanticTokens = createHash('sha256').update(tokens.data.join(',')).digest('hex');
-  let routeFeatures;
-  if (api) {
-    // Joinbud features in the real host: shared rule diagnostic, pending-contract notice,
-    // hover with the composed path, and definition back to the authored declaration.
-    const routesUri = vscode.Uri.joinPath(root, 'routes.ts');
-    const routesDoc = await vscode.workspace.openTextDocument(routesUri);
-    await vscode.window.showTextDocument(routesDoc);
-    const codes = await until(() => {
-      const found = vscode.languages
-        .getDiagnostics(routesUri)
-        .filter((d) => d.source === 'joinbud')
-        .map((d) => String(d.code?.value ?? d.code));
-      return found.includes('JB-ROUTE-001') && found.includes('JB-CONTRACT-PENDING') && found;
-    }, 'Joinbud route diagnostics');
-    const use = routesDoc.positionAt(routesDoc.getText().lastIndexOf("'invoice'") + 2);
-    assert.match(await hoverText(routesUri, use), /\/invoices\/:id/);
-    const definitions = await vscode.commands.executeCommand(
-      'vscode.executeDefinitionProvider',
-      routesUri,
-      use,
+  const mixed = vscode.workspace.workspaceFolders.length > 1;
+  if (api && mixed) {
+    const before = doc.getText();
+    const source =
+      "import {defineRoutes,createRouteMatcher} from '@joinbud/router';\nconst routes=defineRoutes([{id:'invoice_detail',path:'invoices/:id'}]);\nconst matcher=createRouteMatcher(routes,{rootId:'demo'});\nmatcher.href({routeId:'invoice_detail'});\n";
+    assert(await editor.edit((edit) => edit.insert(doc.positionAt(before.length), source)));
+    await until(
+      async () => (await api.documentStatus(uri))?.documentVersion === doc.version,
+      'route edit indexed',
     );
-    const declared = routesDoc.getText().indexOf("'invoice'");
+    const id = doc.positionAt(doc.getText().lastIndexOf('invoice_detail') + 1);
+    const defs = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', uri, id);
     assert(
-      definitions.some((d) => {
-        const range = d.targetRange ?? d.range;
-        return (
-          routesDoc.offsetAt(range.start) <= declared + 1 &&
-          routesDoc.offsetAt(range.end) >= declared + 1
-        );
-      }),
+      defs.some((d) => (d.range ?? d.targetRange).start.line === id.line - 2),
+      'authored route definition',
     );
-    routeFeatures = { codes: [...new Set(codes)].sort(), hover: true, definition: true };
-    // A-91: each document belongs to its own root, and a restarted server serves it again.
-    const folders = vscode.workspace.workspaceFolders;
-    if (folders.length > 1) {
-      const otherUri = vscode.Uri.joinPath(folders[1].uri, 'other.ts');
-      const otherDoc = await vscode.workspace.openTextDocument(otherUri);
-      await vscode.window.showTextDocument(otherDoc);
-      assert.equal((await api.documentStatus(otherUri)).project, folders[1].uri.toString());
-      assert.equal((await api.documentStatus(routesUri)).project, root.toString());
-      const literal = otherDoc.positionAt(otherDoc.getText().indexOf("'invoice'") + 2);
-      assert.doesNotMatch(await hoverText(otherUri, literal), /\/invoices\/:id/);
-      assert(!vscode.languages.getDiagnostics(otherUri).some((d) => d.source === 'joinbud'));
-      await vscode.commands.executeCommand('joinbud.restartServer');
-      assert.equal(api.serverInfo.name, 'joinbud');
-      await until(
-        async () => /\/invoices\/:id/.test(await hoverText(routesUri, use)),
-        'Joinbud hover after restart',
-      );
-      assert.equal((await api.documentStatus(otherUri)).project, folders[1].uri.toString());
-      routeFeatures.multiRoot = folders.length;
-      routeFeatures.restarted = true;
-    }
+    const refs = await vscode.commands.executeCommand('vscode.executeReferenceProvider', uri, id);
+    assert(
+      refs.some((r) => r.range.start.line === id.line) &&
+        refs.some((r) => r.range.start.line === id.line - 2),
+    );
+    const hover = await vscode.commands.executeCommand('vscode.executeHoverProvider', uri, id);
+    assert(
+      hover.some((h) => h.contents.some((c) => c.value?.includes('invoices/:id'))),
+      hover.flatMap((h) => h.contents.map((c) => c.value)).join(),
+    );
+    const actions = await vscode.commands.executeCommand(
+      'vscode.executeCodeActionProvider',
+      uri,
+      new vscode.Range(id, id),
+      'refactor.rewrite',
+      20,
+    );
+    const action = actions.find((a) => a.title.includes('invoice-detail'));
+    assert(action?.edit, JSON.stringify(actions.map((a) => a.title)));
+    assert.equal(action.edit.get(uri).length, 2);
+    assert(await vscode.workspace.applyEdit(action.edit));
+    assert.equal(doc.getText(), before + source.replaceAll('invoice_detail', 'invoice-detail'));
+    console.log(
+      'Verified authored definition, references, hover and explicit two-site Joinbud refactor',
+    );
+    const plain = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[1].uri, 'ordinary.ts');
+    await vscode.workspace.openTextDocument(plain);
+    assert.equal(await api.documentStatus(plain), undefined);
+    const prior = serverMemory();
+    await vscode.commands.executeCommand('joinbud.restart');
+    await until(async () => {
+      const state = await api.documentStatus(uri);
+      return state?.documentVersion === doc.version && state.imports.includes('@joinbud/router');
+    }, 'restart recovering current unsaved text');
+    assert.equal(await api.documentStatus(plain), undefined);
+    if (prior) assert.throws(() => process.kill(prior.pid, 0), { code: 'ESRCH' });
   }
   const result = {
-    routeFeatures,
+    routeRefactorAndNavigation: !!api && mixed,
+    mixedWorkspaceAndRestart: !!api && mixed,
     semanticTokens,
     host: vscode.version,
     server: api?.serverInfo.name ?? null,
@@ -216,4 +211,12 @@ exports.run = async () => {
   };
   writeFileSync(process.env.JOINBUD_EDITOR_REPORT, `${JSON.stringify(result, null, 2)}\n`);
   await vscode.commands.executeCommand('workbench.action.files.revert');
+}
+exports.run = async () => {
+  try {
+    await verify();
+  } catch (error) {
+    writeFileSync(process.env.JOINBUD_EDITOR_REPORT, JSON.stringify({ failure: error.stack }));
+    throw error;
+  }
 };

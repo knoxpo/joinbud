@@ -36,7 +36,7 @@
     },
     "commands": [
       {
-        "command": "joinbud.restartServer",
+        "command": "joinbud.restart",
         "title": "Restart Language Server",
         "category": "Joinbud"
       }
@@ -44,7 +44,7 @@
     "menus": {
       "commandPalette": [
         {
-          "command": "joinbud.restartServer",
+          "command": "joinbud.restart",
           "when": "joinbud.active"
         }
       ]

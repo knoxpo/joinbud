@@ -53,7 +53,11 @@ const crates = [
   ),
 ].sort();
 for (const crate of crates) {
-  if (/^(?:wasm-|wasmtime|wasmer|js-sys|web-sys|joinbud-(?:rust|go)-compute)/.test(crate)) {
+  if (
+    /^(?:wasm-|wasmtime|wasmer|js-sys|web-sys|zed_extension_api|joinbud-zed|joinbud-(?:rust|go)-compute)/.test(
+      crate,
+    )
+  ) {
     throw new Error(`Phase 1 native dependency graph contains ${crate}`);
   }
 }

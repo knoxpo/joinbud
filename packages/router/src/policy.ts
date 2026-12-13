@@ -25,6 +25,8 @@ export interface EntryContext<Match extends RouteMatch = RouteMatch> {
 
 /** Committed state for one route instance, retained until successful navigation retires its owner. */
 export interface ActiveRoute {
+  /** Selected renderer staged before committing this snapshot. */
+  readonly component?: unknown;
   /** Matched committed parameters, query and placement. */
   readonly match: RouteMatch;
   /** Route-owned injector used by mounted consumers. */
@@ -90,6 +92,8 @@ export type RouteResolver<Match extends RouteMatch = RouteMatch, Value = unknown
 
 /** Provider, guard, and resolver declaration fields shared by explicit and generated routes. */
 export interface RoutePolicies {
+  /** Generated browser manifests with server policies require an authoritative data endpoint for navigation. */
+  readonly requiresRouteData?: boolean;
   /** Mark a route with a required client-only entry decision. The initial server host reports a configuration error for this route. */
   readonly entryEnvironment?: 'shared' | 'client';
   /** Local dependencies. A changed route identity receives a distinct child injector. */
@@ -141,6 +145,8 @@ export type NavigationResult<Routes extends readonly RouteDefinition[]> =
 export interface NavigationOptions {
   /** Saved contract generation used for guarded server data requests. */
   readonly generation?: string;
+  /** Cancel pending and future attempts when this manifest expires, retaining the committed draft. */
+  readonly generationSignal?: AbortSignal;
   /** Server mode disallows required client-only entry decisions. Client is the default. */
   readonly environment?: 'client' | 'server';
   /** Optional authenticated data endpoint used after client guards and before client resolvers. */

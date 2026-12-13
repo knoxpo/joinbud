@@ -46,6 +46,7 @@
     "test:lsp": "bun scripts/tasks.ts test:lsp",
     "test:editors": "bun scripts/tasks.ts test:editors",
     "build:editor-adapters": "bun scripts/tasks.ts build:editor-adapters",
+    "build:native-tools": "bun scripts/editor-build.ts native",
     "test:router": "bun run test:routing"
   },
   "devDependencies": {

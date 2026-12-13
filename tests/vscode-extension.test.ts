@@ -1,22 +1,28 @@
 import { expect, mock, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 // A-93 / LSP-18: the VS Code adapter's activation gate, driven against a stub host API.
 const host = { trusted: false, searches: 0, started: 0, commands: [] as string[] };
 let launched: unknown;
+const project = mkdtempSync(join(tmpdir(), 'joinbud-vscode-'));
+writeFileSync(join(project, 'joinbud.routes.json'), '{}');
+const folder = { name: 'app', uri: { scheme: 'file', fsPath: project, toString: () => project } };
 mock.module('vscode', () => ({
   workspace: {
     get isTrusted() {
       return host.trusted;
     },
-    async findFiles(glob: string) {
+    get workspaceFolders() {
       host.searches++;
-      return glob.includes('joinbud.routes.json') ? [{}] : [];
+      return [folder];
     },
+    getWorkspaceFolder: () => folder,
+    onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
     getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }),
-    fs: { readFile: async () => new Uint8Array() },
   },
+  RelativePattern: class {},
   commands: {
     registerCommand(name: string) {
       host.commands.push(name);
@@ -28,14 +34,17 @@ mock.module('vscode', () => ({
 }));
 mock.module('vscode-languageclient/node', () => ({
   LanguageClient: class {
-    initializeResult = { serverInfo: { name: 'joinbud' } };
+    initializeResult = {
+      serverInfo: { name: 'joinbud' },
+      capabilities: { experimental: { joinbud: { analyzerVersion: 1 } } },
+    };
     constructor(_id: string, _name: string, server: unknown) {
       launched = server;
     }
     async start() {
       host.started++;
     }
-    async stop() {}
+    async dispose() {}
   },
 }));
 const extensionDir = resolve(import.meta.dir, '../editors/vscode');
@@ -56,7 +65,7 @@ test('a trusted Joinbud workspace starts the configured binary with fixed argume
   host.trusted = true;
   const api = await extension.activate({ subscriptions: [] });
   expect(host.started).toBe(1);
-  expect(host.commands).toEqual(['joinbud.restartServer']);
+  expect(host.commands).toEqual(['joinbud.restart']);
   expect(launched).toEqual({ command: 'joinbud', args: ['lsp', '--stdio'] });
   expect(api.serverInfo.name).toBe('joinbud');
   await extension.deactivate();

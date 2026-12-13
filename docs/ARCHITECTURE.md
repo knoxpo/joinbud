@@ -1,6 +1,6 @@
 # Architecture
 
-This page maps the repository as it exists on the Phase 1 branch. The requirements are in the [PRD](spec/Joinbud_PRD.md). Decisions and their evidence are in [decisions](decisions/README.md). Where this repository differs from the PRD's proposed layout, see [ADR-21](decisions/ADR-21-repository-shape-deviations.md).
+This page maps the repository as it exists on the Phase 1 branch. The requirements are in the [PRD](specification/v1.4/Joinbud_PRD.md). Decisions and their evidence are in [decisions](decisions/README.md). Where this repository differs from the PRD's proposed layout, see [ADR-21](decisions/ADR-21-repository-shape-deviations.md).
 
 ## Workspaces
 

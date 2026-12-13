@@ -46,6 +46,8 @@ struct Config {
     entry: Option<String>,
     export_name: Option<String>,
     files: Option<String>,
+    client_policies: Option<String>,
+    server_policies: Option<String>,
 }
 
 #[derive(Default)]
@@ -105,6 +107,13 @@ fn segment(name: &str) -> io::Result<String> {
 }
 impl Build {
     fn track(&mut self, file: &Path, text: String) -> io::Result<()> {
+        if let Some(previous) = self.inputs.get(file) {
+            return if previous == &text {
+                Ok(())
+            } else {
+                Err(err("route source changed during generation; retry"))
+            };
+        }
         self.bytes += text.len();
         if self.inputs.len() >= 2048 || self.bytes > 32 * 1024 * 1024 {
             return Err(err("route generation exceeds package source limits"));
@@ -165,7 +174,7 @@ impl Build {
         dir: &Path,
         path: &str,
         outlet: &str,
-        top: bool,
+        parent: Option<&str>,
     ) -> io::Result<Vec<String>> {
         if dir.components().count() - route_dir.components().count() > 48
             || self.directories.len() > 2048
@@ -204,6 +213,18 @@ impl Build {
         let mut properties = Vec::new();
         let companion = if let Some(f) = meta {
             let content = self.read(&f)?;
+            let project = route_project::load(
+                root,
+                Some(&f),
+                &Default::default(),
+                &mut Default::default(),
+                &|| false,
+            )?;
+            for (path, (source, _)) in project.files {
+                if !path.starts_with(root.join(".joinbud")) {
+                    self.track(&path, source.to_string())?;
+                }
+            }
             let id =
                 companion_id(&f, &content).map_err(|e| err(format!("{}: {e}", f.display())))?;
             let alias = format!("meta{}", self.imports.len());
@@ -229,7 +250,9 @@ impl Build {
         });
         if material {
             self.add_id(&id)?;
-            if top {
+            if let Some(owner) = parent {
+                self.mount(&format!("{owner}\0{outlet}"), path)?
+            } else {
                 self.mount(outlet, path)?
             }
             let full = self.full(path);
@@ -303,7 +326,7 @@ impl Build {
                 &sub,
                 &pattern,
                 placed,
-                top && !owned,
+                if owned { Some(&id) } else { parent },
             )?);
         }
         if !material {
@@ -336,7 +359,10 @@ pub fn file_routes(root: &Path) -> io::Result<Vec<FileRoute>> {
     let cfg: Config = serde_json::from_str(&build.read(&inside(&root, CONFIG)?)?)?;
     if let Some(files) = cfg.files {
         let dir = inside(&root, &files)?;
-        build.file_tree(&root, &dir, &dir, "", "primary", true)?;
+        if dir == root {
+            return Err(err("files must name an application subdirectory"));
+        }
+        build.file_tree(&root, &dir, &dir, "", "primary", None)?;
     }
     Ok(build.listed)
 }
@@ -446,8 +472,52 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
         if dir == root {
             return Err(err("files must name an application subdirectory"));
         }
-        rows.extend(build.file_tree(&root, &dir, &dir, "", "primary", true)?);
+        rows.extend(build.file_tree(&root, &dir, &dir, "", "primary", None)?);
     }
+    let mut targets = BTreeMap::new();
+    for (target, input) in [
+        ("server", cfg.server_policies),
+        ("client", cfg.client_policies),
+    ] {
+        if let Some(input) = input {
+            let file = inside(&root, &input)?;
+            let module = format!("../{}", relative(&root, &file)?);
+            if !module.ends_with(&format!(".{target}.ts")) || module.contains(['?', '#']) {
+                return Err(err(format!("expected a .{target}.ts policy module")));
+            }
+            let project = route_project::load(
+                &root,
+                Some(&file),
+                &Default::default(),
+                &mut Default::default(),
+                &|| false,
+            )?;
+            build.read(&file)?;
+            for (path, (source, _)) in project.files {
+                if !path.starts_with(root.join(".joinbud")) {
+                    build.track(&path, source.to_string())?;
+                }
+            }
+            targets.insert(target, module);
+        }
+    }
+    let binding = if targets.is_empty() {
+        "export const routes = authored as Saved<typeof authored>;".to_string()
+    } else {
+        format!(
+            r#"// Joinbud target policies {}
+const requiresRouteData = false;
+const targetPolicies: Record<string, TargetPolicy> = missingTarget();
+function missingTarget(): Record<string, TargetPolicy> {{ throw Error('Target policies require Joinbud Vite routing'); }}
+{}
+const knownIds = new Set<string>({});
+for (const id of Object.keys(targetPolicies)) if (!knownIds.has(id)) throw Error('Unknown policy route ' + id);
+export const routes = attachPolicies(authored, targetPolicies) as unknown as Saved<typeof authored>;"#,
+            serde_json::to_string(&targets)?,
+            include_str!("route-policies.ts.inc"),
+            serde_json::to_string(&build.ids)?
+        )
+    };
     let emitted = format!(
         r#"import {{ defineRoutes, type RouteDefinition, type RouteTarget, type RouteId as IdOf, type RouteMatchFor, type EntryGuard, type LeaveGuard, type RouteResolver }} from '@joinbud/router';
 {}
@@ -455,8 +525,8 @@ const authored = defineRoutes([{}]);
 // TypeScript can add the broad contextual RouteDefinition[] to a literal lazy import union.
 // The native analyzer accepted only a statically enumerable graph. Retain its inferred tuples.
 type Saved<T> = T extends readonly RouteDefinition[] ? number extends T['length'] ? never : {{ readonly [K in keyof T]: Saved<T[K]> }} : T extends RouteDefinition ? {{ [K in keyof T]: K extends 'loadChildren' ? T[K] extends () => Promise<infer G> ? () => Promise<Saved<G>> : never : K extends 'children' ? Saved<T[K]> : T[K] }} : T;
-/** Shared explicit and file-authored route declarations. */
-export const routes = authored as Saved<typeof authored>;
+/** Explicit and file-authored routes for this environment. */
+{binding}
 /** Typed navigation inputs inferred from the saved route tree and codec declarations. */
 export type NavigationTarget = RouteTarget<typeof routes>;
 /** Stable IDs for all saved primary and named routes. */
@@ -476,6 +546,8 @@ export type CanDeactivateFn<Id extends RouteId> = LeaveGuard<RouteMatchFor<typeo
 export type ResolveFn<Id extends RouteId, Value> = RouteResolver<RouteMatchFor<typeof routes, Id>, Value>;
 /** Ordered lazy declaration owners for a cold named navigation. */
 export const lazyAncestors = {} as const;
+/** Vite development invalidation for navigation. Absent in production and on the server. */
+export let routeGenerationSignal: AbortSignal | undefined;
 "#,
         build.imports.join("\n"),
         rows.join(",\n"),
@@ -492,7 +564,9 @@ export const lazyAncestors = {} as const;
         }
     }
     let revision = format!("{:x}", hash.finalize());
-    let output = format!("{HEADER}\n// Saved sources SHA-256 {revision}\n{emitted}");
+    let output = format!(
+        "{HEADER}\n// Saved sources SHA-256 {revision}\n{emitted}/** Saved contract identity for server data and hydration. */\nexport const routeGeneration = \"{revision}\";\n"
+    );
     for (p, s) in &build.inputs {
         if fs::read_to_string(p)? != *s {
             return Err(err("route source changed during generation; retry"));

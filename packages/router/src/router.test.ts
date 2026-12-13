@@ -344,10 +344,10 @@ test('A-56: typed targets require required query fields and exclude params and w
   expect(await matcher.href({ routeId: 'search', query: { tag: 'x' } })).toBe('/search?tag=x');
   // @ts-expect-error The required tag field is missing.
   await expect(matcher.href({ routeId: 'search', query: { page: 2 } })).rejects.toThrow(
-    'missing-query-field',
+    'invalid-query',
   );
   // @ts-expect-error A route with a required field needs a query object.
-  await expect(matcher.href({ routeId: 'search' })).rejects.toThrow('missing-query-field');
+  await expect(matcher.href({ routeId: 'search' })).rejects.toThrow('invalid-query');
   // @ts-expect-error The route declares no path parameters.
   await expect(matcher.href({ routeId: 'plain', params: { id: '1' } })).rejects.toThrow(
     'unknown-path-parameter',

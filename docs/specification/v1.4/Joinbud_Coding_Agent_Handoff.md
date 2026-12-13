@@ -1,8 +1,8 @@
 # Joinbud — Coding Agent Handoff
 
-**Date:** 12 December 2026  
-**Aligned PRD version:** 1.4; requires the first-party router and native Rust companion language server in Phase 1, with tested VS Code/Zed integration, and retains Fumadocs, formatting, linting and source-documentation gates.  
-**Authority:** the accompanying `Joinbud_PRD.md`, its requirement IDs, and the owner's repository instructions.  
+**Date:** 12 December 2026\
+**Aligned PRD version:** 1.4; requires the first-party router and native Rust companion language server in Phase 1, with tested VS Code/Zed integration, and retains Fumadocs, formatting, linting and source-documentation gates.\
+**Authority:** the accompanying `Joinbud_PRD.md`, its requirement IDs, and the owner's repository instructions.\
 **Initial execution scope:** Phase 1, beginning with iteration 1.0. This handoff does not authorize publishing or deploying the product.
 
 ## 1. Owner-supplied context

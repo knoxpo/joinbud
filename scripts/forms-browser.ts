@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { routeControls } from './route-controls';
 
 const server = await createServer({
   root: resolve('apps/invoice'),
@@ -18,6 +19,7 @@ try {
     headless: true,
   });
   try {
+    await routeControls(browser);
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));

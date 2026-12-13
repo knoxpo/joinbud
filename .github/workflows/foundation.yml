@@ -23,6 +23,8 @@ jobs:
         run: bun run routes:generate && bun run routes:check
       - name: Build and audit the isolated Zed host adapter (PH-04)
         run: bun run build:editor-adapters
+      - name: Verify staged native tools with a clean local consumer
+        run: bun run build:native-tools
       - name: Exercise production React and hydration
         env:
           CHROME_PATH: /usr/bin/google-chrome
@@ -51,6 +53,10 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: bun run test:compiler-browser
+      - name: Check live route generation, SSR and draft retention
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun apps/compiled-routes/verify-route-hmr.mts
       - name: Install and exercise a local scaffolded consumer
         env:
           CHROME_PATH: /usr/bin/google-chrome

@@ -6,6 +6,8 @@ import type { OwnerTrail, RouteUrl } from './url.js';
  * @typeParam Output - Validated value available to route consumers.
  */
 export interface QueryCodec<Input, Output> {
+  /** Require an explicit value on absolute navigation and in incoming URLs. */
+  readonly required?: boolean;
   /** Validate all raw values for this key. Empty input can select the codec's default.
    * @param values - Decoded values in URL order.
    * @returns Validated application data.
@@ -16,8 +18,6 @@ export interface QueryCodec<Input, Output> {
    * @returns Decoded query values for the URL serializer.
    */
   serialize(value: Input): readonly string[];
-  /** When true, typed navigation must supply this field and link construction rejects its omission. */
-  readonly required?: boolean;
 }
 
 /** Static authoring model used by explicit configuration and generated route declarations. */
@@ -91,13 +91,17 @@ interface Signature {
   query: object;
   path: string;
 }
-type Input<C> = C extends QueryCodec<infer I, unknown> ? I : never;
 type RequiredKeys<Q> = {
-  [K in keyof Q]: Q[K] extends { readonly required: true } ? K : never;
+  [K in keyof Q]-?: Q[K] extends { readonly required: true } ? K : never;
 }[keyof Q];
-type Inputs<Q> = { readonly [K in Exclude<keyof Q, RequiredKeys<Q>>]?: Input<Q[K]> } & {
-  readonly [K in RequiredKeys<Q>]: Input<Q[K]>;
+type Inputs<Q> = {
+  readonly [K in keyof Q]: Q[K] extends QueryCodec<infer I, unknown> ? I : never;
 };
+type NavigationQuery<Q> = keyof Q extends never
+  ? { readonly query?: never }
+  : RequiredKeys<Q> extends never
+    ? { readonly query?: Partial<Inputs<Q>> }
+    : { readonly query: Partial<Inputs<Q>> & Pick<Inputs<Q>, RequiredKeys<Q>> };
 type Outputs<Q> = { readonly [K in keyof Q]: Q[K] extends QueryCodec<never, infer O> ? O : never };
 type Target<E> = E extends Signature
   ? E['path'] extends '**'
@@ -105,11 +109,7 @@ type Target<E> = E extends Signature
     : { readonly routeId: E['id']; readonly fragment?: string } & ([E['params']] extends [never]
         ? { readonly params?: never }
         : { readonly params: Readonly<Record<E['params'], string>> }) &
-        (keyof E['query'] extends never
-          ? { readonly query?: never }
-          : [RequiredKeys<E['query']>] extends [never]
-            ? { readonly query?: Inputs<E['query']> }
-            : { readonly query: Inputs<E['query']> })
+        NavigationQuery<E['query']>
   : never;
 
 /** Typed navigation inputs for this tree, including inherited path parameters and query codecs.
@@ -224,6 +224,23 @@ export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {
    * @returns Settles after imports; rejects with a RouteError, and a later attempt retries failed imports.
    */
   prefetch(href: string): Promise<void>;
+  /** Merge typed changes into an active route while preserving other raw keys and outlets.
+   * @typeParam Key - Active route that owns or inherits the changed fields.
+   * @param plan - Recognized plan from this matcher.
+   * @param id - Active declaration ID.
+   * @param values - Query inputs to encode, leaving omitted keys unchanged.
+   * @param remove - Optional fields to remove explicitly.
+   * @returns Canonical URL validated against every active branch.
+   */
+  queryHref<Key extends RouteId<Routes>>(
+    plan: RoutePlan<Routes>,
+    id: Key,
+    values: Partial<Inputs<ForId<Routes, NoInfer<Key>>['query']>>,
+    remove?: readonly Exclude<
+      keyof ForId<Routes, NoInfer<Key>>['query'],
+      RequiredKeys<ForId<Routes, NoInfer<Key>>['query']>
+    >[],
+  ): Promise<string>;
   /** Apply a named outlet edit relative to a recognized owner, preserving sibling branches.
    * @param plan - Candidate supplying the existing URL and owner identities.
    * @param owner - An instance from this same plan, or null for this router's root.

@@ -413,7 +413,35 @@ async function verify() {
         assert.equal(read('.joinbud/routes.ts'), lastGood, 'Invalid route replaced last good');
         write('src/routes.ts', savedRoutes);
         await routeIds('home');
+        const retained = [];
+        if (process.argv.includes('--retention')) {
+          const session = await page.context().newCDPSession(page);
+          const compatible = read(name);
+          for (let i = 0; i <= 100; i++) {
+            if (i) {
+              await Bun.sleep(betweenSavesMs);
+              write(name, compatible.replace('const step = 2', 'const step = ' + (i + 2)));
+              await wait({
+                status: 'updated',
+                generation: i + 3,
+                active: 1,
+                disposed: i + 2,
+                count: 0,
+              });
+            }
+            if (i % 10 === 0) {
+              await session.send('HeapProfiler.collectGarbage');
+              const heap = await session.send('Runtime.getHeapUsage');
+              retained.push({ updates: i, disposed: i + 2, active: 1, usedBytes: heap.usedSize });
+            }
+          }
+          await session.detach();
+          assert.equal(retained.length, 11);
+          console.log('HMR retention samples', retained);
+        }
         const evidence = {
+          head: run(['git', 'rev-parse', 'HEAD'], root).trim(),
+          retained,
           scenario: 'cli-consumer-hmr/1',
           measuredAt: new Date().toISOString(),
           chrome: browser.version(),
