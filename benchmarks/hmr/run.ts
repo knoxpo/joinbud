@@ -173,6 +173,9 @@ try {
           document.documentElement.dataset.original = 'mounted';
         });
         for (const rev of [1, 2]) {
+          // Vite's Linux watcher suppresses same-path changes for 50 ms. Saves are distinct
+          // editor actions, so pause outside the measured window before each one.
+          await pause(150);
           const startTsx = performance.now();
           await writeFile(join(dir, 'Counter.tsx'), component(rev));
           await page.waitForFunction(
@@ -180,8 +183,9 @@ try {
             rev,
             { polling: 'raf' },
           );
-          const tsxMs = performance.now() - startTsx,
-            startCss = performance.now();
+          const tsxMs = performance.now() - startTsx;
+          await pause(150);
+          const startCss = performance.now();
           await writeFile(join(dir, 'style.css'), css(rev));
           const color = `rgb(${12 + rev}, 33, 54)`;
           await page.waitForFunction(
