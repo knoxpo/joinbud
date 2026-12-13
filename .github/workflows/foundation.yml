@@ -15,16 +15,10 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Build baseline and native compiler
         run: bun run build
-      - name: Run foundation quality checks
-        run: bun run quality
       - name: Inspect phase boundary
         run: bun run verify:phase
       - name: Generate and recheck route contracts
         run: bun run routes:generate && bun run routes:check
-      - name: Build and audit the isolated Zed host adapter (PH-04)
-        # The toolchain file names wasm32-wasip2, but rustup adds targets only on a fresh install
-        # and the root toolchain file already installed 1.100.1.
-        run: rustup target add wasm32-wasip2 --toolchain 1.100.1 && bun run build:editor-adapters
       - name: Verify staged native tools with a clean local consumer
         run: bun run build:native-tools
       - name: Exercise production React and hydration

@@ -40,11 +40,13 @@ All commands run from the repository root. Most go through `scripts/tasks.ts`, w
 
 ## Quality gate
 
-`bun run quality` runs, in order: `format:check`, `biome ci --error-on-warnings .`, `lint`, `typecheck`, `test`, `bun benchmarks/records.ts` (archived dataset checksums), `examples:check` and `docs:check`. It must pass without modifying tracked files.
+`bun run quality` runs, in order: `prepush` (`format:check`, `biome ci --error-on-warnings .`, `lint`), `typecheck`, `test`, `bun benchmarks/records.ts` (archived dataset checksums), `examples:check` and `docs:check`. It must pass without modifying tracked files.
 
-CI (`.github/workflows/foundation.yml`, on pull requests, Ubuntu 24.04) runs a frozen install, `build`, `quality`, `verify:phase`, `routes:generate` and `routes:check`, `build:editor-adapters`, the browser and server fixtures, `test:cli`, `bench:sizes`, the docs browser test, and finally fails if the working tree changed.
+`bun install` points Git at `.githooks`, whose pre-push hook runs `bun scripts/tasks.ts prepush`: format and lint only, no builds or tests. Bypass it once with `git push --no-verify`.
 
-Run the commands for the area you touched before opening a pull request. A change to routes also needs `bun run routes:check`; a change to editor code needs `bun run test:lsp` and, when the adapter changes, `bun run build:editor-adapters`.
+CI (`.github/workflows/foundation.yml`, on pull requests, Ubuntu 24.04) runs a frozen install, `build`, `verify:phase`, `routes:generate` and `routes:check`, `build:native-tools`, the browser and server fixtures, `test:cli`, `bench:sizes`, the docs browser test, and finally fails if the working tree changed.
+
+CI runs neither `quality` (typecheck, unit tests, examples, docs) nor `build:editor-adapters`; run `bun run quality` locally before opening a pull request, plus the commands for the area you touched. A change to routes also needs `bun run routes:check`; a change to editor code needs `bun run test:lsp` and, when the adapter changes, `bun run build:editor-adapters`.
 
 ## Branches
 

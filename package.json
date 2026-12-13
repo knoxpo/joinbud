@@ -9,6 +9,7 @@
     "editors/vscode"
   ],
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "bun run --cwd apps/baseline dev",
     "build": "bun scripts/tasks.ts build",
     "test": "bun scripts/tasks.ts test",

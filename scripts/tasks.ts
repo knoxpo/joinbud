@@ -80,10 +80,14 @@ const tasks: Record<string, () => void> = {
     rust('test', '--locked', '--workspace', '--doc');
     docs('check');
   },
-  quality() {
+  // Git pre-push hook (.githooks/pre-push): nonmutating format and lint, no tests or builds.
+  prepush() {
     tasks['format:check']();
     biome('ci', '--error-on-warnings', '.');
     tasks.lint();
+  },
+  quality() {
+    tasks.prepush();
     tasks.typecheck();
     tasks.test();
     run('bun', 'benchmarks/records.ts');
