@@ -569,3 +569,131 @@ test('cross-origin browser data requests stop before providers or resolution', a
   }
   expect(log).toEqual([]);
 });
+
+test('A-75: server responses and console carry no resolver, form-field or session value', async () => {
+  // Scope: bodies and headers the framework writes. An application resolver may throw a message
+  // that embeds request values; the server must answer by status code without echoing it.
+  const SESSION = 'session-secret-4f1c';
+  const FIELD = 'field-secret-9b2e';
+  const RESOLVED = 'resolver-secret-c7d0';
+  const session = token<string>('session id from a cookie');
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'boom',
+        path: 'boom/:id',
+        resolve: {
+          account: (ctx) => {
+            throw new Error(`lookup ${ctx.injector.get(session)} ${RESOLVED} failed`);
+          },
+        },
+      },
+      {
+        id: 'gone',
+        path: 'gone',
+        resolve: {
+          row: (ctx) => {
+            throw new RouteError('record-not-found', `${ctx.injector.get(session)} ${RESOLVED}`);
+          },
+        },
+      },
+      {
+        id: 'leaky',
+        path: 'leaky',
+        // The codec's own error embeds the field; it stays a server-side cause.
+        query: {
+          email: {
+            parse(values: readonly string[]) {
+              if (values.length) throw new RangeError(`rejected ${values[0]}`);
+              return '';
+            },
+            serialize: () => [],
+          },
+        },
+        resolve: { account: (ctx) => ({ sid: ctx.injector.get(session), at: new Date() }) },
+      },
+      {
+        id: 'denied',
+        path: 'denied',
+        canActivate: [(ctx) => ctx.injector.get(session) !== SESSION],
+      },
+    ]),
+    { rootId: 'a75' },
+  );
+  const options: RouteServerOptions = {
+    generation: 'g',
+    providers: (request) => [
+      {
+        provide: session,
+        useValue: /sid=([^;]+)/.exec(request.headers.get('cookie') ?? '')?.[1] ?? '',
+      },
+    ],
+    // An application that selects a non-portable resolver value fails transfer validation.
+    selectData: (frame) => frame.data as never,
+  };
+  const cookie = `sid=${SESSION}`;
+  const get = (href: string) =>
+    prepareRouteDocument(
+      new Request(`http://fixture.test${href}`, { headers: { cookie } }),
+      matcher,
+      options,
+    );
+  const post = async (href: string, body?: string) => {
+    const plan = await matcher.recognize(href).catch(() => undefined);
+    return handleRouteData(
+      new Request('http://fixture.test/route-data', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body:
+          body ??
+          JSON.stringify({
+            protocol: 1,
+            generation: 'g',
+            rootId: 'a75',
+            href,
+            instanceKeys: plan?.matches.map((m) => m.instanceKey) ?? [],
+            email: FIELD,
+          }),
+      }),
+      matcher,
+      options,
+    );
+  };
+  const lines: string[] = [];
+  const methods = ['error', 'warn', 'log', 'info', 'debug'] as const;
+  const saved = methods.map((name) => console[name]);
+  for (const name of methods)
+    console[name] = (...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    };
+  const seen: [number, string][] = [];
+  try {
+    for (const [request, status, body] of [
+      [() => get('/boom/1'), 500, { error: 'request-failed' }],
+      [() => get('/gone'), 404, { error: 'not-found' }],
+      [() => get('/leaky'), 500, { error: 'request-failed' }],
+      [() => get('/denied'), 403, { status: 'denied' }],
+      // A form submitted by GET puts its field in an undeclared query key.
+      [() => get(`/boom/1?email=${FIELD}`), 500, { error: 'request-failed' }],
+      [() => post('/boom/1'), 500, { error: 'request-failed' }],
+      [() => post('/gone'), 404, { error: 'not-found' }],
+      [() => post('/leaky'), 500, { error: 'request-failed' }],
+      [() => get(`/leaky?email=${FIELD}`), 400, { error: 'invalid-query' }],
+      [() => post(`/leaky?email=${FIELD}`), 400, { error: 'invalid-query' }],
+      [() => post('', `{"email":"${FIELD}",`), 400, { error: 'invalid-request' }],
+    ] as const) {
+      const response = await request();
+      if (!(response instanceof Response)) throw new Error('Expected an error response');
+      const text = await response.text();
+      expect([response.status, JSON.parse(text)]).toEqual([status, body]);
+      seen.push([response.status, `${text}\n${[...response.headers].join('\n')}`]);
+    }
+  } finally {
+    methods.forEach((name, i) => {
+      console[name] = saved[i];
+    });
+  }
+  expect(seen).toHaveLength(11);
+  for (const output of [...seen.map(([, text]) => text), ...lines])
+    for (const secret of [SESSION, FIELD, RESOLVED]) expect(output).not.toContain(secret);
+});

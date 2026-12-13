@@ -14,8 +14,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
-import { chromium } from 'playwright-core';
+import { delimiter, dirname, join, relative, resolve } from 'node:path';
+import { chromium, type Page, type Response as PageResponse } from 'playwright-core';
 
 const root = resolve(import.meta.dir, '..');
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'joinbud-consumer-')));
@@ -279,6 +279,7 @@ async function verify() {
     page.removeAllListeners('response');
     assert(served.size >= 2);
     for (const path of served) assert(path in files, `Served ${path} is not in files.json`);
+    await container(deployed, files, production, page);
     const dev = freePort();
     await serving(
       [cli, 'dev', '--host', '127.0.0.1', '--port', String(dev), '--strictPort'],
@@ -510,6 +511,67 @@ async function verify() {
     !existsSync(env.JOINBUD_BUILD_TRACE),
     'Application commands attempted a Cargo/Rust/Go build',
   );
+}
+// A-42: the packaged output alone, copied into a fresh `oven/bun` container pinned to the
+// repo's Bun, serves the counter page and every asset it requests is listed in files.json.
+async function container(
+  deployed: string,
+  files: Record<string, string>,
+  visit: (origin: string) => Promise<void>,
+  page: Page,
+) {
+  const bunImage = 'oven/bun:1.4.5';
+  if (Bun.spawnSync(['docker', 'info'], { stdout: 'ignore', stderr: 'ignore' }).exitCode !== 0) {
+    console.log(`Skipping the ${bunImage} container check (A-42): docker info failed.`);
+    return;
+  }
+  const docker = (...args: string[]) => run(['docker', ...args], scratch);
+  const port = freePort();
+  const name = `joinbud-consumer-${process.pid}-${port}`;
+  const origin = `http://127.0.0.1:${port}`;
+  try {
+    docker(
+      'create',
+      ...['--name', name, '--workdir', '/app', '--env', 'HOST=0.0.0.0', '--env', 'PORT=3000'],
+      ...['--publish', `127.0.0.1:${port}:3000`, bunImage, 'bun', 'server.ts'],
+    );
+    docker('cp', `${deployed}/.`, `${name}:/app`);
+    docker('start', name);
+    const inside = docker('exec', name, 'find', '/app', '-type', 'f').trim().split('\n').sort();
+    const outside = readdirSync(deployed, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => `/app/${relative(deployed, join(entry.parentPath, entry.name))}`)
+      .sort();
+    assert.deepEqual(inside, outside, 'Container holds files beyond the package');
+    let ready = false;
+    for (let n = 0; n < 150 && !ready; n++) {
+      try {
+        ready = (await fetch(origin)).ok;
+      } catch {}
+      if (!ready) await Bun.sleep(100);
+    }
+    assert(ready, `No container server at ${origin}`);
+    const served = new Set<string>();
+    const record = (response: PageResponse) => {
+      if (response.ok() && response.url().startsWith(origin))
+        served.add(new URL(response.url()).pathname);
+    };
+    page.on('response', record);
+    try {
+      await visit(origin);
+    } finally {
+      page.off('response', record);
+    }
+    assert(served.size >= 2, `Container served only ${[...served]}`);
+    for (const path of served) assert(path in files, `Container served unlisted ${path}`);
+    console.log(`${bunImage} container served the package; requested assets`, [...served]);
+  } catch (error) {
+    const logs = Bun.spawnSync(['docker', 'logs', name], { stdout: 'pipe', stderr: 'pipe' });
+    console.error(logs.stdout.toString() + logs.stderr.toString());
+    throw error;
+  } finally {
+    Bun.spawnSync(['docker', 'rm', '--force', name], { stdout: 'ignore', stderr: 'ignore' });
+  }
 }
 try {
   await verify();

@@ -11,6 +11,7 @@ import {
   LEAVE_CONFIRMATION,
   type LeaveGuard,
   type LocationEntry,
+  RouteError,
 } from './index';
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -883,6 +884,196 @@ test('scoped synchronous policies, selective refresh and failed renderer staging
     expect(leave).toBe(1);
     expect(navigation.current()).toBe(before);
     expect(location.current()).toEqual(entry);
+  } finally {
+    navigation.dispose();
+    root.dispose();
+  }
+});
+
+/** Collect every console channel while `run` executes. */
+async function captureConsole<T>(run: () => Promise<T>): Promise<{ result: T; lines: string[] }> {
+  const lines: string[] = [];
+  const methods = ['error', 'warn', 'log', 'info', 'debug'] as const;
+  const saved = methods.map((name) => console[name]);
+  for (const name of methods)
+    console[name] = (...args: unknown[]) => {
+      lines.push(
+        args.map((a) => (a instanceof Error ? `${a.message}\n${a.stack}` : String(a))).join(' '),
+      );
+    };
+  try {
+    return { result: await run(), lines };
+  } finally {
+    methods.forEach((name, i) => {
+      console[name] = saved[i];
+    });
+  }
+}
+
+test('A-75: resolver, form-field and session values never enter framework route errors or diagnostics', async () => {
+  // Scope: errors the framework creates (RouteError codes/details, navigation results, history
+  // diagnostics). A message an application resolver or guard writes is its own; the framework must
+  // pass that exact object through and add no value to it.
+  const SESSION = 'session-secret-4f1c';
+  const FIELD = 'field-secret-9b2e';
+  const RESOLVED = 'resolver-secret-c7d0';
+  const secrets = [SESSION, FIELD, RESOLVED];
+  const text = (value: unknown) =>
+    value instanceof Error
+      ? [value.name, value.message, value.stack, String((value as { cause?: unknown }).cause ?? '')]
+          .concat(JSON.stringify(value))
+          .join('\n')
+      : typeof value === 'string'
+        ? value
+        : JSON.stringify(value);
+  const assertClean = (value: unknown) => {
+    for (const secret of secrets) expect(text(value)).not.toContain(secret);
+  };
+
+  const session = token<string>('session id from a cookie');
+  const draft = service(() => ({ email: '', dirty: false }), { name: 'draft', providedIn: null });
+  const appError = new Error('account lookup failed');
+  let leave: 'deny' | 'invalid' | 'offsite' | 'malformed' | 'allow' = 'deny';
+  const root = createInjector({ providers: [{ provide: session, useValue: SESSION }] });
+  const location = createMemoryLocation('/');
+  const reported: unknown[] = [];
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      { id: 'home', path: '' },
+      {
+        id: 'editor',
+        path: 'edit/:id',
+        providers: [draft],
+        resolve: { account: (ctx) => ({ sid: ctx.injector.get(session), name: RESOLVED }) },
+        canDeactivate: [
+          (ctx) => {
+            const { email } = ctx.injector.get(draft);
+            const sid = ctx.injector.get(session);
+            if (leave === 'deny') return false;
+            if (leave === 'invalid')
+              return { redirectTo: 7, email, sid, data: ctx.data } as unknown as GuardDecision;
+            if (leave === 'offsite')
+              return { redirectTo: `https://evil.test/?s=${sid}&e=${email}` };
+            if (leave === 'malformed') return { redirectTo: `/home?e=${email} ${sid}` };
+            return true;
+          },
+        ],
+      },
+      {
+        id: 'failing',
+        path: 'failing',
+        resolve: {
+          account: async (ctx) => {
+            // The resolver sees the session; its rejection reason is application-authored.
+            ctx.injector.get(session);
+            throw appError;
+          },
+        },
+      },
+    ]),
+    { rootId: 'a75' },
+  );
+  const navigation = createNavigation(matcher, {
+    injector: root,
+    location,
+    onHistoryError: (error) => reported.push(error),
+  });
+  const failures: unknown[] = [];
+  const { lines } = await captureConsole(async () => {
+    expect((await navigation.navigate('/edit/7')).status).toBe('committed');
+    const frame = [...(navigation.current()?.routes.values() ?? [])][0];
+    expect(frame.data.account).toEqual({ sid: SESSION, name: RESOLVED });
+    const form = frame.injector.get(draft);
+    form.email = FIELD;
+    form.dirty = true;
+
+    // A denied leave with a dirty draft reports only a status.
+    const denied = await navigation.navigate('/failing');
+    expect(denied).toEqual({ status: 'denied' });
+    assertClean(denied);
+
+    // Malformed guard decisions built from the draft, session and resolved data fail by code.
+    for (const [mode, code] of [
+      ['invalid', 'invalid-guard-decision'],
+      ['offsite', 'root-relative-required'],
+      ['malformed', 'invalid-character'],
+    ] as const) {
+      leave = mode;
+      const error = await navigation.navigate('/failing').then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(RouteError);
+      expect((error as RouteError).code).toBe(code);
+      failures.push(error);
+    }
+
+    // A rejected resolver reaches the caller as the same object with its own message.
+    leave = 'allow';
+    const rejected = await navigation.navigate('/failing').then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(rejected).toBe(appError);
+    expect(appError.message).toBe('account lookup failed');
+    expect(Object.keys(appError)).toEqual([]);
+    expect(navigation.current()?.plan.href).toBe('/edit/7');
+    expect(form.email).toBe(FIELD);
+
+    // A rejected data endpoint payload carrying the values fails by code only.
+    const remote = createNavigation(matcher, {
+      injector: root,
+      loadData: async (plan) =>
+        ({
+          status: 'data',
+          transfer: {
+            protocol: 1,
+            generation: 'g',
+            rootId: 'a75',
+            href: plan.href,
+            routes: plan.matches.map((m) => ({
+              instanceKey: m.instanceKey,
+              data: { sid: SESSION, email: FIELD, name: RESOLVED, at: new Date() },
+            })),
+          },
+        }) as never,
+    });
+    const odd = createNavigation(matcher, {
+      injector: root,
+      loadData: async () => ({ status: 'leak', sid: SESSION, email: FIELD }) as never,
+    });
+    try {
+      for (const [nav, code] of [
+        [remote, 'invalid-transfer'],
+        [odd, 'invalid-data-response'],
+      ] as const) {
+        const error = await nav.navigate('/edit/7').then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+        expect(error).toBeInstanceOf(RouteError);
+        expect((error as RouteError).code).toBe(code);
+        failures.push(error);
+      }
+    } finally {
+      remote.dispose();
+      odd.dispose();
+    }
+
+    // A history pop into the failing route restores the entry and reports the app error as-is.
+    location.push('/failing');
+    location.go(-1);
+    await tick();
+    location.go(1);
+    for (let i = 0; i < 5 && !reported.includes(appError); i++) await tick();
+  });
+  try {
+    for (const error of failures) assertClean(error);
+    for (const error of reported) {
+      if (error !== appError) assertClean(error);
+    }
+    expect(reported).toContain(appError);
+    for (const line of lines) assertClean(line);
   } finally {
     navigation.dispose();
     root.dispose();

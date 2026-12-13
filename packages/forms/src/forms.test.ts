@@ -541,3 +541,73 @@ test('A-19 null, empty array and empty record shapes hydrate consistently throug
   first.dispose();
   second.dispose();
 });
+
+test('A-75: framework validation issues and errors never echo field, session or resolver values', async () => {
+  // Scope: messages the form runtime writes. A validator's own issue or exception message is
+  // application-authored and passed through unchanged.
+  const FIELD = 'field-secret-9b2e';
+  const SESSION = 'session-secret-4f1c';
+  const RESOLVED = 'resolver-secret-c7d0';
+  const lines: string[] = [];
+  const methods = ['error', 'warn', 'log', 'info', 'debug'] as const;
+  const saved = methods.map((name) => console[name]);
+  for (const name of methods)
+    console[name] = (...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    };
+  const outputs: string[] = [];
+  const doc = form({
+    structure: group({
+      // Empty issue list: the runtime supplies a generic message.
+      email: validateWith(
+        field<string>({ sensitive: true }),
+        schema<string, string>(() => ({ issues: [] })),
+      ),
+      // No issues and no value: the runtime reports a system failure.
+      session: validateWith(
+        field<string>(),
+        schema<string, string>(() => ({}) as never),
+      ),
+      // Never settles: the runtime reports a timeout.
+      account: validateWith(
+        field<string>(),
+        schema<string, string>(() => new Promise<never>(() => {})),
+      ),
+    }),
+    initialValue: () => ({ email: FIELD, session: SESSION, account: RESOLVED }),
+  });
+  try {
+    const result = await doc.validate({ timeoutMs: 5 });
+    expect(result.status).toBe('failed');
+    const issues = result.status === 'failed' ? result.issues : [];
+    expect(issues.map((i) => i.code).toSorted()).toEqual([
+      'schema.issue',
+      'validation.exception',
+      'validation.timeout',
+    ]);
+    outputs.push(JSON.stringify(issues));
+    for (const name of ['email', 'session', 'account'] as const)
+      outputs.push(JSON.stringify(doc.fields[name].errors()));
+    for (const fail of [
+      () => doc.snapshot(),
+      () => doc.restore({ version: 2, current: FIELD } as never),
+      () => doc.patchValue({ unknown: SESSION } as never),
+      () => doc.setValue({ email: FIELD, session: SESSION } as never),
+    ]) {
+      try {
+        fail();
+        outputs.push('no error');
+      } catch (error) {
+        outputs.push(error instanceof Error ? `${error.message}\n${error.stack}` : String(error));
+      }
+    }
+  } finally {
+    doc.dispose();
+    methods.forEach((name, i) => {
+      console[name] = saved[i];
+    });
+  }
+  expect(outputs).not.toContain('no error');
+  for (const text of [...outputs, ...lines])
+    for (const secret of [FIELD, SESSION, RESOLVED]) expect(text).not.toContain(secret);
+});
