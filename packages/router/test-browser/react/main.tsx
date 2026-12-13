@@ -67,7 +67,7 @@ const routes = defineRoutes([
     path: 'item/:id',
     providers: [probe],
     query: { page },
-    // The first render of an item suspends until the driver opens the gate.
+    // Navigation to an item waits on its lazy view until the driver opens the gate.
     loadComponent: () => gate.then(() => Item),
     resolve: {
       title: (ctx) => {

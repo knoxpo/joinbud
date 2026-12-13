@@ -383,36 +383,6 @@ async function verify() {
           () => getComputedStyle(document.body).backgroundColor === 'rgb(12, 34, 56)',
         );
         times.css = performance.now() - started;
-        // Route edits regenerate the saved contract and hot-update its importers in place.
-        const routeIds = (ids: string) =>
-          page.locator(`#routes[data-ids="${ids}"]`).waitFor({ state: 'attached', timeout: 15000 });
-        const panel = page.getByRole('button', { name: 'panel-b 1' });
-        await routeIds('home');
-        const home = "{ id: 'home', path: '' }";
-        assert(savedRoutes.includes(home));
-        const withAbout = savedRoutes.replace(home, `${home}, { id: 'about', path: 'about' }`);
-        await Bun.sleep(betweenSavesMs);
-        started = performance.now();
-        write('src/routes.ts', withAbout);
-        await routeIds('home,about');
-        times.routeAdd = performance.now() - started;
-        await Bun.sleep(betweenSavesMs);
-        started = performance.now();
-        write('src/routes.ts', withAbout.replace("id: 'about'", "id: 'profile'"));
-        await routeIds('home,profile');
-        times.routeRename = performance.now() - started;
-        await panel.waitFor();
-        const lastGood = read('.joinbud/routes.ts');
-        const draft = withAbout.replace("id: 'about'", "id: 'home'");
-        await Bun.sleep(betweenSavesMs);
-        write('src/routes.ts', draft);
-        await Bun.sleep(1500);
-        await routeIds('home,profile');
-        await panel.waitFor();
-        assert.equal(read('src/routes.ts'), draft, 'Invalid route draft was rewritten');
-        assert.equal(read('.joinbud/routes.ts'), lastGood, 'Invalid route replaced last good');
-        write('src/routes.ts', savedRoutes);
-        await routeIds('home');
         const retained = [];
         if (process.argv.includes('--retention')) {
           const session = await page.context().newCDPSession(page);
@@ -439,6 +409,56 @@ async function verify() {
           assert.equal(retained.length, 11);
           console.log('HMR retention samples', retained);
         }
+        // Route edits regenerate the saved contract without reloading the page: a running
+        // document keeps its drafts and shows a notice; an invalid edit keeps the last good contract.
+        const routeIds = (ids: string) =>
+          page.locator(`#routes[data-ids="${ids}"]`).waitFor({ state: 'attached', timeout: 15000 });
+        // Explicit routes are imported by the contract, so a regeneration shows as a new hash.
+        const contractChanged = async (before: string) => {
+          const deadline = Date.now() + 15000;
+          while (read('.joinbud/routes.ts') === before) {
+            if (Date.now() > deadline)
+              throw Error(
+                `route contract was not regenerated: ${await page.evaluate(() => document.querySelector('aside')?.textContent ?? 'no notice')}`,
+              );
+            await Bun.sleep(50);
+          }
+          return read('.joinbud/routes.ts');
+        };
+        let contract = read('.joinbud/routes.ts');
+        await routeIds('home');
+        await page.evaluate(() => Object.assign(window, { routeEditMarker: true }));
+        const home = "{ id: 'home', path: '' }";
+        assert(savedRoutes.includes(home));
+        const withAbout = savedRoutes.replace(home, `${home}, { id: 'about', path: 'about' }`);
+        await Bun.sleep(betweenSavesMs);
+        started = performance.now();
+        write('src/routes.ts', withAbout);
+        contract = await contractChanged(contract);
+        times.routeAdd = performance.now() - started;
+        await page
+          .locator('aside[data-joinbud-routes]:not([data-joinbud-routes="error"])')
+          .waitFor();
+        await Bun.sleep(betweenSavesMs);
+        started = performance.now();
+        write('src/routes.ts', withAbout.replace("id: 'about'", "id: 'profile'"));
+        contract = await contractChanged(contract);
+        times.routeRename = performance.now() - started;
+        const lastGood = contract;
+        const draft = withAbout.replace("id: 'about'", "id: 'home'");
+        await Bun.sleep(betweenSavesMs);
+        write('src/routes.ts', draft);
+        await page.locator('aside[data-joinbud-routes="error"]').waitFor();
+        assert.equal(read('src/routes.ts'), draft, 'Invalid route draft was rewritten');
+        assert.equal(read('.joinbud/routes.ts'), lastGood, 'Invalid route replaced last good');
+        assert(
+          await page.evaluate(() => 'routeEditMarker' in window),
+          'Route edit reloaded the page',
+        );
+        write('src/routes.ts', savedRoutes);
+        await contractChanged(contract);
+        await page.reload();
+        await routeIds('home');
         const evidence = {
           head: run(['git', 'rev-parse', 'HEAD'], root).trim(),
           retained,

@@ -190,15 +190,14 @@ async function routerFixture(browser: Browser) {
     await page.waitForFunction(() => location.hash === '#section');
     await page.waitForFunction(() => Math.abs(window.scrollY - 2500) < 50);
 
-    // A-64: an abandoned suspended outlet never activates its services and disposes once.
+    // A-64: a navigation superseded while its lazy view loads never activates its services and
+    // disposes once. Views load before commit, so the pending route renders nothing meanwhile.
     await link('Item one').click();
-    await page.getByText('Loading route').waitFor();
-    await page.waitForFunction(() => document.title === 'Item 1 · Fixture');
     await link('Item two').click();
-    await page.waitForFunction(() => document.title === 'Item 2 · Fixture');
     await page.waitForFunction(() => window.routerFixture.log.includes('dispose:1'));
     await page.evaluate(() => window.routerFixture.openGate());
     await page.getByRole('heading', { name: 'Item 2' }).waitFor();
+    await page.waitForFunction(() => document.title === 'Item 2 · Fixture');
     await link('Home').click();
     await page.getByRole('heading', { name: 'Home' }).waitFor();
     await page.waitForFunction(() => window.routerFixture.log.includes('dispose:2'));
@@ -223,7 +222,7 @@ async function routerFixture(browser: Browser) {
     assert.deepEqual(errors, []);
     await context.close();
     console.log(
-      'Chrome verified router links (aria-current, keyboard, modified/new-tab/external), title, focus, scroll restore and an abandoned Suspense outlet.',
+      'Chrome verified router links (aria-current, keyboard, modified/new-tab/external), title, focus, scroll restore and a superseded lazy route.',
       lifecycle,
     );
   } finally {

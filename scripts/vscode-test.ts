@@ -8,13 +8,22 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { delimiter, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
 const app =
   process.env.VSCODE_CLI ??
   resolve(root, '.tools/editors/Visual Studio Code.app/Contents/Resources/app/bin/code');
-const profile = resolve(root, '.tools/editors/vscode-profile');
+const localProfile = resolve(root, '.tools/editors/vscode-profile');
+// VS Code puts its main IPC socket inside the profile; macOS caps socket paths at 103 bytes.
+const profile =
+  localProfile.length > 80
+    ? resolve(
+        tmpdir(),
+        `joinbud-vscode-${createHash('sha256').update(root).digest('hex').slice(0, 12)}`,
+      )
+    : localProfile;
 const extensions = resolve(root, '.tools/editors/vscode-extensions');
 const fixture = resolve(root, 'test-results/editor-workspace');
 const input = resolve(root, 'target/debug/joinbud');
