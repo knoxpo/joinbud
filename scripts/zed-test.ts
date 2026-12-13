@@ -131,6 +131,8 @@ async function run() {
   config.show_completions_on_input = measure;
   // Zed requests LSP semantic tokens only when enabled; they drive the compared highlighting.
   config.languages.TypeScript.semantic_tokens = 'full';
+  // A pointer-only toolbar entry for the refactor, so the action can be chosen without a shortcut.
+  config.toolbar = { ...config.toolbar, code_actions: refactor };
   config.languages.TypeScript.formatter = { language_server: { name: 'biome' } };
   config.languages.TypeScript.language_servers = servers;
   const biome = config.lsp.biome.binary.path;

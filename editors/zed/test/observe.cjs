@@ -15,7 +15,7 @@ function event(item) {
   const atMs = Number.isFinite(epoch) ? now() - epoch : undefined;
   appendFileSync(
     process.env.JOINBUD_ZED_TRACE,
-    `${JSON.stringify({ server: name, atMs, ...item })}\n`,
+    `${JSON.stringify({ server: name, atMs, pid: server.pid, ...item })}\n`,
   );
 }
 function observe(direction, msg) {

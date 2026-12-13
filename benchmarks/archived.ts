@@ -339,4 +339,25 @@ export const archivedChecks: Record<string, (archived: Json) => void> = {
     }
     assert.equal(a.exited, pids.size);
   },
+  // The earlier `--refactor --restart` revision: a manual restart from the language server menu.
+  'benchmarks/iteration-1.L4/zed-refactor-restart.json': (a) => {
+    assert.equal(a.host, 'Zed 1.32.0 – /Applications/Zed.app');
+    assert.equal(a.savedReferences, 2);
+    const { original, replacement, events } = a;
+    assert(original && replacement && original !== replacement);
+    assert(
+      observed(events, 'joinbud', 'resolvedRefactor', (e) => e.pid === original && e.edits === 2),
+    );
+    for (const server of ['joinbud', 'vtsls', 'biome'])
+      assert(observed(events, server, 'textDocument/didChange'), server);
+    for (const method of ['spawn', 'textDocument/didOpen'])
+      assert(
+        observed(events, 'joinbud', method, (e) => e.pid === replacement),
+        method,
+      );
+    assert(observed(events, 'joinbud', 'initialize', (e) => e.pid === replacement && e.synthetic));
+    assert(
+      observed(events, 'joinbud', 'diagnostics', (e) => e.pid === replacement && !e.rules?.length),
+    );
+  },
 };
