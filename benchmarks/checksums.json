@@ -11,6 +11,7 @@
   "benchmarks/iteration-1.9/routing-final.json": "42dd035be764ac107958f5c0621cea0a0f2e66ca87d5e2e1bba27ef3d4e5e022",
   "benchmarks/iteration-1.9/runtime.json": "adffddf4609c0870040a1e3459e862a253a020e9da2025153cb160100ead0550",
   "benchmarks/iteration-1.9/size.json": "8c6cc9a4f08d738d9cc971866f5bf1d14fc6a5994abc0265d8e5de4d4af3debc",
+  "benchmarks/iteration-1.L4/native-churn.json": "690d93dbda9b8cd981318149f2c645d8d03f0421cf206c2e0bd8ce60389bbdb4",
   "benchmarks/iteration-1.L4/native-review.json": "a8f9a6629b45344d1c2725c3bdb658382f2183016d1ef56c5f29a14ca241f226",
   "benchmarks/iteration-1.L4/native.json": "c72a399e90380c6947aa958f6d133832fcdfa8f4891e5fd7af29802e80726e7b",
   "benchmarks/iteration-1.L4/vscode-mixed.json": "27991046ac9282fb04c86ca81c8ec432569172e37656fca0e7be4580086ee794",
