@@ -56,8 +56,23 @@ These numbers measure protocol responses, excluding time to paint the suggestion
 
 Run `bun scripts/zed-test.ts --mixed` with the prepared profile. Zed opens a Joinbud project and an ordinary TypeScript project together. Both contain repeated route-like IDs. The ordinary file binds its own local helper and deliberately assigns a string to a number. The test requires TypeScript error 2322 there and an empty Joinbud diagnostic list. The Joinbud project must still report JB-ROUTE-001 beside TypeScript and Biome diagnostics.
 
-The [two-session trace](../benchmarks/iteration-1.L4/zed-mixed-restart.json) records two native Joinbud sessions, two vtsls processes and two Biome proxies per launch. The harness checks termination before relaunching Zed with both roots, then checks termination again. All 12 observed processes exited. The profile uses explicit server selection, so Zed starts Joinbud for the ordinary worktree too. This exercises a full host restart. The in-window language server restart command remains unverified.
+The [two-session trace](../benchmarks/iteration-1.L4/zed-mixed-restart.json) records two native Joinbud sessions, two vtsls processes and two Biome proxies per launch. The harness checks termination before relaunching Zed with both roots, then checks termination again. All 12 observed processes exited. The profile uses explicit server selection, so Zed starts Joinbud for the ordinary worktree too. This exercises a full host restart. The [in-window restart](#joinbud-action-and-in-window-restart) is recorded separately.
 
-## Joinbud action test
+## Joinbud action and in-window restart
 
-Run `bun scripts/zed-test.ts --refactor` with the same isolated profile. The fixture opens on the route ID reference. Use the code action menu to choose the Joinbud rename from `invoice_detail` to `invoice-detail` and save. The observer requires a resolved two-edit action, a change notification to all three servers and exact file contents before recording a successful result. In the December 12 attempt the server offered the action, but macOS window capture became unavailable before selection was verified. The harness timed out and restored the test settings and files.
+Run `bun scripts/zed-test.ts --refactor --restart` with the same isolated profile. The fixture opens on the route ID reference. For this mode the harness enables Zed's toolbar code-actions button, so every step can be done with the pointer.
+
+1. Open the code actions from the toolbar and choose the Joinbud rename from `invoice_detail` to `invoice-detail`. Save the file. Closing the tab and choosing **Save** also works.
+2. When the terminal asks, restart the language server from the status bar's language server menu in the same window. If the file is closed, reopen it from the project panel.
+
+The observer records each server's process ID. The first check requires a two-edit action resolved by the original Joinbud process. All three servers must receive the change, and the saved file must match exactly. The second check requires a new Joinbud process ID while the same Zed process keeps running. That process must initialize with the synthetic root, open the saved file and report an empty diagnostic list. The original process must be gone, and the saved rename must still be on disk.
+
+On December 12 the server offered the action, but macOS window capture became unavailable before the selection could be verified. The harness timed out and restored the test settings and files.
+
+### Result on December 13, 2026
+
+The M1 Max run in Zed 1.32.0 passed both checks. Joinbud process 99528 resolved the two-site edit. Joinbud, vtsls and Biome received version 1, and the saved file matched the expected text. In the same Zed process, replacement Joinbud process 99685 initialized with the synthetic root and opened the saved file at version 0. It returned no diagnostics. [Recorded trace](../benchmarks/iteration-1.L4/zed-refactor-restart.json)
+
+The restart did not happen the way the harness prompt describes. **Restart Server** in the Joinbud submenu stopped that server and removed it from the menu, but no replacement started. **Restart All Servers** then stopped Biome and vtsls as well. All three servers started again together only after the editor was clicked, about 30 seconds later. The verified result is therefore an in-window restart and reattachment through the menu, not a single-server restart that relaunched on its own. The observer was killed without recording an exit event for the original process. The harness confirmed separately that process 99528 was no longer running.
+
+An earlier attempt the same day failed before the save check because the Biome proxy exited 9.5 seconds after launch. That happened while the regular Zed instance was still quitting.

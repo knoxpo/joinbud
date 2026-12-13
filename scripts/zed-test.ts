@@ -5,11 +5,14 @@ import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dir, '..');
 const refactor = process.argv.includes('--refactor');
+const restart = process.argv.includes('--restart');
 const mixed = process.argv.includes('--mixed');
 const measure = process.argv.includes('--measure');
 const startup = process.argv.includes('--startup');
 const control = process.argv.includes('--control');
 const interactive = measure || process.argv.includes('--interactive');
+assert(!restart || refactor, 'Use --restart with --refactor');
+assert(!refactor || !(mixed || startup || interactive || control));
 assert(!control || measure || startup);
 assert(!startup || !interactive);
 assert(!mixed || (!startup && !interactive));
@@ -111,6 +114,8 @@ async function run() {
   config.format_on_save = 'off';
   config.show_edit_predictions = false;
   config.show_completions_on_input = measure;
+  // A pointer-only toolbar entry for the refactor, so the run needs no shortcut.
+  config.toolbar = { ...config.toolbar, code_actions: refactor };
   config.languages.TypeScript.formatter = { language_server: { name: 'biome' } };
   config.languages.TypeScript.language_servers = servers;
   const biome = config.lsp.biome.binary.path;
@@ -227,7 +232,22 @@ async function run() {
         'exact saved two-site change',
         120000,
       );
-      assert(servers.every((s) => observed(s, 'textDocument/didChange')));
+      await until(
+        () => servers.every((s) => observed(s, 'textDocument/didChange')),
+        'three providers observing the edit',
+      );
+      const original = events().find((e) => e.server === 'joinbud' && e.method === 'spawn')?.pid;
+      assert(
+        original &&
+          observed('joinbud', 'resolvedRefactor', (e) => e.pid === original && e.edits === 2),
+      );
+      assert(
+        observed(
+          'joinbud',
+          'textDocument/didChange',
+          (e) => e.pid === original && (e.version ?? 0) > 0,
+        ),
+      );
       writeFileSync(
         join(result, 'refactor.json'),
         JSON.stringify(
@@ -244,6 +264,54 @@ async function run() {
         ) + '\n',
       );
       console.log('Verified saved Joinbud route refactor in Zed');
+      if (restart) {
+        console.log('Restart the Joinbud language server from the same Zed window.');
+        await until(
+          () => {
+            const trace = events().filter((e) => e.server === 'joinbud');
+            const fresh = trace.findLast((e) => e.method === 'spawn')?.pid;
+            if (!fresh || fresh === original || child.exitCode !== null) return false;
+            const session = trace.filter((e) => e.pid === fresh);
+            return (
+              session.some((e) => e.method === 'initialize' && e.synthetic) &&
+              session.some((e) => e.method === 'textDocument/didOpen') &&
+              session.some((e) => e.method === 'diagnostics' && e.rules?.length === 0) &&
+              !session.some((e) => e.method === 'exit') &&
+              !command(['ps', '-axo', 'pid=']).trim().split(/\s+/).map(Number).includes(original)
+            );
+          },
+          'a replacement Joinbud process analyzing the saved file in the same Zed session',
+          180000,
+        );
+        const trace = events();
+        const replacement = trace.findLast(
+          (e) => e.server === 'joinbud' && e.method === 'spawn',
+        )?.pid;
+        assert(replacement && replacement !== original && child.exitCode === null);
+        assert.equal(
+          readFileSync(fixture, 'utf8'),
+          text.replaceAll('invoice_detail', 'invoice-detail'),
+        );
+        writeFileSync(
+          join(result, 'in-window.json'),
+          JSON.stringify(
+            {
+              host,
+              platform: process.platform,
+              arch: process.arch,
+              verifiedAt: new Date().toISOString(),
+              hostPid: child.pid,
+              original,
+              replacement,
+              savedReferences: 2,
+              events: trace,
+            },
+            null,
+            2,
+          ) + '\n',
+        );
+        console.log('Verified in-window restart and diagnostics with the saved rename intact.');
+      }
       return;
     }
     await until(
