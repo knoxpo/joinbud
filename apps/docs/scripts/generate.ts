@@ -1,15 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { createHighlighterCore } from '@shikijs/core';
-import { createJavaScriptRegexEngine } from '@shikijs/engine-javascript';
-import typescript from '@shikijs/langs/typescript';
-import githubLight from '@shikijs/themes/github-light';
 import { Index } from 'flexsearch';
 import { loader, type StaticSource } from 'fumadocs-core/source';
 import type { ReferencePage } from '../src/model';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
-import { guidePages } from './guides';
+import { type GuideFile, guideFiles } from './guides';
+import { disposeHighlighter, highlightTokens } from './highlight';
 import {
   contextualExamples,
   createProgram,
@@ -42,29 +39,14 @@ const tables = JSON.parse(worker.stdout.toString()) as Record<
   string,
   NonNullable<ReferencePage['properties']>
 >;
-const shiki = await createHighlighterCore({
-  langs: [typescript],
-  themes: [githubLight],
-  engine: createJavaScriptRegexEngine(),
+const highlight = highlightTokens;
+
+const files: GuideFile[] = await guideFiles();
+files.push({
+  type: 'meta',
+  path: 'examples/meta.json',
+  data: { title: 'Examples', defaultOpen: false },
 });
-
-function highlight(code: string) {
-  const lines = shiki.codeToTokens(code.trimEnd(), {
-    lang: 'typescript',
-    theme: 'github-light',
-  }).tokens;
-  return lines.flatMap((line, index) => [
-    ...(index ? [{ text: '\n', color: '' }] : []),
-    ...line.map((token) => ({ text: token.content, color: token.color ?? '' })),
-  ]);
-}
-
-const files: StaticSource<{
-  pageData: Omit<ReferencePage, 'url'>;
-  metaData: { title: string };
-}>['files'] = [];
-for (const { slug, ...data } of await guidePages())
-  files.push({ type: 'page', path: `guides/${slug}.md`, data });
 const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? basename(path, '.ts');
 const exampleUrl = (path: string) => `/docs/examples/${exampleSlug(path)}`;
 for (const path of examplePaths) {
@@ -80,6 +62,7 @@ for (const path of examplePaths) {
       title,
       section: 'Examples',
       description,
+      source: path.slice(root.length + 1),
       code: highlight(code),
       members: [],
       examples: [],
@@ -87,7 +70,14 @@ for (const path of examplePaths) {
     },
   });
 }
+const apiFolders = new Set<string>();
 for (const entry of entries) {
+  const folder = `api/${entry.packageName.replace('@joinbud/', '')}`;
+  for (let at = folder.indexOf('/', 4); ; at = folder.indexOf('/', at + 1)) {
+    const prefix = at === -1 ? folder : folder.slice(0, at);
+    apiFolders.add(prefix);
+    if (at === -1) break;
+  }
   files.push({
     type: 'page',
     path: `api/${entry.packageName.replace('@joinbud/', '')}/${entry.name}.md`,
@@ -103,8 +93,28 @@ for (const entry of entries) {
     },
   });
 }
-shiki.dispose();
-const source = loader({ source: { files }, baseUrl: '/docs' });
+files.push({
+  type: 'meta',
+  path: 'api/meta.json',
+  data: { title: 'API reference', defaultOpen: true },
+});
+for (const folder of apiFolders)
+  files.push({
+    type: 'meta',
+    path: `${folder}/meta.json`,
+    data: { title: `@joinbud/${folder.slice(4)}`, defaultOpen: false },
+  });
+disposeHighlighter();
+const source = loader({
+  source: {
+    files: files as StaticSource<{
+      pageData: Omit<ReferencePage, 'url'>;
+      metaData: GuideFile['data'];
+    }>['files'],
+  },
+  baseUrl: '/docs',
+});
+const tree = source.getPageTree();
 const pages = source.getPages().map((page) => ({ ...page.data, url: page.url }));
 const urls = new Set(pages.map((page) => page.url));
 if (urls.size !== pages.length) throw new Error('Two reference pages have the same URL');
@@ -112,6 +122,9 @@ for (const page of pages) {
   for (const link of page.examples) {
     if (!urls.has(link)) throw new Error(`Broken example link in ${page.title}: ${link}`);
   }
+  for (const [, link] of page.html?.matchAll(/href="(\/docs[^"#]*)/g) ?? [])
+    if (!urls.has(link.replace(/\/$/, '')))
+      throw new Error(`Broken documentation link in ${page.source}: ${link}`);
 }
 const index = new Index({ tokenize: 'forward' });
 for (const [id, page] of pages.entries()) {
@@ -132,7 +145,7 @@ await index.export((key, data) => {
 });
 const output = join(docsDir, '.source');
 await mkdir(output, { recursive: true });
-await writeFile(join(output, 'reference.json'), JSON.stringify({ pages, search }));
+await writeFile(join(output, 'reference.json'), JSON.stringify({ pages, search, tree }));
 const snapshotPath = join(docsDir, 'api-inventory.json');
 const snapshot = inventorySnapshot(entries, exampleUrl);
 if (process.argv.includes('--check')) {

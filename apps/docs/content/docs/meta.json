@@ -1,0 +1,19 @@
+{
+  "sections": [
+    { "title": "Getting started", "pages": ["index", "installation", "quick-start"] },
+    {
+      "title": "Concepts",
+      "pages": [
+        "signals",
+        "dependency-injection",
+        "react",
+        "forms",
+        "resources",
+        "routing",
+        "server-rendering",
+        "compiler"
+      ]
+    },
+    { "title": "Tooling", "pages": ["cli", "editors"] }
+  ]
+}

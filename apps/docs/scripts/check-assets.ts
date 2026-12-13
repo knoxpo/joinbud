@@ -54,7 +54,7 @@ async function verify() {
   assert.equal(index.search('thereisnosuchsymbol').length, 0);
   assert.ok(
     published.pages
-      .filter((p) => p.section !== 'Guides')
+      .filter((p) => !p.html)
       .every((p) => new Set(p.code.map((t) => t.color).filter(Boolean)).size > 1),
   );
   console.log(
