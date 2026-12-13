@@ -61,3 +61,21 @@ The [two-session trace](../benchmarks/iteration-1.L4/zed-mixed-restart.json) rec
 ## Joinbud action test
 
 Run `bun scripts/zed-test.ts --refactor` with the same isolated profile. The fixture opens on the route ID reference. Use the code action menu to choose the Joinbud rename from `invoice_detail` to `invoice-detail` and save. The observer requires a resolved two-edit action, a change notification to all three servers and exact file contents before recording a successful result. In the December 12 attempt the server offered the action, but macOS window capture became unavailable before selection was verified. The harness timed out and restored the test settings and files.
+
+## Hover, highlighting and in-window restart
+
+Run `bun scripts/zed-test.ts --hover --control`, then `bun scripts/zed-test.ts --hover`. The profile enables LSP semantic tokens for TypeScript. Each run waits for the vtsls `semanticTokens/full` response, then runs `editor: hover` on `item.quantity`. The observer records SHA-256 digests of the hover contents and token data, never the payloads. The enabled run requires the same hover and token digests as the control and no Joinbud hover on the ordinary symbol. Results go to `test-results/zed-host/hover-{control,enabled}.json`.
+
+`--refactor` now continues after the saved rename: it runs `editor: restart language server` and requires a new Joinbud process, a fresh `didOpen` of the document and new Joinbud diagnostics while the window stays open. The PIDs are recorded in `refactor.json`.
+
+When the app that launches the test has macOS Accessibility permission, the harness runs these palette actions itself through System Events. Otherwise it prints the keys to press. The code action choice in `--refactor` stays manual.
+
+On December 13, 2026, on an M5 Max without that permission, an enabled `--hover` run recorded the vtsls hover and token digests. The token digest matched a Joinbud-off diagnostics run. The control hover and the refactor-and-restart run were not completed there; they remain for the M1 Max.
+
+### Preparing a profile
+
+The harness expects:
+
+- `.tools/editors/zed-profile`, created by one launch with `--user-data-dir`, with `session.trust_all_worktrees` set so language servers run. The Biome extension and vtsls are installed in it.
+- The Joinbud extension in `extensions/installed/joinbud-lsp`: the built `joinbud_zed.wasm` as `extension.wasm`, plus `editors/zed/extension.toml` with a `[lib]` table (`kind = "Rust"`, `version = "0.7.0"`).
+- `test-results/zed-workspace`, whose `package.json` depends on `@joinbud/router`. Joinbud analyzes only packages that declare a Joinbud dependency. It also needs a `tsconfig.json` and a `biome.json` with the recommended linter rules.

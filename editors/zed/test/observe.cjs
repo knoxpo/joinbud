@@ -2,6 +2,9 @@
 // are written to the test trace; neither document contents nor message payloads are logged.
 const { spawn } = require('node:child_process');
 const { appendFileSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+// Digests compare responses between runs without logging their contents.
+const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const [name, program, ...args] = process.argv.slice(2);
 if (!['joinbud', 'vtsls', 'biome'].includes(name) || !program || !process.env.JOINBUD_ZED_TRACE)
   throw Error('Missing isolated observer settings');
@@ -81,7 +84,8 @@ function observe(direction, msg) {
       rules: params.diagnostics.map((d) => String(d.code)),
       version: params.version,
     });
-  const request = pending.get(msg.id);
+  // A server-to-client request reuses the id space of client requests: only responses match.
+  const request = msg.method ? undefined : pending.get(msg.id);
   if (!request) return;
   const { method, start } = request;
   const elapsedMs = now() - start;
@@ -102,7 +106,15 @@ function observe(direction, msg) {
       method: 'resolvedRefactor',
       edits: result.edit.documentChanges.reduce((sum, d) => sum + d.edits.length, 0),
     });
-  if (method === 'textDocument/hover') event({ method: 'hovered', elapsedMs });
+  if (method === 'textDocument/hover')
+    event({ method: 'hovered', elapsedMs, digest: result ? digest(result.contents) : null });
+  if (method.startsWith('textDocument/semanticTokens') && Array.isArray(result?.data))
+    event({
+      method: 'tokens',
+      request: method,
+      count: result.data.length / 5,
+      digest: digest(result.data),
+    });
   if (method === 'textDocument/diagnostic')
     event({
       method: 'diagnostics',
