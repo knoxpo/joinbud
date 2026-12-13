@@ -78,6 +78,17 @@ fn member(file: &Path, root: &Path) -> bool {
     }
     true
 }
+/// The route `files` directory, if it is an application subdirectory: never the root, `..`, an
+/// absolute path, or a link resolving outside the application, so nothing outside is listed.
+fn files_dir(root: &Path, dir: &str) -> Option<PathBuf> {
+    let dir = normalized(&root.join(dir));
+    let (real_dir, real_root) = (dir.canonicalize().ok()?, root.canonicalize().ok()?);
+    (dir.starts_with(root)
+        && dir != root
+        && real_dir.starts_with(&real_root)
+        && real_dir != real_root)
+        .then_some(dir)
+}
 fn collect_sources(dir: &Path, depth: usize, out: &mut VecDeque<PathBuf>) {
     // ponytail: depth/count bounds mirror the generator's limits; the graph walk enforces bytes.
     if depth > 48 || out.len() > 2048 {
@@ -189,12 +200,11 @@ pub fn load(
             pending.push_back(path);
         }
     }
-    if let Some(dir) = config["files"].as_str() {
-        let dir = normalized(&root.join(dir));
-        // Same boundary as the generator: an application subdirectory, never `..` or absolute.
-        if dir.starts_with(root) && dir != root {
-            collect_sources(&dir, 0, &mut pending);
-        }
+    if let Some(dir) = config["files"]
+        .as_str()
+        .and_then(|dir| files_dir(root, dir))
+    {
+        collect_sources(&dir, 0, &mut pending);
     }
     if pending.is_empty() {
         return Err(io::Error::other(
@@ -264,4 +274,25 @@ pub fn load(
         catalog: routes::index(modules),
         files,
     })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::files_dir;
+    use std::{fs, os::unix::fs::symlink};
+
+    #[test]
+    fn route_files_stay_inside_the_application_through_links() {
+        let base = std::env::temp_dir().join(format!("joinbud-files-dir-{}", std::process::id()));
+        let (app, outside) = (base.join("app"), base.join("outside"));
+        fs::create_dir_all(app.join("src/routes")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        symlink(&outside, app.join("linked")).unwrap();
+        symlink(&app, app.join("self")).unwrap();
+        assert_eq!(files_dir(&app, "src/routes"), Some(app.join("src/routes")));
+        for rejected in ["linked", "self", "..", "/tmp", ".", "missing"] {
+            assert_eq!(files_dir(&app, rejected), None, "{rejected}");
+        }
+        fs::remove_dir_all(&base).unwrap();
+    }
 }

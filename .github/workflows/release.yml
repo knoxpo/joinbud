@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish to npm, the VS Code Marketplace, Open VSX and a draft GitHub release
+        description: Publish to npm, the VS Code Marketplace, Open VSX and a draft GitHub release (tag refs only)
         type: boolean
         default: false
 permissions:
@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -46,6 +48,8 @@ jobs:
       JOINBUD_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -66,6 +70,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -87,6 +93,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -121,7 +129,8 @@ jobs:
 
   publish:
     needs: assemble
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    # Only a version tag publishes; a manual run must also be dispatched on that tag.
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
     runs-on: ubuntu-24.04
     # Configure required reviewers on this environment so every publish waits for approval.
     environment: release
@@ -130,6 +139,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -142,15 +153,15 @@ jobs:
         with:
           name: release
           path: dist/release
+      - name: Create a draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(bun scripts/release.ts check)"
+          gh release view "v$version" >/dev/null 2>&1 || gh release create "v$version" dist/release/github/* --draft --generate-notes --title "Joinbud $version" --verify-tag
       - name: Publish to npm, the VS Code Marketplace and Open VSX
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: bun scripts/release.ts publish --yes
-      - name: Create a draft GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="$(bun scripts/release.ts check)"
-          gh release create "v$version" dist/release/github/* --draft --generate-notes --title "Joinbud $version" --verify-tag

@@ -352,7 +352,18 @@ function publish() {
       `Missing platform package for ${platform.npm}; gather every native job first`,
     );
   const tag = version.includes('-') ? 'next' : 'latest';
-  for (const file of sorted)
+  for (const file of sorted) {
+    // `joinbud-cli-darwin-arm64-0.1.0.tgz` is `@joinbud/cli-darwin-arm64`. Versions already on npm
+    // are skipped, so a run that failed part-way can be repeated.
+    const name = `@joinbud/${file.slice('joinbud-'.length, -`-${version}.tgz`.length)}`;
+    const existing = Bun.spawnSync(['npm', 'view', `${name}@${version}`, 'version'], {
+      stdout: 'pipe',
+      stderr: 'ignore',
+    });
+    if (live && existing.exitCode === 0 && existing.stdout.toString().trim() === version) {
+      console.log(`${name}@${version} is already published; skipping.`);
+      continue;
+    }
     run([
       'npm',
       'publish',
@@ -364,13 +375,21 @@ function publish() {
       ...(live && process.env.CI ? ['--provenance'] : []),
       ...(live ? [] : ['--dry-run']),
     ]);
+  }
   const vsix = readdirSync(dirs.vscode).find((file) => file.endsWith('.vsix'));
   assert(vsix, 'Missing .vsix; run the editors step');
   const vsce = join(root, 'node_modules/@vscode/vsce/vsce');
   const ovsx = join(root, 'node_modules/ovsx/lib/ovsx');
   if (live) {
-    run([process.execPath, vsce, 'publish', '--packagePath', join(dirs.vscode, vsix)]);
-    run([process.execPath, ovsx, 'publish', join(dirs.vscode, vsix)]);
+    run([
+      process.execPath,
+      vsce,
+      'publish',
+      '--skip-duplicate',
+      '--packagePath',
+      join(dirs.vscode, vsix),
+    ]);
+    run([process.execPath, ovsx, 'publish', '--skip-duplicate', join(dirs.vscode, vsix)]);
   } else {
     console.log(`dry run: would publish ${vsix} to the VS Code Marketplace and Open VSX`);
   }

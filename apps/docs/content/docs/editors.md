@@ -44,10 +44,7 @@ Each eligible workspace folder gets its own server. If the server crashes it res
 
 Install **Joinbud** from Zed's extension gallery (**zed: extensions**). The extension registers the Joinbud language server for TypeScript and TSX.
 
-When it starts, the extension looks for `joinbud` on the `PATH` of the project's worktree:
-
-- If it finds one, it uses it. A CLI you installed with npm, the install script or a development install always wins.
-- Otherwise, it downloads the latest Joinbud release for your platform from GitHub Releases, keeps it in the extension's own directory and removes older downloaded versions. Prebuilt releases cover macOS (Apple silicon and Intel), Linux with glibc (x64 and arm64) and Windows x64.
+The extension runs the `joinbud` it finds on the `PATH` of the project's worktree, with fixed arguments. It never downloads a binary and ignores `lsp.joinbud.binary.path`, so a cloned project cannot choose the executable. [Install the CLI](/docs/installation) first, through npm, the install script or a development install.
 
 After installing or updating the CLI, run **editor: restart language server**.
 

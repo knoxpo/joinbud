@@ -578,7 +578,13 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         if (attempt !== attempts || disposed) return { status: 'superseded' };
         seen.add(result.href);
         attempt = attempts + 1;
-        result = await navigate(result.href, settings);
+        // Expectations describe the original target's plan; the redirect target has its own.
+        result = await navigate(result.href, {
+          ...settings,
+          expectedPlan: undefined,
+          expectedRootId: undefined,
+          expectedGeneration: undefined,
+        });
       }
       return result;
     },

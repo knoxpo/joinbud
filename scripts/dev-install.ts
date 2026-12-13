@@ -247,9 +247,11 @@ function uninstall() {
   if (state?.rc && existsSync(state.rc))
     writeFileSync(state.rc, stripBlock(readFileSync(state.rc, 'utf8')));
   unlinkPackages();
-  rmSync(home, { recursive: true, force: true });
+  // Remove only what install wrote, so a JOINBUD_DEV_HOME pointing at a shared folder is safe.
+  for (const path of [bin, envFile, stateFile]) rmSync(path, { recursive: true, force: true });
+  if (existsSync(home) && readdirSync(home).length === 0) rmSync(home, { recursive: true });
   console.log(
-    `Removed ${home}${state?.rc ? ` and its block in ${state.rc}` : ''}. Editor extensions stay installed; remove them from the editor if needed.`,
+    `Removed the development install from ${home}${state?.rc ? ` and its block in ${state.rc}` : ''}. Editor extensions stay installed; remove them from the editor if needed.`,
   );
 }
 

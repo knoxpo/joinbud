@@ -49,7 +49,8 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "cannot download $base/SHA256SUMS"
-archive="$(sed -n "s/^[0-9a-f]\{64\}  \(joinbud-.*-$target\.tar\.gz\)$/\1/p" "$tmp/SHA256SUMS" | head -n 1)"
+# A plain file name only: no directories, so the download cannot land outside $tmp.
+archive="$(sed -n "s/^[0-9a-f]\{64\}  \(joinbud-[A-Za-z0-9._-]*-$target\.tar\.gz\)$/\1/p" "$tmp/SHA256SUMS" | head -n 1)"
 [ -n "$archive" ] || fail "no release archive for $target"
 fetch "$base/$archive" "$tmp/$archive" || fail "cannot download $archive"
 
@@ -62,10 +63,13 @@ fi
 [ "$expected" = "$actual" ] || fail "checksum mismatch for $archive"
 
 mkdir -p "$prefix/bin"
-tar -xzf "$tmp/$archive" -C "$tmp"
+mkdir "$tmp/extract"
+# Extract only the two binaries, and refuse links so install copies the archived files themselves.
+tar -xzf "$tmp/$archive" -C "$tmp/extract" joinbud joinbud-compiler ||
+  fail "$archive does not contain joinbud and joinbud-compiler"
 for tool in joinbud joinbud-compiler; do
-  [ -f "$tmp/$tool" ] || fail "$archive does not contain $tool"
-  install -m 0755 "$tmp/$tool" "$prefix/bin/$tool"
+  [ -f "$tmp/extract/$tool" ] && [ ! -L "$tmp/extract/$tool" ] || fail "$archive has no regular file $tool"
+  install -m 0755 "$tmp/extract/$tool" "$prefix/bin/$tool"
 done
 
 echo "Installed $("$prefix/bin/joinbud" --version) to $prefix/bin"

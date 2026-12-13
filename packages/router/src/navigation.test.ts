@@ -761,7 +761,10 @@ test('A-78: redirect cycles settle as a bounded redirect-loop and same-URL navig
   });
   expect(nav.current()).toBe(home);
   expect(loc.current().href).toBe('/home');
-  const followed = await nav.navigate('/c', { maxRedirects: 1 });
+  const matcher = createRouteMatcher(routes, { rootId: 'r' });
+  const planC = (await matcher.recognize('/c')).matches.map((m) => m.instanceKey);
+  // The expected plan belongs to the requested URL and is not reapplied to the redirect target.
+  const followed = await nav.navigate('/c', { maxRedirects: 1, expectedPlan: planC });
   expect(followed.status).toBe('committed');
   const before = nav.current();
   assert(before);

@@ -73,17 +73,35 @@ fn bun(root: &Path) -> io::Result<Command> {
     cmd.current_dir(root).env("JOINBUD_COMPILER", compiler()?);
     Ok(cmd)
 }
+/// The JavaScript entry point a package declares for `tool`. Bun runs it directly, so this
+/// works the same on every platform: Bun's `node_modules/.bin` shims differ on Windows.
 fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
-    let candidate = root
-        .join("node_modules/.bin")
-        .join(format!("{tool}{}", if cfg!(windows) { ".cmd" } else { "" }));
+    let package = match tool {
+        "tsc" => "typescript",
+        other => other,
+    };
+    let dir = root.join("node_modules").join(package);
+    let missing = || {
+        err(format!(
+            "Missing local {tool}. Install dependencies in {}",
+            root.display()
+        ))
+    };
+    let manifest: Value = fs::read_to_string(dir.join("package.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .ok_or_else(missing)?;
+    let entry = match &manifest["bin"] {
+        Value::String(path) => Some(path.as_str()),
+        Value::Object(map) => map.get(tool).and_then(Value::as_str),
+        _ => None,
+    }
+    .ok_or_else(missing)?;
+    let candidate = dir.join(entry);
     if candidate.is_file() {
         Ok(candidate)
     } else {
-        Err(err(format!(
-            "Missing local {tool}. Install dependencies in {}",
-            root.display()
-        )))
+        Err(missing())
     }
 }
 fn tsc(root: &Path) -> io::Result<()> {
@@ -207,7 +225,18 @@ fn create(dest: &Path, source: Option<&Path>, link: bool) -> io::Result<()> {
     let mode = match source {
         Some(dir) => Packages::Archives(dir),
         None if link || env::var_os("JOINBUD_DEV_ROOT").is_some() => Packages::Linked,
-        None if repo.join("packages/signals/dist/index.js").is_file() => Packages::Workspace,
+        // Only a debug build packs the checkout it was built from: a release binary must not
+        // trust whatever exists at its CI runner's build path on a user's machine.
+        None if cfg!(debug_assertions)
+            && PACKAGES.iter().all(|pkg| {
+                repo.join("packages")
+                    .join(pkg)
+                    .join("dist/index.js")
+                    .is_file()
+            }) =>
+        {
+            Packages::Workspace
+        }
         None => Packages::Registry,
     };
     match mode {
