@@ -24,8 +24,22 @@ ROUTE-21: a retained route instance reruns its entry checks and resolvers only w
 
 A renderer can use `retain(match.instanceKey, snapshot)` from a commit-phase lifecycle hook. It receives an idempotent release callback. A lease activates the route and its ancestors. Retired services stay alive until mounted consumers release their leases. Reading a snapshot during render has no activation effect. The owner of the supplied application/request injector disposes that root after disposing the navigation controller and releasing mounted consumers.
 
+## Browser unload
+
+Reload, tab closure and leaving the document for another site are browser unloads, not navigations (ROUTE-19). The router never runs `canDeactivate` or `LEAVE_CONFIRMATION` for them, because a browser cannot wait for an asynchronous answer while unloading. It also adds no `beforeunload` listener of its own. Work in flight is abandoned with the document, and a completed server mutation is not rolled back.
+
+An application that wants the browser's native prompt for unsaved work registers `beforeunload` itself, reading the same state its leave guard reads:
+
+```ts
+addEventListener('beforeunload', (event) => {
+  if (draft.text) event.preventDefault();
+});
+```
+
+The browser decides whether and how to show that prompt. It needs prior user interaction on the page and cannot show custom text. Dismissing it keeps the document, the committed route and its state. Leave guards still handle in-app navigation, including back and forward between router-owned entries.
+
 ## Browser history and verification
 
 A denied or failed pop between known history entries restores the last committed entry using its lineage, index and key. The controller consumes the matching restoration notification once. A foreign entry with an unknown index reports `history-recovery-required` through `onHistoryError` and preserves the committed UI/draft. The host can present an explicit recovery action. A managed push during an outstanding restoration fails with `history-recovery-pending`.
 
-Run `bun test packages/router` plus the [browser fixture](routing-headless.md). The Chrome fixture checks an edited invoice, a denied back navigation, restoration after exactly one leave check, and an unknown-entry recovery without a repeated guard call. Unit tests also exercise failed and late resolvers, preserved route identities, DI activation/disposal, typed outcomes, interleaved request roots and the expected-plan check. HTTP transport, streaming completion, HTML fallback boundaries and hydration have separate 1.R4/1.6 gates.
+Run `bun test packages/router` plus the [browser fixture](routing-headless.md). The Chrome fixture checks an edited invoice, a denied back navigation, restoration after exactly one leave check, an unknown-entry recovery without a repeated guard call, and the browser-unload policy: a reload never runs the leave guard, and an application `beforeunload` handler prompts only while the draft is dirty. Unit tests also exercise failed and late resolvers, preserved route identities, DI activation/disposal, typed outcomes, interleaved request roots and the expected-plan check. HTTP transport, streaming completion, HTML fallback boundaries and hydration have separate 1.R4/1.6 gates.
