@@ -24,4 +24,5 @@ if (task === 'check') {
 if (task !== 'dev') {
   run(docsDir, bun, '--bun', 'vite', 'build');
   run(docsDir, bun, 'scripts/check-assets.ts');
+  run(docsDir, bun, 'scripts/static-routes.ts');
 }

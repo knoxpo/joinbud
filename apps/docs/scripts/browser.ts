@@ -17,37 +17,64 @@ try {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto(`http://127.0.0.1:${address.port}/docs`);
-    await page.getByRole('heading', { name: 'Joinbud documentation' }).waitFor();
-    const search = page.getByRole('searchbox');
-    await search.fill('subscrib');
-    await page.getByRole('link', { name: 'ReadonlySignal', exact: true }).click();
-    await page.getByRole('heading', { name: 'ReadonlySignal' }).waitFor();
+    await page.goto(`http://127.0.0.1:${address.port}/`);
+    await page.getByRole('heading', { name: /Fine-grained React/, level: 1 }).waitFor();
+    assert.ok((await page.locator('.jb-window pre span[style]').count()) > 1);
+    await page.getByRole('link', { name: 'Read the docs' }).click();
+    await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
+    assert.match(page.url(), /\/docs$/);
+    const sidebar = page.locator('#nd-sidebar');
+    for (const group of ['Getting started', 'Concepts', 'API reference', 'Project records'])
+      assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
+    const openSearch = async (query: string) => {
+      await page
+        .getByRole('button', { name: /search/i })
+        .first()
+        .click();
+      const input = page.getByRole('dialog').getByRole('combobox');
+      await input.fill(query);
+      return page.getByRole('dialog');
+    };
+    let dialog = await openSearch('subscrib');
+    await dialog
+      .getByRole('option')
+      .filter({ hasText: /signalsReadonlySignal$/ })
+      .first()
+      .click();
+    await page.getByRole('heading', { name: 'ReadonlySignal', level: 1 }).waitFor();
     assert.ok(await page.getByRole('cell', { name: /Registers an observer/ }).isVisible());
     assert.ok((await page.locator('pre span[style]').count()) > 1);
-    await page.getByRole('button', { name: 'Copy code' }).click();
-    await page.getByText('Copied', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Copy Text' }).first().click();
+    await page.getByRole('button', { name: 'Copied Text' }).first().waitFor();
     assert.equal(
-      await page.evaluate(() => navigator.clipboard.readText()),
-      await page.locator('pre code').textContent(),
+      (await page.evaluate(() => navigator.clipboard.readText())).trim(),
+      (await page.locator('pre code').first().textContent())?.trim(),
     );
-    await page.locator('article').getByRole('link', { name: 'counter' }).click();
-    await page.getByRole('heading', { name: 'counter' }).waitFor();
+    await page.locator('#nd-page').getByRole('link', { name: 'counter' }).click();
+    await page.getByRole('heading', { name: 'counter', level: 1 }).waitFor();
     await page.reload();
-    await page.getByRole('heading', { name: 'counter' }).waitFor();
-    assert.ok((await page.locator('pre').textContent())?.includes('unsubscribe()'));
-    await search.fill('thereisnosuchsymbol');
-    await page.getByText('No matching pages.').waitFor();
-    await search.fill('Architecture diagrams');
-    await page
-      .getByRole('navigation', { name: 'Documentation' })
-      .getByRole('link', { name: 'Architecture diagrams', exact: true })
+    await page.getByRole('heading', { name: 'counter', level: 1 }).waitFor();
+    assert.ok((await page.locator('pre').first().textContent())?.includes('unsubscribe()'));
+    dialog = await openSearch('thereisnosuchsymbol');
+    await dialog.getByText('No matching pages.').waitFor();
+    await page.keyboard.press('Escape');
+    // An authored guide embeds checked example source and links between pages in the client.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    assert.ok((await page.locator('#nd-page pre.shiki').count()) > 0);
+    await page.getByRole('button', { name: 'Toggle Theme' }).first().click();
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+    dialog = await openSearch('Architecture diagrams');
+    await dialog
+      .getByRole('option')
+      .filter({ hasText: /ConceptsArchitecture diagrams$/ })
+      .first()
       .click();
     await page.getByRole('heading', { name: 'Build-time and runtime separation' }).waitFor();
     await page.waitForFunction(
       (count) =>
-        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).length === count &&
-        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).every(
+        Array.from(document.querySelectorAll<HTMLImageElement>('#nd-page img')).length === count &&
+        Array.from(document.querySelectorAll<HTMLImageElement>('#nd-page img')).every(
           (img) => img.complete && img.naturalWidth > 0 && Boolean(img.alt),
         ),
       galleryCount,
@@ -65,7 +92,7 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} passed navigation, direct reload, highlighting, positive/negative docs search and all 18 loaded architecture diagrams.`,
+      `Chrome ${browser.version()} passed the Fumadocs layout, sidebar groups, search dialog, direct reload, highlighting, copy, theme toggle and all 18 loaded architecture diagrams.`,
     );
   } finally {
     await browser.close();

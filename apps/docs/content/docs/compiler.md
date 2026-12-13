@@ -1,0 +1,110 @@
+# Compiler and Vite
+
+Joinbud's packages are ordinary JavaScript and work without any build step beyond TypeScript. The native compiler, written in Rust, adds three optional features on top: a saved, typed route contract generated from your route declarations, compiled components that read signals without explicit hooks, and build-time analysis of unused services. It also powers hot service replacement in development.
+
+You use the compiler through the Vite plugin from `@joinbud/vite`, and through the [CLI](cli.md), which runs the same analysis in `joinbud check` and in the language server.
+
+## The Vite plugin
+
+Add `joinbud()` before the React plugin:
+
+```ts
+import { joinbud } from '@joinbud/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    joinbud({ routes: true, transforms: true, compiler: { binary: process.env.JOINBUD_COMPILER } }),
+    react(),
+  ],
+  build: { manifest: true },
+});
+```
+
+| Option       | Effect                                                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`     | Generate the saved route contract configured by `joinbud.routes.json` before bundling, and regenerate it when route sources change |
+| `transforms` | Compile components marked with `'use joinbud'` and write a provider analysis report for production builds                          |
+| `compiler`   | Native compiler settings: `binary` (path to `joinbud-compiler`), `timeoutMs` per operation and `maxPending` concurrent analyses    |
+
+The `joinbud` CLI sets `JOINBUD_COMPILER` for every Bun process it starts, and the configuration above, which `joinbud create` writes for you, passes it to the plugin, so builds always use the compiler that matches your CLI. A feature you enable fails explicitly if the native compiler is unavailable.
+
+## Route generation
+
+Place `joinbud.routes.json` next to your application's `package.json`:
+
+```json
+{ "entry": "src/routes.ts" }
+```
+
+| Field            | Meaning                                                                      |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `entry`          | A TypeScript module that exports a `defineRoutes` tree                       |
+| `exportName`     | The export to read from `entry`; defaults to `routes`                        |
+| `files`          | A directory of file-convention routes                                        |
+| `serverPolicies` | A module of server-only guards and resolvers, such as `src/access.server.ts` |
+| `clientPolicies` | A module of browser-only guards and resolvers                                |
+
+`entry` and `files` can be used together or alone. The compiler follows static local imports, including literal lazy `loadChildren` modules.
+
+Run `joinbud routes generate`, or let the Vite plugin and `joinbud check` do it. The result is `.joinbud/routes.ts`, which exports:
+
+- `routes` and `lazyAncestors`, to pass to `createRouteMatcher` with a stable root ID
+- the `RouteId` and `NavigationTarget` types
+- `CanActivateFn<Id>`, `CanDeactivateFn<Id>` and `ResolveFn<Id, Value>` for typing policy callbacks against a specific route
+- `routeGeneration` and `routeGenerationSignal`, to pass as `generation` and `generationSignal` to `createNavigation`
+
+`joinbud routes check` fails if the saved file is missing or stale. The generated file includes a SHA-256 revision of its inputs and is replaced atomically, so a failed generation leaves the last good contract in place.
+
+### File conventions
+
+With `files` set, directories under that folder become routes:
+
+| Source          | Meaning                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `page.tsx`      | The route's component, loaded on demand through `loadComponent`                                         |
+| `layout.tsx`    | A layout that renders its children; a `page.tsx` next to it becomes its index child                     |
+| `route.ts`      | `export const route = { ... }` with a literal `id` and any query codecs, providers, guards or resolvers |
+| `[workspaceId]` | A path parameter inherited by descendants                                                               |
+| `@inspector`    | Places the nested route in the `inspector` named outlet                                                 |
+
+Literal directories sort ahead of parameter directories. A route without an authored ID gets one derived from its folder path with a `file:` prefix. Duplicate IDs fail generation.
+
+### Server and client policies
+
+Policy modules export a `policies` object keyed by route ID, with `canActivate`, `canActivateChild` and `resolve` entries. Vite imports only the module for the target being built, so server-only code never reaches the browser bundle. When you use `serverPolicies`, configure a browser `loadData` endpoint; see [Server rendering](server-rendering.md#routes-on-the-server).
+
+### Editing routes during development
+
+When a route edit is saved, the plugin regenerates the contract and announces the new revision instead of reloading the page. Navigation created with the expired `routeGenerationSignal` declines new attempts but keeps the current page, form drafts and history. Save any drafts, then reload to adopt the new routes. A rejected edit shows the diagnostic and keeps the last good contract.
+
+## Compiled components
+
+With `transforms: true`, put the `'use joinbud'` directive inside the body of a named, top-level, synchronous function component whose body ends by returning its JSX. Inside it, plain `const` declarations can create a signal, inject a service, or derive a value from earlier local signals, and the returned JSX can read signals directly. The compiler lowers these to the explicit React hooks, so React still renders the component.
+
+Unsupported code, such as conditional state or hooks inside the returned expression, produces the diagnostic `JB-REACT-001` at its source location, in the build, in `joinbud check` and in your editor. Compiled components opt out of React Compiler memoization; other components remain eligible.
+
+## Provider analysis
+
+For a private, top-level token or service that nothing references, the compiler can mark the descriptor as pure so the bundler can drop it. Exported or referenced descriptors keep their normal semantics. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them.
+
+## Hot service replacement
+
+In development, `joinbudHotDescriptors()` from `@joinbud/vite/hmr` attaches stable descriptor IDs to `.joinbud.ts` modules. A `createHotRegistry` from `@joinbud/devtools` then swaps a service implementation in place: compatible replacements keep existing callbacks working, and incompatible ones return a new mount key so you can remount the owning React subtree. Keep this code behind a development-only entry, such as `if (import.meta.hot)`.
+
+::example hot-replacement
+
+`inspectRuntime(target)` from `@joinbud/devtools` reports counts, identities and status for one signal, scope, injector, form node or resource created with development instrumentation. It never includes application values and returns `undefined` in production.
+
+## The compiler host
+
+`@joinbud/compiler` is the low-level client the Vite plugin uses. You need it only for custom build integrations. `createCompilerHost(options)` starts a persistent native process; `generateRoutes`, `transform` and `analyze` send it work.
+
+::example compiler-build
+
+## API reference
+
+- [`joinbud`](/docs/api/vite/joinbud), [`JoinbudOptions`](/docs/api/vite/JoinbudOptions), [`joinbudHotDescriptors`](/docs/api/vite/hmr/joinbudHotDescriptors)
+- [`createCompilerHost`](/docs/api/compiler/createCompilerHost), [`CompilerHost`](/docs/api/compiler/CompilerHost), [`CompilerOptions`](/docs/api/compiler/CompilerOptions)
+- [`createHotRegistry`](/docs/api/devtools/createHotRegistry), [`HotRegistry`](/docs/api/devtools/HotRegistry), [`inspectRuntime`](/docs/api/devtools/inspectRuntime)
