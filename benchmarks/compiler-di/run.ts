@@ -123,7 +123,7 @@ for (const group of [
 ]) {
   inputs.push(group + (group.startsWith('crates/') ? '/Cargo.toml' : '/package.json'));
   for (const name of readdirSync(join(root, group, 'src')).sort()) {
-    if (!name.includes('.test.')) inputs.push(group + '/src/' + name);
+    if (!name.includes('.test.')) inputs.push(`${group}/src/${name}`);
   }
 }
 function checks(paths: string[]) {
@@ -136,12 +136,11 @@ const sources = checks(inputs);
 const data = Array.from({ length: scenario.modules }, (_, i) => (scenario.seed * i + 17) % 137);
 const generated: Record<string, string> = {};
 for (let i = 0; i < data.length; i++)
-  generated['part' + i + '.ts'] =
-    'export function part' + i + '(v:number){return (v+' + data[i] + ')%100003}';
+  generated[`part${i}.ts`] = `export function part${i}(v:number){return (v+${data[i]})%100003}`;
 generated['main.ts'] =
-  data.map((_, i) => 'import {part' + i + '} from "./part' + i + '.ts"').join('\n') +
+  data.map((_, i) => `import {part${i}} from "./part${i}.ts"`).join('\n') +
   '\nexport function result(input:number){return ' +
-  data.reduce((e, _, i) => 'part' + i + '(' + e + ')', 'input') +
+  data.reduce((e, _, i) => `part${i}(${e})`, 'input') +
   '}';
 generated['vite.config.mts'] =
   "import {defineConfig} from 'vite';import {joinbud} from '@joinbud/vite';export default defineConfig(({mode})=>({plugins:mode==='native'?[joinbud({transforms:true})]:[],build:{ssr:'main.ts',outDir:'dist/'+mode,minify:true}}));";
@@ -151,7 +150,7 @@ const built = [
   ...['compiler', 'vite', 'signals', 'di'].flatMap((n) =>
     readdirSync(join(root, 'packages', n, 'dist'))
       .filter((s) => s.endsWith('.js'))
-      .map((s) => 'packages/' + n + '/dist/' + s),
+      .map((s) => `packages/${n}/dist/${s}`),
   ),
 ];
 const binaries = checks(built);
@@ -266,7 +265,7 @@ try {
     smoke ? 'foundation-compiler-di-smoke.json' : 'foundation-compiler-di.json',
   );
   mkdirSync(join(root, 'test-results'), { recursive: true });
-  writeFileSync(out, JSON.stringify(report, null, 2) + '\n');
+  writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   console.log(JSON.stringify({ rounds: raw.length, summary, out }, null, 2));
 } finally {
   rmSync(temp, { recursive: true, force: true });

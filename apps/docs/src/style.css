@@ -1,135 +1,139 @@
-:root {
-  color: #22312c;
-  background: #fafbf9;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  line-height: 1.55;
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-}
-header {
-  padding: 14px max(5vw, 20px);
+@import "tailwindcss";
+@import "fumadocs-ui/css/emerald.css";
+@import "fumadocs-ui/css/preset.css";
+
+/* Tailwind scans the Fumadocs UI components for the classes they use. */
+@source "../node_modules/fumadocs-ui/dist/**/*.js";
+
+/* Architecture diagrams are light SVGs; give them a light card in dark mode. */
+.dark article img[src*="/figures/"] {
   background: white;
-  border-bottom: 1px solid #d2d9d5;
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
 }
-a {
-  color: #1e5942;
-  text-underline-offset: 0.18em;
+
+/* Interactive API signatures render Shiki variables without a Shiki container. */
+.dark .shiki span,
+.dark .shiki a {
+  color: var(--shiki-dark);
 }
-header a {
-  color: #163c2e;
-  font-size: 1.4rem;
-  font-weight: 700;
-  text-decoration: none;
+
+/* Landing page effects. */
+.jb-grid {
+  background-image:
+    linear-gradient(to right, var(--color-fd-border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-fd-border) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 30%, transparent 75%);
+  opacity: 0.55;
 }
-.columns {
-  max-width: 1360px;
-  margin: auto;
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+.jb-glow {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--color-fd-primary) 32%, transparent),
+    transparent
+  );
+  filter: blur(40px);
 }
-aside {
-  padding: 28px 20px;
+.jb-gradient-text {
+  background: linear-gradient(
+    100deg,
+    var(--color-fd-primary),
+    color-mix(in oklab, var(--color-fd-primary) 45%, #38bdf8)
+  );
+  background-clip: text;
+  color: transparent;
 }
-h2 {
-  margin-top: 1.5em;
+.jb-rise {
+  animation: jb-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-label,
-nav h2 {
-  font-size: 0.86rem;
-  font-weight: 600;
+.jb-pulse {
+  stroke-dasharray: 60 400;
+  animation: jb-pulse 3.6s linear infinite;
 }
-input {
-  width: 100%;
-  padding: 0.5em;
-  font: inherit;
-  margin: 0.4em 0 1em;
+.jb-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jb-halo 3s ease-in-out infinite;
 }
-nav ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.jb-flow {
+  stroke-dasharray: 6 4;
+  animation: jb-flow 1.2s linear infinite;
 }
-nav a {
-  display: block;
-  padding: 0.25em 0.5em;
-  text-decoration: none;
-  overflow-wrap: anywhere;
+.jb-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    400px circle at 0% 0%,
+    color-mix(in oklab, var(--color-fd-primary) 10%, transparent),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 200ms;
+  pointer-events: none;
 }
-nav a[aria-current="page"] {
-  background: #dcebe1;
-  font-weight: 600;
+.jb-card:hover::after {
+  opacity: 1;
 }
-main {
-  padding: clamp(24px, 5vw, 72px);
-  border-left: 1px solid #d2d9d5;
-  background: white;
-  min-height: 100vh;
+.jb-graph {
+  opacity: 0.6;
 }
-article {
-  max-width: 84ch;
-}
-h1 {
-  font-size: clamp(1.7rem, 4vw, 2.8rem);
-  margin: 0;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.section {
-  color: #516459;
-  font-family: monospace;
-}
-pre {
-  overflow-x: auto;
-  padding: 1rem;
-  border: 1px solid #d5dbd6;
-  border-radius: 0.35rem;
-}
-code {
-  font-family: ui-monospace, monospace;
-  font-size: 0.93em;
-}
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-td,
-th {
-  text-align: left;
-  padding: 0.7em;
-  vertical-align: top;
-  border-bottom: 1px solid #d2d9d5;
-  overflow-wrap: anywhere;
-}
-td {
-  max-width: 40ch;
-}
-@media (max-width: 700px) {
-  .columns {
-    grid-template-columns: 1fr;
+@keyframes jb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
-  aside {
-    padding-bottom: 0;
+}
+@keyframes jb-pulse {
+  from {
+    stroke-dashoffset: 460;
   }
-  nav {
-    max-height: 22vh;
-    overflow: auto;
+  to {
+    stroke-dashoffset: 0;
   }
-  main {
-    border-left: none;
-    border-top: 1px solid #d2d9d5;
+}
+@keyframes jb-halo {
+  50% {
+    transform: scale(1.5);
+    opacity: 0.35;
+  }
+}
+@keyframes jb-flow {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-rise,
+  .jb-pulse,
+  .jb-halo,
+  .jb-flow {
+    animation: none;
   }
 }
 
-article img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  margin: 1.5rem auto;
+/* Build-highlighted code in authored guides: one block, not per-line inline code. */
+#nd-page .prose pre.shiki {
+  margin-block: 1.25rem;
+  padding-block: 0.875rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+  background: var(--color-fd-card);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.prose pre.shiki code,
+.prose pre.shiki .line {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding-block: 0;
+  font-size: inherit;
+}
+.prose pre.shiki code {
+  display: grid;
+  padding: 0;
 }

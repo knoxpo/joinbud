@@ -1,0 +1,190 @@
+{
+  "host": "Zed 1.32.0 – /Applications/Zed.app",
+  "mode": "control",
+  "hover": "a604aa98b144c7e47432cb657d11b6ff85be9e2a6b10908aa02701e4d2eb53e2",
+  "tokens": "aa5c8ed9ff95cb3edaa99662c5fa587926fa1b676907b084759138bd4bb88452",
+  "joinbudHover": false,
+  "events": [
+    {
+      "server": "vtsls",
+      "atMs": 2712.984130859375,
+      "pid": 44669,
+      "method": "spawn"
+    },
+    {
+      "server": "biome",
+      "atMs": 2713.067626953125,
+      "pid": 44668,
+      "method": "spawn"
+    },
+    {
+      "server": "biome",
+      "atMs": 2714.31396484375,
+      "pid": 44668,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2714.32275390625,
+      "pid": 44669,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "biome",
+      "atMs": 2811.79052734375,
+      "pid": 44668,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2814.280517578125,
+      "pid": 44668,
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2814.486083984375,
+      "pid": 44669,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2816.792236328125,
+      "pid": 44668,
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2816.940673828125,
+      "pid": 44668,
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2866.12646484375,
+      "pid": 44669,
+      "method": "textDocument/semanticTokens/full"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2866.29345703125,
+      "pid": 44669,
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2890.47900390625,
+      "pid": 44669,
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "biome",
+      "atMs": 3065.6591796875,
+      "pid": 44668,
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3066.688720703125,
+      "pid": 44669,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "atMs": 3066.77783203125,
+      "pid": 44668,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3563.16943359375,
+      "pid": 44669,
+      "method": "tokens",
+      "request": "textDocument/semanticTokens/full",
+      "count": 20,
+      "digest": "aa5c8ed9ff95cb3edaa99662c5fa587926fa1b676907b084759138bd4bb88452"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3721.419921875,
+      "pid": 44669,
+      "method": "diagnostics",
+      "rules": [
+        "2322",
+        "2322"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3926.051025390625,
+      "pid": 44669,
+      "method": "diagnostics",
+      "rules": [
+        "2322",
+        "2322"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "atMs": 5753.7548828125,
+      "pid": 44669,
+      "method": "textDocument/hover",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "vtsls",
+      "atMs": 5762.60986328125,
+      "pid": 44669,
+      "method": "hovered",
+      "elapsedMs": 8.824462890625,
+      "digest": "a604aa98b144c7e47432cb657d11b6ff85be9e2a6b10908aa02701e4d2eb53e2"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 The first fourteen figures reproduce the readable v1.1 engineering specification. The optional compute figures describe the planned Rust and Go phases.
 
-The v1.3 announcement confirms three routing illustrations. Their original Library diagrams were unavailable. The three routing figures below were drawn for this gallery from the announced routing contract and the implemented router. The final figure reproduces the Mermaid source in the v1.4 editor announcement. [React dependency injection design conversation](https://chatgpt.com/c/6b1ce6fe-9444-83ee-8231-3f13b7d62c2c)
+The v1.3 announcement confirms three routing illustrations. Their original Library diagrams were unavailable. The three routing figures below were drawn for this gallery from the announced routing contract and the implemented router. The final figure reproduces the Mermaid source in the v1.4 editor announcement. React dependency injection design conversation (held privately)
 
 ## Build-time and runtime separation
 

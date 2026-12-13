@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -12,8 +14,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
-import { chromium } from 'playwright-core';
+import { delimiter, dirname, join, relative, resolve } from 'node:path';
+import { chromium, type Page, type Response as PageResponse } from 'playwright-core';
 
 const root = resolve(import.meta.dir, '..');
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'joinbud-consumer-')));
@@ -21,6 +23,8 @@ const app = join(scratch, 'counter');
 const cli = join(scratch, 'bin/joinbud');
 const env = {
   ...process.env,
+  // A dev install's shell exports this, which would switch `create` to linked packages.
+  JOINBUD_DEV_ROOT: undefined,
   PATH: [join(scratch, 'bin'), dirname(process.execPath), process.env.PATH].join(delimiter),
   JOINBUD_COMPILER: join(scratch, 'bin/joinbud-compiler'),
   JOINBUD_BUILD_TRACE: join(scratch, 'external-build.log'),
@@ -58,13 +62,16 @@ async function serving(
   port: number,
   visit: (origin: string) => Promise<void>,
   cwd = app,
+  base: Record<string, string | undefined> = env,
 ) {
   const child = Bun.spawn(args, {
     cwd,
     env: {
-      ...env,
-      JOINBUD_COMPILER:
-        args[1] === 'dev' ? join(scratch, 'bin/compiler-trace') : env.JOINBUD_COMPILER,
+      ...base,
+      ...(base === env && {
+        JOINBUD_COMPILER:
+          args[1] === 'dev' ? join(scratch, 'bin/compiler-trace') : env.JOINBUD_COMPILER,
+      }),
       PORT: String(port),
     },
     stdout: 'pipe',
@@ -124,7 +131,10 @@ async function verify() {
       [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', vendor],
       join(root, 'packages', name),
     );
-    const spec = `file:./.joinbud/packages/joinbud-${name}-0.0.0.tgz`;
+    const { version } = JSON.parse(
+      readFileSync(join(root, 'packages', name, 'package.json'), 'utf8'),
+    );
+    const spec = `file:./.joinbud/packages/joinbud-${name}-${version}.tgz`;
     original.dependencies[`@joinbud/${name}`] = spec;
     original.overrides[`@joinbud/${name}`] = spec;
   }
@@ -154,7 +164,13 @@ async function verify() {
   assert.match(read('.joinbud/routes.ts'), /export type NavigationTarget = RouteTarget/);
   run([cli, 'test']);
   console.log('Native doctor', run([cli, 'doctor']).trim());
-  console.log('Application benchmark', run([cli, 'bench']).trim());
+  const recorded = /Benchmark recorded in (.+\.json)/.exec(run([cli, 'bench']))?.[1];
+  assert(recorded, 'joinbud bench must record a report');
+  const benchReport = JSON.parse(readFileSync(recorded, 'utf8'));
+  assert.equal(benchReport.schemaVersion, 1);
+  assert.match(benchReport.scenarioChecksum, /^[0-9a-f]{64}$/);
+  assert.equal(benchReport.results.scenario, 'derived-read-after-write-v1');
+  console.log('Application benchmark', recorded);
   const testScript = read('tests/counter.test.ts');
   write('tests/counter.test.ts', `${testScript}\nthrow Error('broken test');\n`);
   run([cli, 'test'], app, /broken test/);
@@ -240,6 +256,35 @@ async function verify() {
     assert(!existsSync(join(target, 'public/joinbud/compiler-report.json')));
     run([cli, 'package', '--target', 'bun', '--out', target], app, /exists/i);
     await serving([process.execPath, 'server.ts'], freePort(), production, target);
+    // A-42: the package runs from a clean copy with an empty HOME and only Bun on PATH.
+    const clean = join(scratch, 'clean'),
+      home = join(clean, 'home'),
+      onlyBun = join(clean, 'bin'),
+      deployed = join(clean, 'server');
+    mkdirSync(home, { recursive: true });
+    mkdirSync(onlyBun);
+    symlinkSync(process.execPath, join(onlyBun, 'bun'));
+    cpSync(target, deployed, { recursive: true });
+    const { files } = JSON.parse(readFileSync(join(deployed, 'files.json'), 'utf8')) as {
+      files: Record<string, string>;
+    };
+    const listed = new Set(Object.values(files).map((file) => resolve(deployed, file)));
+    for (const file of listed) assert(existsSync(file), `files.json lists missing ${file}`);
+    for (const entry of readdirSync(deployed, { recursive: true, withFileTypes: true }))
+      if (entry.isFile() && !['files.json', 'server.ts'].includes(entry.name))
+        assert(listed.has(join(entry.parentPath, entry.name)), `Unlisted ${entry.name}`);
+    const served = new Set<string>();
+    page.on('response', (response) => {
+      if (response.ok()) served.add(new URL(response.url()).pathname);
+    });
+    await serving(['bun', 'server.ts'], freePort(), production, deployed, {
+      HOME: home,
+      PATH: onlyBun,
+    });
+    page.removeAllListeners('response');
+    assert(served.size >= 2);
+    for (const path of served) assert(path in files, `Served ${path} is not in files.json`);
+    await container(deployed, files, production, page);
     const dev = freePort();
     await serving(
       [cli, 'dev', '--host', '127.0.0.1', '--port', String(dev), '--strictPort'],
@@ -351,7 +396,7 @@ async function verify() {
           for (let i = 0; i <= 100; i++) {
             if (i) {
               await Bun.sleep(betweenSavesMs);
-              write(name, compatible.replace('const step = 2', 'const step = ' + (i + 2)));
+              write(name, compatible.replace('const step = 2', `const step = ${i + 2}`));
               await wait({
                 status: 'updated',
                 generation: i + 3,
@@ -370,6 +415,58 @@ async function verify() {
           assert.equal(retained.length, 11);
           console.log('HMR retention samples', retained);
         }
+        // Route edits regenerate the saved contract without reloading the page: a running
+        // document keeps its drafts and shows a notice; an invalid edit keeps the last good contract.
+        const routeIds = (ids: string) =>
+          page.locator(`#routes[data-ids="${ids}"]`).waitFor({ state: 'attached', timeout: 15000 });
+        // Explicit routes are imported by the contract, so a regeneration shows as a new hash.
+        const contractChanged = async (before: string) => {
+          const deadline = Date.now() + 15000;
+          while (read('.joinbud/routes.ts') === before) {
+            if (Date.now() > deadline)
+              throw Error(
+                `route contract was not regenerated: ${await page.evaluate(() => document.querySelector('aside')?.textContent ?? 'no notice')}`,
+              );
+            await Bun.sleep(50);
+          }
+          return read('.joinbud/routes.ts');
+        };
+        let contract = read('.joinbud/routes.ts');
+        await routeIds('home');
+        await page.evaluate(() => Object.assign(window, { routeEditMarker: true }));
+        const home = "{ id: 'home', path: '' }";
+        assert(savedRoutes.includes(home));
+        const withAbout = savedRoutes.replace(home, `${home}, { id: 'about', path: 'about' }`);
+        await Bun.sleep(betweenSavesMs);
+        started = performance.now();
+        write('src/routes.ts', withAbout);
+        contract = await contractChanged(contract);
+        times.routeAdd = performance.now() - started;
+        await page
+          .locator('aside[data-joinbud-routes]:not([data-joinbud-routes="error"])')
+          .waitFor();
+        await Bun.sleep(betweenSavesMs);
+        started = performance.now();
+        write('src/routes.ts', withAbout.replace("id: 'about'", "id: 'profile'"));
+        contract = await contractChanged(contract);
+        times.routeRename = performance.now() - started;
+        const lastGood = contract;
+        const draft = withAbout.replace("id: 'about'", "id: 'home'");
+        await Bun.sleep(betweenSavesMs);
+        write('src/routes.ts', draft);
+        await page.locator('aside[data-joinbud-routes="error"]').waitFor();
+        assert.equal(read('src/routes.ts'), draft, 'Invalid route draft was rewritten');
+        assert.equal(read('.joinbud/routes.ts'), lastGood, 'Invalid route replaced last good');
+        assert(
+          await page.evaluate(() => 'routeEditMarker' in window),
+          'Route edit reloaded the page',
+        );
+        // Vite's Linux watcher drops a same-path change within 50 ms of the last one.
+        await Bun.sleep(betweenSavesMs);
+        write('src/routes.ts', savedRoutes);
+        await contractChanged(contract);
+        await page.reload();
+        await routeIds('home');
         const evidence = {
           head: run(['git', 'rev-parse', 'HEAD'], root).trim(),
           retained,
@@ -410,7 +507,7 @@ async function verify() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} verified production preview, local Bun package, native descriptor identity, compatible transfer, last-good retention, remount, stale callback rejection and CSS HMR.`,
+      `Chrome ${browser.version()} verified production preview, local Bun package (clean HOME/PATH, complete files.json), route HMR with last-good retention, native descriptor identity, compatible transfer, last-good retention, remount, stale callback rejection and CSS HMR.`,
     );
   } finally {
     await browser.close();
@@ -419,6 +516,71 @@ async function verify() {
     !existsSync(env.JOINBUD_BUILD_TRACE),
     'Application commands attempted a Cargo/Rust/Go build',
   );
+}
+// A-42: the packaged output alone, copied into a fresh `oven/bun` container pinned to the
+// repo's Bun, serves the counter page and every asset it requests is listed in files.json.
+async function container(
+  deployed: string,
+  files: Record<string, string>,
+  visit: (origin: string) => Promise<void>,
+  page: Page,
+) {
+  const bunImage = 'oven/bun:1.4.5';
+  // Bun.spawnSync throws when the executable is missing, so a machine without Docker skips too.
+  if (
+    !Bun.which('docker') ||
+    Bun.spawnSync(['docker', 'info'], { stdout: 'ignore', stderr: 'ignore' }).exitCode !== 0
+  ) {
+    console.log(`Skipping the ${bunImage} container check (A-42): docker info failed.`);
+    return;
+  }
+  const docker = (...args: string[]) => run(['docker', ...args], scratch);
+  const port = freePort();
+  const name = `joinbud-consumer-${process.pid}-${port}`;
+  const origin = `http://127.0.0.1:${port}`;
+  try {
+    docker(
+      'create',
+      ...['--name', name, '--workdir', '/app', '--env', 'HOST=0.0.0.0', '--env', 'PORT=3000'],
+      ...['--publish', `127.0.0.1:${port}:3000`, bunImage, 'bun', 'server.ts'],
+    );
+    docker('cp', `${deployed}/.`, `${name}:/app`);
+    docker('start', name);
+    const inside = docker('exec', name, 'find', '/app', '-type', 'f').trim().split('\n').sort();
+    const outside = readdirSync(deployed, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => `/app/${relative(deployed, join(entry.parentPath, entry.name))}`)
+      .sort();
+    assert.deepEqual(inside, outside, 'Container holds files beyond the package');
+    let ready = false;
+    for (let n = 0; n < 150 && !ready; n++) {
+      try {
+        ready = (await fetch(origin)).ok;
+      } catch {}
+      if (!ready) await Bun.sleep(100);
+    }
+    assert(ready, `No container server at ${origin}`);
+    const served = new Set<string>();
+    const record = (response: PageResponse) => {
+      if (response.ok() && response.url().startsWith(origin))
+        served.add(new URL(response.url()).pathname);
+    };
+    page.on('response', record);
+    try {
+      await visit(origin);
+    } finally {
+      page.off('response', record);
+    }
+    assert(served.size >= 2, `Container served only ${[...served]}`);
+    for (const path of served) assert(path in files, `Container served unlisted ${path}`);
+    console.log(`${bunImage} container served the package; requested assets`, [...served]);
+  } catch (error) {
+    const logs = Bun.spawnSync(['docker', 'logs', name], { stdout: 'pipe', stderr: 'pipe' });
+    console.error(logs.stdout.toString() + logs.stderr.toString());
+    throw error;
+  } finally {
+    Bun.spawnSync(['docker', 'rm', '--force', name], { stdout: 'ignore', stderr: 'ignore' });
+  }
 }
 try {
   await verify();

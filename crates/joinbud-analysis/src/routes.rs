@@ -43,6 +43,12 @@ pub struct Route {
     pub lazy_ancestors: Vec<String>,
     /// Source documentation attached to the authored route object.
     pub docs: Option<String>,
+    /// Literal `entryEnvironment`: `client` marks a client-only entry decision; `shared` otherwise.
+    pub entry_environment: String,
+    /// Whether the component is a `loadComponent` lazy boundary.
+    pub lazy_component: bool,
+    /// Policy fields declared on this route (`canMatch`, `canActivate`, `resolve`, ...).
+    pub policies: Vec<String>,
 }
 /// Resolved location of an authored route or recognized use.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -234,6 +240,20 @@ fn declarations(
             outlet: field_literal(&fields, "outlet").map_or_else(|| "primary".into(), |v| v.value),
             query: query.clone(),
             docs,
+            entry_environment: field_literal(&fields, "entryEnvironment")
+                .map_or_else(|| "shared".into(), |v| v.value),
+            lazy_component: fields.contains_key("loadComponent"),
+            policies: [
+                "canMatch",
+                "canActivate",
+                "canActivateChild",
+                "canDeactivate",
+                "resolve",
+            ]
+            .iter()
+            .filter(|k| fields.contains_key(**k))
+            .map(|k| (*k).to_owned())
+            .collect(),
         });
         if let Some(load) = fields.get("loadChildren") {
             if let Some(target) = collector.lazy_binding(load) {

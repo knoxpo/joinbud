@@ -23,15 +23,19 @@ fn main() -> ExitCode {
             *action == "check",
         )
         .map(|g| println!("Route generation {} (.joinbud/routes.ts)", g.revision)),
+        ["routes", "inspect"] => routes::inspect(false),
+        ["routes", "inspect", "--json"] => routes::inspect(true),
         ["check"] => app::check(None),
         ["check", "--entry", entry] => app::check(Some(std::path::Path::new(entry))),
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
         ["doctor", "--editor"] => doctor::run(),
         ["--version"] => {
             println!(
-                "joinbud {} (analyzer {})",
+                "joinbud {} (analyzer {}, {} {})",
                 env!("CARGO_PKG_VERSION"),
-                joinbud_analysis::ANALYZER_VERSION
+                joinbud_analysis::ANALYZER_VERSION,
+                env!("JOINBUD_BUILD_REVISION"),
+                env!("JOINBUD_BUILD_PROFILE"),
             );
             Ok(())
         }

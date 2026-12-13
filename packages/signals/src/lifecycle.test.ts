@@ -8,8 +8,8 @@ test('effects activate after registration, settle a batch, and release on deacti
   scope.run(() =>
     effect(() => {
       const value = n();
-      events.push('run ' + value);
-      return () => events.push('stop ' + value);
+      events.push(`run ${value}`);
+      return () => events.push(`stop ${value}`);
     }),
   );
   flushEffects(scope);

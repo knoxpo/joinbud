@@ -33,9 +33,22 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
     reject('invalid-route');
   if (
     (route.children && route.loadChildren) ||
-    (route.component !== undefined && route.loadComponent)
+    (route.component !== undefined && route.loadComponent) ||
+    (route.redirectTo !== undefined &&
+      (route.component !== undefined ||
+        route.loadComponent ||
+        route.children ||
+        route.loadChildren ||
+        route.resolve))
   )
     reject('conflicting-route-fields', route.id);
+  if (route.redirectTo !== undefined) parseRouteUrl(route.redirectTo);
+  if (
+    route.requiredOutlets !== undefined &&
+    (!Array.isArray(route.requiredOutlets) ||
+      route.requiredOutlets.some((name) => typeof name !== 'string' || !name.trim()))
+  )
+    reject('invalid-outlet-name', route.id);
   if (route.outlet !== undefined && (typeof route.outlet !== 'string' || !route.outlet.trim()))
     reject('invalid-outlet-name', route.id);
   const pattern = route.path === '' ? [] : route.path.split('/');
@@ -46,7 +59,8 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
       reject('invalid-wildcard', route.id);
     if (part.startsWith(':')) {
       const name = part.slice(1);
-      if (!name || parameters.has(name)) reject('invalid-path-parameter', route.id);
+      if (!name) reject('invalid-path-parameter', route.id);
+      if (parameters.has(name)) reject('shadowed-path-parameter', `${route.id}: ${name}`);
       parameters.add(name);
     }
   }
@@ -277,6 +291,18 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
       if (!found) reject('unmatched-outlet', edge);
       nodes.push(...found);
     }
+    for (const owner of nodes) {
+      for (const name of owner.declaration.route.requiredOutlets ?? []) {
+        const depth = owner.trail.length;
+        const placed = nodes.some(
+          (node) =>
+            node.trail.length === depth + 1 &&
+            node.trail[depth][0] === name &&
+            JSON.stringify(node.trail.slice(0, depth)) === JSON.stringify(owner.trail),
+        );
+        if (!placed) reject('missing-required-outlet', `${owner.declaration.route.id}: ${name}`);
+      }
+    }
     const activeCodecs = new Map<string, unknown>();
     const matches: RouteMatch[] = nodes.map((node) => {
       const { codecs } = node.declaration;
@@ -287,6 +313,8 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
       }
       return snapshot(node);
     });
+    if (nodes.some((node) => node.declaration.route.strictQuery))
+      for (const key of raw.keys()) if (!activeCodecs.has(key)) reject('unknown-query-key', key);
     const plan: RoutePlan<Routes> = {
       rootId: options.rootId,
       url,
@@ -356,8 +384,32 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
     return result;
   }
 
+  async function prefetch(href: string) {
+    let guarded = false;
+    const plan = await recognize(href, {
+      allow(match) {
+        if (match.route.canMatch?.length) guarded = true;
+        return !guarded;
+      },
+    }).catch((error: unknown) => {
+      if (!guarded) throw error;
+    });
+    if (!plan || guarded) return;
+    await Promise.all(
+      plan.matches.map(async ({ route }) => {
+        if (!route.loadComponent) return;
+        try {
+          await route.loadComponent();
+        } catch (cause) {
+          throw Object.assign(new RouteError('lazy-load-failed', route.id), { cause });
+        }
+      }),
+    );
+  }
+
   return {
     recognize,
+    prefetch,
     href: (target, validate) => href(target as RuntimeTarget, validate),
     async queryHref(plan, id, values, remove = []) {
       if (!plans.has(plan) || !plan.get(id)) reject('foreign-owner');

@@ -11,13 +11,23 @@ interface Scenario {
   entry: string;
   included: string[];
   budgetKiB?: number;
+  /** Bundled code must not match: router history listeners, server handler codes, router modules. */
+  absent?: RegExp;
+  /** Positive control proving the absence check would detect router code. */
+  present?: RegExp;
 }
+// A-74: string literals survive minification, unlike identifiers.
+const routerCode =
+  /popstate|forbidden-origin|stale-generation|missing-server-generation|history-recovery-required|react-router/;
+const routerModule =
+  /\/packages\/router\/|\/packages\/react\/dist\/router\.js|\/react-router(?:-dom)?\//;
 const scenarios: Scenario[] = [
   {
     name: 'Explicit React ownership',
     entry: 'apps/ownership/src/client.tsx',
     included: ['@joinbud/react', '@joinbud/di', '@joinbud/signals'],
     budgetKiB: 15,
+    absent: routerCode,
   },
   {
     name: 'Optional recursive forms',
@@ -29,6 +39,7 @@ const scenarios: Scenario[] = [
     name: 'Invoice router and React outlets',
     entry: 'apps/invoice/src/client.tsx',
     included: ['@joinbud/router', '@joinbud/react/router'],
+    present: /popstate/,
     budgetKiB: 12,
   },
 ];
@@ -57,6 +68,18 @@ async function inspect(scenario: Scenario, integrated: boolean) {
   const chunks = result.output.filter((asset) => asset.type === 'chunk');
   assert(chunks.length);
   const packages = new Set<string>();
+  const code = chunks.map((chunk) => chunk.code).join('\n');
+  if (scenario.absent) {
+    assert(
+      !scenario.absent.test(code),
+      `${scenario.name} bundles router code: ${code.match(scenario.absent)?.[0]}`,
+    );
+    for (const chunk of chunks)
+      for (const id of Object.keys(chunk.modules))
+        assert(!routerModule.test(id.replaceAll('\\', '/')), `${scenario.name} bundles ${id}`);
+  }
+  if (integrated && scenario.present)
+    assert(scenario.present.test(code), `${scenario.name} should contain ${scenario.present}`);
   const files = chunks.map((chunk) => {
     for (const id of Object.keys(chunk.modules)) {
       const pkg = id.replaceAll('\\', '/').match(/\/packages\/([^/]+)\/dist\//)?.[1];

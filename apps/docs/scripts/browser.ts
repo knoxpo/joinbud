@@ -1,7 +1,26 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { readFileSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, type Page } from 'playwright-core';
+import { createServer, preview } from 'vite';
 import { galleryAdditions, galleryCount } from './figures';
+import { docsDir, root } from './program';
+
+const guide = join(docsDir, 'content/architecture.md');
+const tsdoc = join(root, 'packages/signals/src/graph.ts');
+const tsdocLine = 'Registers an observer for subsequent changes.';
+
+/** Restore edited sources, then rebuild the declarations and reference data derived from them. */
+function restoreDerived() {
+  for (const [cwd, ...cmd] of [
+    [join(root, 'packages/signals'), 'run', 'build'],
+    [docsDir, 'scripts/generate.ts', '--live'],
+  ]) {
+    const result = Bun.spawnSync([process.execPath, ...cmd], { cwd, stderr: 'inherit' });
+    if (result.exitCode !== 0) throw new Error(`Could not restore ${cwd}`);
+  }
+}
 
 const server = await preview({ preview: { port: 0, host: '127.0.0.1', open: false } });
 try {
@@ -17,37 +36,64 @@ try {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto(`http://127.0.0.1:${address.port}/docs`);
-    await page.getByRole('heading', { name: 'Joinbud documentation' }).waitFor();
-    const search = page.getByRole('searchbox');
-    await search.fill('subscrib');
-    await page.getByRole('link', { name: 'ReadonlySignal', exact: true }).click();
-    await page.getByRole('heading', { name: 'ReadonlySignal' }).waitFor();
+    await page.goto(`http://127.0.0.1:${address.port}/`);
+    await page.getByRole('heading', { name: /Fine-grained React/, level: 1 }).waitFor();
+    assert.ok((await page.locator('.jb-window pre span[style]').count()) > 1);
+    await page.getByRole('link', { name: 'Read the docs' }).click();
+    await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
+    assert.match(page.url(), /\/docs$/);
+    const sidebar = page.locator('#nd-sidebar');
+    for (const group of ['Getting started', 'Concepts', 'API reference', 'Project records'])
+      assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
+    const openSearch = async (query: string) => {
+      await page
+        .getByRole('button', { name: /search/i })
+        .first()
+        .click();
+      const input = page.getByRole('dialog').getByRole('combobox');
+      await input.fill(query);
+      return page.getByRole('dialog');
+    };
+    let dialog = await openSearch('subscrib');
+    await dialog
+      .getByRole('option')
+      .filter({ hasText: /signalsReadonlySignal$/ })
+      .first()
+      .click();
+    await page.getByRole('heading', { name: 'ReadonlySignal', level: 1 }).waitFor();
     assert.ok(await page.getByRole('cell', { name: /Registers an observer/ }).isVisible());
     assert.ok((await page.locator('pre span[style]').count()) > 1);
-    await page.getByRole('button', { name: 'Copy code' }).click();
-    await page.getByText('Copied', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Copy Text' }).first().click();
+    await page.getByRole('button', { name: 'Copied Text' }).first().waitFor();
     assert.equal(
-      await page.evaluate(() => navigator.clipboard.readText()),
-      await page.locator('pre code').textContent(),
+      (await page.evaluate(() => navigator.clipboard.readText())).trim(),
+      (await page.locator('pre code').first().textContent())?.trim(),
     );
-    await page.locator('article').getByRole('link', { name: 'counter' }).click();
-    await page.getByRole('heading', { name: 'counter' }).waitFor();
+    await page.locator('#nd-page').getByRole('link', { name: 'counter' }).click();
+    await page.getByRole('heading', { name: 'counter', level: 1 }).waitFor();
     await page.reload();
-    await page.getByRole('heading', { name: 'counter' }).waitFor();
-    assert.ok((await page.locator('pre').textContent())?.includes('unsubscribe()'));
-    await search.fill('thereisnosuchsymbol');
-    await page.getByText('No matching pages.').waitFor();
-    await search.fill('Architecture diagrams');
-    await page
-      .getByRole('navigation', { name: 'Documentation' })
-      .getByRole('link', { name: 'Architecture diagrams', exact: true })
+    await page.getByRole('heading', { name: 'counter', level: 1 }).waitFor();
+    assert.ok((await page.locator('pre').first().textContent())?.includes('unsubscribe()'));
+    dialog = await openSearch('thereisnosuchsymbol');
+    await dialog.getByText('No matching pages.').waitFor();
+    await page.keyboard.press('Escape');
+    // An authored guide embeds checked example source and links between pages in the client.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    assert.ok((await page.locator('#nd-page pre.shiki').count()) > 0);
+    await page.getByRole('button', { name: 'Toggle Theme' }).first().click();
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+    dialog = await openSearch('Architecture diagrams');
+    await dialog
+      .getByRole('option')
+      .filter({ hasText: /ConceptsArchitecture diagrams$/ })
+      .first()
       .click();
     await page.getByRole('heading', { name: 'Build-time and runtime separation' }).waitFor();
     await page.waitForFunction(
       (count) =>
-        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).length === count &&
-        Array.from(document.querySelectorAll<HTMLImageElement>('article img')).every(
+        Array.from(document.querySelectorAll<HTMLImageElement>('#nd-page img')).length === count &&
+        Array.from(document.querySelectorAll<HTMLImageElement>('#nd-page img')).every(
           (img) => img.complete && img.naturalWidth > 0 && Boolean(img.alt),
         ),
       galleryCount,
@@ -65,7 +111,54 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} passed navigation, direct reload, highlighting, positive/negative docs search and all 18 loaded architecture diagrams.`,
+      `Chrome ${browser.version()} passed the Fumadocs layout, sidebar groups, search dialog, direct reload, highlighting, copy, theme toggle and all 18 loaded architecture diagrams.`,
+    );
+
+    // A-52: the dev server picks up a guide edit and a package TSDoc edit without a restart.
+    const devErrors: string[] = [];
+    const originals = new Map([guide, tsdoc].map((path) => [path, readFileSync(path)]));
+    const dev = await createServer({
+      configFile: join(docsDir, 'vite.config.ts'),
+      server: { port: 0, host: '127.0.0.1', open: false },
+    });
+    try {
+      await dev.listen();
+      const devAddress = dev.httpServer?.address();
+      assert.ok(devAddress && typeof devAddress === 'object');
+      const base = `http://127.0.0.1:${devAddress.port}`;
+      const guidePage = await browser.newPage();
+      const apiPage = await browser.newPage();
+      for (const live of [guidePage, apiPage])
+        live.on('pageerror', (e) => devErrors.push(e.message));
+      await guidePage.goto(`${base}/docs/architecture`);
+      await guidePage.getByRole('heading', { name: 'Architecture diagrams' }).waitFor();
+      await apiPage.goto(`${base}/docs/api/signals/ReadonlySignal`);
+      await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
+      const marker = `Live refresh ${Date.now()}`;
+      const shows = (live: Page, text: string, visible = true) =>
+        live.waitForFunction(
+          ([wanted, present]) => (document.body.textContent ?? '').includes(wanted) === present,
+          [text, visible] as const,
+          { timeout: 60_000 },
+        );
+      const source = (path: string) => originals.get(path)?.toString() ?? '';
+      await writeFile(guide, `${source(guide).trimEnd()}\n\n${marker} guide paragraph.\n`);
+      await writeFile(tsdoc, source(tsdoc).replace(tsdocLine, `${tsdocLine} ${marker} TSDoc.`));
+      await shows(guidePage, `${marker} guide paragraph.`);
+      await shows(apiPage, `${marker} TSDoc.`);
+      for (const [path, bytes] of originals) await writeFile(path, bytes);
+      await shows(guidePage, marker, false);
+      await shows(apiPage, marker, false);
+      assert.ok(await apiPage.getByRole('cell', { name: /Registers an observer/ }).isVisible());
+    } finally {
+      await dev.close();
+      for (const [path, bytes] of originals)
+        if (!(await readFile(path)).equals(bytes)) await writeFile(path, bytes);
+      restoreDerived();
+    }
+    assert.deepEqual(devErrors, []);
+    console.log(
+      'Vite dev server refreshed an edited guide and an edited package TSDoc comment without a restart.',
     );
   } finally {
     await browser.close();

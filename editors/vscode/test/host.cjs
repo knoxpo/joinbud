@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { writeFileSync } = require('node:fs');
 const vscode = require('vscode');
 
@@ -112,6 +113,29 @@ async function verify() {
     assert(completion.items.some((item) => (item.label.label ?? item.label) === 'quantity'));
     samples.push({ editMs: submitted - t, completionMs: performance.now() - submitted });
   }
+  // A-90: Joinbud adds no completion or hover entries for TS symbols. The runner compares this
+  // semantic-token digest with a control launch that has no Joinbud extension.
+  const member = doc.getText().indexOf('item.quantity') + 'item.'.length;
+  const symbols = await vscode.commands.executeCommand(
+    'vscode.executeCompletionItemProvider',
+    uri,
+    doc.positionAt(member),
+    '.',
+  );
+  assert.equal(
+    symbols.items.filter((item) => (item.label.label ?? item.label) === 'quantity').length,
+    1,
+  );
+  assert(!symbols.items.some((item) => /joinbud/i.test(item.detail ?? '')));
+  const symbolHovers = await vscode.commands.executeCommand(
+    'vscode.executeHoverProvider',
+    uri,
+    doc.positionAt(member + 1),
+  );
+  assert.equal(symbolHovers.length, 1);
+  const tokens = await vscode.commands.executeCommand('vscode.provideDocumentSemanticTokens', uri);
+  assert(tokens?.data.length > 0, 'TypeScript semantic tokens');
+  const semanticTokens = createHash('sha256').update(tokens.data.join(',')).digest('hex');
   const mixed = vscode.workspace.workspaceFolders.length > 1;
   if (api && mixed) {
     const before = doc.getText();
@@ -168,6 +192,7 @@ async function verify() {
   const result = {
     routeRefactorAndNavigation: !!api && mixed,
     mixedWorkspaceAndRestart: !!api && mixed,
+    semanticTokens,
     host: vscode.version,
     server: api?.serverInfo.name ?? null,
     biome: biome.packageJSON.version,

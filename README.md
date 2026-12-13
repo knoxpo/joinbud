@@ -1,41 +1,68 @@
+<p align="center"><img src="assets/logo.svg" alt="Joinbud" width="128" height="128" /></p>
+
 # Joinbud
 
-Joinbud is a React and TypeScript foundation with native Rust build tooling. Implementation is on the Phase 1 branch. The [roadmap](ROADMAP.md) records the design sources, iteration dependencies and phase acceptance criteria.
+Joinbud is a React and TypeScript application foundation with native Rust tooling. It provides fine-grained signals, scoped dependency injection with explicit React ownership, recursive forms, cancellable resources, a typed first-party router, streaming SSR and a native compiler, CLI and language server.
 
-## Developer workspace
+> **Status:** pre-1.0. Phase 1 (React foundation and native tooling) is implemented and under review. APIs may change between minor versions. See the [roadmap](ROADMAP.md) and the [milestone record](docs/status.md). The first release, 0.1.0, is not published yet. Until it is, build from source with the [development install](docs/development.md).
 
-Use Bun 1.4.5, Node 24.22.3 for the documentation worker and streaming host, and Rust 1.100.1 with rustfmt and Clippy. The Rust toolchain file selects the pinned version for rustup users. Root tasks also recognize a project-local installation under `.tools/cargo` and `.tools/rustup`.
+## Install
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bun run build
-bun run dev
+npm install -g @joinbud/cli
 ```
 
-Open the localhost address Vite prints to interact with the local-state and external-store counters. To start the API reference on its own development server, run `bun run docs:dev`. To try a route-owned recursive form with a named inspector, run `bun run --cwd apps/invoice dev`. Open the printed URL, edit a customer and try to open the invoice list before and after saving. After changing a documented export or example, run `bun run docs:generate` and review the API inventory diff.
+Or, without Node.js, install the native CLI from GitHub Releases:
 
-## Verification
+```sh
+curl -fsSL https://github.com/knoxpo/joinbud/releases/latest/download/install.sh | sh
+```
 
-| Command                | What it exercises                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `bun run quality`      | Nonmutating format, Biome and Clippy, TypeScript, Rust and Bun tests, runnable examples, rustdoc and the docs host |
-| `bun run test:ssr`     | Request-specific React HTML and invalid initial input                                                              |
-| `bun run test:browser` | Production rendering, hydration and independent updates in Chrome                                                  |
-| `bun run verify:phase` | Build and inspect the application output and phase dependencies                                                    |
-| `bun run bench`        | Collect local React baseline measurements                                                                          |
-| `bun run format`       | Apply the project's web and Rust source formatting                                                                 |
+## Quick start
 
-Additional checks run through the application's real entry points.
+```sh
+joinbud create my-app
+cd my-app
+bun install
+joinbud dev
+```
 
-| Command                                            | Evidence                                                                                  |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `bun run test:react` and `bun run test:forms`      | React ownership, recursive invoice controls, dirty exit and named outlet in Chrome        |
-| `bun run test:routing`                             | History, data and document requests, guarded cancellation and initial transfer            |
-| `bun run test:streaming` and `bun run test:rsc`    | Concurrent Bun/Node streams, delayed hydration and a separate production Flight host      |
-| `bun run test:cli`                                 | Isolated local consumer install, native CLI, dev/build/preview and real hot edits         |
-| `bun run test:editor:vscode`                       | Native stdio language server in a VS Code host with TypeScript and Biome                  |
-| `bun run verify:install` and `bun run bench:sizes` | Offline frozen reinstall from a populated cache and incremental browser size measurements |
+`joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine.
 
-The private docs app uses Fumadocs with React Router and Vite. The first-party application router, RSC fixture and editor integrations have their own release gates in the roadmap.
+## Packages
 
-See the [milestone record](docs/status.md) for test results and the local and GitHub checkpoint revisions.
+| Package                              | Purpose                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `@joinbud/signals`                   | Fine-grained reactive signals with dynamic dependency tracking and deterministic cleanup |
+| `@joinbud/di`                        | Typed, scoped dependency injection with owner-bound lifetimes                            |
+| `@joinbud/react`                     | React ownership for signals, scoped services and routed views                            |
+| `@joinbud/forms`                     | Recursive signal-backed forms with schema validation                                     |
+| `@joinbud/resource`                  | Cancellable async resources                                                              |
+| `@joinbud/store`                     | Signal-backed stores                                                                     |
+| `@joinbud/router`                    | Typed route model, matching, navigation and server data                                  |
+| `@joinbud/ssr`                       | Per-request rendering, streaming and safe state transfer                                 |
+| `@joinbud/http`                      | Standard Request/Response client with interceptors                                       |
+| `@joinbud/interop`                   | Bridges to RxJS-style observables                                                        |
+| `@joinbud/devtools`                  | Development-time inspection                                                              |
+| `@joinbud/compiler`, `@joinbud/vite` | Native compiler host and Vite integration                                                |
+
+## Editors
+
+Install **Joinbud** from the VS Code Marketplace or Open VSX, or **Joinbud** from Zed's extension gallery. Both start `joinbud lsp --stdio` for diagnostics, completions and route refactors alongside your TypeScript server.
+
+## Documentation
+
+The [documentation site](https://knoxpo.github.io/joinbud/) covers installation, concepts, the CLI, editors and a generated API reference. Run it locally with `bun run docs:dev`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). [`docs/development.md`](docs/development.md) sets up a live development install that puts this checkout's build on your `PATH` and in your editors.
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

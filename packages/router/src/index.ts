@@ -19,13 +19,16 @@ export {
   type RouterOptions,
   type RouteTarget,
 } from './model.js';
-export { createNavigation } from './navigation.js';
+export { createLeaveConfirmation, createNavigation, LEAVE_CONFIRMATION } from './navigation.js';
 export type {
   ActiveRoute,
+  ConfirmLeaveOptions,
   EntryContext,
   EntryGuard,
   GuardDecision,
+  LeaveConfirmation,
   LeaveContext,
+  LeaveDialogOpener,
   LeaveGuard,
   NavigateOptions,
   Navigation,
@@ -41,6 +44,7 @@ export { defineQuery, query } from './query.js';
 export {
   createRouteDataLoader,
   type RouteDataLoader,
+  type RouteDataLoaderOptions,
   type RouteDataResponse,
   type RouteTransfer,
   readRouteTransfer,

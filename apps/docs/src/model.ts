@@ -18,8 +18,12 @@ export interface ReferencePage {
   title: string;
   /** Searchable page summary. */
   description: string;
-  /** Category shown in navigation. */
+  /** Category shown in navigation and breadcrumbs: a sidebar group or a package name. */
   section: string;
+  /** Repository path of the authored source, for "Edit on GitHub". */
+  source?: string;
+  /** Headings of authored pages. */
+  toc?: TocEntry[];
   /** Highlighted lines represented as text and foreground colors. */
   code: SyntaxToken[];
   /** Build-time Fumadocs type information for named interface properties. */
@@ -40,6 +44,18 @@ export interface ReferencePage {
 export interface SyntaxToken {
   /** Original code, including whitespace. */
   text: string;
-  /** Foreground color emitted by Shiki JavaScript highlighting. */
+  /** Light-theme foreground color emitted by Shiki JavaScript highlighting. */
   color: string;
+  /** Dark-theme foreground color. */
+  dark?: string;
+}
+
+/** One heading in a page's table of contents. */
+export interface TocEntry {
+  /** Heading text. */
+  title: string;
+  /** Fragment link to the heading. */
+  url: string;
+  /** Heading level, 2 for `##`. */
+  depth: number;
 }

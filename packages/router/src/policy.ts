@@ -106,7 +106,10 @@ export interface RoutePolicies {
   readonly canActivateChild?: readonly EntryGuard[];
   /** Deepest departing committed routes decide first. A denial preserves current owners and data. */
   readonly canDeactivate?: readonly LeaveGuard[];
-  /** Named resolvers execute parent before child. Their output remains private until commit. */
+  /** Critical data. A route's entries start together after every entry check passes and settle as one group;
+   * parent groups settle before child groups start. Output remains private until commit. Deferred work belongs
+   * to route-owned providers instead, and is never placed in a frame's data.
+   */
   readonly resolve?: Readonly<Record<string, RouteResolver>>;
 }
 
@@ -135,7 +138,8 @@ export interface NavigationSnapshot<Routes extends readonly RouteDefinition[]> {
 export type NavigationResult<Routes extends readonly RouteDefinition[]> =
   | { readonly status: 'committed'; readonly snapshot: NavigationSnapshot<Routes> }
   | { readonly status: 'denied' | 'superseded' | 'cancelled' | 'route-match-conflict' }
-  | { readonly status: 'redirect'; readonly href: string };
+  | { readonly status: 'redirect'; readonly href: string }
+  | { readonly status: 'redirect-loop'; readonly href: string };
 
 /** Browser or request-specific owner for one independent navigation pipeline. */
 export interface NavigationOptions {
@@ -157,8 +161,6 @@ export interface NavigationOptions {
 
 /** Per-attempt settings, including the expected server branch plan for guarded data requests. */
 export interface NavigateOptions {
-  /** Repeat authorization and resolution even when all declared inputs are unchanged. */
-  readonly revalidate?: boolean;
   /** Abort this attempt with its originating request. */
   readonly abortSignal?: AbortSignal;
   /** Browser push, replace or no history write. Defaults to push. */
@@ -169,7 +171,43 @@ export interface NavigateOptions {
   readonly expectedRootId?: string;
   /** Client generation required before critical server resolution. */
   readonly expectedGeneration?: string;
+  /** Rerun entry checks and resolvers of retained routes whose path parameters and declared query
+   * values are unchanged. Defaults to true for a same-URL navigation and false otherwise (ROUTE-21).
+   */
+  readonly revalidate?: boolean;
+  /** Redirects to follow before settling. Defaults to 0, which returns the first redirect to the caller.
+   * A repeated target or exceeding this bound settles as `redirect-loop` with the offending href;
+   * a newer navigation stops following with `superseded`.
+   */
+  readonly maxRedirects?: number;
 }
+
+/** Inputs for one cancellable leave-confirmation operation. */
+export interface ConfirmLeaveOptions {
+  /** Plain text explaining the pending navigation decision. */
+  readonly message: string;
+  /** Cancels this dialog operation when its navigation is abandoned or superseded. */
+  readonly abortSignal: AbortSignal;
+}
+
+/** Application-provided asynchronous confirmation UI, registered under `LEAVE_CONFIRMATION`. */
+export interface LeaveConfirmation {
+  /** Ask whether to continue evaluating a navigation away from unsaved work.
+   * @param options - Message and the leave guard's cancellation signal.
+   * @returns True for Leave; false for Stay, dismissal or cancellation. Never stays pending after abort.
+   */
+  confirm(options: ConfirmLeaveOptions): Promise<boolean>;
+}
+
+/** Opens one dialog for a single confirmation operation. */
+export type LeaveDialogOpener = {
+  /** Show a dialog that reports the user's answer through `settle`.
+   * @param options - Message and cancellation signal for this operation.
+   * @param settle - Report Leave (true), Stay or dismissal (false). Calls after settlement are ignored.
+   * @returns A function closing only this operation's dialog. It runs exactly once per opened dialog.
+   */
+  open(options: ConfirmLeaveOptions, settle: (allowed: boolean) => void): () => void;
+}['open'];
 
 /** Browser or request-local navigation with cancellation, ordered policies and retained DI owners.
  * @typeParam Routes - Route declarations accepted by typed navigation.
@@ -183,6 +221,8 @@ export interface Navigation<Routes extends readonly RouteDefinition[]> {
    */
   subscribe(listener: () => void): () => void;
   /** Begin a navigation and supersede any previous in-flight attempt.
+   * Navigating to an already committed route instance reuses its owner and skips its leave checks, while
+   * its entry checks and resolvers rerun as an explicit revalidation. A push to the committed href adds no history entry.
    * @param target - Typed route target or root-relative URL.
    * @param options - Cancellation, history and optional expected-plan policy.
    * @returns The explicit outcome of this attempt.

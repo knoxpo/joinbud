@@ -5,6 +5,7 @@ import type {
   FormIssue,
   FormOptions,
   FormSnapshot,
+  FormStatus,
   NodeFor,
   ServerIssue,
   ValidationOptions,
@@ -63,18 +64,22 @@ interface Running {
   stop: (reason: Halt) => void;
 }
 
+// `path` is a shared stack that is only valid during `visit`; copy it before retaining it.
 function walk(
   node: State,
-  visit: (n: State, path: PropertyKey[]) => void,
+  visit: (n: State, path: readonly PropertyKey[]) => void,
   path: PropertyKey[] = [],
 ) {
   visit(node, path);
+  const ordered = node.shape.kind === 'array' || node.shape.kind === 'tuple',
+    transparent = node.shape.kind === 'nullable' || node.shape.kind === 'variant';
   for (const child of node.children.peek()) {
-    const segment =
-      node.shape.kind === 'array' || node.shape.kind === 'tuple' ? Number(child.key) : child.key;
-    const nested =
-      node.shape.kind === 'nullable' || node.shape.kind === 'variant' ? path : [...path, segment];
-    walk(child.node, visit, nested);
+    if (transparent) walk(child.node, visit, path);
+    else {
+      path.push(ordered ? Number(child.key) : child.key);
+      walk(child.node, visit, path);
+      path.pop();
+    }
   }
 }
 
@@ -104,7 +109,12 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
   let rootSchema = options.schema;
   let stopSave: (() => void) | undefined;
   const ruleStops = new Map<State, () => void>();
+  // Status sweeps visit only these nodes instead of the whole tree. Invariant: every live node
+  // outside `flagged` has 'valid' status and no issues; `ruleNodes` holds nodes with own rules.
+  const flagged = new Set<State>(),
+    ruleNodes = new Set<State>();
   function attachRules(n: State) {
+    if (rules.has(n.shape)) ruleNodes.add(n);
     const inputs = ruleInputs.get(n.shape);
     if (!active || !inputs?.length || ruleStops.has(n)) return;
     const cleanups: (() => void)[] = [];
@@ -172,10 +182,28 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     return byPath;
   }
   function publishIssues(node: State, local: readonly FormIssue[]) {
-    const all = [...local, ...server.filter((s) => s.node === node).map((s) => s.issue)];
     const previous = node.issues.peek();
+    if (!local.length && !previous.length && !server.length) return;
+    const all = [...local, ...server.filter((s) => s.node === node).map((s) => s.issue)];
+    if (all.length) flagged.add(node);
     if (previous.length !== all.length || all.some((v, i) => v !== previous[i]))
       node.issues.set(Object.freeze(all));
+  }
+  function settle(n: State, status: FormStatus) {
+    if (status !== 'valid') flagged.add(n);
+    if (n.validation.peek() !== status) n.validation.set(status);
+  }
+  // Root first, then every node that may hold non-default status. Equivalent to visiting the
+  // whole tree, because resetting or settling any other node to 'valid' with no issues is a no-op.
+  function candidates(extra: Iterable<State> = []) {
+    const nodes = new Set<State>([root]);
+    for (const group of [flagged, ruleNodes])
+      for (const n of group) {
+        if (n.alive) nodes.add(n);
+        else group.delete(n);
+      }
+    for (const n of extra) if (n.alive) nodes.add(n);
+    return nodes;
   }
   function serverErrors(
     issues: readonly ServerIssue[],
@@ -211,10 +239,12 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     });
   }
   function resetValidation() {
-    walk(root, (n) => {
+    const nodes = candidates();
+    flagged.clear();
+    for (const n of nodes) {
       publishIssues(n, []);
-      n.validation.set((n === root && rootSchema) || rules.has(n.shape) ? 'unvalidated' : 'valid');
-    });
+      settle(n, (n === root && rootSchema) || rules.has(n.shape) ? 'unvalidated' : 'valid');
+    }
   }
   function schedule() {
     cancelTimer();
@@ -250,12 +280,20 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     if (opts.abortSignal?.aborted) return { status: 'cancelled' };
     const version = revision;
     const jobs: Job[] = [];
-    const byPath = targets();
-    walk(root, (node, path) => {
-      if (!node.api.disabled.peek())
-        for (const schema of rules.get(node.shape) ?? [])
-          jobs.push({ node, path, schema, primary: false });
-    });
+    // Path lookup is only needed when a validator reports a nested issue. Any structural edit
+    // advances the revision and discards this run, so building the map lazily sees the same tree.
+    let byPath: Map<string, State> | undefined;
+    const target = (key: string) => {
+      byPath ??= targets();
+      return byPath.get(key);
+    };
+    if (ruleNodes.size)
+      walk(root, (node, path) => {
+        const schemas = rules.get(node.shape);
+        if (schemas && !node.api.disabled.peek())
+          for (const schema of schemas)
+            jobs.push({ node, path: [...path], schema, primary: false });
+      });
     if (rootSchema) jobs.push({ node: root, path: [], schema: rootSchema, primary: true });
     const snapshots = jobs.map((job) => job.node.api.value.peek());
     const remaining = new Map<State, number>();
@@ -281,7 +319,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     const timeoutId = setTimeout(() => stop('timeout'), timeout);
     const settleNode = (n: State) => {
       publishIssues(n, attached.get(n) ?? []);
-      n.validation.set(remaining.get(n) ? 'pending' : attached.has(n) ? 'invalid' : 'valid');
+      settle(n, remaining.get(n) ? 'pending' : attached.has(n) ? 'invalid' : 'valid');
     };
     function issue(
       node: State,
@@ -305,7 +343,9 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
       settleNode(node);
     }
     try {
-      batch(() => walk(root, settleNode));
+      batch(() => {
+        for (const n of candidates()) settleNode(n);
+      });
       const work = Promise.all(
         jobs.map(async (job, i) => {
           try {
@@ -325,7 +365,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
                   ];
                   const key = pathKey(path);
                   issue(
-                    raw.path?.length && key !== undefined ? (byPath.get(key) ?? root) : job.node,
+                    raw.path?.length && key !== undefined ? (target(key) ?? root) : job.node,
                     path,
                     raw.message,
                     'schema',
@@ -367,8 +407,8 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
             if (count) issue(n, [], 'Validation timed out', 'system', 'validation.timeout');
         }
         remaining.clear();
-        walk(root, settleNode);
-        if (issues.length) root.validation.set('invalid');
+        for (const n of candidates(attached.keys())) settleNode(n);
+        if (issues.length) settle(root, 'invalid');
       });
       const blocking = forSubmit ? issues : [...issues, ...server.map((s) => s.issue)];
       if (blocking.length) return { status: failed ? 'failed' : 'invalid', issues: blocking };

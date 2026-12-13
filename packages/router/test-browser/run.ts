@@ -107,6 +107,46 @@ try {
       assert.equal(await page.getByLabel('Draft').inputValue(), 'unsaved form');
       assert.equal(await page.locator('#checks').textContent(), '1');
     }
+    // A-68 / ROUTE-19: reload, tab closure and leaving the document follow the browser-unload
+    // policy. Leave guards are never consulted; only an application beforeunload handler prompts.
+    const unload = await browser.newPage();
+    unload.on('pageerror', (error) => errors.push(error.message));
+    const dialogs: string[] = [];
+    unload.on('dialog', (dialog) => {
+      dialogs.push(dialog.type());
+      void dialog.dismiss();
+    });
+    const leaveChecks = () => unload.evaluate(() => sessionStorage.getItem('leaveChecks'));
+    const committed = (href: string) =>
+      unload.waitForFunction(
+        (expected) => document.querySelector('#committed')?.textContent === expected,
+        href,
+      );
+    await unload.goto(new URL('/guard/home', server.url).href);
+    await committed('/guard/home');
+    await unload.getByRole('button', { name: 'Edit invoice' }).click();
+    await committed('/guard/invoice/1');
+    await unload.getByLabel('Draft').fill('unsaved form');
+    await unload.reload();
+    await committed('/guard/invoice/1');
+    assert.equal(await leaveChecks(), null, 'reload must not run leave guards');
+    assert.equal(await unload.getByLabel('Draft').inputValue(), '');
+    assert.deepEqual(dialogs, []);
+    await unload.getByLabel('Draft').fill('unsaved form');
+    await unload.getByRole('button', { name: 'Protect unsaved draft' }).click();
+    // Dismissing the browser's own prompt cancels the document unload and keeps router state.
+    await unload.reload().catch(() => undefined);
+    assert.deepEqual(dialogs, ['beforeunload']);
+    assert.equal(await unload.getByLabel('Draft').inputValue(), 'unsaved form');
+    assert.equal(await unload.locator('#committed').textContent(), '/guard/invoice/1');
+    assert.equal(await leaveChecks(), null, 'a guarded unload must not run leave guards');
+    // With nothing unsaved the application's handler does not prompt.
+    await unload.getByLabel('Draft').fill('');
+    await unload.reload();
+    await committed('/guard/invoice/1');
+    assert.deepEqual(dialogs, ['beforeunload']);
+    assert.equal(await leaveChecks(), null);
+    await unload.close();
     const origin = server.url.origin;
     const unauthorized = await page.request.get(`${origin}/wire/1`);
     assert.equal(unauthorized.status(), 403);
@@ -144,7 +184,7 @@ try {
     assert(!requests.includes('/dist/server.js'));
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} passed encoded parameter, entry identity, push/replace/back/forward/reload foreign state preservation, guarded back restoration, and explicit foreign-entry recovery with the draft retained, plus guarded document/data requests and initial snapshot equivalence.`,
+      `Chrome ${browser.version()} passed encoded parameter, entry identity, push/replace/back/forward/reload foreign state preservation, guarded back restoration, browser-unload separation (no leave guards on reload, opt-in beforeunload), and explicit foreign-entry recovery with the draft retained, plus guarded document/data requests and initial snapshot equivalence.`,
     );
   } finally {
     await browser.close();
