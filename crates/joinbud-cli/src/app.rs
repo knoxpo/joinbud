@@ -1,5 +1,6 @@
 //! Contributor-local scaffolding and application commands. Forward foreground
 //! servers through exec on Unix so terminal signals reach Vite and its children.
+use super::ui::{self, Paint, Stream};
 use joinbud_analysis::{route_project, transform};
 use serde_json::{Value, json};
 use std::{
@@ -7,6 +8,7 @@ use std::{
     env, fs, io,
     path::{Component, Path, PathBuf},
     process::{Command, ExitStatus},
+    time::Instant,
 };
 
 const PACKAGES: &[&str] = &["signals", "di", "react", "router", "compiler", "vite"];
@@ -59,6 +61,17 @@ fn succeeded(label: &str, status: ExitStatus) -> io::Result<()> {
     } else {
         Err(err(format!("{label} failed ({status})")))
     }
+}
+/// Runs a `--version` probe and returns the bare version number from its first line.
+fn version(label: &str, cmd: &mut Command) -> io::Result<String> {
+    let output = cmd.output()?;
+    succeeded(label, output.status)?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let line = text.lines().next().unwrap_or("").trim();
+    // `Version 7.0.2` from tsc, `vite/8.4.2 darwin-arm64 bun-v1.4.5` from Vite.
+    let line = line.trim_start_matches("Version ");
+    let first = line.split_whitespace().next().unwrap_or(line);
+    Ok(first.rsplit('/').next().unwrap_or(first).to_owned())
 }
 fn compiler() -> io::Result<PathBuf> {
     Ok(env::var_os("JOINBUD_COMPILER")
@@ -161,15 +174,41 @@ fn framework(root: &Path, entry: Option<&Path>) -> io::Result<()> {
 }
 pub(crate) fn check(entry: Option<&Path>) -> io::Result<()> {
     let root = app_root()?;
+    let started = Instant::now();
     let a = framework(&root, entry);
     let b = tsc(&root);
     if let Err(ref error) = a {
-        eprintln!("Framework: {error}");
+        ui::failure("Framework", error);
     }
     if let Err(ref error) = b {
-        eprintln!("TypeScript: {error}");
+        ui::failure("TypeScript", error);
+    }
+    if a.is_ok() && b.is_ok() && Paint::new(Stream::Out).on() {
+        ui::success(&format!(
+            "Routes, providers and TypeScript checked in {}",
+            ui::duration(started.elapsed())
+        ));
     }
     a.and(b)
+}
+/// Reports a new application: a next-steps block on a terminal, one sentence when piped.
+fn created(dest: &Path, plain: String) {
+    let p = Paint::new(Stream::Out);
+    if !p.on() {
+        println!("{plain}");
+        return;
+    }
+    let shown = dest.display().to_string();
+    println!("\n{} Created {}\n", p.green("✓"), p.bold(&shown));
+    println!("  {}", p.bold("Next steps"));
+    for step in [
+        format!("cd {shown}"),
+        "bun install".into(),
+        "joinbud dev".into(),
+    ] {
+        println!("    {}", p.cyan(&step));
+    }
+    println!();
 }
 // Reserve the final destination only after staging succeeds. Staging directories
 // belong exclusively to this process and never overlap a pre-existing app.
@@ -252,8 +291,9 @@ fn create(dest: &Path, source: Option<&Path>, link: bool) -> io::Result<()> {
                 }
             })?;
             if linked {
-                println!(
-                    "Linked live workspace packages. Rebuilt packages are picked up without reinstalling."
+                ui::hint(
+                    "Linked live workspace packages. Rebuilt packages are picked up without reinstalling.",
+                    true,
                 );
             }
             Ok(())
@@ -298,9 +338,12 @@ fn create_with_specs(dest: &Path, spec: impl Fn(&str) -> String) -> io::Result<(
         }
         write_template(dest, &manifest)
     })?;
-    println!(
-        "Created {}. Install it with bun install, then run joinbud dev.",
-        dest.display()
+    created(
+        dest,
+        format!(
+            "Created {}. Install it with bun install, then run joinbud dev.",
+            dest.display()
+        ),
     );
     Ok(())
 }
@@ -339,6 +382,8 @@ fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
                         .current_dir(source)
                         .args(["pm", "pack", "--quiet", "--ignore-scripts", "--destination"])
                         .arg(&vendor)
+                        // Bun prints each archive path; failures still reach stderr.
+                        .stdout(std::process::Stdio::null())
                         .status()?,
                 )?;
             }
@@ -349,9 +394,12 @@ fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
         }
         write_template(dest, &manifest)
     })?;
-    println!(
-        "Created {}. Install its local package graph with bun install, then run joinbud dev.",
-        dest.display()
+    created(
+        dest,
+        format!(
+            "Created {}. Install its local package graph with bun install, then run joinbud dev.",
+            dest.display()
+        ),
     );
     Ok(())
 }
@@ -428,7 +476,7 @@ fn bench(root: &Path) -> io::Result<()> {
         .unwrap_or("bench");
     let out = dir.join(format!("{name}-{}.json", report["recordedAtUnix"]));
     write_json(&out, &report)?;
-    println!("Benchmark recorded in {}", out.display());
+    ui::success(&format!("Benchmark recorded in {}", out.display()));
     Ok(())
 }
 fn vite(root: &Path, args: &[&str]) -> io::Result<Command> {
@@ -528,20 +576,69 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
             )?
         );
     } else {
-        for (name, data) in assets.as_object().unwrap() {
-            println!("{name}  {} bytes  {}", data["bytes"], data["reason"]);
-        }
+        let paint = Paint::new(Stream::Out);
+        let text = |value: &Value| {
+            value
+                .as_str()
+                .map_or_else(|| value.to_string(), str::to_owned)
+        };
+        println!("{}", paint.bold("Assets"));
+        print_assets(&assets);
         if let Some(report) = emitted {
-            println!("Completed build {}", report["generation"]);
+            println!(
+                "\n{} {}",
+                paint.bold("Completed build"),
+                paint.dim(&text(&report["generation"]))
+            );
             for p in report["providers"].as_array().into_iter().flatten() {
-                println!("build {} {}: {}", p["action"], p["key"], p["reason"]);
+                println!(
+                    "  build {} {}  {}",
+                    paint.cyan(&text(&p["action"])),
+                    paint.bold(&text(&p["key"])),
+                    paint.dim(&text(&p["reason"]))
+                );
             }
         }
-        for p in graph["providerDecisions"].as_array().unwrap() {
-            println!("{} {}: {}", p["action"], p["key"], p["reason"]);
+        let decisions = graph["providerDecisions"].as_array().unwrap();
+        if !decisions.is_empty() {
+            println!("\n{}", paint.bold("Provider decisions in source"));
+        }
+        for p in decisions {
+            println!(
+                "  {} {}  {}",
+                paint.cyan(&text(&p["action"])),
+                paint.bold(&text(&p["key"])),
+                paint.dim(&text(&p["reason"]))
+            );
         }
     }
     Ok(())
+}
+/// Vite-style asset list: path, size right-aligned, then why the file is in the build.
+fn print_assets(assets: &Value) {
+    let paint = Paint::new(Stream::Out);
+    let Some(map) = assets.as_object() else {
+        return;
+    };
+    let width = map.keys().map(String::len).max().unwrap_or(0);
+    for (name, data) in map {
+        let bytes = data["bytes"].as_u64().unwrap_or(0);
+        let colour = |text: &str| {
+            if name.ends_with(".css") {
+                paint.yellow(text)
+            } else if name.ends_with(".js") {
+                paint.cyan(text)
+            } else {
+                paint.green(text)
+            }
+        };
+        println!(
+            "  {}  {}  {}",
+            colour(&format!("{name:<width$}")),
+            paint.bold(&format!("{:>9}", ui::size(bytes))),
+            paint.dim(data["reason"].as_str().unwrap_or(""))
+        );
+    }
 }
 fn package(root: &Path, out: &Path) -> io::Result<()> {
     let (dist, _) = artifacts(root)?;
@@ -599,7 +696,10 @@ fn package(root: &Path, out: &Path) -> io::Result<()> {
             include_str!("../templates/app/bun-server.ts"),
         )
     })?;
-    println!("Created local static Bun server at {}.", dest.display());
+    ui::success(&format!(
+        "Created local static Bun server at {}.",
+        dest.display()
+    ));
     Ok(())
 }
 pub(crate) fn run(args: &[&str]) -> io::Result<()> {
@@ -609,10 +709,8 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         ["create", name, "--packages", dir] => {
             return create(Path::new(name), Some(Path::new(dir)), false);
         }
-        ["--help"] | ["help"] => {
-            println!(
-                "joinbud create <directory> [--packages DIR | --link] | dev | check [--entry FILE] | build | test | bench | analyze [--json] | preview | package --target bun [--out DIR] | doctor [--editor] | routes generate|check|inspect [--json] | lsp --stdio"
-            );
+        [] | ["--help"] | ["-h"] | ["help"] => {
+            print!("{}", super::ui::help());
             return Ok(());
         }
         _ => {}
@@ -621,12 +719,21 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     match args {
         ["dev", flags @ ..] => server(vite(&root, flags)?),
         ["build"] => {
+            let started = Instant::now();
             check(None)?;
             succeeded(
                 "Vite build",
                 vite(&root, &["build", "--manifest", "--outDir", "dist"])?.status()?,
             )?;
+            // Vite has already listed the emitted files; add the end-to-end time.
             artifacts(&root)?;
+            if Paint::new(Stream::Out).on() {
+                println!();
+                ui::success(&format!(
+                    "Built for production in {}",
+                    ui::duration(started.elapsed())
+                ));
+            }
             Ok(())
         }
         ["preview", flags @ ..] => {
@@ -641,23 +748,49 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         ["analyze", "--json"] => analyze(&root, true),
         ["doctor"] => {
             super::doctor::handshake(&compiler()?)?;
-            println!(
-                "Platform {}/{}; native compiler protocol 1",
-                env::consts::OS,
-                env::consts::ARCH
+            let paint = Paint::new(Stream::Out);
+            let row = |label: &str, value: &str| {
+                if paint.on() {
+                    println!(
+                        "  {} {}  {}",
+                        paint.green("✓"),
+                        paint.bold(&format!("{label:<16}")),
+                        value
+                    );
+                } else {
+                    println!("{label} {value}");
+                }
+            };
+            if paint.on() {
+                println!(
+                    "\n  {} {}\n",
+                    paint.bold_green("joinbud"),
+                    paint.dim("doctor")
+                );
+            }
+            row(
+                "Platform",
+                &format!("{}/{}", env::consts::OS, env::consts::ARCH),
             );
-            succeeded("Bun", bun(&root)?.arg("--version").status()?)?;
-            succeeded(
+            row("Native compiler", "protocol 1");
+            row("Bun", &version("Bun", bun(&root)?.arg("--version"))?);
+            row(
                 "TypeScript",
-                bun(&root)?
-                    .arg("--bun")
-                    .arg(bin(&root, "tsc")?)
-                    .arg("--version")
-                    .status()?,
-            )?;
-            succeeded("Vite", vite(&root, &["--version"])?.status()?)?;
+                &version(
+                    "TypeScript",
+                    bun(&root)?
+                        .arg("--bun")
+                        .arg(bin(&root, "tsc")?)
+                        .arg("--version"),
+                )?,
+            );
+            row("Vite", &version("Vite", &mut vite(&root, &["--version"])?)?);
             if !root.join("tsconfig.json").is_file() {
                 return Err(err("Missing application tsconfig.json"));
+            }
+            row("tsconfig.json", "found");
+            if paint.on() {
+                println!();
             }
             Ok(())
         }
