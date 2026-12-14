@@ -1,0 +1,43 @@
+import { createHotRegistry } from '@joinbud/devtools';
+import { computed, signal } from '@joinbud/signals';
+import { activity } from './activity';
+import { definition } from './editor.joinbud.ts';
+const registry = createHotRegistry({ application: 'isolated-consumer', environment: 'client' });
+let current = registry.apply(definition);
+const captured = current.service.increment;
+const revision = signal(0);
+export const view = computed(() => {
+  revision();
+  const latest = registry.inspect()[0];
+  return {
+    count: current.service.read(),
+    id: current.service.id(),
+    mount: current.mountKey,
+    status: latest.status,
+    generation: latest.generation,
+    reason: latest.reason,
+    key: latest.descriptorId,
+    active: activity.active,
+    disposed: activity.disposed,
+  };
+});
+export const stale = signal(false);
+export function increment() {
+  try {
+    captured();
+  } catch {
+    stale.set(true);
+  }
+}
+if (import.meta.hot) {
+  import.meta.hot.accept('./editor.joinbud.ts', (next) => {
+    if (!next) return;
+    try {
+      current = registry.apply(next.definition, current);
+    } catch {
+      /* Registry records a redacted failure. */
+    }
+    revision.update((n) => n + 1);
+  });
+  import.meta.hot.dispose(() => registry.dispose());
+}

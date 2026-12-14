@@ -1,0 +1,48 @@
+//! Native entry points for Joinbud contributor and editor tooling.
+#![deny(missing_docs, rustdoc::broken_intra_doc_links)]
+mod app;
+mod doctor;
+mod documents;
+mod editor;
+mod generations;
+mod routes;
+mod wire;
+
+use std::io::{self, Write};
+use std::process::ExitCode;
+fn main() -> ExitCode {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let result = match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        ["routes", action @ ("generate" | "check")] => joinbud_compiler::generate::routes(
+            &std::env::current_dir().unwrap_or_default(),
+            *action == "check",
+        )
+        .map(|g| println!("Route generation {} (.joinbud/routes.ts)", g.revision)),
+        ["check"] => app::check(None),
+        ["check", "--entry", entry] => app::check(Some(std::path::Path::new(entry))),
+        ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
+        ["doctor", "--editor"] => doctor::run(),
+        ["--version"] => {
+            println!(
+                "joinbud {} (analyzer {})",
+                env!("CARGO_PKG_VERSION"),
+                joinbud_analysis::ANALYZER_VERSION
+            );
+            Ok(())
+        }
+        remaining => app::run(remaining),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            // An editor closing the transport may already have disconnected its stderr reader.
+            let _ = writeln!(io::stderr().lock(), "joinbud: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

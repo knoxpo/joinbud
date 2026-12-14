@@ -1,0 +1,843 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "sourceHead": "a3df99b0b18db2b0b6e71eb81b6081a6a3c609aa",
+  "sourceSha256": {
+    "Cargo.lock": "d190882b69121bce7aa7721fd7ae64daebda38d6f36e866dd60f5ead2d0a9375",
+    "Cargo.toml": "72d7be429288f7f34e058c2ffc763ddcda4236b08afb4a909146a1c3708f8832",
+    "apps/compiled-routes/app/workspaces/[workspaceId]/@inspector/history/page.tsx": "46ddc9095ddb0736aac939e90b1cf5da57be0a189eae5e5631a70f56b3d6c0f0",
+    "apps/compiled-routes/app/workspaces/[workspaceId]/@inspector/history/route.ts": "a2cd786354d7038cfd5ceb690fdaf991d1212d72fb52cc38bbeb7e333a26e1fd",
+    "apps/compiled-routes/app/workspaces/[workspaceId]/layout.tsx": "fcc5acbc4bcd64576f44342e3247de8be31586661bc8e63ab314f6daff4cad43",
+    "apps/compiled-routes/app/workspaces/[workspaceId]/page.tsx": "79d645c106f14c32f755e7c59aad8e1bdcd78c27b018ca12b5d98ca872559ed9",
+    "apps/compiled-routes/app/workspaces/[workspaceId]/route.ts": "84258c5af355c08254d30bfb68a9809ab45b3fef53894e736adcd9368ac77e0f",
+    "apps/compiled-routes/automatic.tsx": "8af54e6b31244e252414bd8102eac66db624337017d23a79b7be3645cde84195",
+    "apps/compiled-routes/client.tsx": "6db3fd88cb59188a1279a946444b37fd67e50d87bfacf5f86a6b1b4ceac3cb44",
+    "apps/compiled-routes/explicit.mts": "6a2c8537438a851b1435ccc1b6deb36de6f0d2e35e9c9e44978be55e0aa0eaf0",
+    "apps/compiled-routes/fallback.config.mts": "dd168297d690a630d20bc15b65b3eba06a3e20e82afd8b5dd6390890b1825f0c",
+    "apps/compiled-routes/fallback.mjs": "ead97c8c7b1ea10fb3d05967ebe20197ef444424e09087caabf627c9bc13276a",
+    "apps/compiled-routes/index.html": "fc6698e14f36bdd8d356fbac3cfbe5bb317028c51139dbc84106b137f2ec4585",
+    "apps/compiled-routes/joinbud.routes.json": "93a6e30ab83e8cf9086ea1b9cafc6a4757d333aa82cc342f2ed80654ce31cbe4",
+    "apps/compiled-routes/lazy.mts": "550c8390205924e87e48eab3e7b1b4b40b5a59abe4692de181511df7f9d6df3f",
+    "apps/compiled-routes/main.mts": "d40c21bf83ac7ceeb1ee22d6917cd07a123c670f25bde336ff51abd3196e0752",
+    "apps/compiled-routes/package.json": "77d6de614b5c4baca35dbe22e451cb2f18ce74f41df0517aa4fb193affb1f49c",
+    "apps/compiled-routes/perf.config.mts": "4efdd24a01e77f5615165e4fdb0c6807d022fd62d908d03e07ac3e0830e912d1",
+    "apps/compiled-routes/perf.html": "8920eb92d0fdcded991eb1bcd7114de567b44e1b8e46e90d65b3284fcea52218",
+    "apps/compiled-routes/perf/compiled.tsx": "a3dc36d75521b2e3d95c3abd52b070c678ef0c5364604f6a79dc45d6da5f3cf7",
+    "apps/compiled-routes/perf/leaf-view.tsx": "fea1f950b759e1652e113b4a8a12b6ef5450d795f84a0cac8e1a204d922d2576",
+    "apps/compiled-routes/react.config.mts": "1ad877bb0a691a7ab88a4e55bffc850b578a6dc4a3063163824f6f193199c8c4",
+    "apps/compiled-routes/shared.ts": "74f9bc7ffe8c6c995d00ebdd314982bb92751ffc05d7207280f894f64f4e6052",
+    "apps/compiled-routes/tsconfig.json": "88abd42225a22bf4e3749799f9ab671ed39a851312884ef9bd8b6ed064ee1879",
+    "apps/compiled-routes/types.mts": "74810a33361ff3fa96cf637c87ce6e60a5913494cdf124b0ac107a27665df20b",
+    "apps/compiled-routes/verify-browser.mts": "dc1758d393a53fd3e4d1e089dca7dcf6385f315381217f917102e017626bac83",
+    "apps/compiled-routes/vite.config.mts": "e52e03166433bf1acd789665526c34a26c07ed3522e67eb8f2a7361975e6c1ef",
+    "benchmarks/editor.mjs": "c1c51331cd90d37c302247fc88ba3d6215e42285df0b8613b836368903580601",
+    "bun.lock": "a00d47c9b9691628c69908a4a9db7427e29c02520d68027badfed4c5bef0b6e6",
+    "crates/joinbud-analysis/Cargo.toml": "db0bd7efb3d6335d0e73569fb97b9d791dbfee34253bdb249b39abe4ee2be8fb",
+    "crates/joinbud-analysis/src/lib.rs": "1bfbf65709913dbb2e713fb9f487eebf39b26d21899b366da2f6268b039b9a38",
+    "crates/joinbud-analysis/src/route_project.rs": "476dd132a1b09c4da1f9317dc74321af757d280269abe02306f9d66511533ee8",
+    "crates/joinbud-analysis/src/routes.rs": "661c7279bbabc73caea84c7b9e921ff955f343f2f62b4fefdf2f118f4758412b",
+    "crates/joinbud-analysis/src/transform.rs": "0eaa484ea2b3f1c9d51abd75d39ef16ef9999b196ee23152f11663278dbdb744",
+    "crates/joinbud-cli/Cargo.toml": "38b2b3381220ef5d10b14cd0346744283a896bfb9904e3062698a3f6abf69832",
+    "crates/joinbud-cli/src/app.rs": "7164195f3ba4aac3f0dfe89e9fb7814f9d9ab9c08e0118634c51f20cd82dc581",
+    "crates/joinbud-cli/src/doctor.rs": "37f197ce9646cf8ac6fad93e106eb76a021323707a921179afdda6cc049ed39f",
+    "crates/joinbud-cli/src/documents.rs": "0cf21fd454cae80f686f8102d2d3dcf3394de80a75d8916bd1e62cf06eeff134",
+    "crates/joinbud-cli/src/editor.rs": "c8925c32bad96546934c345533a1aacd26c31ea5562cdfcbc3e3b3d419035224",
+    "crates/joinbud-cli/src/generations.rs": "1c22ac92ed547b5698e15bcf9d8e3e1db1b2856f91f353f1692774cfadc51f2b",
+    "crates/joinbud-cli/src/main.rs": "0fa8ba680222144693b45c95825ac95c19f40e208e53eeb7de4359b2e223c1ba",
+    "crates/joinbud-cli/src/routes.rs": "a9e25322e6efb9116348b7defd3097304c4a0eb17d5241091ff33d4c86f87643",
+    "crates/joinbud-cli/src/wire.rs": "11f0208bc56f55f2ec6c0f783b12e0f1b85dc8e7e7f5cf2106c87ee098d020e3",
+    "crates/joinbud-cli/templates/app/bench.ts": "477b8eee4cb49667de50a2de4c4c1b449774663969037bdd60424c6271f363f5",
+    "crates/joinbud-cli/templates/app/bun-server.ts": "d8f8087cccde4129a1be920286f2db3c8f1e1264ea531241bb987e856070f447",
+    "crates/joinbud-cli/templates/app/counter.test.ts": "0bf005ddabbbfcf76f3039a360a8d3473802badb9c54e74ab35e19f5c2772176",
+    "crates/joinbud-cli/templates/app/counter.ts": "b44922c0d92b22b69b9723fef8bfe58274208065cf9106e2d92df9fdf670a727",
+    "crates/joinbud-cli/templates/app/index.html": "89d84a1af168b2ab2c331c422c64932e50295db5bd28a41cbcd262eb304147e4",
+    "crates/joinbud-cli/templates/app/main.tsx": "0beab4ff77d96d054392f842d8adb8d5f82006d811d29e17d94f4ede05df6395",
+    "crates/joinbud-cli/templates/app/package.json": "cee68cab19c337a19de6534ffee789035454d7ecbc7004149db51ef4e4971b12",
+    "crates/joinbud-cli/templates/app/routes.ts": "7b275f11c2ba0edaa7c2c345d5be3d7f1a6fe5fb54db6ea7ae743eb7c6690f3f",
+    "crates/joinbud-cli/templates/app/style.css": "9d11a28ca34728350c2c8193d512281f544f246b352d531a0bd784f31a2eb704",
+    "crates/joinbud-cli/templates/app/tsconfig.json": "273c90169f38e936d5c68745d2da2011f21f75263a8bbfc694702e103f763409",
+    "crates/joinbud-cli/templates/app/vite.config.ts": "3836a9ca8b3025dc3ae9c1c9d4eaea0ecf990acd15e857b6757335288e86e54c",
+    "crates/joinbud-cli/tests/session.rs": "2bb0a696457ab4395003440751329217c8be8ca551310e04e19b643c8db77acb",
+    "crates/joinbud-compiler/Cargo.toml": "8b96a5b98996e1f1809c103a9b28db7e316949ac682b5dd196a807c49fa2ac26",
+    "crates/joinbud-compiler/src/generate.rs": "7f3864b337cf0d8984551649e20414bf00f2adec9d08733cbe4bf39b33d86732",
+    "crates/joinbud-compiler/src/lib.rs": "53813a093b27f81b5e09877be4aaf5520d36f014eef8a33b9a7d35dd179585bb",
+    "crates/joinbud-compiler/src/main.rs": "cda2a5f62272d458f948637fdc008ae3524ecca8e6866fc6638e25b163d36ffd",
+    "crates/joinbud-compiler/tests/inspect.rs": "14e9ca3b2a9f830f5d5e7eeba0bdba93145652110c24ea828f9f2e560621caef",
+    "packages/compiler/package.json": "187e6d0a512768803843c77b4ad6eb2043bd6bcc04f90a8b007bf4a78a9ea092",
+    "packages/compiler/src/compiler.test.ts": "905e52500e0758af5926176c8fd35ae9bffb24e3b8217fe024cd14797734695a",
+    "packages/compiler/src/index.ts": "7069954aa262dc5097e61d8a433461085e7b1ae9d3351aaeef84d4843889eee1",
+    "packages/compiler/src/transport.ts": "70cbbb2e1d72dd341b50704157e9bded22bbb3c4f546b3075f78e61d33f27157",
+    "packages/compiler/tsconfig.build.json": "4d769b783039284fe9a2bc057f59687a1882d11f23b40ebd2b29b1d643f09a4d",
+    "packages/vite/package.json": "a002387ffbe3220a5882c501893f7bd10c6f5cf931a7632f33a3294db2fedfd4",
+    "packages/vite/src/hmr.ts": "62a48c59f8875a366dae368d81351603c3c8255f2cc23a8f8e16c430328b3146",
+    "packages/vite/src/index.ts": "adb0ee77aea2bfc175f130fef4a51d2ac65ed00d788de8b9f404fb5f25f095a9",
+    "packages/vite/tsconfig.build.json": "be60934a2fdec8df66c26643f99c606248e9f5b01fb63df32a1ecbafa1172b10",
+    "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636"
+  },
+  "binarySha256": "0bc295852dcd513374cdc29e8b1c5c270111522b49a9971208cb22ca292ee839",
+  "routeGeneration": "f82e629a1a99fb400fafccf10d6c7dc25705b392df2faf4893db7260b85fec2d",
+  "runtimeBuildGeneration": "910e6c25-24c0-4e74-835e-58874868ee42",
+  "completedEnvironmentBuilds": {
+    "ssr": "034f554d-67e9-49bf-8358-ebd3434ab072",
+    "client": "910e6c25-24c0-4e74-835e-58874868ee42"
+  },
+  "method": "Six fresh native stdio sessions, initial saved indexing and 30 diagnostic/completion requests for successive unsaved bad route IDs per session. The emitted contract and completed SSR build remain the original versions. Each applicable client/SSR receipt is checked against its emitted report; when both are present, project status selects the completed client build.",
+  "samples": [
+    {
+      "readyMs": 4.897375000000004,
+      "indexMs": 2.0627090000000052,
+      "edits": [
+        {
+          "editMs": 0.5007499999999965,
+          "completionMs": 1.7511249999999947
+        },
+        {
+          "editMs": 0.4790829999999957,
+          "completionMs": 1.7156249999999957
+        },
+        {
+          "editMs": 0.42949999999999733,
+          "completionMs": 1.7947499999999934
+        },
+        {
+          "editMs": 0.41416699999999906,
+          "completionMs": 1.6364580000000046
+        },
+        {
+          "editMs": 0.46512500000000045,
+          "completionMs": 1.6574170000000095
+        },
+        {
+          "editMs": 0.3941250000000025,
+          "completionMs": 1.5832920000000001
+        },
+        {
+          "editMs": 0.4399580000000043,
+          "completionMs": 1.6567079999999947
+        },
+        {
+          "editMs": 0.40587500000000887,
+          "completionMs": 1.6872499999999917
+        },
+        {
+          "editMs": 0.3975410000000039,
+          "completionMs": 1.544957999999994
+        },
+        {
+          "editMs": 0.46658299999999997,
+          "completionMs": 1.6017080000000021
+        },
+        {
+          "editMs": 0.5001669999999905,
+          "completionMs": 1.618583000000001
+        },
+        {
+          "editMs": 0.47074999999999534,
+          "completionMs": 1.575290999999993
+        },
+        {
+          "editMs": 0.3974589999999978,
+          "completionMs": 1.5690000000000026
+        },
+        {
+          "editMs": 0.42524999999999125,
+          "completionMs": 1.6061250000000058
+        },
+        {
+          "editMs": 0.3892500000000041,
+          "completionMs": 1.5805840000000018
+        },
+        {
+          "editMs": 0.40329200000000753,
+          "completionMs": 1.696458000000007
+        },
+        {
+          "editMs": 0.3969579999999979,
+          "completionMs": 1.801249999999996
+        },
+        {
+          "editMs": 0.4644580000000076,
+          "completionMs": 1.6677080000000046
+        },
+        {
+          "editMs": 0.41320799999999736,
+          "completionMs": 1.5571249999999992
+        },
+        {
+          "editMs": 0.4275829999999985,
+          "completionMs": 1.6586250000000007
+        },
+        {
+          "editMs": 0.45233399999999335,
+          "completionMs": 1.575917000000004
+        },
+        {
+          "editMs": 0.3710829999999987,
+          "completionMs": 1.567458000000002
+        },
+        {
+          "editMs": 0.39862499999999557,
+          "completionMs": 1.4853329999999971
+        },
+        {
+          "editMs": 0.3687919999999991,
+          "completionMs": 1.4796659999999946
+        },
+        {
+          "editMs": 0.379958000000002,
+          "completionMs": 1.5602079999999887
+        },
+        {
+          "editMs": 0.4183749999999975,
+          "completionMs": 1.6255000000000024
+        },
+        {
+          "editMs": 0.41987500000000466,
+          "completionMs": 1.587417000000002
+        },
+        {
+          "editMs": 0.3830829999999992,
+          "completionMs": 1.548333999999997
+        },
+        {
+          "editMs": 0.3904580000000095,
+          "completionMs": 1.5462909999999965
+        },
+        {
+          "editMs": 0.37662499999999,
+          "completionMs": 1.5250419999999991
+        }
+      ]
+    },
+    {
+      "readyMs": 3.276040999999992,
+      "indexMs": 1.860666999999978,
+      "edits": [
+        {
+          "editMs": 0.4721670000000131,
+          "completionMs": 1.8430840000000046
+        },
+        {
+          "editMs": 0.46700000000001296,
+          "completionMs": 1.7696660000000008
+        },
+        {
+          "editMs": 0.4762499999999932,
+          "completionMs": 1.7169999999999845
+        },
+        {
+          "editMs": 0.42295799999999417,
+          "completionMs": 1.6132499999999936
+        },
+        {
+          "editMs": 0.43583300000000236,
+          "completionMs": 2.11129200000002
+        },
+        {
+          "editMs": 0.45254100000002495,
+          "completionMs": 1.7477499999999964
+        },
+        {
+          "editMs": 0.4157910000000129,
+          "completionMs": 1.5815000000000055
+        },
+        {
+          "editMs": 0.4463750000000175,
+          "completionMs": 1.6442499999999995
+        },
+        {
+          "editMs": 0.47612499999999613,
+          "completionMs": 1.8295419999999751
+        },
+        {
+          "editMs": 0.45070799999999167,
+          "completionMs": 1.6265830000000108
+        },
+        {
+          "editMs": 0.46408300000001645,
+          "completionMs": 1.650459000000012
+        },
+        {
+          "editMs": 0.4027499999999975,
+          "completionMs": 1.5684169999999824
+        },
+        {
+          "editMs": 0.48304200000001174,
+          "completionMs": 1.7058330000000126
+        },
+        {
+          "editMs": 0.4437499999999943,
+          "completionMs": 1.6720410000000072
+        },
+        {
+          "editMs": 0.4300000000000068,
+          "completionMs": 1.6357909999999833
+        },
+        {
+          "editMs": 0.42004200000002356,
+          "completionMs": 1.5972500000000025
+        },
+        {
+          "editMs": 0.39995799999999804,
+          "completionMs": 1.595041000000009
+        },
+        {
+          "editMs": 0.45437499999999886,
+          "completionMs": 1.6502499999999998
+        },
+        {
+          "editMs": 0.3920830000000137,
+          "completionMs": 1.5033750000000055
+        },
+        {
+          "editMs": 0.4404169999999965,
+          "completionMs": 1.6061669999999992
+        },
+        {
+          "editMs": 0.3972079999999778,
+          "completionMs": 1.5787500000000136
+        },
+        {
+          "editMs": 0.41845899999998437,
+          "completionMs": 1.5914169999999785
+        },
+        {
+          "editMs": 0.37812500000001137,
+          "completionMs": 1.5503339999999923
+        },
+        {
+          "editMs": 0.4462080000000128,
+          "completionMs": 1.608000000000004
+        },
+        {
+          "editMs": 0.3930000000000007,
+          "completionMs": 1.5858750000000157
+        },
+        {
+          "editMs": 0.3762920000000065,
+          "completionMs": 1.6357080000000224
+        },
+        {
+          "editMs": 0.3833750000000009,
+          "completionMs": 1.5486669999999947
+        },
+        {
+          "editMs": 0.38195900000002325,
+          "completionMs": 1.5213329999999985
+        },
+        {
+          "editMs": 0.40220899999999915,
+          "completionMs": 1.5998329999999896
+        },
+        {
+          "editMs": 0.40816599999999426,
+          "completionMs": 1.5787500000000136
+        }
+      ]
+    },
+    {
+      "readyMs": 3.177917000000008,
+      "indexMs": 1.9314999999999998,
+      "edits": [
+        {
+          "editMs": 0.453125,
+          "completionMs": 1.8174160000000086
+        },
+        {
+          "editMs": 0.3982499999999902,
+          "completionMs": 1.6368329999999958
+        },
+        {
+          "editMs": 0.41716699999997786,
+          "completionMs": 1.6000839999999812
+        },
+        {
+          "editMs": 0.4402080000000126,
+          "completionMs": 1.607582999999977
+        },
+        {
+          "editMs": 0.43341599999999403,
+          "completionMs": 1.599375000000009
+        },
+        {
+          "editMs": 0.40500000000000114,
+          "completionMs": 1.578708000000006
+        },
+        {
+          "editMs": 0.4447499999999991,
+          "completionMs": 1.6455410000000086
+        },
+        {
+          "editMs": 0.3894999999999982,
+          "completionMs": 1.5415830000000028
+        },
+        {
+          "editMs": 0.40237500000000637,
+          "completionMs": 1.5935829999999953
+        },
+        {
+          "editMs": 0.3949580000000026,
+          "completionMs": 1.5906669999999963
+        },
+        {
+          "editMs": 0.39433299999998894,
+          "completionMs": 1.5502079999999978
+        },
+        {
+          "editMs": 0.39654099999998493,
+          "completionMs": 1.5929160000000024
+        },
+        {
+          "editMs": 0.3980420000000038,
+          "completionMs": 1.5560409999999933
+        },
+        {
+          "editMs": 0.35995900000000347,
+          "completionMs": 1.576166999999998
+        },
+        {
+          "editMs": 0.3640000000000043,
+          "completionMs": 1.536457999999982
+        },
+        {
+          "editMs": 0.40758399999998574,
+          "completionMs": 1.5355000000000132
+        },
+        {
+          "editMs": 0.37520799999998644,
+          "completionMs": 1.5281669999999963
+        },
+        {
+          "editMs": 0.37429199999999696,
+          "completionMs": 1.5952920000000006
+        },
+        {
+          "editMs": 0.3783329999999978,
+          "completionMs": 1.587916000000007
+        },
+        {
+          "editMs": 0.39733300000000327,
+          "completionMs": 1.5409999999999968
+        },
+        {
+          "editMs": 0.3931660000000079,
+          "completionMs": 1.4934579999999755
+        },
+        {
+          "editMs": 0.4122499999999718,
+          "completionMs": 1.5997499999999718
+        },
+        {
+          "editMs": 0.3900000000000432,
+          "completionMs": 1.5594580000000065
+        },
+        {
+          "editMs": 0.410000000000025,
+          "completionMs": 1.5259580000000028
+        },
+        {
+          "editMs": 0.381416999999999,
+          "completionMs": 1.5667910000000234
+        },
+        {
+          "editMs": 0.38112499999999727,
+          "completionMs": 1.5659579999999664
+        },
+        {
+          "editMs": 0.439707999999996,
+          "completionMs": 1.6282500000000368
+        },
+        {
+          "editMs": 0.391208000000006,
+          "completionMs": 1.557457999999997
+        },
+        {
+          "editMs": 0.36216699999999946,
+          "completionMs": 1.5009999999999764
+        },
+        {
+          "editMs": 0.38450000000000273,
+          "completionMs": 1.549874999999986
+        }
+      ]
+    },
+    {
+      "readyMs": 3.1563750000000255,
+      "indexMs": 2.0533340000000067,
+      "edits": [
+        {
+          "editMs": 0.4736670000000345,
+          "completionMs": 2.0652919999999995
+        },
+        {
+          "editMs": 0.4606249999999932,
+          "completionMs": 1.6761660000000234
+        },
+        {
+          "editMs": 0.5350419999999758,
+          "completionMs": 1.733874999999955
+        },
+        {
+          "editMs": 0.4739160000000311,
+          "completionMs": 1.655417
+        },
+        {
+          "editMs": 0.42620899999997164,
+          "completionMs": 1.6620420000000422
+        },
+        {
+          "editMs": 0.45570800000001555,
+          "completionMs": 1.7218749999999545
+        },
+        {
+          "editMs": 0.3895840000000135,
+          "completionMs": 1.6631250000000364
+        },
+        {
+          "editMs": 0.4112089999999853,
+          "completionMs": 1.6041250000000105
+        },
+        {
+          "editMs": 0.3916250000000332,
+          "completionMs": 1.581292000000019
+        },
+        {
+          "editMs": 0.4291249999999991,
+          "completionMs": 1.5611670000000117
+        },
+        {
+          "editMs": 0.43679199999996854,
+          "completionMs": 1.6102920000000154
+        },
+        {
+          "editMs": 0.4393749999999841,
+          "completionMs": 1.5760420000000295
+        },
+        {
+          "editMs": 0.41920799999996916,
+          "completionMs": 1.6378330000000005
+        },
+        {
+          "editMs": 0.42720900000000483,
+          "completionMs": 1.6364169999999945
+        },
+        {
+          "editMs": 0.40012500000000273,
+          "completionMs": 1.6636249999999677
+        },
+        {
+          "editMs": 0.401457999999991,
+          "completionMs": 1.5662919999999758
+        },
+        {
+          "editMs": 0.38970800000004147,
+          "completionMs": 1.5407920000000104
+        },
+        {
+          "editMs": 0.40866599999998243,
+          "completionMs": 1.6914170000000013
+        },
+        {
+          "editMs": 0.3861249999999927,
+          "completionMs": 1.5106670000000122
+        },
+        {
+          "editMs": 0.3944169999999758,
+          "completionMs": 1.54933299999999
+        },
+        {
+          "editMs": 0.3822089999999889,
+          "completionMs": 1.5585419999999885
+        },
+        {
+          "editMs": 0.4433750000000032,
+          "completionMs": 1.5667910000000234
+        },
+        {
+          "editMs": 0.3914580000000001,
+          "completionMs": 1.559500000000014
+        },
+        {
+          "editMs": 0.4444159999999897,
+          "completionMs": 1.6050420000000258
+        },
+        {
+          "editMs": 0.40900000000004866,
+          "completionMs": 1.611208999999974
+        },
+        {
+          "editMs": 0.46470899999997073,
+          "completionMs": 1.6680840000000217
+        },
+        {
+          "editMs": 0.39945799999998144,
+          "completionMs": 1.6536250000000337
+        },
+        {
+          "editMs": 0.6337909999999738,
+          "completionMs": 1.688209000000029
+        },
+        {
+          "editMs": 0.4793339999999944,
+          "completionMs": 1.680749999999989
+        },
+        {
+          "editMs": 0.3640839999999912,
+          "completionMs": 1.6954169999999635
+        }
+      ]
+    },
+    {
+      "readyMs": 3.2147919999999885,
+      "indexMs": 2.1364169999999945,
+      "edits": [
+        {
+          "editMs": 0.4823329999999828,
+          "completionMs": 1.9015830000000165
+        },
+        {
+          "editMs": 0.4070419999999899,
+          "completionMs": 1.7422090000000026
+        },
+        {
+          "editMs": 0.4899169999999913,
+          "completionMs": 1.8463749999999663
+        },
+        {
+          "editMs": 0.4826669999999922,
+          "completionMs": 1.7873749999999973
+        },
+        {
+          "editMs": 0.3966660000000388,
+          "completionMs": 1.7280419999999594
+        },
+        {
+          "editMs": 0.5023750000000291,
+          "completionMs": 1.6927499999999895
+        },
+        {
+          "editMs": 0.42608300000000554,
+          "completionMs": 1.6160409999999956
+        },
+        {
+          "editMs": 0.41250000000002274,
+          "completionMs": 1.652166999999963
+        },
+        {
+          "editMs": 0.421374999999955,
+          "completionMs": 1.6025000000000205
+        },
+        {
+          "editMs": 0.42745800000000145,
+          "completionMs": 1.6367500000000064
+        },
+        {
+          "editMs": 0.3952499999999759,
+          "completionMs": 1.6321670000000381
+        },
+        {
+          "editMs": 0.505457999999976,
+          "completionMs": 1.6615409999999997
+        },
+        {
+          "editMs": 0.4107089999999971,
+          "completionMs": 1.5074999999999932
+        },
+        {
+          "editMs": 0.43841699999995853,
+          "completionMs": 1.5670410000000174
+        },
+        {
+          "editMs": 0.4405409999999961,
+          "completionMs": 1.643541999999968
+        },
+        {
+          "editMs": 0.4081670000000486,
+          "completionMs": 1.5541660000000093
+        },
+        {
+          "editMs": 0.4107500000000073,
+          "completionMs": 1.5029579999999783
+        },
+        {
+          "editMs": 0.4040839999999548,
+          "completionMs": 1.5782500000000255
+        },
+        {
+          "editMs": 0.40041700000000446,
+          "completionMs": 1.6717499999999745
+        },
+        {
+          "editMs": 0.39537500000000136,
+          "completionMs": 1.7532920000000445
+        },
+        {
+          "editMs": 0.41741700000000037,
+          "completionMs": 1.5791670000000408
+        },
+        {
+          "editMs": 0.4053750000000491,
+          "completionMs": 1.6245830000000296
+        },
+        {
+          "editMs": 0.39549999999997,
+          "completionMs": 1.5533330000000092
+        },
+        {
+          "editMs": 0.3609589999999798,
+          "completionMs": 1.6256670000000213
+        },
+        {
+          "editMs": 0.40808299999997644,
+          "completionMs": 1.5876250000000027
+        },
+        {
+          "editMs": 0.4007090000000062,
+          "completionMs": 1.6088750000000118
+        },
+        {
+          "editMs": 0.41145899999997937,
+          "completionMs": 1.5752089999999725
+        },
+        {
+          "editMs": 0.41312499999997954,
+          "completionMs": 1.619374999999991
+        },
+        {
+          "editMs": 0.4175000000000182,
+          "completionMs": 1.6121249999999918
+        },
+        {
+          "editMs": 0.45454200000000355,
+          "completionMs": 1.5856249999999932
+        }
+      ]
+    },
+    {
+      "readyMs": 2.9620840000000044,
+      "indexMs": 1.862374999999986,
+      "edits": [
+        {
+          "editMs": 0.4425410000000056,
+          "completionMs": 1.817124999999976
+        },
+        {
+          "editMs": 0.42662500000000136,
+          "completionMs": 1.7507080000000315
+        },
+        {
+          "editMs": 0.426667000000009,
+          "completionMs": 1.6404579999999669
+        },
+        {
+          "editMs": 0.4067919999999958,
+          "completionMs": 1.5781670000000076
+        },
+        {
+          "editMs": 0.36520799999999554,
+          "completionMs": 1.5233330000000365
+        },
+        {
+          "editMs": 0.36725000000001273,
+          "completionMs": 1.498833999999988
+        },
+        {
+          "editMs": 0.36279199999995626,
+          "completionMs": 1.6200420000000122
+        },
+        {
+          "editMs": 0.4365420000000313,
+          "completionMs": 1.8297090000000367
+        },
+        {
+          "editMs": 0.38887499999998454,
+          "completionMs": 1.8615839999999935
+        },
+        {
+          "editMs": 0.432707999999991,
+          "completionMs": 1.6192499999999654
+        },
+        {
+          "editMs": 0.4178749999999809,
+          "completionMs": 1.7258750000000305
+        },
+        {
+          "editMs": 0.3899579999999787,
+          "completionMs": 1.5786249999999882
+        },
+        {
+          "editMs": 0.3894999999999982,
+          "completionMs": 1.5338750000000232
+        },
+        {
+          "editMs": 0.3619170000000054,
+          "completionMs": 1.5490410000000452
+        },
+        {
+          "editMs": 0.4121250000000032,
+          "completionMs": 1.5233330000000365
+        },
+        {
+          "editMs": 0.4657500000000141,
+          "completionMs": 1.56329199999999
+        },
+        {
+          "editMs": 0.4010839999999689,
+          "completionMs": 1.5942499999999882
+        },
+        {
+          "editMs": 0.549082999999996,
+          "completionMs": 1.64891700000004
+        },
+        {
+          "editMs": 0.4497079999999869,
+          "completionMs": 1.7078329999999937
+        },
+        {
+          "editMs": 0.39433400000001484,
+          "completionMs": 1.637457999999981
+        },
+        {
+          "editMs": 0.3752089999999839,
+          "completionMs": 1.4981670000000236
+        },
+        {
+          "editMs": 0.39408299999996643,
+          "completionMs": 1.5710829999999874
+        },
+        {
+          "editMs": 0.3872090000000412,
+          "completionMs": 1.6027090000000044
+        },
+        {
+          "editMs": 0.3662500000000364,
+          "completionMs": 1.5111670000000004
+        },
+        {
+          "editMs": 0.4022080000000301,
+          "completionMs": 1.5152079999999728
+        },
+        {
+          "editMs": 0.46441600000002836,
+          "completionMs": 1.6223749999999768
+        },
+        {
+          "editMs": 0.4222920000000272,
+          "completionMs": 1.5897089999999707
+        },
+        {
+          "editMs": 0.41758299999997917,
+          "completionMs": 1.5556659999999738
+        },
+        {
+          "editMs": 0.3833750000000009,
+          "completionMs": 1.5349580000000174
+        },
+        {
+          "editMs": 0.4131659999999897,
+          "completionMs": 1.658916999999974
+        }
+      ]
+    }
+  ]
+}

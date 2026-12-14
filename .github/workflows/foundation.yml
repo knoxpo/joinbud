@@ -1,0 +1,67 @@
+name: Foundation
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Install locked JS dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build baseline and native compiler
+        run: bun run build
+      - name: Run foundation quality checks
+        run: bun run quality
+      - name: Inspect phase boundary
+        run: bun run verify:phase
+      - name: Verify staged native tools with a clean local consumer
+        run: bun run build:native-tools
+      - name: Exercise production React and hydration
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:browser
+      - name: Verify development React ownership
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:react
+      - name: Verify guarded navigation and accessible invoice controls
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:forms
+      - name: Exercise headless routing and real SSR/data transport
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:routing
+      - name: Exercise Bun and Node streaming plus delayed hydration
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:streaming
+      - name: Exercise the named RSC host
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:rsc
+      - name: Exercise compiler modes and source maps in Chrome
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun apps/compiled-routes/verify-browser.mts
+      - name: Check live route generation, SSR and draft retention
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun apps/compiled-routes/verify-route-hmr.mts
+      - name: Install and exercise a local scaffolded consumer
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:cli
+      - name: Measure incremental browser bundles
+        run: bun run bench:sizes
+      - name: Exercise documentation navigation and search
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run --cwd apps/docs test:browser
+      - name: Check workspace cleanliness
+        run: test -z "$(git status --porcelain --untracked-files=all)"

@@ -1,0 +1,46 @@
+import { inspectRuntime } from '@joinbud/devtools';
+import { createInjector, service, inject } from '@joinbud/di';
+import { group, field, form } from '@joinbud/forms';
+import { resource } from '@joinbud/resource';
+import { createReactiveScope, signal, effect, flushEffects } from '@joinbud/signals';
+export async function inspect() {
+  const secret = 'redacted-counter-value';
+  const input = signal(secret),
+    owner = createReactiveScope();
+  owner.run(() =>
+    effect(() => {
+      input();
+      return () => {};
+    }),
+  );
+  const idle = inspectRuntime(input);
+  owner.activate();
+  flushEffects(owner);
+  const active = inspectRuntime(owner),
+    observed = inspectRuntime(input.asReadonly());
+  owner.deactivate();
+  const cleaned = inspectRuntime(owner),
+    detached = inspectRuntime(input);
+  owner.dispose();
+  const key = service(() => secret, { name: 'Vault', providedIn: 'root' });
+  const view = service(() => inject(key), { name: 'View', providedIn: 'root' });
+  const root = createInjector();
+  root.get(view);
+  const graph = inspectRuntime(root);
+  root.dispose();
+  const model = form({
+    structure: group({ password: field<string>() }),
+    initialValue: () => ({ password: secret }),
+  });
+  const child = model.fields.password;
+  child.setValue(secret + 'x', { source: 'user' });
+  const node = inspectRuntime(child);
+  model.dispose();
+  const removed = inspectRuntime(child);
+  const data = resource({ params: () => secret, loader: async () => secret });
+  await data.preload();
+  await data.preload();
+  const operation = inspectRuntime(data);
+  data.dispose();
+  return { idle, observed, active, cleaned, detached, graph, node, removed, operation };
+}

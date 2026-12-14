@@ -1,0 +1,1399 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-12T13:05:07.669Z",
+  "scenario": {
+    "id": "B-SIG",
+    "version": 1,
+    "fanouts": [1, 100, 10000],
+    "measuredRounds": 30,
+    "warmupRounds": 2,
+    "cyclesPerSample": 16,
+    "readsPerSample": 4096,
+    "formula": "twice(v) + shifted(v) = 2*v + (v+3); v is selected from two writable sources",
+    "writes": "Batch repeated left writes, an inactive right write and switch to left; then repeat equal left value, write inactive right, switch to right.",
+    "order": "Rotate the three fanouts each round. Fresh graph and subscriptions per sample; one warm process."
+  },
+  "scenarioSha256": "5121a82babc8ebc8ba5ba5c40636aabcc3fb8bb60411318f043fe8caf009ef01",
+  "outputSha256": "7505e45becb9763c3e56aff3d41b02f301b11955abb17103cbca37fb421bb487",
+  "source": {
+    "gitHead": "d6fc1bdfae541fa7f8bd5dd429983fd9fde86ec9",
+    "dirtyInputs": [],
+    "sourceSha256": {
+      "benchmarks/signals.ts": "63100dbb4776ffbd1f575ccca5e0e30d31093b1ae8142ce32ff2dec4d72536b8",
+      "packages/signals/package.json": "e0b16000e9030855325903e942297fffec9b358b46df6c8319e28e6f077f34c0",
+      "packages/signals/tsconfig.build.json": "5c91ff40c8467e4fc94064fe62e3ccf19725caa0893ecdede2cb45ef85602ce9",
+      "package.json": "946c46f46fa4e340530eddb3a2b220df2c1922e8487489f868bde7ad3520e824",
+      "tsconfig.json": "b59646e5c578a35f663ea7248db5187df341f9373505e025476ed8aac0a8cc63",
+      "bun.lock": "7b4cc7f420c87cbc154e589c45b3a6c9e79f75334e66797d9281f3dea6097d7f",
+      "Cargo.lock": "79279ea70663ff1acd7a41bdb29d44567c92283056adf2a9b94c82d718955c83",
+      "packages/signals/src/graph.ts": "ce2a936235bd194687ee811c9faefe05e0bd94303d312e55fab813771cb57197",
+      "packages/signals/src/index.ts": "052573efabf0d708b9e49ba893084de285f60c69914b48f818ff67d7c395dcd3",
+      "packages/signals/src/lifecycle.ts": "ed03082d37628aedf628e7eeec7b58dbb50b7f87052149c6963bc685d719bed7"
+    },
+    "builtSha256": {
+      "packages/signals/dist/graph.js": "de30d8d95be9e192e74a1f83e69a8c6d2bfed3d2a450c34d2cbf22fb5952490f",
+      "packages/signals/dist/index.js": "30fa2fe2dc9043992f2b9fc8e4eb3a2bcb0455d84dcf7ad8d6030b6d8b72a562",
+      "packages/signals/dist/lifecycle.js": "1ddcb3f557738ce350760b191329204874e1c6e3269e08e748112e518af90573"
+    }
+  },
+  "environment": {
+    "runtime": "bun",
+    "bun": "1.4.5",
+    "os": "darwin",
+    "osRelease": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Max",
+    "memoryBytes": 34359738368,
+    "power": "Now drawing from 'AC Power'",
+    "target": "Compiled ESM from @joinbud/signals; one process, one thread; no explicit garbage collection or cache reset."
+  },
+  "metric": "All elapsed times use the monotonic Bun.nanoseconds clock. Writes include synchronous delivery to observed consumers. Live-heap deltas sample process heap usage and can be negative after GC. They are not allocation or retained-memory counts.",
+  "summaries": [
+    {
+      "fanout": 1,
+      "writeCycleNs": {
+        "q1": 2251.328125,
+        "median": 2351.5625,
+        "q3": 2624.359375
+      },
+      "cachedReadNs": {
+        "q1": 5.704345703125,
+        "median": 6.856201171875,
+        "q3": 7.9827880859375
+      },
+      "subscribeAllNs": {
+        "q1": 1541,
+        "median": 4354.5,
+        "q3": 5458.25
+      },
+      "unsubscribeAllNs": {
+        "q1": 219.25,
+        "median": 291.5,
+        "q3": 333.75
+      },
+      "expectedOutput": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "fanout": 100,
+      "writeCycleNs": {
+        "q1": 26438.796875,
+        "median": 28250,
+        "q3": 30160.140625
+      },
+      "cachedReadNs": {
+        "q1": 5.8516845703125,
+        "median": 6.99365234375,
+        "q3": 8.003173828125
+      },
+      "subscribeAllNs": {
+        "q1": 16281.25,
+        "median": 18063,
+        "q3": 20979.25
+      },
+      "unsubscribeAllNs": {
+        "q1": 5177.5,
+        "median": 5541.5,
+        "q3": 5968.75
+      },
+      "expectedOutput": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "fanout": 10000,
+      "writeCycleNs": {
+        "q1": 2881190.75,
+        "median": 2979470.03125,
+        "q3": 3039195.296875
+      },
+      "cachedReadNs": {
+        "q1": 5.7830810546875,
+        "median": 6.9835205078125,
+        "q3": 8.02862548828125
+      },
+      "subscribeAllNs": {
+        "q1": 1250968.25,
+        "median": 1526437,
+        "q3": 2235344.25
+      },
+      "unsubscribeAllNs": {
+        "q1": 671614.5,
+        "median": 712125,
+        "q3": 755093.75
+      },
+      "expectedOutput": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    }
+  ],
+  "raw": [
+    {
+      "round": 1,
+      "fanout": 10000,
+      "setupNs": 1286542,
+      "writesNs": 46061084,
+      "readsNs": 32416,
+      "teardownNs": 670500,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 1,
+      "fanout": 1,
+      "setupNs": 5625,
+      "writesNs": 40375,
+      "readsNs": 55625,
+      "teardownNs": 1042,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 1,
+      "fanout": 100,
+      "setupNs": 19500,
+      "writesNs": 420083,
+      "readsNs": 52709,
+      "teardownNs": 5709,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 2,
+      "fanout": 1,
+      "setupNs": 1166,
+      "writesNs": 37125,
+      "readsNs": 51333,
+      "teardownNs": 292,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 2,
+      "fanout": 100,
+      "setupNs": 13333,
+      "writesNs": 407333,
+      "readsNs": 51333,
+      "teardownNs": 5625,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 2,
+      "fanout": 10000,
+      "setupNs": 1197417,
+      "writesNs": 48546125,
+      "readsNs": 32583,
+      "teardownNs": 736917,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 3,
+      "fanout": 100,
+      "setupNs": 22708,
+      "writesNs": 444000,
+      "readsNs": 32833,
+      "teardownNs": 5167,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 3,
+      "fanout": 10000,
+      "setupNs": 2210625,
+      "writesNs": 48647708,
+      "readsNs": 36583,
+      "teardownNs": 719459,
+      "liveHeapDeltaBytes": 9315486,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 3,
+      "fanout": 1,
+      "setupNs": 5333,
+      "writesNs": 39833,
+      "readsNs": 32708,
+      "teardownNs": 292,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 4,
+      "fanout": 10000,
+      "setupNs": 1252791,
+      "writesNs": 47775708,
+      "readsNs": 36875,
+      "teardownNs": 692166,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 4,
+      "fanout": 1,
+      "setupNs": 5500,
+      "writesNs": 35917,
+      "readsNs": 32333,
+      "teardownNs": 291,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 4,
+      "fanout": 100,
+      "setupNs": 16250,
+      "writesNs": 462042,
+      "readsNs": 32375,
+      "teardownNs": 5791,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 5,
+      "fanout": 1,
+      "setupNs": 1167,
+      "writesNs": 32833,
+      "readsNs": 32666,
+      "teardownNs": 209,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 5,
+      "fanout": 100,
+      "setupNs": 15500,
+      "writesNs": 1057083,
+      "readsNs": 32375,
+      "teardownNs": 9708,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 5,
+      "fanout": 10000,
+      "setupNs": 2324583,
+      "writesNs": 46040459,
+      "readsNs": 33833,
+      "teardownNs": 694583,
+      "liveHeapDeltaBytes": 6927834,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 6,
+      "fanout": 100,
+      "setupNs": 21125,
+      "writesNs": 945583,
+      "readsNs": 32375,
+      "teardownNs": 6875,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 6,
+      "fanout": 10000,
+      "setupNs": 1984959,
+      "writesNs": 45220667,
+      "readsNs": 32666,
+      "teardownNs": 622417,
+      "liveHeapDeltaBytes": 6525626,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 6,
+      "fanout": 1,
+      "setupNs": 5125,
+      "writesNs": 41458,
+      "readsNs": 32291,
+      "teardownNs": 333,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 7,
+      "fanout": 10000,
+      "setupNs": 2748500,
+      "writesNs": 45015292,
+      "readsNs": 33500,
+      "teardownNs": 709542,
+      "liveHeapDeltaBytes": -36110924,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 7,
+      "fanout": 1,
+      "setupNs": 5167,
+      "writesNs": 42375,
+      "readsNs": 33666,
+      "teardownNs": 375,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 7,
+      "fanout": 100,
+      "setupNs": 28250,
+      "writesNs": 485458,
+      "readsNs": 34333,
+      "teardownNs": 6000,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 8,
+      "fanout": 1,
+      "setupNs": 1291,
+      "writesNs": 45833,
+      "readsNs": 34625,
+      "teardownNs": 208,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 8,
+      "fanout": 100,
+      "setupNs": 20542,
+      "writesNs": 484458,
+      "readsNs": 33833,
+      "teardownNs": 5583,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 8,
+      "fanout": 10000,
+      "setupNs": 2345208,
+      "writesNs": 46208333,
+      "readsNs": 32375,
+      "teardownNs": 687500,
+      "liveHeapDeltaBytes": -37937150,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 9,
+      "fanout": 100,
+      "setupNs": 20375,
+      "writesNs": 415000,
+      "readsNs": 32333,
+      "teardownNs": 5875,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 9,
+      "fanout": 10000,
+      "setupNs": 1117542,
+      "writesNs": 47787875,
+      "readsNs": 32334,
+      "teardownNs": 803667,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 9,
+      "fanout": 1,
+      "setupNs": 4667,
+      "writesNs": 37375,
+      "readsNs": 32291,
+      "teardownNs": 375,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 10,
+      "fanout": 10000,
+      "setupNs": 2373625,
+      "writesNs": 46366334,
+      "readsNs": 33625,
+      "teardownNs": 845208,
+      "liveHeapDeltaBytes": -31890068,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 10,
+      "fanout": 1,
+      "setupNs": 6959,
+      "writesNs": 42167,
+      "readsNs": 34500,
+      "teardownNs": 334,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 10,
+      "fanout": 100,
+      "setupNs": 24125,
+      "writesNs": 449958,
+      "readsNs": 34041,
+      "teardownNs": 5750,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 11,
+      "fanout": 1,
+      "setupNs": 1417,
+      "writesNs": 37375,
+      "readsNs": 33375,
+      "teardownNs": 167,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 11,
+      "fanout": 100,
+      "setupNs": 16459,
+      "writesNs": 476875,
+      "readsNs": 32333,
+      "teardownNs": 10000,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 11,
+      "fanout": 10000,
+      "setupNs": 2167166,
+      "writesNs": 48059958,
+      "readsNs": 34500,
+      "teardownNs": 1159500,
+      "liveHeapDeltaBytes": 14378150,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 12,
+      "fanout": 100,
+      "setupNs": 18375,
+      "writesNs": 426584,
+      "readsNs": 32625,
+      "teardownNs": 5417,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 12,
+      "fanout": 10000,
+      "setupNs": 1160375,
+      "writesNs": 45903500,
+      "readsNs": 32958,
+      "teardownNs": 761000,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 12,
+      "fanout": 1,
+      "setupNs": 8125,
+      "writesNs": 37458,
+      "readsNs": 33208,
+      "teardownNs": 333,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 13,
+      "fanout": 10000,
+      "setupNs": 1851834,
+      "writesNs": 46740708,
+      "readsNs": 32667,
+      "teardownNs": 662125,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 13,
+      "fanout": 1,
+      "setupNs": 5542,
+      "writesNs": 37792,
+      "readsNs": 32250,
+      "teardownNs": 334,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 13,
+      "fanout": 100,
+      "setupNs": 15459,
+      "writesNs": 1047459,
+      "readsNs": 32959,
+      "teardownNs": 7167,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 14,
+      "fanout": 1,
+      "setupNs": 2292,
+      "writesNs": 33125,
+      "readsNs": 32417,
+      "teardownNs": 250,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 14,
+      "fanout": 100,
+      "setupNs": 15667,
+      "writesNs": 392625,
+      "readsNs": 33083,
+      "teardownNs": 5458,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 14,
+      "fanout": 10000,
+      "setupNs": 2323833,
+      "writesNs": 44430083,
+      "readsNs": 34000,
+      "teardownNs": 820209,
+      "liveHeapDeltaBytes": 4574586,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 15,
+      "fanout": 100,
+      "setupNs": 31458,
+      "writesNs": 987458,
+      "readsNs": 32292,
+      "teardownNs": 7500,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 15,
+      "fanout": 10000,
+      "setupNs": 2243584,
+      "writesNs": 45295875,
+      "readsNs": 32417,
+      "teardownNs": 594375,
+      "liveHeapDeltaBytes": 5975831,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 15,
+      "fanout": 1,
+      "setupNs": 6334,
+      "writesNs": 35792,
+      "readsNs": 23458,
+      "teardownNs": 458,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 16,
+      "fanout": 10000,
+      "setupNs": 2347708,
+      "writesNs": 46461709,
+      "readsNs": 23333,
+      "teardownNs": 637791,
+      "liveHeapDeltaBytes": -37632237,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 16,
+      "fanout": 1,
+      "setupNs": 7208,
+      "writesNs": 44458,
+      "readsNs": 31083,
+      "teardownNs": 333,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 16,
+      "fanout": 100,
+      "setupNs": 17625,
+      "writesNs": 458750,
+      "readsNs": 23958,
+      "teardownNs": 5125,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 17,
+      "fanout": 1,
+      "setupNs": 1541,
+      "writesNs": 59375,
+      "readsNs": 25083,
+      "teardownNs": 208,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 17,
+      "fanout": 100,
+      "setupNs": 16375,
+      "writesNs": 471208,
+      "readsNs": 23875,
+      "teardownNs": 5000,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 17,
+      "fanout": 10000,
+      "setupNs": 1131000,
+      "writesNs": 49681041,
+      "readsNs": 24708,
+      "teardownNs": 882208,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 18,
+      "fanout": 100,
+      "setupNs": 43125,
+      "writesNs": 459000,
+      "readsNs": 24125,
+      "teardownNs": 5375,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 18,
+      "fanout": 10000,
+      "setupNs": 2191958,
+      "writesNs": 46062625,
+      "readsNs": 24875,
+      "teardownNs": 729208,
+      "liveHeapDeltaBytes": 9884846,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 18,
+      "fanout": 1,
+      "setupNs": 4417,
+      "writesNs": 56667,
+      "readsNs": 24750,
+      "teardownNs": 291,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 19,
+      "fanout": 10000,
+      "setupNs": 1257500,
+      "writesNs": 48565375,
+      "readsNs": 24042,
+      "teardownNs": 649083,
+      "liveHeapDeltaBytes": 6649550,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 19,
+      "fanout": 1,
+      "setupNs": 4083,
+      "writesNs": 38958,
+      "readsNs": 24708,
+      "teardownNs": 291,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 19,
+      "fanout": 100,
+      "setupNs": 16041,
+      "writesNs": 421833,
+      "readsNs": 24666,
+      "teardownNs": 5500,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 20,
+      "fanout": 1,
+      "setupNs": 958,
+      "writesNs": 90709,
+      "readsNs": 25000,
+      "teardownNs": 250,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 20,
+      "fanout": 100,
+      "setupNs": 14166,
+      "writesNs": 492041,
+      "readsNs": 25000,
+      "teardownNs": 6667,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 20,
+      "fanout": 10000,
+      "setupNs": 1186541,
+      "writesNs": 49244667,
+      "readsNs": 23292,
+      "teardownNs": 714708,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 21,
+      "fanout": 100,
+      "setupNs": 17666,
+      "writesNs": 427916,
+      "readsNs": 23208,
+      "teardownNs": 4750,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 21,
+      "fanout": 10000,
+      "setupNs": 1251125,
+      "writesNs": 47567333,
+      "readsNs": 23875,
+      "teardownNs": 742625,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 21,
+      "fanout": 1,
+      "setupNs": 3708,
+      "writesNs": 37000,
+      "readsNs": 23250,
+      "teardownNs": 333,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 22,
+      "fanout": 10000,
+      "setupNs": 1268584,
+      "writesNs": 50251875,
+      "readsNs": 24083,
+      "teardownNs": 738625,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 22,
+      "fanout": 1,
+      "setupNs": 4084,
+      "writesNs": 34709,
+      "readsNs": 23292,
+      "teardownNs": 333,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 22,
+      "fanout": 100,
+      "setupNs": 18333,
+      "writesNs": 415083,
+      "readsNs": 23167,
+      "teardownNs": 5209,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 23,
+      "fanout": 1,
+      "setupNs": 1083,
+      "writesNs": 33416,
+      "readsNs": 23125,
+      "teardownNs": 208,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 23,
+      "fanout": 100,
+      "setupNs": 12750,
+      "writesNs": 454042,
+      "readsNs": 23875,
+      "teardownNs": 5125,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 23,
+      "fanout": 10000,
+      "setupNs": 2248958,
+      "writesNs": 51481084,
+      "readsNs": 24083,
+      "teardownNs": 775375,
+      "liveHeapDeltaBytes": 15773294,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 24,
+      "fanout": 100,
+      "setupNs": 22584,
+      "writesNs": 428833,
+      "readsNs": 24125,
+      "teardownNs": 5667,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 24,
+      "fanout": 10000,
+      "setupNs": 1313834,
+      "writesNs": 49911458,
+      "readsNs": 23250,
+      "teardownNs": 674958,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 24,
+      "fanout": 1,
+      "setupNs": 4375,
+      "writesNs": 37792,
+      "readsNs": 24000,
+      "teardownNs": 209,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 25,
+      "fanout": 10000,
+      "setupNs": 1158000,
+      "writesNs": 48854875,
+      "readsNs": 23334,
+      "teardownNs": 651584,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 25,
+      "fanout": 1,
+      "setupNs": 4334,
+      "writesNs": 36833,
+      "readsNs": 23208,
+      "teardownNs": 375,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 25,
+      "fanout": 100,
+      "setupNs": 16875,
+      "writesNs": 432250,
+      "readsNs": 23250,
+      "teardownNs": 5167,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 26,
+      "fanout": 1,
+      "setupNs": 875,
+      "writesNs": 31041,
+      "readsNs": 23167,
+      "teardownNs": 208,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 26,
+      "fanout": 100,
+      "setupNs": 18084,
+      "writesNs": 951250,
+      "readsNs": 24875,
+      "teardownNs": 7333,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 26,
+      "fanout": 10000,
+      "setupNs": 1455541,
+      "writesNs": 47369292,
+      "readsNs": 24208,
+      "teardownNs": 736084,
+      "liveHeapDeltaBytes": 7231982,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 27,
+      "fanout": 100,
+      "setupNs": 26000,
+      "writesNs": 407209,
+      "readsNs": 23292,
+      "teardownNs": 5125,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 27,
+      "fanout": 10000,
+      "setupNs": 1236834,
+      "writesNs": 47432292,
+      "readsNs": 23333,
+      "teardownNs": 692542,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 27,
+      "fanout": 1,
+      "setupNs": 3417,
+      "writesNs": 36334,
+      "readsNs": 23334,
+      "teardownNs": 250,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 28,
+      "fanout": 10000,
+      "setupNs": 1744375,
+      "writesNs": 48180958,
+      "readsNs": 23334,
+      "teardownNs": 684625,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 28,
+      "fanout": 1,
+      "setupNs": 4833,
+      "writesNs": 42583,
+      "readsNs": 24041,
+      "teardownNs": 334,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 28,
+      "fanout": 100,
+      "setupNs": 19542,
+      "writesNs": 444583,
+      "readsNs": 24000,
+      "teardownNs": 5209,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 29,
+      "fanout": 1,
+      "setupNs": 1541,
+      "writesNs": 33208,
+      "readsNs": 23166,
+      "teardownNs": 167,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 29,
+      "fanout": 100,
+      "setupNs": 17416,
+      "writesNs": 460250,
+      "readsNs": 24625,
+      "teardownNs": 5333,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 29,
+      "fanout": 10000,
+      "setupNs": 1250916,
+      "writesNs": 49608083,
+      "readsNs": 23250,
+      "teardownNs": 633375,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 30,
+      "fanout": 100,
+      "setupNs": 18042,
+      "writesNs": 396583,
+      "readsNs": 23208,
+      "teardownNs": 5125,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 3200,
+        "sumAcrossConsumers": 326400,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 30,
+      "fanout": 10000,
+      "setupNs": 1597333,
+      "writesNs": 48021625,
+      "readsNs": 23625,
+      "teardownNs": 759250,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 320000,
+        "sumAcrossConsumers": 32640000,
+        "readSum": 798720
+      }
+    },
+    {
+      "round": 30,
+      "fanout": 1,
+      "setupNs": 7084,
+      "writesNs": 39875,
+      "readsNs": 23208,
+      "teardownNs": 291,
+      "liveHeapDeltaBytes": 0,
+      "output": {
+        "deliveries": 32,
+        "sumAcrossConsumers": 3264,
+        "readSum": 798720
+      }
+    }
+  ]
+}

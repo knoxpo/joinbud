@@ -1,0 +1,24 @@
+{
+  "name": "@joinbud/router",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test:browser": "bun test-browser/run.ts"
+  },
+  "dependencies": {
+    "@joinbud/di": "workspace:*"
+  }
+}

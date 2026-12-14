@@ -1,0 +1,78 @@
+{
+  "chrome": "159.0.8154.59",
+  "inputs": {
+    "assets/index-BeXEM-1a.js": "817746d9ed463d7da87d6fab58dc3ed7512e46f3cb5c7ba294e394cbe4241c7b"
+  },
+  "method": "One production page and two independent roots. Twenty-five warmup replacements and ten further batches of 25. Chrome DevTools requests GC after each batch. usedBytes is JS heap usage and excludes native/RSS memory. Scope counters are deterministic. Heap variation across batches is descriptive.",
+  "samples": [
+    {
+      "replacements": 25,
+      "usedBytes": 2341560,
+      "allocatedBytes": 2965504
+    },
+    {
+      "replacements": 50,
+      "usedBytes": 2412400,
+      "allocatedBytes": 2965504
+    },
+    {
+      "replacements": 75,
+      "usedBytes": 2649936,
+      "allocatedBytes": 2965504
+    },
+    {
+      "replacements": 100,
+      "usedBytes": 2703948,
+      "allocatedBytes": 3227648
+    },
+    {
+      "replacements": 125,
+      "usedBytes": 2745648,
+      "allocatedBytes": 3227648
+    },
+    {
+      "replacements": 150,
+      "usedBytes": 2786792,
+      "allocatedBytes": 3227648
+    },
+    {
+      "replacements": 175,
+      "usedBytes": 2852188,
+      "allocatedBytes": 3227648
+    },
+    {
+      "replacements": 200,
+      "usedBytes": 2858416,
+      "allocatedBytes": 3227648
+    },
+    {
+      "replacements": 225,
+      "usedBytes": 2874104,
+      "allocatedBytes": 3227648
+    },
+    {
+      "replacements": 250,
+      "usedBytes": 2891888,
+      "allocatedBytes": 3227648
+    },
+    {
+      "replacements": 275,
+      "usedBytes": 2945592,
+      "allocatedBytes": 3227648
+    }
+  ],
+  "final": {
+    "activated": 276,
+    "stopped": 276,
+    "disposed": 276,
+    "lazyActivated": 0,
+    "intermediateCalls": 276
+  },
+  "otherRoot": {
+    "activated": 1,
+    "stopped": 0,
+    "disposed": 0,
+    "lazyActivated": 0,
+    "intermediateCalls": 1
+  }
+}

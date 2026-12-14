@@ -1,0 +1,149 @@
+{
+  "host": "Zed 1.32.0 – /Applications/Zed.app",
+  "platform": "darwin",
+  "arch": "arm64",
+  "verifiedAt": "2026-12-12T14:22:09.117Z",
+  "checks": {
+    "diagnostics": "passed",
+    "completion": "unverified",
+    "unsavedEdit": "unverified",
+    "formatting": "unverified"
+  },
+  "events": [
+    {
+      "server": "joinbud",
+      "method": "spawn",
+      "pid": 66316
+    },
+    {
+      "server": "biome",
+      "method": "spawn",
+      "pid": 66314
+    },
+    {
+      "server": "vtsls",
+      "method": "spawn",
+      "pid": 66315
+    },
+    {
+      "server": "joinbud",
+      "method": "initialize",
+      "synthetic": true
+    },
+    {
+      "server": "vtsls",
+      "method": "initialize",
+      "synthetic": true
+    },
+    {
+      "server": "biome",
+      "method": "initialize",
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "method": "diagnostics",
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "method": "diagnostics",
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "method": "diagnostics",
+      "rules": [
+        "2322",
+        "2322"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "@joinbud/react",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./router": {
+      "types": "./dist/router.d.ts",
+      "import": "./dist/router.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@joinbud/di": "workspace:*",
+    "@joinbud/signals": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "@joinbud/router": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@joinbud/router": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@joinbud/router": {
+      "optional": true
+    }
+  }
+}
