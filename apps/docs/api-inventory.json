@@ -3997,7 +3997,7 @@
         "notes": []
       },
       {
-        "name": "__@resultType@6774",
+        "name": "[resultType]",
         "description": "Resolved type witness, absent at runtime.",
         "signature": "readonly [resultType]?: V;",
         "notes": []
@@ -5207,7 +5207,7 @@
         "notes": []
       },
       {
-        "name": "__@valueType@188",
+        "name": "[valueType]",
         "description": "Type witness for the resolved value, absent at runtime.",
         "signature": "readonly [valueType]?: T;",
         "notes": []
@@ -5261,7 +5261,7 @@
         "notes": []
       },
       {
-        "name": "__@model@2125",
+        "name": "[model]",
         "description": "Phantom type witness, absent from serialized form data.",
         "signature": "readonly [model]?: T;",
         "notes": []
@@ -5574,7 +5574,7 @@
         "notes": []
       },
       {
-        "name": "__@valueType@188",
+        "name": "[valueType]",
         "description": "Type witness for the resolved value, absent at runtime.",
         "signature": "readonly [valueType]?: T;",
         "notes": []

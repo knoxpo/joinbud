@@ -13,7 +13,12 @@ try {
     const matches = await generator.generateDocumentation({ path }, name);
     const table = matches.find((doc) => doc.name === name);
     if (!table) throw new Error(`Missing Fumadocs type table for ${key}`);
-    tables[key] = table.entries.map(({ name, type, required }) => ({ name, type, required }));
+    // Symbol-keyed members arrive as `__@valueType@437`; show them as written, `[valueType]`.
+    tables[key] = table.entries.map(({ name, type, required }) => ({
+      name: name.replace(/^__@(.+)@\d+$/, '[$1]'),
+      type,
+      required,
+    }));
   }
   process.stdout.write(JSON.stringify(tables));
 } finally {
