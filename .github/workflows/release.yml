@@ -105,10 +105,21 @@ jobs:
       - name: Check the tag matches every manifest
         if: startsWith(github.ref, 'refs/tags/v')
         run: test "v$(bun scripts/release.ts check)" = "$GITHUB_REF_NAME"
+      # Native and editor artifacts keep their dist/release/<kind>/ folders. The npm artifact
+      # holds only dist/release/npm, so its files sit at the artifact root and need their own path.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
+          pattern: native-*
           path: dist/release
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: editors
+          path: dist/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: npm
+          path: dist/release/npm
       - name: Write SHA256SUMS
         run: bun scripts/release.ts sums
       - name: Install the artifacts like a user and exercise them
