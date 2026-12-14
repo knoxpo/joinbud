@@ -40,7 +40,8 @@ async function verify() {
   );
   const diagrams = published.pages.find((page) => page.title === 'Architecture diagrams');
   assert.ok(diagrams?.html);
-  assert.equal(diagrams.html.match(/<img /g)?.length, galleryCount);
+  assert.equal(diagrams.html.match(/<img class="jb-figure-light"/g)?.length, galleryCount);
+  assert.equal(diagrams.html.match(/<img class="jb-figure-dark"/g)?.length, galleryCount);
   for (const title of galleryAdditions)
     assert.ok(diagrams.html.includes(`alt="${title}"`), `Missing diagram ${title}`);
   // The source hash in the asset name identifies the verbatim diagram in the v1.4 design announcement.
@@ -49,12 +50,15 @@ async function verify() {
     const svg = await readFile(join(dist, match[1]), 'utf8');
     assert.ok(svg.includes('<svg') && svg.includes('<title ') && svg.includes('aria-labelledby='));
   }
+  // Section overviews are card lists, not code.
+  for (const url of ['/docs/api', '/docs/examples'])
+    assert.ok(published.pages.find((p) => p.url === url)?.cards?.length, `Missing overview ${url}`);
   const index = restoreSearch(published.search);
   assert.ok(index.search('signal').some((id) => published.pages[Number(id)].title === 'signal'));
   assert.equal(index.search('thereisnosuchsymbol').length, 0);
   assert.ok(
     published.pages
-      .filter((p) => !p.html)
+      .filter((p) => !p.html && !p.cards)
       .every((p) => new Set(p.code.map((t) => t.color).filter(Boolean)).size > 1),
   );
   console.log(

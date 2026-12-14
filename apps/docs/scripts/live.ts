@@ -11,6 +11,7 @@ const root = resolve(docsDir, '../..');
 const guides = join(root, 'docs');
 const content = join(docsDir, 'content');
 const packages = join(root, 'packages');
+const examples = join(docsDir, 'examples');
 
 /** Under `vite` dev, regenerate reference.json when a guide or a package's TSDoc changes, rebuild
  * the edited package's declarations first, then reload open pages. Builds never use this. */
@@ -22,7 +23,7 @@ export function liveReference(): Plugin {
       const sources = readdirSync(packages, { withFileTypes: true })
         .filter((dir) => dir.isDirectory())
         .map((dir) => join(packages, dir.name, 'src'));
-      server.watcher.add([guides, content, ...sources]);
+      server.watcher.add([guides, content, examples, ...sources]);
       const rebuild = new Set<string>();
       let dirty = false;
       let running = false;
@@ -49,7 +50,8 @@ export function liveReference(): Plugin {
           rebuild.add(join(packages, name));
         } else if (
           !(file.startsWith(guides + sep) && file.endsWith('.md')) &&
-          !file.startsWith(content + sep)
+          !file.startsWith(content + sep) &&
+          !file.startsWith(examples + sep)
         )
           return;
         dirty = true;

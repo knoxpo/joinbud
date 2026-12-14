@@ -9,9 +9,19 @@ This page covers the packages that load and hold application data:
 
 All of them are built on [signals](signals.md) and follow the same ownership rules as [services](dependency-injection.md): nothing starts external work until its owner is active.
 
+A typical screen loads data in a service and shows it from a component. The component reads the resource's `value` and `status` like any other signal:
+
+::example resources#react
+
+The rest of this page shows how that service is built, and the tools for holding and changing state once it has loaded.
+
 ## Resources
 
 `resource({ params, loader })` describes a read. `params` is a synchronous function whose signal reads decide when a new load is needed. `loader` receives a context with the captured `params`, an `abortSignal` and the one-based `attempt` number, and returns a promise.
+
+The product service behind the component above keeps the selected product id in a signal and passes it as `params`, so selecting another product loads it:
+
+::example resources#resource
 
 A resource exposes its state as signals:
 
@@ -25,15 +35,9 @@ The first load reports `loading`. Later loads keep the previous value and report
 
 ### Ownership
 
-A resource does nothing until it has an active owner. Inside a service, start it in `onActivate` and release it in `onDispose`:
+A resource does nothing until it has an active owner. Inside a service, start it in `onActivate` and release it in `onDispose`, as the product service does. In React, the `InjectionProvider` activates its services after the render commits. Outside React, you control this yourself:
 
-```ts
-onActivate(() => {
-  details.activate();
-  return details.deactivate;
-});
-onDispose(details.dispose);
-```
+::example resources#ownership
 
 You can also pass an `owner` reactive scope in the options. `activate()` starts observing parameters, `deactivate()` stops and cancels pending work, `refresh()` forces a fresh read, `cancel()` cancels the current run and `dispose()` releases everything. `preload()` performs one authorized read without continuous observation, which is useful on the server.
 
@@ -51,23 +55,25 @@ The optional `policy` controls timing and caching:
 | `retryDelayMs` | Backoff between failed attempts                                     |
 | `cache`        | `{ scope, key, maxAgeMs }` to share results through a cache you own |
 
-Caching is explicit. Create a cache with `createResourceCache(maxEntries)` and pass it, a namespaced key function and a maximum age. Only resources given the same cache instance share results, so use separate caches for separate server requests or security domains. A `maxAgeMs` of zero still shares loads that overlap. `cache.clear()` evicts values and aborts loads in progress. When every slot is in use, a load with a new key fails with an error.
+Caching is explicit. Create a cache with `createResourceCache(maxEntries)` and pass it, a namespaced key function and a maximum age, as the product service does with `product/${id}` keys. Only resources given the same cache instance share results, so use separate caches for separate server requests or security domains. A `maxAgeMs` of zero still shares loads that overlap. `cache.clear()` evicts values and aborts loads in progress. When every slot is in use, a load with a new key fails with an error.
 
 ### Actions
 
-Resources are for reads. For writes, wrap the operation in `action(fn)`. An action runs exactly once per call, never retries or replays automatically, and forwards an optional `idempotencyKey` and `abortSignal` from the caller to your handler. Whether repeated requests may be deduplicated is up to your server.
+Resources are for reads. For writes, wrap the operation in `action(fn)`. An action runs exactly once per call, never retries or replays automatically, and forwards an optional `idempotencyKey` and `abortSignal` from the caller to your handler:
 
-### Example
+::example resources#action
 
-A catalog service stages its resource during a render, discards an abandoned candidate and performs exactly one read after commit. It also uses an HTTP client, a store, a reactive map and set, and an action:
-
-::example resources
+Whether repeated requests may be deduplicated is up to your server.
 
 ## Stores
 
 `store(initial)` holds a structured object as an immutable snapshot. `state()` returns the current shallow-frozen state, `patch({ ... })` publishes changed top-level keys as one snapshot and keeps references for unchanged keys, `select(fn)` derives a cached selection and `action(fn)` runs a synchronous update inside a notification batch.
 
+::example resources#store
+
 `reactiveMap()` and `reactiveSet()` are collections whose reads are tracked individually. `map.get(key)` and `map.has(key)` track one key; `size`, `keys` and `entries` are separate signals, so a value update does not notify code that only reads the key list. Use them for normalized records keyed by ID.
+
+::example resources#collections
 
 Create stores and collections per owner. On the server, that means per request.
 
@@ -81,6 +87,10 @@ Create stores and collections per owner. On the server, that means per request.
 - Cancel with the standard `signal` request option, for example a resource's `abortSignal`.
 - Pass `fetch` to use a server adapter or a test double.
 
+The product service uses one client, and validates each product before returning it:
+
+::example resources#http
+
 ## Observables
 
 `@joinbud/interop` bridges signals and Observable-style streams without depending on RxJS:
@@ -89,7 +99,7 @@ Create stores and collections per owner. On the server, that means per request.
 - `toObservable(signal, { owner })` emits the current value on each activation, then settled updates, and completes when the owner is disposed.
 - `toRxObservable` from `@joinbud/interop/rxjs` returns a real RxJS Observable, so you can use pipeable operators. RxJS is an optional peer dependency: install `rxjs` 7.8.2 or a later 7.x release to use this entry point.
 
-::example observable
+::example observable#convert
 
 ## API reference
 

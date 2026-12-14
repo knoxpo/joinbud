@@ -2,22 +2,25 @@
 
 `@joinbud/router` is a typed, first-party router. Routes have stable IDs, so links, guards and data are checked against your route tree by TypeScript and, optionally, by the native compiler. The router itself is headless and runs in Bun, the browser or a server. React rendering lives in `@joinbud/react/router`, and server request handling in `@joinbud/router/server`.
 
+## A first router
+
+A router maps URLs to a tree of routes, and each route names the component that renders it. This product catalog has a layout with two pages inside it:
+
+::example route-outlets#routes
+
+`products/desk-lamp` matches `product`, inside `shop`. The layout renders its active child with `RouterOutlet`, links use `RouterLink`, and a page reads its parameters with `useRoute()`:
+
+::example route-outlets#components
+
+To render, create a matcher for the routes, a navigation that owns the current location, and hand the navigation to `RouterProvider`:
+
+::example route-outlets#render
+
+The same three steps work on a server, in tests and in the browser. The rest of this guide covers each piece in turn.
+
 ## Declaring routes
 
-`defineRoutes([...])` preserves the literal IDs, paths and query types of your declarations:
-
-```ts
-import { defineRoutes } from '@joinbud/router';
-
-export const routes = defineRoutes([
-  {
-    id: 'layout',
-    path: '',
-    component: Layout,
-    children: [{ id: 'person', path: 'people/:person', component: Profile }],
-  },
-]);
-```
+`defineRoutes([...])` preserves the literal IDs, paths and query types of your declarations, so TypeScript knows which route IDs exist and which parameters each one needs. A declaration accepts these fields:
 
 | Field                                                                     | Purpose                                                                              |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -34,40 +37,44 @@ Parameters are inherited, so a child of `workspaces/:workspaceId` can read `work
 
 ## Matching and links
 
-`createRouteMatcher(routes, { rootId })` builds a matcher. Give each independent application a distinct `rootId`, and use the same one on the server and in the browser.
+Larger apps split routes into features that load on demand. Here an invoice feature is loaded only when a URL reaches into it, and its history view opens in a named `inspector` outlet next to the main page:
+
+::example routing#declare
+
+`createRouteMatcher(routes, { rootId })` builds a matcher. Give each independent application a distinct `rootId`, and use the same one on the server and in the browser. Build links from route IDs rather than writing paths by hand, and recognize URLs to read their parameters:
+
+::example routing#links
 
 - `matcher.href({ routeId, params, query })` builds a canonical URL from a route ID and checks that the URL actually leads back to that route.
 - `matcher.recognize(href)` returns a plan. `plan.get(id)` gives that route's typed `params`, decoded `queryParams`, the raw `queryParamMap` and an `instanceKey`.
 - `matcher.queryHref(plan, id, changes, removals)` updates some query fields of an active route while keeping unrelated keys, the fragment and outlets.
 - `matcher.outletHref(plan, owner, name, segments)` opens, changes or (with `null`) closes one named outlet while keeping the rest of the URL.
 
-Recognizing or building a URL never imports components. Lazy child declarations load only when a URL needs them. To build a link into a lazy feature that has not loaded yet, pass `lazyAncestors` in the matcher options; generated routes supply it for you.
+Recognizing or building a URL never imports components. Lazy child declarations load only when a URL needs them. To build a link into a lazy feature that has not loaded yet, pass `lazyAncestors` in the matcher options, as above; generated routes supply it for you.
 
 ### Query parameters
 
-`defineQuery` declares typed query fields with built-in codecs:
+`defineQuery` declares typed query fields with built-in codecs. Recognized values arrive decoded, and `queryHref` changes some fields while leaving the rest of the URL alone:
 
-```ts
-import { defineQuery, query } from '@joinbud/router';
+::example routing#query
 
-const invoiceQuery = defineQuery({
-  view: query.enum(['full', 'compact'], { default: 'full' }),
-  page: query.integer({ min: 1, default: 1 }),
-  tag: query.repeated(),
-});
-```
+Defaults are omitted from serialized URLs. When the built-in codecs do not fit, write your own with `parse` and `serialize` functions:
 
-Defaults are omitted from serialized URLs. You can also write your own codec with `parse` and `serialize` functions.
+::example routing#codec
 
 ### Named outlets
 
-A route with `outlet: 'inspector'` renders in its parent's `inspector` outlet, alongside the primary child. Each named branch has its own shareable URL state, so opening an inspector does not change the main page, and a pasted link restores both. The example below links to an invoice, opens its history inspector and traverses history:
+A route with `outlet: 'inspector'` renders in its parent's `inspector` outlet, alongside the primary child. Each named branch has its own shareable URL state, so opening an inspector does not change the main page, and a pasted link restores both:
 
-::example routing
+::example routing#outlets
+
+The full [routing example](/docs/examples/routing) also shows how outlet URLs parse and how malformed URLs fail.
 
 ## Navigation
 
-`createNavigation(matcher, { injector, location })` creates a navigation controller. Create one per application mount or server request. In the browser, pass `createBrowserLocation(window, rootId)`; in tests, `createMemoryLocation(href)`.
+`createNavigation(matcher, { injector, location })` creates a navigation controller. Create one per application mount or server request. The location adapter connects it to history: in the browser, pass `createBrowserLocation(window, rootId)`; in tests and on the server, `createMemoryLocation(href)`:
+
+::example routing#history
 
 `navigation.navigate(target, options)` accepts a URL or a typed target and resolves to a result:
 
@@ -83,6 +90,14 @@ Failed imports, invalid input and failed resolvers reject the promise. `navigati
 
 ### Guards and resolvers
 
+Routes can decide whether they may be entered or left, and load their data before anything renders. This invoice editor refuses archived invoices, resolves a title, and refuses to close while its draft has unsaved text:
+
+::example route-navigation#policies
+
+Navigating to it runs those policies. A denied navigation leaves the current route, its data and its drafts exactly as they were:
+
+::example route-navigation#navigate
+
 Policies run in a fixed order:
 
 1. `canMatch` decides whether a declaration is a candidate at all, before its children are imported.
@@ -94,11 +109,17 @@ Guards return `true`, `false` or `{ redirectTo: href }`. Every callback receives
 
 Each route instance gets a child injector under its parent's, with the route's `providers`. Retained routes keep their injector across navigations. Services created for a candidate that is denied or abandoned are released.
 
+### Confirming before leaving
+
+Instead of refusing outright, a leave guard can ask the user. Register one confirmation UI under `LEAVE_CONFIRMATION` with `createLeaveConfirmation`, and call it from `canDeactivate`:
+
+::example route-navigation#confirm
+
+Choosing Leave lets the navigation continue; it does not discard the draft by itself. If a newer navigation supersedes this one, the dialog's cleanup runs and the guard sees an aborted signal.
+
 ## Rendering with React
 
-Provide one stable navigation to `RouterProvider` and render outlets in your layouts:
-
-::example route-outlets
+Provide one stable navigation to `RouterProvider` and render outlets in your layouts, as in [A first router](#a-first-router):
 
 - `RouterOutlet` renders the primary child of the nearest route. `<RouterOutlet name="inspector" />` renders a named outlet. Wrap outlets whose routes use `loadComponent` in a React `Suspense` boundary.
 - `RouterLink` renders a real anchor, so links work with the keyboard, in server HTML and in new tabs. A normal click runs a guarded navigation; `onResult` reports the outcome.
@@ -108,7 +129,15 @@ After each commit the provider checks outlet placement and reports `missing-rout
 
 ## Server data and generated routes
 
-On the server, `prepareRouteDocument` runs guards and resolvers for a document request, and the browser hydrates the approved data without refetching. See [Server rendering](server-rendering.md#routes-on-the-server).
+On the server, `prepareRouteDocument` runs guards and resolvers for a document request before any HTML is rendered:
+
+::example route-server#server
+
+The browser then hydrates the approved data without running resolvers again, and fetches guarded data from the server for later navigations:
+
+::example route-server#hydrate
+
+See [Server rendering](server-rendering.md#routes-on-the-server) for streaming the document itself.
 
 The native compiler can generate a saved, typed route contract from `joinbud.routes.json`, including file-based routes and target-specific policy modules. See [Compiler and Vite](compiler.md#route-generation).
 
@@ -118,4 +147,5 @@ The native compiler can generate a saved, typed route contract from `joinbud.rou
 - [`defineQuery`](/docs/api/router/defineQuery), [`query`](/docs/api/router/query), [`QueryCodec`](/docs/api/router/QueryCodec)
 - [`createNavigation`](/docs/api/router/createNavigation), [`Navigation`](/docs/api/router/Navigation), [`NavigationResult`](/docs/api/router/NavigationResult), [`NavigateOptions`](/docs/api/router/NavigateOptions)
 - [`createBrowserLocation`](/docs/api/router/createBrowserLocation), [`createMemoryLocation`](/docs/api/router/createMemoryLocation), [`RouteError`](/docs/api/router/RouteError)
+- [`createLeaveConfirmation`](/docs/api/router/createLeaveConfirmation), [`LEAVE_CONFIRMATION`](/docs/api/router/LEAVE_CONFIRMATION), [`prepareRouteDocument`](/docs/api/router/server/prepareRouteDocument), [`createRouteDataLoader`](/docs/api/router/createRouteDataLoader)
 - [`RouterProvider`](/docs/api/react/router/RouterProvider), [`RouterOutlet`](/docs/api/react/router/RouterOutlet), [`RouterLink`](/docs/api/react/router/RouterLink), [`useRoute`](/docs/api/react/router/useRoute)

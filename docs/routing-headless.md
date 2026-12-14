@@ -12,7 +12,7 @@ A successful `recognize(href)` returns a candidate plan. `plan.get(id)` infers t
 
 Use `defineQuery` to preserve the input type of each codec. A field with `required: true` needs a value on absolute navigation and in the URL, including when inherited by a child. An absent optional field passes an empty list to the parser. Share the same codec object when overlapping active routes use the same query key. Codec callbacks should be pure and return immutable application values.
 
-`query.integer` validates decimal safe integers against inclusive bounds. `query.enum` accepts declared choices. Both reject repeated scalar fields and omit the default on serialization. `query.repeated()` preserves string order, duplicates and empty values. For an active route, `matcher.queryHref(plan, 'invoices', { page: 2 }, ['tag'])` updates the page, removes the optional tag and preserves unrelated raw keys, the fragment and outlet assignments. The [checked example](../apps/docs/examples/routing.ts) exercises this merge and removal. Absolute navigation replaces the query.
+`query.integer` validates decimal safe integers against inclusive bounds. `query.enum` accepts declared choices. Both reject repeated scalar fields and omit the default on serialization. `query.repeated()` preserves string order, duplicates and empty values. For an active route, `matcher.queryHref(plan, 'invoice-list', { page: 2 }, ['tag'])` updates the page, removes the optional tag and preserves unrelated raw keys, the fragment and outlet assignments. The [checked example](../apps/docs/examples/routing.ts) exercises this merge and removal. Absolute navigation replaces the query.
 
 ## Build links
 

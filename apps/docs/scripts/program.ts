@@ -1,13 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import ts from 'typescript-api';
 
 export const docsDir = resolve(import.meta.dir, '..');
 export const root = resolve(docsDir, '../..');
 export const standaloneExamples = readdirSync(join(docsDir, 'examples'))
-  .filter((name) => name.endsWith('.ts'))
+  .filter((name) => /\.tsx?$/.test(name))
   .sort()
   .map((name) => join(docsDir, 'examples', name));
+
+/** URL slug of a standalone example file. */
+export const exampleFileSlug = (path: string) => basename(path).replace(/\.tsx?$/, '');
 
 /** Contextual examples are compiled by their app and run through the indicated host test. */
 export const contextualExamples = new Map([

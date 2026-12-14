@@ -5,11 +5,24 @@
 /* Tailwind scans the Fumadocs UI components for the classes they use. */
 @source "../node_modules/fumadocs-ui/dist/**/*.js";
 
-/* Architecture diagrams are light SVGs; give them a light card in dark mode. */
-.dark article img[src*="/figures/"] {
-  background: white;
-  border-radius: 0.5rem;
-  padding: 0.5rem;
+/* Architecture diagrams ship a light and a dark rendering; show the one for the theme. */
+article img.jb-figure-light,
+article img.jb-figure-dark {
+  margin-inline: auto;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+  background: var(--color-fd-card);
+  padding: 1.25rem;
+}
+article img.jb-figure-dark,
+.dark article img.jb-figure-light {
+  display: none;
+}
+.dark article img.jb-figure-dark {
+  display: block;
 }
 
 /* Interactive API signatures render Shiki variables without a Shiki container. */
@@ -114,8 +127,9 @@
   }
 }
 
-/* Build-highlighted code in authored guides: one block, not per-line inline code. */
-#nd-page .prose pre.shiki {
+/* Build-highlighted code in authored guides: one block, not per-line inline code.
+   Code rendered by the Fumadocs CodeBlock already sits in a card <figure>, so it is excluded. */
+#nd-page .prose pre.shiki:not(figure pre) {
   margin-block: 1.25rem;
   padding-block: 0.875rem;
   overflow-x: auto;

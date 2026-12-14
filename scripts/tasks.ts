@@ -73,6 +73,7 @@ const tasks: Record<string, () => void> = {
     const files = [...new Bun.Glob('apps/docs/examples/*.{ts,tsx}').scanSync('.')].sort();
     if (files.length === 0) throw new Error('No runnable API examples');
     for (const file of files) run('bun', file);
+    run('bun', 'apps/docs/scripts/teaching-check.ts');
   },
   'docs:check'() {
     native();

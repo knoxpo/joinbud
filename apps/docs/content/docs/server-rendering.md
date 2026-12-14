@@ -13,47 +13,64 @@ The package has four entry points:
 
 ## Request scopes
 
-Every request gets its own `RequestScope` from `createRequestScope(request.signal, providers)`. The scope owns an independent root injector, which starts inactive, so no UI effects run on the server. Services, caches and loaders from one request are never visible to another.
+A server handles many requests at once, often for different users. If services lived in one shared injector, one user's data could end up in another user's page. So every request gets its own `RequestScope` from `createRequestScope(request.signal, providers)`. The scope owns an independent root injector, which starts inactive, so no UI effects run on the server. Services, caches and loaders from one request are never visible to another.
+
+Request-specific values, such as the signed-in user, go in `providers`:
+
+::example streaming#request-scope
 
 - `scope.injector` resolves request services.
 - `scope.load(run)` starts server I/O owned by the request. `run` receives an abort signal; observe it, and include any asynchronous cleanup in the promise you return. A request stays alive until its loaders settle.
 - `scope.signal` aborts when the client disconnects, the stream fails or the request completes.
 - `scope.close()` stops owned work, waits for it and releases the injector once.
 
-Provide authenticated, request-specific values, such as the current user, through `providers`. Capture the request explicitly in services rather than reading global state.
+Capture the request explicitly in services rather than reading global state.
 
 ## Streaming HTML
 
-On Bun or any Web Streams host, `renderRequestStream(scope, element)` uses React's Web Streams renderer and returns a `ReadableStream`. The scope stays alive until the stream ends, fails, is cancelled or the request aborts.
+Streaming sends the page to the browser as React renders it, instead of waiting for the whole tree. The request scope must stay alive for as long as that takes, and stop as soon as the client goes away. The two stream functions handle both for you.
 
-On Node, `pipeRequest(scope, element, writable)` uses React's pipeable renderer and waits for the writable to finish, fail or close early. Connect client disconnects to an `AbortController` whose signal you passed to `createRequestScope`.
+On Bun or any Web Streams host, `renderRequestStream(scope, element)` uses React's Web Streams renderer and returns a `ReadableStream`. The scope stays alive until the stream ends, fails, is cancelled or the request aborts:
+
+::example streaming#web-stream
+
+On Node, `pipeRequest(scope, element, writable)` uses React's pipeable renderer and waits for the writable to finish, fail or close early. Node requests have no abort signal, so connect client disconnects to an `AbortController` whose signal you pass to `createRequestScope`:
+
+::example streaming#node-stream
 
 Both accept an optional `onError` callback. React may recover from an error in a late Suspense boundary by switching that boundary to client rendering; the callback receives the diagnostic while the scope stays open for delivery.
 
-`bindRequestStream(scope, stream)` ties any other Web Stream, such as a React Server Components Flight response, to the same request lifetime.
+`bindRequestStream(scope, stream)` ties any other Web Stream, such as a React Server Components Flight response, to the same request lifetime:
+
+::example streaming#bind-stream
 
 ## Transferring state
 
-Server-rendered values must reach the browser so the first client render matches the HTML. Joinbud transfers only fields you explicitly approve:
+Server-rendered values must reach the browser so the first client render matches the HTML. If the browser started from different values, React would throw away the server's HTML. Joinbud transfers only fields you explicitly approve, so private server data cannot leak into the page by accident. The steps below follow a checkout page whose amount due includes store credit applied on the server.
 
-1. Define a `TransferSchema` with a stable `root` and a list of versioned `TransferSlot`s. Each slot has an `id`, a `version` and `encode`/`decode` functions. `bigintSlot(id)` is a built-in slot for `bigint` values.
-2. On the server, `createTransferWriter(schema, generation)` captures values with `capture(scope, slot, value)`. `seal(boundaries)` takes the names of the boundaries that will read the values and returns text that is safe to embed in an inert JSON script element.
-3. In the browser, `createHydrationRegistry(schema).open(generation, payload)` validates the payload and returns a snapshot. `snapshot.read(scope, slot)` returns the transferred value.
-4. Each boundary calls `snapshot.complete(boundary)` once React has hydrated it. After the last one, the retained values are released.
+**1. Define what may be transferred.** A `TransferSchema` has a stable `root` and a list of versioned `TransferSlot`s. Each slot has an `id`, a `version` and `encode`/`decode` functions. `bigintSlot(id)` is a built-in slot for `bigint` values:
 
-Payloads are limited to 256 KiB and a nesting depth of 32 by default; change these with `maxBytes` and `maxDepth`. Values must encode to plain, finite JSON. Decoders receive untrusted input and should validate it.
+::example streaming#transfer-schema
 
-Restore transferred source values before creating linked or computed signals and before activating client effects, so derived state starts from the server's values. While a boundary is still waiting to hydrate, its reads come from the immutable snapshot, even if live state has already changed.
+Payloads are limited to 256 KiB and a nesting depth of 32 by default; change these with `maxBytes` and `maxDepth` on the schema. Values must encode to plain, finite JSON.
 
-The example captures a bigint and a linked override, restores them in the order above, then renders and streams with both Web Streams and Node:
+**2. Capture values on the server.** `createTransferWriter(schema, generation)` captures values with `capture(scope, slot, value)`. `seal(boundaries)` takes the names of the boundaries that will read the values and returns text that is safe to embed in an inert JSON script element:
 
-::example streaming
+::example streaming#transfer-capture
+
+**3. Restore them in the browser.** `createHydrationRegistry(schema).open(generation, payload)` validates the payload and returns a snapshot, and `snapshot.read(scope, slot)` returns a transferred value. Restore source values before creating linked or computed signals and before activating client effects, so derived state starts from the server's values:
+
+::example streaming#hydrate
+
+**4. Release them after hydration.** Each boundary calls `snapshot.complete(boundary)` once React has hydrated it. While a boundary is still waiting, its reads come from the immutable snapshot, even if live state has already changed. After the last one, the retained values are released:
+
+::example streaming#boundaries
 
 ## React Server Components
 
-`@joinbud/ssr/rsc` is exported only under the `react-server` package condition, so it cannot be imported into a browser bundle by accident. `resolveRequestService(scope, key)` resolves a server-only service, such as the authenticated principal, from the request scope before you choose which props to pass to client components.
+`@joinbud/ssr/rsc` is exported only under the `react-server` package condition, so it cannot be imported into a browser bundle by accident. `resolveRequestService(scope, key)` resolves a server-only service, such as the authenticated principal, from the request scope. Use it to decide which props to pass to client components, so only the decision, not the private value, reaches the browser:
 
-::example rsc
+::example rsc#principal
 
 ## Routes on the server
 
@@ -69,7 +86,9 @@ In the browser, validate the transfer with `readRouteTransfer` and call `await n
 
 For later navigations, pass `createRouteDataLoader(endpoint, generation)` as the navigation's `loadData` option and handle that endpoint's `POST` with `handleRouteData(request, matcher, options)`. The server authorizes each request independently. A denial keeps the current page and drafts, and a plan mismatch returns `route-match-conflict`.
 
-::example route-server
+::example route-server#server
+
+::example route-server#hydrate
 
 ## API reference
 

@@ -32,8 +32,11 @@ const aliases: Record<string, string> = {
 };
 
 /** Light and dark token colors for the interactive code view, which links API names. */
-export function highlightTokens(code: string): SyntaxToken[] {
-  const lines = shiki.codeToTokens(code.trimEnd(), { lang: 'typescript', themes }).tokens;
+export function highlightTokens(
+  code: string,
+  lang: 'typescript' | 'tsx' = 'typescript',
+): SyntaxToken[] {
+  const lines = shiki.codeToTokens(code.trimEnd(), { lang, themes }).tokens;
   return lines.flatMap((line, index) => [
     ...(index ? [{ text: '\n', color: '', dark: '' }] : []),
     ...line.map((token) => ({

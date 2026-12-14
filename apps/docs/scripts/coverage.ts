@@ -133,7 +133,10 @@ function objectMembers(
         member.getSourceFile().fileName.includes('/node_modules/')
       )
         continue;
-      const name = prefix + prop.name;
+      // Symbol-keyed members are named `__@valueType@188` internally, and the number shifts
+      // with every file TypeScript loads; use the source spelling `[valueType]` instead.
+      const name =
+        prefix + (prop.name.startsWith('__@') ? checker.symbolToString(prop) : prop.name);
       result.push(describe(member, name));
       // Inline object literals have no standalone reference page; qualify their children here.
       const value = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(prop, member));

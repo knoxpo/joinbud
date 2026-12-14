@@ -1,4 +1,4 @@
-/** Authorize an initial document and reuse its approved data when the client hydrates. */
+/** Authorize an account page on the server and reuse its approved data when the browser hydrates. */
 import assert from 'node:assert/strict';
 import { createInjector, token } from '@joinbud/di';
 import {
@@ -6,75 +6,86 @@ import {
   createRouteDataLoader,
   createRouteMatcher,
   defineRoutes,
-  type RouteDataLoader,
-  type RouteDataResponse,
-  type RouteTransfer,
   readRouteTransfer,
-  type TransferredRoute,
-  type TransferValue,
 } from '@joinbud/router';
 import {
   handleRouteData,
-  type PreparedDocument,
   prepareRouteDocument,
   type RouteServerOptions,
 } from '@joinbud/router/server';
 
-const username = token<string>('Request user');
+// #region server
+// The signed-in user, provided per request by the server.
+const currentUser = token<string>('CurrentUser');
+
 const serverRoutes = defineRoutes([
   {
     id: 'account',
     path: 'account/:id',
-    canActivate: [(ctx) => ctx.injector.get(username) === ctx.route.params.id],
-    resolve: { greeting: (ctx) => `Hello ${ctx.injector.get(username)}` },
+    // Users may only open their own account page.
+    canActivate: [(ctx) => ctx.injector.get(currentUser) === ctx.route.params.id],
+    resolve: { greeting: (ctx) => `Hello ${ctx.injector.get(currentUser)}` },
   },
 ]);
 const serverMatcher = createRouteMatcher(serverRoutes, { rootId: 'account' });
-const config: RouteServerOptions = {
-  generation: 'example-1',
-  // A real host supplies its authenticated principal here.
-  providers: () => [{ provide: username, useValue: 'sam' }],
+
+const serverOptions: RouteServerOptions = {
+  generation: 'build-1', // changes with each deploy, so stale clients refetch documents
+  providers: () => [{ provide: currentUser, useValue: 'sam' }], // from your session
+  // Only these fields are serialized into the page for the browser.
   selectData: (row) => ({ greeting: String(row.data.greeting) }),
 };
-const result: PreparedDocument<typeof serverRoutes> | Response = await prepareRouteDocument(
-  new Request('http://example.test/account/sam'),
-  serverMatcher,
-  config,
-);
-assert(!(result instanceof Response));
-let transfer: RouteTransfer;
-try {
-  transfer = readRouteTransfer(JSON.parse(JSON.stringify(result.transfer)));
-  const row: TransferredRoute = transfer.routes[0];
-  const greeting: TransferValue = row.data.greeting;
-  assert.equal(greeting, 'Hello sam');
-} finally {
-  result.close();
-}
 
-const clientRoot = createInjector();
+// Run guards and resolvers for a document request, before rendering any HTML.
+const prepared = await prepareRouteDocument(
+  new Request('https://example.com/account/sam'),
+  serverMatcher,
+  serverOptions,
+);
+let transferJson = '';
+if (prepared instanceof Response) {
+  // A redirect or a denial: send it to the browser as is.
+} else {
+  // Render the page with this JSON in a <script type="application/json"> tag,
+  // then release the request's services.
+  transferJson = JSON.stringify(prepared.transfer);
+  prepared.close();
+}
+// #endregion
+
+// The browser's data requests reach the server handler in this same process.
+globalThis.fetch = ((url: string, init: RequestInit) =>
+  handleRouteData(new Request(url, init), serverMatcher, serverOptions)) as typeof fetch;
+
+// #region hydrate
+// The browser's routes need no policies: the server already approved this data.
 const clientRoutes = defineRoutes([{ id: 'account', path: 'account/:id' }]);
 const clientMatcher = createRouteMatcher(clientRoutes, { rootId: 'account' });
-// This example delivers real Fetch requests directly to the handler in the same process.
-const inProcessFetch = (url: string, init: RequestInit) =>
-  handleRouteData(new Request(url, init), serverMatcher, config);
-const loader: RouteDataLoader = createRouteDataLoader(
-  'http://example.test/data',
-  config.generation,
-  inProcessFetch,
-);
-const client = createNavigation(clientMatcher, { injector: clientRoot, loadData: loader });
+
+// Later navigations fetch guarded data from the server's route data endpoint.
+const loadData = createRouteDataLoader('https://example.com/data', serverOptions.generation);
+const browserRoot = createInjector();
+const client = createNavigation(clientMatcher, { injector: browserRoot, loadData });
+
+// Read the JSON the server embedded in the page and adopt it, without running resolvers again.
+const transfer = readRouteTransfer(JSON.parse(transferJson));
+const hydrated = await client.hydrate(transfer, serverOptions.generation, '/account/sam');
+// #endregion
+
+// Verification: CI runs this file, so the snippets above cannot drift from the API.
+assert(transferJson, 'the account page was prepared, not redirected');
+
+assert.equal(hydrated.status, 'committed');
+assert.equal(transfer.routes[0].data.greeting, 'Hello sam');
 try {
-  assert.equal(
-    (await client.hydrate(transfer, config.generation, '/account/sam')).status,
-    'committed',
-  );
-  assert.equal((await client.navigate('/account/alex')).status, 'denied');
   const current = client.current();
   assert(current);
-  const response: RouteDataResponse = await loader(current.plan, new AbortController().signal);
+  assert.equal(current.plan.get('account')?.params.id, 'sam');
+  // Sam may not open Alex's account: the server's guard denies the client navigation.
+  assert.equal((await client.navigate('/account/alex')).status, 'denied');
+  const response = await loadData(current.plan, new AbortController().signal);
   assert.equal(response.status, 'data');
 } finally {
   client.dispose();
-  clientRoot.dispose();
+  browserRoot.dispose();
 }

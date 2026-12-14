@@ -2,6 +2,16 @@
 
 `@joinbud/forms` builds editable forms as a tree of signal-backed nodes. Every field, group and collection is independently addressable, tracks its own dirty, touched and validation state, and keeps its identity when rows are moved or reconciled. Validation uses [Standard Schema](https://standardschema.dev), so you can bring any compatible schema library.
 
+A form is state, so it lives outside your components, in a module or a [service](dependency-injection.md). Here is a billing form with two fields:
+
+::example form-controls#model
+
+A component binds to one field with `useField`, and spreads the props returned by an input helper onto a native control. The label, the input and its error message are linked for you:
+
+::example form-controls#field
+
+The rest of this page explains the pieces: how to describe a form, what state each node tracks, and how validation and submission work.
+
 ## Describing a form
 
 A form has a **structure**, built from descriptors, and an **initial value** factory:
@@ -17,21 +27,27 @@ A form has a **structure**, built from descriptors, and an **initial value** fac
 | `variant(key, { ... })` | One of several groups, selected by a string discriminator          |
 | `subform(item)`         | Reuse a descriptor; each placement gets fresh identities and state |
 
-`form({ structure, initialValue })` constructs the root. The initial value is a factory, so each form owner gets fresh data. TypeScript infers the node types from the structure, and you can annotate the factory with your own model type.
+An invoice, for example, has a customer and a list of lines. The line shape is described once and reused for every row:
 
-```ts
-import { array, field, form, group } from '@joinbud/forms';
+::example forms#structure
 
-const structure = group({ customer: field<string>(), tags: array(field<string>()) });
-const invoice = form({ structure, initialValue: () => ({ customer: '', tags: [] }) });
-invoice.fields.customer.setValue('Acme', { source: 'user' });
-```
+`form({ structure, initialValue })` constructs the root. The initial value is a factory, so each form owner gets fresh data. TypeScript infers the node types from the structure. The optional `schema` validates the whole form; this one also turns the editable rows into the summary that is saved (see [Submitting](#submitting)):
+
+::example forms#create
+
+Optional branches, dictionaries and fixed tuples are described the same way. A customer's contact preferences might hold either an email address or a phone number, or nothing yet, plus free-form labels and office hours. (`emailAddress` is a field with its own rule, shown under [Validation](#validation).)
+
+::example contact-fields#shape
 
 Mark passwords and other confidential values with `field({ sensitive: true })`. A form containing a sensitive field refuses to produce a snapshot, so the value never ends up in serialized state.
 
 ## Node state
 
-Every node exposes signals for its state: `value`, `dirty`, `modified`, `touched`, `status`, `valid`, `invalid`, `pending` and `errors`.
+Every node exposes signals for its state: `value`, `dirty`, `modified`, `touched`, `status`, `valid`, `invalid`, `pending` and `errors`. Reach a node through `.fields` on groups and `.at(index)` on arrays, and write it with `setValue`:
+
+::example forms#edit
+
+`dirty` answers "has the user changed anything?", while `modified` answers "does the value differ from the saved one?". They differ when the user changes a value and then changes it back:
 
 | Operation                                    | `dirty`    | `modified`                       | `touched` |
 | -------------------------------------------- | ---------- | -------------------------------- | --------- |
@@ -46,29 +62,43 @@ Pass `{ source: 'user' }` to `setValue` for edits that come from the user; progr
 
 ## Collections
 
-Arrays offer `append`, `prepend`, `insert`, `removeAt`, `remove`, `move`, `swap`, `replaceAt`, `replaceAll`, `clear` and `reconcile`. Moves and swaps keep each row's handle and interaction state. `reconcile(values, { key })` matches rows by a unique business key and keeps matched rows, which is the right way to merge data loaded from a server. Replacing rows creates fresh handles, and using a removed handle throws `FORM_NODE_DISPOSED`.
+Arrays offer `append`, `prepend`, `insert`, `removeAt`, `remove`, `move`, `swap`, `replaceAt`, `replaceAll`, `clear` and `reconcile`. Moves and swaps keep each row's handle and interaction state.
+
+`reconcile(values, { key })` matches rows by a unique business key and keeps matched rows, which is the right way to merge data loaded from a server. Here the server returns the invoice lines in a new order, with one new line; the desk row the user edited survives, still marked as touched:
+
+::example forms#reconcile
+
+Replacing rows creates fresh handles, and using a removed handle throws `FORM_NODE_DISPOSED`.
+
+Records add `put` for new keys, and records, tuples and arrays all list their child nodes in `controls()`:
+
+::example contact-fields#edit
 
 ## Validation
 
-Attach rules to any node with `validateWith(shape, schema)`, or validate the whole form by passing `schema` to `form`. A root schema can also transform the value: its output becomes the submitted value while the form keeps the editable input.
+Attach rules to any node with `validateWith(shape, schema)`, or validate the whole form by passing `schema` to `form`. A rule on a node reports its messages on that node, which is where the React bindings display them:
+
+::example contact-fields#rule
+
+A root schema can also transform the value: its output becomes the submitted value while the form keeps the editable input.
 
 Choose when automatic validation runs with the `mode` option: `'change'`, `'blur'` or `'submit'`, optionally with `debounceMs`. Automatic validation runs only while the form is active, so call `activate()` when the editor mounts and `deactivate()` when it leaves. `validate()` and `submit()` work at any time.
 
 Edits immediately supersede validation that is still running, so late results from an earlier revision never attach to the current fields. Each rule settles independently, so one slow rule does not hold back the others.
 
-Server errors go through `setServerErrors([{ message, path }])`. By default, an edit to the affected field clears its server error.
+Errors that only your server can detect, such as a duplicate account, go through `setServerErrors([{ message, path }])`. They appear on the field at `path` like any other message:
+
+::example form-controls#server-errors
+
+By default, an edit to the affected field clears its server error.
 
 ## Submitting
 
-`submit(save)` validates the current revision, blocks duplicate submissions while it runs and calls `save` with the validated (and possibly transformed) value. If the form is still on that revision when `save` succeeds, the form accepts it as its new baseline and `dirty` clears.
+`submit(save)` validates the current revision, blocks duplicate submissions while it runs and calls `save` with the validated (and possibly transformed) value. For the invoice above, `save` receives the summary produced by the root schema rather than the editable rows:
 
-The following example edits invoice rows, reconciles them by SKU and submits the total computed by the root schema:
+::example forms#submit
 
-::example forms
-
-Optional branches, dictionaries and fixed tuples work the same way:
-
-::example contact-fields
+If the form is still on that revision when `save` succeeds, the form accepts it as its new baseline and `dirty` clears.
 
 ## React bindings
 
@@ -83,9 +113,9 @@ Optional branches, dictionaries and fixed tuples work the same way:
 | `selectInput(binding)`, `multiSelectInput(binding)` | Native select                             |
 | `fileInput(binding)`                                | File input for a `File[]` field           |
 
-`handleSubmit(form, save)` returns an `onSubmit` handler that validates, saves and focuses the first invalid mounted field.
+`handleSubmit(form, save)` returns an `onSubmit` handler that validates, saves and focuses the first invalid mounted field. Completing the billing form from the top of this page:
 
-::example form-controls
+::example form-controls#submit
 
 ## Snapshots
 

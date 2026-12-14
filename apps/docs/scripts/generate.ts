@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { Index } from 'flexsearch';
 import { loader, type StaticSource } from 'fumadocs-core/source';
 import type { ReferencePage } from '../src/model';
@@ -12,9 +12,11 @@ import {
   createProgram,
   docsDir,
   entryPoints,
+  exampleFileSlug,
   examplePaths,
   root,
 } from './program';
+import { exampleRegions, regionUsing, teachingCode, withoutMarkers } from './regions';
 
 const packages = entryPoints();
 const program = createProgram([...packages.values(), ...examplePaths]);
@@ -42,33 +44,154 @@ const tables = JSON.parse(worker.stdout.toString()) as Record<
 const highlight = highlightTokens;
 
 const files: GuideFile[] = await guideFiles();
-files.push({
-  type: 'meta',
-  path: 'examples/meta.json',
-  data: { title: 'Examples', defaultOpen: false },
-});
-const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? basename(path, '.ts');
+/** Sidebar groups of the Examples tab. Group folders keep URLs at `/docs/examples/<slug>`. */
+const exampleTopics: Record<string, string[]> = {
+  'Compared with React': ['cart-react', 'cart-zustand', 'cart-joinbud'],
+  Signals: ['counter', 'signals-react', 'reactivity', 'observable'],
+  'Dependency injection': ['injector', 'feature'],
+  Forms: ['forms', 'contact-fields', 'form-controls', 'invoice-controls'],
+  Resources: ['resources'],
+  Routing: ['route-outlets', 'routing', 'route-navigation', 'route-server'],
+  'Server rendering': ['streaming', 'rsc'],
+  Compiler: ['compiler-build', 'native-analysis', 'hot-replacement'],
+};
+const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? exampleFileSlug(path);
 const exampleUrl = (path: string) => `/docs/examples/${exampleSlug(path)}`;
+const topicOf = (slug: string) => {
+  const topic = Object.entries(exampleTopics).find(([, slugs]) => slugs.includes(slug))?.[0];
+  if (!topic) throw new Error(`Add example ${slug} to a topic in exampleTopics`);
+  return topic;
+};
+const folderOf = (topic: string) => `(${topic.toLowerCase().replaceAll(' ', '-')})`;
+const exampleTitles: Record<string, string> = {
+  'signals-react': 'Signals in React',
+  feature: 'Services in React',
+  injector: 'Injectors and services',
+  rsc: 'React Server Components',
+  'route-outlets': 'Routes in React',
+  'route-server': 'Server route data',
+  streaming: 'Streaming and hydration',
+  'invoice-controls': 'Invoice editor',
+  'cart-react': 'Cart in plain React',
+  'cart-zustand': 'Cart with Zustand',
+  'cart-joinbud': 'Cart with Joinbud',
+};
+const titleOf = (slug: string) =>
+  exampleTitles[slug] ?? slug[0].toUpperCase() + slug.slice(1).replaceAll('-', ' ');
+const exampleSources = new Map<string, { code: string; regions: Map<string, string> }>();
+const exampleCards: NonNullable<ReferencePage['cards']> = [];
 for (const path of examplePaths) {
-  const title = exampleSlug(path);
-  const code = await readFile(path, 'utf8');
+  const slug = exampleSlug(path);
+  const source = await readFile(path, 'utf8');
+  const regions = exampleRegions(source, path);
+  const code = withoutMarkers(source);
+  exampleSources.set(path, { code, regions });
   const description =
     contextualExamples.get(path)?.summary ?? /^\/\*\* ([^\n]+) \*\//.exec(code)?.[1];
-  if (!description) throw new Error(`Missing example summary on ${title}`);
+  if (!description) throw new Error(`Missing example summary on ${slug}`);
+  const topic = topicOf(slug);
+  exampleCards.push({ title: titleOf(slug), url: exampleUrl(path), description, meta: topic });
   files.push({
     type: 'page',
-    path: `examples/${title}.md`,
+    path: `examples/${folderOf(topic)}/${slug}.md`,
     data: {
-      title,
+      title: titleOf(slug),
       section: 'Examples',
       description,
       source: path.slice(root.length + 1),
-      code: highlight(code),
+      // Only the teaching code: the verification below the regions runs in CI, not on the page.
+      // App sources such as apps/invoice have no regions and are shown whole.
+      code: highlight(
+        regions.size ? teachingCode(source, path) : code,
+        path.endsWith('.tsx') ? 'tsx' : 'typescript',
+      ),
+      // The teaching regions without verification, for previews such as the home page.
+      usage: regions.size
+        ? {
+            code: highlight(
+              [...regions.values()].join('\n\n'),
+              path.endsWith('.tsx') ? 'tsx' : 'typescript',
+            ),
+            example: exampleUrl(path),
+          }
+        : undefined,
       members: [],
       examples: [],
       notes: [],
     },
   });
+}
+files.push(
+  {
+    type: 'meta',
+    path: 'examples/meta.json',
+    data: {
+      title: 'Examples',
+      description: 'Complete programs checked in CI',
+      root: true,
+      pages: ['index', ...Object.keys(exampleTopics).map(folderOf)],
+    },
+  },
+  ...Object.keys(exampleTopics).map(
+    (topic): GuideFile => ({
+      type: 'meta',
+      path: `examples/${folderOf(topic)}/meta.json`,
+      data: { title: topic, defaultOpen: true, pages: exampleTopics[topic] },
+    }),
+  ),
+  {
+    type: 'page',
+    path: 'examples/index.md',
+    data: {
+      title: 'Examples',
+      section: 'Examples',
+      description:
+        'Every example is a complete program. CI type-checks and runs each one, so the code on these pages works with the published packages.',
+      cards: Object.values(exampleTopics).flatMap((slugs) =>
+        slugs.flatMap((slug) => exampleCards.filter((card) => card.url.endsWith(`/${slug}`))),
+      ),
+      code: [],
+      members: [],
+      examples: [],
+      notes: [],
+    },
+  },
+);
+
+/** Split TSDoc tags into parameter rows, the result and any remaining notes. */
+function tags(notes: string[]) {
+  const params: Array<{ name: string; description: string }> = [];
+  const typeParams: Array<{ name: string; description: string }> = [];
+  let returns: string | undefined;
+  const rest: string[] = [];
+  for (const note of notes) {
+    const param = /^@param\s+([\w$.[\]]+)\s*(?:-\s*)?([\s\S]*)$/.exec(note);
+    const result = /^@returns?\s+([\s\S]*)$/.exec(note);
+    const typeParam = /^@typeParam\s+(\w+)\s*(?:-\s*)?([\s\S]*)$/.exec(note);
+    if (typeParam) typeParams.push({ name: typeParam[1], description: typeParam[2].trim() });
+    else if (param) params.push({ name: param[1], description: param[2].trim() });
+    else if (result) returns = result[1].trim();
+    else
+      rest.push(
+        note.replace(/^@(\w+)\s*/, (_, tag: string) => `${tag[0].toUpperCase()}${tag.slice(1)}: `),
+      );
+  }
+  return { params, typeParams, returns, notes: rest };
+}
+
+/** Readable declaration: the `export declare` prefix says nothing on a reference page. */
+const declaration = (signature: string) => signature.replace(/^export\s+(?:declare\s+)?/, '');
+
+function usage(name: string, examples: string[]) {
+  for (const path of examples) {
+    const found = regionUsing(exampleSources.get(path)?.regions ?? new Map(), name);
+    if (found)
+      return {
+        code: highlight(found.code, path.endsWith('.tsx') ? 'tsx' : 'typescript'),
+        example: exampleUrl(path),
+      };
+  }
+  return undefined;
 }
 const apiFolders = new Set<string>();
 for (const entry of entries) {
@@ -84,20 +207,74 @@ for (const entry of entries) {
     data: {
       title: entry.name,
       description: entry.description,
-      notes: entry.notes,
+      ...tags(entry.notes),
       members: entry.members,
       section: entry.packageName,
+      packageName: entry.packageName,
       properties: tables[`${entry.packageName}/${entry.name}`],
-      code: highlight(entry.signature),
+      code: highlight(declaration(entry.signature)),
+      usage: usage(entry.name, entry.examples),
       examples: entry.examples.map(exampleUrl),
     },
   });
 }
-files.push({
-  type: 'meta',
-  path: 'api/meta.json',
-  data: { title: 'API reference', defaultOpen: true },
+const packageSummaries: Record<string, string> = {
+  '@joinbud/signals': 'Signals, computed values, effects and reactive scopes.',
+  '@joinbud/store': 'Reactive objects, maps and sets built on signals.',
+  '@joinbud/di': 'Tokens, services, providers and hierarchical injectors.',
+  '@joinbud/react': 'Read signals and inject services from React components.',
+  '@joinbud/react/router': 'Router provider, outlets, links and the current route in React.',
+  '@joinbud/forms': 'Typed form trees with validation and submission state.',
+  '@joinbud/forms/react': 'Bind form fields to inputs, selects and checkboxes.',
+  '@joinbud/resource': 'Async data as signals, with caching and actions.',
+  '@joinbud/http': 'A small fetch client with interceptors.',
+  '@joinbud/router': 'Typed routes, URL parsing, navigation and route data.',
+  '@joinbud/router/server': 'Prepare route documents and serve route data.',
+  '@joinbud/ssr': 'Hydration registry and transfer state.',
+  '@joinbud/ssr/server': 'Request scopes and streamed rendering.',
+  '@joinbud/ssr/node': 'Pipe a streamed render to a Node response.',
+  '@joinbud/ssr/rsc': 'Resolve request services inside React Server Components.',
+  '@joinbud/interop': 'Convert between signals and observables.',
+  '@joinbud/interop/rxjs': 'RxJS adapter for signals.',
+  '@joinbud/compiler': 'The native compiler host used by build tools.',
+  '@joinbud/vite': 'The Vite plugin.',
+  '@joinbud/vite/hmr': 'Hot replacement descriptors for the Vite plugin.',
+  '@joinbud/devtools': 'Runtime inspection and hot service replacement.',
+};
+const packageCards = [...packages.keys()].map((name) => {
+  const exports = entries.filter((entry) => entry.packageName === name);
+  const first = exports.find((entry) => entry.runtimeEntry) ?? exports[0];
+  const description = packageSummaries[name];
+  if (!description) throw new Error(`Add a one-line summary for ${name} in packageSummaries`);
+  return {
+    title: name,
+    url: `/docs/api/${name.replace('@joinbud/', '')}/${first.name}`,
+    description,
+    meta: `${exports.length} export${exports.length === 1 ? '' : 's'}`,
+  };
 });
+files.push(
+  {
+    type: 'meta',
+    path: 'api/meta.json',
+    data: { title: 'API reference', description: 'Every public export', root: true },
+  },
+  {
+    type: 'page',
+    path: 'api/index.md',
+    data: {
+      title: 'API reference',
+      section: 'API reference',
+      description:
+        'Every public export of the Joinbud packages, generated from the TypeScript declarations and their doc comments.',
+      cards: packageCards,
+      code: [],
+      members: [],
+      examples: [],
+      notes: [],
+    },
+  },
+);
 for (const folder of apiFolders)
   files.push({
     type: 'meta',
