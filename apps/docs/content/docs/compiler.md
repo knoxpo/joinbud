@@ -83,25 +83,51 @@ When a route edit is saved, the plugin regenerates the contract and announces th
 
 With `transforms: true`, put the `'use joinbud'` directive inside the body of a named, top-level, synchronous function component whose body ends by returning its JSX. Inside it, plain `const` declarations can create a signal, inject a service, or derive a value from earlier local signals, and the returned JSX can read signals directly. The compiler lowers these to the explicit React hooks, so React still renders the component.
 
+Signal reads in the returned JSX become `useRenderValue` calls. Without the compiler, you write the same thing by hand:
+
+::example compiler-build#render-value
+
+`useRenderValue` is built on `captureSignalReads` from `@joinbud/signals`, which you can use directly to integrate signals with another renderer. It evaluates a function once and records what it read. Subscribing is a separate step, so a render that is thrown away never leaves a subscription behind:
+
+::example compiler-build#capture
+
 Unsupported code, such as conditional state or hooks inside the returned expression, produces the diagnostic `JB-REACT-001` at its source location, in the build, in `joinbud check` and in your editor. Compiled components opt out of React Compiler memoization; other components remain eligible.
 
 ## Provider analysis
 
-For a private, top-level token or service that nothing references, the compiler can mark the descriptor as pure so the bundler can drop it. Exported or referenced descriptors keep their normal semantics. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them.
+For a private, top-level token or service that nothing references, the compiler can mark the descriptor as pure so the bundler can drop it. Exported or referenced descriptors keep their normal semantics, and so do descriptors whose arguments have side effects. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them. Each decision has a `key`, an `action` and a `reason`:
+
+::example compiler-build#providers
 
 ## Hot service replacement
 
-In development, `joinbudHotDescriptors()` from `@joinbud/vite/hmr` attaches stable descriptor IDs to `.joinbud.ts` modules. A `createHotRegistry` from `@joinbud/devtools` then swaps a service implementation in place: compatible replacements keep existing callbacks working, and incompatible ones return a new mount key so you can remount the owning React subtree. Keep this code behind a development-only entry, such as `if (import.meta.hot)`.
+When you edit a service during development, a full reload loses the page's state: form drafts, open panels, counters. Hot service replacement swaps the service's code in place instead.
 
-::example hot-replacement
+`joinbudHotDescriptors()` from `@joinbud/vite/hmr` is a Vite plugin that attaches stable descriptor IDs to services in `.joinbud.ts` modules:
 
-`inspectRuntime(target)` from `@joinbud/devtools` reports counts, identities and status for one signal, scope, injector, form node or resource created with development instrumentation. It never includes application values and returns `undefined` in production.
+::example hot-replacement#plugin
+
+Each version of a module becomes a `HotDefinition`. Its `create` function receives the state captured from the previous version, and its `compatibility` string says whether that state still fits:
+
+::example hot-replacement#definition
+
+A registry from `createHotRegistry` in `@joinbud/devtools` applies each new version. Compatible replacements keep existing callbacks working against the new code. Incompatible ones return a new mount key, so you can remount the owning React subtree, and old callbacks throw instead of running stale code. Keep this code behind a development-only entry, such as `if (import.meta.hot)`.
+
+::example hot-replacement#replace
+
+`inspectRuntime(target)` from `@joinbud/devtools` reports counts, identities and status for one signal, scope, injector, form node or resource created with development instrumentation. It never includes application values and returns `undefined` in production. The registry's own `inspect()` reports the generation and status of each hot service:
+
+::example hot-replacement#inspect
 
 ## The compiler host
 
-`@joinbud/compiler` is the low-level client the Vite plugin uses. You need it only for custom build integrations. `createCompilerHost(options)` starts a persistent native process; `generateRoutes`, `transform` and `analyze` send it work.
+`@joinbud/compiler` is the low-level client the Vite plugin uses. You need it only for custom build integrations. `createCompilerHost(options)` starts a persistent native process, and `generateRoutes`, `transform` and `analyze` send it work. Every request carries a build generation from `beginBuild()`, so results from a superseded build are rejected rather than mixed into the new one:
 
-::example compiler-build
+::example compiler-build#host
+
+`analyze` is the cheapest request and returns metrics for one source file. The host caches results by source ID and revision, so increase `sourceRevision` whenever the source changes:
+
+::example native-analysis#analyze
 
 ## API reference
 

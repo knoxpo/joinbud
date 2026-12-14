@@ -2,27 +2,45 @@
 
 `@joinbud/di` organizes application state and behavior into services with explicit owners. An injector constructs services on demand, caches them, and controls when they start and stop external work. Injectors nest, so an application, a feature, a route or a server request can each have their own instances while sharing the ones above them.
 
+## Why use it
+
+Most apps have two kinds of state. Some is shared by everything: configuration, the API client, the signed-in user. Some belongs to one screen: an editor's unsaved draft, a wizard's current step. When a second editor opens, it needs its own draft but the same API client.
+
+Dependency injection gives each piece of state an owner. You describe _what_ a service needs, and an injector decides _which instance_ each part of the app gets, when it starts its work and when it is cleaned up. It also makes testing simple: swap the API URL or the whole API client without touching the code that uses it.
+
 ## Tokens and services
 
-A dependency is identified by a key object. There are two kinds:
+A dependency is identified by a key. There are two kinds:
 
-- `token<T>(name)` creates a key for a value you provide yourself, such as configuration. `token<T>(name, { multi: true })` creates a key for an ordered collection of contributions.
-- `service(factory, options)` defines a service: a key that also knows how to construct its value. The factory does not run until something asks for the service.
+- `token<T>(name)` names a value you provide yourself, such as configuration.
+- `service(factory, options)` names a value and also knows how to build it. The factory runs the first time something asks for the service.
 
-```ts
-import { inject, service, token } from '@joinbud/di';
-import { signal } from '@joinbud/signals';
+::example injector#define
 
-const currency = token<string>('Currency');
-const cart = service(() => ({ currency: inject(currency), items: signal(0) }), {
-  name: 'Cart',
-  providedIn: 'root',
-});
-```
+`providedIn: 'root'` makes one instance available to the whole application without listing it anywhere. The `name` appears in error messages and dependency paths.
 
-The `name` appears in error messages and dependency paths. `providedIn: 'root'` makes the service available in every application or request root without listing it. With `providedIn: null`, a service must be listed in some injector's `providers`, which is how you give a feature its own instance.
+Keys are compared by identity, so define each token or service once, at module level, and import it where you need it.
 
-Keys are compared by identity, so define each token or service once at module level and import it where needed.
+## Using services in React
+
+A screen with its own instance lists the service in an `InjectionProvider`. Components below it resolve the service with `useInject`, and read its signals with the [signal hooks](signals.md#using-signals-in-react):
+
+::example feature#service
+
+::example feature#components
+
+Each mounted `TodoScreen` gets its own `TodoList`. `useInject` never subscribes a component to anything; only the signals you read through hooks do. See [React](react.md) for the details of providers in React.
+
+## Starting and stopping work
+
+A factory should only create objects. Work that has effects outside the service, such as subscriptions, timers and requests, goes in lifecycle hooks:
+
+::example injector#lifecycle
+
+- `onActivate(start)` runs when the owning injector becomes active. It may return a cleanup, which runs on deactivation.
+- `onDispose(cleanup)` runs once, when the owner is disposed.
+
+This is what lets Joinbud work with React's concurrent rendering. A render that React throws away can resolve services, but it never starts their work.
 
 ## Providers
 
@@ -39,7 +57,11 @@ Add `multi: true` to contribute to a multi token. Registering a second single pr
 
 ## Creating injectors
 
-`createInjector({ providers })` creates an application or request root. `injector.createChild({ providers })` creates a child that inherits from its parent and can provide its own instances. Lookup starts at the requesting injector and walks toward the root. A selected factory runs with the injector that registered it.
+Outside React, or when you create an application or request root yourself, use injectors directly. `createInjector({ providers })` creates a root. `injector.createChild({ providers })` creates a child that inherits from its parent and can provide its own instances:
+
+::example injector#injectors
+
+Lookup starts at the requesting injector and walks toward the root. A factory runs in the injector that registered it, so the shared `Api` resolves `ApiUrl` from the root.
 
 `get(key)` resolves a value and throws if nothing provides it. `inject(key)` does the same from inside a factory or `runInInjectionContext(injector, fn)`. Both accept lookup options:
 
@@ -52,16 +74,19 @@ Add `multi: true` to contribute to a multi token. Registering a second single pr
 
 `self` and `skipSelf` cannot be combined.
 
-## Service lifecycle
+## Injector lifecycle
 
-A factory should only allocate. Capture dependencies with `inject` while the factory runs, and register external work with lifecycle hooks:
-
-- `onActivate(start)` registers work that starts when the owning injector is active. It may return a cleanup that runs on deactivation.
-- `onDispose(cleanup)` registers final cleanup.
+An injector starts inactive. `activate()` starts its committed services; `deactivate()` stops their external work but keeps the instances, so a later `activate()` resumes them; `dispose()` disposes children first, then its own services in reverse order of construction. Disposal is final and safe to repeat.
 
 Every factory gets its own reactive scope, so signal effects created during construction also wait for activation.
 
-An injector starts inactive. `activate()` starts committed services; `deactivate()` stops their external work but keeps the instances, so a later `activate()` resumes them; `dispose()` disposes children first, then its own services in reverse order of construction. Disposal is final and safe to repeat, and cleanup continues past individual failures before reporting them together.
+## Testing
+
+Registering a second provider for the same key is an error, unless you wrap it in `override(...)`. That keeps replacements visible in code review:
+
+::example injector#testing
+
+`runInInjectionContext(injector, fn)` runs `fn` as if it were a factory, so `inject` works inside it.
 
 ## Staged resolution
 
@@ -72,12 +97,6 @@ Renderers like React may start a render and then abandon it. Joinbud supports th
 3. `discard()` drops them. Discarded candidates are never activated.
 
 A plain `injector.get(key)` follows the same protocol and commits before returning. `construct(key)` creates a fresh instance owned by the requesting injector, with the same lifecycle. The [React adapter](react.md) uses staged resolution so that a render React throws away can never start network requests or subscriptions.
-
-## Example
-
-Two editors share a lazily built configuration from the root while each owns its own invoice service. Nothing starts until the first editor's resolution is committed and its injector activated:
-
-::example injector
 
 ## Guidelines
 

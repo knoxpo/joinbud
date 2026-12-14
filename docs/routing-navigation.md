@@ -1,6 +1,6 @@
 # 1.R2 · Navigation and route ownership
 
-Create one navigation controller per application mount or server request. Give it the headless matcher and an explicit root injector. The matcher shares static route metadata. A controller owns its active plan, route injectors, pending attempts, listeners and browser history subscription. [Runnable invoice example](../apps/docs/examples/routing.ts)
+Create one navigation controller per application mount or server request. Give it the headless matcher and an explicit root injector. The matcher shares static route metadata. A controller owns its active plan, route injectors, pending attempts, listeners and browser history subscription. [Runnable invoice example](../apps/docs/examples/route-navigation.ts)
 
 ## Policy ordering
 

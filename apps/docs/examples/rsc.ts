@@ -1,17 +1,31 @@
-/** Resolve a server service using the React Server Components package condition. */
+/** Read a server-only service, such as the signed-in user, from a React Server Component. */
 import assert from 'node:assert/strict';
 import { token } from '@joinbud/di';
-import { createRequestScope } from '@joinbud/ssr/server';
+import { createRequestScope, type RequestScope } from '@joinbud/ssr/server';
 
-if (process.argv.includes('--server-component')) {
+// #region principal
+// Who is signed in. Provided per request, and never sent to the browser.
+const Principal = token<string>('Principal');
+
+// Called from a server component before it renders a client component.
+// '@joinbud/ssr/rsc' exists only under the `react-server` condition, so a
+// browser bundle that imports it fails to build instead of leaking server code.
+async function invoiceToolbarProps(scope: RequestScope) {
   const { resolveRequestService } = await import('@joinbud/ssr/rsc');
-  const principal = token<string>('Document principal');
+  const user = resolveRequestService(scope, Principal);
+  // Pass the client only what it needs: a decision, not the principal.
+  return { canEdit: user === 'owner' };
+}
+// #endregion
+
+// Verification: CI runs this file, so the snippets above cannot drift from the API.
+if (process.argv.includes('--server-component')) {
+  // Running under the react-server condition.
   const scope = createRequestScope(new AbortController().signal, [
-    { provide: principal, useValue: 'reader' },
+    { provide: Principal, useValue: 'owner' },
   ]);
   try {
-    const allowedReader = resolveRequestService(scope, principal);
-    assert.equal(allowedReader, 'reader');
+    assert.deepEqual(await invoiceToolbarProps(scope), { canEdit: true });
   } finally {
     await scope.close();
   }
@@ -23,5 +37,6 @@ if (process.argv.includes('--server-component')) {
     '--server-component',
   ]);
   assert.equal(child.exitCode, 0, child.stderr.toString());
+  // Without the condition, the entry point does not resolve.
   await assert.rejects(import('@joinbud/ssr/rsc'));
 }

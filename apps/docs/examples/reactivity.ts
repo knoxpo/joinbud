@@ -1,4 +1,4 @@
-/** Keep a live invoice preview and its audit log within the editor's lifetime. */
+/** Derive invoice values, keep a valid currency selection and run effects inside an editor scope. */
 import assert from 'node:assert/strict';
 import {
   batch,
@@ -7,110 +7,122 @@ import {
   createReactiveScope,
   effect,
   flushEffects,
-  type LinkedPrevious,
-  type LinkedSignalOptions,
   linkedSignal,
   mergeSignals,
-  type ReactiveScope,
-  type ReactiveScopeOptions,
   select,
   signal,
   untracked,
-  type WatchOptions,
   watch,
 } from '@joinbud/signals';
 
+// #region derived
 const quantity = signal(2);
-const unitPriceMinor = signal(125);
-const line = mergeSignals({ quantity, unitPriceMinor });
-const quantityOnly = select(line, (snapshot) => snapshot.quantity);
-const inputs = combine([quantity, unitPriceMinor]);
-const total = combine([quantity, unitPriceMinor], ([units, price]) => units * price);
+const unitPrice = signal(125);
 
-const currencies = signal<readonly string[]>(['USD', 'EUR']);
-function keepCurrency(
-  next: readonly string[],
-  previous: LinkedPrevious<readonly string[], string> | undefined,
-) {
-  if (previous?.source.includes(previous.value) && next.includes(previous.value)) {
-    return previous.value;
-  }
-  return next[0] ?? 'USD';
-}
-const selection: LinkedSignalOptions<readonly string[], string> = {
+// computed: any calculation over other signals.
+const total = computed(() => quantity() * unitPrice());
+
+// Helpers for common shapes of derived state:
+const line = mergeSignals({ quantity, unitPrice }); // { quantity, unitPrice }
+const pair = combine([quantity, unitPrice]); // [quantity, unitPrice]
+const units = select(line, (value) => value.quantity); // one projected field
+// #endregion
+
+// #region linked
+// A selection that depends on a list. When the list changes, keep the
+// user's choice if it is still available, otherwise pick the first entry.
+const currencies = signal(['USD', 'EUR']);
+const currency = linkedSignal<string[], string>({
   source: currencies,
-  computation: keepCurrency,
-  equal: Object.is,
-};
-const currency = linkedSignal(selection);
-currency.set('EUR');
-currencies.set(['GBP', 'EUR']);
-assert.equal(currency(), 'EUR');
-currencies.set(['GBP']);
+  computation: (list, previous) =>
+    previous && list.includes(previous.value) ? previous.value : (list[0] ?? 'USD'),
+});
+
+currency.set('EUR'); // the user picks EUR
+currencies.set(['GBP', 'EUR']); // EUR is still offered: kept
+currencies.set(['GBP']); // EUR is gone: falls back to GBP
+// #endregion
+
+// #region batch
+// Observers run once, after both writes, and see the settled total.
+batch(() => {
+  quantity.set(3);
+  unitPrice.set(150);
+});
+// #endregion
+
+// #region scope
+// Effects belong to a scope, which decides when they run and when they stop.
+const editor = createReactiveScope();
+const operator = signal('Sam');
+const log: string[] = [];
+
+editor.run(() => {
+  // Reruns whenever total or currency changes. `untracked` reads the
+  // operator without depending on it: a rename alone is not an edit.
+  effect(() => {
+    log.push(`${total()} ${currency()} by ${untracked(operator)}`);
+  });
+
+  // watch tracks one source and gets the current and previous values.
+  watch(total, (current, previous) => {
+    if (previous !== undefined) log.push(`total ${previous} → ${current}`);
+  });
+});
+
+editor.activate(); // start effects (they run on a microtask)
+// ...
+editor.dispose(); // stop effects and run cleanups when the editor closes
+// #endregion
+
+// Verification: CI runs this file, so the snippets above cannot drift from the API.
+assert.equal(total(), 450);
+assert.deepEqual(line(), { quantity: 3, unitPrice: 150 });
+assert.deepEqual(pair(), [3, 150]);
+assert.equal(units(), 3);
 assert.equal(currency(), 'GBP');
 
-const scopeErrors: unknown[] = [];
-const policy: ReactiveScopeOptions = { onError: (error) => scopeErrors.push(error) };
-const editor: ReactiveScope = createReactiveScope(policy);
-const transitions: string[] = [];
-editor.onActivate(() => {
-  transitions.push('opened');
+const errors: unknown[] = [];
+const preview = createReactiveScope({ onError: (error) => errors.push(error) });
+const seen: string[] = [];
+const lifecycle: string[] = [];
+preview.onActivate(() => {
+  lifecycle.push('opened');
   return () => {
-    transitions.push('closed');
+    lifecycle.push('closed');
   };
 });
-editor.onDispose(() => {
-  transitions.push('disposed');
+preview.onDispose(() => {
+  lifecycle.push('disposed');
 });
-
-const operator = signal('Sam');
-const preview = computed(() => `${total()} ${currency()}`);
-const renders: string[] = [];
-const updates: Array<[number | undefined, number]> = [];
-const initialValue: WatchOptions = { emitInitial: true };
-editor.run(() => {
+preview.run(() => {
   effect(() => {
-    // A name change alone does not constitute an invoice edit.
-    renders.push(`${preview()} by ${untracked(operator)}`);
+    seen.push(`${total()} ${currency()} by ${untracked(operator)}`);
   });
   watch(
     total,
     (current, previous) => {
-      updates.push([previous, current]);
+      seen.push(`total ${previous} → ${current}`);
     },
-    initialValue,
+    { emitInitial: true },
   );
 });
-assert.deepEqual(renders, []);
-editor.activate();
-flushEffects(editor);
-assert.deepEqual(renders, ['250 GBP by Sam']);
-
+preview.activate();
+flushEffects(preview);
 operator.set('Jo');
-flushEffects(editor);
-assert.equal(renders.length, 1);
-batch(() => {
-  quantity.set(3);
-  unitPriceMinor.set(150);
-});
-flushEffects(editor);
-assert.deepEqual(line(), { quantity: 3, unitPriceMinor: 150 });
-assert.equal(quantityOnly(), 3);
-assert.deepEqual(inputs(), [3, 150]);
-assert.deepEqual(renders, ['250 GBP by Sam', '450 GBP by Jo']);
-assert.deepEqual(updates, [
-  [undefined, 250],
-  [250, 450],
-]);
-
-editor.deactivate();
+flushEffects(preview);
 quantity.set(4);
-flushEffects(editor);
-assert.equal(renders.length, 2);
-editor.activate();
-flushEffects(editor);
-assert.equal(renders.at(-1), '600 GBP by Jo');
-assert.deepEqual(updates.at(-1), [undefined, 600]);
-editor.dispose();
-assert.deepEqual(transitions, ['opened', 'closed', 'opened', 'closed', 'disposed']);
-assert.deepEqual(scopeErrors, []);
+flushEffects(preview);
+preview.deactivate();
+quantity.set(5);
+flushEffects(preview);
+preview.dispose();
+assert.deepEqual(seen, [
+  '450 GBP by Sam',
+  'total undefined → 450',
+  '600 GBP by Jo',
+  'total 450 → 600',
+]);
+assert.deepEqual(lifecycle, ['opened', 'closed', 'disposed']);
+assert.deepEqual(errors, []);
+assert.deepEqual(log, []);

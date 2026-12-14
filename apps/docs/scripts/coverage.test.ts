@@ -5,8 +5,9 @@ import { basename, join } from 'node:path';
 import { checkBrowserAsset } from './check-assets';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
-import { publishLinks } from './guides';
+import { embedExamples, publishLinks } from './guides';
 import { createProgram, entryPoints, root } from './program';
+import { exampleRegions, regionUsing, withoutMarkers } from './regions';
 
 // Construct a separate package for each mutation so failed samples never enter the
 // shipped surface or change a contributor's working tree.
@@ -261,4 +262,45 @@ export interface Tree<T> {
   expect(
     Bun.markdown.html('Text {value} <script>x</script>', { noHtmlBlocks: true, noHtmlSpans: true }),
   ).toBe('<p>Text {value} &lt;script&gt;x&lt;/script&gt;</p>\n');
+});
+
+test('A-48: guides embed named example regions and reject unknown or malformed ones', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'joinbud-regions-'));
+  try {
+    const source = [
+      "import { signal } from '@joinbud/signals';",
+      '// #region basics',
+      '  const count = signal(0);',
+      '  count.set(1);',
+      '// #endregion',
+      'assert(count() === 1);',
+    ].join('\n');
+    writeFileSync(join(dir, 'counter.ts'), source);
+    const regions = exampleRegions(source);
+    expect(regions.get('basics')).toBe('const count = signal(0);\ncount.set(1);');
+    expect(regionUsing(regions, 'signal')?.region).toBe('basics');
+    expect(regionUsing(regions, 'assert')).toBeUndefined();
+    expect(withoutMarkers(source)).not.toContain('#region');
+
+    const embedded = await embedExamples('::example counter#basics', 'guide.md', dir);
+    expect(embedded).toContain('```ts\nconst count = signal(0);\ncount.set(1);\n```');
+    expect(embedded).not.toContain('assert');
+    expect(embedded).toContain('(/docs/examples/counter)');
+    expect(await embedExamples('::example counter', 'guide.md', dir)).toContain('assert(');
+    await expect(embedExamples('::example counter#missing', 'guide.md', dir)).rejects.toThrow(
+      'Unknown region counter#missing in guide.md',
+    );
+    await expect(embedExamples('::example nothing', 'guide.md', dir)).rejects.toThrow(
+      'Unknown example nothing in guide.md',
+    );
+    for (const broken of [
+      '// #region a\n// #region b\n// #endregion',
+      '// #endregion',
+      '// #region open',
+      '// #region\n// #endregion',
+    ])
+      expect(() => exampleRegions(broken)).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

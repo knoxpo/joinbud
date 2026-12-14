@@ -1,267 +1,167 @@
-/** Link to an invoice and open its inspector without changing the primary page. */
+/** Build typed links to invoices, page through them with query fields and open an inspector beside the page. */
 import assert from 'node:assert/strict';
 import {
-  type BrowserLocationHost,
   createBrowserLocation,
   createMemoryLocation,
   createRouteMatcher,
+  defineQuery,
   defineRoutes,
-  type LocationAdapter,
-  type LocationEntry,
-  type OutletBranch,
-  type OwnerTrail,
   parseRouteUrl,
   type QueryCodec,
-  type QueryPair,
-  type RouteDefinition,
+  query,
   RouteError,
-  type RouteId,
-  type RouteMatch,
-  type RouteMatcher,
-  type RouteMatchFor,
-  type RoutePlan,
-  type RouterOptions,
-  type RouteTarget,
-  type RouteUrl,
   serializeRouteUrl,
 } from '@joinbud/router';
 
-const pageNumber: QueryCodec<number, number> = {
-  parse(values) {
-    if (values.length === 0) return 1;
-    const n = Number(values[0]);
-    if (values.length !== 1 || !Number.isSafeInteger(n) || n < 1)
-      throw new RangeError('Expected one positive page number');
-    return n;
-  },
-  serialize(page) {
-    return page === 1 ? [] : [String(page)];
-  },
-};
+// #region declare
+// The invoice feature's routes live in their own module and load only when a URL needs them.
 const invoiceRoutes = defineRoutes([
   {
-    id: 'invoice.editor',
+    id: 'invoice',
     path: ':invoiceId',
-    query: { page: pageNumber },
     children: [
       { id: 'invoice.items', path: 'items' },
+      // A named outlet: rendered beside the primary child, with its own URL state.
       {
         id: 'invoice.history',
         path: 'history',
         outlet: 'inspector',
-        loadComponent: async () => 'invoice-history',
+        loadComponent: async () => 'InvoiceHistory', // normally () => import('./InvoiceHistory')
       },
     ],
   },
 ]);
+
 const routes = defineRoutes([
   {
     id: 'workspace',
     path: 'workspaces/:workspaceId',
-    children: [
-      { id: 'workspace.invoices', path: 'invoices', loadChildren: async () => invoiceRoutes },
-    ],
+    children: [{ id: 'invoices', path: 'invoices', loadChildren: async () => invoiceRoutes }],
   },
 ]);
-const options: RouterOptions = {
+// #endregion
+
+// #region links
+const matcher = createRouteMatcher(routes, {
   rootId: 'billing',
-  lazyAncestors: { 'invoice.items': ['workspace.invoices'] },
-};
-const router: RouteMatcher<typeof routes> = createRouteMatcher(routes, options);
-const target: RouteTarget<typeof routes> = {
+  // Lets href() build links into the lazy feature before it has loaded.
+  lazyAncestors: { 'invoice.items': ['invoices'] },
+});
+
+// Build a link from a route id. Params are checked, including inherited ones.
+const itemsHref = await matcher.href({
   routeId: 'invoice.items',
   params: { workspaceId: 'acme', invoiceId: 'INV-101' },
-  query: { page: 2 },
+}); // '/workspaces/acme/invoices/INV-101/items'
+
+// Recognize a URL and read any matched route's params.
+const plan = await matcher.recognize(itemsHref);
+plan.get('invoice')?.params.invoiceId; // 'INV-101'
+// #endregion
+
+// #region outlets
+// Open the history inspector next to the items page. The primary page is unchanged.
+const invoice = plan.get('invoice');
+if (!invoice) throw new Error('Expected the invoice route');
+const withHistory = await matcher.outletHref(plan, invoice, 'inspector', ['history']);
+
+const opened = await matcher.recognize(withHistory);
+opened.get('invoice.items'); // still active
+opened.get('invoice.history'); // active in the 'inspector' outlet
+// Pass null instead of ['history'] to close the inspector again.
+// #endregion
+
+// #region query
+// Typed query fields. Defaults are left out of URLs.
+const listQuery = defineQuery({
+  status: query.enum(['open', 'paid', 'all'], { default: 'open' }),
+  page: query.integer({ min: 1, default: 1 }),
+  tag: query.repeated(),
+});
+const lists = createRouteMatcher(
+  defineRoutes([{ id: 'invoice-list', path: 'invoices', query: listQuery }]),
+  { rootId: 'invoice-list' },
+);
+
+const listPlan = await lists.recognize('/invoices?tag=urgent&tag=q3&locale=en');
+listPlan.get('invoice-list')?.queryParams.tag; // ['urgent', 'q3']
+
+// Go to page 2 and drop the tags; unrelated keys such as `locale` are kept.
+const nextPage = await lists.queryHref(listPlan, 'invoice-list', { page: 2 }, ['tag']);
+// #endregion
+
+// #region codec
+// A hand-written codec: parse the raw values of one key, serialize back to them.
+const pageNumber: QueryCodec<number, number> = {
+  parse(values) {
+    const page = values.length ? Number(values[0]) : 1;
+    if (!Number.isSafeInteger(page) || page < 1) throw new RangeError('Expected a page number');
+    return page;
+  },
+  serialize: (page) => (page === 1 ? [] : [String(page)]),
 };
-const href = await router.href(target);
-assert.equal(href, '/workspaces/acme/invoices/INV-101/items?page=2');
 
-const plan: RoutePlan<typeof routes> = await router.recognize(href);
-const editorId: RouteId<typeof routes> = 'invoice.editor';
-const editor: RouteMatchFor<typeof routes, typeof editorId> | undefined = plan.get(editorId);
-assert(editor);
-const declaration: RouteDefinition = editor.route;
-assert.equal(declaration.id, 'invoice.editor');
-assert.equal(plan.get('invoice.items')?.params.invoiceId, 'INV-101');
-assert.equal(plan.get('invoice.items')?.queryParams.page, 2);
-const fields: readonly QueryPair[] = plan.url.queryPairs;
-assert.deepEqual(fields, [['page', '2']]);
+const reports = defineRoutes([{ id: 'reports', path: 'reports', query: { page: pageNumber } }]);
+// #endregion
 
-const withHistory = await router.outletHref(plan, editor, 'inspector', ['history']);
-const opened: RouteUrl = parseRouteUrl(withHistory);
-const owner: OwnerTrail = editor.trail;
-const branch: OutletBranch = [owner, 'inspector', ['history']];
-assert.deepEqual(opened.outlets, [branch]);
-assert.equal(serializeRouteUrl(opened), withHistory);
-const next = await router.recognize(withHistory);
-assert.equal(next.get('invoice.editor')?.instanceKey, editor.instanceKey);
-assert.equal(next.get('invoice.history')?.params.workspaceId, 'acme');
-assert.equal(await next.get('invoice.history')?.route.loadComponent?.(), 'invoice-history');
+// #region history
+// In the browser, the router owns history entries under its rootId.
+if (typeof window !== 'undefined') {
+  const browserHistory = createBrowserLocation(window, 'billing');
+  browserHistory.onPop((entry) => matcher.recognize(entry.href));
+}
 
-const location: LocationAdapter = createMemoryLocation(href);
-const popped: LocationEntry[] = [];
-const release = location.onPop((entry) => popped.push(entry));
-location.push(withHistory);
-location.go(-1);
-assert.equal(popped[0].href, href);
-assert.equal(location.current().index, 0);
-location.replace('/');
-release();
+// In tests and on the server, an in-memory history behaves the same way.
+const memoryHistory = createMemoryLocation('/workspaces/acme/invoices');
+// #endregion
+
+// Verification: CI runs this file, so the snippets above cannot drift from the API.
+assert.equal(itemsHref, '/workspaces/acme/invoices/INV-101/items');
+assert.equal(plan.get('invoice')?.params.invoiceId, 'INV-101');
+assert.equal(plan.get('invoice.items')?.params.workspaceId, 'acme');
+
+// Opening an outlet keeps the primary route instance and records the branch in the URL.
+const openedUrl = parseRouteUrl(withHistory);
+assert.deepEqual(openedUrl.outlets, [[invoice.trail, 'inspector', ['history']]]);
+assert.equal(serializeRouteUrl(openedUrl), withHistory);
+assert.equal(opened.get('invoice')?.instanceKey, invoice.instanceKey);
+assert.ok(opened.get('invoice.items'));
+assert.equal(opened.get('invoice.history')?.params.workspaceId, 'acme');
+assert.equal(await opened.get('invoice.history')?.route.loadComponent?.(), 'InvoiceHistory');
+const openedInvoice = opened.get('invoice');
+assert(openedInvoice);
+const closed = await matcher.outletHref(opened, openedInvoice, 'inspector', null);
+assert.equal(closed, itemsHref);
+
+// Query fields decode to typed values, and unknown keys survive updates.
+assert.deepEqual(listPlan.get('invoice-list')?.queryParams.tag, ['urgent', 'q3']);
+assert.equal(listPlan.get('invoice-list')?.queryParams.status, 'open');
+const pagePlan = await lists.recognize(nextPage);
+assert.equal(pagePlan.get('invoice-list')?.queryParams.page, 2);
+assert.deepEqual(pagePlan.get('invoice-list')?.queryParams.tag, []);
+assert.equal(pagePlan.get('invoice-list')?.queryParamMap.get('locale'), 'en');
+
+// The custom codec round-trips and leaves its default out of URLs.
+const reportMatcher = createRouteMatcher(reports, { rootId: 'reports' });
+const reportHref = await reportMatcher.href({ routeId: 'reports', query: { page: 3 } });
+assert.equal(reportHref, '/reports?page=3');
+const reportPlan = await reportMatcher.recognize(reportHref);
+assert.equal(reportPlan.get('reports')?.queryParams.page, 3);
+assert.deepEqual(reportPlan.url.queryPairs, [['page', '3']]);
+assert.equal(await reportMatcher.href({ routeId: 'reports', query: { page: 1 } }), '/reports');
+
+// Memory history supports push, traversal and pop listeners like the browser adapter.
+const popped: string[] = [];
+const stop = memoryHistory.onPop((entry) => popped.push(entry.href));
+memoryHistory.push(itemsHref);
+memoryHistory.go(-1);
+assert.deepEqual(popped, ['/workspaces/acme/invoices']);
+assert.equal(memoryHistory.current().index, 0);
+memoryHistory.replace('/');
+stop();
+
+// Malformed URLs fail with a coded RouteError.
 assert.throws(
   () => parseRouteUrl('/bad/%'),
   (error) => error instanceof RouteError && error.code === 'invalid-escape',
 );
-
-// In a browser, pass the native window. Other history owners keep their own state.
-if (typeof window !== 'undefined') {
-  const host: BrowserLocationHost = window;
-  const browserHistory = createBrowserLocation(host, options.rootId);
-  const stop = browserHistory.onPop((entry) => {
-    void router.recognize(entry.href);
-  });
-  stop();
-}
-
-// Route policies use the candidate's context for entry and the committed owner's draft for exit.
-import { createInjector, service } from '@joinbud/di';
-import {
-  type ActiveRoute,
-  createNavigation,
-  type EntryContext,
-  type EntryGuard,
-  type GuardDecision,
-  type LeaveContext,
-  type LeaveGuard,
-  type NavigateOptions,
-  type Navigation,
-  type NavigationOptions,
-  type NavigationResult,
-  type NavigationSnapshot,
-  type QueryParamMap,
-  type RecognitionOptions,
-  type ResolvedData,
-  type RoutePolicies,
-  type RouteResolver,
-} from '@joinbud/router';
-
-const scratch = service(() => ({ text: '' }), { name: 'Draft', providedIn: null });
-const mayEdit: EntryGuard = (ctx: EntryContext): GuardDecision =>
-  !ctx.abortSignal.aborted && ctx.route.params.id !== 'locked';
-const summary: RouteResolver<RouteMatch, string> = (ctx) => {
-  const query: QueryParamMap = ctx.route.queryParamMap;
-  return `${ctx.route.params.id}:${query.get('view') ?? 'full'}`;
-};
-const protectDraft: LeaveGuard = (ctx: LeaveContext) =>
-  Boolean(ctx.to.href) && !ctx.injector.get(scratch).text;
-const policies: RoutePolicies = {
-  providers: [scratch],
-  canActivate: [mayEdit],
-  canDeactivate: [protectDraft],
-  resolve: { summary },
-};
-const editorRoutes = defineRoutes([
-  { id: 'edit', path: 'edit/:id', ...policies },
-  { id: 'list', path: 'list' },
-]);
-const editorMatcher = createRouteMatcher(editorRoutes, { rootId: 'invoice-app' });
-const recognition: RecognitionOptions = { allow: (route) => route.route.id !== 'disabled' };
-assert.equal((await editorMatcher.recognize('/list', recognition)).matches.length, 1);
-const root = createInjector();
-const navigationOptions: NavigationOptions = {
-  generationSignal: new AbortController().signal,
-  injector: root,
-  location: createMemoryLocation('/list'),
-};
-const navigation: Navigation<typeof editorRoutes> = createNavigation(
-  editorMatcher,
-  navigationOptions,
-);
-try {
-  const attempt: NavigateOptions = { history: 'replace', revalidate: true };
-  const result: NavigationResult<typeof editorRoutes> = await navigation.navigate(
-    '/edit/42?view=compact',
-    attempt,
-  );
-  assert(result.status === 'committed');
-  const snapshot: NavigationSnapshot<typeof editorRoutes> = result.snapshot;
-  const key = snapshot.plan.get('edit')?.instanceKey;
-  assert(key);
-  const frame: ActiveRoute | undefined = snapshot.routes.get(key);
-  assert(frame);
-  assert.equal(frame.component, undefined);
-  const data: ResolvedData = frame.data;
-  assert.equal(data.summary, '42:compact');
-  const release = navigation.retain(key, snapshot);
-  frame.injector.get(scratch).text = 'unsaved note';
-  assert.deepEqual(await navigation.navigate({ routeId: 'list' }), { status: 'denied' });
-  assert.equal(navigation.current(), snapshot);
-  frame.injector.get(scratch).text = '';
-  assert.equal((await navigation.navigate({ routeId: 'list' })).status, 'committed');
-  release();
-} finally {
-  navigation.dispose();
-  root.dispose();
-}
-
-// A dirty draft asks the registered confirmation UI; Leave lets navigation continue, it does not discard.
-import {
-  type ConfirmLeaveOptions,
-  createLeaveConfirmation,
-  LEAVE_CONFIRMATION,
-  type LeaveConfirmation,
-  type LeaveDialogOpener,
-} from '@joinbud/router';
-
-const answers: boolean[] = [false, true];
-const openDialog: LeaveDialogOpener = (options: ConfirmLeaveOptions, settle) => {
-  queueMicrotask(() => settle(answers.shift() ?? false));
-  return () => assert.ok(options.message);
-};
-const confirmation: LeaveConfirmation = createLeaveConfirmation(openDialog);
-const confirmDraft: LeaveGuard = async (ctx) => {
-  if (!ctx.injector.get(scratch).text) return true;
-  const allowed = await ctx.injector.get(LEAVE_CONFIRMATION).confirm({
-    message: `Leave invoice ${ctx.current.params.id} with unsaved changes?`,
-    abortSignal: ctx.abortSignal,
-  });
-  return !ctx.abortSignal.aborted && allowed;
-};
-const confirmRoot = createInjector({
-  providers: [{ provide: LEAVE_CONFIRMATION, useValue: confirmation }],
-});
-const confirmRoutes = defineRoutes([
-  { id: 'edit', path: 'edit/:id', providers: [scratch], canDeactivate: [confirmDraft] },
-  { id: 'list', path: 'list' },
-]);
-const confirmNavigation = createNavigation(
-  createRouteMatcher(confirmRoutes, { rootId: 'confirm-app' }),
-  { injector: confirmRoot },
-);
-try {
-  const opened = await confirmNavigation.navigate('/edit/7');
-  assert(opened.status === 'committed');
-  const [editor] = opened.snapshot.routes.values();
-  editor.injector.get(scratch).text = 'unsaved note';
-  assert.deepEqual(await confirmNavigation.navigate('/list'), { status: 'denied' });
-  assert.equal((await confirmNavigation.navigate('/list')).status, 'committed');
-} finally {
-  confirmNavigation.dispose();
-  confirmRoot.dispose();
-}
-
-import { defineQuery, query } from '@joinbud/router';
-
-const invoiceQuery = defineQuery({
-  view: query.enum(['full', 'compact'], { default: 'full' }),
-  page: query.integer({ min: 1, default: 1 }),
-  tag: query.repeated(),
-});
-const invoiceList = createRouteMatcher(
-  defineRoutes([{ id: 'invoices', path: 'invoices', query: invoiceQuery }]),
-  { rootId: 'invoice-list' },
-);
-const listPlan = await invoiceList.recognize('/invoices?tag=open&tag=due&locale=en');
-const nextPage = await invoiceList.queryHref(listPlan, 'invoices', { page: 2 }, ['tag']);
-const pagePlan = await invoiceList.recognize(nextPage);
-assert.equal(pagePlan.get('invoices')?.queryParams.page, 2);
-assert.equal(pagePlan.get('invoices')?.queryParamMap.get('locale'), 'en');

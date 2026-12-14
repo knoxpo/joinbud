@@ -73,7 +73,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "array",
@@ -330,7 +330,7 @@
         "notes": ["@param name - Event name.", "@param listener - Previously registered callback."]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "CachePolicy",
@@ -441,7 +441,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/native-analysis"]
+    "examples": []
   },
   {
     "name": "CompilerHost",
@@ -493,7 +493,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/native-analysis"]
+    "examples": []
   },
   {
     "name": "CompilerInput",
@@ -535,7 +535,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/native-analysis"]
+    "examples": []
   },
   {
     "name": "CompilerOptions",
@@ -565,7 +565,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/native-analysis"]
+    "examples": []
   },
   {
     "name": "CompilerTransform",
@@ -595,7 +595,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/compiler-build"]
+    "examples": []
   },
   {
     "name": "computed",
@@ -611,7 +611,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/streaming"]
+    "examples": [
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-react",
+      "/docs/examples/streaming"
+    ]
   },
   {
     "name": "ConfirmLeaveOptions",
@@ -635,7 +639,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "createBrowserLocation",
@@ -724,9 +728,9 @@
     "examples": [
       "/docs/examples/injector",
       "/docs/examples/resources",
+      "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
-      "/docs/examples/route-server",
-      "/docs/examples/routing"
+      "/docs/examples/route-server"
     ]
   },
   {
@@ -741,7 +745,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/route-navigation"]
   },
   {
     "name": "createMemoryLocation",
@@ -755,7 +759,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/route-navigation", "/docs/examples/routing"]
   },
   {
     "name": "createNavigation",
@@ -772,9 +776,9 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
-      "/docs/examples/route-server",
-      "/docs/examples/routing"
+      "/docs/examples/route-server"
     ]
   },
   {
@@ -853,6 +857,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
       "/docs/examples/route-server",
       "/docs/examples/routing"
@@ -902,6 +907,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
       "/docs/examples/route-server",
       "/docs/examples/routing"
@@ -979,7 +985,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "EntryGuard",
@@ -1000,7 +1006,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "field",
@@ -1618,7 +1624,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/contact-fields", "/docs/examples/forms"]
+    "examples": [
+      "/docs/examples/contact-fields",
+      "/docs/examples/form-controls",
+      "/docs/examples/forms"
+    ]
   },
   {
     "name": "GuardDecision",
@@ -1629,7 +1639,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "handleRouteData",
@@ -1663,7 +1673,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/form-controls", "/docs/examples/invoice-controls"]
   },
   {
     "name": "HotDefinition",
@@ -1741,7 +1751,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/hot-replacement"]
+    "examples": []
   },
   {
     "name": "HotHandle",
@@ -1771,7 +1781,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/hot-replacement"]
+    "examples": []
   },
   {
     "name": "HotRegistry",
@@ -1807,7 +1817,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/hot-replacement"]
+    "examples": []
   },
   {
     "name": "HotRegistryOptions",
@@ -1837,7 +1847,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/hot-replacement"]
+    "examples": []
   },
   {
     "name": "HotReport",
@@ -2011,7 +2021,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/streaming"]
+    "examples": []
   },
   {
     "name": "HydrationSnapshot",
@@ -2045,7 +2055,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/streaming"]
+    "examples": []
   },
   {
     "name": "inject",
@@ -2098,7 +2108,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/feature"]
+    "examples": ["/docs/examples/feature", "/docs/examples/resources"]
   },
   {
     "name": "InjectionProviderProps",
@@ -2128,7 +2138,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/feature"]
+    "examples": []
   },
   {
     "name": "Injector",
@@ -2357,7 +2367,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/route-navigation"]
   },
   {
     "name": "LeaveConfirmation",
@@ -2378,7 +2388,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "LeaveContext",
@@ -2423,7 +2433,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "LeaveDialogOpener",
@@ -2445,7 +2455,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "LeaveGuard",
@@ -2468,7 +2478,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/route-navigation"]
   },
   {
     "name": "LinkedPrevious",
@@ -2492,7 +2502,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": []
   },
   {
     "name": "linkedSignal",
@@ -2541,7 +2551,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": []
   },
   {
     "name": "LoaderContext",
@@ -2616,7 +2626,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "LocationEntry",
@@ -2652,7 +2662,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "LookupOptions",
@@ -2771,7 +2781,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "Navigation",
@@ -2835,7 +2845,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "NavigationOptions",
@@ -2889,7 +2899,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "NavigationResult",
@@ -2900,7 +2910,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "NavigationSnapshot",
@@ -2924,7 +2934,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "NodeFor",
@@ -3086,7 +3096,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "override",
@@ -3112,7 +3122,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "parseRouteUrl",
@@ -3179,7 +3189,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/route-server"]
+    "examples": []
   },
   {
     "name": "prepareRouteDocument",
@@ -3237,7 +3247,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/compiler-build"]
+    "examples": []
   },
   {
     "name": "ProviderDefinition",
@@ -3333,7 +3343,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "QueryParamMap",
@@ -3357,7 +3367,7 @@
         "notes": ["@param name - Ordinary query parameter name."]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "radioInput",
@@ -3506,7 +3516,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": []
   },
   {
     "name": "ReactiveScopeOptions",
@@ -3524,7 +3534,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": []
   },
   {
     "name": "reactiveSet",
@@ -3620,7 +3630,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/compiler-build"]
+    "examples": []
   },
   {
     "name": "ReadonlySignal",
@@ -3689,7 +3699,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/route-navigation"]
   },
   {
     "name": "record",
@@ -3759,7 +3769,7 @@
         "notes": ["@param reason - Optional original network or rendering failure."]
       }
     ],
-    "examples": ["/docs/examples/streaming"]
+    "examples": ["/docs/examples/rsc"]
   },
   {
     "name": "Resolution",
@@ -3816,7 +3826,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "Resolver",
@@ -3981,7 +3991,7 @@
         "notes": []
       },
       {
-        "name": "__@resultType@4422",
+        "name": "__@resultType@6462",
         "description": "Resolved type witness, absent at runtime.",
         "signature": "readonly [resultType]?: V;",
         "notes": []
@@ -4242,7 +4252,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/route-server"]
+    "examples": []
   },
   {
     "name": "RouteDataLoaderOptions",
@@ -4271,7 +4281,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/route-server"]
+    "examples": []
   },
   {
     "name": "RouteDefinition",
@@ -4397,7 +4407,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouteError",
@@ -4432,7 +4442,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/compiler-build"]
+    "examples": []
   },
   {
     "name": "RouteId",
@@ -4443,7 +4453,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouteMatch",
@@ -4500,7 +4510,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouteMatcher",
@@ -4568,7 +4578,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouteMatchFor",
@@ -4582,7 +4592,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RoutePlan",
@@ -4628,7 +4638,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RoutePolicies",
@@ -4688,7 +4698,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouteResolver",
@@ -4712,7 +4722,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouterLink",
@@ -4774,7 +4784,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouterOutlet",
@@ -4910,7 +4920,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "RouteTransfer",
@@ -4952,7 +4962,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/route-server"]
+    "examples": []
   },
   {
     "name": "RouteUrl",
@@ -4988,7 +4998,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": []
   },
   {
     "name": "runInInjectionContext",
@@ -5153,7 +5163,7 @@
       "/docs/examples/feature",
       "/docs/examples/injector",
       "/docs/examples/resources",
-      "/docs/examples/routing"
+      "/docs/examples/route-navigation"
     ]
   },
   {
@@ -5190,7 +5200,7 @@
         "notes": []
       },
       {
-        "name": "__@valueType@1772",
+        "name": "__@valueType@2034",
         "description": "Type witness for the resolved value, absent at runtime.",
         "signature": "readonly [valueType]?: T;",
         "notes": []
@@ -5244,7 +5254,7 @@
         "notes": []
       },
       {
-        "name": "__@model@1436",
+        "name": "__@model@1710",
         "description": "Phantom type witness, absent from serialized form data.",
         "signature": "readonly [model]?: T;",
         "notes": []
@@ -5274,6 +5284,7 @@
       "/docs/examples/observable",
       "/docs/examples/reactivity",
       "/docs/examples/resources",
+      "/docs/examples/signals-react",
       "/docs/examples/streaming"
     ]
   },
@@ -5323,7 +5334,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/counter"]
+    "examples": []
   },
   {
     "name": "SourceEdit",
@@ -5353,7 +5364,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/compiler-build"]
+    "examples": []
   },
   {
     "name": "SourceMetrics",
@@ -5383,7 +5394,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/native-analysis"]
+    "examples": []
   },
   {
     "name": "store",
@@ -5471,7 +5482,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/counter"]
+    "examples": []
   },
   {
     "name": "Subscription",
@@ -5555,7 +5566,7 @@
         "notes": []
       },
       {
-        "name": "__@valueType@1772",
+        "name": "__@valueType@2034",
         "description": "Type witness for the resolved value, absent at runtime.",
         "signature": "readonly [valueType]?: T;",
         "notes": []
@@ -5675,7 +5686,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/route-server"]
+    "examples": []
   },
   {
     "name": "TransferSchema",
@@ -5760,7 +5771,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/route-server"]
+    "examples": []
   },
   {
     "name": "TransferWriter",
@@ -5791,7 +5802,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/streaming"]
+    "examples": []
   },
   {
     "name": "tuple",
@@ -5851,7 +5862,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/feature", "/docs/examples/invoice-controls"]
+    "examples": [
+      "/docs/examples/feature",
+      "/docs/examples/resources",
+      "/docs/examples/invoice-controls"
+    ]
   },
   {
     "name": "useNumberInput",
@@ -5865,7 +5880,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/form-controls", "/docs/examples/invoice-controls"]
   },
   {
     "name": "useRenderValue",
@@ -5880,7 +5895,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compiler-build"]
+    "examples": ["/docs/examples/compiler-build", "/docs/examples/signals-react"]
   },
   {
     "name": "useRoute",
@@ -5906,7 +5921,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/feature"]
+    "examples": ["/docs/examples/feature", "/docs/examples/signals-react"]
   },
   {
     "name": "useSignalEffect",
@@ -5933,7 +5948,12 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/feature", "/docs/examples/invoice-controls"]
+    "examples": [
+      "/docs/examples/feature",
+      "/docs/examples/resources",
+      "/docs/examples/signals-react",
+      "/docs/examples/invoice-controls"
+    ]
   },
   {
     "name": "useTextInput",
@@ -6010,7 +6030,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/contact-fields"]
+    "examples": []
   },
   {
     "name": "variant",
@@ -6061,7 +6081,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": []
   },
   {
     "name": "WritableSignal",
@@ -6113,6 +6133,6 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/counter"]
+    "examples": []
   }
 ]

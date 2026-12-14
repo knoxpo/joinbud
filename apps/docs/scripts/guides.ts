@@ -4,6 +4,7 @@ import type { ReferencePage, TocEntry } from '../src/model';
 import { content, figures, hash } from './figures';
 import { highlightHtml } from './highlight';
 import { docsDir, root } from './program';
+import { exampleRegions } from './regions';
 
 const githubBlob = 'https://github.com/knoxpo/joinbud/blob/main';
 
@@ -53,7 +54,14 @@ export type GuideFile =
   | {
       type: 'meta';
       path: string;
-      data: { title?: string; pages?: string[]; defaultOpen?: boolean };
+      data: {
+        title?: string;
+        description?: string;
+        pages?: string[];
+        defaultOpen?: boolean;
+        /** A root folder is one sidebar tab with its own navigation tree. */
+        root?: boolean;
+      };
     };
 
 interface Source {
@@ -65,6 +73,8 @@ interface Source {
 }
 
 const userContent = join(content, 'docs');
+/** Loader group folder: keeps guide URLs at `/docs/<slug>` while forming the Documentation tab. */
+const guidesFolder = '(guides)';
 const contributing = new Set(['development', 'releasing']);
 
 async function sources() {
@@ -76,13 +86,17 @@ async function sources() {
   for (const { title, pages } of meta.sections) {
     order.push(`---${title}---`);
     for (const slug of pages) {
-      list.push({ path: join(userContent, `${slug}.md`), page: `${slug}.md`, section: title });
+      list.push({
+        path: join(userContent, `${slug}.md`),
+        page: `${guidesFolder}/${slug}.md`,
+        section: title,
+      });
       order.push(slug);
     }
     if (title === 'Concepts') {
       list.push({
         path: join(content, 'architecture.md'),
-        page: 'architecture.md',
+        page: `${guidesFolder}/architecture.md`,
         section: title,
       });
       order.push('architecture');
@@ -110,12 +124,59 @@ async function sources() {
       section: group === 'contributing' ? 'Contributing' : 'Project records',
     });
   }
-  order.push('---Reference---', 'api', 'examples', '---Project---', 'contributing', 'records');
   return { list, order };
 }
 
 const url = (page: string) =>
-  `/docs/${page.replace(/\.md$/, '').replace(/(^|\/)index$/, '')}`.replace(/\/$/, '');
+  `/docs/${page
+    .replace(/\([^/]+\)\//g, '')
+    .replace(/\.md$/, '')
+    .replace(/(^|\/)index$/, '')}`.replace(/\/$/, '');
+
+/** Pair each light diagram with its dark rendering; CSS shows the one matching the theme. */
+function themedFigures(html: string) {
+  return html.replace(
+    /<img src="(\/figures\/figure-[0-9a-f]+)\.svg" alt="([^"]*)"\s*\/?>/g,
+    (_, src: string, alt: string) =>
+      `<img class="jb-figure-light" src="${src}.svg" alt="${alt}" />` +
+      `<img class="jb-figure-dark" src="${src}.dark.svg" alt="${alt}" />`,
+  );
+}
+
+/** Replace `::example slug` or `::example slug#region` with checked example source. */
+export async function embedExamples(
+  body: string,
+  path: string,
+  examples = join(docsDir, 'examples'),
+) {
+  for (const [line, slug, region] of body.matchAll(/^::example ([\w-]+)(?:#([\w-]+))?$/gm)) {
+    const file = await readFile(join(examples, `${slug}.tsx`), 'utf8')
+      .then((code) => ({ code, lang: 'tsx' }))
+      .catch(() =>
+        readFile(join(examples, `${slug}.ts`), 'utf8').then((code) => ({ code, lang: 'ts' })),
+      )
+      .catch(() => {
+        throw new Error(`Unknown example ${slug} in ${path}`);
+      });
+    const regions = exampleRegions(file.code, slug);
+    const code = region ? regions.get(region) : file.code.trimEnd();
+    if (code === undefined) throw new Error(`Unknown region ${slug}#${region} in ${path}`);
+    const link = region
+      ? `[See the complete, checked example](/docs/examples/${slug})`
+      : `[Open the ${slug} example](/docs/examples/${slug})`;
+    body = body.replace(
+      line,
+      `\x60\x60\x60${file.lang}\n${region ? code : stripMarkers(code)}\n\x60\x60\x60\n\n${link}`,
+    );
+  }
+  return body;
+}
+
+const stripMarkers = (code: string) =>
+  code
+    .split('\n')
+    .filter((line) => !/^\s*\/\/ #(end)?region\b/.test(line))
+    .join('\n');
 
 function tableOfContents(html: string): TocEntry[] {
   return Array.from(html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g), (match) => ({
@@ -135,16 +196,40 @@ export async function guideFiles(): Promise<GuideFile[]> {
   const output = join(docsDir, '.source/figures');
   await mkdir(output, { recursive: true });
   const files: GuideFile[] = [
-    { type: 'meta', path: 'meta.json', data: { pages: order } },
+    {
+      type: 'meta',
+      path: 'meta.json',
+      data: { pages: [guidesFolder, 'api', 'examples', 'contributing', 'records'] },
+    },
+    {
+      type: 'meta',
+      path: `${guidesFolder}/meta.json`,
+      data: {
+        title: 'Documentation',
+        description: 'Guides and concepts',
+        root: true,
+        pages: order,
+      },
+    },
     {
       type: 'meta',
       path: 'contributing/meta.json',
-      data: { title: 'Contributing', pages: ['index', 'development', 'releasing'] },
+      data: {
+        title: 'Contributing',
+        description: 'Develop and release Joinbud',
+        root: true,
+        pages: ['index', 'development', 'releasing'],
+      },
     },
     {
       type: 'meta',
       path: 'records/meta.json',
-      data: { title: 'Project records', defaultOpen: false },
+      data: {
+        title: 'Project records',
+        description: 'Designs, decisions and reviews',
+        root: true,
+        pages: ['index', '...'],
+      },
     },
   ];
   for (const { path, page, section } of list) {
@@ -162,28 +247,25 @@ export async function guideFiles(): Promise<GuideFile[]> {
       const caption =
         body.slice(0, body.indexOf(block)).trimEnd().split('\n').at(-1)?.replace(/^## /, '') ??
         title;
+      const dark = join(content, 'figures', `${id}.dark.svg`);
+      if (hash(await readFile(dark, 'utf8')) !== index[`${id}.dark`])
+        throw new Error(`Stale architecture figure ${id}.dark.svg`);
       await copyFile(asset, join(output, file));
+      await copyFile(dark, join(output, `${id}.dark.svg`));
       body = body.replace(block, `![${caption}](/figures/${file})`);
     }
     // Embed checked example sources so guides cannot drift from the code CI runs.
-    for (const [line, slug] of body.matchAll(/^::example ([\w-]+)$/gm)) {
-      const example = join(docsDir, 'examples', `${slug}.ts`);
-      const code = await readFile(example, 'utf8').catch(() => {
-        throw new Error(`Unknown example ${slug} in ${path}`);
-      });
-      body = body.replace(
-        line,
-        `\x60\x60\x60ts\n${code.trimEnd()}\n\x60\x60\x60\n\n[Open the ${slug} example](/docs/examples/${slug})`,
-      );
-    }
+    body = await embedExamples(body, path);
     body = await publishLinks(body, path, links);
-    const html = highlightHtml(
-      Bun.markdown.html(body, {
-        headings: { ids: true },
-        noHtmlBlocks: true,
-        noHtmlSpans: true,
-        tagFilter: true,
-      }),
+    const html = themedFigures(
+      highlightHtml(
+        Bun.markdown.html(body, {
+          headings: { ids: true },
+          noHtmlBlocks: true,
+          noHtmlSpans: true,
+          tagFilter: true,
+        }),
+      ),
     );
     const text = Bun.markdown.render(body, {
       paragraph: (children) => `${children}\n`,
@@ -213,5 +295,40 @@ export async function guideFiles(): Promise<GuideFile[]> {
       },
     });
   }
+  files.push(recordsIndex(files));
   return files;
+}
+
+/** Landing page of the Project records tab: every record with its one-line summary. */
+function recordsIndex(files: GuideFile[]): GuideFile {
+  const records = files.flatMap((file) =>
+    file.type === 'page' && file.path.startsWith('records/') ? [file] : [],
+  );
+  const escapeHtml = (text: string) =>
+    text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const items = records
+    .map(
+      ({ path, data }) =>
+        `<li><a href="${url(path)}">${escapeHtml(data.title)}</a> — ${escapeHtml(data.description)}</li>`,
+    )
+    .join('');
+  const intro =
+    'Design notes, decision records, reviews and verification reports kept with the source. ' +
+    'They explain why Joinbud works the way it does; the Documentation tab explains how to use it.';
+  return {
+    type: 'page',
+    path: 'records/index.md',
+    data: {
+      title: 'Project records',
+      description: intro,
+      section: 'Project records',
+      html: `<p>${intro}</p><ul>${items}</ul>`,
+      searchText: intro,
+      toc: [],
+      code: [],
+      members: [],
+      examples: [],
+      notes: [],
+    },
+  };
 }

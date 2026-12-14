@@ -1,78 +1,104 @@
 # Signals
 
-`@joinbud/signals` is the reactive core of Joinbud. A signal holds one value. Reading it inside a computation records a dependency, and writing it invalidates exactly the computations that read it. Form fields, resource status, store snapshots and route state are all signals, so everything on this page applies to them too.
+A signal is a value that tells its readers when it changes. `@joinbud/signals` is the reactive core of Joinbud: form fields, resource status, stores and route state are all built from signals, so what you learn here applies everywhere.
 
-## Reading and writing
+The idea in one sentence: **read a signal and you depend on it; write it and exactly its readers update.** There are no dependency arrays and no selectors to keep in sync.
 
-Create a writable signal with `signal(initial)`. Call it to read, and use `set` or `update` to write:
+## Your first signal
 
-::example counter
+Create a signal with an initial value. Call it to read; use `set` or `update` to write:
 
-- `signal()` reads and, inside a computation, records the read.
-- `peek()` reads without recording a dependency. `untracked(fn)` does the same for everything `fn` reads.
-- `set(value)` replaces the value. Writes are compared with `Object.is` by default, and an equal write keeps the existing reference and notifies nobody. Pass `{ equal }` in the options to supply your own comparison.
-- `update(fn)` derives the next value from the previous one.
-- `asReadonly()` returns a stable read-only view. Export that and keep the writable signal private to the module that owns the state.
-- `subscribe(observer)` delivers each settled value that differs from the last one delivered. Pass `{ emitInitial: true }` to receive the current value first. The returned function unsubscribes, and calling it twice is harmless.
+::example counter#basics
 
-Signals hold values by reference. To change an object or array, write a new one; mutating the stored value in place does not notify anyone.
+Writes are compared with `Object.is`. Writing the value a signal already holds notifies nobody. Pass `{ equal }` as a second argument to `signal()` to supply your own comparison.
+
+Signals hold values by reference. To change an object or array, write a new one: mutating the stored value in place does not notify anyone.
+
+## Using signals in React
+
+Signals don't have to live inside components. Define them in a module, or in a service (see [Dependency injection](dependency-injection.md)), and read them from any component that needs them:
+
+::example signals-react#state
+
+Components read signals through hooks, and re-render only when what they read changes:
+
+::example signals-react#read
+
+`useSignalValue(signal)` subscribes to one signal. `useRenderValue(() => ...)` runs a calculation and subscribes to every signal it reads. Here, `CartBadge` re-renders when the item count changes, but not when only the prices do.
+
+For state that belongs to one component, `useSignal(initial)` works like `useState`, except that the value is a signal you can pass around:
+
+::example signals-react#local
+
+> Calling `count()` directly in render returns the current value, but does not subscribe the component. Read signals in components through the hooks.
 
 ## Derived values
 
-`computed(fn)` is lazy and memoized. It runs only when read, records the signals it actually read on that run and reruns only when one of them changes. Branches matter: if a computation stops reading a signal, changes to that signal no longer rerun it.
+`computed(fn)` derives a value from other signals. It is lazy and cached: it runs only when read, and reruns only when a signal it read last time has changed.
 
-```ts
-import { computed, signal } from '@joinbud/signals';
+::example reactivity#derived
 
-const quantity = signal(2);
-const price = signal(125);
-const total = computed(() => quantity() * price());
-```
+A computed value tracks the signals it actually read on its last run. If a branch stops reading a signal, changes to that signal no longer rerun it.
 
-Computations and equality functions must be synchronous and must not write signals; a write during either is reported as an error. A computation that throws caches its error and recovers when one of its inputs changes. Reading a computed value from inside itself reports the cycle.
+Computations must be synchronous and must not write signals. A computation that throws keeps the error and recovers when one of its inputs changes.
 
-Joinbud includes helpers for common shapes of derived state:
+| Helper                                  | Result                                                            |
+| --------------------------------------- | ----------------------------------------------------------------- |
+| `computed(fn)`                          | Any calculation over other signals                                |
+| `select(source, project, equal?)`       | One projected value, with optional custom equality                |
+| `combine([a, b], project?)`             | A tuple of values, optionally projected                           |
+| `mergeSignals({ a, b })`                | A read-only record that keeps its identity while values are equal |
+| `linkedSignal({ source, computation })` | A writable value that resets when its source changes              |
 
-| Helper                                  | Result                                                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `select(source, project, equal?)`       | One projected value, with optional custom equality                                                     |
-| `combine([a, b], project?)`             | A tuple of values read in order, optionally projected                                                  |
-| `mergeSignals({ a, b })`                | A read-only record that reuses the previous object while every value is equal                          |
-| `linkedSignal({ source, computation })` | A writable value that is recomputed when its source changes, but can be overridden manually in between |
+### Selections that depend on a list
 
-A linked signal suits selections that depend on a list: when the list changes, the computation receives the previous source and value and can keep a still-valid choice or pick a replacement. Manual writes never flow back into the source. When TypeScript cannot infer the output type from the callback, pass both type arguments, for example `linkedSignal<string[], string>(...)`.
+A linked signal is writable, like a normal signal, but recomputes whenever its source changes. The computation receives the previous value, so it can keep a choice that is still valid:
+
+::example reactivity#linked
+
+Manual writes never flow back into the source.
 
 ## Batching
 
-Writes apply immediately, and a read always sees consistent derived values, even in the middle of a batch. `batch(fn)` only delays notifications: observers run once, after the outermost batch ends, and see the settled values. If the batch throws, the writes made before the error are kept and observers still settle before the error is rethrown. Batches cannot extend across an `await`.
+A write applies immediately, and reads always see consistent values. `batch(fn)` only delays notifications: observers run once, after the batch, with the settled values.
+
+::example reactivity#batch
 
 ## Effects and scopes
 
-Effects run external work in response to signal changes, so they always belong to an owner. A `ReactiveScope` from `createReactiveScope()` is that owner:
+Effects connect signals to the outside world: logging, timers, network requests. Every effect belongs to a **scope**, which decides when it runs and when it stops:
 
-1. Register effects and watches synchronously inside `scope.run(() => { ... })`.
-2. Call `scope.activate()`. Each effect runs on a microtask and records its dependencies.
-3. `scope.deactivate()` detaches subscriptions and runs cleanups in reverse order. A later `activate()` starts fresh.
-4. `scope.dispose()` also runs `onDispose` finalizers. Disposal is final.
+::example reactivity#scope
 
-`effect(fn)` reruns when anything it read changes. `watch(source, callback)` tracks only `source` and calls `callback(current, previous)` untracked, which is the right choice when the callback reads other signals you do not want to depend on.
+- `scope.run(fn)` registers the effects and watches created inside `fn`.
+- `scope.activate()` starts them. Each effect runs on a microtask and records what it reads.
+- `scope.deactivate()` stops them and runs their cleanups. A later `activate()` starts them fresh.
+- `scope.dispose()` stops them for good and runs `onDispose` finalizers.
 
-Each scope has its own queue. Effect runs are deduplicated per microtask, and `flushEffects(scope)` drains the queue synchronously, which is useful in tests. Errors from effects go to the scope's `onError` option once the queue drains; `flushEffects` reports them synchronously instead.
+`effect(fn)` reruns when anything it read changes. `watch(source, callback)` tracks only `source` and gives you the current and previous values. Use `untracked(fn)` to read a signal without depending on it.
 
-The example below keeps an invoice preview and an audit log alive only while an editor scope is active:
+In React you rarely create scopes yourself: services get one from their injector, and `useSignalEffect` runs an effect for the lifetime of a component. In tests, `flushEffects(scope)` runs pending effects synchronously.
 
-::example reactivity
+## Observing outside React
 
-In React components you rarely create scopes yourself: services get a scope from their injector, and the React hooks manage subscriptions for you. See [Dependency injection](dependency-injection.md) and [React](react.md).
+Outside React and services, subscribe to a signal directly. `asReadonly()` gives you a view that can be read and observed but not written, which is the one to export from the module that owns the state:
 
-## Capturing reads
+::example counter#readonly
 
-`captureSignalReads(fn)` runs a function once and records which signals it read, returning the value and a subscription that fires when any of them changes. The React adapter's `useRenderValue` is built on it, and you can use it to write integrations for other renderers.
+::example counter#subscribe
+
+`subscribe` delivers each settled value that differs from the last one. Pass `{ emitInitial: true }` to receive the current value first.
+
+## Observables and RxJS
+
+`@joinbud/interop` converts between signals and Observables:
+
+::example observable#convert
 
 ## Related packages
 
-- `@joinbud/store` adds structured stores, reactive maps and reactive sets on top of signals. See [Resources and state](resources.md#stores).
-- `@joinbud/interop` converts between signals and Observables. See [Resources and state](resources.md#observables).
+- `@joinbud/store` adds structured stores, reactive maps and reactive sets. See [Resources and state](resources.md#stores).
+- `captureSignalReads(fn)` records which signals a function reads. It is the building block for renderer integrations such as `useRenderValue`.
 
 ## API reference
 
@@ -80,4 +106,4 @@ In React components you rarely create scopes yourself: services get a scope from
 - [`select`](/docs/api/signals/select), [`combine`](/docs/api/signals/combine), [`mergeSignals`](/docs/api/signals/mergeSignals)
 - [`batch`](/docs/api/signals/batch), [`untracked`](/docs/api/signals/untracked), [`captureSignalReads`](/docs/api/signals/captureSignalReads)
 - [`createReactiveScope`](/docs/api/signals/createReactiveScope), [`effect`](/docs/api/signals/effect), [`watch`](/docs/api/signals/watch), [`flushEffects`](/docs/api/signals/flushEffects)
-- [`WritableSignal`](/docs/api/signals/WritableSignal), [`ReadonlySignal`](/docs/api/signals/ReadonlySignal), [`ReactiveScope`](/docs/api/signals/ReactiveScope)
+- [`useSignalValue`](/docs/api/react/useSignalValue), [`useRenderValue`](/docs/api/react/useRenderValue), [`useSignal`](/docs/api/react/useSignal)

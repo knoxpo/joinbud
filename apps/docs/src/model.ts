@@ -36,8 +36,20 @@ export interface ReferencePage {
   members: ApiMember[];
   /** Canonical URLs for the examples that exercise this API. */
   examples: string[];
-  /** Source tags explaining parameters and return values. */
+  /** Source tags not shown as parameters or results, such as `@throws` and `@remarks`. */
   notes: string[];
+  /** `@param` tags of an API entry. */
+  params?: Array<{ name: string; description: string }>;
+  /** `@typeParam` tags of an API entry. */
+  typeParams?: Array<{ name: string; description: string }>;
+  /** `@returns` text of an API entry. */
+  returns?: string;
+  /** Import path of an API entry, for example `@joinbud/signals`. */
+  packageName?: string;
+  /** Short checked snippet that uses this API, from one of its examples. */
+  usage?: { code: SyntaxToken[]; example: string };
+  /** Overview cards for a section landing page. */
+  cards?: Array<{ title: string; url: string; description: string; meta?: string }>;
 }
 
 /** Token emitted by the JavaScript TypeScript grammar. */

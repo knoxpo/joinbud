@@ -42,9 +42,30 @@ try {
     await page.getByRole('link', { name: 'Read the docs' }).click();
     await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs$/);
+    // The logo returns home; each header tab shows only its own sidebar.
+    assert.equal(
+      await page.locator('header a[href="/"]').first().count(),
+      1,
+      'The Joinbud logo links to the home page',
+    );
     const sidebar = page.locator('#nd-sidebar');
-    for (const group of ['Getting started', 'Concepts', 'API reference', 'Project records'])
+    for (const group of ['Getting started', 'Concepts', 'Tooling'])
       assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
+    assert.equal(await sidebar.getByText('@joinbud/signals', { exact: true }).count(), 0);
+    for (const tab of ['API reference', 'Examples', 'Contributing', 'Project records'])
+      assert.ok(await page.getByRole('link', { name: tab, exact: true }).first().isVisible(), tab);
+    await page.getByRole('link', { name: 'API reference', exact: true }).first().click();
+    await page.getByRole('heading', { name: 'API reference', level: 1 }).waitFor();
+    assert.match(page.url(), /\/docs\/api$/);
+    assert.ok(await sidebar.getByText('@joinbud/signals', { exact: true }).first().isVisible());
+    assert.equal(await sidebar.getByText('Concepts', { exact: true }).count(), 0);
+    // A signature renders one row per source line, not one row per token.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/api/compiler/CompilerInput`);
+    await page.getByRole('heading', { name: 'CompilerInput', level: 1 }).waitFor();
+    const rows = await page.locator('#nd-page pre code .line').count();
+    assert.ok(rows >= 5 && rows <= 12, `CompilerInput signature has ${rows} lines`);
+    await page.goto(`http://127.0.0.1:${address.port}/docs`);
+    await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
     const openSearch = async (query: string) => {
       await page
         .getByRole('button', { name: /search/i })
@@ -69,10 +90,10 @@ try {
       (await page.evaluate(() => navigator.clipboard.readText())).trim(),
       (await page.locator('pre code').first().textContent())?.trim(),
     );
-    await page.locator('#nd-page').getByRole('link', { name: 'counter' }).click();
-    await page.getByRole('heading', { name: 'counter', level: 1 }).waitFor();
+    await page.locator('#nd-page').getByRole('link', { name: 'Counter', exact: true }).click();
+    await page.getByRole('heading', { name: 'Counter', level: 1 }).waitFor();
     await page.reload();
-    await page.getByRole('heading', { name: 'counter', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: 'Counter', level: 1 }).waitFor();
     assert.ok((await page.locator('pre').first().textContent())?.includes('unsubscribe()'));
     dialog = await openSearch('thereisnosuchsymbol');
     await dialog.getByText('No matching pages.').waitFor();
@@ -90,11 +111,20 @@ try {
       .first()
       .click();
     await page.getByRole('heading', { name: 'Build-time and runtime separation' }).waitFor();
+    // Each diagram ships a light and a dark rendering.
     await page.waitForFunction(
       (count) =>
         Array.from(document.querySelectorAll<HTMLImageElement>('#nd-page img')).length === count &&
         Array.from(document.querySelectorAll<HTMLImageElement>('#nd-page img')).every(
           (img) => img.complete && img.naturalWidth > 0 && Boolean(img.alt),
+        ),
+      galleryCount * 2,
+    );
+    assert.equal(
+      await page
+        .locator('#nd-page img.jb-figure-dark')
+        .evaluateAll(
+          (images) => images.filter((img) => getComputedStyle(img).display !== 'none').length,
         ),
       galleryCount,
     );
@@ -104,6 +134,7 @@ try {
       const image = page.getByRole('img', { name: title, exact: true });
       await image.scrollIntoViewIfNeeded();
       assert.ok(await image.isVisible());
+      assert.match((await image.getAttribute('src')) ?? '', /\.dark\.svg$/);
       const target = await image.evaluate((node: HTMLImageElement) => node.currentSrc);
       const svg = await page.request.get(target);
       assert.ok(svg.ok());
@@ -111,7 +142,7 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(
-      `Chrome ${browser.version()} passed the Fumadocs layout, sidebar groups, search dialog, direct reload, highlighting, copy, theme toggle and all 18 loaded architecture diagrams.`,
+      `Chrome ${browser.version()} passed the Fumadocs layout, header tabs, per-tab sidebars, signature lines, search dialog, direct reload, highlighting, copy, theme toggle and all 18 loaded architecture diagrams.`,
     );
 
     // A-52: the dev server picks up a guide edit and a package TSDoc edit without a restart.

@@ -152,7 +152,7 @@ function InstallCommand() {
 function CodeWindow({ example }: { example?: ReferencePage }) {
   if (!example) return null;
   const lines: ReferencePage['code'][] = [[]];
-  for (const token of example.code)
+  for (const token of example.usage?.code ?? example.code)
     if (token.text === '\n') lines.push([]);
     else lines.at(-1)?.push(token);
   return (
@@ -161,7 +161,7 @@ function CodeWindow({ example }: { example?: ReferencePage }) {
         <span className="size-3 rounded-full bg-red-400/80" />
         <span className="size-3 rounded-full bg-amber-400/80" />
         <span className="size-3 rounded-full bg-emerald-400/80" />
-        <span className="ms-3 font-mono text-xs text-fd-muted-foreground">counter.ts</span>
+        <span className="ms-3 font-mono text-xs text-fd-muted-foreground">cart.tsx</span>
         <Link
           to={example.url}
           className="ms-auto text-xs text-fd-muted-foreground hover:text-fd-primary"
@@ -195,7 +195,7 @@ function CodeWindow({ example }: { example?: ReferencePage }) {
 }
 
 export function Home({ pages }: { pages: ReferencePage[] }) {
-  const example = pages.find((page) => page.url === '/docs/examples/counter');
+  const example = pages.find((page) => page.url === '/docs/examples/signals-react');
   return (
     <HomeLayout
       nav={{
@@ -209,8 +209,10 @@ export function Home({ pages }: { pages: ReferencePage[] }) {
       }}
       githubUrl={repository}
       links={[
-        { text: 'Documentation', url: '/docs', active: 'nested-url' },
-        { text: 'API reference', url: '/docs/api/signals/signal' },
+        { text: 'Documentation', url: '/docs' },
+        { text: 'API reference', url: '/docs/api' },
+        { text: 'Examples', url: '/docs/examples' },
+        { text: 'Contributing', url: '/docs/contributing' },
       ]}
     >
       <section className="relative isolate overflow-hidden">
@@ -260,7 +262,7 @@ export function Home({ pages }: { pages: ReferencePage[] }) {
               <InstallCommand />
             </div>
           </div>
-          <div className="relative min-h-[22rem]">
+          <div className="relative min-h-[22rem] min-w-0">
             <SignalGraph />
             <div className="relative lg:translate-y-6">
               <CodeWindow example={example} />
