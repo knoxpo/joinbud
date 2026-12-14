@@ -73,8 +73,8 @@ if (target === 'zed') {
 } else {
   cargo('build', '--workspace', '--release', '--locked', '--target-dir', 'target');
   const suffix = process.platform === 'win32' ? '.exe' : '';
-  const cli = 'joinbud' + suffix;
-  for (const name of [cli, 'joinbud-compiler' + suffix])
+  const cli = `joinbud${suffix}`;
+  for (const name of [cli, `joinbud-compiler${suffix}`])
     stageFile(join('target', 'release', name), name, true);
   const app = mkdtempSync(join(out, 'consumer-'));
   writeFileSync(
@@ -88,7 +88,7 @@ if (target === 'zed') {
   const doctor = Bun.spawnSync([bin, 'doctor', '--editor'], options);
   assert.equal(doctor.exitCode, 0, doctor.stderr.toString());
   const report = JSON.parse(doctor.stdout.toString());
-  assert.equal(report.compiler, join(stage, 'joinbud-compiler' + suffix));
+  assert.equal(report.compiler, join(stage, `joinbud-compiler${suffix}`));
   assert.equal(report.compilerProtocol, 1);
   const frames = [
     { method: 'initialize', id: 1, params: { rootUri: pathToFileURL(app).href, capabilities: {} } },

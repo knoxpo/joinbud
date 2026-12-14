@@ -7,7 +7,9 @@ import { nativeEnvironment } from '../../scripts/native-env.ts';
 import { typegen } from './typegen.mjs';
 
 const root = resolve(import.meta.dir, '../..'),
-  smoke = process.argv.includes('--smoke');
+  smoke = process.argv.includes('--smoke'),
+  // Record uncommitted measured inputs by path and content hash instead of refusing to run.
+  allowDirty = process.argv.includes('--allow-dirty');
 const env = { ...nativeEnvironment, NODE_ENV: 'production' };
 const rounds = smoke ? 1 : 30;
 function invoke(cmd, cwd = root) {
@@ -38,13 +40,18 @@ const inputs = [
     p + (p.startsWith('crates/') ? '/Cargo.toml' : '/package.json'),
     ...names(['git', 'ls-files', `${p}/src`]).filter((f) => !f.includes('.test.')),
   ]),
-  ...['run.mjs', 'navigation.mjs', 'typegen.mjs', 'feature.mjs', 'view.mjs'].map(
+  ...['run.mjs', 'navigation.mjs', 'control.mjs', 'typegen.mjs', 'feature.mjs', 'view.mjs'].map(
     (f) => `benchmarks/routing/${f}`,
   ),
 ];
 const dirty = () =>
   invoke(['git', 'status', '--porcelain=v1', '--untracked-files=all', '--', ...inputs]);
-if (!smoke) assert.equal(dirty(), '', 'Commit benchmark inputs before recording');
+const dirtyInputs = dirty()
+  .split('\n')
+  .filter(Boolean)
+  .map((line) => line.trim());
+if (!smoke && !allowDirty)
+  assert.deepEqual(dirtyInputs, [], 'Commit benchmark inputs before recording');
 const head = invoke(['git', 'rev-parse', 'HEAD']);
 const source = hashes(inputs);
 invoke(['cargo', 'build', '--locked', '-p', 'joinbud-cli']);
@@ -68,7 +75,7 @@ const raw = [];
 try {
   for (let i = 0; i < rounds; i++) {
     const styles = i % 2 === 0 ? ['explicit', 'files'] : ['files', 'explicit'];
-    const modes = i % 2 === 0 ? ['eager', 'lazy'] : ['lazy', 'eager'];
+    const modes = i % 2 === 0 ? ['eager', 'lazy', 'disabled'] : ['disabled', 'lazy', 'eager'];
     const generation = {},
       navigation = {};
     for (const style of styles)
@@ -86,9 +93,14 @@ try {
       );
     for (const mode of modes)
       navigation[mode] = JSON.parse(
-        invoke([process.execPath, 'benchmarks/routing/navigation.mjs', mode]),
+        invoke(
+          mode === 'disabled'
+            ? [process.execPath, 'benchmarks/routing/control.mjs']
+            : [process.execPath, 'benchmarks/routing/navigation.mjs', mode],
+        ),
       );
     assert.equal(navigation.eager.digest, navigation.lazy.digest);
+    assert.equal(navigation.eager.ssrDigest, navigation.lazy.ssrDigest);
     raw.push({
       round: i + 1,
       typegenOrder: styles,
@@ -102,7 +114,14 @@ try {
 }
 assert.deepEqual(hashes(inputs), source);
 assert.deepEqual(hashes(artifacts), built);
-if (!smoke) assert.equal(dirty(), '', 'Measured inputs changed');
+assert.deepEqual(
+  dirty()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.trim()),
+  dirtyInputs,
+  'Measured inputs changed',
+);
 function distribution(values) {
   const sorted = values.toSorted((a, b) => a - b);
   const quantile = (q) => {
@@ -148,12 +167,26 @@ const navigationNs = Object.fromEntries(
         denied: pick((n) => n.cancelled.totalNs),
         serverDocument: pick((n) => n.server.documentNs),
         serverPost: pick((n) => n.server.dataNs),
+        outletOpen: pick((n) => distribution(n.outlets.map((v) => v.openNs)).median),
+        outletClose: pick((n) => distribution(n.outlets.map((v) => v.closeNs)).median),
+        // B-ROUTE-SSR: first streamed document per process, then the median of the later nine.
+        ssrFirstDocument: pick((n) => n.ssr[0].documentNs),
+        ssrFirstByte: pick((n) => distribution(n.ssr.slice(1).map((v) => v.firstByteNs)).median),
+        ssrDocument: pick((n) => distribution(n.ssr.slice(1).map((v) => v.documentNs)).median),
       },
     ];
   }),
 );
+// Router-disabled control: the same scope, guard, resolver and view work called directly.
+const control = (f) => distribution(raw.map((r) => f(r.navigation.disabled)));
+navigationNs.disabled = {
+  firstCommit: control((n) => n.cold.totalNs),
+  firstView: control((n) => n.cold.withViewNs),
+  warmCommit: control((n) => distribution(n.warm.map((v) => v.totalNs)).median),
+};
 const result = {
   sourceHead: head,
+  dirtyInputs,
   sourceSha256: source,
   artifactSha256: built,
   smoke,

@@ -19,6 +19,9 @@ function deferred() {
 function Late({ data }) {
   return h('strong', null, use(data));
 }
+function ShellError() {
+  throw new Error('shell renderer failure');
+}
 function setup(name, signal) {
   const ready = deferred(),
     wait = deferred(),
@@ -55,12 +58,14 @@ function setup(name, signal) {
   void data.catch(() => {});
   const tree = name.startsWith('pre')
     ? h(Late, { data })
-    : h(
-        'main',
-        null,
-        h('h1', null, name),
-        h(Suspense, { fallback: h('p', null, 'Loading') }, h(Late, { data })),
-      );
+    : name === 'shell-error'
+      ? h(ShellError)
+      : h(
+          'main',
+          null,
+          h('h1', null, name),
+          h(Suspense, { fallback: h('p', null, 'Loading') }, h(Late, { data })),
+        );
   return { tree, owner, errors: run.errors };
 }
 let origin, stop;
@@ -76,7 +81,7 @@ if (web) {
           headers: { 'content-type': 'text/html' },
         });
       } catch {
-        return new Response(null, { status: 499 });
+        return new Response(null, { status: request.signal.aborted ? 499 : 500 });
       }
     },
   });
@@ -155,6 +160,15 @@ try {
   }
   assert(broken.errors.some((error) => String(error).includes('late renderer failure')));
   await finished(broken);
+  const failing = fetch(`${origin}/shell-error`).then(
+    (response) => response.status,
+    () => 'rejected',
+  );
+  const shellError = await running('shell-error');
+  const status = await failing;
+  assert(status === 'rejected' || status >= 500, `shell error produced ${status}`);
+  assert(shellError.errors.some((error) => String(error).includes('shell renderer failure')));
+  await finished(shellError);
   const abort = new AbortController(),
     before = fetch(`${origin}/pre-shell`, { signal: abort.signal });
   void before.catch(() => {});
@@ -170,7 +184,7 @@ try {
   await finished(post);
   console.log(
     web ? `Bun ${Bun.version}` : `Node ${process.version}`,
-    'verified isolated concurrent streams, slow owned loader cleanup, inactive effects, abort before/after shell and renderer failure after shell',
+    'verified isolated concurrent streams, slow owned loader cleanup, inactive effects, abort before/after shell, shell renderer failure and renderer failure after shell',
   );
 } finally {
   await stop();

@@ -8,13 +8,13 @@ const build = Bun.spawnSync([process.execPath, 'run', 'build'], { cwd: import.me
 if (build.exitCode !== 0) throw new Error(build.stderr.toString());
 const client = join(import.meta.dir, 'dist/client/assets'),
   assets = new Map<string, string>();
-const marker = 'rsc-only-private-provider';
+const marker = 'rsc-only-private-provider',
+  live = ['rsc-only-live-signal', 'rsc-only-request-service'];
 for (const name of await readdir(client)) {
-  const file = join(client, name);
-  assert(
-    !(await Bun.file(file).text()).includes(marker),
-    'Server provider leaked into client build',
-  );
+  const file = join(client, name),
+    text = await Bun.file(file).text();
+  assert(!text.includes(marker), 'Server provider leaked into client build');
+  for (const value of live) assert(!text.includes(value), `${value} leaked into client build`);
   assets.set(`/assets/${name}`, file);
 }
 const entry = join(import.meta.dir, 'dist/rsc/index.js');
@@ -32,11 +32,20 @@ const server = Bun.serve({
     const path = new URL(req.url).pathname,
       file = assets.get(path);
     if (file) return new Response(Bun.file(file));
-    if (path === '/' || path === '/document.rsc') return handler(req);
+    if (path === '/' || path === '/document.rsc' || path === '/leak.rsc') return handler(req);
     return new Response(null, { status: 404 });
   },
 });
 try {
+  for (const kind of ['signal', 'service']) {
+    const rejected = await fetch(`${server.url.origin}/leak.rsc?kind=${kind}`, {
+      headers: { cookie: 'rsc-test-user=sam' },
+    });
+    const diagnostic = await rejected.text();
+    assert.equal(rejected.status, 500, `${kind} crossed the client boundary: ${diagnostic}`);
+    assert.match(diagnostic, /Client Component|plain objects|cannot be passed/i);
+    for (const value of live) assert(!diagnostic.includes(value), diagnostic);
+  }
   const browser = await chromium.launch({
     channel: process.env.CHROME_PATH ? undefined : 'chrome',
     executablePath: process.env.CHROME_PATH,
@@ -101,7 +110,7 @@ try {
     console.log(
       'RSC browser',
       browser.version(),
-      'verified three Flight responses, guarded HTML/Flight, pristine and dirty refresh, reset and server-only asset isolation',
+      'verified three Flight responses, guarded HTML/Flight, pristine and dirty refresh, reset, live signal/service boundary rejection and server-only asset isolation',
     );
   } finally {
     await browser.close();

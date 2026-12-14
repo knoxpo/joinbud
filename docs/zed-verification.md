@@ -60,19 +60,40 @@ The [two-session trace](../benchmarks/iteration-1.L4/zed-mixed-restart.json) rec
 
 ## Joinbud action and in-window restart
 
-Run `bun scripts/zed-test.ts --refactor --restart` with the same isolated profile. The fixture opens on the route ID reference. For this mode the harness enables Zed's toolbar code-actions button, so every step can be done with the pointer.
+Run `bun scripts/zed-test.ts --refactor` with the same isolated profile. The fixture opens on the route ID reference. Use the code action menu to choose the Joinbud rename from `invoice_detail` to `invoice-detail` and save. The observer requires a resolved two-edit action, a change notification to all three servers and exact file contents before recording a successful result. In the December 12 attempt the server offered the action, but macOS window capture became unavailable before selection was verified. The harness timed out and restored the test settings and files.
 
-1. Open the code actions from the toolbar and choose the Joinbud rename from `invoice_detail` to `invoice-detail`. Save the file. Closing the tab and choosing **Save** also works.
-2. When the terminal asks, restart the language server from the status bar's language server menu in the same window. If the file is closed, reopen it from the project panel.
+### Result: refactor and restart on the M1 Max, December 13, 2026
 
-The observer records each server's process ID. The first check requires a two-edit action resolved by the original Joinbud process. All three servers must receive the change, and the saved file must match exactly. The second check requires a new Joinbud process ID while the same Zed process keeps running. That process must initialize with the synthetic root, open the saved file and report an empty diagnostic list. The original process must be gone, and the saved rename must still be on disk.
+This run used an earlier harness revision (`--refactor --restart`) that enabled the toolbar code-actions button and waited for a manual restart from the language server menu. The M1 Max run in Zed 1.32.0 passed both checks. Joinbud process 99528 resolved the two-site edit. Joinbud, vtsls and Biome received version 1, and the saved file matched the expected text. In the same Zed process, replacement Joinbud process 99685 initialized with the synthetic root and opened the saved file at version 0. It returned no diagnostics. [Recorded trace](../benchmarks/iteration-1.L4/zed-refactor-restart.json)
 
-On December 12 the server offered the action, but macOS window capture became unavailable before the selection could be verified. The harness timed out and restored the test settings and files.
-
-### Result on December 13, 2026
-
-The M1 Max run in Zed 1.32.0 passed both checks. Joinbud process 99528 resolved the two-site edit. Joinbud, vtsls and Biome received version 1, and the saved file matched the expected text. In the same Zed process, replacement Joinbud process 99685 initialized with the synthetic root and opened the saved file at version 0. It returned no diagnostics. [Recorded trace](../benchmarks/iteration-1.L4/zed-refactor-restart.json)
-
-The restart did not happen the way the harness prompt describes. **Restart Server** in the Joinbud submenu stopped that server and removed it from the menu, but no replacement started. **Restart All Servers** then stopped Biome and vtsls as well. All three servers started again together only after the editor was clicked, about 30 seconds later. The verified result is therefore an in-window restart and reattachment through the menu, not a single-server restart that relaunched on its own. The observer was killed without recording an exit event for the original process. The harness confirmed separately that process 99528 was no longer running.
+The restart did not happen the way that prompt described. **Restart Server** in the Joinbud submenu stopped that server and removed it from the menu, but no replacement started. **Restart All Servers** then stopped Biome and vtsls as well. All three servers started again together only after the editor was clicked, about 30 seconds later. The verified result is therefore an in-window restart and reattachment through the menu, not a single-server restart that relaunched on its own. The observer was killed without recording an exit event for the original process. The harness confirmed separately that process 99528 was no longer running.
 
 An earlier attempt the same day failed before the save check because the Biome proxy exited 9.5 seconds after launch. That happened while the regular Zed instance was still quitting.
+
+## Hover, highlighting and in-window restart
+
+Run `bun scripts/zed-test.ts --hover --control`, then `bun scripts/zed-test.ts --hover`. The profile enables LSP semantic tokens for TypeScript. Each run waits for the vtsls `semanticTokens/full` response, then runs `editor: hover` on `item.quantity`. The observer records SHA-256 digests of the hover contents and token data, never the payloads. The enabled run requires the same hover and token digests as the control and no Joinbud hover on the ordinary symbol. Results go to `test-results/zed-host/hover-{control,enabled}.json`.
+
+`--refactor` now continues after the saved rename: it runs `editor: restart language server` and requires a new Joinbud process, a fresh `didOpen` of the document and new Joinbud diagnostics while the window stays open. The PIDs are recorded in `refactor.json`.
+
+When the app that launches the test has macOS Accessibility permission, the harness runs these palette actions itself through System Events. Otherwise it prints the keys to press. The code action choice in `--refactor` stays manual.
+
+On December 13, 2026, on an M5 Max without that permission, an enabled `--hover` run recorded the vtsls hover and token digests. The token digest matched a Joinbud-off diagnostics run. The control hover was not completed there. The refactor and restart were recorded on the M1 Max, above.
+
+### Result: hover and highlighting on the M1 Max, December 13, 2026
+
+In Zed 1.32.0 the control run (vtsls and Biome only) and the enabled run (with Joinbud) recorded the same vtsls hover digest and the same `semanticTokens/full` digest. Joinbud returned no hover for the ordinary `item.quantity` symbol. [Control](../benchmarks/iteration-1.L4/zed-hover-control.json) · [Enabled](../benchmarks/iteration-1.L4/zed-hover-enabled.json)
+
+## Route-ID completion and navigation
+
+Run `bun scripts/zed-test.ts --navigate`. The fixture declares the route IDs `home` and `invoice` and opens with the cursor inside the `invoice` reference passed to `matcher.href`. The harness runs **editor: show completions**, then **editor: go to definition**. The observer requires a Joinbud completion list containing both IDs and a Joinbud definition result on the `invoice` declaration line, and writes `navigate.json`.
+
+On December 13, 2026, on the M1 Max in Zed 1.32.0, Joinbud answered the completion in 1.8 ms with `invoice` and `home`, and the definition in 0.9 ms with the declaration on line 2. [Recorded trace](../benchmarks/iteration-1.L4/zed-navigate.json)
+
+### Preparing a profile
+
+The harness expects:
+
+- `.tools/editors/zed-profile`, created by one launch with `--user-data-dir`, with `session.trust_all_worktrees` set so language servers run. The Biome extension and vtsls are installed in it.
+- The Joinbud extension in `extensions/installed/joinbud-lsp`: the built `joinbud_zed.wasm` as `extension.wasm`, plus `editors/zed/extension.toml` with a `[lib]` table (`kind = "Rust"`, `version = "0.7.0"`).
+- `test-results/zed-workspace`, whose `package.json` depends on `@joinbud/router`. Joinbud analyzes only packages that declare a Joinbud dependency. It also needs a `tsconfig.json` and a `biome.json` with the recommended linter rules.

@@ -1,0 +1,113 @@
+# Quick start
+
+This guide creates a small counter application, runs it in development, edits it and builds it for production. You need the `joinbud` CLI and Bun; see [Installation](installation.md).
+
+## Create an application
+
+```sh
+joinbud create my-app
+cd my-app
+bun install
+joinbud dev
+```
+
+`joinbud create` writes a new directory and never touches an existing one: if `my-app` already exists, the command stops with an error. The directory name becomes the package name, so use letters, digits, dashes and underscores.
+
+The new project depends on `@joinbud/signals`, `@joinbud/di`, `@joinbud/react` and `@joinbud/router`, with `@joinbud/vite` and `@joinbud/compiler` as development dependencies. Their version range matches your CLI version.
+
+`joinbud dev` starts the Vite development server with the Joinbud plugin and prints the local URL. Open it to see the counter. Arguments after `dev` go to Vite, so `joinbud dev --port 4000` works as expected.
+
+## Project layout
+
+```text
+my-app/
+├── index.html            # Vite entry document
+├── joinbud.routes.json   # route generation config: {"entry":"src/routes.ts"}
+├── package.json          # test and bench scripts, pinned dependencies
+├── tsconfig.json
+├── vite.config.ts        # joinbud() plugin before the React plugin
+├── src/
+│   ├── main.tsx          # mounts the React app
+│   ├── counter.ts        # a signal and an action
+│   ├── routes.ts         # defineRoutes([...])
+│   └── style.css
+├── tests/
+│   └── counter.test.ts   # bun test
+└── scripts/
+    └── bench.ts          # a small signal benchmark
+```
+
+The first `joinbud dev` or `joinbud check` also writes `.joinbud/routes.ts`, the saved route contract generated from `src/routes.ts`. It is listed in `.gitignore` because the tools regenerate it.
+
+The state lives in `src/counter.ts`. It keeps a writable signal private and exports a read-only view plus a function that changes it:
+
+```ts
+import { signal } from '@joinbud/signals';
+
+const value = signal(0);
+export const count = value.asReadonly();
+export function increment() {
+  value.update((previous) => previous + 1);
+}
+```
+
+`src/main.tsx` reads that signal with `useSignalValue` from `@joinbud/react`, so the button re-renders only when `count` changes.
+
+## Make a first edit
+
+With `joinbud dev` running, change `increment` to count in steps of two:
+
+```ts
+export function increment() {
+  value.update((previous) => previous + 2);
+}
+```
+
+Save the file and the browser picks up the change while the server keeps running. Component edits in `src/main.tsx` and CSS edits in `src/style.css` are applied the same way, through Vite and React Fast Refresh.
+
+To try the router, add a route to `src/routes.ts`:
+
+```ts
+import { defineRoutes } from '@joinbud/router';
+export const routes = defineRoutes([
+  { id: 'home', path: '' },
+  { id: 'about', path: 'about' },
+]);
+```
+
+The Vite plugin regenerates `.joinbud/routes.ts` on save. Read [Routing](routing.md) to render routes with outlets and links.
+
+## Check, test and build
+
+Stop the development server and run the rest of the loop:
+
+```sh
+joinbud check
+joinbud test
+joinbud build
+joinbud preview
+```
+
+| Command           | What it does                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `joinbud check`   | Regenerates the route contract, checks the framework graph and runs TypeScript with `--noEmit` |
+| `joinbud test`    | Runs the `test` script in `package.json` (`bun test tests` in a new project)                   |
+| `joinbud build`   | Runs `check`, builds with Vite into `dist` and verifies the build manifest and assets          |
+| `joinbud preview` | Serves the built `dist` directory                                                              |
+
+To ship the build as a small self-contained Bun server, package it:
+
+```sh
+joinbud package --target bun
+cd joinbud-bun
+bun server.ts
+```
+
+The packaged server listens on `127.0.0.1:3000` by default and reads `HOST` and `PORT` from the environment.
+
+## Next steps
+
+- Learn how [signals](signals.md) track reads and schedule effects.
+- Organize state into services with [dependency injection](dependency-injection.md) and use them in [React](react.md).
+- See every command and flag in the [CLI reference](cli.md).
+- Install an [editor extension](editors.md).

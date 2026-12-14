@@ -38,6 +38,12 @@ export interface RouteDefinition extends RoutePolicies {
   readonly loadChildren?: () => Promise<readonly RouteDefinition[]>;
   /** Query codecs inherited by descendants. Reuse the same codec for shared keys. */
   readonly query?: Readonly<Record<string, QueryCodec<never, unknown>>>;
+  /** When matched, reject URL query keys that no active route declares instead of preserving them. */
+  readonly strictQuery?: boolean;
+  /** Local named outlets that must carry a branch in every URL activating this route. */
+  readonly requiredOutlets?: readonly string[];
+  /** Root-relative URL returned as a redirect outcome. Cannot be combined with components, children or resolvers. */
+  readonly redirectTo?: string;
 }
 
 /** Retain literal IDs, route patterns and codec types while checking the declaration shape.
@@ -212,6 +218,12 @@ export interface RouteMatcher<Routes extends readonly RouteDefinition[]> {
    * @returns A canonical URL. Cold lazy targets require a static ancestor hint.
    */
   href(target: RouteTarget<Routes>, validate?: boolean): Promise<string>;
+  /** Import lazy definitions and components for one URL without guards, injectors, dialogs or commits.
+   * Routes declaring canMatch stop prefetching, since an import cannot prove a future guard passes.
+   * @param href - Raw root-relative URL.
+   * @returns Settles after imports; rejects with a RouteError, and a later attempt retries failed imports.
+   */
+  prefetch(href: string): Promise<void>;
   /** Merge typed changes into an active route while preserving other raw keys and outlets.
    * @typeParam Key - Active route that owns or inherits the changed fields.
    * @param plan - Recognized plan from this matcher.

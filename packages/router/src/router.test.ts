@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
+import { createInjector, service } from '@joinbud/di';
 import {
   createMemoryLocation,
+  createNavigation,
   createRouteMatcher,
   defineRoutes,
   type OwnerTrail,
@@ -267,4 +269,334 @@ test('memory history supports pop, replacement, release and new branches', () =>
   release();
   loc.go(-1);
   expect(pops).toEqual(['/a', '/bb']);
+});
+test('A-54: incompatible eager/lazy/redirect fields are rejected; redirects are explicit outcomes', async () => {
+  const conflict = (route: Record<string, unknown>) => () =>
+    createRouteMatcher(defineRoutes([{ id: 'x', path: 'x', ...route }]), { rootId: 'r' });
+  expect(conflict({ children: [], loadChildren: async () => [] })).toThrow(
+    'conflicting-route-fields',
+  );
+  expect(conflict({ redirectTo: '/y', component: 'view' })).toThrow('conflicting-route-fields');
+  expect(conflict({ redirectTo: '/y', resolve: { a: () => 1 } })).toThrow(
+    'conflicting-route-fields',
+  );
+  expect(conflict({ redirectTo: 'relative' })).toThrow('root-relative-required');
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      { id: 'old', path: 'old', redirectTo: '/new?b=1&a=2' },
+      { id: 'new', path: 'new' },
+    ]),
+    { rootId: 'r' },
+  );
+  const navigation = createNavigation(matcher, { injector: createInjector() });
+  expect(await navigation.navigate('/old')).toEqual({ status: 'redirect', href: '/new?a=2&b=1' });
+  expect(navigation.current()).toBeUndefined();
+});
+test('A-55: lazy children cannot shadow inherited parameters; failed imports never fall back to **', async () => {
+  const shadow = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'workspace',
+        path: 'workspaces/:workspaceId',
+        loadChildren: async () => defineRoutes([{ id: 'inner', path: ':workspaceId' }]),
+      },
+    ]),
+    { rootId: 'r' },
+  );
+  await expect(shadow.recognize('/workspaces/a/b')).rejects.toThrow('shadowed-path-parameter');
+  let fail = true;
+  const lazy = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'feature',
+        path: 'feature',
+        loadChildren: async () => {
+          if (fail) throw new Error('offline');
+          return defineRoutes([{ id: 'feature.page', path: 'page' }]);
+        },
+      },
+      { id: 'notFound', path: '**' },
+    ]),
+    { rootId: 'r' },
+  );
+  const failure = await lazy.recognize('/feature/page').catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(RouteError);
+  expect((failure as RouteError).code).toBe('lazy-load-failed');
+  expect((failure as RouteError).cause).toEqual(new Error('offline'));
+  fail = false;
+  expect((await lazy.recognize('/feature/page')).get('feature.page')).toBeDefined();
+});
+test('A-56: typed targets require required query fields and exclude params and wildcard IDs', async () => {
+  const tag = {
+    required: true,
+    parse: (values: readonly string[]) => {
+      if (values.length !== 1) throw new RangeError('tag');
+      return values[0];
+    },
+    serialize: (value: string) => [value],
+  } as const;
+  const routes = defineRoutes([
+    { id: 'search', path: 'search', query: { tag, page: pagination } },
+    { id: 'plain', path: 'plain' },
+    { id: 'notFound', path: '**' },
+  ]);
+  const matcher = createRouteMatcher(routes, { rootId: 'r' });
+  expect(await matcher.href({ routeId: 'search', query: { tag: 'x' } })).toBe('/search?tag=x');
+  // @ts-expect-error The required tag field is missing.
+  await expect(matcher.href({ routeId: 'search', query: { page: 2 } })).rejects.toThrow(
+    'invalid-query',
+  );
+  // @ts-expect-error A route with a required field needs a query object.
+  await expect(matcher.href({ routeId: 'search' })).rejects.toThrow('invalid-query');
+  // @ts-expect-error The route declares no path parameters.
+  await expect(matcher.href({ routeId: 'plain', params: { id: '1' } })).rejects.toThrow(
+    'unknown-path-parameter',
+  );
+  // @ts-expect-error Wildcard routes are not ordinary typed targets.
+  await expect(matcher.href({ routeId: 'notFound' })).rejects.toThrow('wildcard-link');
+});
+test('A-58: strict query schemas reject unknown keys; array codecs round-trip repeated fields', async () => {
+  const tags: QueryCodec<readonly string[], readonly string[]> = {
+    parse: (values) => Object.freeze([...values]),
+    serialize: (values) => values,
+  };
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      { id: 'strict', path: 'strict', strictQuery: true, query: { tag: tags } },
+      { id: 'loose', path: 'loose', query: { tag: tags } },
+    ]),
+    { rootId: 'r' },
+  );
+  await expect(matcher.recognize('/strict?tag=x&other=1')).rejects.toThrow('unknown-query-key');
+  const loose = await matcher.recognize('/loose?tag=x&other=1');
+  expect(loose.get('loose')?.queryParams).toEqual({ tag: ['x'] });
+  expect(loose.get('loose')?.queryParamMap.get('other')).toBe('1');
+  await expect(
+    // @ts-expect-error Unknown typed query keys are rejected.
+    matcher.href({ routeId: 'loose', query: { other: '1' } }),
+  ).rejects.toThrow('unknown-query-key');
+  const href = await matcher.href({ routeId: 'strict', query: { tag: ['x', 'y'] } });
+  expect(href).toBe('/strict?tag=x&tag=y');
+  const plan = await matcher.recognize(href);
+  expect(plan.get('strict')?.queryParams.tag).toEqual(['x', 'y']);
+  expect(plan.get('strict')?.queryParamMap.getAll('tag')).toEqual(['x', 'y']);
+  expect(plan.href).toBe(href);
+});
+test('A-66: required named outlets need a branch; a rejected plan keeps committed siblings', async () => {
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'editor',
+        path: 'editor',
+        requiredOutlets: ['inspector'],
+        children: [
+          { id: 'editor.index', path: '' },
+          { id: 'inspector.summary', path: '', outlet: 'inspector' },
+          { id: 'inspector.history', path: 'history', outlet: 'inspector' },
+          { id: 'comments', path: 'today', outlet: 'comments' },
+        ],
+      },
+    ]),
+    { rootId: 'r' },
+  );
+  await expect(matcher.recognize('/editor')).rejects.toThrow('missing-required-outlet');
+  const owner = [[null, 'editor']] as const;
+  const url = (outlets: RouteUrl['outlets']) =>
+    serializeRouteUrl({ primary: ['editor'], queryPairs: [], outlets, fragment: null });
+  const navigation = createNavigation(matcher, { injector: createInjector() });
+  expect(
+    (
+      await navigation.navigate(
+        url([
+          [owner, 'inspector', ['history']],
+          [owner, 'comments', ['today']],
+        ]),
+      )
+    ).status,
+  ).toBe('committed');
+  const committed = navigation.current();
+  if (!committed) throw new Error('not committed');
+  await expect(
+    matcher.outletHref(committed.plan, committed.plan.get('editor') ?? null, 'inspector', null),
+  ).rejects.toThrow('missing-required-outlet');
+  await expect(navigation.navigate(url([[owner, 'comments', ['today']]]))).rejects.toThrow(
+    'missing-required-outlet',
+  );
+  expect(navigation.current()).toBe(committed);
+  expect(navigation.current()?.plan.get('comments')).toBeDefined();
+  expect(navigation.current()?.plan.get('inspector.history')).toBeDefined();
+  const replaced = await navigation.navigate(
+    url([
+      [owner, 'inspector', []],
+      [owner, 'comments', ['today']],
+    ]),
+  );
+  expect(replaced.status).toBe('committed');
+  expect(navigation.current()?.plan.get('inspector.summary')).toBeDefined();
+});
+test('A-67: seeded random nested outlet trees round-trip; length and depth limits reject', () => {
+  let seed = 0x5eed;
+  const next = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const pick = <T>(items: readonly T[]) => items[Math.floor(next() * items.length)];
+  const alphabet = [
+    'a',
+    'Z',
+    '0',
+    '-',
+    '.',
+    '~',
+    ' ',
+    '/',
+    '%',
+    '+',
+    '&',
+    '=',
+    '#',
+    '?',
+    'é',
+    'ж',
+    '😀',
+    '"',
+    '[',
+    ':',
+  ];
+  const text = (min: number) => {
+    let value = '';
+    const size = min + Math.floor(next() * 5);
+    for (let i = 0; i < size; i++) value += pick(alphabet);
+    return value === '.' || value === '..' ? `${value}x` : value;
+  };
+  const segments = (max: number) => Array.from({ length: Math.floor(next() * max) }, () => text(1));
+  const sort = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  for (let run = 0; run < 300; run++) {
+    const outlets: [OwnerTrail, string, string[]][] = [];
+    const addresses = new Set<string>();
+    const count = Math.floor(next() * 6);
+    for (let i = 0; i < count; i++) {
+      const base = outlets.length && next() < 0.6 ? pick(outlets) : undefined;
+      const trail: OwnerTrail = base
+        ? [...base[0], [base[1], text(1)]]
+        : Array.from(
+            { length: Math.floor(next() * 3) },
+            () => [next() < 0.5 ? null : text(1), text(1)] as const,
+          );
+      const name = text(1);
+      const address = JSON.stringify([trail, name]);
+      if (addresses.has(address)) continue;
+      addresses.add(address);
+      outlets.push([trail, name, segments(3)]);
+    }
+    const queryPairs = Array.from(
+      { length: Math.floor(next() * 5) },
+      () => [text(1), text(0)] as const,
+    ).filter(([key]) => key !== '__jb_outlet');
+    const fragment = next() < 0.5 ? text(1) : null;
+    const state: RouteUrl = { primary: segments(4), queryPairs, outlets, fragment };
+    const href = serializeRouteUrl(state);
+    const parsed = parseRouteUrl(href);
+    expect(parsed).toEqual({
+      primary: state.primary,
+      queryPairs: [...queryPairs].sort((a, b) => sort(a[0], b[0])),
+      outlets: [...outlets].sort(
+        (a, b) =>
+          a[0].length - b[0].length ||
+          sort(JSON.stringify(a[0]), JSON.stringify(b[0])) ||
+          sort(a[1], b[1]),
+      ),
+      fragment,
+    });
+    expect(serializeRouteUrl(parsed)).toBe(href);
+  }
+  const deep: OwnerTrail = Array.from({ length: 33 }, (_, i) => [null, `r${i}`] as const);
+  const tooDeep = {
+    primary: [],
+    queryPairs: [],
+    outlets: [[deep, 'x', []] as const],
+    fragment: null,
+  };
+  expect(() => serializeRouteUrl(tooDeep)).toThrow('outlet-too-deep');
+  expect(() =>
+    parseRouteUrl(`/?__jb_outlet=${encodeURIComponent(JSON.stringify([deep, 'x', []]))}`),
+  ).toThrow('outlet-too-deep');
+  expect(() =>
+    serializeRouteUrl({ ...tooDeep, outlets: [[deep.slice(1), 'x', []]] }),
+  ).not.toThrow();
+  expect(() => parseRouteUrl(`/${'a'.repeat(8192)}`)).toThrow('url-too-long');
+  expect(() =>
+    serializeRouteUrl({ primary: ['é'.repeat(1400)], queryPairs: [], outlets: [], fragment: null }),
+  ).toThrow('url-too-long');
+});
+test('A-69: prefetch imports lazy modules only, honours canMatch, and failures do not poison navigation', async () => {
+  const counts = { children: 0, component: 0, unrelated: 0, guard: 0, service: 0 };
+  let fail = true;
+  const scoped = service(
+    () => {
+      counts.service++;
+      return {};
+    },
+    { name: 'scoped', providedIn: null },
+  );
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'feature',
+        path: 'feature',
+        providers: [scoped],
+        canActivate: [
+          () => {
+            counts.guard++;
+            return true;
+          },
+        ],
+        canDeactivate: [
+          () => {
+            counts.guard++;
+            return true;
+          },
+        ],
+        loadChildren: async () => {
+          counts.children++;
+          if (fail) throw new Error('offline');
+          return defineRoutes([
+            {
+              id: 'feature.page',
+              path: 'page',
+              loadComponent: async () => {
+                counts.component++;
+                return 'page';
+              },
+            },
+          ]);
+        },
+      },
+      {
+        id: 'guarded',
+        path: 'guarded',
+        canMatch: [
+          () => {
+            counts.guard++;
+            return true;
+          },
+        ],
+        loadChildren: async () => {
+          counts.unrelated++;
+          return [];
+        },
+      },
+      { id: 'notFound', path: '**' },
+    ]),
+    { rootId: 'r' },
+  );
+  await expect(matcher.prefetch('/feature/page')).rejects.toThrow('lazy-load-failed');
+  fail = false;
+  await matcher.prefetch('/feature/page');
+  await matcher.prefetch('/guarded/x');
+  expect(counts).toEqual({ children: 2, component: 1, unrelated: 0, guard: 0, service: 0 });
+  const navigation = createNavigation(matcher, { injector: createInjector() });
+  expect((await navigation.navigate('/feature/page')).status).toBe('committed');
+  expect(counts.guard).toBe(1);
+  expect(counts.children).toBe(2);
 });

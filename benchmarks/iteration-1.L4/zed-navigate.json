@@ -1,0 +1,297 @@
+{
+  "host": "Zed 1.32.0 – /Applications/Zed.app",
+  "platform": "darwin",
+  "arch": "arm64",
+  "verifiedAt": "2026-12-13T11:52:23.978Z",
+  "events": [
+    {
+      "server": "vtsls",
+      "atMs": 2863.8125,
+      "pid": 46686,
+      "method": "spawn"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2865.057373046875,
+      "pid": 46686,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "biome",
+      "atMs": 2865.9853515625,
+      "pid": 46687,
+      "method": "spawn"
+    },
+    {
+      "server": "biome",
+      "atMs": 2867.16064453125,
+      "pid": 46687,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2868.615478515625,
+      "pid": 46688,
+      "method": "spawn"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2870.19775390625,
+      "pid": 46688,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2871.389892578125,
+      "pid": 46688,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 3893.664794921875,
+      "pid": 46687,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3893.710693359375,
+      "pid": 46686,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "atMs": 3893.730224609375,
+      "pid": 46688,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 3894.611572265625,
+      "pid": 46688,
+      "method": "cancel",
+      "request": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 3895.58447265625,
+      "pid": 46688,
+      "method": "error",
+      "request": "textDocument/diagnostic",
+      "code": -32800
+    },
+    {
+      "server": "biome",
+      "atMs": 3898.6416015625,
+      "pid": 46687,
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 3900.967041015625,
+      "pid": 46687,
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 3901.2998046875,
+      "pid": 46687,
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3944.264404296875,
+      "pid": 46686,
+      "method": "textDocument/semanticTokens/full"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 3944.30126953125,
+      "pid": 46688,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3944.395751953125,
+      "pid": 46686,
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 3,
+        "character": 26
+      }
+    },
+    {
+      "server": "joinbud",
+      "atMs": 3944.993408203125,
+      "pid": 46688,
+      "method": "diagnostics",
+      "elapsedMs": 0.697509765625,
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3969.2109375,
+      "pid": 46686,
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 3,
+        "character": 26
+      }
+    },
+    {
+      "server": "biome",
+      "atMs": 4148.210693359375,
+      "pid": 46687,
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 4154.992431640625,
+      "pid": 46686,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 4155.124755859375,
+      "pid": 46688,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "atMs": 4155.051025390625,
+      "pid": 46687,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 4608.197998046875,
+      "pid": 46686,
+      "method": "tokens",
+      "request": "textDocument/semanticTokens/full",
+      "count": 13,
+      "digest": "946c00d750fdec580170b8fa1167cb473a5ae9040227de70f7c693d6ac59ca9c"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 5982.8310546875,
+      "pid": 46688,
+      "method": "textDocument/completion",
+      "position": {
+        "line": 3,
+        "character": 26
+      }
+    },
+    {
+      "server": "vtsls",
+      "atMs": 5982.7861328125,
+      "pid": 46686,
+      "method": "textDocument/completion",
+      "position": {
+        "line": 3,
+        "character": 26
+      }
+    },
+    {
+      "server": "joinbud",
+      "atMs": 5984.74169921875,
+      "pid": 46688,
+      "method": "completed",
+      "elapsedMs": 1.83935546875,
+      "labels": [
+        "invoice",
+        "home"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "atMs": 5992.005615234375,
+      "pid": 46686,
+      "method": "completed",
+      "elapsedMs": 9.167724609375,
+      "labels": [
+        "invoice"
+      ]
+    },
+    {
+      "server": "joinbud",
+      "atMs": 8070.64013671875,
+      "pid": 46688,
+      "method": "textDocument/definition",
+      "position": {
+        "line": 3,
+        "character": 26
+      }
+    },
+    {
+      "server": "vtsls",
+      "atMs": 8070.765625,
+      "pid": 46686,
+      "method": "textDocument/definition",
+      "position": {
+        "line": 3,
+        "character": 26
+      }
+    },
+    {
+      "server": "joinbud",
+      "atMs": 8071.571533203125,
+      "pid": 46688,
+      "method": "defined",
+      "elapsedMs": 0.894287109375,
+      "targets": [
+        {
+          "uri": "file:///Users/nayanhathiwala/Developer/Web/joinbud/test-results/zed-workspace/joinbud-zed-verification.ts",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "server": "vtsls",
+      "atMs": 8072.403564453125,
+      "pid": 46686,
+      "method": "defined",
+      "elapsedMs": 1.635498046875,
+      "targets": []
+    }
+  ]
+}

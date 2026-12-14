@@ -68,7 +68,7 @@ test('URL and navigation reject invalid scalar inputs without falling through to
     'tenant=x&view=bad',
     'tenant=x&view=full&view=compact',
   ])
-    await expect(matcher.recognize('/p/c?' + query)).rejects.toThrow('invalid-query');
+    await expect(matcher.recognize(`/p/c?${query}`)).rejects.toThrow('invalid-query');
   for (const page of [NaN, Infinity, 0, 1.5, Number.MAX_SAFE_INTEGER + 1])
     await expect(matcher.href({ routeId: 'child', query: { tenant: 'x', page } })).rejects.toThrow(
       'invalid-query',

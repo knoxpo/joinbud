@@ -121,36 +121,68 @@ export type RouteDataLoader = (
   abortSignal: AbortSignal,
 ) => Promise<RouteDataResponse>;
 
+/** Optional recovery policy for a route data loader. */
+export interface RouteDataLoaderOptions {
+  /** Called at most once per loader when the server reports a different deployment generation.
+   * The navigation still settles as `route-match-conflict` and keeps its committed route and drafts;
+   * the host decides explicitly how to recover, for example by saving drafts before a document load.
+   */
+  readonly onStaleGeneration?: () => void;
+}
+
 /** Construct the matching POST transport for subsequent guarded client navigation.
  * @param endpoint - Same-origin data endpoint in a browser, or an absolute test/server endpoint.
  * @param generation - Current route manifest and data contract generation.
  * @param transport - Fetch implementation, defaulting to the host fetch.
+ * @param recovery - Optional one-time stale-generation notification.
  * @returns An abort-aware data loader that validates the response and reports conflicts explicitly.
+ * A network or HTTP failure rejects with `RouteError('request-failed')`, distinct from a
+ * `cancelled` navigation outcome.
  */
 export function createRouteDataLoader(
   endpoint: string,
   generation: string,
   transport: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  recovery: RouteDataLoaderOptions = {},
 ): RouteDataLoader {
+  let recovered = false;
+  function stale(): RouteDataResponse {
+    if (!recovered) {
+      recovered = true;
+      recovery.onStaleGeneration?.();
+    }
+    return { status: 'route-match-conflict' };
+  }
   return async (plan, abortSignal) => {
     const href = serializeRouteUrl({ ...plan.url, fragment: null });
-    const response = await transport(endpoint, {
-      method: 'POST',
-      redirect: 'error',
-      credentials: 'same-origin',
-      signal: abortSignal,
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        protocol: 1,
-        generation,
-        rootId: plan.rootId,
-        href,
-        instanceKeys: plan.matches.map((row) => row.instanceKey),
-      }),
-    });
+    let response: Response;
+    try {
+      response = await transport(endpoint, {
+        method: 'POST',
+        redirect: 'error',
+        credentials: 'same-origin',
+        signal: abortSignal,
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          protocol: 1,
+          generation,
+          rootId: plan.rootId,
+          href,
+          instanceKeys: plan.matches.map((row) => row.instanceKey),
+        }),
+      });
+    } catch (error) {
+      if (abortSignal.aborted) throw error;
+      reject('request-failed', 'network');
+    }
     if (response.status === 403) return { status: 'denied' };
-    if (response.status === 409) return { status: 'route-match-conflict' };
-    if (!response.ok) throw new Error(`Route data request failed (HTTP ${response.status})`);
+    if (response.status === 409) {
+      const body = await readJsonBody(response, 4096).catch(() => undefined);
+      return record(body) && body.status === 'stale-generation'
+        ? stale()
+        : { status: 'route-match-conflict' };
+    }
+    if (!response.ok) reject('request-failed', `HTTP ${response.status}`);
     if (
       response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
       'application/json'
@@ -162,7 +194,7 @@ export function createRouteDataLoader(
       return { status: 'redirect', href: serializeRouteUrl(parseRouteUrl(payload.href)) };
     if (payload.status !== 'data') reject('invalid-data-response');
     const transfer = readRouteTransfer(payload.transfer);
-    if (transfer.generation !== generation) return { status: 'route-match-conflict' };
+    if (transfer.generation !== generation) return stale();
     return { status: 'data', transfer };
   };
 }

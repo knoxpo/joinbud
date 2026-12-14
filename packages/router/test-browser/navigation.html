@@ -7,6 +7,7 @@
 <body>
   <button id="edit" type="button">Edit invoice</button>
   <button id="external" type="button">Add external entry</button>
+  <button id="protect" type="button">Protect unsaved draft</button>
   <input aria-label="Draft" id="draft">
   <output id="committed"></output><output id="checks"></output><output id="error"></output>
   <script type="module">
@@ -18,6 +19,7 @@
       {id:'home',path:'guard/home'}, {id:'foreign',path:'guard/foreign'},
       {id:'invoice',path:'guard/invoice/:id',providers:[draft],canDeactivate:[ctx=>{
         document.querySelector('#checks').textContent=String(++checks);
+        sessionStorage.setItem('leaveChecks',String(Number(sessionStorage.getItem('leaveChecks'))+1));
         return !ctx.injector.get(draft).text;
       }]},
     ]);
@@ -31,6 +33,11 @@
     nav.subscribe(()=>{document.querySelector('#committed').textContent=nav.current().plan.href;});
     document.querySelector('#edit').onclick=()=>nav.navigate({routeId:'invoice',params:{id:'1'}});
     document.querySelector('#external').onclick=()=>history.pushState({external:true},'', '/guard/foreign');
+    // Browser-unload policy: the router never consults leave guards on reload or tab closure.
+    // An application that wants the browser's native prompt registers beforeunload itself.
+    document.querySelector('#protect').onclick=()=>addEventListener('beforeunload',event=>{
+      if(frame()?.injector.get(draft).text){event.preventDefault();event.returnValue='';}
+    });
     document.querySelector('#draft').oninput=event=>{frame().injector.get(draft).text=event.target.value;};
     await nav.navigate(historyAdapter.current().href,{history:'none'});
   </script>

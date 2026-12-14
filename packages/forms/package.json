@@ -1,7 +1,19 @@
 {
   "name": "@joinbud/forms",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Recursive, signal-backed forms with nested arrays, dirty state, reset and schema validation.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/forms"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "joinbud",
+    "react"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -15,7 +27,8 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
   },
   "dependencies": {
     "@joinbud/signals": "workspace:*",
@@ -37,5 +50,15 @@
     "react": {
       "optional": true
     }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

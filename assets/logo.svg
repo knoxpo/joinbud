@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="joinbud-logo-title">
+  <title id="joinbud-logo-title">Joinbud</title>
+  <defs>
+    <radialGradient id="jb-body" cx="42%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#fdf6d8"/>
+      <stop offset="0.55" stop-color="#f6e3a4"/>
+      <stop offset="1" stop-color="#e9c46a"/>
+    </radialGradient>
+    <linearGradient id="jb-leaf-left" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#1f9d6b"/>
+      <stop offset="1" stop-color="#5fd39a"/>
+    </linearGradient>
+    <linearGradient id="jb-leaf-right" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#14805a"/>
+      <stop offset="1" stop-color="#46c08a"/>
+    </linearGradient>
+  </defs>
+  <!-- soft ground shadow -->
+  <ellipse cx="128" cy="226" rx="70" ry="10" fill="#0f3d2e" opacity="0.12"/>
+  <!-- two leaves that join at the stem -->
+  <path d="M128 92 C 112 58, 72 44, 46 58 C 58 92, 96 104, 128 92 Z" fill="url(#jb-leaf-left)" stroke="#0f3d2e" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M128 92 C 144 54, 186 38, 212 52 C 200 90, 160 104, 128 92 Z" fill="url(#jb-leaf-right)" stroke="#0f3d2e" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M60 60 C 84 66, 104 76, 124 90" fill="none" stroke="#0f3d2e" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round"/>
+  <path d="M198 54 C 172 62, 150 74, 132 90" fill="none" stroke="#0f3d2e" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round"/>
+  <!-- plump bud body -->
+  <path d="M128 88 C 186 88, 214 128, 212 166 C 210 204, 176 222, 128 222 C 80 222, 46 204, 44 166 C 42 128, 70 88, 128 88 Z" fill="url(#jb-body)" stroke="#0f3d2e" stroke-width="6" stroke-linejoin="round"/>
+  <!-- glossy highlight -->
+  <path d="M78 128 C 86 110, 104 102, 120 101" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="8" stroke-linecap="round"/>
+  <!-- blush -->
+  <ellipse cx="84" cy="174" rx="15" ry="9" fill="#f4a3a8" opacity="0.75"/>
+  <ellipse cx="172" cy="174" rx="15" ry="9" fill="#f4a3a8" opacity="0.75"/>
+  <!-- eyes -->
+  <ellipse cx="100" cy="156" rx="9" ry="12" fill="#0f3d2e"/>
+  <ellipse cx="156" cy="156" rx="9" ry="12" fill="#0f3d2e"/>
+  <circle cx="103" cy="151" r="3.6" fill="#ffffff"/>
+  <circle cx="159" cy="151" r="3.6" fill="#ffffff"/>
+  <!-- smile -->
+  <path d="M116 176 Q 128 188, 140 176" fill="none" stroke="#0f3d2e" stroke-width="5" stroke-linecap="round"/>
+</svg>

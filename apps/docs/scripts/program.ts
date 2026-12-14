@@ -22,9 +22,8 @@ export const contextualExamples = new Map([
 ]);
 export const examplePaths = [...standaloneExamples, ...contextualExamples.keys()];
 /** Each public subpath contributes its declaration surface, including contributor-only tools. */
-export function entryPoints() {
+export function entryPoints(packages = join(root, 'packages')) {
   const entries = new Map<string, string>();
-  const packages = join(root, 'packages');
   for (const dir of readdirSync(packages, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
     const pkgDir = join(packages, dir.name);

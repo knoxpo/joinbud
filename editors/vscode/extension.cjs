@@ -5,9 +5,17 @@ const { LanguageClient } = require('vscode-languageclient/node');
 
 const clients = new Map();
 
-// Inspect only declarative package metadata. Never load application code for detection.
+// LSP-15: inspect only declarative metadata, never application code, and stay off for
+// TypeScript projects that do not use Joinbud.
 async function usesJoinbud(folder) {
   if (folder.uri.scheme !== 'file') return false;
+  if (
+    await stat(join(folder.uri.fsPath, 'joinbud.routes.json')).then(
+      (s) => s.isFile(),
+      () => false,
+    )
+  )
+    return true;
   const file = join(folder.uri.fsPath, 'package.json');
   try {
     const info = await stat(file);
@@ -43,7 +51,7 @@ async function sync() {
       throw Error('Joinbud requires an absolute machine serverPath or joinbud on PATH.');
     const client = new LanguageClient(
       'joinbud',
-      'Joinbud (' + folder.name + ')',
+      `Joinbud (${folder.name})`,
       { command, args: ['lsp', '--stdio'] },
       {
         workspaceFolder: folder,
@@ -78,16 +86,22 @@ function refresh(restart = false) {
     .then(async () => {
       if (restart) await stop();
       await sync();
+      vscode.commands.executeCommand('setContext', 'joinbud.active', clients.size > 0);
     });
   return queue;
+}
+async function report(error) {
+  const pick = await vscode.window.showErrorMessage(
+    `Joinbud language server failed to start: ${error.message}. Build the CLI or set "joinbud.serverPath", then run \`joinbud doctor --editor\`.`,
+    'Open Settings',
+  );
+  if (pick) vscode.commands.executeCommand('workbench.action.openSettings', 'joinbud.serverPath');
 }
 async function activate(context) {
   if (!vscode.workspace.isTrusted) return;
   context.subscriptions.push(
-    vscode.commands.registerCommand('joinbud.restart', () => refresh(true)),
-    vscode.workspace.onDidChangeWorkspaceFolders(() =>
-      refresh().catch((e) => vscode.window.showErrorMessage(e.message)),
-    ),
+    vscode.commands.registerCommand('joinbud.restart', () => refresh(true).catch(report)),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => refresh().catch(report)),
   );
   try {
     await refresh();

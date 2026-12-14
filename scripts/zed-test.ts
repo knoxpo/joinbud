@@ -5,17 +5,17 @@ import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dir, '..');
 const refactor = process.argv.includes('--refactor');
-const restart = process.argv.includes('--restart');
 const mixed = process.argv.includes('--mixed');
 const measure = process.argv.includes('--measure');
 const startup = process.argv.includes('--startup');
+const hover = process.argv.includes('--hover');
+const navigate = process.argv.includes('--navigate');
 const control = process.argv.includes('--control');
 const interactive = measure || process.argv.includes('--interactive');
-assert(!restart || refactor, 'Use --restart with --refactor');
-assert(!refactor || !(mixed || startup || interactive || control));
-assert(!control || measure || startup);
+assert(!control || measure || startup || hover);
 assert(!startup || !interactive);
 assert(!mixed || (!startup && !interactive));
+assert(!navigate || !(refactor || mixed || hover || control || startup || interactive));
 const servers = control ? ['biome', 'vtsls'] : ['joinbud', 'biome', 'vtsls'];
 const mode = control ? 'control' : 'enabled';
 const profile = join(root, '.tools/editors/zed-profile'),
@@ -52,8 +52,10 @@ interface Event {
   server: string;
   method: string;
   rules?: string[];
+  digest?: string | null;
   labels?: string[];
   edits?: number;
+  targets?: { uri?: string; line?: number }[];
   version?: number;
   plain?: boolean;
   synthetic?: boolean;
@@ -88,6 +90,22 @@ function command(args: string[]) {
   assert.equal(child.exitCode, 0, child.stderr.toString());
   return child.stdout.toString();
 }
+/** Run a command-palette action in the isolated window through macOS System Events, which
+ * needs Accessibility permission for the launching app; without it, ask for the keys instead. */
+function palette(pid: number, action: string) {
+  const keys = [
+    `tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true`,
+    'delay 0.5',
+    'tell application "System Events" to keystroke "p" using {command down, shift down}',
+    'delay 0.5',
+    `tell application "System Events" to keystroke "${action}"`,
+    'delay 0.7',
+    'tell application "System Events" to key code 36',
+  ];
+  const run = Bun.spawnSync(['osascript', ...keys.flatMap((k) => ['-e', k])], { stderr: 'pipe' });
+  if (run.exitCode !== 0)
+    console.log(`Press Command+Shift+P, choose "${action}" and press Return.`);
+}
 function wire(name: string, bin: string, args: string[]) {
   return { binary: { path: node, arguments: [observer, name, bin, ...args] } };
 }
@@ -114,7 +132,9 @@ async function run() {
   config.format_on_save = 'off';
   config.show_edit_predictions = false;
   config.show_completions_on_input = measure;
-  // A pointer-only toolbar entry for the refactor, so the run needs no shortcut.
+  // Zed requests LSP semantic tokens only when enabled; they drive the compared highlighting.
+  config.languages.TypeScript.semantic_tokens = 'full';
+  // A pointer-only toolbar entry for the refactor, so the action can be chosen without a shortcut.
   config.toolbar = { ...config.toolbar, code_actions: refactor };
   config.languages.TypeScript.formatter = { language_server: { name: 'biome' } };
   config.languages.TypeScript.language_servers = servers;
@@ -129,27 +149,35 @@ async function run() {
   };
   replace(settings, JSON.stringify(config));
   const text = (
-    refactor
+    navigate
       ? [
-          "import {createRouteMatcher,defineRoutes} from '@joinbud/router';",
-          "const routes=defineRoutes([{id:'invoice_detail',path:'invoices/:id'}]);",
-          "const matcher=createRouteMatcher(routes,{rootId:'demo'});",
-          "matcher.href({routeId:'invoice_detail',params:{id:'23'}});",
-          "export const count: number='invalid';",
-          'debugger;',
-          '',
-        ]
-      : [
           "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
-          "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
+          "export const routes=defineRoutes([{id:'home',path:''},{id:'invoice',path:'invoices'}]);",
           "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
-          "matcher.href({routeId:'wrong'});",
-          "export const count: number='invalid';",
-          'debugger;',
-          'const item={quantity:2};',
-          'item.quantity;',
+          "matcher.href({routeId:'invoice'});",
           '',
         ]
+      : refactor
+        ? [
+            "import {createRouteMatcher,defineRoutes} from '@joinbud/router';",
+            "const routes=defineRoutes([{id:'invoice_detail',path:'invoices/:id'}]);",
+            "const matcher=createRouteMatcher(routes,{rootId:'demo'});",
+            "matcher.href({routeId:'invoice_detail',params:{id:'23'}});",
+            "export const count: number='invalid';",
+            'debugger;',
+            '',
+          ]
+        : [
+            "import { createRouteMatcher, defineRoutes } from '@joinbud/router';",
+            "export const routes=defineRoutes([{id:'home',path:'a'},{id:'home',path:'b'},{id:'invoice',path:'invoices'}]);",
+            "const matcher=createRouteMatcher(routes,{rootId:'fixture'});",
+            "matcher.href({routeId:'wrong'});",
+            "export const count: number='invalid';",
+            'debugger;',
+            'const item={quantity:2};',
+            'item.quantity;',
+            '',
+          ]
   ).join('\n');
   const manifest = join(workspace, 'package.json'),
     tsconfig = join(workspace, 'tsconfig.json');
@@ -185,7 +213,8 @@ async function run() {
       '--user-data-dir',
       profile,
       ...(mixed ? [plain, workspace, plainFile] : [workspace]),
-      refactor ? `${fixture}:4:28` : `${fixture}:8:6`,
+      // --navigate opens inside the route ID reference, after `inv`.
+      navigate ? `${fixture}:4:27` : refactor ? `${fixture}:4:28` : `${fixture}:8:6`,
     ],
     {
       cwd: workspace,
@@ -213,6 +242,49 @@ async function run() {
       'configured language servers opening the fixture',
       25000,
     );
+    if (navigate) {
+      // A-91: Joinbud completes and navigates a route ID reference in the real Zed host.
+      await until(() => observed('joinbud', 'diagnostics'), 'Joinbud analyzing the fixture', 25000);
+      palette(child.pid, 'editor: show completions');
+      await until(
+        () =>
+          observed(
+            'joinbud',
+            'completed',
+            (e) => !!e.labels?.includes('invoice') && !!e.labels?.includes('home'),
+          ),
+        'Joinbud route-ID completion offering home and invoice',
+        600000,
+      );
+      palette(child.pid, 'editor: go to definition');
+      const declaration = pathToFileURL(fixture).href;
+      await until(
+        () =>
+          observed(
+            'joinbud',
+            'defined',
+            (e) => !!e.targets?.some((t) => t.uri === declaration && t.line === 1),
+          ),
+        'Joinbud go-to-definition reaching the invoice declaration',
+        600000,
+      );
+      writeFileSync(
+        join(result, 'navigate.json'),
+        `${JSON.stringify(
+          {
+            host,
+            platform: process.platform,
+            arch: process.arch,
+            verifiedAt: new Date().toISOString(),
+            events: events(),
+          },
+          null,
+          2,
+        )}\n`,
+      );
+      console.log('Verified Joinbud route-ID completion and go-to-definition in Zed');
+      return;
+    }
     if (refactor) {
       await until(
         () => observed('joinbud', 'offeredRefactor'),
@@ -225,93 +297,58 @@ async function run() {
       await until(
         () => observed('joinbud', 'resolvedRefactor', (e) => e.edits === 2),
         'resolved two-site edit',
-        180000,
+        600000,
       );
       await until(
         () => readFileSync(fixture, 'utf8') === text.replaceAll('invoice_detail', 'invoice-detail'),
         'exact saved two-site change',
         120000,
       );
+      assert(servers.every((s) => observed(s, 'textDocument/didChange')));
+      // In-window restart: Zed replaces the Joinbud process, which reopens the saved document
+      // and reports diagnostics again without relaunching the editor.
+      const spawns = () => events().filter((e) => e.server === 'joinbud' && e.method === 'spawn');
+      const first = spawns()[0];
+      palette(child.pid, 'editor: restart language server');
+      await until(() => spawns().length > 1, 'a restarted Joinbud server', 600000);
+      const second = spawns()[1];
+      assert(first.pid && second.pid && first.pid !== second.pid);
       await until(
-        () => servers.every((s) => observed(s, 'textDocument/didChange')),
-        'three providers observing the edit',
+        () =>
+          observed('joinbud', 'exit', (e) => (e.atMs ?? 0) <= (second.atMs ?? 0) + 5000) &&
+          events().some(
+            (e) =>
+              e.server === 'joinbud' &&
+              e.method === 'textDocument/didOpen' &&
+              (e.atMs ?? 0) > (second.atMs ?? 0),
+          ) &&
+          events().some(
+            (e) =>
+              e.server === 'joinbud' &&
+              e.method === 'diagnostics' &&
+              (e.atMs ?? 0) > (second.atMs ?? 0),
+          ),
+        'the restarted server reopening the document',
+        30000,
       );
-      const original = events().find((e) => e.server === 'joinbud' && e.method === 'spawn')?.pid;
-      assert(
-        original &&
-          observed('joinbud', 'resolvedRefactor', (e) => e.pid === original && e.edits === 2),
-      );
-      assert(
-        observed(
-          'joinbud',
-          'textDocument/didChange',
-          (e) => e.pid === original && (e.version ?? 0) > 0,
-        ),
-      );
+      assert.equal(child.exitCode, null, 'the editor window stayed open');
       writeFileSync(
         join(result, 'refactor.json'),
-        JSON.stringify(
+        `${JSON.stringify(
           {
             host,
             platform: process.platform,
             arch: process.arch,
             verifiedAt: new Date().toISOString(),
             savedReferences: 2,
+            restartedPids: [first.pid, second.pid],
             events: events(),
           },
           null,
           2,
-        ) + '\n',
+        )}\n`,
       );
-      console.log('Verified saved Joinbud route refactor in Zed');
-      if (restart) {
-        console.log('Restart the Joinbud language server from the same Zed window.');
-        await until(
-          () => {
-            const trace = events().filter((e) => e.server === 'joinbud');
-            const fresh = trace.findLast((e) => e.method === 'spawn')?.pid;
-            if (!fresh || fresh === original || child.exitCode !== null) return false;
-            const session = trace.filter((e) => e.pid === fresh);
-            return (
-              session.some((e) => e.method === 'initialize' && e.synthetic) &&
-              session.some((e) => e.method === 'textDocument/didOpen') &&
-              session.some((e) => e.method === 'diagnostics' && e.rules?.length === 0) &&
-              !session.some((e) => e.method === 'exit') &&
-              !command(['ps', '-axo', 'pid=']).trim().split(/\s+/).map(Number).includes(original)
-            );
-          },
-          'a replacement Joinbud process analyzing the saved file in the same Zed session',
-          180000,
-        );
-        const trace = events();
-        const replacement = trace.findLast(
-          (e) => e.server === 'joinbud' && e.method === 'spawn',
-        )?.pid;
-        assert(replacement && replacement !== original && child.exitCode === null);
-        assert.equal(
-          readFileSync(fixture, 'utf8'),
-          text.replaceAll('invoice_detail', 'invoice-detail'),
-        );
-        writeFileSync(
-          join(result, 'in-window.json'),
-          JSON.stringify(
-            {
-              host,
-              platform: process.platform,
-              arch: process.arch,
-              verifiedAt: new Date().toISOString(),
-              hostPid: child.pid,
-              original,
-              replacement,
-              savedReferences: 2,
-              events: trace,
-            },
-            null,
-            2,
-          ) + '\n',
-        );
-        console.log('Verified in-window restart and diagnostics with the saved rename intact.');
-      }
+      console.log('Verified saved Joinbud route refactor and in-window restart in Zed');
       return;
     }
     await until(
@@ -336,6 +373,42 @@ async function run() {
       console.log('Unrelated root reported only ordinary TS diagnostics.');
       assert(observed('joinbud', 'roots', (e) => e.plain === true));
       assert(observed('joinbud', 'roots', (e) => e.plain === false));
+    }
+    if (hover) {
+      await until(
+        () => observed('vtsls', 'tokens', (e) => !!e.digest),
+        'TypeScript semantic tokens',
+        25000,
+      );
+      palette(child.pid, 'editor: hover');
+      await until(
+        () => observed('vtsls', 'hovered', (e) => !!e.digest),
+        'TypeScript hover on item.quantity',
+        600000,
+      );
+      const last = (method: string) =>
+        events().findLast((e) => e.server === 'vtsls' && e.method === method)?.digest;
+      const sample = {
+        host,
+        mode,
+        hover: last('hovered'),
+        tokens: last('tokens'),
+        joinbudHover: observed('joinbud', 'hovered', (e) => !!e.digest),
+        events: events(),
+      };
+      writeFileSync(join(result, `hover-${mode}.json`), `${JSON.stringify(sample, null, 2)}\n`);
+      if (!control) {
+        const baseline = JSON.parse(readFileSync(join(result, 'hover-control.json'), 'utf8'));
+        assert.equal(sample.hover, baseline.hover, 'TypeScript hover unchanged by Joinbud');
+        assert.equal(
+          sample.tokens,
+          baseline.tokens,
+          'TypeScript highlighting unchanged by Joinbud',
+        );
+        assert(!sample.joinbudHover, 'Joinbud adds no hover to an ordinary TS symbol');
+      }
+      console.log('Recorded', mode, 'TypeScript hover and semantic tokens');
+      return;
     }
     const statuses = {
       ...(mixed ? { unrelatedWorkspace: 'passed' } : {}),
@@ -488,7 +561,7 @@ try {
     }
     writeFileSync(
       join(result, 'mixed-restart.json'),
-      JSON.stringify({ sessions, exited: seen.size }, null, 2) + '\n',
+      `${JSON.stringify({ sessions, exited: seen.size }, null, 2)}\n`,
     );
     console.log(
       'Relaunched Zed with both roots. All',

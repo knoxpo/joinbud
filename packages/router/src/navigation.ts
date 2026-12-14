@@ -1,10 +1,13 @@
-import { type Injector, type Resolution, runInInjectionContext } from '@joinbud/di';
+import { type Injector, type Resolution, runInInjectionContext, type Token } from '@joinbud/di';
 import type { LocationEntry } from './location.js';
 import type { RouteDefinition, RouteMatch, RouteMatcher, RouteTarget } from './model.js';
 import type {
   ActiveRoute,
+  ConfirmLeaveOptions,
   EntryContext,
   GuardDecision,
+  LeaveConfirmation,
+  LeaveDialogOpener,
   NavigateOptions,
   Navigation,
   NavigationOptions,
@@ -34,6 +37,62 @@ function unchanged(a: unknown, b: unknown, depth = 0): boolean {
   );
 }
 const emptyData: ResolvedData = Object.freeze({});
+
+/** Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key. */
+export const LEAVE_CONFIRMATION: Token<LeaveConfirmation> = Object.freeze({
+  name: 'LeaveConfirmation',
+  multi: false,
+});
+
+/** Adapt a dialog opener to the cancellable leave-confirmation contract.
+ * An already-aborted signal resolves false without opening. Otherwise the opened dialog is closed exactly once,
+ * the abort listener is removed, and the promise settles once on Leave, Stay, dismissal, abort or supersession.
+ * Leave only allows navigation to continue; the draft survives until the whole navigation commits.
+ * @param open - Shows one dialog and returns a function closing only that dialog.
+ * @returns A provider value for `LEAVE_CONFIRMATION`.
+ */
+export function createLeaveConfirmation(open: LeaveDialogOpener): LeaveConfirmation {
+  return {
+    confirm(options: ConfirmLeaveOptions) {
+      const signal = options.abortSignal;
+      if (signal.aborted) return Promise.resolve(false);
+      return new Promise<boolean>((resolve, rejectPromise) => {
+        let settled = false;
+        let close: (() => void) | undefined;
+        const settle = (allowed: boolean) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener('abort', abort);
+          try {
+            close?.();
+            resolve(allowed && !signal.aborted);
+          } catch (error) {
+            rejectPromise(error);
+          }
+        };
+        const abort = () => settle(false);
+        signal.addEventListener('abort', abort, { once: true });
+        try {
+          const dispose = open(options, settle);
+          if (!settled) close = dispose;
+          else
+            try {
+              dispose();
+            } catch (error) {
+              // Already settled: report the cleanup failure instead of losing it in rejectPromise.
+              queueMicrotask(() => {
+                throw error;
+              });
+            }
+        } catch (error) {
+          settled = true;
+          signal.removeEventListener('abort', abort);
+          rejectPromise(error);
+        }
+      });
+    },
+  };
+}
 interface Owner {
   injector: Injector;
   parent?: Owner;
@@ -104,6 +163,9 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
 ): Navigation<Routes> {
   const listeners = new Set<() => void>();
   const ownersByFrame = new WeakMap<ActiveRoute, Owner>();
+  // Hydrated frames carry only server-selected transfer data; their client resolvers never ran,
+  // so ROUTE-21 reuse must not keep them past the first client navigation.
+  const hydratedFrames = new WeakSet<ActiveRoute>();
   const location = options.location;
   let current: NavigationSnapshot<Routes> | undefined;
   let committedEntry: LocationEntry | undefined;
@@ -111,6 +173,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
   let active: AbortController | undefined;
   let publishing = false;
   let disposed = false;
+  let attempts = 0;
   function report(error: unknown) {
     if (options.onHistoryError) options.onHistoryError(error);
     else
@@ -134,6 +197,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
     settings: NavigateOptions = {},
     initial?: RouteTransfer,
   ): Promise<NavigationResult<Routes>> {
+    attempts++;
     // Synchronous callbacks from committing user services cannot interrupt an atomic publication.
     if (publishing) await Promise.resolve();
     checkOpen();
@@ -234,6 +298,8 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       check();
       if (typeof target !== 'string' && !plan.matches.some((m) => m.route.id === target.routeId))
         reject('shadowed-route', target.routeId);
+      const redirect = plan.matches.find((m) => m.route.redirectTo !== undefined)?.route.redirectTo;
+      if (redirect !== undefined) guard({ redirectTo: redirect });
       for (const match of plan.matches) selected.add(match.instanceKey);
       const previousFrames = [...(previous?.routes.values() ?? [])];
       for (const frame of previousFrames
@@ -252,28 +318,45 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         }
       }
 
-      const reuse =
+      // ROUTE-21: a retained instance whose path params and declared query values are unchanged
+      // keeps its accepted checks and data. Same-URL navigation and `revalidate` rerun everything;
+      // a changed ancestor makes every descendant rerun, since its data and context may differ.
+      // A fragment-only change is not the same URL: anchors must not refetch.
+      const sameUrl =
+        previous !== undefined &&
+        serializeRouteUrl(previous.plan.url) === serializeRouteUrl(plan.url);
+      const reusable = new Map<string, ActiveRoute>();
+      if (
         previous &&
+        !initial &&
+        !options.loadData &&
+        options.environment !== 'server' &&
         !settings.expectedPlan &&
         settings.expectedGeneration === undefined &&
         settings.expectedRootId === undefined &&
-        !settings.revalidate &&
-        !initial &&
-        options.environment !== 'server' &&
-        previous.routes.size === plan.matches.length &&
-        plan.matches.every((m) => {
-          const old = previous.routes.get(m.instanceKey)?.match;
-          return (
-            old &&
-            old.route === m.route &&
-            unchanged(old.params, m.params) &&
-            unchanged(old.queryParams, m.queryParams)
-          );
-        });
+        !(settings.revalidate ?? sameUrl)
+      ) {
+        const kept = new Set<string>();
+        for (const match of plan.matches) {
+          const frame = previous.routes.get(match.instanceKey);
+          const parent = match.trail.length > 1 ? JSON.stringify(match.trail.slice(0, -1)) : '';
+          if (
+            frame &&
+            !hydratedFrames.has(frame) &&
+            frame.match.route === match.route &&
+            (parent === '' || kept.has(parent)) &&
+            unchanged(frame.match.params, match.params) &&
+            unchanged(frame.match.queryParams, match.queryParams)
+          ) {
+            kept.add(JSON.stringify(match.trail));
+            reusable.set(match.instanceKey, frame);
+          }
+        }
+      }
       const byTrail = new Map<string, RouteMatch>();
       for (const match of plan.matches) {
         const pending = prepare(match);
-        if (initial || reuse) {
+        if (initial || reusable.has(match.instanceKey)) {
           byTrail.set(JSON.stringify(match.trail), match);
           continue;
         }
@@ -312,7 +395,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       if (settings.expectedRootId !== undefined && settings.expectedRootId !== plan.rootId)
         throw new Halt('route-match-conflict');
       let transfer = initial;
-      if (!initial && !reuse && options.loadData) {
+      if (!initial && options.loadData) {
         const response = await wait(options.loadData(plan, signal));
         check();
         if (response.status === 'denied' || response.status === 'route-match-conflict')
@@ -336,20 +419,37 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
       for (const match of plan.matches) {
         check();
         const pending = prepare(match);
+        const kept = reusable.get(match.instanceKey);
+        if (kept) {
+          const frame = Object.freeze({
+            component: kept.component,
+            match,
+            injector: pending.owner.injector,
+            data: kept.data,
+          });
+          frames.set(match.instanceKey, frame);
+          ownersByFrame.set(frame, pending.owner);
+          continue;
+        }
         const ancestor = byTrail.get(JSON.stringify(match.trail.slice(0, -1)));
         const parentData = ancestor && frames.get(ancestor.instanceKey)?.data;
         const stage = context(match, pending.draft, parentData);
         const data: Record<string, unknown> = Object.assign(
           Object.create(null),
-          reuse ? previous?.routes.get(match.instanceKey)?.data : portable.get(match.instanceKey),
+          portable.get(match.instanceKey),
         );
-        for (const [key, fn] of Object.entries(
-          initial || reuse ? {} : (match.route.resolve ?? {}),
-        )) {
-          check();
+        const resolvers = Object.entries(initial ? {} : (match.route.resolve ?? {}));
+        for (const [key] of resolvers)
           if (Object.hasOwn(data, key)) reject('conflicting-data-key', key);
-          data[key] = await wait(runInInjectionContext(pending.draft, () => fn(stage)));
-        }
+        const values = await wait(
+          Promise.all(
+            resolvers.map(([, fn]) => runInInjectionContext(pending.draft, () => fn(stage))),
+          ),
+        );
+        check();
+        resolvers.forEach(([key], index) => {
+          data[key] = values[index];
+        });
         let component = previous?.routes.get(match.instanceKey)?.component ?? match.route.component;
         if (match.route.loadComponent && !component) {
           check();
@@ -367,6 +467,7 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
         });
         frames.set(match.instanceKey, frame);
         ownersByFrame.set(frame, pending.owner);
+        if (initial) hydratedFrames.add(frame);
       }
       check();
       publishing = true;
@@ -465,7 +566,28 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
 
   return {
     current: () => current,
-    navigate: (target, settings) => navigate(target, settings),
+    async navigate(target, settings = {}) {
+      const limit = settings.maxRedirects ?? 0;
+      const seen = new Set<string>();
+      let attempt = attempts + 1;
+      let result = await navigate(target, settings);
+      while (result.status === 'redirect' && limit > 0) {
+        if (seen.has(result.href) || seen.size >= limit)
+          return { status: 'redirect-loop', href: result.href };
+        // A newer attempt owns navigation now; following would supersede it.
+        if (attempt !== attempts || disposed) return { status: 'superseded' };
+        seen.add(result.href);
+        attempt = attempts + 1;
+        // Expectations describe the original target's plan; the redirect target has its own.
+        result = await navigate(result.href, {
+          ...settings,
+          expectedPlan: undefined,
+          expectedRootId: undefined,
+          expectedGeneration: undefined,
+        });
+      }
+      return result;
+    },
     async hydrate(input, generation, href) {
       checkOpen();
       if (current || active) reject('hydrate-only-initial');

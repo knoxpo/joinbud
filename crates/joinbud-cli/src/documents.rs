@@ -230,12 +230,12 @@ impl Project {
     pub(crate) fn route_overlays(
         &self,
     ) -> Result<joinbud_analysis::route_project::Overlays, &'static str> {
+        // A buffer awaiting full-text resync is analyzed from disk rather than failing every
+        // request in its project; its own requests still report the resync need.
         self.overlays
             .iter()
-            .map(|(path, (doc, needs_full))| {
-                if *needs_full {
-                    return Err("document requires full text resynchronization");
-                }
+            .filter(|(_, (_, needs_full))| !*needs_full)
+            .map(|(path, (doc, _))| {
                 Ok((
                     path.clone(),
                     (

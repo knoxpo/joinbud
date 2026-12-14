@@ -73,17 +73,35 @@ fn bun(root: &Path) -> io::Result<Command> {
     cmd.current_dir(root).env("JOINBUD_COMPILER", compiler()?);
     Ok(cmd)
 }
+/// The JavaScript entry point a package declares for `tool`. Bun runs it directly, so this
+/// works the same on every platform: Bun's `node_modules/.bin` shims differ on Windows.
 fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
-    let candidate = root
-        .join("node_modules/.bin")
-        .join(format!("{tool}{}", if cfg!(windows) { ".cmd" } else { "" }));
+    let package = match tool {
+        "tsc" => "typescript",
+        other => other,
+    };
+    let dir = root.join("node_modules").join(package);
+    let missing = || {
+        err(format!(
+            "Missing local {tool}. Install dependencies in {}",
+            root.display()
+        ))
+    };
+    let manifest: Value = fs::read_to_string(dir.join("package.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .ok_or_else(missing)?;
+    let entry = match &manifest["bin"] {
+        Value::String(path) => Some(path.as_str()),
+        Value::Object(map) => map.get(tool).and_then(Value::as_str),
+        _ => None,
+    }
+    .ok_or_else(missing)?;
+    let candidate = dir.join(entry);
     if candidate.is_file() {
         Ok(candidate)
     } else {
-        Err(err(format!(
-            "Missing local {tool}. Install dependencies in {}",
-            root.display()
-        )))
+        Err(missing())
     }
 }
 fn tsc(root: &Path) -> io::Result<()> {
@@ -92,8 +110,10 @@ fn tsc(root: &Path) -> io::Result<()> {
     }
     succeeded(
         "TypeScript",
-        Command::new(bin(root, "tsc")?)
-            .current_dir(root)
+        // Run through Bun so a separate Node.js installation is not required.
+        bun(root)?
+            .arg("--bun")
+            .arg(bin(root, "tsc")?)
             .args(["-p", "tsconfig.json", "--noEmit"])
             .status()?,
     )
@@ -189,9 +209,59 @@ fn produce_directory(
     }
     result
 }
-fn create(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
-    let name = dest
-        .file_name()
+/// Where a new application takes its `@joinbud/*` packages from.
+enum Packages<'a> {
+    /// Copy prebuilt archives from a directory (`--packages DIR`).
+    Archives(&'a Path),
+    /// Link the live workspace packages registered by `bun run dev:install` (`--link`).
+    Linked,
+    /// Pack the workspace this CLI was built from, when its packages are built.
+    Workspace,
+    /// Depend on the published packages matching this CLI's version.
+    Registry,
+}
+fn create(dest: &Path, source: Option<&Path>, link: bool) -> io::Result<()> {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mode = match source {
+        Some(dir) => Packages::Archives(dir),
+        None if link || env::var_os("JOINBUD_DEV_ROOT").is_some() => Packages::Linked,
+        // Only a debug build packs the checkout it was built from: a release binary must not
+        // trust whatever exists at its CI runner's build path on a user's machine.
+        None if cfg!(debug_assertions)
+            && PACKAGES.iter().all(|pkg| {
+                repo.join("packages")
+                    .join(pkg)
+                    .join("dist/index.js")
+                    .is_file()
+            }) =>
+        {
+            Packages::Workspace
+        }
+        None => Packages::Registry,
+    };
+    match mode {
+        Packages::Archives(dir) => create_from(dest, Some(dir)),
+        Packages::Workspace => create_from(dest, None),
+        Packages::Linked | Packages::Registry => {
+            let linked = matches!(mode, Packages::Linked);
+            create_with_specs(dest, |pkg| {
+                if linked {
+                    format!("link:@joinbud/{pkg}")
+                } else {
+                    format!("^{}", env!("CARGO_PKG_VERSION"))
+                }
+            })?;
+            if linked {
+                println!(
+                    "Linked live workspace packages. Rebuilt packages are picked up without reinstalling."
+                );
+            }
+            Ok(())
+        }
+    }
+}
+fn app_name(dest: &Path) -> io::Result<&str> {
+    dest.file_name()
         .and_then(|s| s.to_str())
         .filter(|s| {
             !s.is_empty()
@@ -200,7 +270,42 @@ fn create(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
         })
         .ok_or_else(|| {
             err("Choose an application directory with an alphanumeric, dash or underscore name")
-        })?;
+        })
+}
+fn write_template(dest: &Path, manifest: &Value) -> io::Result<()> {
+    for (file, text) in FILES {
+        let path = dest.join(file);
+        fs::create_dir_all(path.parent().unwrap_or(dest))?;
+        fs::write(path, text)?;
+    }
+    write_json(&dest.join("package.json"), manifest)
+}
+fn dependency_section(pkg: &str) -> &'static str {
+    if ["vite", "compiler"].contains(&pkg) {
+        "devDependencies"
+    } else {
+        "dependencies"
+    }
+}
+fn create_with_specs(dest: &Path, spec: impl Fn(&str) -> String) -> io::Result<()> {
+    let name = app_name(dest)?;
+    produce_directory(dest, |dest| {
+        let mut manifest: Value =
+            serde_json::from_str(include_str!("../templates/app/package.json"))?;
+        manifest["name"] = json!(name.to_lowercase());
+        for pkg in PACKAGES {
+            manifest[dependency_section(pkg)][format!("@joinbud/{pkg}")] = json!(spec(pkg));
+        }
+        write_template(dest, &manifest)
+    })?;
+    println!(
+        "Created {}. Install it with bun install, then run joinbud dev.",
+        dest.display()
+    );
+    Ok(())
+}
+fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
+    let name = app_name(dest)?;
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut sources = Vec::new();
     for pkg in PACKAGES {
@@ -239,20 +344,10 @@ fn create(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
             }
             let key = format!("@joinbud/{pkg}");
             let spec = json!(format!("file:./.joinbud/packages/{filename}"));
-            let section = if ["vite", "compiler"].contains(pkg) {
-                "devDependencies"
-            } else {
-                "dependencies"
-            };
-            manifest[section][&key] = spec.clone();
+            manifest[dependency_section(pkg)][&key] = spec.clone();
             manifest["overrides"][&key] = spec;
         }
-        for (file, text) in FILES {
-            let path = dest.join(file);
-            fs::create_dir_all(path.parent().unwrap_or(dest))?;
-            fs::write(path, text)?;
-        }
-        write_json(&dest.join("package.json"), &manifest)
+        write_template(dest, &manifest)
     })?;
     println!(
         "Created {}. Install its local package graph with bun install, then run joinbud dev.",
@@ -270,6 +365,71 @@ fn script(root: &Path, name: &str) -> io::Result<()> {
         return Err(err(format!("Recursive {name} script")));
     }
     succeeded(name, bun(root)?.args(["run", name]).status()?)
+}
+/// PERF-02: run the app's frozen `bench` script and record its output with the metadata needed
+/// to reproduce it. Results go to `bench-results/`; nothing in the baseline is rewritten.
+fn bench(root: &Path) -> io::Result<()> {
+    use sha2::{Digest, Sha256};
+    let pkg = read_json(&root.join("package.json"))?;
+    let spec = pkg["scripts"]["bench"]
+        .as_str()
+        .filter(|v| !v.trim().is_empty() && v.trim() != "joinbud bench")
+        .ok_or_else(|| err("No bench script configured in package.json"))?;
+    let hash = |bytes: &[u8]| format!("{:x}", Sha256::digest(bytes));
+    let file_hash = |name: &str| fs::read(root.join(name)).ok().map(|b| hash(&b));
+    // The scenario is the script text plus every file it names that exists in the package.
+    let mut scenario = Sha256::new();
+    scenario.update(spec.as_bytes());
+    for word in spec.split_whitespace() {
+        if let Ok(bytes) = fs::read(root.join(word)) {
+            scenario.update(&bytes);
+        }
+    }
+    let output = bun(root)?.args(["run", "--silent", "bench"]).output()?;
+    succeeded("bench", output.status)?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let results: Value = stdout
+        .lines()
+        .rev()
+        .find_map(|l| serde_json::from_str(l).ok())
+        .ok_or_else(|| err("bench script must print one JSON result line"))?;
+    let tool = |cmd: &str, args: &[&str]| {
+        Command::new(cmd)
+            .args(args)
+            .current_dir(root)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    };
+    let report = json!({
+        "schemaVersion": 1,
+        "scenarioChecksum": format!("{:x}", scenario.finalize()),
+        "outputChecksum": hash(stdout.as_bytes()),
+        "sourceSha": tool("git", &["rev-parse", "HEAD"]),
+        "dirty": tool("git", &["status", "--porcelain"]).map(|s| !s.is_empty()),
+        "lockfiles": {"bun.lock": file_hash("bun.lock")},
+        "toolchain": {"joinbud": env!("CARGO_PKG_VERSION"), "bun": tool("bun", &["--version"])},
+        "platform": {"os": env::consts::OS, "arch": env::consts::ARCH,
+            "cpus": std::thread::available_parallelism().map(|n| n.get()).ok()},
+        "recordedAtUnix": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+        "results": results,
+    });
+    let dir = root.join("bench-results");
+    fs::create_dir_all(&dir)?;
+    let name = results["scenario"]
+        .as_str()
+        .filter(|s| {
+            !s.is_empty()
+                && !s.starts_with('.')
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        })
+        .unwrap_or("bench");
+    let out = dir.join(format!("{name}-{}.json", report["recordedAtUnix"]));
+    write_json(&out, &report)?;
+    println!("Benchmark recorded in {}", out.display());
+    Ok(())
 }
 fn vite(root: &Path, args: &[&str]) -> io::Result<Command> {
     let mut cmd = bun(root)?;
@@ -444,13 +604,14 @@ fn package(root: &Path, out: &Path) -> io::Result<()> {
 }
 pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     match args {
-        ["create", name] => return create(Path::new(name), None),
+        ["create", name] => return create(Path::new(name), None, false),
+        ["create", name, "--link"] => return create(Path::new(name), None, true),
         ["create", name, "--packages", dir] => {
-            return create(Path::new(name), Some(Path::new(dir)));
+            return create(Path::new(name), Some(Path::new(dir)), false);
         }
         ["--help"] | ["help"] => {
             println!(
-                "joinbud create <directory> [--packages DIR] | dev | check [--entry FILE] | build | test | bench | analyze [--json] | preview | package --target bun [--out DIR] | doctor [--editor] | routes generate|check | lsp --stdio"
+                "joinbud create <directory> [--packages DIR | --link] | dev | check [--entry FILE] | build | test | bench | analyze [--json] | preview | package --target bun [--out DIR] | doctor [--editor] | routes generate|check|inspect [--json] | lsp --stdio"
             );
             return Ok(());
         }
@@ -474,7 +635,8 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             args.extend_from_slice(flags);
             server(vite(&root, &args)?)
         }
-        [name @ ("test" | "bench")] => script(&root, name),
+        ["test"] => script(&root, "test"),
+        ["bench"] => bench(&root),
         ["analyze"] => analyze(&root, false),
         ["analyze", "--json"] => analyze(&root, true),
         ["doctor"] => {
@@ -487,7 +649,11 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             succeeded("Bun", bun(&root)?.arg("--version").status()?)?;
             succeeded(
                 "TypeScript",
-                Command::new(bin(&root, "tsc")?).arg("--version").status()?,
+                bun(&root)?
+                    .arg("--bun")
+                    .arg(bin(&root, "tsc")?)
+                    .arg("--version")
+                    .status()?,
             )?;
             succeeded("Vite", vite(&root, &["--version"])?.status()?)?;
             if !root.join("tsconfig.json").is_file() {

@@ -26,6 +26,8 @@ Pass `createRouteDataLoader(endpoint, generation)` to the client's `loadData` na
 | 409                                                  | Report `route-match-conflict`. Recovery requires an explicit new action.    |
 | Invalid input, unsupported method or failed resolver | Return the corresponding HTTP error and keep the previous UI on the client. |
 
+The handler refuses a request whose `Origin` header differs from the request URL's origin with 403 `forbidden-origin`. A request from another deployment generation receives 409 `stale-generation` before recognition. The client reports it as `route-match-conflict` and calls the loader's optional `onStaleGeneration` once, so the host can save drafts and choose a document reload without looping. A network failure or unexpected HTTP status rejects with `RouteError('request-failed')`; an aborted navigation settles as `cancelled`.
+
 ## Verified scope
 
 `bun test packages/router` exercises interleaved A/B request roots, explicit cleanup and abort, browser-only entry failure, independent authorization, plan/generation mismatch before data, redirects, allowlisted values, malformed transfer and first-hydration reuse.

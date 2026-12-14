@@ -23,7 +23,9 @@
   "overrides": [
     {
       "includes": ["docs/specification/v1.4/Joinbud_*.md"],
-      "formatter": { "enabled": false }
+      "formatter": {
+        "enabled": false
+      }
     }
   ],
   "formatter": {
@@ -53,6 +55,11 @@
         "useImportType": "error"
       },
       "preset": "recommended"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
     }
   }
 }

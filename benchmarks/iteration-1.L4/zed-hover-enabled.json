@@ -1,0 +1,267 @@
+{
+  "host": "Zed 1.32.0 – /Applications/Zed.app",
+  "mode": "enabled",
+  "hover": "a604aa98b144c7e47432cb657d11b6ff85be9e2a6b10908aa02701e4d2eb53e2",
+  "tokens": "aa5c8ed9ff95cb3edaa99662c5fa587926fa1b676907b084759138bd4bb88452",
+  "joinbudHover": false,
+  "events": [
+    {
+      "server": "biome",
+      "atMs": 2803.110107421875,
+      "pid": 45355,
+      "method": "spawn"
+    },
+    {
+      "server": "biome",
+      "atMs": 2804.661865234375,
+      "pid": 45355,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2805.88330078125,
+      "pid": 45357,
+      "method": "spawn"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2806.301513671875,
+      "pid": 45356,
+      "method": "spawn"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2807.35009765625,
+      "pid": 45357,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2807.6572265625,
+      "pid": 45356,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2816.378173828125,
+      "pid": 45356,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2867.762939453125,
+      "pid": 45356,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2882.891357421875,
+      "pid": 45356,
+      "method": "diagnostics",
+      "elapsedMs": 15.103271484375,
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2894.50341796875,
+      "pid": 45357,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2900.257568359375,
+      "pid": 45355,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2902.779296875,
+      "pid": 45355,
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2905.09912109375,
+      "pid": 45355,
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2905.3642578125,
+      "pid": 45355,
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2950.849609375,
+      "pid": 45356,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2950.85986328125,
+      "pid": 45357,
+      "method": "textDocument/semanticTokens/full"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2951.108154296875,
+      "pid": 45357,
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2951.687744140625,
+      "pid": 45356,
+      "method": "diagnostics",
+      "elapsedMs": 0.835205078125,
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2975.7216796875,
+      "pid": 45357,
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "biome",
+      "atMs": 3153.713623046875,
+      "pid": 45355,
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3154.585205078125,
+      "pid": 45357,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "atMs": 3154.644287109375,
+      "pid": 45355,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 3154.670654296875,
+      "pid": 45356,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3568.243408203125,
+      "pid": 45357,
+      "method": "tokens",
+      "request": "textDocument/semanticTokens/full",
+      "count": 20,
+      "digest": "aa5c8ed9ff95cb3edaa99662c5fa587926fa1b676907b084759138bd4bb88452"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3726.438720703125,
+      "pid": 45357,
+      "method": "diagnostics",
+      "rules": [
+        "2322",
+        "2322"
+      ]
+    },
+    {
+      "server": "joinbud",
+      "atMs": 5733.813720703125,
+      "pid": 45356,
+      "method": "textDocument/hover",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "vtsls",
+      "atMs": 5733.805908203125,
+      "pid": 45357,
+      "method": "textDocument/hover",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "joinbud",
+      "atMs": 5734.4482421875,
+      "pid": 45356,
+      "method": "hovered",
+      "elapsedMs": 0.6298828125,
+      "digest": null
+    },
+    {
+      "server": "vtsls",
+      "atMs": 5743.396728515625,
+      "pid": 45357,
+      "method": "hovered",
+      "elapsedMs": 9.547119140625,
+      "digest": "a604aa98b144c7e47432cb657d11b6ff85be9e2a6b10908aa02701e4d2eb53e2"
+    }
+  ]
+}

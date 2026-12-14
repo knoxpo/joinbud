@@ -39,6 +39,10 @@ export function reject(code: string, details?: string): never {
 }
 
 export const reserved = '__jb_outlet';
+/** Longest accepted raw or canonical root-relative URL, in UTF-16 code units. */
+export const maxUrlLength = 8192;
+/** Deepest accepted named-branch owner trail. */
+export const maxOwnerDepth = 32;
 
 function scalar(value: unknown): asserts value is string {
   if (typeof value !== 'string') reject('invalid-character');
@@ -124,6 +128,7 @@ function ordered(url: RouteUrl): RouteUrl {
   const used = new Set<string>();
   for (const branch of url.outlets) {
     verifyBranch(branch);
+    if (branch[0].length > maxOwnerDepth) reject('outlet-too-deep');
     const address = JSON.stringify([branch[0], branch[1]]);
     if (used.has(address)) reject('duplicate-outlet');
     used.add(address);
@@ -160,6 +165,7 @@ function ordered(url: RouteUrl): RouteUrl {
  */
 export function parseRouteUrl(target: string): RouteUrl {
   if (!/^\/(?!\/)/.test(target)) reject('root-relative-required');
+  if (target.length > maxUrlLength) reject('url-too-long');
   scalar(target);
   if (/[ \\]/.test(target)) reject('invalid-character');
   const [pathQuery, fragment] = split(target, '#'),
@@ -203,5 +209,7 @@ export function serializeRouteUrl(state: RouteUrl): string {
     ...queryPairs.map(([k, v]) => `${encode(k)}=${encode(v)}`),
     ...outlets.map((row) => `${reserved}=${encode(JSON.stringify(row))}`),
   ];
-  return `/${primary.map(encode).join('/')}${fields.length ? `?${fields.join('&')}` : ''}${fragment ? `#${encode(fragment)}` : ''}`;
+  const href = `/${primary.map(encode).join('/')}${fields.length ? `?${fields.join('&')}` : ''}${fragment ? `#${encode(fragment)}` : ''}`;
+  if (href.length > maxUrlLength) reject('url-too-long');
+  return href;
 }

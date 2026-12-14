@@ -29,6 +29,18 @@ fn log(message: &str) -> Value {
     json!({"jsonrpc":"2.0","method":"window/logMessage","params":{"type":2,"message":message}})
 }
 
+const OUTSIDE: &str = "file does not belong to an initialized workspace folder";
+/// Request failures that only mean "no Joinbud answer for this file". Malformed requests, busy
+/// queues and duplicate IDs remain protocol errors.
+const NOT_OURS: &[&str] = &[
+    OUTSIDE,
+    "document requires full text resynchronization",
+    "saved document unavailable",
+    "saved document outside project",
+    "expected a regular file",
+    "saved document requires UTF-8",
+    "document exceeds limit",
+];
 type Pending = Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>;
 struct Work {
     route: Option<crate::routes::Request>,
@@ -123,7 +135,7 @@ impl Session {
             .iter_mut()
             .filter(|p| path.starts_with(&p.root))
             .max_by_key(|p| p.root.components().count())
-            .ok_or("file does not belong to an initialized workspace folder")
+            .ok_or(OUTSIDE)
     }
     fn initialize(&mut self, params: &Value) -> Result<Value, &'static str> {
         if self.phase != Phase::New {
@@ -215,7 +227,9 @@ impl Session {
                 let doc = &params["textDocument"];
                 let path = documents::path(doc["uri"].as_str().ok_or("missing document URI")?)?;
                 let encoding = self.encoding;
-                let project = self.project(&path)?;
+                let Ok(project) = self.project(&path) else {
+                    return Ok(()); // not ours; see OUTSIDE
+                };
                 if method.ends_with("/didClose") {
                     project.close(&path);
                     return Ok(());
@@ -328,10 +342,19 @@ impl Session {
             | "textDocument/codeAction"
             | "codeAction/resolve"
             | "joinbud/previewRouteIdRename"
-            | "joinbud/resolveRouteIdRename" => self
-                .enqueue(id, method, params)
-                .err()
-                .map(|msg| error(id, -32602, msg)),
+            | "joinbud/resolveRouteIdRename" => match self.enqueue(id, method, params) {
+                Ok(()) => None,
+                // Files outside every folder, unreadable/oversized closed files and buffers awaiting
+                // resync have no Joinbud answer; an error here would surface as an editor popup.
+                Err(msg)
+                    if !method.contains("resolve")
+                        && method != "joinbud/documentStatus"
+                        && NOT_OURS.contains(&msg) =>
+                {
+                    Some(answer(id, crate::routes::empty(method)))
+                }
+                Err(msg) => Some(error(id, -32602, msg)),
+            },
             _ => Some(error(id, -32601, "method not found")),
         }
     }

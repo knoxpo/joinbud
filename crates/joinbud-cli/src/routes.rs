@@ -111,12 +111,45 @@ fn located<'a>(
                 .map(|r| (c, &r.id, true))
         })
 }
-fn pending_declarations(set: &Collection, p: &ProjectRoutes, root: &Path) -> bool {
+/// Route docs are authored source text. Break every non-web URI scheme (`command:`,
+/// `vscode:`, `file:` …) with a word joiner so no client linkifies it from a hover.
+fn inert_links(docs: &str) -> String {
+    let mut out = String::with_capacity(docs.len());
+    let mut word = 0;
+    for (i, c) in docs.char_indices() {
+        if c == ':' {
+            let scheme = &docs[word..i];
+            let next = docs[i + 1..].chars().next();
+            if scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+                && next.is_some_and(|n| !n.is_whitespace())
+                && !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https")
+            {
+                out.push('\u{2060}');
+            }
+        }
+        if !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
+            word = i + c.len_utf8();
+        }
+        out.push(c);
+    }
+    out
+}
+/// Unsaved edits to any file declaring routes in this collection.
+fn dirty_declarations(set: &Collection, p: &ProjectRoutes) -> bool {
     set.declaration_files.iter().any(|f| {
         p.files[f].1.is_some()
             && std::fs::read_to_string(f).ok().as_deref() != Some(p.files[f].0.as_ref())
-    }) || (root.join("joinbud.routes.json").is_file()
-        && joinbud_compiler::generate::routes(root, true).is_err())
+    })
+}
+/// Why the saved generated contract cannot be trusted, if it cannot. Runs the saved-input
+/// `routes check` at most once per request (see `Request::result`).
+fn contract_problem(root: &Path) -> Option<String> {
+    if !root.join("joinbud.routes.json").is_file() {
+        return None;
+    }
+    joinbud_compiler::generate::routes(root, true)
+        .err()
+        .map(|e| e.to_string())
 }
 fn fingerprint(p: &ProjectRoutes) -> String {
     let mut h = DefaultHasher::new();
@@ -127,7 +160,7 @@ fn fingerprint(p: &ProjectRoutes) -> String {
     }
     format!("{:016x}", h.finish())
 }
-fn empty(method: &str) -> Value {
+pub(crate) fn empty(method: &str) -> Value {
     match method {
         "textDocument/diagnostic" => json!({"kind":"full","items":[]}),
         "textDocument/codeAction" | "textDocument/references" => json!([]),
@@ -161,23 +194,56 @@ impl Request {
             cancelled,
         ) {
             Ok(p) => p,
-            Err(e)
-                if e.to_string()
-                    .contains("does not declare a supported Joinbud dependency") =>
-            {
-                return outside();
+            // Project configuration problems are not request errors: editors would show a
+            // popup per keystroke. `joinbud doctor --editor` and `joinbud check` report them.
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {
+                return Err((-32800, e.to_string()));
             }
-            Err(e) => return Err((-32602, e.to_string())),
+            Err(_) => return outside(),
         };
         if !p.files.contains_key(file) {
             return outside();
         }
         let text = &p.files[file].0;
         let enc = self.encoding;
+        let problem = std::cell::OnceCell::new();
+        let contract = || problem.get_or_init(|| contract_problem(&root)).as_deref();
+        let pending_declarations = |set: &Collection, p: &ProjectRoutes| {
+            dirty_declarations(set, p) || contract().is_some()
+        };
         if m == "textDocument/diagnostic" {
-            return Ok(
-                json!({"kind":"full","resultId":fingerprint(&p),"items":p.catalog.findings.iter().filter(|f|f.site.file==file).map(|f|diagnostic(f,&p,enc)).collect::<Vec<_>>() }),
-            );
+            let mut items: Vec<_> = p
+                .catalog
+                .findings
+                .iter()
+                .filter(|f| f.site.file == file)
+                .map(|f| diagnostic(f, &p, enc))
+                .collect();
+            // LSP-08: route completion is withheld while the contract is pending; say why, once,
+            // on the first route ID this file declares or uses.
+            let first = p.catalog.collections.iter().find_map(|c| {
+                let lit = c
+                    .routes
+                    .iter()
+                    .filter(|r| r.file == file)
+                    .map(|r| &r.id)
+                    .chain(c.uses.iter().filter(|u| u.file == file).map(|u| &u.literal))
+                    .min_by_key(|l| l.start)?;
+                pending_declarations(c, &p).then_some(lit)
+            });
+            if let Some(lit) = first {
+                let message = match contract() {
+                    Some(why) if !why.contains("stale") && !why.contains("missing") => format!(
+                        "Route contract check failed: {why}. Fix it, then run `joinbud routes generate`."
+                    ),
+                    _ => "Route contract is pending: save, then run `joinbud routes generate`. Route completion resumes once the generated contract matches.".into(),
+                };
+                items.push(
+                    json!({"source":"joinbud","severity":3,"code":"JB-CONTRACT-PENDING",
+                    "message":message,"range":range(text,lit,enc)}),
+                );
+            }
+            return Ok(json!({"kind":"full","resultId":fingerprint(&p),"items":items}));
         }
         let data = &self.params["data"];
         if resolve
@@ -204,7 +270,7 @@ impl Request {
                 if let Some((site, owner)) = set.outlet_uses.iter().find(|(s, _)| {
                     s.file == file && s.literal.start <= byte && byte <= s.literal.end
                 }) {
-                    if pending_declarations(set, &p, &root) {
+                    if pending_declarations(set, &p) {
                         return Ok(json!({"isIncomplete":true,"items":[]}));
                     }
                     let names: std::collections::BTreeSet<_> = set
@@ -369,12 +435,12 @@ impl Request {
             "textDocument/completion" if !is_definition => {
                 // Suggestions from dirty declarations are explicitly pending. Their presence never
                 // claims successful type generation or changes the normal TS service's contract.
-                if pending_declarations(set, &p, &root) {
+                if pending_declarations(set, &p) {
                     return Ok(json!({"isIncomplete":true,"items":[]}));
                 }
                 Ok(
                     json!({"isIncomplete":!set.closed,"items":set.routes.iter().map(|r|json!({
-                    "label":r.id.value,"kind":12,"detail":"Joinbud source route; generated contract unverified",
+                    "label":r.id.value,"kind":12,"detail":if root.join("joinbud.routes.json").is_file() {"Joinbud route (generated contract current)"} else {"Joinbud route"},
                     "textEdit":{"range":range(text,literal,enc),"newText":escape_content(&r.id.value,text.as_bytes()[literal.start-1])}
                 })).collect::<Vec<_>>()}),
                 )
@@ -394,11 +460,11 @@ impl Request {
                     params.join(", "),
                     r.query.join(", ")
                 );
-                if pending_declarations(set, &p, &root) {
+                if pending_declarations(set, &p) {
                     value.push_str("\nGenerated contract pending or stale");
                 }
                 if let Some(docs) = &r.docs {
-                    value.push_str(&format!("\n{docs}"));
+                    value.push_str(&format!("\n{}", inert_links(docs)));
                 }
                 Ok(
                     json!({"contents":{"kind":"plaintext","value":value},"range":range(text,literal,enc)}),
@@ -513,4 +579,93 @@ pub(crate) fn check(entry: Option<&Path>) -> io::Result<()> {
             p.catalog.findings.len()
         )))
     }
+}
+
+/// `joinbud routes inspect [--json]`: the statically analyzed route graph of this package.
+/// Eligibility: `shared` entries render on the server and client; `client` entries require a
+/// client-only decision, so initial SSR reports a configuration error unless a fallback exists.
+pub(crate) fn inspect(json_output: bool) -> io::Result<()> {
+    let cwd = std::env::current_dir()?;
+    let root = cwd
+        .ancestors()
+        .find(|p| p.join("package.json").is_file())
+        .ok_or_else(|| io::Error::other("run inspect inside the application package"))?;
+    let p = route_project::load(
+        root,
+        None,
+        &Default::default(),
+        &mut Cache::default(),
+        &|| false,
+    )?;
+    let rel = |f: &Path| f.strip_prefix(root).unwrap_or(f).display().to_string();
+    let collections: Vec<_> = p
+        .catalog
+        .collections
+        .iter()
+        .filter(|c| !c.routes.is_empty())
+        .map(|c| {
+            json!({"file":rel(&c.file),"closed":c.closed,"routes":c.routes.iter().map(|r|json!({
+                "id":r.id.value,"path":r.path,"outlet":r.outlet,"owner":r.owner,
+                "lazyAncestors":r.lazy_ancestors,"lazyComponent":r.lazy_component,
+                "eligibility":if r.entry_environment=="client" {"client"} else {"shared"},
+                "policies":r.policies,"query":r.query,"file":rel(&r.file)
+            })).collect::<Vec<_>>()})
+        })
+        .collect();
+    let files = if root.join("joinbud.routes.json").is_file() {
+        joinbud_compiler::generate::file_routes(root)?
+    } else {
+        Vec::new()
+    };
+    if json_output {
+        let files: Vec<_> = files
+            .iter()
+            .map(|f| json!({"id":f.id,"path":f.path,"outlet":f.outlet}))
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({"collections":collections,"fileRoutes":files}))?
+        );
+        return Ok(());
+    }
+    for c in &p.catalog.collections {
+        if c.routes.is_empty() {
+            continue;
+        }
+        let open = if c.closed {
+            ""
+        } else {
+            " (dynamic parts not enumerated)"
+        };
+        println!("{}{open}", rel(&c.file));
+        for r in &c.routes {
+            let lazy = match (r.lazy_ancestors.is_empty(), r.lazy_component) {
+                (false, _) => format!(" lazy via {}", r.lazy_ancestors.join(" > ")),
+                (true, true) => " lazy component".into(),
+                _ => String::new(),
+            };
+            let owner = r.owner.as_deref().unwrap_or("root");
+            let lane = if r.entry_environment == "client" {
+                "client-only"
+            } else {
+                "shared"
+            };
+            let policies = if r.policies.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", r.policies.join(", "))
+            };
+            println!(
+                "  {:<28} {:<32} outlet {}@{owner} {lane}{lazy}{policies}",
+                r.id.value, r.path, r.outlet
+            );
+        }
+    }
+    if !files.is_empty() {
+        println!("file-authored routes");
+        for f in &files {
+            println!("  {:<28} {:<32} outlet {}", f.id, f.path, f.outlet);
+        }
+    }
+    Ok(())
 }

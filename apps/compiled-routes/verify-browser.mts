@@ -22,7 +22,7 @@ try {
     assert(file);
     const path = join(dir, 'assets', file),
       code = readFileSync(path, 'utf8'),
-      sourceMap = new TraceMap(JSON.parse(readFileSync(path + '.map', 'utf8')));
+      sourceMap = new TraceMap(JSON.parse(readFileSync(`${path}.map`, 'utf8')));
     assert.equal(
       code.includes('compiler-runtime'),
       mode === 'react-compiler',
@@ -47,7 +47,7 @@ try {
       port: 0,
       fetch(req) {
         const name = decodeURIComponent(new URL(req.url).pathname);
-        return new Response(Bun.file(resolve(dir, '.' + (name === '/' ? '/index.html' : name))));
+        return new Response(Bun.file(resolve(dir, `.${name === '/' ? '/index.html' : name}`)));
       },
     });
     const page = await browser.newPage();
@@ -60,11 +60,18 @@ try {
     });
     async function both(text: string) {
       for (const id of ['automatic', 'explicit'])
-        await page
-          .locator('#' + id)
-          .getByRole('button', { name: text, exact: true })
-          .waitFor();
+        await page.locator(`#${id}`).getByRole('button', { name: text, exact: true }).waitFor();
     }
+    // Record every DOM text the page ever shows, so an abandoned render cannot leak unnoticed.
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(globalThis, { seen });
+      new MutationObserver(() => seen.push(document.body?.textContent ?? '')).observe(document, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+    });
     try {
       await page.goto(server.url.href);
       await both('First Owner 1 0');
@@ -84,12 +91,23 @@ try {
       await page.getByRole('button', { name: 'Alternate source' }).click();
       await page.getByRole('button', { name: 'Suspend', exact: true }).click();
       await both('Changed Owner 12 1');
+      await page.locator('#shared').getByText('shared:Changed').waitFor();
+      // A suspending transition is abandoned by a later one; its props never commit.
+      await page.getByRole('button', { name: 'Abandon' }).click();
+      await page.waitForTimeout(200);
+      await both('Changed Owner 12 1');
+      await page.getByRole('button', { name: 'Settle' }).click();
+      await both('Settled Owner 12 1');
+      await page.locator('#shared').getByText('shared:Settled').waitFor();
+      const seen = await page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
+      assert(seen.length > 0);
+      assert(!seen.some((text) => text.includes('Abandoned')), 'abandoned transition props leaked');
       assert.deepEqual(errors, []);
       assert.equal(evaluations, 1);
       console.log(
         mode,
         browser.version(),
-        'verified equivalent explicit and transformed state, DI, fresh props, dynamic reads and Suspense recovery; source map and provider decisions verified.',
+        'verified equivalent explicit and transformed state, DI, fresh props, dynamic reads, Suspense recovery and abandoned-transition isolation; source map and provider decisions verified.',
       );
     } catch (e) {
       console.error(await page.locator('body').textContent(), errors);

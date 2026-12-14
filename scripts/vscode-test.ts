@@ -8,13 +8,22 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { delimiter, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
 const app =
   process.env.VSCODE_CLI ??
   resolve(root, '.tools/editors/Visual Studio Code.app/Contents/Resources/app/bin/code');
-const profile = resolve(root, '.tools/editors/vscode-profile');
+const localProfile = resolve(root, '.tools/editors/vscode-profile');
+// VS Code puts its main IPC socket inside the profile; macOS caps socket paths at 103 bytes.
+const profile =
+  localProfile.length > 80
+    ? resolve(
+        tmpdir(),
+        `joinbud-vscode-${createHash('sha256').update(root).digest('hex').slice(0, 12)}`,
+      )
+    : localProfile;
 const extensions = resolve(root, '.tools/editors/vscode-extensions');
 const fixture = resolve(root, 'test-results/editor-workspace');
 const input = resolve(root, 'target/debug/joinbud');
@@ -84,7 +93,8 @@ writeFileSync(
     engines: { vscode: '^1.91.0' },
   }),
 );
-const order = benchmark ? [false, true, true, false, false, true, true, false] : [true];
+// The functional run adds one control launch so A-90 can compare TS semantic tokens.
+const order = benchmark ? [false, true, true, false, false, true, true, false] : [true, false];
 const results = [];
 for (const enabled of order) {
   rmSync(resultPath, { force: true });
@@ -105,7 +115,8 @@ for (const enabled of order) {
       '--extensions-dir',
       extensions,
       '--extensionDevelopmentPath',
-      enabled ? resolve(root, 'editors/vscode') : control,
+      // JOINBUD_VSCODE_EXTENSION selects the bundled package stage instead of the source folder.
+      enabled ? resolve(root, process.env.JOINBUD_VSCODE_EXTENSION ?? 'editors/vscode') : control,
       '--extensionTestsPath',
       resolve(root, 'editors/vscode/test/host.cjs'),
       benchmark ? fixture : workspace,
@@ -142,10 +153,20 @@ for (const enabled of order) {
     `VS Code ${report.host}: ${enabled ? 'Joinbud enabled' : 'control'}, ${report.samples.length} verified edit/completion samples.`,
   );
 }
+if (!benchmark) {
+  const [joinbud, baseline] = results;
+  // A-90: Joinbud must leave the TypeScript semantic tokens exactly as the control host sees them.
+  if (joinbud.semanticTokens !== baseline.semanticTokens)
+    throw Error(
+      `TS semantic tokens differ with Joinbud enabled: ${joinbud.semanticTokens} vs ${baseline.semanticTokens}`,
+    );
+  if (!joinbud.routeRefactorAndNavigation || !joinbud.mixedWorkspaceAndRestart)
+    throw Error('Joinbud route features and restart were not verified in the real host');
+}
 if (benchmark)
   writeFileSync(
     resolve(root, 'test-results/editor-benchmark.json'),
-    JSON.stringify(
+    `${JSON.stringify(
       {
         platform: process.platform,
         arch: process.arch,
@@ -157,5 +178,5 @@ if (benchmark)
       },
       null,
       2,
-    ) + '\n',
+    )}\n`,
   );

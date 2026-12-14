@@ -2,7 +2,7 @@
 import { bindRequestStream, createRequestScope, type RequestScope } from '@joinbud/ssr/server';
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc/server';
 import { Editor } from './Editor';
-import { readDocument, viewer } from './request-services';
+import { liveValues, readDocument, viewer } from './request-services';
 
 function Document({ scope, revision }: { scope: RequestScope; revision: string }) {
   const record = readDocument(scope, revision);
@@ -29,6 +29,7 @@ export default async function handler(request: Request): Promise<Response> {
     await scope.close();
     return new Response('Invalid revision', { status: 400 });
   }
+  if (url.pathname === '/leak.rsc') return leak(scope, url.searchParams.get('kind'));
   try {
     const flight = renderToReadableStream(<Document scope={scope} revision={revision} />, {
       signal: scope.signal,
@@ -44,5 +45,26 @@ export default async function handler(request: Request): Promise<Response> {
   } catch (error) {
     await scope.close(error);
     throw error;
+  }
+}
+
+// Passing a live signal or request service to a Client Component is a boundary error, not data.
+const Leaky = Editor as unknown as (props: { seed: string; live: unknown }) => null;
+async function leak(scope: RequestScope, kind: string | null): Promise<Response> {
+  const values = liveValues(scope);
+  const errors: string[] = [];
+  try {
+    if (kind !== 'signal' && kind !== 'service') return new Response(null, { status: 404 });
+    const flight = renderToReadableStream(<Leaky seed="leak" live={values[kind]} />, {
+      signal: scope.signal,
+      onError: (error: unknown) => {
+        errors.push(error instanceof Error ? error.message : String(error));
+      },
+    });
+    const body = await new Response(flight).text();
+    if (!errors.length) return new Response(body, { status: 200 });
+    return new Response(errors.join('\n'), { status: 500 });
+  } finally {
+    await scope.close();
   }
 }

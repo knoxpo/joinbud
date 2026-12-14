@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { checkBrowserAsset } from './check-assets';
 import { checkLinks } from './check-links';
-import { checkRuntimeExamples, inventory } from './coverage';
-import { createProgram } from './program';
+import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
+import { publishLinks } from './guides';
+import { createProgram, entryPoints, root } from './program';
 
 // Construct a separate package for each mutation so failed samples never enter the
 // shipped surface or change a contributor's working tree.
@@ -103,4 +105,160 @@ test('a covered interface cannot hide an unexercised public function', () => {
     `${documented}\n/** Clear the collection. */\nexport declare function clear(): void;`,
   );
   expect(() => checkRuntimeExamples(entries)).toThrow('@test/item!clear');
+});
+
+test('A-47: rejects a missing type-parameter description', () => {
+  expect(() =>
+    inspect(
+      '/**\n * Wrap a value.\n * @param value - Wrapped value.\n */\nexport declare function wrap<T>(value: T): T;',
+    ),
+  ).toThrow('Missing @typeParam T');
+});
+
+test('A-47: a package without a declared entry cannot be omitted from the inventory', () => {
+  const packages = mkdtempSync(join(tmpdir(), 'joinbud-packages-'));
+  const write = (name: string, manifest: object) => {
+    mkdirSync(join(packages, name));
+    writeFileSync(join(packages, name, 'package.json'), JSON.stringify({ name, ...manifest }));
+  };
+  try {
+    write('listed', { exports: { '.': { types: './a.d.ts' }, './tools': { types: './b.d.ts' } } });
+    expect([...entryPoints(packages).keys()]).toEqual(['listed', 'listed/tools']);
+    write('omitted', {});
+    expect(() => entryPoints(packages)).toThrow('Missing public entry point for omitted');
+  } finally {
+    rmSync(packages, { recursive: true, force: true });
+  }
+});
+
+test('A-48: guide links reject a missing route and missing anchors', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'joinbud-guides-'));
+  try {
+    const guide = join(dir, 'guide.md');
+    const other = join(dir, 'other.md');
+    writeFileSync(guide, '');
+    writeFileSync(other, '# Other\n\n## Usage\n');
+    const links = new Map([
+      [guide, '/docs/guides/guide'],
+      [other, '/docs/guides/other'],
+    ]);
+    const publish = (body: string) => publishLinks(`## Local\n\n${body}`, guide, links, dir);
+    expect(
+      await publish('[a](other.md#usage) [b](/docs/guides/other#usage) [c](#local)'),
+    ).toContain('[a](/docs/guides/other#usage)');
+    for (const broken of ['/docs/guides/missing', 'other.md#missing', '#missing'])
+      await expect(publish(`[x](${broken})`)).rejects.toThrow(`Broken guide link in ${guide}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('A-50: a changed comment makes the inventory stale and survives in the shipped .d.ts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'joinbud-comment-'));
+  const pkg = join(dir, 'packages/signals');
+  const summary = 'Creates an independently owned synchronous value and its observation API.';
+  try {
+    cpSync(join(root, 'tsconfig.json'), join(dir, 'tsconfig.json'));
+    cpSync(join(root, 'packages/signals'), pkg, {
+      recursive: true,
+      filter: (path) => !/dist|node_modules|\.test\.ts$/.test(path),
+    });
+    const example = join(dir, 'counter.ts');
+    writeFileSync(
+      example,
+      readFileSync(join(root, 'apps/docs/examples/counter.ts'), 'utf8').replace(
+        "'@joinbud/signals'",
+        "'./packages/signals/dist/index.js'",
+      ),
+    );
+    const declarations = join(pkg, 'dist/index.d.ts');
+    function build() {
+      const tsc = Bun.spawnSync(
+        [join(root, 'node_modules/.bin/tsc'), '-p', 'tsconfig.build.json'],
+        {
+          cwd: pkg,
+        },
+      );
+      expect(tsc.exitCode).toBe(0);
+      const entries = inventory(
+        createProgram([declarations, example]),
+        new Map([['@joinbud/signals', declarations]]),
+        [example],
+      );
+      return inventorySnapshot(entries, (path) => basename(path, '.ts'));
+    }
+    const shipped = JSON.stringify(build());
+    const graph = join(pkg, 'src/graph.ts');
+    const changed = 'Creates a signal whose comment changed after generation.';
+    writeFileSync(graph, readFileSync(graph, 'utf8').replace(summary, changed));
+    const regenerated = build();
+    expect(() => checkSnapshot(shipped, regenerated)).toThrow('Stale API inventory');
+    checkSnapshot(JSON.stringify(regenerated), regenerated);
+    expect(regenerated.find((entry) => entry.name === 'signal')?.description).toBe(changed);
+    expect(readFileSync(join(pkg, 'dist/graph.d.ts'), 'utf8')).toContain(changed);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('A-52: browser assets reject filesystem and TypeScript program code', () => {
+  checkBrowserAsset('assets/index.js', 'const page = await fetch("/reference.json");');
+  for (const code of [
+    'import { readFileSync } from "node:fs";',
+    'const program = ts.createProgram(files, options);',
+    'program.getTypeChecker();',
+  ])
+    expect(() => checkBrowserAsset('assets/index.js', code)).toThrow();
+});
+
+test('A-53: callable, generic recursive, remarks, links and braces produce escaped records', () => {
+  const entries = inspect(
+    `/**
+ * Callable value cell; see {@link Tree}. Render \\{value\\} literally.
+ * @remarks Writes notify observers in \\{subscription\\} order.
+ * @typeParam T - Stored value type.
+ */
+export interface Cell<T> {
+  /** Read the current value. */
+  (): T;
+  /**
+   * Replace the value.
+   * @param value - Next value.
+   */
+  set(value: T): void;
+}
+/**
+ * Recursive tree.
+ * @typeParam T - Value type.
+ */
+export interface Tree<T> {
+  /** Node value. */
+  value: T;
+  /** Child nodes in traversal order. */
+  children: Tree<T>[];
+}`,
+    'import type { Cell, Tree } from "./api"; declare const c: Cell<number>; export const t: Tree<number> = { value: c(), children: [] };',
+  );
+  checkLinks(entries);
+  const cell = entries.find((e) => e.name === 'Cell');
+  expect(cell?.description).toBe(
+    'Callable value cell; see {@link Tree}. Render {value} literally.',
+  );
+  expect(cell?.notes).toEqual([
+    '@remarks Writes notify observers in {subscription} order.',
+    '@typeParam T - Stored value type.',
+  ]);
+  expect(cell?.members.map((m) => m.name)).toEqual(['()', 'set']);
+  expect(entries.find((e) => e.name === 'Tree')?.members.map((m) => m.signature)).toEqual([
+    'value: T;',
+    'children: Tree<T>[];',
+  ]);
+  // An unescaped brace is an ambiguous inline tag, so the gate rejects it before publishing.
+  expect(() =>
+    inspect(documented.replace('Stable collection key.', 'Stable {key} value.')),
+  ).toThrow('TSDoc inline tag');
+  // Guides are not compiled as MDX: braces stay text and raw HTML is escaped.
+  expect(
+    Bun.markdown.html('Text {value} <script>x</script>', { noHtmlBlocks: true, noHtmlSpans: true }),
+  ).toBe('<p>Text {value} &lt;script&gt;x&lt;/script&gt;</p>\n');
 });
