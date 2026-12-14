@@ -16,7 +16,7 @@ import {
   examplePaths,
   root,
 } from './program';
-import { exampleRegions, regionUsing, withoutMarkers } from './regions';
+import { exampleRegions, regionUsing, teachingCode, withoutMarkers } from './regions';
 
 const packages = entryPoints();
 const program = createProgram([...packages.values(), ...examplePaths]);
@@ -46,6 +46,7 @@ const highlight = highlightTokens;
 const files: GuideFile[] = await guideFiles();
 /** Sidebar groups of the Examples tab. Group folders keep URLs at `/docs/examples/<slug>`. */
 const exampleTopics: Record<string, string[]> = {
+  'Compared with React': ['cart-react', 'cart-zustand', 'cart-joinbud'],
   Signals: ['counter', 'signals-react', 'reactivity', 'observable'],
   'Dependency injection': ['injector', 'feature'],
   Forms: ['forms', 'contact-fields', 'form-controls', 'invoice-controls'],
@@ -71,6 +72,9 @@ const exampleTitles: Record<string, string> = {
   'route-server': 'Server route data',
   streaming: 'Streaming and hydration',
   'invoice-controls': 'Invoice editor',
+  'cart-react': 'Cart in plain React',
+  'cart-zustand': 'Cart with Zustand',
+  'cart-joinbud': 'Cart with Joinbud',
 };
 const titleOf = (slug: string) =>
   exampleTitles[slug] ?? slug[0].toUpperCase() + slug.slice(1).replaceAll('-', ' ');
@@ -95,7 +99,12 @@ for (const path of examplePaths) {
       section: 'Examples',
       description,
       source: path.slice(root.length + 1),
-      code: highlight(code, path.endsWith('.tsx') ? 'tsx' : 'typescript'),
+      // Only the teaching code: the verification below the regions runs in CI, not on the page.
+      // App sources such as apps/invoice have no regions and are shown whole.
+      code: highlight(
+        regions.size ? teachingCode(source, path) : code,
+        path.endsWith('.tsx') ? 'tsx' : 'typescript',
+      ),
       // The teaching regions without verification, for previews such as the home page.
       usage: regions.size
         ? {

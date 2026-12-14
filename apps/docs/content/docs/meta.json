@@ -1,6 +1,9 @@
 {
   "sections": [
-    { "title": "Getting started", "pages": ["index", "installation", "quick-start"] },
+    {
+      "title": "Getting started",
+      "pages": ["index", "installation", "quick-start", "compared"]
+    },
     {
       "title": "Concepts",
       "pages": [
@@ -14,6 +17,9 @@
         "compiler"
       ]
     },
-    { "title": "Tooling", "pages": ["cli", "editors"] }
+    {
+      "title": "Tooling",
+      "pages": ["cli", "editors"]
+    }
   ]
 }

@@ -289,7 +289,7 @@ function ApiBody({ page, pages }: { page: ReferencePage; pages: ReferencePage[] 
           <h2 id="usage">Usage</h2>
           <Code tokens={page.usage.code} page={page} pages={pages} />
           <p>
-            <Link to={page.usage.example}>See the complete, checked example</Link>
+            <Link to={page.usage.example}>See the complete example</Link>
           </p>
         </>
       )}

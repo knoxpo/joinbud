@@ -42,9 +42,20 @@ const prepared = await prepareRouteDocument(
   serverMatcher,
   serverOptions,
 );
-// A Response means a redirect or a denial: send it as is. Otherwise render the page
-// and embed `prepared.transfer` as JSON, then call prepared.close().
+let transferJson = '';
+if (prepared instanceof Response) {
+  // A redirect or a denial: send it to the browser as is.
+} else {
+  // Render the page with this JSON in a <script type="application/json"> tag,
+  // then release the request's services.
+  transferJson = JSON.stringify(prepared.transfer);
+  prepared.close();
+}
 // #endregion
+
+// The browser's data requests reach the server handler in this same process.
+globalThis.fetch = ((url: string, init: RequestInit) =>
+  handleRouteData(new Request(url, init), serverMatcher, serverOptions)) as typeof fetch;
 
 // #region hydrate
 // The browser's routes need no policies: the server already approved this data.
@@ -52,31 +63,17 @@ const clientRoutes = defineRoutes([{ id: 'account', path: 'account/:id' }]);
 const clientMatcher = createRouteMatcher(clientRoutes, { rootId: 'account' });
 
 // Later navigations fetch guarded data from the server's route data endpoint.
-const loadData = createRouteDataLoader(
-  'https://example.com/data',
-  serverOptions.generation,
-  fetchFromServer,
-);
+const loadData = createRouteDataLoader('https://example.com/data', serverOptions.generation);
 const browserRoot = createInjector();
 const client = createNavigation(clientMatcher, { injector: browserRoot, loadData });
 
-// Read the embedded transfer and adopt it, without running resolvers again.
-const transfer = readRouteTransfer(readEmbeddedTransfer());
+// Read the JSON the server embedded in the page and adopt it, without running resolvers again.
+const transfer = readRouteTransfer(JSON.parse(transferJson));
 const hydrated = await client.hydrate(transfer, serverOptions.generation, '/account/sam');
 // #endregion
 
 // Verification: CI runs this file, so the snippets above cannot drift from the API.
-// The transfer travels through JSON, as it would inside the HTML document.
-function readEmbeddedTransfer() {
-  assert(!(prepared instanceof Response));
-  return JSON.parse(JSON.stringify(prepared.transfer));
-}
-assert(!(prepared instanceof Response));
-prepared.close();
-// This example delivers real Fetch requests to the server handler in the same process.
-function fetchFromServer(url: string, init: RequestInit) {
-  return handleRouteData(new Request(url, init), serverMatcher, serverOptions);
-}
+assert(transferJson, 'the account page was prepared, not redirected');
 
 assert.equal(hydrated.status, 'committed');
 assert.equal(transfer.routes[0].data.greeting, 'Hello sam');

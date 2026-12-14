@@ -25,11 +25,11 @@ function openRequest(signal: AbortSignal, user: string) {
 }
 // #endregion
 
+// #region web-stream
 function Checkout({ user }: { user: string }) {
   return createElement('h1', null, `Checkout for ${user}`);
 }
 
-// #region web-stream
 // Bun.serve and other Web Streams hosts: answer with the HTML stream.
 async function handleCheckout(request: Request) {
   const scope = openRequest(request.signal, 'Ada');

@@ -59,8 +59,10 @@ if (opened.status === 'committed') {
 // #region confirm
 // Register one confirmation UI for the app. settle(true) means the user chose Leave.
 const confirmation = createLeaveConfirmation((options, settle) => {
-  const dialog = openLeaveDialog(options.message, settle);
-  return () => dialog.close(); // runs if the navigation is abandoned first
+  // Open your app's own dialog here; window.confirm keeps the example short.
+  settle(confirm(options.message));
+  // Return a cleanup that closes the dialog if the navigation is abandoned first.
+  return () => {};
 });
 const confirmingApp = createInjector({
   providers: [{ provide: LEAVE_CONFIRMATION, useValue: confirmation }],
@@ -78,13 +80,12 @@ const confirmUnsaved: LeaveGuard = async (ctx) => {
 // #endregion
 
 // Verification: CI runs this file, so the snippets above cannot drift from the API.
-// A stand-in dialog: the user's answers are queued here instead of clicked.
+// A stand-in for confirm(): the user's answers are queued here instead of clicked.
 const answers: boolean[] = [];
-function openLeaveDialog(message: string, settle: (leave: boolean) => void) {
+globalThis.confirm = (message) => {
   assert.ok(message);
-  queueMicrotask(() => settle(answers.shift() ?? false));
-  return { close() {} };
-}
+  return answers.shift() ?? false;
+};
 
 try {
   assert(opened.status === 'committed');

@@ -8,7 +8,7 @@ import { signal } from '@joinbud/signals';
 import { reactiveMap, reactiveSet, store } from '@joinbud/store';
 import { renderToString } from 'react-dom/server';
 
-// The example talks to this in-memory stand-in for a shop API, so it runs offline.
+// The example's requests go to this in-memory stand-in for a shop API, so it runs offline.
 const requests: string[] = [];
 async function shopApi(request: Request) {
   const { pathname } = new URL(request.url);
@@ -17,12 +17,13 @@ async function shopApi(request: Request) {
   const id = Number(pathname.split('/').at(-1));
   return Response.json({ id, name: id === 7 ? 'Standing desk' : 'Desk lamp', price: 480 });
 }
+globalThis.fetch = shopApi as typeof fetch;
 
 // #region http
 // One client per application or server request. Nothing is shared globally.
 const shop = createHttpClient({
   baseUrl: 'https://shop.example/api/',
-  fetch: shopApi, // optional; defaults to the global fetch
+  // Pass `fetch` to use another transport; it defaults to the global fetch.
 });
 
 interface Product {

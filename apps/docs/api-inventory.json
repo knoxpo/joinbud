@@ -612,6 +612,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/cart-joinbud",
       "/docs/examples/reactivity",
       "/docs/examples/signals-react",
       "/docs/examples/streaming"
@@ -726,6 +727,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/cart-joinbud",
       "/docs/examples/injector",
       "/docs/examples/resources",
       "/docs/examples/route-navigation",
@@ -2108,7 +2110,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/feature", "/docs/examples/resources"]
+    "examples": [
+      "/docs/examples/cart-joinbud",
+      "/docs/examples/feature",
+      "/docs/examples/resources"
+    ]
   },
   {
     "name": "InjectionProviderProps",
@@ -3991,7 +3997,7 @@
         "notes": []
       },
       {
-        "name": "__@resultType@6462",
+        "name": "__@resultType@6774",
         "description": "Resolved type witness, absent at runtime.",
         "signature": "readonly [resultType]?: V;",
         "notes": []
@@ -5160,6 +5166,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/cart-joinbud",
       "/docs/examples/feature",
       "/docs/examples/injector",
       "/docs/examples/resources",
@@ -5200,7 +5207,7 @@
         "notes": []
       },
       {
-        "name": "__@valueType@2034",
+        "name": "__@valueType@188",
         "description": "Type witness for the resolved value, absent at runtime.",
         "signature": "readonly [valueType]?: T;",
         "notes": []
@@ -5254,7 +5261,7 @@
         "notes": []
       },
       {
-        "name": "__@model@1710",
+        "name": "__@model@2125",
         "description": "Phantom type witness, absent from serialized form data.",
         "signature": "readonly [model]?: T;",
         "notes": []
@@ -5277,6 +5284,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/cart-joinbud",
       "/docs/examples/compiler-build",
       "/docs/examples/counter",
       "/docs/examples/feature",
@@ -5566,7 +5574,7 @@
         "notes": []
       },
       {
-        "name": "__@valueType@2034",
+        "name": "__@valueType@188",
         "description": "Type witness for the resolved value, absent at runtime.",
         "signature": "readonly [valueType]?: T;",
         "notes": []
@@ -5863,6 +5871,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/cart-joinbud",
       "/docs/examples/feature",
       "/docs/examples/resources",
       "/docs/examples/invoice-controls"
@@ -5949,6 +5958,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/cart-joinbud",
       "/docs/examples/feature",
       "/docs/examples/resources",
       "/docs/examples/signals-react",

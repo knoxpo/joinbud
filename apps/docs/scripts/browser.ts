@@ -94,7 +94,10 @@ try {
     await page.getByRole('heading', { name: 'Counter', level: 1 }).waitFor();
     await page.reload();
     await page.getByRole('heading', { name: 'Counter', level: 1 }).waitFor();
-    assert.ok((await page.locator('pre').first().textContent())?.includes('unsubscribe()'));
+    const counterCode = await page.locator('pre').first().textContent();
+    // Example pages show the teaching code only, never the verification below it.
+    assert.ok(counterCode?.includes('currentCount.subscribe('));
+    assert.ok(!counterCode?.includes('assert'));
     dialog = await openSearch('thereisnosuchsymbol');
     await dialog.getByText('No matching pages.').waitFor();
     await page.keyboard.press('Escape');

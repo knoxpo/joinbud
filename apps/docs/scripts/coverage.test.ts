@@ -7,7 +7,7 @@ import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
 import { embedExamples, publishLinks } from './guides';
 import { createProgram, entryPoints, root } from './program';
-import { exampleRegions, regionUsing, withoutMarkers } from './regions';
+import { exampleRegions, regionUsing, teachingCode, withoutMarkers } from './regions';
 
 // Construct a separate package for each mutation so failed samples never enter the
 // shipped surface or change a contributor's working tree.
@@ -268,7 +268,8 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
   const dir = mkdtempSync(join(tmpdir(), 'joinbud-regions-'));
   try {
     const source = [
-      "import { signal } from '@joinbud/signals';",
+      "import assert from 'node:assert/strict';",
+      "import { computed, signal } from '@joinbud/signals';",
       '// #region basics',
       '  const count = signal(0);',
       '  count.set(1);',
@@ -286,7 +287,12 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
     expect(embedded).toContain('```ts\nconst count = signal(0);\ncount.set(1);\n```');
     expect(embedded).not.toContain('assert');
     expect(embedded).toContain('(/docs/examples/counter)');
-    expect(await embedExamples('::example counter', 'guide.md', dir)).toContain('assert(');
+    // Whole-example pages and embeds show only the imports the teaching code uses, then the regions.
+    expect(teachingCode(source)).toBe(
+      "import { signal } from '@joinbud/signals';\n\nconst count = signal(0);\ncount.set(1);",
+    );
+    expect(await embedExamples('::example counter', 'guide.md', dir)).not.toContain('assert');
+    expect(() => teachingCode('const x = 1;')).toThrow('has no #region teaching code');
     await expect(embedExamples('::example counter#missing', 'guide.md', dir)).rejects.toThrow(
       'Unknown region counter#missing in guide.md',
     );

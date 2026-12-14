@@ -4,7 +4,7 @@ import type { ReferencePage, TocEntry } from '../src/model';
 import { content, figures, hash } from './figures';
 import { highlightHtml } from './highlight';
 import { docsDir, root } from './program';
-import { exampleRegions } from './regions';
+import { exampleRegions, teachingCode } from './regions';
 
 const githubBlob = 'https://github.com/knoxpo/joinbud/blob/main';
 
@@ -159,24 +159,15 @@ export async function embedExamples(
         throw new Error(`Unknown example ${slug} in ${path}`);
       });
     const regions = exampleRegions(file.code, slug);
-    const code = region ? regions.get(region) : file.code.trimEnd();
+    const code = region ? regions.get(region) : teachingCode(file.code, slug);
     if (code === undefined) throw new Error(`Unknown region ${slug}#${region} in ${path}`);
     const link = region
-      ? `[See the complete, checked example](/docs/examples/${slug})`
+      ? `[See the complete example](/docs/examples/${slug})`
       : `[Open the ${slug} example](/docs/examples/${slug})`;
-    body = body.replace(
-      line,
-      `\x60\x60\x60${file.lang}\n${region ? code : stripMarkers(code)}\n\x60\x60\x60\n\n${link}`,
-    );
+    body = body.replace(line, `\x60\x60\x60${file.lang}\n${code}\n\x60\x60\x60\n\n${link}`);
   }
   return body;
 }
-
-const stripMarkers = (code: string) =>
-  code
-    .split('\n')
-    .filter((line) => !/^\s*\/\/ #(end)?region\b/.test(line))
-    .join('\n');
 
 function tableOfContents(html: string): TocEntry[] {
   return Array.from(html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g), (match) => ({
