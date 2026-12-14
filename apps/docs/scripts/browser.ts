@@ -64,6 +64,12 @@ try {
     await page.getByRole('heading', { name: 'CompilerInput', level: 1 }).waitFor();
     const rows = await page.locator('#nd-page pre code .line').count();
     assert.ok(rows >= 5 && rows <= 12, `CompilerInput signature has ${rows} lines`);
+    // The code card is the CodeBlock figure; the <pre> inside it must not draw a second card.
+    const nestedBorder = await page
+      .locator('#nd-page figure pre')
+      .first()
+      .evaluate((pre) => getComputedStyle(pre).borderTopWidth);
+    assert.equal(nestedBorder, '0px', 'API code renders a card inside a card');
     await page.goto(`http://127.0.0.1:${address.port}/docs`);
     await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
     const openSearch = async (query: string) => {

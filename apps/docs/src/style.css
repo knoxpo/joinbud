@@ -127,8 +127,9 @@ article img.jb-figure-dark,
   }
 }
 
-/* Build-highlighted code in authored guides: one block, not per-line inline code. */
-#nd-page .prose pre.shiki {
+/* Build-highlighted code in authored guides: one block, not per-line inline code.
+   Code rendered by the Fumadocs CodeBlock already sits in a card <figure>, so it is excluded. */
+#nd-page .prose pre.shiki:not(figure pre) {
   margin-block: 1.25rem;
   padding-block: 0.875rem;
   overflow-x: auto;
