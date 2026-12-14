@@ -147,6 +147,7 @@ jobs:
     environment: release
     permissions:
       contents: write
+      # npm provenance and VS Code Marketplace trusted publishing (vsce --oidc).
       id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -173,6 +174,5 @@ jobs:
       - name: Publish to npm, the VS Code Marketplace and Open VSX
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: bun scripts/release.ts publish --yes

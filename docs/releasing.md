@@ -14,9 +14,9 @@ Supported CLI targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-un
 ## One-time setup
 
 1. **npm.** Create the `joinbud` organization on npmjs.com so the `@joinbud` scope belongs to the project. Add an automation token with publish rights as the `NPM_TOKEN` secret.
-2. **VS Code Marketplace.** Create the `joinbud` publisher at marketplace.visualstudio.com/manage. Add an Azure DevOps token with the Marketplace › Manage scope as `VSCE_PAT`.
+2. **VS Code Marketplace.** Create the `joinbud` publisher at marketplace.visualstudio.com/manage. Under **Trusted Publishing**, add a GitHub Actions policy for owner `knoxpo`, repository `joinbud`, workflow `release.yml` and environment `release`. The workflow then publishes with `vsce publish --oidc` and needs no stored token. To publish from your own machine instead, set `VSCE_PAT` to an Azure DevOps token with the Marketplace › Manage scope, created by the same Microsoft account that owns the publisher.
 3. **Open VSX.** Sign in at open-vsx.org, create the `joinbud` namespace (`npx ovsx create-namespace joinbud`) and add the token as `OVSX_PAT`.
-4. **GitHub.** Create a `release` environment under Settings › Environments with required reviewers, and store the three secrets there rather than as repository secrets.
+4. **GitHub.** Create a `release` environment under Settings › Environments with required reviewers, and store `NPM_TOKEN` and `OVSX_PAT` there rather than as repository secrets.
 
 ## Build and check locally
 

@@ -68,6 +68,17 @@ const platforms: Record<
   'x86_64-pc-windows-msvc': { npm: 'win32-x64', os: 'win32', cpu: 'x64', exe: '.exe' },
 };
 
+/** Resolve a dev dependency's CLI from its package.json `bin`, failing if the file is missing. */
+function packageBin(name: string, bin: string) {
+  const dir = join(root, 'node_modules', name);
+  const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  const entry = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.[bin];
+  assert(entry, `${name} declares no "${bin}" bin`);
+  const path = join(dir, entry);
+  assert(existsSync(path), `${name} bin ${entry} is missing; run bun install`);
+  return path;
+}
+
 function run(cmd: string[], cwd = root, env: Record<string, string | undefined> = process.env) {
   const result = Bun.spawnSync(cmd, { cwd, env, stdout: 'inherit', stderr: 'inherit' });
   assert.equal(result.exitCode, 0, `${cmd.join(' ')} failed in ${cwd}`);
@@ -360,7 +371,7 @@ function publish() {
       stdout: 'pipe',
       stderr: 'ignore',
     });
-    if (live && existing.exitCode === 0 && existing.stdout.toString().trim() === version) {
+    if (existing.exitCode === 0 && existing.stdout.toString().trim() === version) {
       console.log(`${name}@${version} is already published; skipping.`);
       continue;
     }
@@ -378,18 +389,28 @@ function publish() {
   }
   const vsix = readdirSync(dirs.vscode).find((file) => file.endsWith('.vsix'));
   assert(vsix, 'Missing .vsix; run the editors step');
-  const vsce = join(root, 'node_modules/@vscode/vsce/vsce');
-  const ovsx = join(root, 'node_modules/ovsx/lib/ovsx');
+  const vsce = packageBin('@vscode/vsce', 'vsce');
+  const ovsx = packageBin('ovsx', 'ovsx');
+  // Both CLIs must start before anything is published, so a broken entry point fails the dry run.
+  for (const cli of [vsce, ovsx]) run([process.execPath, cli, '--version']);
+  const packagePath = join(dirs.vscode, vsix);
   if (live) {
+    // In GitHub Actions the Marketplace accepts the job's OIDC identity through the publisher's
+    // trusted publishing policy, so no token is stored. A local publish still uses VSCE_PAT.
+    const marketplaceAuth = process.env.GITHUB_ACTIONS === 'true' ? ['--oidc'] : [];
+    if (!marketplaceAuth.length)
+      assert(process.env.VSCE_PAT, 'Set VSCE_PAT to publish to the VS Code Marketplace locally');
     run([
       process.execPath,
       vsce,
       'publish',
+      ...marketplaceAuth,
       '--skip-duplicate',
       '--packagePath',
-      join(dirs.vscode, vsix),
+      packagePath,
     ]);
-    run([process.execPath, ovsx, 'publish', '--skip-duplicate', join(dirs.vscode, vsix)]);
+    assert(process.env.OVSX_PAT, 'Set OVSX_PAT to publish to Open VSX');
+    run([process.execPath, ovsx, 'publish', '--skip-duplicate', packagePath]);
   } else {
     console.log(`dry run: would publish ${vsix} to the VS Code Marketplace and Open VSX`);
   }
