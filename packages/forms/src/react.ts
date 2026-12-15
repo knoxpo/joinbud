@@ -1,4 +1,5 @@
 import { useSignalValue } from '@joinbud/react';
+import type { ReadonlySignal } from '@joinbud/signals';
 import {
   type ChangeEvent,
   type CompositionEvent,
@@ -10,6 +11,7 @@ import {
   useState,
 } from 'react';
 import type { FormActions, FormNode, ValidationResult } from './index.js';
+import { BINDING, type FieldState } from './tree.js';
 
 /** Accessible identity shared by a native control, its label and its error message. */
 export interface FieldAttributes {
@@ -59,12 +61,12 @@ export interface FieldBinding<T> {
  */
 export function useField<T>(node: FormNode<T>): FieldBinding<T> {
   const id = useId();
-  const value = useSignalValue(node.value);
-  const disabled = useSignalValue(node.disabled);
-  const readonly = useSignalValue(node.readonly);
-  const hidden = useSignalValue(node.hidden);
-  const issues = useSignalValue(node.errors);
-  const invalid = useSignalValue(node.invalid);
+  // One subscription per control: the node publishes everything rendered here as one snapshot.
+  const state = useSignalValue(
+    (node as unknown as { [BINDING]: ReadonlySignal<FieldState> })[BINDING],
+  );
+  const value = state.value as T;
+  const { disabled, readonly, hidden, issues, invalid } = state;
   const errorId = `${id}-errors`;
   return {
     value,
@@ -252,7 +254,14 @@ export function handleSubmit<O>(
   return async (event) => {
     event.preventDefault();
     const element = event.currentTarget;
-    const result = await model.submit(save);
+    let result: ValidationResult<O>;
+    try {
+      result = await model.submit(save);
+    } catch (error) {
+      // React ignores the handler's promise, so a rejecting save would be unhandled.
+      reportError(error);
+      return;
+    }
     if (result.status === 'invalid' || result.status === 'failed') {
       const failed = new Set(result.issues.map((issue) => issue.nodeId));
       for (const input of element.querySelectorAll<HTMLElement>('[data-joinbud-field]')) {

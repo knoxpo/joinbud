@@ -102,8 +102,8 @@ export function toSignal<T>(
     status.set('disposed');
   });
   return Object.assign(() => value(), {
-    peek: value.peek,
-    subscribe: value.subscribe,
+    peek: () => value.peek(),
+    subscribe: (...args: Parameters<typeof value.subscribe>) => value.subscribe(...args),
     status: status.asReadonly(),
     error: error.asReadonly(),
   });

@@ -7,6 +7,7 @@ import {
   createRouteMatcher,
   defineRoutes,
   readRouteTransfer,
+  serializeRouteTransfer,
 } from '@joinbud/router';
 import {
   handleRouteData,
@@ -48,7 +49,7 @@ if (prepared instanceof Response) {
 } else {
   // Render the page with this JSON in a <script type="application/json"> tag,
   // then release the request's services.
-  transferJson = JSON.stringify(prepared.transfer);
+  transferJson = serializeRouteTransfer(prepared.transfer);
   prepared.close();
 }
 // #endregion

@@ -17,7 +17,7 @@ Form snapshots version 1 contain plain data, node IDs, accepted topology and int
 
 ## Validation and submission
 
-Rules supplied with validateWith operate on the selected subtree. A root Standard Schema receives the entire immutable editable value including disabled fields. Local rules skip disabled controls. A rule's transformed output only becomes submission data when it is the root schema. The form retains the editable input.
+Rules supplied with validateWith operate on the selected subtree. A root Standard Schema receives the entire editable value including disabled fields. Value snapshots are frozen outside production builds. Local rules skip disabled controls. A rule's transformed output only becomes submission data when it is the root schema. The form retains the editable input.
 
 | Transition                                       | Visible state                       |
 | ------------------------------------------------ | ----------------------------------- |

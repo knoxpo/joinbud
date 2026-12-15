@@ -47,7 +47,7 @@ Caching is opt-in, and a cache is an object you create and pass in. Only resourc
 - `key` turns params into a string. Namespace it, as in `product/${id}`, so different kinds of data never collide.
 - `maxAgeMs` is how long a completed result is reused. With `0`, only loads that overlap in time share one request.
 
-When two resources ask for the same key while it is loading, they share one load. If every resource that wanted it is cancelled, the shared load is aborted too. A failed load is not cached. `refresh()` ignores a completed entry and loads again, and the new result replaces it.
+When two resources ask for the same key while it is loading, they share one load. If every resource that wanted it is cancelled, the shared load is aborted too. A failed load is not cached. `refresh()` ignores the cached entry, completed or still loading, and starts a new load whose result replaces it. Resources already waiting on the earlier load still receive its result.
 
 When the cache is full, the oldest completed entry is evicted. If every entry is still loading, a load with a new key fails with `Resource cache capacity reached`. `cache.clear()` evicts every entry and aborts the loads in progress.
 

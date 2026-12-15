@@ -354,7 +354,7 @@ impl<'a> Visit<'a> for RenderCalls<'_, '_> {
 pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
     let alloc = Allocator::default();
     let parsed = Source::from_str(
-        source,
+        crate::bounded(source),
         SourceType::from_path(file).map_err(|e| e.to_string())?,
         &alloc,
     )

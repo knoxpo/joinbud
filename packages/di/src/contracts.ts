@@ -104,6 +104,8 @@ type CheckedProviders<P extends readonly Provider[]> = { [K in keyof P]: Checked
 export interface InjectorOptions<P extends readonly Provider[] = readonly Provider[]> {
   /** Providers considered in order. Duplicate single providers require explicit replacement. */
   providers?: P & NoInfer<CheckedProviders<P>>;
+  /** Receives failures from effects owned by this injector's services. Children inherit it. */
+  onError?: (error: unknown) => void;
 }
 
 /** Controls where resolution starts, how far it walks, and how misses are reported. */

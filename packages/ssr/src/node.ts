@@ -64,9 +64,12 @@ export function pipeRequest(
           if (!settled) renderer?.pipe(destination);
         },
         onShellError: fail,
-        onError(error) {
-          onError?.(error);
-        },
+        // Without a caller handler React logs late boundary errors itself.
+        ...(onError && {
+          onError(error: unknown) {
+            onError(error);
+          },
+        }),
       });
     } catch (error) {
       fail(error);

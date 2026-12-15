@@ -24,7 +24,7 @@ Start the slow work before rendering, through `scope.load`, and pass the promise
 
 ::example rendering-document#handler
 
-The scope stays open until the stream ends, fails or is cancelled, or the request aborts. Then the stream function closes it, which aborts unfinished loads and disposes the request's injector. You do not call `scope.close()` yourself.
+The scope stays open until the stream ends, fails or is cancelled, or the request aborts. Then the stream function closes it, which aborts unfinished loads and disposes the request's injector. You do not call `scope.close()` yourself. Once the last byte is delivered the response finishes at once; it does not wait for a load that ignores its abort signal, and an error thrown while the scope closes is logged.
 
 The shorter checkout example shows the same function with a service read through `scope.load`:
 
@@ -38,7 +38,7 @@ The shorter checkout example shows the same function with a service read through
 
 ## Errors
 
-Both functions take an optional `onError` callback. If a component throws before the shell is ready, `renderRequestStream` rejects and `pipeRequest` rejects and destroys the writable; send an error page instead. If a component inside a Suspense boundary throws after the shell was sent, React switches that boundary to client rendering. `onError` receives the error, and the scope stays open until the rest of the stream is delivered.
+Both functions take an optional `onError` callback. If a component throws before the shell is ready, `renderRequestStream` rejects and `pipeRequest` rejects and destroys the writable; send an error page instead. If a component inside a Suspense boundary throws after the shell was sent, React switches that boundary to client rendering. `onError` receives the error, and the scope stays open until the rest of the stream is delivered. Without an `onError`, React logs the error itself.
 
 ## Other streams
 

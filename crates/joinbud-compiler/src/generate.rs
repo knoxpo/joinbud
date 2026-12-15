@@ -122,10 +122,8 @@ impl Build {
         Ok(())
     }
     fn read(&mut self, file: &Path) -> io::Result<String> {
-        if fs::metadata(file)?.len() > 1_048_576 {
-            return Err(err("route source exceeds 1 MiB"));
-        }
-        let text = fs::read_to_string(file)?;
+        let text = String::from_utf8(route_project::read_regular(file, 1_048_576)?)
+            .map_err(|_| err("route source is not UTF-8"))?;
         self.track(file, text.clone())?;
         Ok(text)
     }
@@ -416,8 +414,10 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
     if let Some(entry) = cfg.entry {
         let file = inside(&root, &entry)?;
         let export = cfg.export_name.as_deref().unwrap_or("routes");
-        let manifest: serde_json::Value =
-            serde_json::from_slice(&fs::read(root.join("package.json"))?)?;
+        let manifest: serde_json::Value = serde_json::from_slice(&route_project::read_regular(
+            &root.join("package.json"),
+            1 << 20,
+        )?)?;
         if ![
             "dependencies",
             "devDependencies",
@@ -513,7 +513,10 @@ function missingTarget(): Record<string, TargetPolicy> {{ throw Error('Target po
 const knownIds = new Set<string>({});
 for (const id of Object.keys(targetPolicies)) if (!knownIds.has(id)) throw Error('Unknown policy route ' + id);
 export const routes = attachPolicies(authored, targetPolicies) as unknown as Saved<typeof authored>;"#,
-            serde_json::to_string(&targets)?,
+            // U+2028 and U+2029 end a line in TypeScript and would end this comment.
+            serde_json::to_string(&targets)?
+                .replace('\u{2028}', "\\u2028")
+                .replace('\u{2029}', "\\u2029"),
             include_str!("route-policies.ts.inc"),
             serde_json::to_string(&build.ids)?
         )

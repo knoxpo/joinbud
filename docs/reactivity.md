@@ -12,6 +12,12 @@ A computed value is lazy and memoized. Each evaluation records the dependencies 
 
 `select` projects one value with optional custom equality. `combine` reads a tuple in order and optionally projects its values. `mergeSignals` produces a read-only record of the supplied names and reuses the previous object while their values compare equal. Aggregates represent the latest snapshots. A linked signal remembers the previous source and effective value, including a manual override. A changed source runs its computation again so the application can preserve a still-valid selection or choose a replacement. Manual writes never write back to the source. Supply explicit source and output type arguments when TypeScript must infer the output from a callback that also reads its previous value, for example `linkedSignal<string[], string>(...)`.
 
+## Detached members
+
+A signal is one function: calling it reads the value. That call and `set` are bound to the signal and can be passed around on their own, for example `onChange={draft.set}` or the signal itself as a `getSnapshot`. The other methods (`peek`, `subscribe`, `update`, `asReadonly`) are shared by every signal and find theirs through the call, so they must be called on the signal: `draft.update(fn)`. `useSignalValue` binds `subscribe` and `peek` for React's external store.
+
+Form controls keep every method on the control: call `field.setValue(next)`.
+
 ## Batches and observers
 
 Values change synchronously. Even inside a batch, an explicit read sees coherent derived values from all preceding writes. The outermost batch deduplicates pending observer work. Value subscribers receive the settled value only when it differs from their last delivery. Unsubscription is idempotent and suppresses queued delivery. A throwing value observer leaves unrelated observers runnable; synchronous notification reports callback errors after the queue settles.
@@ -34,4 +40,4 @@ The [v1.4 PRD](specification/v1.4/Joinbud_PRD.md) describes the reactive contrac
 
 A new scope is inactive. Register effects and watches synchronously inside `scope.run`, then call `activate`. Each active period starts with a fresh observation. Deactivation detaches subscriptions and invokes cleanups in reverse registration order. Disposal also runs finalizers in reverse registration order. Each scope owns its own scheduling queue.
 
-A queued job checks whether an observed value changed. Callbacks in one microtask settle even if a sibling throws. The scope's `onError` receives the failure or an aggregate after the queue drains. An explicit `flushEffects(scope)` reports failures synchronously. A single flush permits up to 100 rounds of requeued work before reporting a loop.
+A queued job checks whether an observed value changed. Callbacks in one microtask settle even if a sibling throws. The scope's `onError` receives the failure or an aggregate after the queue drains. Without one the failure is reported to the page's global `error` event, or logged where no document exists; it is never rethrown from the microtask. An explicit `flushEffects(scope)` reports failures synchronously. A single flush permits up to 100 rounds of requeued work before reporting a loop.

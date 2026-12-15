@@ -164,6 +164,10 @@ fn serve(mut reader: impl Read, mut writer: impl Write) -> io::Result<()> {
 }
 
 fn main() -> ExitCode {
+    joinbud_analysis::on_analysis_stack(run)
+}
+
+fn run() -> ExitCode {
     if std::env::args().skip(1).collect::<Vec<_>>() != ["--stdio"] {
         eprintln!("usage: joinbud-compiler --stdio");
         return ExitCode::FAILURE;

@@ -42,39 +42,85 @@ export interface State {
   children: WritableSignal<readonly Child[]>;
   base: WritableSignal<Saved>;
   scalar: WritableSignal<unknown>;
-  stops: Set<() => void>;
-  flags: Record<'dirty' | 'touched' | 'disabled' | 'readonly' | 'hidden', WritableSignal<boolean>>;
+  /** Live subscriptions to guarded views, released on disposal. Created on first use. */
+  stops: Set<() => void> | undefined;
+  /** Unguarded derived signals for the model's own reads. The public `api` hands out
+   * guarded views of them, built when first asked for. */
+  value: ReadonlySignal<unknown>;
+  /** Built on first use through `statusOf` and `dirtyOf`: most nodes are never asked. */
+  status: ReadonlySignal<FormStatus> | undefined;
+  dirty: ReadonlySignal<boolean> | undefined;
+  /** Own dirty and touched bits. */
+  bits: WritableSignal<number>;
+  /** Own disabled, readonly and hidden bits. Kept apart from `bits` so that an edit, which
+   * sets dirty, does not invalidate the inherited mask and every status that reads it. */
+  mode: WritableSignal<number>;
+  /** Own disabled, readonly and hidden bits combined with every ancestor's. */
+  inherited: ReadonlySignal<number>;
   issues: WritableSignal<readonly FormIssue[]>;
   validation: WritableSignal<FormStatus>;
 }
 
 const empty = Object.freeze([]);
+
+declare const process: { env: { NODE_ENV?: string } };
+// Value snapshots, child lists and control maps must not be mutated by callers. Outside
+// production they are frozen so that a mutation throws. A production build skips it: freezing
+// a 1,000-row array costs more than rebuilding it, and a frozen array is slower to read.
+let production = false;
+try {
+  // Bundlers replace this expression; where `process` does not exist the read throws.
+  production = process.env.NODE_ENV === 'production';
+} catch {}
+const sealed: <T>(value: T) => Readonly<T> = production ? (value) => value : Object.freeze;
+export const DIRTY = 1,
+  TOUCHED = 2,
+  DISABLED = 4,
+  READONLY = 8,
+  HIDDEN = 16;
+const FLAG = {
+  dirty: DIRTY,
+  touched: TOUCHED,
+  disabled: DISABLED,
+  readonly: READONLY,
+  hidden: HIDDEN,
+};
+// A field has no children and a container has no scalar. Those nodes share one constant
+// signal each instead of owning one that never changes.
+const NO_CHILDREN = signal<readonly Child[]>(empty);
+const NO_SCALAR = signal<unknown>(undefined);
+function mark(n: State, flag: number, on: boolean) {
+  const cell = flag & (DIRTY | TOUCHED) ? n.bits : n.mode;
+  const bits = cell.peek();
+  cell.set(on ? bits | flag : bits & ~flag);
+}
 export function live(n: State) {
   if (!n.alive) throw Error('FORM_NODE_DISPOSED');
 }
 
 export function locked<T>(n: State, s: ReadonlySignal<T>): ReadonlySignal<T> {
-  const read = () => {
+  const view = (() => {
     live(n);
     return s();
+  }) as ReadonlySignal<T>;
+  view.peek = () => {
+    live(n);
+    return s.peek();
   };
-  return Object.assign(read, {
-    peek: () => {
-      live(n);
-      return s.peek();
-    },
-    subscribe(listener: (value: T) => void, options?: { emitInitial?: boolean }) {
-      live(n);
-      const release = s.subscribe(listener, options);
-      const stop = () => {
-        release();
-        n.stops.delete(stop);
-      };
-      if (n.alive) n.stops.add(stop);
-      else stop();
-      return stop;
-    },
-  });
+  view.subscribe = (listener, options) => {
+    live(n);
+    const release = s.subscribe(listener, options);
+    const stop = () => {
+      release();
+      n.stops?.delete(stop);
+    };
+    if (n.alive) {
+      n.stops ??= new Set();
+      n.stops.add(stop);
+    } else stop();
+    return stop;
+  };
+  return view;
 }
 
 export function immutable(value: unknown, seen = new Set<object>()): unknown {
@@ -82,9 +128,9 @@ export function immutable(value: unknown, seen = new Set<object>()): unknown {
   if (seen.has(value)) throw Error('Cyclic form value');
   seen.add(value);
   try {
-    if (Array.isArray(value)) return Object.freeze(value.map((v) => immutable(v, seen)));
+    if (Array.isArray(value)) return sealed(value.map((v) => immutable(v, seen)));
     if (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
-      return Object.freeze(
+      return sealed(
         Object.fromEntries(Object.entries(value).map(([k, v]) => [k, immutable(v, seen)])),
       );
     return value;
@@ -185,40 +231,47 @@ function assembled(n: State): unknown {
       return n.scalar();
     case 'group':
     case 'record':
-      return Object.freeze(Object.fromEntries(list.map((c) => [c.key, c.node.api.value()])));
+      return sealed(Object.fromEntries(list.map((c) => [c.key, c.node.value()])));
     case 'array':
     case 'tuple':
-      return Object.freeze(list.map((c) => c.node.api.value()));
+      return sealed(list.map((c) => c.node.value()));
     case 'variant':
     case 'nullable':
       return list[0]?.node.api.value() ?? null;
   }
 }
 
-export function capture(n: State): Saved {
+// `fresh` is for a node whose children were allocated a moment ago: each child's baseline is
+// already its own capture, so reuse it instead of copying the subtree once per ancestor.
+export function capture(n: State, fresh = false): Saved {
   return {
     id: n.api.id,
-    value: n.api.value.peek(),
-    children: n.children.peek().map(({ key, node }) => ({ key, tree: capture(node) })),
-    dirty: n.flags.dirty.peek(),
-    touched: n.flags.touched.peek(),
-    disabled: n.flags.disabled.peek(),
-    readonly: n.flags.readonly.peek(),
-    hidden: n.flags.hidden.peek(),
+    value: n.value.peek(),
+    children: n.children
+      .peek()
+      .map(({ key, node }) => ({ key, tree: fresh ? node.base.peek() : capture(node) })),
+    dirty: (n.bits.peek() & DIRTY) !== 0,
+    touched: (n.bits.peek() & TOUCHED) !== 0,
+    disabled: (n.mode.peek() & DISABLED) !== 0,
+    readonly: (n.mode.peek() & READONLY) !== 0,
+    hidden: (n.mode.peek() & HIDDEN) !== 0,
   };
 }
 export function dispose(n: State) {
   if (!n.alive) return;
   n.alive = false;
-  for (const stop of n.stops) stop();
-  n.stops.clear();
+  if (n.stops) {
+    for (const stop of n.stops) stop();
+    n.stops.clear();
+  }
   for (const child of n.children.peek()) dispose(child.node);
   n.ctx.count--;
 }
 function setChildren(n: State, children: Child[]) {
+  if (n.shape.kind === 'field') return;
   if (n.shape.kind === 'array')
     children = children.map((c, i) => ({ key: String(i), node: c.node }));
-  n.children.set(Object.freeze(children));
+  n.children.set(sealed(children));
 }
 // A user-defined rule dependency can throw while a new subtree is constructed. Prepare
 // every new node and subscription before mutating retained siblings or disposing old rows.
@@ -253,7 +306,7 @@ function update(n: State, value: unknown, changes: Changes) {
     const kept = old.get(key);
     if (kept && n.shape.kind !== 'array' && kept.shape === shape) {
       old.delete(key);
-      if (!equal(kept.api.value.peek(), v)) update(kept, v, changes);
+      if (!equal(kept.value.peek(), v)) update(kept, v, changes);
       next.push({ key, node: kept });
     } else next.push({ key, node: changes.create(n, shape, v) });
   }
@@ -275,16 +328,19 @@ function savedState(n: State, saved: Saved, reset: boolean, changes: Changes) {
   changes.steps.push(() => {
     for (const removed of old.values()) dispose(removed);
     setChildren(n, next);
-    n.scalar.set(saved.value);
+    if (n.shape.kind === 'field') n.scalar.set(saved.value);
+    let bits = 0;
     for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
-      n.flags[key].set(reset && (key === 'dirty' || key === 'touched') ? false : saved[key]);
+      if (!(reset && (key === 'dirty' || key === 'touched')) && saved[key]) bits |= FLAG[key];
+    n.bits.set(bits & (DIRTY | TOUCHED));
+    n.mode.set(bits & ~(DIRTY | TOUCHED));
     n.issues.set(empty);
     if (reset) n.base.set(saved);
   });
 }
 function accept(n: State) {
   for (const c of n.children.peek()) accept(c.node);
-  n.flags.dirty.set(false);
+  mark(n, DIRTY, false);
   n.base.set(capture(n));
 }
 function acceptBranch(n: State) {
@@ -300,11 +356,11 @@ function acceptBranch(n: State) {
     switch (parent.shape.kind) {
       case 'group':
       case 'record':
-        value = Object.freeze(Object.fromEntries(children.map((c) => [c.key, c.tree.value])));
+        value = sealed(Object.fromEntries(children.map((c) => [c.key, c.tree.value])));
         break;
       case 'tuple':
       case 'array':
-        value = Object.freeze(children.map((c) => c.tree.value));
+        value = sealed(children.map((c) => c.tree.value));
         break;
       default:
         value = children[0]?.tree.value ?? null;
@@ -323,14 +379,14 @@ function patched(n: State, input: unknown): unknown {
     if (!child) throw Error(`Unknown group field: ${key}`);
     return [key, patched(child, v)];
   });
-  return { ...(n.api.value.peek() as object), ...Object.fromEntries(updates) };
+  return { ...(n.value.peek() as object), ...Object.fromEntries(updates) };
 }
 
 function edit(n: State, options: EditOptions | undefined, fn: () => void) {
   live(n);
   batch(() => {
     fn();
-    if (options?.source === 'user') n.flags.dirty.set(true);
+    if (options?.source === 'user') mark(n, DIRTY, true);
     n.ctx.edit();
   });
 }
@@ -362,13 +418,9 @@ function allocate(
   if (!parent) size(shape, value, depth, ctx);
   ctx.count++;
   const id = saved?.id ?? `${ctx.prefix}-${++ctx.sequence}`;
-  const flags = {
-    dirty: signal(false),
-    touched: signal(false),
-    disabled: signal(false),
-    readonly: signal(false),
-    hidden: signal(false),
-  };
+  const bits = signal(0);
+  const mode = signal(0);
+  const inherited = computed(() => mode() | (parent ? parent.inherited() : 0));
   const n: State = {
     ctx,
     shape,
@@ -376,11 +428,16 @@ function allocate(
     depth,
     alive: true,
     api: {} as FormNode<unknown>,
-    children: signal<readonly Child[]>(empty),
-    scalar: signal(value),
+    children: shape.kind === 'field' ? NO_CHILDREN : signal<readonly Child[]>(empty),
+    scalar: shape.kind === 'field' ? signal(value) : NO_SCALAR,
     base: signal({} as Saved),
-    stops: new Set(),
-    flags,
+    stops: undefined,
+    value: undefined as never,
+    status: undefined,
+    dirty: undefined,
+    bits,
+    mode,
+    inherited,
     issues: signal<readonly FormIssue[]>(empty),
     validation: signal<FormStatus>('valid'),
   };
@@ -389,136 +446,17 @@ function allocate(
     key,
     node: allocate(ctx, s, v, n, saved?.children[i].tree, fresh),
   }));
-  n.children.set(children);
-  const view = <T>(read: () => T) => locked(n, computed(read));
-  const combined = (key: 'dirty' | 'touched') =>
-    view(() => flags[key]() || n.children().some((c) => c.node.api[key]()));
-  const inherited = (key: 'disabled' | 'readonly' | 'hidden') =>
-    view(() => flags[key]() || (parent?.api[key]() ?? false));
-  const disabled = inherited('disabled');
-  const status: ReadonlySignal<FormStatus> = view(() => {
-    if (disabled()) return 'disabled';
-    const statuses = n.children().map((c) => c.node.api.status());
-    if (
-      statuses.length &&
-      statuses.every((s) => s === 'disabled') &&
-      n.validation() === 'valid' &&
-      !n.issues().length
-    )
-      return 'disabled';
-    statuses.push(n.validation());
-    if (statuses.includes('pending')) return 'pending';
-    if (n.issues().length || statuses.includes('invalid')) return 'invalid';
-    return statuses.includes('unvalidated') ? 'unvalidated' : 'valid';
-  });
-  n.api = {
-    id,
-    isDisposed: () => !n.alive,
-    value: view(() => assembled(n)),
-    initialValue: view(() => n.base().value),
-    dirty: combined('dirty'),
-    touched: combined('touched'),
-    modified: view(
-      () =>
-        !equal(n.api.value(), n.base().value) ||
-        n
-          .children()
-          .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
-    ),
-    disabled,
-    readonly: inherited('readonly'),
-    hidden: inherited('hidden'),
-    status,
-    valid: view(() => status() === 'valid'),
-    invalid: view(() => status() === 'invalid'),
-    pending: view(() => status() === 'pending'),
-    errors: locked(n, n.issues),
-    setValue(input, options) {
-      live(n);
-      const next = immutable(input);
-      if (shape.kind !== 'array' && equal(n.api.value.peek(), next)) return;
-      capacity(n, shape, next, subtree(n));
-      edit(n, options, () => changeTree((changes) => update(n, next, changes)));
-    },
-    markTouched(touched = true) {
-      live(n);
-      flags.touched.set(touched);
-      if (touched) ctx.blur();
-    },
-    markDirty(dirty = true) {
-      live(n);
-      flags.dirty.set(dirty);
-    },
-    setDisabled(v) {
-      live(n);
-      if (flags.disabled.peek() !== v) edit(n, undefined, () => flags.disabled.set(v));
-    },
-    setReadonly(v) {
-      live(n);
-      flags.readonly.set(v);
-    },
-    setHidden(v) {
-      live(n);
-      flags.hidden.set(v);
-    },
-    reset() {
-      live(n);
-      const base = n.base.peek();
-      capacity(n, shape, base.value, subtree(n));
-      edit(n, undefined, () => changeTree((changes) => savedState(n, base, true, changes)));
-    },
-    commitBaseline() {
-      live(n);
-      batch(() => acceptBranch(n));
-    },
-  };
-  if (shape.kind === 'group' || shape.kind === 'record') {
-    const mapping = view(() =>
-      Object.freeze(Object.fromEntries(n.children().map((c) => [c.key, c.node.api]))),
-    );
-    if (shape.kind === 'group') {
-      Object.defineProperty(n.api, 'fields', { get: () => mapping() });
-      Object.assign(n.api, {
-        patchValue(patch: Record<string, unknown>, opts?: EditOptions) {
-          live(n);
-          n.api.setValue(patched(n, patch), opts);
-        },
-      });
-    } else
-      Object.assign(n.api, {
-        controls: mapping,
-        put(key: string, v: unknown, opts?: EditOptions) {
-          live(n);
-          n.api.setValue({ ...(n.api.value.peek() as object), [key]: v }, opts);
-          return mapping.peek()[key];
-        },
-        remove(key: string, opts?: EditOptions) {
-          live(n);
-          const copy = { ...(n.api.value.peek() as Record<string, unknown>) };
-          if (!Object.hasOwn(copy, key)) throw Error('Unknown record key');
-          delete copy[key];
-          n.api.setValue(copy, opts);
-        },
-      });
-  } else if (shape.kind === 'array')
-    arrayMethods(
-      n,
-      view(() => Object.freeze(n.children().map((c) => c.node.api))),
-    );
-  else if (shape.kind === 'tuple')
-    Object.assign(n.api, {
-      controls: view(() => Object.freeze(n.children().map((c) => c.node.api))),
-    });
-  else if (shape.kind === 'nullable' || shape.kind === 'variant')
-    Object.assign(n.api, { branch: view(() => n.children()[0]?.node.api ?? null) });
-  n.base.set(capture(n));
+  if (children.length) n.children.set(children);
+  n.value = computed(() => assembled(n));
+  n.api = new API[shape.kind](n, id) as unknown as FormNode<unknown>;
+  n.base.set(capture(n, true));
   if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
     Object.defineProperty(n.api, Symbol.for('joinbud.inspect.v1'), {
       value: () => ({
         kind: 'form',
         id: n.api.id,
-        status: n.alive ? status.peek() : 'disposed',
-        dirty: n.alive && n.api.dirty.peek(),
+        status: n.alive ? statusOf(n).peek() : 'disposed',
+        dirty: n.alive && dirtyOf(n).peek(),
       }),
     });
   }
@@ -526,116 +464,402 @@ function allocate(
   return n;
 }
 
-function arrayMethods(n: State, controls: ReadonlySignal<readonly FormNode<unknown>[]>) {
-  function existing(i: number) {
-    live(n);
-    if (!Number.isSafeInteger(i) || i < 0 || i >= n.children.peek().length)
-      throw Error('Invalid form array position');
-    return n.children.peek()[i];
-  }
-  function insert(i: number, v: unknown, opts?: EditOptions, replace = false) {
-    live(n);
-    const list = [...n.children.peek()];
-    if (!Number.isSafeInteger(i) || i < 0 || i > list.length)
-      throw Error('Invalid insertion position');
-    const old = replace ? existing(i) : undefined;
-    const shape = n.shape.item as Shape<unknown>,
-      value = immutable(v);
-    capacity(n, shape, value, old ? subtree(old.node) : 0, n.depth + 1);
-    const fresh = make(n.ctx, shape, value, n);
-    edit(n, opts, () => {
-      if (old) dispose(old.node);
-      list.splice(i, replace ? 1 : 0, { key: String(i), node: fresh });
-      setChildren(n, list);
-    });
-    return fresh.api;
-  }
-  function removeAt(i: number, opts?: EditOptions) {
-    const old = existing(i);
-    edit(n, opts, () => {
-      dispose(old.node);
-      setChildren(
-        n,
-        n.children.peek().filter((c) => c !== old),
-      );
-    });
-  }
-  function reorder(a: number, b: number, swap: boolean, opts?: EditOptions) {
-    const first = existing(a),
-      second = existing(b);
-    if (a === b) return;
-    const list = [...n.children.peek()];
-    if (swap) {
-      list[a] = second;
-      list[b] = first;
-    } else {
-      list.splice(a, 1);
-      list.splice(b, 0, first);
-    }
-    edit(n, opts, () => setChildren(n, list));
-  }
-  function reconcile(
-    input: unknown[],
-    opts: EditOptions & { key: (value: unknown) => string | number },
+function dirtyOf(n: State): ReadonlySignal<boolean> {
+  n.dirty ??= computed(
+    () => (n.bits() & DIRTY) !== 0 || n.children().some((c) => dirtyOf(c.node)()),
+  );
+  return n.dirty;
+}
+function statusOf(n: State): ReadonlySignal<FormStatus> {
+  n.status ??= computed(() => deriveStatus(n));
+  return n.status;
+}
+function deriveStatus(n: State): FormStatus {
+  if (n.inherited() & DISABLED) return 'disabled';
+  const statuses = n.children().map((c) => statusOf(c.node)());
+  if (
+    statuses.length &&
+    statuses.every((s) => s === 'disabled') &&
+    n.validation() === 'valid' &&
+    !n.issues().length
+  )
+    return 'disabled';
+  statuses.push(n.validation());
+  if (statuses.includes('pending')) return 'pending';
+  if (n.issues().length || statuses.includes('invalid')) return 'invalid';
+  return statuses.includes('unvalidated') ? 'unvalidated' : 'valid';
+}
+
+// The signals a control can hand out. `value`, `dirty`, `status` and `errors` already exist
+// on the node; the rest are derived the first time a caller asks.
+type Source<T = unknown> = (n: State) => ReadonlySignal<T>;
+const SIGNALS = {
+  value: (n) => n.value,
+  dirty: dirtyOf,
+  status: statusOf,
+  errors: (n) => n.issues,
+  initialValue: (n) => computed(() => n.base().value),
+  touched: (n) =>
+    computed(() => (n.bits() & TOUCHED) !== 0 || n.children().some((c) => c.node.api.touched())),
+  modified: (n) =>
+    computed(
+      () =>
+        !equal(n.value(), n.base().value) ||
+        n
+          .children()
+          .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
+    ),
+  disabled: (n) => computed(() => (n.inherited() & DISABLED) !== 0),
+  readonly: (n) => computed(() => (n.inherited() & READONLY) !== 0),
+  hidden: (n) => computed(() => (n.inherited() & HIDDEN) !== 0),
+  valid: (n) => computed(() => statusOf(n)() === 'valid'),
+  invalid: (n) => computed(() => statusOf(n)() === 'invalid'),
+  pending: (n) => computed(() => statusOf(n)() === 'pending'),
+  named: (n) =>
+    computed(() => sealed(Object.fromEntries(n.children().map((c) => [c.key, c.node.api])))),
+  ordered: (n) => computed(() => sealed(n.children().map((c) => c.node.api))),
+  branch: (n) => computed(() => n.children()[0]?.node.api ?? null),
+  binding: (n) =>
+    computed<FieldState>(
+      () => {
+        const inherited = n.inherited();
+        return {
+          value: n.value(),
+          disabled: (inherited & DISABLED) !== 0,
+          readonly: (inherited & READONLY) !== 0,
+          hidden: (inherited & HIDDEN) !== 0,
+          issues: n.issues(),
+          invalid: statusOf(n)() === 'invalid',
+        };
+      },
+      {
+        equal: (a, b) =>
+          Object.is(a.value, b.value) &&
+          a.disabled === b.disabled &&
+          a.readonly === b.readonly &&
+          a.hidden === b.hidden &&
+          a.issues === b.issues &&
+          a.invalid === b.invalid,
+      },
+    ),
+} satisfies Record<string, Source>;
+
+/** Everything a bound control renders from, as one snapshot behind one subscription. */
+export interface FieldState {
+  value: unknown;
+  disabled: boolean;
+  readonly: boolean;
+  hidden: boolean;
+  issues: readonly FormIssue[];
+  invalid: boolean;
+}
+/** Key under which a control exposes its {@link FieldState} signal to the React binding. */
+export const BINDING = Symbol('joinbud.form.binding');
+
+// Symbol keys keep the node and its view cache out of enumeration and serialization.
+const NODE = Symbol('joinbud.form.node');
+const VIEWS = Symbol('joinbud.form.views');
+
+// One control. Methods live on the prototype and reach the node through `this`, so a control
+// costs one object. Each signal is a guarded view built on first access; it then keeps one
+// identity, as an eagerly created signal would.
+class Control {
+  readonly [NODE]: State;
+  [VIEWS]: Partial<Record<keyof typeof SIGNALS, ReadonlySignal<unknown>>> | undefined = undefined;
+  constructor(
+    n: State,
+    readonly id: string,
   ) {
-    live(n);
-    const values = immutable(input) as unknown[];
-    capacity(n, n.shape, values, subtree(n));
-    function keys(items: unknown[]) {
-      const list = items.map((value) => opts.key(value));
-      if (
-        list.some(
-          (k) =>
-            !(typeof k === 'string' && k.length) && !(typeof k === 'number' && Number.isFinite(k)),
-        ) ||
-        new Set(list).size !== list.length
-      )
-        throw Error('Duplicate or missing reconcile key');
-      return list;
-    }
-    const old = n.children.peek(),
-      prior = keys(old.map((c) => c.node.api.value.peek())),
-      next = keys(values);
-    const byKey = new Map(prior.map((k, i) => [k, old[i].node]));
-    edit(n, opts, () =>
-      changeTree((changes) => {
-        const children = next.map((k, i) => {
-          const reused = byKey.get(k);
-          byKey.delete(k);
-          if (reused && !equal(reused.api.value.peek(), values[i]))
-            update(reused, values[i], changes);
-          return {
-            key: String(i),
-            node: reused ?? changes.create(n, n.shape.item as Shape<unknown>, values[i]),
-          };
-        });
-        changes.steps.push(() => {
-          for (const removed of byKey.values()) dispose(removed);
-          setChildren(n, children);
-        });
-      }),
-    );
+    this[NODE] = n;
   }
-  Object.assign(n.api, {
-    controls,
-    at: (i: number) => existing(i).node.api,
-    insert,
-    append: (v: unknown, opts?: EditOptions) => insert(n.children.peek().length, v, opts),
-    prepend: (v: unknown, opts?: EditOptions) => insert(0, v, opts),
-    removeAt,
-    remove: (id: string, opts?: EditOptions) =>
-      removeAt(
-        n.children.peek().findIndex((c) => c.node.api.id === id),
-        opts,
-      ),
-    replaceAt: (i: number, v: unknown, opts?: EditOptions) => insert(i, v, opts, true),
-    move: (a: number, b: number, opts?: EditOptions) => reorder(a, b, false, opts),
-    swap: (a: number, b: number, opts?: EditOptions) => reorder(a, b, true, opts),
-    clear: (opts?: EditOptions) => n.api.setValue([], opts),
-    replaceAll: n.api.setValue,
-    reconcile,
+  protected signal<K extends keyof typeof SIGNALS>(key: K): ReturnType<(typeof SIGNALS)[K]> {
+    let views = this[VIEWS];
+    if (!views) {
+      views = {};
+      this[VIEWS] = views;
+    }
+    let view = views[key];
+    if (!view) {
+      view = locked(this[NODE], SIGNALS[key](this[NODE]) as ReadonlySignal<unknown>);
+      views[key] = view;
+    }
+    return view as ReturnType<(typeof SIGNALS)[K]>;
+  }
+  isDisposed() {
+    return !this[NODE].alive;
+  }
+  get value() {
+    return this.signal('value');
+  }
+  get initialValue() {
+    return this.signal('initialValue');
+  }
+  get dirty() {
+    return this.signal('dirty');
+  }
+  get touched() {
+    return this.signal('touched');
+  }
+  get modified() {
+    return this.signal('modified');
+  }
+  get disabled() {
+    return this.signal('disabled');
+  }
+  get readonly() {
+    return this.signal('readonly');
+  }
+  get hidden() {
+    return this.signal('hidden');
+  }
+  get status() {
+    return this.signal('status');
+  }
+  get valid() {
+    return this.signal('valid');
+  }
+  get invalid() {
+    return this.signal('invalid');
+  }
+  get pending() {
+    return this.signal('pending');
+  }
+  get errors() {
+    return this.signal('errors');
+  }
+  get [BINDING]() {
+    return this.signal('binding');
+  }
+  setValue(input: unknown, options?: EditOptions) {
+    const n = this[NODE];
+    live(n);
+    const next = immutable(input);
+    if (n.shape.kind !== 'array' && equal(n.value.peek(), next)) return;
+    capacity(n, n.shape, next, subtree(n));
+    edit(n, options, () => changeTree((changes) => update(n, next, changes)));
+  }
+  markTouched(touched = true) {
+    const n = this[NODE];
+    live(n);
+    mark(n, TOUCHED, touched);
+    if (touched) n.ctx.blur();
+  }
+  markDirty(dirty = true) {
+    live(this[NODE]);
+    mark(this[NODE], DIRTY, dirty);
+  }
+  setDisabled(v: boolean) {
+    const n = this[NODE];
+    live(n);
+    if (((n.mode.peek() & DISABLED) !== 0) !== v) edit(n, undefined, () => mark(n, DISABLED, v));
+  }
+  setReadonly(v: boolean) {
+    live(this[NODE]);
+    mark(this[NODE], READONLY, v);
+  }
+  setHidden(v: boolean) {
+    live(this[NODE]);
+    mark(this[NODE], HIDDEN, v);
+  }
+  reset() {
+    const n = this[NODE];
+    live(n);
+    const base = n.base.peek();
+    capacity(n, n.shape, base.value, subtree(n));
+    edit(n, undefined, () => changeTree((changes) => savedState(n, base, true, changes)));
+  }
+  commitBaseline() {
+    const n = this[NODE];
+    live(n);
+    batch(() => acceptBranch(n));
+  }
+}
+
+class GroupControl extends Control {
+  get fields() {
+    return this.signal('named')();
+  }
+  patchValue(patch: Record<string, unknown>, opts?: EditOptions) {
+    live(this[NODE]);
+    this.setValue(patched(this[NODE], patch), opts);
+  }
+}
+
+class RecordControl extends Control {
+  get controls() {
+    return this.signal('named');
+  }
+  put(key: string, v: unknown, opts?: EditOptions) {
+    const n = this[NODE];
+    live(n);
+    this.setValue({ ...(n.value.peek() as object), [key]: v }, opts);
+    return this.signal('named').peek()[key];
+  }
+  remove(key: string, opts?: EditOptions) {
+    const n = this[NODE];
+    live(n);
+    const copy = { ...(n.value.peek() as Record<string, unknown>) };
+    if (!Object.hasOwn(copy, key)) throw Error('Unknown record key');
+    delete copy[key];
+    this.setValue(copy, opts);
+  }
+}
+
+class TupleControl extends Control {
+  get controls() {
+    return this.signal('ordered');
+  }
+}
+
+class BranchControl extends Control {
+  get branch() {
+    return this.signal('branch');
+  }
+}
+
+function existing(n: State, i: number) {
+  live(n);
+  if (!Number.isSafeInteger(i) || i < 0 || i >= n.children.peek().length)
+    throw Error('Invalid form array position');
+  return n.children.peek()[i];
+}
+function insert(n: State, i: number, v: unknown, opts?: EditOptions, replace = false) {
+  live(n);
+  const list = [...n.children.peek()];
+  if (!Number.isSafeInteger(i) || i < 0 || i > list.length)
+    throw Error('Invalid insertion position');
+  const old = replace ? existing(n, i) : undefined;
+  const shape = n.shape.item as Shape<unknown>,
+    value = immutable(v);
+  capacity(n, shape, value, old ? subtree(old.node) : 0, n.depth + 1);
+  const fresh = make(n.ctx, shape, value, n);
+  edit(n, opts, () => {
+    if (old) dispose(old.node);
+    list.splice(i, replace ? 1 : 0, { key: String(i), node: fresh });
+    setChildren(n, list);
+  });
+  return fresh.api;
+}
+function removeAt(n: State, i: number, opts?: EditOptions) {
+  const old = existing(n, i);
+  edit(n, opts, () => {
+    dispose(old.node);
+    setChildren(
+      n,
+      n.children.peek().filter((c) => c !== old),
+    );
   });
 }
+function reorder(n: State, a: number, b: number, swap: boolean, opts?: EditOptions) {
+  const first = existing(n, a),
+    second = existing(n, b);
+  if (a === b) return;
+  const list = [...n.children.peek()];
+  if (swap) {
+    list[a] = second;
+    list[b] = first;
+  } else {
+    list.splice(a, 1);
+    list.splice(b, 0, first);
+  }
+  edit(n, opts, () => setChildren(n, list));
+}
+function reconcile(
+  n: State,
+  input: unknown[],
+  opts: EditOptions & { key: (value: unknown) => string | number },
+) {
+  live(n);
+  const values = immutable(input) as unknown[];
+  capacity(n, n.shape, values, subtree(n));
+  function keys(items: unknown[]) {
+    const list = items.map((value) => opts.key(value));
+    if (
+      list.some(
+        (k) =>
+          !(typeof k === 'string' && k.length) && !(typeof k === 'number' && Number.isFinite(k)),
+      ) ||
+      new Set(list).size !== list.length
+    )
+      throw Error('Duplicate or missing reconcile key');
+    return list;
+  }
+  const old = n.children.peek(),
+    prior = keys(old.map((c) => c.node.value.peek())),
+    next = keys(values);
+  const byKey = new Map(prior.map((k, i) => [k, old[i].node]));
+  edit(n, opts, () =>
+    changeTree((changes) => {
+      const children = next.map((k, i) => {
+        const reused = byKey.get(k);
+        byKey.delete(k);
+        if (reused && !equal(reused.value.peek(), values[i])) update(reused, values[i], changes);
+        return {
+          key: String(i),
+          node: reused ?? changes.create(n, n.shape.item as Shape<unknown>, values[i]),
+        };
+      });
+      changes.steps.push(() => {
+        for (const removed of byKey.values()) dispose(removed);
+        setChildren(n, children);
+      });
+    }),
+  );
+}
+
+class ArrayControl extends TupleControl {
+  at(i: number) {
+    return existing(this[NODE], i).node.api;
+  }
+  insert(i: number, v: unknown, opts?: EditOptions) {
+    return insert(this[NODE], i, v, opts);
+  }
+  append(v: unknown, opts?: EditOptions) {
+    return insert(this[NODE], this[NODE].children.peek().length, v, opts);
+  }
+  prepend(v: unknown, opts?: EditOptions) {
+    return insert(this[NODE], 0, v, opts);
+  }
+  removeAt(i: number, opts?: EditOptions) {
+    removeAt(this[NODE], i, opts);
+  }
+  remove(id: string, opts?: EditOptions) {
+    const n = this[NODE];
+    removeAt(
+      n,
+      n.children.peek().findIndex((c) => c.node.api.id === id),
+      opts,
+    );
+  }
+  replaceAt(i: number, v: unknown, opts?: EditOptions) {
+    return insert(this[NODE], i, v, opts, true);
+  }
+  move(a: number, b: number, opts?: EditOptions) {
+    reorder(this[NODE], a, b, false, opts);
+  }
+  swap(a: number, b: number, opts?: EditOptions) {
+    reorder(this[NODE], a, b, true, opts);
+  }
+  clear(opts?: EditOptions) {
+    this.setValue([], opts);
+  }
+  replaceAll(v: unknown, opts?: EditOptions) {
+    this.setValue(v, opts);
+  }
+  reconcile(input: unknown[], opts: EditOptions & { key: (value: unknown) => string | number }) {
+    reconcile(this[NODE], input, opts);
+  }
+}
+
+const API: Record<RuntimeShape['kind'], new (n: State, id: string) => Control> = {
+  field: Control,
+  group: GroupControl,
+  record: RecordControl,
+  tuple: TupleControl,
+  array: ArrayControl,
+  nullable: BranchControl,
+  variant: BranchControl,
+};
 
 function portable(value: unknown, seen = new Set<object>()): void {
   if (
@@ -694,12 +918,22 @@ export function validateSaved(shape: RuntimeShape, data: unknown, ctx: Context):
 export function restoreTree(root: State, current: Saved, baseline: Saved) {
   if (root.api.id !== current.id || baseline.id !== current.id)
     throw Error('Snapshot belongs to a different logical form');
+  // Baselines are assigned by id. Each snapshot is validated on its own, so check here
+  // that a baseline id never lands on a current node of a different shape.
+  const shapes = new Map<string, RuntimeShape>();
   const bases = new Map<string, Saved>();
-  function collect(saved: Saved) {
-    bases.set(saved.id, saved);
-    for (const child of saved.children) collect(child.tree);
+  function each(shape: RuntimeShape, saved: Saved, visit: (s: RuntimeShape, t: Saved) => void) {
+    visit(shape, saved);
+    parts(shape, saved.value).forEach(([, child], i) => {
+      each(child as RuntimeShape, saved.children[i].tree, visit);
+    });
   }
-  collect(baseline);
+  each(root.shape, current, (shape, saved) => shapes.set(saved.id, shape));
+  each(root.shape, baseline, (shape, saved) => {
+    if ((shapes.get(saved.id) ?? shape) !== shape)
+      throw Error('Snapshot baseline does not match the form structure');
+    bases.set(saved.id, saved);
+  });
   batch(() => {
     changeTree((changes) => savedState(root, current, false, changes));
     function apply(n: State) {

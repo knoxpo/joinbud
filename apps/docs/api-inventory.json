@@ -2333,7 +2333,7 @@
   {
     "name": "InjectionProviderProps",
     "description": "Defines a stable injector boundary for the mounted React subtree.",
-    "signature": "export interface InjectionProviderProps {\n    providers?: readonly Provider[];\n    injector?: Injector;\n    children?: ReactNode;\n}",
+    "signature": "export interface InjectionProviderProps {\n    providers?: readonly Provider[];\n    injector?: Injector;\n    onError?: (error: unknown) => void;\n    children?: ReactNode;\n}",
     "notes": [],
     "packageName": "@joinbud/react",
     "interfaceTable": true,
@@ -2349,6 +2349,12 @@
         "name": "injector",
         "description": "Externally managed injector. Its creator controls activation and final disposal.",
         "signature": "injector?: Injector;",
+        "notes": []
+      },
+      {
+        "name": "onError",
+        "description": "Receives failures from effects owned by services created at this boundary.",
+        "signature": "onError?: (error: unknown) => void;",
         "notes": []
       },
       {
@@ -2489,7 +2495,7 @@
   {
     "name": "InjectorOptions",
     "description": "Initial registrations for one independent injector boundary.",
-    "signature": "export interface InjectorOptions<P extends readonly Provider[] = readonly Provider[]> {\n    providers?: P & NoInfer<CheckedProviders<P>>;\n}",
+    "signature": "export interface InjectorOptions<P extends readonly Provider[] = readonly Provider[]> {\n    providers?: P & NoInfer<CheckedProviders<P>>;\n    onError?: (error: unknown) => void;\n}",
     "notes": [
       "@typeParam P - Inferred registrations, checked against their individual token value types."
     ],
@@ -2501,6 +2507,12 @@
         "name": "providers",
         "description": "Providers considered in order. Duplicate single providers require explicit replacement.",
         "signature": "providers?: P & NoInfer<CheckedProviders<P>>;",
+        "notes": []
+      },
+      {
+        "name": "onError",
+        "description": "Receives failures from effects owned by this injector's services. Children inherit it.",
+        "signature": "onError?: (error: unknown) => void;",
         "notes": []
       }
     ],
@@ -3174,7 +3186,7 @@
       },
       {
         "name": "onHistoryError",
-        "description": "Receive history recovery errors and errors thrown by publication subscribers or finalizers.",
+        "description": "Receive history recovery errors and errors thrown by publication subscribers or finalizers.\nWithout it they go to the page's global error event, or are logged where no document exists.",
         "signature": "readonly onHistoryError?: (error: unknown) => void;",
         "notes": []
       }
@@ -3292,15 +3304,19 @@
       },
       {
         "name": "peek",
-        "description": "Reads without registering a dependency.",
-        "signature": "peek(): T;",
-        "notes": ["@returns The current value by reference."]
+        "description": "Reads without registering a dependency. Call it on the signal (`count.peek()`):\nsignal methods are shared and do not work once detached from it.",
+        "signature": "peek(this: ReadonlySignal<T>): T;",
+        "notes": [
+          "@param this - The signal the method is called on.",
+          "@returns The current value by reference."
+        ]
       },
       {
         "name": "subscribe",
-        "description": "Registers an observer for subsequent changes.",
-        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "description": "Registers an observer for subsequent changes. Call it on the signal.",
+        "signature": "subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;",
         "notes": [
+          "@param this - The signal the method is called on.",
           "@param listener - Receives each published value.",
           "@param options - Controls synchronous initial delivery.",
           "@returns An idempotent function that removes this subscription."
@@ -3839,7 +3855,7 @@
     "members": [
       {
         "name": "onError",
-        "description": "Receives failures after unrelated jobs finish. Without a handler, a microtask reports the error.",
+        "description": "Receives failures after unrelated jobs finish. Without a handler the error is reported to the\npage's global error event, or logged where no document exists. It never ends the process.",
         "signature": "onError?: (error: unknown) => void;",
         "notes": []
       }
@@ -3945,7 +3961,7 @@
   {
     "name": "ReadonlySignal",
     "description": "Provides synchronous reads and observation of one value.",
-    "signature": "export interface ReadonlySignal<T> {\n    (): T;\n    peek(): T;\n    subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;\n}",
+    "signature": "export interface ReadonlySignal<T> {\n    (): T;\n    peek(this: ReadonlySignal<T>): T;\n    subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;\n}",
     "notes": ["@typeParam T - Value delivered to readers and observers."],
     "packageName": "@joinbud/signals",
     "interfaceTable": true,
@@ -3959,15 +3975,19 @@
       },
       {
         "name": "peek",
-        "description": "Reads without registering a dependency.",
-        "signature": "peek(): T;",
-        "notes": ["@returns The current value by reference."]
+        "description": "Reads without registering a dependency. Call it on the signal (`count.peek()`):\nsignal methods are shared and do not work once detached from it.",
+        "signature": "peek(this: ReadonlySignal<T>): T;",
+        "notes": [
+          "@param this - The signal the method is called on.",
+          "@returns The current value by reference."
+        ]
       },
       {
         "name": "subscribe",
-        "description": "Registers an observer for subsequent changes.",
-        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "description": "Registers an observer for subsequent changes. Call it on the signal.",
+        "signature": "subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;",
         "notes": [
+          "@param this - The signal the method is called on.",
           "@param listener - Receives each published value.",
           "@param options - Controls synchronous initial delivery.",
           "@returns An idempotent function that removes this subscription."
@@ -5222,7 +5242,7 @@
   {
     "name": "RouteServerOptions",
     "description": "Configure guarded server requests without importing server providers into the client module graph.",
-    "signature": "export interface RouteServerOptions {\n    readonly generation: string;\n    readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;\n    readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;\n}",
+    "signature": "export interface RouteServerOptions {\n    readonly generation: string;\n    readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;\n    readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;\n    readonly origin?: string;\n    readonly onError?: (error: unknown) => void;\n}",
     "notes": [],
     "packageName": "@joinbud/router/server",
     "interfaceTable": true,
@@ -5244,6 +5264,18 @@
         "name": "selectData",
         "description": "Explicitly select safe data for this client. Omission transfers an empty data record.",
         "signature": "readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;",
+        "notes": []
+      },
+      {
+        "name": "origin",
+        "description": "Public origin of this application, such as `https://shop.example`. Set it when a proxy\nterminates TLS and the host builds `request.url` with an internal scheme or host; data\nrequests compare their Origin header with it. Defaults to the origin of `request.url`.",
+        "signature": "readonly origin?: string;",
+        "notes": []
+      },
+      {
+        "name": "onError",
+        "description": "Receive errors thrown by request-owned cleanup after the response. Logged when omitted.",
+        "signature": "readonly onError?: (error: unknown) => void;",
         "notes": []
       }
     ],
@@ -5438,6 +5470,20 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "serializeRouteTransfer",
+    "description": "Serialize a validated transfer for an inline script element.\nThe route href and instance keys carry URL text, so `<`, `>`, `&` and the two Unicode line\nseparators are written as escapes. The result parses with `JSON.parse` to the same value.",
+    "signature": "export declare function serializeRouteTransfer(transfer: RouteTransfer): string;",
+    "notes": [
+      "@param transfer - Transfer returned by `prepareRouteDocument`.",
+      "@returns JSON that cannot close a script element or start an HTML comment."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
     "name": "serializeRouteUrl",
@@ -6521,7 +6567,7 @@
   {
     "name": "WritableSignal",
     "description": "Adds value replacement and updates to a readable signal.",
-    "signature": "export interface WritableSignal<T> extends ReadonlySignal<T> {\n    set(value: T): void;\n    update(updater: (value: T) => T): void;\n    asReadonly(): ReadonlySignal<T>;\n}",
+    "signature": "export interface WritableSignal<T> extends ReadonlySignal<T> {\n    set(value: T): void;\n    update(this: WritableSignal<T>, updater: (value: T) => T): void;\n    asReadonly(this: WritableSignal<T>): ReadonlySignal<T>;\n}",
     "notes": ["@typeParam T - Stored value type."],
     "packageName": "@joinbud/signals",
     "interfaceTable": true,
@@ -6535,33 +6581,43 @@
       },
       {
         "name": "set",
-        "description": "Publishes a replacement when the equality comparator detects a change.",
+        "description": "Publishes a replacement when the equality comparator detects a change. Unlike the other\nmethods it is bound to its signal, so it can be passed as a callback: `onChange={draft.set}`.",
         "signature": "set(value: T): void;",
         "notes": ["@param value - Candidate replacement."]
       },
       {
         "name": "update",
-        "description": "Applies a synchronous update to the current value.",
-        "signature": "update(updater: (value: T) => T): void;",
-        "notes": ["@param updater - Computes a replacement from the last accepted value."]
+        "description": "Applies a synchronous update to the current value. Call it on the signal.",
+        "signature": "update(this: WritableSignal<T>, updater: (value: T) => T): void;",
+        "notes": [
+          "@param this - The signal the method is called on.",
+          "@param updater - Computes a replacement from the last accepted value."
+        ]
       },
       {
         "name": "asReadonly",
-        "description": "Returns a stable read-only view of this signal.",
-        "signature": "asReadonly(): ReadonlySignal<T>;",
-        "notes": ["@returns A callable view sharing the underlying value and subscriptions."]
+        "description": "Returns a stable read-only view of this signal. Call it on the signal.",
+        "signature": "asReadonly(this: WritableSignal<T>): ReadonlySignal<T>;",
+        "notes": [
+          "@param this - The signal the method is called on.",
+          "@returns A callable view sharing the underlying value and subscriptions."
+        ]
       },
       {
         "name": "peek",
-        "description": "Reads without registering a dependency.",
-        "signature": "peek(): T;",
-        "notes": ["@returns The current value by reference."]
+        "description": "Reads without registering a dependency. Call it on the signal (`count.peek()`):\nsignal methods are shared and do not work once detached from it.",
+        "signature": "peek(this: ReadonlySignal<T>): T;",
+        "notes": [
+          "@param this - The signal the method is called on.",
+          "@returns The current value by reference."
+        ]
       },
       {
         "name": "subscribe",
-        "description": "Registers an observer for subsequent changes.",
-        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "description": "Registers an observer for subsequent changes. Call it on the signal.",
+        "signature": "subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;",
         "notes": [
+          "@param this - The signal the method is called on.",
           "@param listener - Receives each published value.",
           "@param options - Controls synchronous initial delivery.",
           "@returns An idempotent function that removes this subscription."

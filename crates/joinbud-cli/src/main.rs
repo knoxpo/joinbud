@@ -12,6 +12,10 @@ mod wire;
 use std::io::{self, Write};
 use std::process::ExitCode;
 fn main() -> ExitCode {
+    joinbud_analysis::on_analysis_stack(run)
+}
+
+fn run() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let result = match args
         .iter()

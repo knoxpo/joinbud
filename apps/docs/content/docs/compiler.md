@@ -45,7 +45,13 @@ export default defineConfig({
 | `transforms` | Compile components marked with `'use joinbud'` and write a provider analysis report for production builds                          |
 | `compiler`   | Native compiler settings: `binary` (path to `joinbud-compiler`), `timeoutMs` per operation and `maxPending` concurrent analyses    |
 
-The `joinbud` CLI sets `JOINBUD_COMPILER` for every Bun process it starts, and the configuration above, which `joinbud create` writes for you, passes it to the plugin, so builds always use the compiler that matches your CLI. A feature you enable fails explicitly if the native compiler is unavailable.
+The `joinbud` CLI sets `JOINBUD_COMPILER` for every Bun process it starts, and the configuration above, which `joinbud create` writes for you, passes it to the plugin, so builds always use the compiler that matches your CLI. A feature you enable fails explicitly if the native compiler is unavailable. When `binary` is not set, the plugin reads `JOINBUD_COMPILER` itself, so running Vite or Bun directly works as long as that variable names the compiler.
+
+Limits the compiler applies to each source file:
+
+- A file larger than 1 MiB is rejected, not passed through.
+- Brackets nested deeper than 10,000 levels are reported as a syntax error. The count is lexical, so a file with that many unmatched opening brackets inside strings or comments is refused too.
+- `timeoutMs` (5 seconds by default) covers the time the compiler spends on one file. Time a file waits behind others in a large build does not count.
 
 ## The Bun plugin
 
@@ -93,7 +99,7 @@ await build({
 });
 ```
 
-It takes the plugin options plus `root`, `entrypoints` (default `['index.html']`), `outdir` (default `dist`) and `config`, which is passed to `Bun.build`. When the build fails, it throws an `AggregateError` with Bun's messages.
+It takes the plugin options plus `root`, `entrypoints` (default `['index.html']`), `outdir` (default `dist`) and `config`, which is passed to `Bun.build`. When the build fails, it throws an `AggregateError` with Bun's messages. The output directory is emptied before each build, so `build` refuses an `outdir` that contains one of the entry points.
 
 For full control, add the plugin to your own `Bun.build` call. A `browser` target compiles for the client; `bun` and `node` targets compile for the server, which selects the server policy module:
 

@@ -98,10 +98,16 @@ export function reactiveMap<K, V>(initial: Iterable<readonly [K, V]> = []): Reac
   const structure = signal(0),
     content = signal(0),
     size = signal(values.size);
+  // Cells exist only for present keys, so probing or deleting a key retains nothing.
+  // A read of an absent key tracks `structure` and reruns when any key is added.
   function cell(key: K) {
+    if (!values.has(key)) {
+      structure();
+      return undefined;
+    }
     let c = cells.get(key);
     if (!c) {
-      c = { present: signal(values.has(key)), value: signal(values.get(key)) };
+      c = { present: signal(true), value: signal(values.get(key)) };
       cells.set(key, c);
     }
     return c;
@@ -116,17 +122,15 @@ export function reactiveMap<K, V>(initial: Iterable<readonly [K, V]> = []): Reac
       content();
       return Object.freeze([...values].map((pair) => Object.freeze(pair)));
     }),
-    get: (key) => cell(key).value(),
-    has: (key) => cell(key).present(),
+    get: (key) => cell(key)?.value(),
+    has: (key) => cell(key)?.present() ?? false,
     set(key, value) {
       const present = values.has(key);
       if (present && Object.is(values.get(key), value)) return;
       batch(() => {
         values.set(key, value);
-        const c = cells.get(key);
-        c?.value.set(value);
+        cells.get(key)?.value.set(value);
         if (!present) {
-          c?.present.set(true);
           structure.update((n) => n + 1);
           size.set(values.size);
         }
@@ -139,6 +143,7 @@ export function reactiveMap<K, V>(initial: Iterable<readonly [K, V]> = []): Reac
         const c = cells.get(key);
         c?.present.set(false);
         c?.value.set(undefined);
+        cells.delete(key);
         structure.update((n) => n + 1);
         size.set(values.size);
         content.update((n) => n + 1);

@@ -52,7 +52,7 @@ After `dispose()`, calling `run`, `activate`, `onActivate` or `onDispose` throws
 
 ## Errors from effects
 
-Pass `onError` to `createReactiveScope` to receive errors thrown by the scope's effects and watches. Without it, an error is rethrown from the microtask that ran the effects. `flushEffects(scope)` throws them to its caller instead, which is what you want in a test.
+Pass `onError` to `createReactiveScope` to receive errors thrown by the scope's effects and watches. Without it, the error is reported and the process keeps running: in a browser it goes to the page's global `error` event, as an uncaught error would, and on a server it is written with `console.error`. `flushEffects(scope)` throws them to its caller instead, which is what you want in a test.
 
 ## Capture reads without subscribing
 

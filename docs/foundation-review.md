@@ -54,3 +54,55 @@ The [native measurements](../benchmarks/iteration-1.L4/native-review.json) at `b
 The [100-save browser trace](../benchmarks/iteration-1.9/hmr-retention.json) at the same revision ended with one active instance and 102 total disposals including two before measurement. Post-GC JS heap rose from 4,230,100 to 5,506,576 bytes. The trace proves the observed instance count and does not rule out memory retention.
 
 Linux graphical editor testing is deferred by the project owner. The CI job and both dedicated setup scripts were removed at `2d589b6`. [Foundation on Ubuntu](https://github.com/knoxpo/joinbud/actions/runs/49005041313) passed at `4e4cc6f`. That run exercises native tools and browsers. On December 13 the macOS [Zed action and in-window restart](zed-verification.md#joinbud-action-and-in-window-restart) passed separately from the full host restart. Zed's single-server **Restart Server** stopped Joinbud without starting a replacement. The servers started again only after **Restart All Servers** and a click in the editor.
+
+## Hardening audit on December 16
+
+A read-through of the signal core plus three read-only audits (server and SSR, native tooling and editors, client runtime) preceded Phase 2. Fixes are on `fix/phase-1-hardening`; each has a regression test that failed before the fix. Measurements are in [ADR-22](decisions/ADR-22-runtime-size-and-performance-budgets.md).
+
+Fixed:
+
+- A computed first observed after its input changed kept its old value, so `useRenderValue` could commit a stale render.
+- An effect failure in a scope without `onError`, and a throwing route cleanup, were rethrown from a microtask and ended a server process. Both now go to a handler (`InjectorOptions.onError`, `InjectionProvider onError`, `RouteServerOptions.onError`) or are logged.
+- A synchronous resolver throw left sibling resolver promises unawaited.
+- A blur during submit validation superseded the submit and dropped the save.
+- `restore` accepted a baseline whose ids pointed at nodes of another shape.
+- `reactiveMap` and `reactiveSet` kept a cell for every key ever probed.
+- Resource `refresh()` joined an in-flight cached load; `seed()` rejected a transfer when the server clock was ahead.
+- `Draft.commit()` on a disposed owner leaked its candidates.
+- `HEAD` on a document returned 405.
+- `joinbud.routes.json` and `package.json` were read before checking that they are bounded regular files.
+- U+2028 in a policy filename ended a generated comment.
+- `@joinbud/compiler` ignored `JOINBUD_COMPILER` unless the host passed it.
+- `serializeRouteTransfer` now provides script-safe JSON for the transfer, whose href and instance keys carry URL text.
+
+Checked and found sound: snapshot escaping, prototype pollution in params, query, bodies and snapshots, redirects, client and server URL parsing, guard-before-resolver ordering, origin and content-type checks on data requests, body and depth limits, LSP and compiler framing, path confinement, quoting in generated code, VS Code and Zed server lookup, the npm launcher and the GitHub workflows.
+
+A second pass the same day covered `packages/bun`, the native parser on pathological source and the SSR stream paths under abort, backpressure and failing cleanup.
+
+Fixed in the second pass:
+
+- Deeply nested or long chained source overflowed the stack and aborted the compiler (2,000 nested parentheses in a debug build). Parsing now runs on a 1 GiB stack and refuses bracket nesting past 10,000. A release build parses every nesting shape that fits the 1 MiB frame; a debug build still overflows on some shapes above roughly 300,000 levels.
+- Doc-comment lookup scanned the whole file for each route: 20,000 routes took 7.1 s, now 0.19 s.
+- Route sources and `package.json` in route generation are read only as bounded regular files.
+- A web stream stayed open after its last byte while any loader ignored its abort signal.
+- Late boundary errors were swallowed when the caller passed no `onError`.
+- The compiler deadline counted time queued behind other requests, so 32 large modules timed out together.
+- `joinbud-bun build` could empty an output directory that contained its entry point.
+- A loader's own `AbortError` was reported as a cancellation.
+- `handleSubmit` left a rejecting `save` unhandled.
+- `RouteServerOptions.origin` names the public origin for hosts behind a TLS-terminating proxy.
+- The CLI compared the production output against a non-canonical project root.
+- VS Code started the language server in the workspace folder, where Windows resolves a bare command name first.
+
+Measured and left alone: a warm navigation costs about 27 µs of router work, with no dominant function; the gap to the React control is asynchronous guarded navigation against a synchronous store write. Building signal methods on first access saved 14% memory and cost 10% creation time. Reusing child baselines during form construction measured no gain. Both were reverted.
+
+Open, not fixed:
+
+- The Bun development server generates routes once at startup. Bun 1.4.5 calls `onStart` once and never calls `onEnd` in development, so `.joinbud/routes.ts` is not regenerated on edits and the compiler host is not closed. The stale file was inferred from the hook order, not observed.
+- A source file near 1 MiB fails the build with a frame-limit error; there is no pass-through.
+- A throwing `injector.dispose()` after a finished stream is now logged; on abort it is still swallowed.
+- `InjectionProvider` disposes its injector a microtask after effect cleanup, so hiding and revealing it through React `<Activity>` would reactivate a disposed injector. Simulated only.
+- On Windows, the CLI's rename onto an existing directory probably fails. Nothing here has been run on Windows.
+- `install.sh` verifies a checksum fetched from the same release as the archive.
+- The bracket limit is lexical: a file with more than 10,000 unmatched opening brackets inside strings or comments is refused.
+- Not examined: the language server under pathological source (same parser, same stack), and a real client disconnect over HTTP.

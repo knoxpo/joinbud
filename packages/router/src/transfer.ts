@@ -109,6 +109,20 @@ export function readRouteTransfer(input: unknown): RouteTransfer {
   return value as unknown as RouteTransfer;
 }
 
+/**
+ * Serialize a validated transfer for an inline script element.
+ * The route href and instance keys carry URL text, so `<`, `>`, `&` and the two Unicode line
+ * separators are written as escapes. The result parses with `JSON.parse` to the same value.
+ * @param transfer - Transfer returned by `prepareRouteDocument`.
+ * @returns JSON that cannot close a script element or start an HTML comment.
+ */
+export function serializeRouteTransfer(transfer: RouteTransfer): string {
+  return JSON.stringify(transfer).replace(
+    /[<>&\u2028\u2029]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
 /** Structured result of an independently guarded data request. */
 export type RouteDataResponse =
   | { readonly status: 'data'; readonly transfer: RouteTransfer }

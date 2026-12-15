@@ -142,3 +142,28 @@ test('a queued watch can be stopped and scope entry ends at the async boundary',
   });
   scope.dispose();
 });
+
+test('an effect failure without a handler is logged and never rejects', async () => {
+  const logged: unknown[] = [];
+  const original = console.error;
+  const rejections: unknown[] = [];
+  const onRejection = (reason: unknown) => rejections.push(reason);
+  process.on('unhandledRejection', onRejection);
+  console.error = (error: unknown) => logged.push(error);
+  try {
+    const scope = createReactiveScope();
+    scope.run(() =>
+      effect(() => {
+        throw new Error('boom');
+      }),
+    );
+    scope.activate();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    scope.dispose();
+  } finally {
+    console.error = original;
+    process.off('unhandledRejection', onRejection);
+  }
+  expect(logged.map(String)).toEqual(['Error: boom']);
+  expect(rejections).toEqual([]);
+});

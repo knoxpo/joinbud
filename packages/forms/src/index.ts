@@ -120,7 +120,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     const cleanups: (() => void)[] = [];
     const stop = () => {
       for (const cleanup of cleanups) cleanup();
-      n.stops.delete(stop);
+      n.stops?.delete(stop);
       ruleStops.delete(n);
     };
     try {
@@ -129,6 +129,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
       stop();
       throw error;
     }
+    n.stops ??= new Set();
     n.stops.add(stop);
     ruleStops.set(n, stop);
   }
@@ -174,12 +175,30 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     timer = undefined;
   }
   let server: { node: State; issue: FormIssue; value: unknown; clearOnEdit: boolean }[] = [];
-  const pathKey = (path: readonly PropertyKey[]) =>
-    path.some((k) => typeof k === 'symbol') ? undefined : JSON.stringify(path.map(String));
-  function targets() {
-    const byPath = new Map<string, State>();
-    walk(root, (n, path) => byPath.set(pathKey(path) as string, n));
-    return byPath;
+  // The node an issue path names, found by descending from the root. Nullable and variant
+  // nodes add no path segment, so a path resolves to the innermost of them, as `walk` reports.
+  function locate(path: readonly PropertyKey[]): State | undefined {
+    const inner = (node: State) => {
+      let current = node;
+      while (current.shape.kind === 'nullable' || current.shape.kind === 'variant') {
+        const only = current.children.peek()[0];
+        if (!only) break;
+        current = only.node;
+      }
+      return current;
+    };
+    let node = inner(root);
+    for (const segment of path) {
+      if (typeof segment === 'symbol') return undefined;
+      const key = String(segment);
+      const children = node.children.peek();
+      const ordered = node.shape.kind === 'array' || node.shape.kind === 'tuple';
+      // Ordered children are keyed by their index, so the key is the position.
+      const child = ordered ? children[Number(key)] : children.find((c) => c.key === key);
+      if (!child || child.key !== key) return undefined;
+      node = inner(child.node);
+    }
+    return node;
   }
   function publishIssues(node: State, local: readonly FormIssue[]) {
     const previous = node.issues.peek();
@@ -210,11 +229,10 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     policy: 'relevant-edit' | 'successful-submit' = 'relevant-edit',
   ) {
     live(root);
-    const map = targets();
     const previous = server;
     server = issues.map((raw) => {
       const path = raw.path ?? [],
-        node = map.get(pathKey(path) as string) ?? root;
+        node = locate(path) ?? root;
       return {
         node,
         issue: {
@@ -225,7 +243,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
           revision,
           nodeId: node.api.id,
         },
-        value: node.api.value.peek(),
+        value: node.value.peek(),
         clearOnEdit: node !== root && policy === 'relevant-edit',
       };
     });
@@ -250,13 +268,15 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     cancelTimer();
     timer = setTimeout(() => {
       timer = undefined;
-      if (active && root.alive) void validate();
+      // A submit already validates these exact values. A blur or change timer firing
+      // meanwhile would supersede that run and silently drop the save.
+      if (active && root.alive && !submitting.peek()) void validate();
     }, options.debounceMs ?? 0);
   }
   function edit() {
     revision++;
     server = server.filter(
-      (s) => s.node.alive && (!s.clearOnEdit || s.node.api.value.peek() === s.value),
+      (s) => s.node.alive && (!s.clearOnEdit || s.node.value.peek() === s.value),
     );
     running?.stop('superseded');
     resetValidation();
@@ -280,13 +300,6 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     if (opts.abortSignal?.aborted) return { status: 'cancelled' };
     const version = revision;
     const jobs: Job[] = [];
-    // Path lookup is only needed when a validator reports a nested issue. Any structural edit
-    // advances the revision and discards this run, so building the map lazily sees the same tree.
-    let byPath: Map<string, State> | undefined;
-    const target = (key: string) => {
-      byPath ??= targets();
-      return byPath.get(key);
-    };
     if (ruleNodes.size)
       walk(root, (node, path) => {
         const schemas = rules.get(node.shape);
@@ -295,12 +308,12 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
             jobs.push({ node, path: [...path], schema, primary: false });
       });
     if (rootSchema) jobs.push({ node: root, path: [], schema: rootSchema, primary: true });
-    const snapshots = jobs.map((job) => job.node.api.value.peek());
+    const snapshots = jobs.map((job) => job.node.value.peek());
     const remaining = new Map<State, number>();
     for (const job of jobs) remaining.set(job.node, (remaining.get(job.node) ?? 0) + 1);
     const attached = new Map<State, FormIssue[]>(),
       issues: FormIssue[] = [];
-    let output = root.api.value.peek(),
+    let output = root.value.peek(),
       failed = false;
     const controller = new AbortController();
     let stop: Running['stop'] = () => {};
@@ -363,9 +376,9 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
                     ...job.path,
                     ...(raw.path ?? []).map((k) => (typeof k === 'object' ? k.key : k)),
                   ];
-                  const key = pathKey(path);
+                  const symbolic = path.some((k) => typeof k === 'symbol');
                   issue(
-                    raw.path?.length && key !== undefined ? (target(key) ?? root) : job.node,
+                    raw.path?.length && !symbolic ? (locate(path) ?? root) : job.node,
                     path,
                     raw.message,
                     'schema',

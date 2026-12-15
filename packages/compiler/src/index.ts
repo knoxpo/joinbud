@@ -118,7 +118,7 @@ const optionsHash = digest('{}');
  * @returns A build owner that must be closed when its workspace is disposed.
  */
 export function createCompilerHost(options: CompilerOptions = {}): CompilerHost {
-  const binary = options.binary ?? defaultBinary;
+  const binary = options.binary ?? process.env.JOINBUD_COMPILER ?? defaultBinary;
   const timeoutMs = options.timeoutMs ?? 5000;
   const maxPending = options.maxPending ?? 32;
   for (const limit of [timeoutMs, maxPending]) {

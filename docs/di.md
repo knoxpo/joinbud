@@ -14,6 +14,6 @@ Commit publishes dependencies before dependants. Active owners activate new entr
 
 ## Owner lifetime
 
-An inactive child stays detached from its parent until it commits its own entries or activates. Disposing a parent closes committed children first, then its own services in reverse acquisition order. Deactivation stops external work and allows later reactivation of the same instances. Disposal is final and idempotent. Cleanup continues after individual failures and reports accumulated errors. Each injector controls activation of its own entries.
+An inactive child stays detached from its parent until it commits its own entries or activates. Disposing a parent closes committed children first, then its own services in reverse acquisition order. Deactivation stops external work and allows later reactivation of the same instances. Disposal is final and idempotent. Cleanup continues after individual failures and reports accumulated errors. Errors from the effects of an injector's services go to `InjectorOptions.onError`, which children inherit; without it they are reported without ending the process. Each injector controls activation of its own entries.
 
 The React adapter can retain a resolution across a successful render, commit it after React commits, lease the owner while mounted and deactivate on cleanup. A later renderer fixture must separately prove abandonment, Strict Mode replay and final disposal.

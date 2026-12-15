@@ -6,7 +6,8 @@ type CleanupResult = void | (() => void);
 
 /** Configures error delivery from a scope's scheduled effects. */
 export interface ReactiveScopeOptions {
-  /** Receives failures after unrelated jobs finish. Without a handler, a microtask reports the error. */
+  /** Receives failures after unrelated jobs finish. Without a handler the error is reported to the
+   * page's global error event, or logged where no document exists. It never ends the process. */
   onError?: (error: unknown) => void;
 }
 
@@ -58,6 +59,19 @@ interface Scheduler {
 
 const schedulers = new WeakMap<ReactiveScope, Scheduler>();
 let currentScope: ReactiveScope | undefined;
+
+// An effect failure has no caller to return to. Rethrowing from a detached microtask is an
+// unhandled rejection, which ends a server process, so report it without throwing.
+function reportUnowned(error: unknown) {
+  // This package compiles without DOM or host typings.
+  const host = globalThis as {
+    document?: unknown;
+    reportError?: (error: unknown) => void;
+    console?: { error(error: unknown): void };
+  };
+  if (host.document && host.reportError) host.reportError(error);
+  else host.console?.error(error);
+}
 
 function failTogether(errors: unknown[]) {
   if (errors.length === 1) throw errors[0];
@@ -115,8 +129,7 @@ function createScheduler(onError?: (error: unknown) => void): Scheduler {
         try {
           flush();
         } catch (error) {
-          if (onError) onError(error);
-          else throw error;
+          (onError ?? reportUnowned)(error);
         }
       });
     },

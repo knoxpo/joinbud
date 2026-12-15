@@ -82,9 +82,9 @@ The extension does not run in untrusted workspaces. If VS Code asks whether you 
 
 If VS Code does not see the same `PATH` as your shell, for example because it was started from the Dock, set the path explicitly:
 
-| Setting              | Default   | Description                                                                                                                                                |
-| -------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `joinbud.serverPath` | `joinbud` | Absolute path to the `joinbud` executable, or `joinbud` to use `PATH`. This is a machine setting, so set it in your user settings rather than a workspace. |
+| Setting              | Default   | Description                                                                                                                                                                                                                                                                |
+| -------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `joinbud.serverPath` | `joinbud` | Absolute path to the `joinbud` executable, or `joinbud` to use `PATH`. This is a machine setting, so set it in your user settings rather than a workspace. The server is started outside the workspace folder, so a repository cannot supply its own `joinbud` executable. |
 
 | Command                              | Description                                                      |
 | ------------------------------------ | ---------------------------------------------------------------- |

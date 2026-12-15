@@ -120,8 +120,10 @@ export function bindRequestStream(
           if (ended) return;
           if (result.done) {
             reader.releaseLock();
-            await release();
+            // Every byte is delivered: finish the response now. Waiting for cleanup first
+            // would hold it open for as long as any loader ignores its abort signal.
             controller.close();
+            void release().catch((error) => console.error(error));
           } else controller.enqueue(result.value);
         } catch (error) {
           if (!ended) reader.releaseLock();
@@ -160,9 +162,12 @@ export async function renderRequestStream(
       scope,
       await renderToReadableStream(element, {
         signal: scope.signal,
-        onError(error) {
-          onError?.(error);
-        },
+        // Without a caller handler React logs late boundary errors itself.
+        ...(onError && {
+          onError(error: unknown) {
+            onError(error);
+          },
+        }),
       }),
     );
   } catch (error) {

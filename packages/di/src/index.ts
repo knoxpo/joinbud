@@ -47,6 +47,7 @@ interface Entry {
 
 interface Owner {
   parent?: Owner;
+  onError?: (error: unknown) => void;
   bindings: Map<Token<unknown>, Binding>;
   roots: WeakMap<Token<unknown>, Binding>;
   acquired: Set<Entry>;
@@ -287,7 +288,7 @@ class Draft implements Resolution {
         );
       const before = this.entries.size;
       const frame = { binding, deps: new Set<Entry>() };
-      const scope = createReactiveScope();
+      const scope = createReactiveScope({ onError: binding.owner.onError });
       this.frames.push(frame);
       try {
         const value = context({ owner: binding.owner, draft: this, scope }, () =>
@@ -321,7 +322,13 @@ class Draft implements Resolution {
 
   commit() {
     if (this.state === 'committed') return;
-    this.assertOpen();
+    try {
+      this.assertOpen();
+    } catch (error) {
+      // The owner was disposed first. Release the candidates this draft still holds.
+      this.discard();
+      throw error;
+    }
     const additions = [...this.entries].filter((entry) => entry.binding.value !== entry);
     this.state = 'publishing';
     try {
@@ -463,6 +470,7 @@ function makeInjector(options: InjectorOptions, parent?: Owner): Injector {
   const owner: Owner = {
     api,
     parent,
+    onError: options.onError ?? parent?.onError,
     bindings: new Map(),
     roots: new WeakMap(),
     children: new Set(),

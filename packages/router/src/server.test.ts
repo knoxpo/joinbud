@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createInjector, onDispose, service, token } from '@joinbud/di';
+import { createInjector, inject, onDispose, service, token } from '@joinbud/di';
 import {
   createMemoryLocation,
   createNavigation,
@@ -9,6 +9,7 @@ import {
   RouteError,
   type RouteTransfer,
   readRouteTransfer,
+  serializeRouteTransfer,
   serializeRouteUrl,
 } from './index';
 import { handleRouteData, prepareRouteDocument, type RouteServerOptions } from './server';
@@ -696,4 +697,116 @@ test('A-75: server responses and console carry no resolver, form-field or sessio
   expect(seen).toHaveLength(11);
   for (const output of [...seen.map(([, text]) => text), ...lines])
     for (const secret of [SESSION, FIELD, RESOLVED]) expect(output).not.toContain(secret);
+});
+
+test('a synchronous resolver throw leaves no sibling rejection unhandled', async () => {
+  const rejections: unknown[] = [];
+  const onRejection = (reason: unknown) => rejections.push(reason);
+  process.on('unhandledRejection', onRejection);
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'pair',
+        path: 'a/:id',
+        resolve: {
+          slow: (ctx) =>
+            new Promise<number>((_, fail) =>
+              ctx.abortSignal.addEventListener('abort', () => fail(new Error('aborted fetch'))),
+            ),
+          sync: () => {
+            throw new Error('sync failure');
+          },
+        },
+      },
+    ]),
+    { rootId: 'orphan' },
+  );
+  try {
+    const response = await prepareRouteDocument(new Request('http://fixture.test/a/1'), matcher, {
+      generation: 'g',
+    });
+    expect(response instanceof Response && response.status).toBe(500);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  } finally {
+    process.off('unhandledRejection', onRejection);
+  }
+  expect(rejections).toEqual([]);
+});
+
+test('a throwing request cleanup reaches onError instead of the process', async () => {
+  const cleanup = service(
+    () => {
+      onDispose(() => {
+        throw new Error('cleanup failed');
+      });
+      return 1;
+    },
+    { name: 'cleanup', providedIn: null },
+  );
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      { id: 'owned', path: 'b', providers: [cleanup], resolve: { value: () => inject(cleanup) } },
+    ]),
+    { rootId: 'cleanup' },
+  );
+  const errors: unknown[] = [];
+  const prepared = await prepareRouteDocument(new Request('http://fixture.test/b'), matcher, {
+    generation: 'g',
+    onError: (error) => errors.push(error),
+  });
+  if (prepared instanceof Response) throw new Error(`Unexpected ${prepared.status}`);
+  prepared.close();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(errors.map(String)).toEqual(['Error: cleanup failed']);
+});
+
+test('HEAD prepares a document like GET', async () => {
+  const matcher = createRouteMatcher(defineRoutes([{ id: 'home', path: '' }]), { rootId: 'head' });
+  const prepared = await prepareRouteDocument(
+    new Request('http://fixture.test/', { method: 'HEAD' }),
+    matcher,
+    { generation: 'g' },
+  );
+  if (prepared instanceof Response) throw new Error(`Unexpected ${prepared.status}`);
+  prepared.close();
+});
+
+test('a serialized transfer cannot close its script element and round-trips', async () => {
+  const matcher = createRouteMatcher(defineRoutes([{ id: 'ok', path: 'ok/:tail' }]), {
+    rootId: 'escape',
+  });
+  const prepared = await prepareRouteDocument(
+    new Request('http://fixture.test/ok/%3C%2Fscript%3E%E2%80%A8'),
+    matcher,
+    { generation: 'g' },
+  );
+  if (prepared instanceof Response) throw new Error(`Unexpected ${prepared.status}`);
+  const text = serializeRouteTransfer(prepared.transfer);
+  prepared.close();
+  expect(JSON.stringify(prepared.transfer)).toContain('</script>');
+  expect(text).not.toMatch(/[<>&\u2028\u2029]/);
+  expect(readRouteTransfer(JSON.parse(text))).toEqual(prepared.transfer);
+});
+
+test('a configured public origin replaces the request URL origin for data requests', async () => {
+  const { matcher, options } = fixture();
+  const post = (origin: string) =>
+    handleRouteData(
+      // A TLS-terminating proxy: the host sees http and an internal name.
+      new Request('http://internal:8080/route-data', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin, 'x-fixture-user': 'A' },
+        body: JSON.stringify({
+          protocol: 1,
+          generation: 'abc',
+          rootId: 'test',
+          href: '/d/1',
+          instanceKeys: ['wrong'],
+        }),
+      }),
+      matcher,
+      { ...options, origin: 'https://shop.example' },
+    );
+  expect((await post('https://shop.example')).status).not.toBe(403);
+  expect((await post('http://internal:8080')).status).toBe(403);
 });

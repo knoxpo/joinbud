@@ -39,7 +39,7 @@ Call `seed(record)` before activating the resource. It returns `true` when the s
 
 ::example state-resource-transfer#browser
 
-When the seeded value matches the current params and is still fresh, `activate()` does not load. A later parameter change loads as usual. If `seed` returns `false`, the resource loads normally when it is activated.
+When the seeded value matches the current params and is still fresh, `activate()` does not load. A later parameter change loads as usual. If `seed` returns `false`, the resource loads normally when it is activated. Freshness compares the record's server timestamp with the browser's clock: a record is rejected once it is older than `maxAgeMs`, and a server clock that runs ahead of the browser's does not reject it.
 
 ## How it relates to the other pieces
 

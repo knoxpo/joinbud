@@ -258,3 +258,40 @@ test('expired cache entries reload and ordinary loader errors remain visible wit
   expect(bad.value()).toBe(8);
   bad.dispose();
 });
+
+test('refresh starts a new load instead of joining one already in flight', async () => {
+  const cache = createResourceCache<string>();
+  let data = 'old';
+  let calls = 0;
+  const options = {
+    params: () => 1,
+    policy: { cache: { key: (p: number) => `row/${p}`, scope: cache, maxAgeMs: 1000 } },
+    loader: async () => {
+      calls++;
+      const seen = data;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return seen;
+    },
+  };
+  const first = resource(options),
+    second = resource(options);
+  const joined = first.preload();
+  second.activate();
+  await turn();
+  data = 'new';
+  expect(await second.refresh()).toEqual({ status: 'success', value: 'new' });
+  expect(await joined).toEqual({ status: 'success', value: 'old' });
+  expect(calls).toBe(2);
+  second.dispose();
+});
+
+test("a loader's own AbortError is an error, not a cancellation", async () => {
+  const failing = resource({
+    params: () => 1,
+    loader: async () => {
+      throw new DOMException('upstream gave up', 'AbortError');
+    },
+  });
+  const result = await failing.preload();
+  expect(result.status).toBe('error');
+});
