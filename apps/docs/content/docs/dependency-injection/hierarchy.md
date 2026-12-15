@@ -95,7 +95,7 @@ A child that has never been activated, and has never committed a service of its 
 ## Pitfalls
 
 - **Expecting a root service to pick up a child's configuration.** It resolves from the root. List the service in the child to get a child-owned instance.
-- **One injector for all server requests.** Root services would then be shared between users. Create a root per request; see [Server rendering](../server-rendering.md).
+- **One injector for all server requests.** Root services would then be shared between users. Create a root per request; see [Server rendering](../rendering/index.md).
 - **Using `skipSelf` in a root.** There is no parent, so the lookup misses.
 - **Holding a child after its parent is disposed.** It throws on every lookup. Create a new child from a live parent.
 

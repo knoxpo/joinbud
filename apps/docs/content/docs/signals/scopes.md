@@ -8,7 +8,7 @@ Most of the time, a scope is created for you:
 
 - Each service gets one from its injector. See [Dependency injection](../dependency-injection/index.md).
 - `useSignalEffect` creates one per effect, tied to the component.
-- Resources and observable adapters take an `owner` scope in their options. See [Resources and state](../resources.md#ownership).
+- Resources and observable adapters take an `owner` scope in their options. See [Resources and state](../resources/index.md#ownership).
 
 Create one yourself with `createReactiveScope()` when you own a lifetime outside those: a widget mounted by hand, a background job, a test, or a script.
 

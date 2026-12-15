@@ -58,7 +58,7 @@ If the calculation throws, the computed value stores the error. Reading it rethr
 
 ## Rules for the calculation
 
-- **Synchronous.** Returning a promise throws a `TypeError`. Load async data with a [resource](../resources.md#resources).
+- **Synchronous.** Returning a promise throws a `TypeError`. Load async data with a [resource](../resources/index.md#resources).
 - **No writes.** Writing a signal inside a calculation throws an error. Calculations describe values; [effects](effects.md) change things.
 - **No cycles.** A computed value that reads itself, directly or through others, throws an error that names the path, such as `Reactive dependency cycle: outer -> inner -> outer`. The names come from the functions you pass, so named functions make cycles easier to find.
 

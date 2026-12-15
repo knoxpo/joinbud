@@ -2,7 +2,7 @@
 
 Resolvers load the data a page needs before it renders, so a committed route always arrives with its data ready and the old page stays until then.
 
-Use a resolver for data the page cannot render without, such as the product on a product page. For data that can arrive later, such as recommendations or a live stock count, use a [resource](../resources.md) in a route service instead, so the page renders first and fills in.
+Use a resolver for data the page cannot render without, such as the product on a product page. For data that can arrive later, such as recommendations or a live stock count, use a [resource](../resources/index.md) in a route service instead, so the page renders first and fills in.
 
 ## Declaring resolvers
 
@@ -85,11 +85,11 @@ sequenceDiagram
 - A server running a different deployment generation answers `409`. The loader calls its optional `onStaleGeneration` once, so you can save drafts and reload the document.
 - A network failure or unexpected status rejects with `RouteError('request-failed')`. An aborted navigation settles as `cancelled`.
 
-[Server rendering](../server-rendering.md#routes-on-the-server) covers streaming the document itself.
+[Server rendering](../rendering/index.md#routes-on-the-server) covers streaming the document itself.
 
 ## Pitfalls
 
-- Resolvers must not change anything. They can run for attempts that are later superseded; keep writes in [actions](../resources.md).
+- Resolvers must not change anything. They can run for attempts that are later superseded; keep writes in [actions](../resources/index.md).
 - Read `inject()` before the first `await` in a resolver, as in a guard.
 - Resolver names on one route are its data keys. A client resolver with the same name as a field from the server fails with `conflicting-data-key`.
 - Transfer data is embedded in the HTML. Select only fields the user may see, and convert values JSON cannot hold, such as `bigint`, yourself.

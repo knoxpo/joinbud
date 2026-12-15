@@ -47,7 +47,7 @@ The factory runs inside the injector that owns the service, not the one that ask
 
 A factory must:
 
-- **Return synchronously.** A factory that returns a promise throws `Service factories must be synchronous`. Load data in `onActivate`, or with a [resource](../resources.md).
+- **Return synchronously.** A factory that returns a promise throws `Service factories must be synchronous`. Load data in `onActivate`, or with a [resource](../resources/index.md).
 - **Only allocate.** Create objects and signals; do not start timers, open sockets or send requests. A factory may run during a render that React throws away, and that instance is never started or cleaned up.
 - **Inject during construction.** `inject` works only while the factory runs. See [Injection context](injection-context.md).
 

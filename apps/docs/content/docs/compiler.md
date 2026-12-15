@@ -73,7 +73,7 @@ Literal directories sort ahead of parameter directories. A route without an auth
 
 ### Server and client policies
 
-Policy modules export a `policies` object keyed by route ID, with `canActivate`, `canActivateChild` and `resolve` entries. Vite imports only the module for the target being built, so server-only code never reaches the browser bundle. When you use `serverPolicies`, configure a browser `loadData` endpoint; see [Server rendering](server-rendering.md#routes-on-the-server).
+Policy modules export a `policies` object keyed by route ID, with `canActivate`, `canActivateChild` and `resolve` entries. Vite imports only the module for the target being built, so server-only code never reaches the browser bundle. When you use `serverPolicies`, configure a browser `loadData` endpoint; see [Server rendering](rendering/index.md#routes-on-the-server).
 
 ### Editing routes during development
 

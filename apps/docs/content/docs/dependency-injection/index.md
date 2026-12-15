@@ -83,7 +83,7 @@ Resolution is separate from activation. A service can be built without starting 
 - Keep factories pure and synchronous. Do network and timer work in `onActivate`.
 - Call `inject` only during construction. Store what you need on the service instead of injecting later.
 - Use `providedIn: 'root'` for application-wide services and explicit providers for per-screen or per-route instances.
-- Give each server request its own root injector. See [Server rendering](../server-rendering.md).
+- Give each server request its own root injector. See [Server rendering](../rendering/index.md).
 
 ## API reference
 

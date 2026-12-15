@@ -109,8 +109,8 @@ Effects connect signals to the outside world: logging, timers, network requests.
 
 ## Related packages
 
-- `@joinbud/store` adds structured stores, reactive maps and reactive sets. See [Resources and state](../resources.md#stores).
-- `@joinbud/resource` loads async data into signals. See [Resources and state](../resources.md#resources).
+- `@joinbud/store` adds structured stores, reactive maps and reactive sets. See [Resources and state](../resources/index.md#stores).
+- `@joinbud/resource` loads async data into signals. See [Resources and state](../resources/index.md#resources).
 
 ## API reference
 

@@ -102,7 +102,7 @@ Pass `injector` instead of `providers` for an injector whose life is not tied to
 
 ::example di-react#root
 
-React never activates, deactivates or disposes an injector passed this way. Call `activate()` when the application starts and `dispose()` when it shuts down. If you forget to activate it, its services resolve but their `onActivate` callbacks never run. On the server, a request's injector stays inactive; see [Server rendering](../server-rendering.md).
+React never activates, deactivates or disposes an injector passed this way. Call `activate()` when the application starts and `dispose()` when it shuts down. If you forget to activate it, its services resolve but their `onActivate` callbacks never run. On the server, a request's injector stays inactive; see [Server rendering](../rendering/index.md).
 
 ## Pitfalls
 

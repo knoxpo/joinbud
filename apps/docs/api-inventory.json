@@ -13,7 +13,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/resources"]
+    "examples": ["/docs/examples/resources", "/docs/examples/state-actions"]
   },
   {
     "name": "ActionOptions",
@@ -231,7 +231,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/streaming"]
+    "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
     "name": "bindRequestStream",
@@ -623,6 +623,8 @@
       "/docs/examples/signals-computed",
       "/docs/examples/signals-effects",
       "/docs/examples/signals-react",
+      "/docs/examples/state-actions",
+      "/docs/examples/state-select",
       "/docs/examples/streaming"
     ]
   },
@@ -663,7 +665,12 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing-locations", "/docs/examples/routing"]
+    "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing"
+    ]
   },
   {
     "name": "createCompilerHost",
@@ -705,7 +712,13 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/resources"]
+    "examples": [
+      "/docs/examples/resources",
+      "/docs/examples/state-http-interceptors",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-http",
+      "/docs/examples/state-overview"
+    ]
   },
   {
     "name": "createHydrationRegistry",
@@ -719,7 +732,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/streaming"]
+    "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
     "name": "createInjector",
@@ -745,6 +758,9 @@
       "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
+      "/docs/examples/rendering-server-safe",
       "/docs/examples/resources",
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
@@ -754,7 +770,13 @@
       "/docs/examples/routing-lifecycle",
       "/docs/examples/routing-locations",
       "/docs/examples/routing-outlets",
-      "/docs/examples/routing-resolvers"
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
     ]
   },
   {
@@ -784,6 +806,8 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
       "/docs/examples/routing-locations",
       "/docs/examples/routing"
@@ -804,6 +828,8 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
       "/docs/examples/route-server",
@@ -833,7 +859,9 @@
       "/docs/examples/signals-effects",
       "/docs/examples/signals-observables",
       "/docs/examples/signals-react-effect",
-      "/docs/examples/signals-scopes"
+      "/docs/examples/signals-scopes",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource"
     ]
   },
   {
@@ -849,7 +877,14 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/rsc", "/docs/examples/streaming"]
+    "examples": [
+      "/docs/examples/rendering-document",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-routes",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/rsc",
+      "/docs/examples/streaming"
+    ]
   },
   {
     "name": "createResourceCache",
@@ -864,7 +899,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/resources"]
+    "examples": ["/docs/examples/resources", "/docs/examples/state-resource-policies"]
   },
   {
     "name": "createRouteDataLoader",
@@ -881,7 +916,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-server"]
+    "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
     "name": "createRouteMatcher",
@@ -898,6 +933,8 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
       "/docs/examples/route-server",
@@ -924,7 +961,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/streaming"]
+    "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
     "name": "defineQuery",
@@ -955,6 +992,8 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
       "/docs/examples/route-server",
@@ -1001,6 +1040,7 @@
     "examples": [
       "/docs/examples/di-lifecycle",
       "/docs/examples/reactivity",
+      "/docs/examples/rendering-server-safe",
       "/docs/examples/signals-effects",
       "/docs/examples/signals-react-effect",
       "/docs/examples/signals-scopes"
@@ -1992,7 +2032,7 @@
         ]
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/state-http-services"]
   },
   {
     "name": "HttpClientOptions",
@@ -2039,7 +2079,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": []
+    "examples": ["/docs/examples/state-http-interceptors"]
   },
   {
     "name": "HttpNext",
@@ -2129,7 +2169,7 @@
         "notes": []
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/rendering-hydration"]
   },
   {
     "name": "inject",
@@ -2175,7 +2215,12 @@
       "/docs/examples/di-providers",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
-      "/docs/examples/injector"
+      "/docs/examples/injector",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
     ]
   },
   {
@@ -2194,7 +2239,10 @@
       "/docs/examples/cart-joinbud",
       "/docs/examples/di-react",
       "/docs/examples/feature",
-      "/docs/examples/resources"
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services"
     ]
   },
   {
@@ -2936,7 +2984,7 @@
         "notes": []
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/rendering-routes"]
   },
   {
     "name": "NavigationOptions",
@@ -3168,7 +3216,14 @@
       "/docs/examples/di-react",
       "/docs/examples/di-testing",
       "/docs/examples/injector",
-      "/docs/examples/resources"
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
     ]
   },
   {
@@ -3188,8 +3243,13 @@
       "/docs/examples/di-providers",
       "/docs/examples/di-react",
       "/docs/examples/injector",
+      "/docs/examples/rendering-request-scopes",
       "/docs/examples/resources",
-      "/docs/examples/routing-lifecycle"
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react"
     ]
   },
   {
@@ -3315,7 +3375,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-server"]
+    "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
     "name": "Provider",
@@ -3507,7 +3567,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/resources"]
+    "examples": ["/docs/examples/resources", "/docs/examples/state-collections"]
   },
   {
     "name": "ReactiveMap",
@@ -3658,7 +3718,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/resources"]
+    "examples": ["/docs/examples/resources", "/docs/examples/state-collections"]
   },
   {
     "name": "ReactiveSet",
@@ -3787,7 +3847,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-server"]
+    "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
     "name": "RecognitionOptions",
@@ -3839,7 +3899,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/streaming"]
+    "examples": [
+      "/docs/examples/rendering-document",
+      "/docs/examples/rendering-routes",
+      "/docs/examples/streaming"
+    ]
   },
   {
     "name": "RequestScope",
@@ -4001,7 +4065,17 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/resources"]
+    "examples": [
+      "/docs/examples/resources",
+      "/docs/examples/state-actions",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-policies",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-resource-transfer",
+      "/docs/examples/state-resource"
+    ]
   },
   {
     "name": "Resource",
@@ -4350,7 +4424,7 @@
         "notes": []
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/state-resource-transfer"]
   },
   {
     "name": "RouteDataLoader",
@@ -4911,7 +4985,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-outlets", "/docs/examples/routing-outlets"]
+    "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/route-outlets",
+      "/docs/examples/routing-outlets"
+    ]
   },
   {
     "name": "RouterOutletProps",
@@ -4951,6 +5029,8 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
       "/docs/examples/route-outlets",
       "/docs/examples/routing-outlets",
       "/docs/examples/routing-resolvers"
@@ -5026,7 +5106,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/route-server"]
+    "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
     "name": "RouteTarget",
@@ -5287,12 +5367,21 @@
       "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-server-safe",
       "/docs/examples/resources",
       "/docs/examples/route-navigation",
       "/docs/examples/routing-guards",
       "/docs/examples/routing-lifecycle",
       "/docs/examples/routing-locations",
-      "/docs/examples/routing-resolvers"
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
     ]
   },
   {
@@ -5419,6 +5508,9 @@
       "/docs/examples/injector",
       "/docs/examples/observable",
       "/docs/examples/reactivity",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-hydration",
+      "/docs/examples/rendering-server-safe",
       "/docs/examples/resources",
       "/docs/examples/signals-batching",
       "/docs/examples/signals-computed",
@@ -5430,6 +5522,11 @@
       "/docs/examples/signals-scopes",
       "/docs/examples/signals-selecting",
       "/docs/examples/signals-writable",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-policies",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-resource-transfer",
+      "/docs/examples/state-resource",
       "/docs/examples/streaming"
     ]
   },
@@ -5554,7 +5651,15 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/resources"]
+    "examples": [
+      "/docs/examples/resources",
+      "/docs/examples/state-actions",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-select",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing",
+      "/docs/examples/state-store"
+    ]
   },
   {
     "name": "Store",
@@ -5690,8 +5795,13 @@
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
       "/docs/examples/injector",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-server-safe",
       "/docs/examples/route-server",
       "/docs/examples/rsc",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing",
       "/docs/examples/streaming"
     ]
   },
@@ -5873,7 +5983,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/streaming"]
+    "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
     "name": "TransferSlot",
@@ -5911,7 +6021,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/streaming"]
+    "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
     "name": "TransferValue",
@@ -6021,7 +6131,11 @@
       "/docs/examples/cart-joinbud",
       "/docs/examples/di-react",
       "/docs/examples/feature",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-server-safe",
       "/docs/examples/resources",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
       "/docs/examples/invoice-controls"
     ]
   },
@@ -6064,6 +6178,8 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
       "/docs/examples/route-outlets",
       "/docs/examples/routing-outlets",
       "/docs/examples/routing-resolvers"
@@ -6114,8 +6230,14 @@
       "/docs/examples/di-react",
       "/docs/examples/feature",
       "/docs/examples/forms-inputs",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-hydration",
+      "/docs/examples/rendering-server-safe",
       "/docs/examples/resources",
       "/docs/examples/signals-react",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-select",
+      "/docs/examples/state-store-services",
       "/docs/examples/invoice-controls"
     ]
   },
@@ -6305,6 +6427,6 @@
         ]
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/rendering-hydration"]
   }
 ]

@@ -91,7 +91,7 @@ When an effect throws, the other effects in the queue still run. The error then 
 
 ## Pitfalls
 
-- **Async effects.** Only reads made before the first `await` are tracked, and `scope.run` does not carry over an `await`. Keep the effect synchronous: start async work inside it, and cancel it in the cleanup, for example with an `AbortController`. For loading data, use a [resource](../resources.md#resources).
+- **Async effects.** Only reads made before the first `await` are tracked, and `scope.run` does not carry over an `await`. Keep the effect synchronous: start async work inside it, and cancel it in the cleanup, for example with an `AbortController`. For loading data, use a [resource](../resources/index.md#resources).
 - **Deriving state in an effect.** An effect that writes `b` whenever `a` changes leaves `b` stale until the microtask. Use a computed value or a [linked signal](linked.md).
 - **Missing cleanup.** Timers, listeners and subscriptions started in an effect keep running after the effect stops unless the cleanup releases them.
 

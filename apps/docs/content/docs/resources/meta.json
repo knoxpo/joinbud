@@ -1,0 +1,21 @@
+{
+  "pages": [
+    "---Stores---",
+    "store",
+    "selecting",
+    "collections",
+    "store-services",
+    "testing-stores",
+    "---Resources---",
+    "resource",
+    "resource-lifecycle",
+    "policies",
+    "actions",
+    "resources-in-react",
+    "server-data",
+    "---HTTP---",
+    "http-client",
+    "interceptors",
+    "http-services"
+  ]
+}

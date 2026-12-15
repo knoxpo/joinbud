@@ -36,7 +36,7 @@ const features = [
   {
     title: 'Streaming SSR and RSC',
     body: 'Per-request rendering on Bun and Node, safe state transfer, selective hydration and a Flight host.',
-    href: '/docs/server-rendering',
+    href: '/docs/rendering',
     glyph: 'M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3',
   },
   {
