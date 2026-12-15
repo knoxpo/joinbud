@@ -67,8 +67,8 @@ let writeBarrier = 0;
 const evaluating: Computed<unknown>[] = [];
 const pending = new Set<() => void>();
 const NONE: never[] = [];
-// Longest dependency list searched linearly for a repeated input.
-const SCAN = 8;
+// Longest dependency list, in slots (two per input), searched linearly for a repeated input.
+const SCAN = 16;
 
 /** Anything a consumer can depend on: a writable source or a computed value. */
 interface Node {
@@ -199,17 +199,17 @@ function changeAllowed() {
 // the reverse edges.
 //
 // Inputs are kept in read order. An evaluation that reads the same inputs in the same
-// order only refreshes versions in place; `fresh` is allocated when the order diverges.
+// order only refreshes versions in place; `next` is allocated when the order diverges.
 abstract class Tracker implements Observer {
-  deps: Node[] = NONE;
-  versions: number[] = NONE;
+  // Inputs in read order as [node, version, node, version, ...]: one allocation per list.
+  deps: unknown[] = NONE;
   flags = 0;
+  // Slots of `deps` matched so far by an evaluation that still follows the previous order.
   private cursor = 0;
   // Set when this evaluation's reads stop matching the previous order. `index` appears only
   // once the list is too long to scan for a repeated input.
-  private next: Node[] | undefined;
-  private nextVersions: number[] | undefined;
-  private index: Map<Node, number> | undefined;
+  private next: unknown[] | undefined = undefined;
+  private index: Map<Node, number> | undefined = undefined;
 
   /** An input changed, or may have. */
   abstract invalidated(): void;
@@ -220,72 +220,66 @@ abstract class Tracker implements Observer {
       const deps = this.deps;
       const at = this.cursor;
       if (deps[at] === dep) {
-        this.versions[at] = version;
-        this.cursor = at + 1;
+        deps[at + 1] = version;
+        this.cursor = at + 2;
         return;
       }
       if (at === 0) {
-        this.next = [dep];
-        this.nextVersions = [version];
+        this.next = [dep, version];
         return;
       }
       // A repeated read keeps the list as it is.
       if (at <= SCAN) {
-        for (let i = at - 1; i >= 0; i--) {
+        for (let i = at - 2; i >= 0; i -= 2) {
           if (deps[i] === dep) {
-            this.versions[i] = version;
+            deps[i + 1] = version;
             return;
           }
         }
       }
       next = deps.slice(0, at);
       this.next = next;
-      this.nextVersions = this.versions.slice(0, at);
       if (at > SCAN) {
         const index = new Map<Node, number>();
-        for (let i = 0; i < at; i++) index.set(next[i], i);
+        for (let i = 0; i < at; i += 2) index.set(next[i] as Node, i);
         this.index = index;
       }
     }
-    const versions = this.nextVersions as number[];
     let index = this.index;
     if (index) {
       const seen = index.get(dep);
       if (seen !== undefined) {
-        versions[seen] = version;
+        next[seen + 1] = version;
         return;
       }
     } else {
-      for (let i = next.length - 1; i >= 0; i--) {
+      for (let i = next.length - 2; i >= 0; i -= 2) {
         if (next[i] === dep) {
-          versions[i] = version;
+          next[i + 1] = version;
           return;
         }
       }
       if (next.length === SCAN) {
         index = new Map();
-        for (let i = 0; i < SCAN; i++) index.set(next[i], i);
+        for (let i = 0; i < SCAN; i += 2) index.set(next[i] as Node, i);
         this.index = index;
       }
     }
     index?.set(dep, next.length);
-    next.push(dep);
-    versions.push(version);
+    next.push(dep, version);
   }
 
   /** Inputs read so far by an evaluation that is still running. */
   eachRead(visit: (dep: Node, version: number) => void) {
     const deps = this.next ?? this.deps;
-    const versions = this.nextVersions ?? this.versions;
     const count = this.next ? deps.length : this.cursor;
-    for (let i = 0; i < count; i++) visit(deps[i], versions[i]);
+    for (let i = 0; i < count; i += 2) visit(deps[i] as Node, deps[i + 1] as number);
   }
 
   start() {
     collector = this;
     this.cursor = 0;
     this.next = undefined;
-    this.nextVersions = undefined;
     this.index = undefined;
   }
 
@@ -296,22 +290,22 @@ abstract class Tracker implements Observer {
     if (next) {
       const index = this.index;
       this.deps = next;
-      this.versions = this.nextVersions as number[];
       this.next = undefined;
-      this.nextVersions = undefined;
       this.index = undefined;
       if (this.flags & ATTACHED) {
-        // The first `cursor` inputs are unchanged and stay attached.
-        for (let i = this.cursor; i < old.length; i++) {
-          const dep = old[i];
-          if (!(index ? index.has(dep) : next.includes(dep))) dep.forget(this);
+        // The slots below `cursor` are unchanged and stay attached.
+        for (let i = this.cursor; i < old.length; i += 2) {
+          const dep = old[i] as Node;
+          let kept = index?.has(dep) ?? false;
+          if (!index) for (let j = 0; j < next.length && !kept; j += 2) kept = next[j] === dep;
+          if (!kept) dep.forget(this);
         }
-        for (let i = this.cursor; i < next.length; i++) next[i].observe(this);
+        for (let i = this.cursor; i < next.length; i += 2) (next[i] as Node).observe(this);
       }
     } else if (this.cursor < old.length) {
-      if (this.flags & ATTACHED) for (let i = this.cursor; i < old.length; i++) old[i].forget(this);
+      if (this.flags & ATTACHED)
+        for (let i = this.cursor; i < old.length; i += 2) (old[i] as Node).forget(this);
       old.length = this.cursor;
-      this.versions.length = this.cursor;
     }
     this.flags |= INITIALIZED;
     // A first-time effect can write a newly read input before its reverse
@@ -329,11 +323,10 @@ abstract class Tracker implements Observer {
   changed(): boolean {
     if (!(this.flags & INITIALIZED)) return true;
     const deps = this.deps;
-    const versions = this.versions;
-    for (let i = 0; i < deps.length; i++) {
-      const dep = deps[i];
+    for (let i = 0; i < deps.length; i += 2) {
+      const dep = deps[i] as Node;
       dep.refresh();
-      if (dep.version !== versions[i]) return true;
+      if (dep.version !== deps[i + 1]) return true;
     }
     return false;
   }
@@ -354,7 +347,7 @@ abstract class Tracker implements Observer {
     this.flags ^= ATTACHED;
     const deps = this.deps;
     if (!next) {
-      for (let i = 0; i < deps.length; i++) deps[i].forget(this);
+      for (let i = 0; i < deps.length; i += 2) (deps[i] as Node).forget(this);
       return;
     }
     if (!deps.length) return;
@@ -363,7 +356,7 @@ abstract class Tracker implements Observer {
     // One boundary covers the nested attachments so observers hear about it once.
     depth++;
     try {
-      for (let i = 0; i < deps.length; i++) deps[i].observe(this);
+      for (let i = 0; i < deps.length; i += 2) (deps[i] as Node).observe(this);
       if (this.flags & INITIALIZED && this.changed()) this.invalidated();
     } finally {
       leave();
@@ -446,6 +439,10 @@ export function captureSignalReads<T>(read: () => T): ReadCapture<T> {
 export function createReaction(onInvalidate: () => void) {
   return new Reaction(onInvalidate);
 }
+
+// Read once: a bundler replaces the expression, and an unbundled host pays for the lookup.
+const INSPECT =
+  (import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true;
 
 type Equal<T> = ((left: T, right: T) => boolean) | undefined;
 
@@ -732,7 +729,7 @@ function inspectable<S extends object>(
   view: S,
   node: { version: number; observerCount(): number },
 ): S {
-  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+  if (INSPECT) {
     Object.defineProperty(view, Symbol.for('joinbud.inspect.v1'), {
       value: () => ({
         kind: 'signal',
