@@ -8,7 +8,7 @@ The server entry point is `@joinbud/router/server`. Declare authenticated reques
 
 For an accepted document, the host receives `navigation`, `snapshot`, `transfer` and `close()`. Render using the accepted request-owned snapshot. Keep the context open through stream completion, error or abort and call `close()` at that boundary. The request abort signal also releases the context. An unaccepted document returns a Fetch Response, including 403 for denial, 404 for an unmatched route or an explicit `RouteError('record-not-found')`, and 307 for an approved root-relative redirect.
 
-`selectData(frame)` explicitly chooses portable fields. The default selects none. The transfer contains protocol version 1, the saved generation, root ID, canonical href, ordered instance keys and approved records. The validator copies plain data, freezes the result, and rejects unsupported values, dangerous record keys, excessive size or depth. Applications must codec non-JSON types such as bigint deliberately. Embed transfer data in a CSP-compatible way with the correct HTML sink escaping.
+`selectData(frame)` explicitly chooses portable fields. The default selects none. The transfer contains protocol version 1, the saved generation, root ID, canonical href, ordered instance keys and approved records. The validator copies plain data, freezes the result, and rejects unsupported values, dangerous record keys, excessive size or depth. Applications must codec non-JSON types such as bigint deliberately. Embed transfer data in a CSP-compatible way. `serializeRouteTransfer(transfer)` returns JSON that is safe inside a script element; other HTML sinks need their own escaping.
 
 ## Initial client snapshot
 

@@ -9,6 +9,7 @@ import {
   RouteError,
   type RouteTransfer,
   readRouteTransfer,
+  serializeRouteTransfer,
   serializeRouteUrl,
 } from './index';
 import { handleRouteData, prepareRouteDocument, type RouteServerOptions } from './server';
@@ -768,4 +769,21 @@ test('HEAD prepares a document like GET', async () => {
   );
   if (prepared instanceof Response) throw new Error(`Unexpected ${prepared.status}`);
   prepared.close();
+});
+
+test('a serialized transfer cannot close its script element and round-trips', async () => {
+  const matcher = createRouteMatcher(defineRoutes([{ id: 'ok', path: 'ok/:tail' }]), {
+    rootId: 'escape',
+  });
+  const prepared = await prepareRouteDocument(
+    new Request('http://fixture.test/ok/%3C%2Fscript%3E%E2%80%A8'),
+    matcher,
+    { generation: 'g' },
+  );
+  if (prepared instanceof Response) throw new Error(`Unexpected ${prepared.status}`);
+  const text = serializeRouteTransfer(prepared.transfer);
+  prepared.close();
+  expect(JSON.stringify(prepared.transfer)).toContain('</script>');
+  expect(text).not.toMatch(/[<>&\u2028\u2029]/);
+  expect(readRouteTransfer(JSON.parse(text))).toEqual(prepared.transfer);
 });

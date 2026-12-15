@@ -42,8 +42,7 @@ export function InjectionProvider(props: InjectionProviderProps): ReactNode {
     if (props.injector && props.providers)
       throw new Error('Supply an injector or providers, not both');
     const options = { providers: props.providers, onError: props.onError };
-    const injector =
-      props.injector ?? parent?.createChild(options) ?? createInjector(options);
+    const injector = props.injector ?? parent?.createChild(options) ?? createInjector(options);
     return {
       injector,
       parent,

@@ -48,6 +48,7 @@ export {
   type RouteDataResponse,
   type RouteTransfer,
   readRouteTransfer,
+  serializeRouteTransfer,
   type TransferredRoute,
   type TransferValue,
 } from './transfer.js';

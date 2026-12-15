@@ -11,6 +11,7 @@ import {
   defineRoutes,
   type Navigation,
   readRouteTransfer,
+  serializeRouteTransfer,
 } from '@joinbud/router';
 import { prepareRouteDocument, type RouteServerOptions } from '@joinbud/router/server';
 import { createRequestScope, renderRequestStream } from '@joinbud/ssr/server';
@@ -92,7 +93,7 @@ async function handleDocument(request: Request) {
   if (prepared instanceof Response) return prepared; // 403, 404 or a 307 redirect
 
   // React does not escape script text: escape '<' so the JSON cannot end the element.
-  const state = JSON.stringify(prepared.transfer).replaceAll('<', '\\u003c');
+  const state = serializeRouteTransfer(prepared.transfer);
   // The request scope owns the stream. When it closes, release the route owners too.
   const scope = createRequestScope(request.signal);
   scope.signal.addEventListener('abort', () => prepared.close(), { once: true });

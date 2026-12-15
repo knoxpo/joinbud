@@ -2333,7 +2333,7 @@
   {
     "name": "InjectionProviderProps",
     "description": "Defines a stable injector boundary for the mounted React subtree.",
-    "signature": "export interface InjectionProviderProps {\n    providers?: readonly Provider[];\n    injector?: Injector;\n    children?: ReactNode;\n}",
+    "signature": "export interface InjectionProviderProps {\n    providers?: readonly Provider[];\n    injector?: Injector;\n    onError?: (error: unknown) => void;\n    children?: ReactNode;\n}",
     "notes": [],
     "packageName": "@joinbud/react",
     "interfaceTable": true,
@@ -2349,6 +2349,12 @@
         "name": "injector",
         "description": "Externally managed injector. Its creator controls activation and final disposal.",
         "signature": "injector?: Injector;",
+        "notes": []
+      },
+      {
+        "name": "onError",
+        "description": "Receives failures from effects owned by services created at this boundary.",
+        "signature": "onError?: (error: unknown) => void;",
         "notes": []
       },
       {
@@ -2489,7 +2495,7 @@
   {
     "name": "InjectorOptions",
     "description": "Initial registrations for one independent injector boundary.",
-    "signature": "export interface InjectorOptions<P extends readonly Provider[] = readonly Provider[]> {\n    providers?: P & NoInfer<CheckedProviders<P>>;\n}",
+    "signature": "export interface InjectorOptions<P extends readonly Provider[] = readonly Provider[]> {\n    providers?: P & NoInfer<CheckedProviders<P>>;\n    onError?: (error: unknown) => void;\n}",
     "notes": [
       "@typeParam P - Inferred registrations, checked against their individual token value types."
     ],
@@ -2501,6 +2507,12 @@
         "name": "providers",
         "description": "Providers considered in order. Duplicate single providers require explicit replacement.",
         "signature": "providers?: P & NoInfer<CheckedProviders<P>>;",
+        "notes": []
+      },
+      {
+        "name": "onError",
+        "description": "Receives failures from effects owned by this injector's services. Children inherit it.",
+        "signature": "onError?: (error: unknown) => void;",
         "notes": []
       }
     ],
@@ -3174,7 +3186,7 @@
       },
       {
         "name": "onHistoryError",
-        "description": "Receive history recovery errors and errors thrown by publication subscribers or finalizers.",
+        "description": "Receive history recovery errors and errors thrown by publication subscribers or finalizers.\nWithout it they go to the page's global error event, or are logged where no document exists.",
         "signature": "readonly onHistoryError?: (error: unknown) => void;",
         "notes": []
       }
@@ -3839,7 +3851,7 @@
     "members": [
       {
         "name": "onError",
-        "description": "Receives failures after unrelated jobs finish. Without a handler, a microtask reports the error.",
+        "description": "Receives failures after unrelated jobs finish. Without a handler the error is reported to the\npage's global error event, or logged where no document exists. It never ends the process.",
         "signature": "onError?: (error: unknown) => void;",
         "notes": []
       }
@@ -5222,7 +5234,7 @@
   {
     "name": "RouteServerOptions",
     "description": "Configure guarded server requests without importing server providers into the client module graph.",
-    "signature": "export interface RouteServerOptions {\n    readonly generation: string;\n    readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;\n    readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;\n}",
+    "signature": "export interface RouteServerOptions {\n    readonly generation: string;\n    readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;\n    readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;\n    readonly onError?: (error: unknown) => void;\n}",
     "notes": [],
     "packageName": "@joinbud/router/server",
     "interfaceTable": true,
@@ -5244,6 +5256,12 @@
         "name": "selectData",
         "description": "Explicitly select safe data for this client. Omission transfers an empty data record.",
         "signature": "readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;",
+        "notes": []
+      },
+      {
+        "name": "onError",
+        "description": "Receive errors thrown by request-owned cleanup after the response. Logged when omitted.",
+        "signature": "readonly onError?: (error: unknown) => void;",
         "notes": []
       }
     ],
@@ -5438,6 +5456,20 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "serializeRouteTransfer",
+    "description": "Serialize a validated transfer for an inline script element.\nThe route href and instance keys carry URL text, so `<`, `>`, `&` and the two Unicode line\nseparators are written as escapes. The result parses with `JSON.parse` to the same value.",
+    "signature": "export declare function serializeRouteTransfer(transfer: RouteTransfer): string;",
+    "notes": [
+      "@param transfer - Transfer returned by `prepareRouteDocument`.",
+      "@returns JSON that cannot close a script element or start an HTML comment."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
     "name": "serializeRouteUrl",
