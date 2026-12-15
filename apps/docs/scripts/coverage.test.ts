@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { checkBrowserAsset } from './check-assets';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
-import { codeTabs, embedExamples, publishLinks } from './guides';
+import { codeTabs, embedExamples, publishLinks, scrollableTables } from './guides';
 import { createProgram, entryPoints, root } from './program';
 import { exampleRegions, regionUsing, teachingCode, teachingTabs, withoutMarkers } from './regions';
 
@@ -340,4 +340,10 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('wraps every guide table in a horizontal scroller', () => {
+  const html = scrollableTables(Bun.markdown.html('| a | b |\n| - | - |\n| 1 | 2 |\n'));
+  expect(html).toStartWith('<div class="jb-table-scroll"><table>');
+  expect(html.trimEnd()).toEndWith('</table></div>');
 });
