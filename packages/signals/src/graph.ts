@@ -50,12 +50,11 @@ export interface ReadonlySignal<T> {
  */
 export interface WritableSignal<T> extends ReadonlySignal<T> {
   /**
-   * Publishes a replacement when the equality comparator detects a change. Call it on the
-   * signal (`count.set(1)`); to hand it to a callback, wrap it: `(next) => count.set(next)`.
-   * @param this - The signal the method is called on.
+   * Publishes a replacement when the equality comparator detects a change. Unlike the other
+   * methods it is bound to its signal, so it can be passed as a callback: `onChange={draft.set}`.
    * @param value - Candidate replacement.
    */
-  set(this: WritableSignal<T>, value: T): void;
+  set(value: T): void;
   /**
    * Applies a synchronous update to the current value. Call it on the signal.
    * @param this - The signal the method is called on.
@@ -766,7 +765,8 @@ function inspectable<S extends object>(
 
 // A public signal is one callable that reads its node. Its methods are these few functions,
 // shared by every signal: they find the node through `this`, so they must be called on the
-// signal (`count.set(1)`). Only the read call itself can be passed around on its own.
+// signal (`count.peek()`). The read call and `set` are the exceptions: both are bound to the
+// signal and can be passed around on their own.
 const NODE = Symbol('joinbud.node');
 const READONLY = Symbol('joinbud.readonly');
 interface Bound<T> {
@@ -780,9 +780,6 @@ function peek<T>(this: unknown): T {
 }
 function subscribe<T>(this: unknown, listener: (value: T) => void, options?: SubscribeOptions) {
   return nodeOf<T>(this).subscribe(listener, options);
-}
-function set<T>(this: unknown, value: T) {
-  (nodeOf<T>(this) as Source<T>).set(value);
 }
 function update<T>(this: unknown, updater: (value: T) => T) {
   changeAllowed();
@@ -812,7 +809,9 @@ function writable<T>(node: Readable<T> & { set(value: T): void }): WritableSigna
   view[NODE] = node;
   view.peek = peek;
   view.subscribe = subscribe;
-  view.set = set;
+  // Bound per signal, unlike the other methods, so it can be handed to a callback as is:
+  // `onChange={draft.set}`.
+  view.set = (value) => node.set(value);
   view.update = update;
   view.asReadonly = asReadonly;
   return inspectable(view, node);

@@ -105,6 +105,10 @@ Cost of the change: methods must be called on the signal (`count.set(1)`); a det
 
 No regression elsewhere: chain 35.5 ns per node, fan-in 5.2 µs per write, fan-out 16.6 ns per delivery; invoice form at 1,000 fields 23.6 ms warm mount, 1.8 ms trace, 2.4 ms release against 16.55, 1.3 and 0.8 for the control. Signals + DI + React is 5,013 gzip bytes (4,913 before).
 
+### Bound `set`
+
+`set` was made a per-signal closure again so that `onChange={count.set}` works. `signal()` is 13 ns / 232 B with it, against 10 ns / 200 B with every method shared. `peek`, `subscribe`, `update` and `asReadonly` remain shared.
+
 ## Form profile in the browser, December 16, 2026
 
 Head `6ca66ea`. The invoice form at 1,000 fields was CPU-profiled in Chrome 159 against the React control (unminified production bundle, 40 warm rounds, 50 µs sampling). Busy time per round was 26.6 ms for Joinbud and 18.4 ms for the control. The 8.2 ms difference had no dominant function: garbage collection 2.4 against 0.6 ms, React's `completeWork` 13.2 against 11.8 ms, signal edge attachment 1.0 ms, and about 2.4 ms spread over a dozen model functions of 0.1 to 0.4 ms each.

@@ -14,9 +14,9 @@ A computed value is lazy and memoized. Each evaluation records the dependencies 
 
 ## Detached members
 
-A signal is one function: calling it reads the value, and that call can be passed around on its own, for example as a `getSnapshot`. Its methods (`peek`, `subscribe`, `set`, `update`, `asReadonly`) are shared by every signal and find theirs through the call, so they must be called on the signal: `draft.set(next)`. To hand one to a callback, wrap it: `onChange={(next) => draft.set(next)}`. `useSignalValue` does this for React's external store.
+A signal is one function: calling it reads the value. That call and `set` are bound to the signal and can be passed around on their own, for example `onChange={draft.set}` or the signal itself as a `getSnapshot`. The other methods (`peek`, `subscribe`, `update`, `asReadonly`) are shared by every signal and find theirs through the call, so they must be called on the signal: `draft.update(fn)`. `useSignalValue` binds `subscribe` and `peek` for React's external store.
 
-Form controls follow the same rule: call `field.setValue(next)` on the control.
+Form controls keep every method on the control: call `field.setValue(next)`.
 
 ## Batches and observers
 

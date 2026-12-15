@@ -33,3 +33,15 @@ test('rejects equivalent replacements and removes a failed initial subscription'
   ).toThrow('initial');
   state.set({ id: 2 });
 });
+
+test('set and the read call work detached; other methods are called on the signal', () => {
+  const count = signal(0);
+  const { set } = count;
+  const read = count;
+  set(2);
+  [3, 4].forEach(count.set);
+  expect(read()).toBe(4);
+  expect(count.peek()).toBe(4);
+  count.update((n) => n + 1);
+  expect(count.asReadonly()()).toBe(5);
+});

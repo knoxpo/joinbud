@@ -6567,7 +6567,7 @@
   {
     "name": "WritableSignal",
     "description": "Adds value replacement and updates to a readable signal.",
-    "signature": "export interface WritableSignal<T> extends ReadonlySignal<T> {\n    set(this: WritableSignal<T>, value: T): void;\n    update(this: WritableSignal<T>, updater: (value: T) => T): void;\n    asReadonly(this: WritableSignal<T>): ReadonlySignal<T>;\n}",
+    "signature": "export interface WritableSignal<T> extends ReadonlySignal<T> {\n    set(value: T): void;\n    update(this: WritableSignal<T>, updater: (value: T) => T): void;\n    asReadonly(this: WritableSignal<T>): ReadonlySignal<T>;\n}",
     "notes": ["@typeParam T - Stored value type."],
     "packageName": "@joinbud/signals",
     "interfaceTable": true,
@@ -6581,12 +6581,9 @@
       },
       {
         "name": "set",
-        "description": "Publishes a replacement when the equality comparator detects a change. Call it on the\nsignal (`count.set(1)`); to hand it to a callback, wrap it: `(next) => count.set(next)`.",
-        "signature": "set(this: WritableSignal<T>, value: T): void;",
-        "notes": [
-          "@param this - The signal the method is called on.",
-          "@param value - Candidate replacement."
-        ]
+        "description": "Publishes a replacement when the equality comparator detects a change. Unlike the other\nmethods it is bound to its signal, so it can be passed as a callback: `onChange={draft.set}`.",
+        "signature": "set(value: T): void;",
+        "notes": ["@param value - Candidate replacement."]
       },
       {
         "name": "update",

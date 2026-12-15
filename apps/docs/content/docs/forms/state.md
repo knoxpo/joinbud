@@ -71,7 +71,7 @@ Snapshots are for plain data. `snapshot()` throws if the form holds a value that
 
 - An edit is any change to a value or to the disabled flag, by the user or by code. Each one advances the form's revision and resets validation results: see [Validation](validation.md#when-validation-runs).
 - `errors` only holds a node's own issues. To show "something in this section is wrong", read `invalid` or `status` on the section.
-- Call methods on the node: `field.setValue(next)`, `rows.append(row)`. A method taken off its node, as in `onClick={field.reset}`, loses it; write `onClick={() => field.reset()}`. The node's signals (`field.value`, `field.errors` and the rest) follow the [signal rule](../signals/writable.md#call-methods-on-the-signal).
+- Call methods on the node: `field.setValue(next)`, `rows.append(row)`. A method taken off its node, as in `onClick={field.reset}` or `onChange={field.setValue}`, loses it; write `onClick={() => field.reset()}`. The node's signals (`field.value`, `field.errors` and the rest) follow the [signal rule](../signals/writable.md#call-methods-on-the-signal).
 - Reading a disposed node throws `FORM_NODE_DISPOSED`. Rows removed from an [array](array.md) and branches replaced in a [variant](variant.md) or [nullable](nullable.md) node are disposed of.
 
 ## API reference

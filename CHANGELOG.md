@@ -6,7 +6,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ### Packages
 
-- **Breaking:** signal methods (`set`, `peek`, `subscribe`, `update`, `asReadonly`) must be called on the signal (`count.set(1)`). Passing one detached, as in `onChange={count.set}`, no longer works; wrap it in an arrow. The read call `count()` can still be passed around. Form control methods such as `setValue`, `reset` and `markTouched` must likewise be called on the control.
+- **Breaking:** the signal methods `peek`, `subscribe`, `update` and `asReadonly` must be called on the signal (`count.peek()`); a detached `const { peek } = count` no longer works. `set` and the read call stay bound, so `onChange={count.set}` works as before. Form control methods such as `setValue`, `reset` and `markTouched` must be called on the control.
 - **Breaking:** form value snapshots, child lists and control maps are frozen only outside production builds. With `NODE_ENV=production` a mutation no longer throws.
 - Signals are several times cheaper to create and to evaluate for the first time, and form controls build their derived signals on first use. `useField` holds one subscription per control.
 - New: `onError` on `createInjector` and `InjectionProvider` receives errors from the effects of an injector's services. Without a handler, effect errors and route cleanup errors are reported to the page's `error` event or logged; they no longer end a server process.
