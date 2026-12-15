@@ -71,7 +71,7 @@ export const productDetails = service(
 );
 // #endregion
 
-// #region react
+// #region react react
 function ProductSummary() {
   const { product } = useInject(productDetails);
   const status = useSignalValue(product.status);
@@ -92,7 +92,7 @@ export function App() {
 }
 // #endregion
 
-// #region ownership
+// #region ownership plain
 // Outside React you own the injector. Resolving a service only stages it...
 const app = createInjector();
 app.activate();

@@ -20,9 +20,9 @@ Signals don't have to live inside components. Define them in a module, or in a s
 
 ::example signals-react#state
 
-Components read signals through hooks, and re-render only when what they read changes:
+Components read signals through hooks, and re-render only when what they read changes. Outside React, the same signals are read by calling them and observed with `subscribe`:
 
-::example signals-react#read
+::tabs React=signals-react#read | Without React=signals-react#outside
 
 `useSignalValue(signal)` subscribes to one signal. `useRenderValue(() => ...)` runs a calculation and subscribes to every signal it reads. Here, `CartBadge` re-renders when the item count changes, but not when only the prices do.
 

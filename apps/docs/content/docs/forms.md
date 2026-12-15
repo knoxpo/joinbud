@@ -6,9 +6,9 @@ A form is state, so it lives outside your components, in a module or a [service]
 
 ::example form-controls#model
 
-A component binds to one field with `useField`, and spreads the props returned by an input helper onto a native control. The label, the input and its error message are linked for you:
+A component binds to one field with `useField`, and spreads the props returned by an input helper onto a native control. The label, the input and its error message are linked for you. Without React, every node is a set of signals you read and write directly:
 
-::example form-controls#field
+::tabs React=form-controls#field | Without React=form-controls#headless
 
 The rest of this page explains the pieces: how to describe a form, what state each node tracks, and how validation and submission work.
 

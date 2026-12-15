@@ -1,6 +1,6 @@
 /** Give a React screen its own service instance and read its signals from components. */
 import assert from 'node:assert/strict';
-import { service } from '@joinbud/di';
+import { createInjector, service } from '@joinbud/di';
 import {
   InjectionProvider,
   useInject,
@@ -25,7 +25,7 @@ const todoList = service(
 );
 // #endregion
 
-// #region components
+// #region components react
 function TodoCount() {
   // useInject resolves the service; useSignalValue subscribes to one of its signals.
   const { items } = useInject(todoList);
@@ -62,5 +62,15 @@ export function TodoScreen() {
 }
 // #endregion
 
+// #region headless plain
+// The same service without React: an injector owns the instance.
+const screen = createInjector({ providers: [todoList] });
+const todos = screen.get(todoList);
+todos.add('Review the PR');
+console.log(todos.items()); // ['Write docs', 'Ship 0.1.0', 'Review the PR']
+screen.dispose(); // the TodoList is disposed with its owner
+// #endregion
+
 // Verification: CI renders the screen on the server, where effects do not run.
 assert.equal(renderToString(<TodoScreen />), '<h2>2 todos</h2><form><input/></form>');
+assert.deepEqual(todos.items(), ['Write docs', 'Ship 0.1.0', 'Review the PR']);

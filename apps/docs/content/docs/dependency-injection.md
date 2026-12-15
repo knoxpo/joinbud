@@ -21,13 +21,15 @@ A dependency is identified by a key. There are two kinds:
 
 Keys are compared by identity, so define each token or service once, at module level, and import it where you need it.
 
-## Using services in React
+## Using a service
 
-A screen with its own instance lists the service in an `InjectionProvider`. Components below it resolve the service with `useInject`, and read its signals with the [signal hooks](signals.md#using-signals-in-react):
+A service is plain TypeScript, so the same service works in React and without it. Here is a todo list for one screen:
 
 ::example feature#service
 
-::example feature#components
+In React, a screen with its own instance lists the service in an `InjectionProvider`. Components below it resolve the service with `useInject`, and read its signals with the [signal hooks](signals.md#using-signals-in-react). Without React, an injector you create owns the instance:
+
+::tabs React=feature#components | Without React=feature#headless
 
 Each mounted `TodoScreen` gets its own `TodoList`. `useInject` never subscribes a component to anything; only the signals you read through hooks do. See [React](react.md) for the details of providers in React.
 

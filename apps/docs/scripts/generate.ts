@@ -16,7 +16,7 @@ import {
   examplePaths,
   root,
 } from './program';
-import { exampleRegions, regionUsing, teachingCode, withoutMarkers } from './regions';
+import { exampleRegions, regionUsing, teachingCode, teachingTabs, withoutMarkers } from './regions';
 
 const packages = entryPoints();
 const program = createProgram([...packages.values(), ...examplePaths]);
@@ -105,6 +105,11 @@ for (const path of examplePaths) {
         regions.size ? teachingCode(source, path) : code,
         path.endsWith('.tsx') ? 'tsx' : 'typescript',
       ),
+      // React and Without React tabs when the example tags regions for both.
+      tabs: teachingTabs(source, path)?.map((tab) => ({
+        label: tab.label,
+        code: highlight(tab.code, path.endsWith('.tsx') ? 'tsx' : 'typescript'),
+      })),
       // The teaching regions without verification, for previews such as the home page.
       usage: regions.size
         ? {

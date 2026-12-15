@@ -26,6 +26,8 @@ export interface ReferencePage {
   toc?: TocEntry[];
   /** Highlighted lines represented as text and foreground colors. */
   code: SyntaxToken[];
+  /** Example pages that show React and non-React usage: one highlighted tab each. */
+  tabs?: Array<{ label: string; code: SyntaxToken[] }>;
   /** Build-time Fumadocs type information for named interface properties. */
   properties?: Array<{ name: string; type: string; required: boolean }>;
   /** Build-rendered authored Markdown with raw HTML disabled. */

@@ -70,6 +70,15 @@ try {
       .first()
       .evaluate((pre) => getComputedStyle(pre).borderTopWidth);
     assert.equal(nestedBorder, '0px', 'API code renders a card inside a card');
+    // Multi-line code blocks are numbered.
+    assert.ok(await page.locator('#nd-page figure[data-line-numbers]').first().isVisible());
+    // A guide shows React and Without React versions of a snippet as tabs.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/dependency-injection`);
+    await page.getByRole('heading', { name: 'Dependency injection', level: 1 }).waitFor();
+    await page.getByRole('tab', { name: 'Without React' }).click();
+    await page.getByText('const screen = createInjector').waitFor();
+    assert.ok(await page.locator('#nd-page figure[data-line-numbers]').first().isVisible());
+    await page.getByRole('tab', { name: 'React', exact: true }).click();
     await page.goto(`http://127.0.0.1:${address.port}/docs`);
     await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
     const openSearch = async (query: string) => {
