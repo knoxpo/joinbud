@@ -118,7 +118,8 @@ try {
     await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();
     await sidebar.getByRole('button', { name: /^Framework/ }).click();
     await page.getByRole('link', { name: /^Plugins/ }).click();
-    await page.getByRole('heading', { name: 'Compiler and Vite', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: 'Compiler and bundlers', level: 1 }).waitFor();
+    assert.ok(await page.getByRole('heading', { name: 'The Bun plugin', level: 2 }).isVisible());
     assert.ok(await sidebar.getByRole('link', { name: 'Editors', exact: true }).isVisible());
     assert.equal(await sidebar.getByRole('link', { name: 'Signals', exact: true }).count(), 0);
     // The version menu lists releases and opens their changelog entries.

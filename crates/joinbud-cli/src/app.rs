@@ -11,7 +11,9 @@ use std::{
     time::Instant,
 };
 
-const PACKAGES: &[&str] = &["signals", "di", "react", "router", "compiler", "vite"];
+const PACKAGES: &[&str] = &[
+    "signals", "di", "react", "router", "compiler", "vite", "bun",
+];
 const FILES: &[(&str, &str)] = &[
     ("src/main.tsx", include_str!("../templates/app/main.tsx")),
     (
@@ -38,6 +40,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../templates/app/tsconfig.json"),
     ),
     ("joinbud.routes.json", "{\"entry\":\"src/routes.ts\"}\n"),
+    ("bunfig.toml", include_str!("../templates/app/bunfig.toml")),
     (
         ".gitignore",
         "node_modules/\ndist/\n.joinbud/routes.ts\n.joinbud/routes.lock\n",
@@ -91,6 +94,7 @@ fn bun(root: &Path) -> io::Result<Command> {
 fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
     let package = match tool {
         "tsc" => "typescript",
+        "joinbud-bun" => "@joinbud/bun",
         other => other,
     };
     let dir = root.join("node_modules").join(package);
@@ -321,7 +325,7 @@ fn write_template(dest: &Path, manifest: &Value) -> io::Result<()> {
     write_json(&dest.join("package.json"), manifest)
 }
 fn dependency_section(pkg: &str) -> &'static str {
-    if ["vite", "compiler"].contains(&pkg) {
+    if ["vite", "bun", "compiler"].contains(&pkg) {
         "devDependencies"
     } else {
         "dependencies"
@@ -479,6 +483,49 @@ fn bench(root: &Path) -> io::Result<()> {
     ui::success(&format!("Benchmark recorded in {}", out.display()));
     Ok(())
 }
+/// The bundler that runs `dev` and `build`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Bundler {
+    Vite,
+    Bun,
+}
+/// Take `--bundler vite|bun` (or `--bundler=…`) out of `flags`. Without it, use `joinbud.bundler`
+/// from `package.json`, then Vite.
+fn bundler<'a>(root: &Path, flags: &[&'a str]) -> io::Result<(Bundler, Vec<&'a str>)> {
+    let parse = |name: &str| match name {
+        "vite" => Ok(Bundler::Vite),
+        "bun" => Ok(Bundler::Bun),
+        other => Err(err(format!(
+            "Unknown bundler {other}. Use --bundler vite or --bundler bun"
+        ))),
+    };
+    let mut chosen = None;
+    let mut rest = Vec::new();
+    let mut iter = flags.iter();
+    while let Some(&flag) = iter.next() {
+        if flag == "--bundler" {
+            let name = iter
+                .next()
+                .ok_or_else(|| err("--bundler needs a value: vite or bun"))?;
+            chosen = Some(parse(name)?);
+        } else if let Some(name) = flag.strip_prefix("--bundler=") {
+            chosen = Some(parse(name)?);
+        } else {
+            rest.push(flag);
+        }
+    }
+    let chosen = match chosen {
+        Some(chosen) => chosen,
+        None => match read_json(&root.join("package.json"))
+            .ok()
+            .and_then(|manifest| manifest["joinbud"]["bundler"].as_str().map(str::to_owned))
+        {
+            Some(name) => parse(&name)?,
+            None => Bundler::Vite,
+        },
+    };
+    Ok((chosen, rest))
+}
 fn vite(root: &Path, args: &[&str]) -> io::Result<Command> {
     let mut cmd = bun(root)?;
     cmd.arg("--bun").arg(bin(root, "vite")?).args(args);
@@ -503,7 +550,13 @@ fn artifacts(root: &Path) -> io::Result<(PathBuf, Value)> {
     if !dist.starts_with(root) || !dist.join("index.html").is_file() {
         return Err(err("Invalid production output or missing index.html"));
     }
-    let manifest_path = dist.join(".vite/manifest.json").canonicalize()?;
+    // Vite writes .vite/manifest.json; @joinbud/bun writes the same shape to joinbud/manifest.json.
+    let manifest_path = [".vite/manifest.json", "joinbud/manifest.json"]
+        .iter()
+        .map(|file| dist.join(file))
+        .find(|path| path.is_file())
+        .ok_or_else(|| err("Missing build manifest. Run joinbud build first"))?
+        .canonicalize()?;
     if !manifest_path.starts_with(&dist) {
         return Err(err("Build manifest outside dist"));
     }
@@ -541,7 +594,7 @@ fn artifacts(root: &Path) -> io::Result<(PathBuf, Value)> {
             if !path.starts_with(&dist) || !path.is_file() {
                 return Err(err("Asset outside build directory"));
             }
-            assets.insert(f,json!({"source":source,"bytes":fs::metadata(path)?.len(),"reason":if chunk["isEntry"]==true{"referenced by Vite entry"}else{"referenced by emitted chunk"},"imports":chunk["imports"],"dynamicImports":chunk["dynamicImports"]}));
+            assets.insert(f,json!({"source":source,"bytes":fs::metadata(path)?.len(),"reason":if chunk["isEntry"]==true{"build entry"}else{"emitted chunk"},"imports":chunk["imports"],"dynamicImports":chunk["dynamicImports"]}));
         }
     }
     Ok((dist, json!(assets)))
@@ -572,7 +625,7 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
         println!(
             "{}",
             serde_json::to_string_pretty(
-                &json!({"assets":assets,"buildReport":emitted,"nativeToolBytes":tool_bytes,"sourceGraph":graph,"evidence":"Asset sizes and compiler report describe the completed Vite build. Source graph describes files currently on disk."})
+                &json!({"assets":assets,"buildReport":emitted,"nativeToolBytes":tool_bytes,"sourceGraph":graph,"evidence":"Asset sizes and compiler report describe the completed production build. Source graph describes files currently on disk."})
             )?
         );
     } else {
@@ -717,15 +770,36 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     }
     let root = app_root()?;
     match args {
-        ["dev", flags @ ..] => server(vite(&root, flags)?),
-        ["build"] => {
+        ["dev", flags @ ..] => match bundler(&root, flags)? {
+            (Bundler::Vite, rest) => server(vite(&root, &rest)?),
+            // Bun's development server bundles index.html; bunfig.toml loads @joinbud/bun/serve.
+            (Bundler::Bun, rest) => {
+                let mut cmd = bun(&root)?;
+                cmd.arg("./index.html").args(rest);
+                server(cmd)
+            }
+        },
+        ["build", flags @ ..] => {
             let started = Instant::now();
+            let (chosen, rest) = bundler(&root, flags)?;
+            if !rest.is_empty() {
+                return Err(err(format!("Unknown build option {}", rest[0])));
+            }
             check(None)?;
-            succeeded(
-                "Vite build",
-                vite(&root, &["build", "--manifest", "--outDir", "dist"])?.status()?,
-            )?;
-            // Vite has already listed the emitted files; add the end-to-end time.
+            match chosen {
+                Bundler::Vite => succeeded(
+                    "Vite build",
+                    vite(&root, &["build", "--manifest", "--outDir", "dist"])?.status()?,
+                )?,
+                Bundler::Bun => succeeded(
+                    "Bun build",
+                    bun(&root)?
+                        .arg(bin(&root, "joinbud-bun")?)
+                        .args(["build", "--outdir", "dist"])
+                        .status()?,
+                )?,
+            }
+            // The bundler has already listed the emitted files; add the end-to-end time.
             artifacts(&root)?;
             if Paint::new(Stream::Out).on() {
                 println!();

@@ -123,7 +123,7 @@ const exampleTopics: Record<string, string[]> = {
     'rendering-hydration',
     'rendering-routes',
   ],
-  Compiler: ['compiler-build', 'native-analysis', 'hot-replacement'],
+  Compiler: ['compiler-build', 'bun-build', 'native-analysis', 'hot-replacement'],
 };
 const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? exampleFileSlug(path);
 const exampleUrl = (path: string) => `/docs/examples/${exampleSlug(path)}`;
@@ -361,6 +361,8 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/compiler': 'The native compiler host used by build tools.',
   '@joinbud/vite': 'The Vite plugin.',
   '@joinbud/vite/hmr': 'Hot replacement descriptors for the Vite plugin.',
+  '@joinbud/bun': 'The Bun bundler plugin and production build.',
+  '@joinbud/bun/serve': "The plugin for Bun's development server.",
   '@joinbud/devtools': 'Runtime inspection and hot service replacement.',
 };
 const packageCards = [...packages.keys()].map((name) => {

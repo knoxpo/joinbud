@@ -45,6 +45,7 @@ joinbud dev
 | `@joinbud/interop`                   | Bridges to RxJS-style observables                                                        |
 | `@joinbud/devtools`                  | Development-time inspection                                                              |
 | `@joinbud/compiler`, `@joinbud/vite` | Native compiler host and Vite integration                                                |
+| `@joinbud/bun`                       | Bun bundler integration with the same compiler features                                  |
 
 ## Editors
 
