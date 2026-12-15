@@ -48,12 +48,14 @@ export interface WritableSignal<T> extends ReadonlySignal<T> {
    */
   set(value: T): void;
   /**
-   * Applies a synchronous update to the current value.
+   * Applies a synchronous update to the current value. Call it on the signal
+   * (`count.update(fn)`): unlike `set`, it does not work once detached from it.
    * @param updater - Computes a replacement from the last accepted value.
    */
   update(updater: (value: T) => T): void;
   /**
-   * Returns a stable read-only view of this signal.
+   * Returns a stable read-only view of this signal. Call it on the signal
+   * (`count.asReadonly()`): it does not work once detached from it.
    * @returns A callable view sharing the underlying value and subscriptions.
    */
   asReadonly(): ReadonlySignal<T>;

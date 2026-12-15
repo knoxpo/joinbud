@@ -6579,13 +6579,13 @@
       },
       {
         "name": "update",
-        "description": "Applies a synchronous update to the current value.",
+        "description": "Applies a synchronous update to the current value. Call it on the signal\n(`count.update(fn)`): unlike `set`, it does not work once detached from it.",
         "signature": "update(updater: (value: T) => T): void;",
         "notes": ["@param updater - Computes a replacement from the last accepted value."]
       },
       {
         "name": "asReadonly",
-        "description": "Returns a stable read-only view of this signal.",
+        "description": "Returns a stable read-only view of this signal. Call it on the signal\n(`count.asReadonly()`): it does not work once detached from it.",
         "signature": "asReadonly(): ReadonlySignal<T>;",
         "notes": ["@returns A callable view sharing the underlying value and subscriptions."]
       },

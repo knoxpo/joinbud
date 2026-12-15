@@ -12,6 +12,12 @@ A computed value is lazy and memoized. Each evaluation records the dependencies 
 
 `select` projects one value with optional custom equality. `combine` reads a tuple in order and optionally projects its values. `mergeSignals` produces a read-only record of the supplied names and reuses the previous object while their values compare equal. Aggregates represent the latest snapshots. A linked signal remembers the previous source and effective value, including a manual override. A changed source runs its computation again so the application can preserve a still-valid selection or choose a replacement. Manual writes never write back to the source. Supply explicit source and output type arguments when TypeScript must infer the output from a callback that also reads its previous value, for example `linkedSignal<string[], string>(...)`.
 
+## Detached members
+
+A signal's read call, `peek`, `subscribe` and `set` are bound to it and can be passed around on their own, for example `onChange={draft.set}` or `useSyncExternalStore(total.subscribe, total.peek)`. `update` and `asReadonly` are shared by all writable signals and find their signal through the call, so they must be called as `signal.update(fn)` and `signal.asReadonly()`.
+
+Form controls follow the same rule for every method: call `field.setValue(next)` on the control. Their signals (`field.value`, `field.errors` and the rest) remain ordinary bound signals.
+
 ## Batches and observers
 
 Values change synchronously. Even inside a batch, an explicit read sees coherent derived values from all preceding writes. The outermost batch deduplicates pending observer work. Value subscribers receive the settled value only when it differs from their last delivery. Unsubscription is idempotent and suppresses queued delivery. A throwing value observer leaves unrelated observers runnable; synchronous notification reports callback errors after the queue settles.
