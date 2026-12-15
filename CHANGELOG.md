@@ -18,6 +18,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ### Documentation
 
+- The home page install box has npm, pnpm, Yarn and Bun tabs, and shares the chosen package manager with the docs. The quick start and the Bun plugin install use the same tabs.
 - Wide tables scroll sideways inside the page on phones instead of running off the screen.
 - The site has separate sections for the docs, the API reference, examples, the changelog and contributing, linked from a single header row that spans the window, next to a version badge.
 - Each concept has an icon, shared by its guide, its API package and its example topic.
@@ -27,6 +28,8 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - Signals, dependency injection, routing and forms each have their own section of pages, with lifecycle and flow diagrams: every kind of signal, the injector and service lifecycles, the navigation lifecycle with guards and resolvers, and one page per form building block.
 - State and data has its own section with pages for stores, resources and the HTTP client, and Rendering compares client and server rendering, with pages for request scopes, streaming, hydration and server routes.
 - Opening a page starts at the top; Back and Forward return to where you were, and anchor links land below the header.
+- Install commands show npm, pnpm, Yarn and Bun tabs, and the docs state which runtimes each part needs: the packages run on Node.js 20+ and Bun, and the CLI's application commands use Bun.
+- Editors has pages for VS Code (Marketplace, a release's `.vsix`, VSCodium and Cursor, development builds) and Zed (dev extension, updates, development builds).
 - This changelog is published as the Changelog page and is the source of each GitHub release's notes.
 - Internal design notes, decision records and reviews are no longer published on the site; they remain in the repository.
 - API pages show the signature, parameters, return value and members as readable tables, with a usage snippet from a checked example.

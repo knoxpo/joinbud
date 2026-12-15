@@ -1,12 +1,21 @@
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import type { ReferencePage } from './model';
 import { siteLinks, VersionBadge } from './site';
 
 const repository = 'https://github.com/knoxpo/joinbud';
-const install = 'npm install -g @joinbud/cli';
+/** The CLI's global install command per package manager, in the order the docs' tabs use. */
+const installs = [
+  { manager: 'npm', command: 'npm install -g @joinbud/cli' },
+  { manager: 'pnpm', command: 'pnpm add -g @joinbud/cli' },
+  { manager: 'Yarn', command: 'yarn global add @joinbud/cli' },
+  { manager: 'Bun', command: 'bun add -g @joinbud/cli' },
+] as const;
+type Manager = (typeof installs)[number]['manager'];
+/** The key the docs' package-manager tabs save their choice under, so both stay in step. */
+const managerKey = 'joinbud-package-manager';
 
 const features = [
   {
@@ -128,25 +137,68 @@ function SignalGraph() {
   );
 }
 
+function savedManager(): Manager {
+  try {
+    const saved = sessionStorage.getItem(managerKey) ?? localStorage.getItem(managerKey);
+    return installs.find((entry) => entry.manager === saved)?.manager ?? 'npm';
+  } catch {
+    return 'npm';
+  }
+}
+
 function InstallCommand() {
+  const [manager, setManager] = useState<Manager>('npm');
   const [copied, setCopied] = useState(false);
+  // Read the saved choice after the first render, so the prerendered page and the client agree.
+  useEffect(() => setManager(savedManager()), []);
+  const command = installs.find((entry) => entry.manager === manager)?.command ?? '';
+  const choose = (next: Manager) => {
+    setManager(next);
+    setCopied(false);
+    try {
+      sessionStorage.setItem(managerKey, next);
+      localStorage.setItem(managerKey, next);
+    } catch {}
+  };
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        await navigator.clipboard.writeText(install).catch(() => undefined);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      }}
-      className="group inline-flex items-center gap-3 rounded-xl border bg-fd-card/80 px-4 py-3 font-mono text-sm shadow-sm backdrop-blur transition hover:border-fd-primary/60"
-      aria-label={`Copy install command: ${install}`}
-    >
-      <span className="text-fd-primary">$</span>
-      <span>{install}</span>
-      <span className="text-xs text-fd-muted-foreground group-hover:text-fd-foreground">
-        {copied ? 'Copied' : 'Copy'}
-      </span>
-    </button>
+    <div className="w-full max-w-md overflow-hidden rounded-xl border bg-fd-card/80 text-sm shadow-sm backdrop-blur">
+      <div role="tablist" aria-label="Package manager" className="flex border-b">
+        {installs.map((entry) => (
+          <button
+            key={entry.manager}
+            type="button"
+            role="tab"
+            aria-selected={entry.manager === manager}
+            onClick={() => choose(entry.manager)}
+            className={`flex-1 px-3 py-2 font-medium transition ${
+              entry.manager === manager
+                ? 'border-b-2 border-fd-primary text-fd-foreground'
+                : 'text-fd-muted-foreground hover:text-fd-foreground'
+            }`}
+          >
+            {entry.manager}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">
+        <button
+          type="button"
+          onClick={async () => {
+            await navigator.clipboard.writeText(command).catch(() => undefined);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          className="group flex w-full items-center gap-3 px-4 py-3 text-left font-mono transition hover:bg-fd-accent/40"
+          aria-label={`Copy install command: ${command}`}
+        >
+          <span className="text-fd-primary">$</span>
+          <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{command}</span>
+          <span className="text-xs text-fd-muted-foreground group-hover:text-fd-foreground">
+            {copied ? 'Copied' : 'Copy'}
+          </span>
+        </button>
+      </div>
+    </div>
   );
 }
 

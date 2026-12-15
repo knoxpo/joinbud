@@ -1,6 +1,29 @@
 # Editors
 
-The Joinbud language server adds framework-aware features to TypeScript and TSX files. It runs next to your editor's TypeScript server and formatter rather than replacing them: TypeScript keeps ordinary completion, type errors and rename, and Biome or your formatter keeps formatting. Joinbud adds what only the framework knows.
+The Joinbud language server adds framework-aware diagnostics, completions and route refactors to TypeScript and TSX files in VS Code, Zed and any editor with a Language Server Protocol client. It runs next to your editor's TypeScript server and formatter rather than replacing them: TypeScript keeps ordinary completion, type errors and rename, and Biome or your formatter keeps formatting. Joinbud adds what only the framework knows.
+
+## Choose your editor
+
+| Editor                                   | How to install                                                                | Guide                                                          |
+| ---------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| VS Code                                  | Search **Joinbud** in the Extensions view, from the Visual Studio Marketplace | [VS Code](vscode.md)                                           |
+| VSCodium, Cursor and other VS Code forks | Install the `.vsix` file from a GitHub release                                | [VS Code](vscode.md#vscodium-cursor-and-other-vs-code-editors) |
+| Zed                                      | Install the extension from the Joinbud repository as a dev extension          | [Zed](zed.md)                                                  |
+| Neovim, Helix, Emacs and others          | Point your LSP client at `joinbud lsp --stdio`                                | [Other editors](#other-editors)                                |
+
+Every editor needs the `joinbud` CLI, because the extensions start the language server from it and never download one themselves. [Install the CLI](../installation.md#install-the-cli) first, then the extension.
+
+## How the pieces fit
+
+```mermaid
+flowchart LR
+  Editor[Editor extension] -->|starts| CLI[joinbud lsp --stdio]
+  CLI -->|analyzes with| Compiler[joinbud-compiler]
+  CLI -->|diagnostics, completions, hovers| Editor
+  TS[TypeScript server] -->|types, rename, completion| Editor
+```
+
+The extension is a thin client. Updating the CLI updates the analysis, so keep the extension and the CLI on the same release, and restart the language server after updating the CLI.
 
 ## Features
 
@@ -17,36 +40,6 @@ The Joinbud language server adds framework-aware features to TypeScript and TSX 
 The server analyzes unsaved edits as you type. Generated TypeScript types in `.joinbud/routes.ts` update only when you save and the route contract is regenerated, by `joinbud dev`, `joinbud check` or `joinbud routes generate`.
 
 The server starts for workspace folders whose `package.json` depends on an `@joinbud/*` package.
-
-## VS Code
-
-Install **Joinbud** (`joinbud.joinbud-editor`) from the Visual Studio Marketplace, or from Open VSX for VS Code–compatible editors. It needs VS Code 1.91 or later.
-
-The extension runs `joinbud lsp --stdio`, so the CLI must be installed:
-
-```sh
-npm install -g @joinbud/cli
-```
-
-If VS Code does not see the same `PATH` as your shell, for example because it was started from the Dock, set the path explicitly:
-
-| Setting              | Default   | Description                                                                                                                                                |
-| -------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `joinbud.serverPath` | `joinbud` | Absolute path to the `joinbud` executable, or `joinbud` to use `PATH`. This is a machine setting, so set it in your user settings rather than a workspace. |
-
-| Command                              | Description                                                      |
-| ------------------------------------ | ---------------------------------------------------------------- |
-| **Joinbud: Restart Language Server** | Restart every Joinbud client, for example after updating the CLI |
-
-Each eligible workspace folder gets its own server. If the server crashes it restarts automatically up to three times; after that, fix the cause and run **Joinbud: Restart Language Server**. The extension does not run in untrusted workspaces.
-
-## Zed
-
-Install **Joinbud** from Zed's extension gallery (**zed: extensions**). The extension registers the Joinbud language server for TypeScript and TSX.
-
-The extension runs the `joinbud` it finds on the `PATH` of the project's worktree, with fixed arguments. It never downloads a binary and ignores `lsp.joinbud.binary.path`, so a cloned project cannot choose the executable. [Install the CLI](/docs/installation) first, through npm, the install script or a development install.
-
-After installing or updating the CLI, run **editor: restart language server**.
 
 ## Other editors
 
@@ -73,4 +66,4 @@ It reports which project the server would select, where the CLI and compiler are
 - **The folder is not a Joinbud project.** The nearest `package.json` must list an `@joinbud/*` dependency.
 - **Route completions are out of date.** Save the route file, then run `joinbud routes generate` or keep `joinbud dev` running.
 
-For working on the extensions themselves, see the [development install guide](../../../../docs/development.md#editors).
+For working on the extensions themselves, see the [development install guide](../../../../../docs/development.md#editors).

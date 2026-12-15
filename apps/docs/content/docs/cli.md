@@ -2,7 +2,7 @@
 
 The `joinbud` executable scaffolds applications, runs the development loop, checks and builds projects, packages production output and serves editor features. It is a native binary that works alongside a second executable, `joinbud-compiler`. See [Installation](installation.md).
 
-Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. They start Bun, TypeScript and Vite from the application's own `node_modules`, so run `bun install` first.
+Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. They start Bun, TypeScript and Vite from the application's own `node_modules`, so install dependencies first with your package manager, for example `npm install` or `bun install`. Bun must be on your `PATH`; see [Requirements](installation.md#requirements).
 
 ## Commands
 
@@ -33,10 +33,10 @@ Creates `my-app` with a counter application, a route file, a test, a benchmark s
 
 By default, the `@joinbud/*` dependencies use a `^` range matching the CLI version. Two flags change where packages come from:
 
-| Flag             | Effect                                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `--packages DIR` | Copy local package archives (`joinbud-<name>-<version>.tgz`) from `DIR` into `.joinbud/packages` and depend on them     |
-| `--link`         | Depend on `link:@joinbud/<name>`, the packages registered by a [development install](installation.md#build-from-source) |
+| Flag             | Effect                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `--packages DIR` | Copy local package archives (`joinbud-<name>-<version>.tgz`) from `DIR` into `.joinbud/packages` and depend on them      |
+| `--link`         | Depend on `link:@joinbud/<name>`, the packages registered by a [development install](installation.md#development-builds) |
 
 Inside a development install, `create` links packages automatically.
 
@@ -102,7 +102,7 @@ Run in an application package. `joinbud doctor` performs a handshake with the na
 
 ## joinbud lsp
 
-`joinbud lsp --stdio` starts the Joinbud language server, speaking the Language Server Protocol over standard input and output. Editors start it for you; see [Editors](editors.md).
+`joinbud lsp --stdio` starts the Joinbud language server, speaking the Language Server Protocol over standard input and output. Editors start it for you; see [Editors](editors/index.md).
 
 ## joinbud --version
 

@@ -41,6 +41,18 @@ try {
       .getByRole('heading', { name: /Structure for serious TypeScript apps/, level: 1 })
       .waitFor();
     assert.ok((await page.locator('.jb-window pre span[style]').count()) > 1);
+    // The install box has a tab per package manager, and copies the chosen command.
+    const managers = page.getByRole('tablist', { name: 'Package manager' }).first();
+    await managers.getByRole('tab', { name: 'Yarn' }).click();
+    await page
+      .getByRole('button', { name: 'Copy install command: yarn global add @joinbud/cli' })
+      .first()
+      .click();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      'yarn global add @joinbud/cli',
+    );
+    await managers.getByRole('tab', { name: 'npm', exact: true }).click();
     await page.getByRole('link', { name: 'Read the docs' }).click();
     await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs$/);
@@ -88,6 +100,15 @@ try {
       false,
       'Groups other than the current one start collapsed',
     );
+    // Install commands come in npm, pnpm, Yarn and Bun tabs, and the reader's pick follows them.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/installation`);
+    await page.getByRole('heading', { name: 'Installation', level: 1 }).waitFor();
+    await page.getByRole('tab', { name: 'pnpm' }).first().click();
+    await page.getByText('pnpm add -g @joinbud/cli').waitFor();
+    await page.getByRole('link', { name: 'VS Code', exact: true }).first().click();
+    await page.getByRole('heading', { name: 'VS Code', level: 1 }).waitFor();
+    await page.goto(`http://127.0.0.1:${address.port}/docs/installation`);
+    await page.getByText('pnpm add @joinbud/signals @joinbud/di @joinbud/react').waitFor();
     // Concepts with their own pages open as folders: only the current concept is expanded,
     // and its lifecycle diagrams are drawn.
     await page.goto(`http://127.0.0.1:${address.port}/docs/routing/navigation-lifecycle`);

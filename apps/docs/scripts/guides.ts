@@ -222,10 +222,56 @@ export function expandTabs(body: string, path: string) {
   });
 }
 
+const packageManagers = ['npm', 'pnpm', 'Yarn', 'Bun'] as const;
+type PackageManager = (typeof packageManagers)[number];
+
+/** One command written for each package manager, keyed by the `::pm` verb. */
+const pmCommands: Record<string, (args: string, pm: PackageManager) => string> = {
+  // Add dependencies; `-D` adds dev dependencies and `-g` installs globally.
+  add: (args, pm) => {
+    const dev = /(^|\s)-D(\s|$)/.test(args);
+    const global = /(^|\s)-g(\s|$)/.test(args);
+    const names = args.replace(/(^|\s)-[Dg](?=\s|$)/g, ' ').trim();
+    if (global)
+      return {
+        npm: `npm install -g ${names}`,
+        pnpm: `pnpm add -g ${names}`,
+        Yarn: `yarn global add ${names}`,
+        Bun: `bun add -g ${names}`,
+      }[pm];
+    const flag = dev ? (pm === 'Bun' ? ' -d' : ' -D') : '';
+    return `${{ npm: 'npm install', pnpm: 'pnpm add', Yarn: 'yarn add', Bun: 'bun add' }[pm]}${flag} ${names}`;
+  },
+  install: (_, pm) =>
+    ({ npm: 'npm install', pnpm: 'pnpm install', Yarn: 'yarn', Bun: 'bun install' })[pm],
+  run: (args, pm) =>
+    `${{ npm: 'npm run', pnpm: 'pnpm', Yarn: 'yarn', Bun: 'bun run' }[pm]} ${args}`,
+  // Run a package's executable without installing it.
+  x: (args, pm) => `${{ npm: 'npx', pnpm: 'pnpm dlx', Yarn: 'yarn dlx', Bun: 'bunx' }[pm]} ${args}`,
+};
+
+/**
+ * Expand `::pm add|install|run|x <arguments>` into one shell command per package manager, shown
+ * as a tab group whose choice the reader's browser remembers across pages.
+ */
+export function expandPackageManagers(body: string, path: string) {
+  return body.replace(/^::pm (\w+)(?: (.+))?$/gm, (_, verb: string, args = '') => {
+    const command = pmCommands[verb];
+    if (!command) throw new Error(`Unknown ::pm command "${verb}" in ${path}`);
+    if (verb !== 'install' && !args.trim())
+      throw new Error(`::pm ${verb} needs arguments in ${path}`);
+    const panels = packageManagers.map(
+      (pm) => `::jb-tab ${pm}\n\n\x60\x60\x60sh\n${command(args.trim(), pm)}\n\x60\x60\x60`,
+    );
+    return ['::jb-tabs package-manager', ...panels, '::jb-end-tabs'].join('\n\n');
+  });
+}
+
 /** Replace the tab markers rendered as paragraphs with HTML comments the page splits on. */
 export function codeTabs(html: string) {
   return html
     .replaceAll('<p>::jb-tabs</p>', '<!--jb-tabs-->')
+    .replace(/<p>::jb-tabs ([\w-]+)<\/p>/g, (_, group: string) => `<!--jb-tabs:${group}-->`)
     .replaceAll('<p>::jb-end-tabs</p>', '<!--jb-end-tabs-->')
     .replace(/<p>::jb-tab ([^<]+)<\/p>/g, (_, label: string) => `<!--jb-tab:${label.trim()}-->`);
 }
@@ -246,7 +292,7 @@ export async function embedExamples(
   path: string,
   examples = join(docsDir, 'examples'),
 ) {
-  body = expandTabs(body, path);
+  body = expandPackageManagers(expandTabs(body, path), path);
   for (const [line, slug, region] of body.matchAll(/^::example ([\w-]+)(?:#([\w-]+))?$/gm)) {
     const file = await readFile(join(examples, `${slug}.tsx`), 'utf8')
       .then((code) => ({ code, lang: 'tsx' }))
