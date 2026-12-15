@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/interop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Bridges between Joinbud signals and RxJS-style observables.",
   "license": "MIT OR Apache-2.0",
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/resource",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Cancellable async resources with superseding, errors and disposal.",
   "license": "MIT OR Apache-2.0",
   "repository": {

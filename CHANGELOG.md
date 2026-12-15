@@ -4,6 +4,10 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+## 0.1.1
+
+Released 15 December 2026.
+
 ### Packages
 
 - **Breaking:** the signal methods `peek`, `subscribe`, `update` and `asReadonly` must be called on the signal (`count.peek()`); a detached `const { peek } = count` no longer works. `set` and the read call stay bound, so `onChange={count.set}` works as before. Form control methods such as `setValue`, `reset` and `markTouched` must be called on the control.
