@@ -37,10 +37,12 @@ try {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`http://127.0.0.1:${address.port}/`);
-    await page.getByRole('heading', { name: /Fine-grained React/, level: 1 }).waitFor();
+    await page
+      .getByRole('heading', { name: /Structure for serious TypeScript apps/, level: 1 })
+      .waitFor();
     assert.ok((await page.locator('.jb-window pre span[style]').count()) > 1);
     await page.getByRole('link', { name: 'Read the docs' }).click();
-    await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs$/);
     // The logo returns home; each header tab shows only its own sidebar.
     assert.equal(
@@ -49,14 +51,84 @@ try {
       'The Joinbud logo links to the home page',
     );
     const sidebar = page.locator('#nd-sidebar');
-    for (const group of ['Getting started', 'Concepts', 'Tooling'])
+    for (const group of ['Getting started', 'Concepts'])
       assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
     assert.equal(await sidebar.getByText('@joinbud/signals', { exact: true }).count(), 0);
-    for (const tab of ['API reference', 'Examples', 'Contributing', 'Project records'])
-      assert.ok(await page.getByRole('link', { name: tab, exact: true }).first().isVisible(), tab);
-    await page.getByRole('link', { name: 'API reference', exact: true }).first().click();
+    // One header row: section links, the current one marked, and the version badge.
+    const sections = page.getByRole('navigation', { name: 'Sections' });
+    for (const tab of ['Docs', 'Reference', 'Examples', 'Changelog', 'Contributing'])
+      assert.ok(await sections.getByRole('link', { name: tab, exact: true }).isVisible(), tab);
+    assert.equal(await page.getByRole('link', { name: 'Project records' }).count(), 0);
+    assert.equal(
+      await sections.getByRole('link', { name: 'Docs', exact: true }).getAttribute('aria-current'),
+      'page',
+    );
+    // The header border runs edge to edge, past the page grid.
+    const header = await page.locator('#nd-subnav').boundingBox();
+    assert.equal(header?.x, 0, 'The docs header starts at the window edge');
+    assert.equal(header?.width, page.viewportSize()?.width, 'The docs header spans the window');
+    await page.getByRole('link', { name: /^v\d+\.\d+\.\d+$/ }).click();
+    await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
+    assert.ok(await page.getByRole('heading', { name: 'Unreleased', level: 2 }).isVisible());
+    await sections.getByRole('link', { name: 'Reference', exact: true }).click();
     await page.getByRole('heading', { name: 'API reference', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs\/api$/);
+    assert.equal(
+      await sections
+        .getByRole('link', { name: 'Reference', exact: true })
+        .getAttribute('aria-current'),
+      'page',
+    );
+    // Groups start collapsed; only the one holding the current page is open.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/examples/observable`);
+    await page.getByRole('heading', { name: 'Observable', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Reactivity', exact: true }).isVisible());
+    assert.equal(
+      await sidebar.getByRole('link', { name: 'Injectors and services' }).isVisible(),
+      false,
+      'Groups other than the current one start collapsed',
+    );
+    // Concepts with their own pages open as folders: only the current concept is expanded,
+    // and its lifecycle diagrams are drawn.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/routing/navigation-lifecycle`);
+    await page.getByRole('heading', { name: 'Navigation lifecycle', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Guards', exact: true }).isVisible());
+    assert.equal(
+      await sidebar.getByRole('link', { name: 'Writable signals' }).isVisible(),
+      false,
+      'Other concepts stay collapsed',
+    );
+    assert.ok(
+      (await page.locator('article img[src*="figure-"]').count()) >= 2,
+      'Lifecycle diagrams',
+    );
+    // A new page starts at the top, and Back returns to where the reader was.
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await sidebar.getByRole('link', { name: 'Forms', exact: true }).click();
+    await page.getByRole('heading', { name: 'Forms', level: 1 }).waitFor();
+    assert.equal(await page.evaluate(() => window.scrollY), 0, 'Navigation resets the scroll');
+    await page.goBack();
+    await page.getByRole('heading', { name: 'Navigation lifecycle', level: 1 }).waitFor();
+    await page.waitForFunction(() => window.scrollY === 1500);
+    await page.goForward();
+    await page.getByRole('heading', { name: 'Forms', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Variants' }).isVisible());
+    // The Docs section has Framework, CLI and Plugins modules, picked from a sidebar menu.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
+    await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();
+    await sidebar.getByRole('button', { name: /^Framework/ }).click();
+    await page.getByRole('link', { name: /^Plugins/ }).click();
+    await page.getByRole('heading', { name: 'Compiler and Vite', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Editors', exact: true }).isVisible());
+    assert.equal(await sidebar.getByRole('link', { name: 'Signals', exact: true }).count(), 0);
+    // The version menu lists releases and opens their changelog entries.
+    await sidebar.getByRole('button', { name: /^Version / }).click();
+    await page.getByRole('link', { name: /^v\d+\.\d+\.\d+ Latest/ }).click();
+    await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
+    await page.goto(`http://127.0.0.1:${address.port}/docs/api`);
+    await page.getByRole('heading', { name: 'API reference', level: 1 }).waitFor();
+    // Each package carries its concept's icon in the sidebar, here the Signals icon.
+    assert.ok(await sidebar.locator('svg.lucide-zap').first().isVisible(), 'Package icons');
     assert.ok(await sidebar.getByText('@joinbud/signals', { exact: true }).first().isVisible());
     assert.equal(await sidebar.getByText('Concepts', { exact: true }).count(), 0);
     // A signature renders one row per source line, not one row per token.
@@ -80,7 +152,7 @@ try {
     assert.ok(await page.locator('#nd-page figure[data-line-numbers]').first().isVisible());
     await page.getByRole('tab', { name: 'React', exact: true }).click();
     await page.goto(`http://127.0.0.1:${address.port}/docs`);
-    await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
     const openSearch = async (query: string) => {
       await page
         .getByRole('button', { name: /search/i })
@@ -90,7 +162,8 @@ try {
       await input.fill(query);
       return page.getByRole('dialog');
     };
-    let dialog = await openSearch('subscrib');
+    // API members are searchable by their descriptions.
+    let dialog = await openSearch('registers an observer');
     await dialog
       .getByRole('option')
       .filter({ hasText: /signalsReadonlySignal$/ })
@@ -198,7 +271,8 @@ try {
       for (const [path, bytes] of originals) await writeFile(path, bytes);
       await shows(guidePage, marker, false);
       await shows(apiPage, marker, false);
-      assert.ok(await apiPage.getByRole('cell', { name: /Registers an observer/ }).isVisible());
+      // The restored comment comes back through the same refresh, so wait for it.
+      await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
     } finally {
       await dev.close();
       for (const [path, bytes] of originals)

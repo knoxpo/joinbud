@@ -36,20 +36,30 @@ import {
   Route,
   RouterProvider,
   Routes,
+  ScrollRestoration,
   useLocation,
   useNavigate,
 } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import { Home } from './home';
+import { withIcons } from './icons';
 import type { ReferencePage, SyntaxToken } from './model';
 import { restoreSearch } from './search';
+import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
 import './style.css';
 
 interface ReferenceData {
   pages: ReferencePage[];
   search: Record<string, string>;
   tree: PageTree.Root;
+  /** The released version every package shares. */
+  version: string;
+  /** Every release in CHANGELOG.md, newest first. */
+  versions: Release[];
 }
+
+/** The modules of the Docs section, picked from the menu at the top of the sidebar. */
+const docsModules = new Set(['Framework', 'CLI', 'Plugins']);
 
 /** Deployment base path, for example `/joinbud/` on GitHub Pages. */
 const base = import.meta.env.BASE_URL;
@@ -491,9 +501,10 @@ function Search({ data, ...props }: SharedProps & { data: ReferenceData }) {
 function Documentation({ data }: { data: ReferenceData }) {
   const { pathname } = useLocation();
   const page = data.pages.find((entry) => entry.url === pathname.replace(/\/$/, ''));
+  const tree = useMemo(() => withIcons(data.tree), [data.tree]);
   return (
     <DocsLayout
-      tree={data.tree}
+      tree={tree}
       nav={{
         title: (
           <span className="inline-flex items-center gap-2 font-semibold">
@@ -503,8 +514,26 @@ function Documentation({ data }: { data: ReferenceData }) {
         ),
         url: '/',
         mode: 'top',
+        children: (
+          <>
+            <VersionBadge version={data.version} />
+            <SectionLinks />
+          </>
+        ),
       }}
-      tabMode="navbar"
+      tabs={{
+        transform: (option, node) =>
+          typeof node.name === 'string' && docsModules.has(node.name) ? option : null,
+      }}
+      sidebar={{
+        banner: ({ children, ...props }) => (
+          <div {...props} className="flex flex-col gap-2 p-4 pb-2">
+            <MobileSectionLinks />
+            {children}
+            <VersionMenu version={data.version} versions={data.versions} />
+          </div>
+        ),
+      }}
       githubUrl={repository}
     >
       {page ? <Article key={page.url} page={page} pages={data.pages} /> : <NotFound />}
@@ -519,8 +548,11 @@ function App({ data }: { data: ReferenceData }) {
   );
   return (
     <RootProvider search={{ SearchDialog: SearchDialogWithData }}>
+      {/* A new page starts at the top (or at its #anchor); Back and Forward restore the
+          position the reader left. Data routers only manage scroll when this is rendered. */}
+      <ScrollRestoration />
       <Routes>
-        <Route path="/" element={<Home pages={data.pages} />} />
+        <Route path="/" element={<Home pages={data.pages} version={data.version} />} />
         <Route path="*" element={<Documentation data={data} />} />
       </Routes>
     </RootProvider>

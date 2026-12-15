@@ -73,36 +73,96 @@ interface Source {
 }
 
 const userContent = join(content, 'docs');
-/** Loader group folder: keeps guide URLs at `/docs/<slug>` while forming the Documentation tab. */
-const guidesFolder = '(guides)';
 const contributing = new Set(['development', 'releasing']);
 
+interface Module {
+  /** Loader group folder: keeps guide URLs at `/docs/<slug>` while forming one root folder. */
+  folder: string;
+  title: string;
+  description: string;
+  /** The folder's `meta.json` page order, with `---Section---` separators. */
+  order: string[];
+}
+
 async function sources() {
-  const meta: { sections: Array<{ title: string; pages: string[] }> } = JSON.parse(
-    await readFile(join(userContent, 'meta.json'), 'utf8'),
-  );
+  const meta: {
+    modules: Array<{
+      title: string;
+      description: string;
+      sections: Array<{ title: string; pages: string[] }>;
+    }>;
+  } = JSON.parse(await readFile(join(userContent, 'meta.json'), 'utf8'));
   const list: Source[] = [];
-  const order: string[] = [];
-  for (const { title, pages } of meta.sections) {
-    order.push(`---${title}---`);
-    for (const slug of pages) {
-      list.push({
-        path: join(userContent, `${slug}.md`),
-        page: `${guidesFolder}/${slug}.md`,
-        section: title,
-      });
-      order.push(slug);
+  const modules: Module[] = [];
+  /** `meta.json` of the concepts that have their own pages. */
+  const folders: Array<{
+    path: string;
+    data: { title: string; defaultOpen: boolean; pages: string[] };
+  }> = [];
+  for (const { title: moduleTitle, description, sections } of meta.modules) {
+    const folder = `(${moduleTitle.toLowerCase()})`;
+    const order: string[] = [];
+    for (const { title, pages } of sections) {
+      order.push(`---${title}---`);
+      for (const slug of pages) {
+        order.push(slug);
+        const directory = join(userContent, slug);
+        if (!(await stat(directory).catch(() => null))?.isDirectory()) {
+          list.push({
+            path: join(userContent, `${slug}.md`),
+            page: `${folder}/${slug}.md`,
+            section: title,
+          });
+          continue;
+        }
+        // A concept with its own pages: `<slug>/index.md` is the overview that opens the folder,
+        // and `<slug>/meta.json` orders the pages under it, with optional `---Group---` labels.
+        const nested: { pages: string[] } = JSON.parse(
+          await readFile(join(directory, 'meta.json'), 'utf8'),
+        );
+        const listed = new Set(nested.pages);
+        const missing = (await readdir(directory)).filter(
+          (name) =>
+            name.endsWith('.md') && name !== 'index.md' && !listed.has(basename(name, '.md')),
+        );
+        if (missing.length)
+          throw new Error(`Add ${missing.join(', ')} to content/docs/${slug}/meta.json`);
+        const overview = await readFile(join(directory, 'index.md'), 'utf8');
+        const conceptTitle = overview.match(/^# (.+)$/m)?.[1];
+        if (!conceptTitle)
+          throw new Error(`Expected Markdown title in content/docs/${slug}/index.md`);
+        list.push({
+          path: join(directory, 'index.md'),
+          page: `${folder}/${slug}/index.md`,
+          section: title,
+        });
+        for (const page of nested.pages.filter((entry) => !entry.startsWith('---')))
+          list.push({
+            path: join(directory, `${page}.md`),
+            page: `${folder}/${slug}/${page}.md`,
+            section: conceptTitle,
+          });
+        folders.push({
+          path: `${folder}/${slug}/meta.json`,
+          data: { title: conceptTitle, defaultOpen: false, pages: nested.pages },
+        });
+      }
+      if (title === 'Concepts') {
+        list.push({
+          path: join(content, 'architecture.md'),
+          page: `${folder}/architecture.md`,
+          section: title,
+        });
+        order.push('architecture');
+      }
     }
-    if (title === 'Concepts') {
-      list.push({
-        path: join(content, 'architecture.md'),
-        page: `${guidesFolder}/architecture.md`,
-        section: title,
-      });
-      order.push('architecture');
-    }
+    modules.push({ folder, title: moduleTitle, description, order });
   }
-  const authored = new Set(list.map((source) => basename(source.path, '.md')));
+  const authored = new Set(
+    list.flatMap((source) =>
+      dirname(source.path) === userContent ? [basename(source.path, '.md')] : [],
+    ),
+  );
   const unlisted = (await readdir(userContent)).filter(
     (name) => name.endsWith('.md') && !authored.has(basename(name, '.md')),
   );
@@ -112,19 +172,21 @@ async function sources() {
     page: 'contributing/index.md',
     section: 'Contributing',
   });
-  const records = (await readdir(join(root, 'docs')))
-    .filter((name) => name.endsWith('.md') && name !== 'status.md')
-    .sort();
-  for (const name of records) {
-    const slug = basename(name, '.md');
-    const group = contributing.has(slug) ? 'contributing' : 'records';
+  // Design notes, decision records and reviews stay in the repository for maintainers; only the
+  // contributor guides are published. Guide links to the other records point to GitHub.
+  for (const slug of contributing)
     list.push({
-      path: join(root, 'docs', name),
-      page: `${group}/${slug}.md`,
-      section: group === 'contributing' ? 'Contributing' : 'Project records',
+      path: join(root, 'docs', `${slug}.md`),
+      page: `contributing/${slug}.md`,
+      section: 'Contributing',
     });
-  }
-  return { list, order };
+  // The release history, rendered from the CHANGELOG.md that release notes are cut from.
+  list.push({
+    path: join(root, 'CHANGELOG.md'),
+    page: '(changelog)/changelog.md',
+    section: 'Releases',
+  });
+  return { list, modules, folders };
 }
 
 const url = (page: string) =>
@@ -203,9 +265,9 @@ function tableOfContents(html: string): TocEntry[] {
   }));
 }
 
-/** Authored guides, contributor docs and project records as Fumadocs loader files. */
+/** Authored guides, contributor docs and the changelog as Fumadocs loader files. */
 export async function guideFiles(): Promise<GuideFile[]> {
-  const { list, order } = await sources();
+  const { list, modules, folders } = await sources();
   const links = new Map(list.map((source) => [source.path, url(source.page)]));
   const index: Record<string, string> = JSON.parse(
     await readFile(join(content, 'figures/index.json'), 'utf8'),
@@ -216,17 +278,29 @@ export async function guideFiles(): Promise<GuideFile[]> {
     {
       type: 'meta',
       path: 'meta.json',
-      data: { pages: [guidesFolder, 'api', 'examples', 'contributing', 'records'] },
+      data: {
+        pages: [
+          ...modules.map((module) => module.folder),
+          '(changelog)',
+          'api',
+          'examples',
+          'contributing',
+        ],
+      },
     },
+    // Each module of the Docs section is a root folder, picked from the sidebar's module menu.
+    ...modules.map(
+      ({ folder, title, description, order }): GuideFile => ({
+        type: 'meta',
+        path: `${folder}/meta.json`,
+        data: { title, description, root: true, pages: order },
+      }),
+    ),
+    ...folders.map((folder): GuideFile => ({ type: 'meta', ...folder })),
     {
       type: 'meta',
-      path: `${guidesFolder}/meta.json`,
-      data: {
-        title: 'Documentation',
-        description: 'Guides and concepts',
-        root: true,
-        pages: order,
-      },
+      path: '(changelog)/meta.json',
+      data: { title: 'Changelog', description: 'Every release', root: true, pages: ['changelog'] },
     },
     {
       type: 'meta',
@@ -236,16 +310,6 @@ export async function guideFiles(): Promise<GuideFile[]> {
         description: 'Develop and release Joinbud',
         root: true,
         pages: ['index', 'development', 'releasing'],
-      },
-    },
-    {
-      type: 'meta',
-      path: 'records/meta.json',
-      data: {
-        title: 'Project records',
-        description: 'Designs, decisions and reviews',
-        root: true,
-        pages: ['index', '...'],
       },
     },
   ];
@@ -314,40 +378,5 @@ export async function guideFiles(): Promise<GuideFile[]> {
       },
     });
   }
-  files.push(recordsIndex(files));
   return files;
-}
-
-/** Landing page of the Project records tab: every record with its one-line summary. */
-function recordsIndex(files: GuideFile[]): GuideFile {
-  const records = files.flatMap((file) =>
-    file.type === 'page' && file.path.startsWith('records/') ? [file] : [],
-  );
-  const escapeHtml = (text: string) =>
-    text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  const items = records
-    .map(
-      ({ path, data }) =>
-        `<li><a href="${url(path)}">${escapeHtml(data.title)}</a> — ${escapeHtml(data.description)}</li>`,
-    )
-    .join('');
-  const intro =
-    'Design notes, decision records, reviews and verification reports kept with the source. ' +
-    'They explain why Joinbud works the way it does; the Documentation tab explains how to use it.';
-  return {
-    type: 'page',
-    path: 'records/index.md',
-    data: {
-      title: 'Project records',
-      description: intro,
-      section: 'Project records',
-      html: `<p>${intro}</p><ul>${items}</ul>`,
-      searchText: intro,
-      toc: [],
-      code: [],
-      members: [],
-      examples: [],
-      notes: [],
-    },
-  };
 }

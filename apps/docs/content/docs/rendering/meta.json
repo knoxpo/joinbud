@@ -1,0 +1,13 @@
+{
+  "pages": [
+    "---Client rendering---",
+    "client-rendering",
+    "server-safe",
+    "---Server rendering---",
+    "request-scopes",
+    "streaming",
+    "hydration",
+    "routes",
+    "server-components"
+  ]
+}

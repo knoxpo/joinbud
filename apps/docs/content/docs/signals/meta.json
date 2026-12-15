@@ -1,0 +1,15 @@
+{
+  "pages": [
+    "---Values---",
+    "writable",
+    "computed",
+    "linked",
+    "selecting",
+    "---Reactions---",
+    "effects",
+    "batching",
+    "scopes",
+    "---Interop---",
+    "observables"
+  ]
+}

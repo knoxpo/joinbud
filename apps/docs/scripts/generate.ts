@@ -47,12 +47,82 @@ const files: GuideFile[] = await guideFiles();
 /** Sidebar groups of the Examples tab. Group folders keep URLs at `/docs/examples/<slug>`. */
 const exampleTopics: Record<string, string[]> = {
   'Compared with React': ['cart-react', 'cart-zustand', 'cart-joinbud'],
-  Signals: ['counter', 'signals-react', 'reactivity', 'observable'],
-  'Dependency injection': ['injector', 'feature'],
-  Forms: ['forms', 'contact-fields', 'form-controls', 'invoice-controls'],
-  Resources: ['resources'],
-  Routing: ['route-outlets', 'routing', 'route-navigation', 'route-server'],
-  'Server rendering': ['streaming', 'rsc'],
+  Signals: [
+    'counter',
+    'signals-react',
+    'reactivity',
+    'observable',
+    'signals-writable',
+    'signals-computed',
+    'signals-linked',
+    'signals-selecting',
+    'signals-effects',
+    'signals-react-effect',
+    'signals-batching',
+    'signals-scopes',
+    'signals-observables',
+  ],
+  'Dependency injection': [
+    'injector',
+    'feature',
+    'di-tokens',
+    'di-providers',
+    'di-hierarchy',
+    'di-lifecycle',
+    'di-context',
+    'di-react',
+    'di-testing',
+  ],
+  Forms: [
+    'forms',
+    'contact-fields',
+    'form-controls',
+    'invoice-controls',
+    'forms-shapes',
+    'forms-lifecycle',
+    'forms-inputs',
+  ],
+  Resources: [
+    'resources',
+    'state-overview',
+    'state-store',
+    'state-select',
+    'state-collections',
+    'state-store-services',
+    'state-store-testing',
+    'state-resource',
+    'state-resource-lifecycle',
+    'state-resource-policies',
+    'state-actions',
+    'state-resource-react',
+    'state-resource-transfer',
+    'state-http',
+    'state-http-interceptors',
+    'state-http-services',
+  ],
+  Routing: [
+    'route-outlets',
+    'routing',
+    'route-navigation',
+    'route-server',
+    'routing-define',
+    'routing-outlets',
+    'routing-urls',
+    'routing-lifecycle',
+    'routing-guards',
+    'routing-resolvers',
+    'routing-locations',
+  ],
+  'Server rendering': [
+    'streaming',
+    'rsc',
+    'rendering-client',
+    'rendering-server-safe',
+    'rendering-request-scopes',
+    'rendering-document',
+    'rendering-hydration',
+    'rendering-routes',
+  ],
   Compiler: ['compiler-build', 'native-analysis', 'hot-replacement'],
 };
 const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? exampleFileSlug(path);
@@ -75,6 +145,53 @@ const exampleTitles: Record<string, string> = {
   'cart-react': 'Cart in plain React',
   'cart-zustand': 'Cart with Zustand',
   'cart-joinbud': 'Cart with Joinbud',
+  'signals-writable': 'Writable signals',
+  'signals-computed': 'Computed values',
+  'signals-linked': 'Linked signals',
+  'signals-selecting': 'Selecting and combining',
+  'signals-effects': 'Effects and watchers',
+  'signals-react-effect': 'Effects in React',
+  'signals-batching': 'Batching',
+  'signals-scopes': 'Scopes and ownership',
+  'signals-observables': 'Observables and RxJS',
+  'di-tokens': 'Tokens and services',
+  'di-providers': 'Provider kinds',
+  'di-hierarchy': 'Injector hierarchy',
+  'di-lifecycle': 'Service lifecycle',
+  'di-context': 'Injection context',
+  'di-react': 'Screen-scoped services in React',
+  'di-testing': 'Testing services',
+  'forms-shapes': 'Form node kinds',
+  'forms-lifecycle': 'Form state, validation and submission',
+  'forms-inputs': 'Form inputs in React',
+  'routing-define': 'Defining routes',
+  'routing-outlets': 'Named outlets',
+  'routing-urls': 'URLs and query fields',
+  'routing-lifecycle': 'Navigation lifecycle',
+  'routing-guards': 'Guards',
+  'routing-resolvers': 'Route data',
+  'routing-locations': 'Browser and memory history',
+  'state-overview': 'Store, resource and HTTP together',
+  'state-store': 'Cart store',
+  'state-select': 'Selecting store state',
+  'state-collections': 'Reactive maps and sets',
+  'state-store-services': 'Stores as services',
+  'state-store-testing': 'Testing a store',
+  'state-resource': 'Product list resource',
+  'state-resource-lifecycle': 'Resource status and ownership',
+  'state-resource-policies': 'Debounce, retry and cache',
+  'state-actions': 'Actions and optimistic updates',
+  'state-resource-react': 'Resources in React',
+  'state-resource-transfer': 'Transferring a resource from the server',
+  'state-http': 'Typed HTTP requests',
+  'state-http-interceptors': 'HTTP interceptors',
+  'state-http-services': 'HTTP client as a service',
+  'rendering-client': 'Client-rendered shop',
+  'rendering-server-safe': 'Server-safe services',
+  'rendering-request-scopes': 'Request scopes',
+  'rendering-document': 'Streaming a document',
+  'rendering-hydration': 'Transfer and hydration',
+  'rendering-routes': 'Server-rendered routes',
 };
 const titleOf = (slug: string) =>
   exampleTitles[slug] ?? slug[0].toUpperCase() + slug.slice(1).replaceAll('-', ' ');
@@ -141,7 +258,7 @@ files.push(
     (topic): GuideFile => ({
       type: 'meta',
       path: `examples/${folderOf(topic)}/meta.json`,
-      data: { title: topic, defaultOpen: true, pages: exampleTopics[topic] },
+      data: { title: topic, defaultOpen: false, pages: exampleTopics[topic] },
     }),
   ),
   {
@@ -262,7 +379,7 @@ files.push(
   {
     type: 'meta',
     path: 'api/meta.json',
-    data: { title: 'API reference', description: 'Every public export', root: true },
+    data: { title: 'Reference', description: 'Every public export', root: true },
   },
   {
     type: 'page',
@@ -286,6 +403,25 @@ for (const folder of apiFolders)
     path: `${folder}/meta.json`,
     data: { title: `@joinbud/${folder.slice(4)}`, defaultOpen: false },
   });
+/**
+ * The released version every package shares, and every release in CHANGELOG.md, newest first, for
+ * the header badge and the sidebar's version menu. The release script refuses a version without a
+ * changelog section, so the current version always has notes to link to.
+ */
+async function releases() {
+  const { version } = JSON.parse(
+    await readFile(join(root, 'packages/signals/package.json'), 'utf8'),
+  ) as { version: string };
+  const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8');
+  const versions = Array.from(
+    changelog.matchAll(/^## (\d+\.\d+\.\d+\S*)\n+Released ([^.\n]+)\./gm),
+    ([, number, released]) => ({ version: number, released }),
+  );
+  if (!versions.some((entry) => entry.version === version))
+    throw new Error(`CHANGELOG.md has no "## ${version}" section with a "Released <date>." line`);
+  return { version, versions };
+}
+
 disposeHighlighter();
 const source = loader({
   source: {
@@ -327,7 +463,10 @@ await index.export((key, data) => {
 });
 const output = join(docsDir, '.source');
 await mkdir(output, { recursive: true });
-await writeFile(join(output, 'reference.json'), JSON.stringify({ pages, search, tree }));
+await writeFile(
+  join(output, 'reference.json'),
+  JSON.stringify({ pages, search, tree, ...(await releases()) }),
+);
 const snapshotPath = join(docsDir, 'api-inventory.json');
 const snapshot = inventorySnapshot(entries, exampleUrl);
 if (process.argv.includes('--check')) {

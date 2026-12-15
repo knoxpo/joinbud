@@ -187,7 +187,7 @@ pub(crate) fn help() -> String {
         "\n  {} {}  {}\n\n  {}  joinbud {}\n",
         p.bold_green("joinbud"),
         p.green(&format!("v{}", env!("CARGO_PKG_VERSION"))),
-        p.dim("Fine-grained React, compiled by Rust"),
+        p.dim("The application suite for TypeScript"),
         p.bold("Usage"),
         p.cyan("<command> [options]"),
     );

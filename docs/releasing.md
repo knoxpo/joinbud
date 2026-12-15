@@ -31,8 +31,10 @@ Artifacts land in `dist/release/`. `smoke` installs `@joinbud/cli` and the frame
 
 ## Cut a release
 
+Every change worth telling users about goes under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md) in the same pull request as the change, grouped by area, with breaking changes under **Breaking changes**. To release:
+
 ```sh
-bun scripts/release.ts version 0.2.0   # bumps package.json, Cargo.toml, Cargo.lock, extension manifests
+bun scripts/release.ts version 0.2.0   # bumps every manifest and turns Unreleased into "## 0.2.0"
 git commit -am "release: 0.2.0"
 git tag v0.2.0
 git push origin main v0.2.0
@@ -42,7 +44,7 @@ Pushing the tag starts `.github/workflows/release.yml`:
 
 1. `npm`, `native` (one job per target) and `editors` build in parallel.
 2. `assemble` checks that the tag matches every manifest, writes `SHA256SUMS`, runs `smoke` on Linux and dry-runs every publish command.
-3. `publish` waits for approval on the `release` environment, then publishes to npm with provenance, the VS Code Marketplace and Open VSX, and creates a **draft** GitHub release with every asset. Review the notes and publish the draft.
+3. `publish` waits for approval on the `release` environment, then publishes to npm with provenance, the VS Code Marketplace and Open VSX, and creates a **draft** GitHub release with every asset, using the version's CHANGELOG.md section as its notes. Review the draft and publish it. Merging to main redeploys the docs, whose Changelog page and version badge come from the same file.
 
 To rehearse without a tag, run the workflow from the Actions tab (`workflow_dispatch`). The `publish` input defaults to off, so the run stops after `assemble` and leaves every artifact attached to the run.
 

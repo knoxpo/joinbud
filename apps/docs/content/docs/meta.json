@@ -1,25 +1,39 @@
 {
-  "sections": [
+  "modules": [
     {
-      "title": "Getting started",
-      "pages": ["index", "installation", "quick-start", "compared"]
-    },
-    {
-      "title": "Concepts",
-      "pages": [
-        "signals",
-        "dependency-injection",
-        "react",
-        "forms",
-        "resources",
-        "routing",
-        "server-rendering",
-        "compiler"
+      "title": "Framework",
+      "description": "Signals, services, forms and routing",
+      "sections": [
+        {
+          "title": "Getting started",
+          "pages": ["index", "installation", "quick-start", "compared"]
+        },
+        {
+          "title": "Concepts",
+          "pages": [
+            "signals",
+            "dependency-injection",
+            "react",
+            "forms",
+            "resources",
+            "routing",
+            "rendering"
+          ]
+        }
       ]
     },
     {
-      "title": "Tooling",
-      "pages": ["cli", "editors"]
+      "title": "CLI",
+      "description": "Create, run, build and check apps",
+      "sections": [{ "title": "Command line", "pages": ["cli"] }]
+    },
+    {
+      "title": "Plugins",
+      "description": "Vite, the compiler and editor extensions",
+      "sections": [
+        { "title": "Build", "pages": ["compiler"] },
+        { "title": "Editors", "pages": ["editors"] }
+      ]
     }
   ]
 }

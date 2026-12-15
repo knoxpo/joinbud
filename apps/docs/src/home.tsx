@@ -3,6 +3,7 @@ import { type CSSProperties, useState } from 'react';
 import { Link } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import type { ReferencePage } from './model';
+import { siteLinks, VersionBadge } from './site';
 
 const repository = 'https://github.com/knoxpo/joinbud';
 const install = 'npm install -g @joinbud/cli';
@@ -35,7 +36,7 @@ const features = [
   {
     title: 'Streaming SSR and RSC',
     body: 'Per-request rendering on Bun and Node, safe state transfer, selective hydration and a Flight host.',
-    href: '/docs/server-rendering',
+    href: '/docs/rendering',
     glyph: 'M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3',
   },
   {
@@ -194,7 +195,7 @@ function CodeWindow({ example }: { example?: ReferencePage }) {
   );
 }
 
-export function Home({ pages }: { pages: ReferencePage[] }) {
+export function Home({ pages, version }: { pages: ReferencePage[]; version: string }) {
   const example = pages.find((page) => page.url === '/docs/examples/signals-react');
   return (
     <HomeLayout
@@ -206,14 +207,10 @@ export function Home({ pages }: { pages: ReferencePage[] }) {
           </span>
         ),
         url: '/',
+        children: <VersionBadge version={version} />,
       }}
       githubUrl={repository}
-      links={[
-        { text: 'Documentation', url: '/docs' },
-        { text: 'API reference', url: '/docs/api' },
-        { text: 'Examples', url: '/docs/examples' },
-        { text: 'Contributing', url: '/docs/contributing' },
-      ]}
+      links={siteLinks}
     >
       <section className="relative isolate overflow-hidden">
         <div className="jb-grid absolute inset-0 -z-10" aria-hidden="true" />
@@ -225,21 +222,22 @@ export function Home({ pages }: { pages: ReferencePage[] }) {
           <div>
             <p className="jb-rise inline-flex items-center gap-2 rounded-full border bg-fd-card/70 px-3 py-1 text-xs text-fd-muted-foreground backdrop-blur">
               <span className="size-1.5 rounded-full bg-fd-primary" />
-              React 19 · TypeScript · native Rust tooling
+              TypeScript application suite · React first · native tooling
             </p>
             <h1
               className="jb-rise mt-6 text-5xl font-semibold tracking-tight text-balance sm:text-6xl"
               style={{ animationDelay: '80ms' }}
             >
-              Fine-grained React, <span className="jb-gradient-text">compiled by Rust.</span>
+              Structure for <span className="jb-gradient-text">serious TypeScript apps.</span>
             </h1>
             <p
               className="jb-rise mt-6 max-w-xl text-lg text-fd-muted-foreground text-pretty"
               style={{ animationDelay: '160ms' }}
             >
-              Joinbud pairs signals, scoped services, forms and a typed router with a native
-              compiler, CLI and language server. Explicit ownership in the runtime, one shared
-              analysis in your build and your editor.
+              Joinbud gives your app the architecture large projects need: signals, dependency
+              injection, recursive forms, a typed router and server rendering, with a native
+              compiler, CLI and language server. The core is framework-agnostic; React is the first
+              renderer it supports.
             </p>
             <div
               className="jb-rise mt-8 flex flex-wrap items-center gap-3"
