@@ -43,12 +43,35 @@ export interface State {
   base: WritableSignal<Saved>;
   scalar: WritableSignal<unknown>;
   stops: Set<() => void>;
-  flags: Record<'dirty' | 'touched' | 'disabled' | 'readonly' | 'hidden', WritableSignal<boolean>>;
+  /** Own dirty and touched bits. */
+  bits: WritableSignal<number>;
+  /** Own disabled, readonly and hidden bits. Kept apart from `bits` so that an edit, which
+   * sets dirty, does not invalidate the inherited mask and every status that reads it. */
+  mode: WritableSignal<number>;
+  /** Own disabled, readonly and hidden bits combined with every ancestor's. */
+  inherited: ReadonlySignal<number>;
   issues: WritableSignal<readonly FormIssue[]>;
   validation: WritableSignal<FormStatus>;
 }
 
 const empty = Object.freeze([]);
+export const DIRTY = 1,
+  TOUCHED = 2,
+  DISABLED = 4,
+  READONLY = 8,
+  HIDDEN = 16;
+const FLAG = {
+  dirty: DIRTY,
+  touched: TOUCHED,
+  disabled: DISABLED,
+  readonly: READONLY,
+  hidden: HIDDEN,
+};
+function mark(n: State, flag: number, on: boolean) {
+  const cell = flag & (DIRTY | TOUCHED) ? n.bits : n.mode;
+  const bits = cell.peek();
+  cell.set(on ? bits | flag : bits & ~flag);
+}
 export function live(n: State) {
   if (!n.alive) throw Error('FORM_NODE_DISPOSED');
 }
@@ -200,11 +223,11 @@ export function capture(n: State): Saved {
     id: n.api.id,
     value: n.api.value.peek(),
     children: n.children.peek().map(({ key, node }) => ({ key, tree: capture(node) })),
-    dirty: n.flags.dirty.peek(),
-    touched: n.flags.touched.peek(),
-    disabled: n.flags.disabled.peek(),
-    readonly: n.flags.readonly.peek(),
-    hidden: n.flags.hidden.peek(),
+    dirty: (n.bits.peek() & DIRTY) !== 0,
+    touched: (n.bits.peek() & TOUCHED) !== 0,
+    disabled: (n.mode.peek() & DISABLED) !== 0,
+    readonly: (n.mode.peek() & READONLY) !== 0,
+    hidden: (n.mode.peek() & HIDDEN) !== 0,
   };
 }
 export function dispose(n: State) {
@@ -276,15 +299,18 @@ function savedState(n: State, saved: Saved, reset: boolean, changes: Changes) {
     for (const removed of old.values()) dispose(removed);
     setChildren(n, next);
     n.scalar.set(saved.value);
+    let bits = 0;
     for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
-      n.flags[key].set(reset && (key === 'dirty' || key === 'touched') ? false : saved[key]);
+      if (!(reset && (key === 'dirty' || key === 'touched')) && saved[key]) bits |= FLAG[key];
+    n.bits.set(bits & (DIRTY | TOUCHED));
+    n.mode.set(bits & ~(DIRTY | TOUCHED));
     n.issues.set(empty);
     if (reset) n.base.set(saved);
   });
 }
 function accept(n: State) {
   for (const c of n.children.peek()) accept(c.node);
-  n.flags.dirty.set(false);
+  mark(n, DIRTY, false);
   n.base.set(capture(n));
 }
 function acceptBranch(n: State) {
@@ -330,7 +356,7 @@ function edit(n: State, options: EditOptions | undefined, fn: () => void) {
   live(n);
   batch(() => {
     fn();
-    if (options?.source === 'user') n.flags.dirty.set(true);
+    if (options?.source === 'user') mark(n, DIRTY, true);
     n.ctx.edit();
   });
 }
@@ -362,13 +388,9 @@ function allocate(
   if (!parent) size(shape, value, depth, ctx);
   ctx.count++;
   const id = saved?.id ?? `${ctx.prefix}-${++ctx.sequence}`;
-  const flags = {
-    dirty: signal(false),
-    touched: signal(false),
-    disabled: signal(false),
-    readonly: signal(false),
-    hidden: signal(false),
-  };
+  const bits = signal(0);
+  const mode = signal(0);
+  const inherited = computed(() => mode() | (parent ? parent.inherited() : 0));
   const n: State = {
     ctx,
     shape,
@@ -380,7 +402,9 @@ function allocate(
     scalar: signal(value),
     base: signal({} as Saved),
     stops: new Set(),
-    flags,
+    bits,
+    mode,
+    inherited,
     issues: signal<readonly FormIssue[]>(empty),
     validation: signal<FormStatus>('valid'),
   };
@@ -402,9 +426,8 @@ function allocate(
   };
   const expose = (key: string, get: () => unknown) =>
     Object.defineProperty(n.api, key, { get, enumerable: true });
-  const disabled = view(() => flags.disabled() || (parent?.api.disabled() ?? false));
   const status: ReadonlySignal<FormStatus> = view(() => {
-    if (disabled()) return 'disabled';
+    if (inherited() & DISABLED) return 'disabled';
     const statuses = n.children().map((c) => c.node.api.status());
     if (
       statuses.length &&
@@ -419,7 +442,9 @@ function allocate(
     return statuses.includes('unvalidated') ? 'unvalidated' : 'valid';
   });
   const initialValue = lazily(() => n.base().value);
-  const touched = lazily(() => flags.touched() || n.children().some((c) => c.node.api.touched()));
+  const touched = lazily(
+    () => (bits() & TOUCHED) !== 0 || n.children().some((c) => c.node.api.touched()),
+  );
   const modified = lazily(
     () =>
       !equal(n.api.value(), n.base().value) ||
@@ -427,8 +452,9 @@ function allocate(
         .children()
         .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
   );
-  const readonly = lazily(() => flags.readonly() || (parent?.api.readonly() ?? false));
-  const hidden = lazily(() => flags.hidden() || (parent?.api.hidden() ?? false));
+  const disabled = lazily(() => (inherited() & DISABLED) !== 0);
+  const readonly = lazily(() => (inherited() & READONLY) !== 0);
+  const hidden = lazily(() => (inherited() & HIDDEN) !== 0);
   const valid = lazily(() => status() === 'valid');
   const invalid = lazily(() => status() === 'invalid');
   const pending = lazily(() => status() === 'pending');
@@ -439,14 +465,16 @@ function allocate(
     get initialValue() {
       return initialValue();
     },
-    dirty: view(() => flags.dirty() || n.children().some((c) => c.node.api.dirty())),
+    dirty: view(() => (bits() & DIRTY) !== 0 || n.children().some((c) => c.node.api.dirty())),
     get touched() {
       return touched();
     },
     get modified() {
       return modified();
     },
-    disabled,
+    get disabled() {
+      return disabled();
+    },
     get readonly() {
       return readonly();
     },
@@ -473,24 +501,24 @@ function allocate(
     },
     markTouched(touched = true) {
       live(n);
-      flags.touched.set(touched);
+      mark(n, TOUCHED, touched);
       if (touched) ctx.blur();
     },
     markDirty(dirty = true) {
       live(n);
-      flags.dirty.set(dirty);
+      mark(n, DIRTY, dirty);
     },
     setDisabled(v) {
       live(n);
-      if (flags.disabled.peek() !== v) edit(n, undefined, () => flags.disabled.set(v));
+      if (((mode.peek() & DISABLED) !== 0) !== v) edit(n, undefined, () => mark(n, DISABLED, v));
     },
     setReadonly(v) {
       live(n);
-      flags.readonly.set(v);
+      mark(n, READONLY, v);
     },
     setHidden(v) {
       live(n);
-      flags.hidden.set(v);
+      mark(n, HIDDEN, v);
     },
     reset() {
       live(n);
