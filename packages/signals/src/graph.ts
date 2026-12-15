@@ -215,6 +215,8 @@ abstract class Tracker implements Observer {
   // Inputs in read order as [node, version, node, version, ...]: one allocation per list.
   deps: unknown[] = NONE;
   flags = 0;
+  // Epoch at which the inputs were last known to match the recorded versions.
+  protected checked = -1;
   // Slots of `deps` matched so far by an evaluation that still follows the previous order.
   private cursor = 0;
   // Set when this evaluation's reads stop matching the previous order. `index` appears only
@@ -319,6 +321,7 @@ abstract class Tracker implements Observer {
       old.length = this.cursor;
     }
     this.flags |= INITIALIZED;
+    this.checked = before;
     // A first-time effect can write a newly read input before its reverse
     // edge is attached. Do not lose that change when publishing new edges.
     if (this.flags & ATTACHED && before !== epoch && this.changed()) {
@@ -362,6 +365,12 @@ abstract class Tracker implements Observer {
       return;
     }
     if (!deps.length) return;
+    if (this.checked === epoch) {
+      // Validated since the last write anywhere: nothing can have moved. This is the usual
+      // case, a component subscribing in the same tick it rendered.
+      for (let i = 0; i < deps.length; i += 2) (deps[i] as Node).observe(this);
+      return;
+    }
     // Inputs may have moved while no reverse edge existed (a write between a
     // render and its commit). Without this recheck the node reads as clean.
     // One boundary covers the nested attachments so observers hear about it once.
@@ -568,7 +577,6 @@ class Computed<T> extends Tracker implements Node {
   version = 0;
   protected value: unknown = undefined;
   private observers: Set<Observer> | undefined = undefined;
-  private checked = -1;
 
   constructor(
     protected readonly derive: () => T,
