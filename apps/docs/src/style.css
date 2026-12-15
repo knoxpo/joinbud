@@ -151,3 +151,10 @@ article img.jb-figure-dark,
   display: grid;
   padding: 0;
 }
+
+/* "See the complete example" under code inside a guide tab group. */
+.jb-guide-tab > div > p {
+  margin: 0;
+  padding: 0.5rem 1rem 0.75rem;
+  font-size: 0.875rem;
+}

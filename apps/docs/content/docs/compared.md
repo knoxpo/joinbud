@@ -40,18 +40,16 @@ Joinbud splits the job into two parts. [Signals](signals.md) hold the data and d
 
 ::example cart-joinbud#state
 
-Components get the service with `useInject` and subscribe to exactly the signal they display.
+Components get the service with `useInject` and subscribe to exactly the signal they display. The same cart also works without React, from a test, a route resolver or a server handler:
 
-::example cart-joinbud#components
+::tabs React=cart-joinbud#components | Without React=cart-joinbud#outside-react
 
 Compared with the other two versions:
 
 - **Fine-grained updates.** `CartBadge` subscribes to `count`, so a change that leaves the count the same, such as a new price, doesn't re-render it. Nothing needs to be memoized by hand.
 - **Cached derived values.** `count` and `total` recalculate only when `items` changes, not on every read or every store update.
 - **A cart per injector.** The service is created by the injector that owns it. One app gets one cart, each server request gets its own cart, and each test gets a fresh one, with no extra wiring. See [Server rendering](server-rendering.md).
-- **Usable outside React.** The cart is plain TypeScript, so you can test it, or drive it from a route resolver or a server handler, without rendering anything:
-
-::example cart-joinbud#outside-react
+- **Usable outside React.** The cart is plain TypeScript, so you can test it or drive it without rendering anything, as the Without React tab shows.
 
 ## At a glance
 

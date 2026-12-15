@@ -33,7 +33,7 @@ export const cart = service(
 );
 // #endregion
 
-// #region components
+// #region components react
 export function CartBadge() {
   // Subscribes to one computed value: re-renders only when the count changes.
   const count = useSignalValue(useInject(cart).count);
@@ -66,7 +66,7 @@ export function App() {
 }
 // #endregion
 
-// #region outside-react
+// #region outside-react plain
 // The same service works without React, which is how you test it.
 const testApp = createInjector();
 const testCart = testApp.get(cart);

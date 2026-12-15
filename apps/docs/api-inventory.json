@@ -728,6 +728,7 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/feature",
       "/docs/examples/injector",
       "/docs/examples/resources",
       "/docs/examples/route-navigation",

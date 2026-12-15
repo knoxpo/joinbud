@@ -5,9 +5,9 @@ import { basename, join } from 'node:path';
 import { checkBrowserAsset } from './check-assets';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
-import { embedExamples, publishLinks } from './guides';
+import { codeTabs, embedExamples, publishLinks } from './guides';
 import { createProgram, entryPoints, root } from './program';
-import { exampleRegions, regionUsing, teachingCode, withoutMarkers } from './regions';
+import { exampleRegions, regionUsing, teachingCode, teachingTabs, withoutMarkers } from './regions';
 
 // Construct a separate package for each mutation so failed samples never enter the
 // shipped surface or change a contributor's working tree.
@@ -293,6 +293,37 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
     );
     expect(await embedExamples('::example counter', 'guide.md', dir)).not.toContain('assert');
     expect(() => teachingCode('const x = 1;')).toThrow('has no #region teaching code');
+
+    // Regions tagged react or plain split an example page into tabs; untagged ones are shared.
+    const tagged = [
+      'const shared = 1;',
+      '// #region state',
+      'const cart = shared;',
+      '// #endregion',
+      '// #region view react',
+      'const view = cart;',
+      '// #endregion',
+      '// #region script plain',
+      'const script = cart;',
+      '// #endregion',
+    ].join('\n');
+    expect(teachingTabs(tagged)).toEqual([
+      { label: 'React', code: 'const cart = shared;\n\nconst view = cart;' },
+      { label: 'Without React', code: 'const cart = shared;\n\nconst script = cart;' },
+    ]);
+    expect(teachingTabs(source)).toBeUndefined();
+    writeFileSync(join(dir, 'tagged.ts'), tagged);
+    const tabbed = await embedExamples(
+      '::tabs React=tagged#view | Without React=tagged#script',
+      'guide.md',
+      dir,
+    );
+    expect(codeTabs(Bun.markdown.html(tabbed))).toMatch(
+      /^<!--jb-tabs-->[\s\S]*<!--jb-tab:React-->[\s\S]*const view[\s\S]*<!--jb-tab:Without React-->[\s\S]*const script[\s\S]*<!--jb-end-tabs-->\n$/,
+    );
+    await expect(embedExamples('::tabs React=tagged#view', 'guide.md', dir)).rejects.toThrow(
+      '::tabs needs at least two tabs in guide.md',
+    );
     await expect(embedExamples('::example counter#missing', 'guide.md', dir)).rejects.toThrow(
       'Unknown region counter#missing in guide.md',
     );

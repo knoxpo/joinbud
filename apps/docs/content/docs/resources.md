@@ -9,9 +9,9 @@ This page covers the packages that load and hold application data:
 
 All of them are built on [signals](signals.md) and follow the same ownership rules as [services](dependency-injection.md): nothing starts external work until its owner is active.
 
-A typical screen loads data in a service and shows it from a component. The component reads the resource's `value` and `status` like any other signal:
+A typical screen loads data in a service and shows it from a component. The component reads the resource's `value` and `status` like any other signal. Without React, you activate the service's owner yourself and read the same signals:
 
-::example resources#react
+::tabs React=resources#react | Without React=resources#ownership
 
 The rest of this page shows how that service is built, and the tools for holding and changing state once it has loaded.
 
@@ -35,9 +35,7 @@ The first load reports `loading`. Later loads keep the previous value and report
 
 ### Ownership
 
-A resource does nothing until it has an active owner. Inside a service, start it in `onActivate` and release it in `onDispose`, as the product service does. In React, the `InjectionProvider` activates its services after the render commits. Outside React, you control this yourself:
-
-::example resources#ownership
+A resource does nothing until it has an active owner. Inside a service, start it in `onActivate` and release it in `onDispose`, as the product service does. In React, the `InjectionProvider` activates its services after the render commits. Outside React, you control this yourself, as the Without React tab at the top of this page shows.
 
 You can also pass an `owner` reactive scope in the options. `activate()` starts observing parameters, `deactivate()` stops and cancels pending work, `refresh()` forces a fresh read, `cancel()` cancels the current run and `dispose()` releases everything. `preload()` performs one authorized read without continuous observation, which is useful on the server.
 

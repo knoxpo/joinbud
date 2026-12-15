@@ -13,7 +13,7 @@ const billing = form({
 });
 // #endregion
 
-// #region field
+// #region field react
 function CompanyField() {
   // useField subscribes to one node. Its ids and aria attributes link the
   // label, the input and the error message for screen readers.
@@ -28,7 +28,7 @@ function CompanyField() {
 }
 // #endregion
 
-// #region submit
+// #region submit react
 function SeatsField() {
   // Number inputs write null while the text is empty or incomplete.
   const seats = useField(billing.fields.seats);
@@ -59,6 +59,15 @@ export function BillingForm() {
 billing.setServerErrors([{ message: 'This company already has an account', path: ['company'] }]);
 // #endregion
 
+// #region headless plain
+// The same form without React: every node is a set of signals you read and write.
+billing.fields.seats.setValue(8);
+console.log(billing.fields.seats.value()); // 8
+console.log(billing.fields.company.errors()); // the server error above
+const result = await billing.validate();
+console.log(result.status); // 'invalid': the server error still applies
+// #endregion
+
 // Verification: CI renders the form on the server and checks the linked markup.
 try {
   const { company, seats } = billing.fields;
@@ -69,10 +78,11 @@ try {
       `<input id="_R_1_" data-joinbud-field="${company.id}" aria-readonly="false" aria-invalid="true" aria-describedby="_R_1_-errors" value="Northwind Traders"/>` +
       '<span id="_R_1_-errors">This company already has an account</span></p>' +
       '<p><label for="_R_2_">Seats</label>' +
-      `<input id="_R_2_" data-joinbud-field="${seats.id}" aria-readonly="false" aria-invalid="false" type="text" inputMode="decimal" value="5"/></p>` +
+      `<input id="_R_2_" data-joinbud-field="${seats.id}" aria-readonly="false" aria-invalid="false" type="text" inputMode="decimal" value="8"/></p>` +
       '<button type="submit">Save</button>' +
       '</form>',
   );
+  assert.equal(result.status, 'invalid');
   // An edit by the user clears the server error on that field.
   company.setValue('Northwind Traders Ltd', { source: 'user' });
   assert.deepEqual(company.errors(), []);

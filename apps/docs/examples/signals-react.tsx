@@ -28,7 +28,7 @@ export function addToCart(name: string, price: number) {
 }
 // #endregion
 
-// #region read
+// #region read react
 export function CartBadge() {
   // Subscribe to exactly one signal.
   const count = useSignalValue(itemCount);
@@ -42,7 +42,7 @@ export function CartTotal({ currency }: { currency: string }) {
 }
 // #endregion
 
-// #region local
+// #region local react
 export function QuantityPicker() {
   // useSignal is component-local state that is also a signal,
   // so it can be passed to services or computed values.
@@ -59,7 +59,15 @@ export function QuantityPicker() {
 // Verification: CI renders these components on the server and checks the output.
 assert.equal(renderToString(<CartBadge />), '<span class="badge">3 items</span>');
 assert.equal(renderToString(<CartTotal currency="EUR" />), '<strong>EUR 22.00</strong>');
-addToCart('Grinder', 60);
+
+// #region outside plain
+// The same signals work without React: read them, observe them and write them.
+const stop = itemCount.subscribe((count) => console.log(`${count} items`));
+addToCart('Grinder', 60); // logs "4 items"
+console.log(total()); // 82
+stop(); // unsubscribe
+// #endregion
+
 assert.equal(renderToString(<CartBadge />), '<span class="badge">4 items</span>');
 assert.equal(renderToString(<CartTotal currency="EUR" />), '<strong>EUR 82.00</strong>');
 assert.equal(renderToString(<QuantityPicker />), '<button type="button">Quantity: 1</button>');

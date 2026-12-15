@@ -1,4 +1,9 @@
-const marker = /^[ \t]*\/\/ #(region|endregion)\b[ \t]*([\w-]*)[ \t]*$/;
+// `// #region name` or `// #region name react|plain`; the optional tag splits example pages
+// into "React" and "Without React" tabs.
+const marker = /^[ \t]*\/\/ #(region|endregion)\b[ \t]*([\w-]*)(?:[ \t]+(react|plain))?[ \t]*$/;
+
+/** Which tab a region belongs to; untagged regions are shared by both. */
+export type RegionTag = 'react' | 'plain';
 
 function dedent(lines: string[]) {
   const indent = Math.min(
@@ -37,6 +42,16 @@ export function exampleRegions(code: string, file = 'example') {
   }
   if (open) throw new Error(`Unclosed region ${open.name} in ${file}`);
   return regions;
+}
+
+/** The tag of each tagged region, from `// #region name react` or `// #region name plain`. */
+export function regionTags(code: string) {
+  const tags = new Map<string, RegionTag>();
+  for (const line of code.split('\n')) {
+    const match = marker.exec(line);
+    if (match?.[1] === 'region' && match[3]) tags.set(match[2], match[3] as RegionTag);
+  }
+  return tags;
 }
 
 /** The example source without region markers, as shown on its own page. */
@@ -94,12 +109,30 @@ function usedImports(code: string, used: ReadonlySet<string>) {
  * What an example page shows: the imports its teaching regions use, then the regions in order.
  * The verification below the regions stays in the file for CI and never reaches readers.
  */
-export function teachingCode(code: string, file = 'example') {
+export function teachingCode(code: string, file = 'example', only?: RegionTag) {
   const regions = exampleRegions(code, file);
   if (!regions.size) throw new Error(`Example ${file} has no #region teaching code`);
-  const body = [...regions.values()].join('\n\n');
+  const tags = regionTags(code);
+  // With `only`, keep the shared (untagged) regions plus the ones for that tab.
+  const body = [...regions]
+    .filter(([name]) => !only || !tags.has(name) || tags.get(name) === only)
+    .map(([, region]) => region)
+    .join('\n\n');
   const imports = usedImports(code, identifiers(body));
   return imports.length ? `${imports.join('\n')}\n\n${body}` : body;
+}
+
+/**
+ * The tabs of an example page: React and Without React when the example tags regions for both,
+ * otherwise undefined and the page shows `teachingCode` as one block.
+ */
+export function teachingTabs(code: string, file = 'example') {
+  const tags = new Set(regionTags(code).values());
+  if (!tags.has('react') || !tags.has('plain')) return undefined;
+  return [
+    { label: 'React', code: teachingCode(code, file, 'react') },
+    { label: 'Without React', code: teachingCode(code, file, 'plain') },
+  ];
 }
 
 /** The first region that uses `name` as an identifier, for "Usage" on API pages. */

@@ -143,12 +143,38 @@ function themedFigures(html: string) {
   );
 }
 
+/**
+ * Expand `::tabs React=slug#region | Without React=slug#region` into one `::example` per tab,
+ * between markers that `codeTabs` turns into a tab group after Markdown rendering.
+ */
+export function expandTabs(body: string, path: string) {
+  return body.replace(/^::tabs (.+)$/gm, (_, spec: string) => {
+    const tabs = spec.split('|').map((part) => {
+      const match = /^\s*([^=|]+?)\s*=\s*([\w-]+(?:#[\w-]+)?)\s*$/.exec(part);
+      if (!match) throw new Error(`Malformed ::tabs entry "${part.trim()}" in ${path}`);
+      return { label: match[1], example: match[2] };
+    });
+    if (tabs.length < 2) throw new Error(`::tabs needs at least two tabs in ${path}`);
+    const panels = tabs.map((tab) => `::jb-tab ${tab.label}\n\n::example ${tab.example}`);
+    return ['::jb-tabs', ...panels, '::jb-end-tabs'].join('\n\n');
+  });
+}
+
+/** Replace the tab markers rendered as paragraphs with HTML comments the page splits on. */
+export function codeTabs(html: string) {
+  return html
+    .replaceAll('<p>::jb-tabs</p>', '<!--jb-tabs-->')
+    .replaceAll('<p>::jb-end-tabs</p>', '<!--jb-end-tabs-->')
+    .replace(/<p>::jb-tab ([^<]+)<\/p>/g, (_, label: string) => `<!--jb-tab:${label.trim()}-->`);
+}
+
 /** Replace `::example slug` or `::example slug#region` with checked example source. */
 export async function embedExamples(
   body: string,
   path: string,
   examples = join(docsDir, 'examples'),
 ) {
+  body = expandTabs(body, path);
   for (const [line, slug, region] of body.matchAll(/^::example ([\w-]+)(?:#([\w-]+))?$/gm)) {
     const file = await readFile(join(examples, `${slug}.tsx`), 'utf8')
       .then((code) => ({ code, lang: 'tsx' }))
@@ -248,17 +274,19 @@ export async function guideFiles(): Promise<GuideFile[]> {
     // Embed checked example sources so guides cannot drift from the code CI runs.
     body = await embedExamples(body, path);
     body = await publishLinks(body, path, links);
-    const html = themedFigures(
-      highlightHtml(
-        Bun.markdown.html(body, {
-          headings: { ids: true },
-          noHtmlBlocks: true,
-          noHtmlSpans: true,
-          tagFilter: true,
-        }),
+    const html = codeTabs(
+      themedFigures(
+        highlightHtml(
+          Bun.markdown.html(body, {
+            headings: { ids: true },
+            noHtmlBlocks: true,
+            noHtmlSpans: true,
+            tagFilter: true,
+          }),
+        ),
       ),
     );
-    const text = Bun.markdown.render(body, {
+    const text = Bun.markdown.render(body.replace(/^::jb-[^\n]*$/gm, ''), {
       paragraph: (children) => `${children}\n`,
       heading: (children) => `${children}\n`,
     });

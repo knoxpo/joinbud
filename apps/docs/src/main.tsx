@@ -1,6 +1,13 @@
 import type * as PageTree from 'fumadocs-core/page-tree';
 import { experimental_useSearch as useSearch } from 'fumadocs-core/search/client';
-import { CodeBlock, Pre } from 'fumadocs-ui/components/codeblock';
+import {
+  CodeBlock,
+  CodeBlockTab,
+  CodeBlockTabs,
+  CodeBlockTabsList,
+  CodeBlockTabsTrigger,
+  Pre,
+} from 'fumadocs-ui/components/codeblock';
 import {
   SearchDialog,
   SearchDialogClose,
@@ -95,7 +102,7 @@ function Code({
     );
   };
   return (
-    <CodeBlock>
+    <CodeBlock data-line-numbers={lines.length > 1 || undefined}>
       <Pre className="shiki">
         <code>
           {lines.map((line, index) => (
@@ -108,6 +115,109 @@ function Code({
       </Pre>
     </CodeBlock>
   );
+}
+
+/** Every React / Without React tab group on the site switches together and remembers the choice. */
+const frameworkTabs = { groupId: 'joinbud-framework', persist: true } as const;
+
+/** React and Without React versions of an example page. */
+function ExampleTabs({
+  tabs,
+  page,
+  pages,
+}: {
+  tabs: NonNullable<ReferencePage['tabs']>;
+  page: ReferencePage;
+  pages: ReferencePage[];
+}) {
+  return (
+    <CodeBlockTabs {...frameworkTabs} defaultValue={tabs[0].label}>
+      <CodeBlockTabsList>
+        {tabs.map((tab) => (
+          <CodeBlockTabsTrigger key={tab.label} value={tab.label}>
+            {tab.label}
+          </CodeBlockTabsTrigger>
+        ))}
+      </CodeBlockTabsList>
+      {tabs.map((tab) => (
+        <CodeBlockTab key={tab.label} value={tab.label}>
+          <Code tokens={tab.code} page={page} pages={pages} />
+        </CodeBlockTab>
+      ))}
+    </CodeBlockTabs>
+  );
+}
+
+type GuideSegment =
+  | { kind: 'html'; html: string }
+  | { kind: 'code'; code: string; lines: number }
+  | { kind: 'tabs'; tabs: Array<{ label: string; segments: GuideSegment[] }> };
+
+/**
+ * Split build-rendered guide HTML into prose, Shiki code blocks and tab groups, so code renders
+ * through the same Fumadocs code block as API pages: card, copy button and line numbers.
+ */
+function guideSegments(html: string): GuideSegment[] {
+  const segments: GuideSegment[] = [];
+  const pattern =
+    /<!--jb-tabs-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>/g;
+  let last = 0;
+  for (const match of html.matchAll(pattern)) {
+    if (match.index > last) segments.push({ kind: 'html', html: html.slice(last, match.index) });
+    if (match[1] !== undefined) {
+      const panels = match[1].split(/<!--jb-tab:([^>]*?)-->/).slice(1);
+      const tabs = [];
+      for (let i = 0; i < panels.length; i += 2)
+        tabs.push({ label: panels[i], segments: guideSegments(panels[i + 1]) });
+      segments.push({ kind: 'tabs', tabs });
+    } else {
+      const code = match[2];
+      segments.push({ kind: 'code', code, lines: code.split('class="line"').length - 1 });
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < html.length) segments.push({ kind: 'html', html: html.slice(last) });
+  return segments.filter((segment) => segment.kind !== 'html' || segment.html.trim());
+}
+
+function GuideCode({ code, lines }: { code: string; lines: number }) {
+  return (
+    <CodeBlock data-line-numbers={lines > 1 || undefined}>
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Build-time Shiki output of repository code. */}
+      <Pre className="shiki" dangerouslySetInnerHTML={{ __html: code }} />
+    </CodeBlock>
+  );
+}
+
+function GuideBody({ segments }: { segments: GuideSegment[] }) {
+  return segments.map((segment, index) => {
+    if (segment.kind === 'code')
+      // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
+      return <GuideCode key={index} code={segment.code} lines={segment.lines} />;
+    if (segment.kind === 'html')
+      return (
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: Static repository Markdown, rendered with raw HTML disabled during the build.
+        // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
+        <div key={index} dangerouslySetInnerHTML={{ __html: withBase(segment.html) }} />
+      );
+    return (
+      // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
+      <CodeBlockTabs key={index} {...frameworkTabs} defaultValue={segment.tabs[0]?.label}>
+        <CodeBlockTabsList>
+          {segment.tabs.map((tab) => (
+            <CodeBlockTabsTrigger key={tab.label} value={tab.label}>
+              {tab.label}
+            </CodeBlockTabsTrigger>
+          ))}
+        </CodeBlockTabsList>
+        {segment.tabs.map((tab) => (
+          <CodeBlockTab key={tab.label} value={tab.label} className="jb-guide-tab">
+            <GuideBody segments={tab.segments} />
+          </CodeBlockTab>
+        ))}
+      </CodeBlockTabs>
+    );
+  });
 }
 
 /** Route clicks on links inside build-rendered Markdown through the client router. */
@@ -321,10 +431,11 @@ function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] 
       {!page.html && <DocsDescription>{page.description}</DocsDescription>}
       <DocsBody onClick={onClick}>
         {page.html ? (
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: Static repository Markdown, rendered with raw HTML disabled during the build.
-          <div dangerouslySetInnerHTML={{ __html: withBase(page.html) }} />
+          <GuideBody segments={guideSegments(page.html)} />
         ) : page.cards ? (
           <Cards cards={page.cards} />
+        ) : isExample(page) && page.tabs ? (
+          <ExampleTabs tabs={page.tabs} page={page} pages={pages} />
         ) : isExample(page) ? (
           <Code tokens={page.code} page={page} pages={pages} />
         ) : (
