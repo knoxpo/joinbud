@@ -3,6 +3,7 @@ import { type CSSProperties, useState } from 'react';
 import { Link } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import type { ReferencePage } from './model';
+import { siteLinks, VersionBadge } from './site';
 
 const repository = 'https://github.com/knoxpo/joinbud';
 const install = 'npm install -g @joinbud/cli';
@@ -194,7 +195,7 @@ function CodeWindow({ example }: { example?: ReferencePage }) {
   );
 }
 
-export function Home({ pages }: { pages: ReferencePage[] }) {
+export function Home({ pages, version }: { pages: ReferencePage[]; version: string }) {
   const example = pages.find((page) => page.url === '/docs/examples/signals-react');
   return (
     <HomeLayout
@@ -206,14 +207,10 @@ export function Home({ pages }: { pages: ReferencePage[] }) {
           </span>
         ),
         url: '/',
+        children: <VersionBadge version={version} />,
       }}
       githubUrl={repository}
-      links={[
-        { text: 'Documentation', url: '/docs' },
-        { text: 'API reference', url: '/docs/api' },
-        { text: 'Examples', url: '/docs/examples' },
-        { text: 'Contributing', url: '/docs/contributing' },
-      ]}
+      links={siteLinks}
     >
       <section className="relative isolate overflow-hidden">
         <div className="jb-grid absolute inset-0 -z-10" aria-hidden="true" />

@@ -59,7 +59,7 @@ const tasks: Record<string, () => void> = {
     packages();
     native();
     rust('test', '--workspace', '--locked');
-    run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests');
+    run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests', 'scripts');
   },
   'test:streaming'() {
     run('bun', 'apps/streaming/test-host.mjs');

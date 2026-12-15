@@ -52,11 +52,33 @@ try {
     for (const group of ['Getting started', 'Concepts', 'Tooling'])
       assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
     assert.equal(await sidebar.getByText('@joinbud/signals', { exact: true }).count(), 0);
-    for (const tab of ['API reference', 'Examples', 'Contributing', 'Project records'])
-      assert.ok(await page.getByRole('link', { name: tab, exact: true }).first().isVisible(), tab);
-    await page.getByRole('link', { name: 'API reference', exact: true }).first().click();
+    // One header row: section links, the current one marked, and the version badge.
+    const sections = page.getByRole('navigation', { name: 'Sections' });
+    for (const tab of ['Docs', 'Reference', 'Examples', 'Changelog', 'Contributing'])
+      assert.ok(await sections.getByRole('link', { name: tab, exact: true }).isVisible(), tab);
+    assert.equal(await page.getByRole('link', { name: 'Project records' }).count(), 0);
+    assert.equal(
+      await sections.getByRole('link', { name: 'Docs', exact: true }).getAttribute('aria-current'),
+      'page',
+    );
+    // The header border runs edge to edge, past the page grid.
+    const header = await page.locator('#nd-subnav').boundingBox();
+    assert.equal(header?.x, 0, 'The docs header starts at the window edge');
+    assert.equal(header?.width, page.viewportSize()?.width, 'The docs header spans the window');
+    await page.getByRole('link', { name: /^v\d+\.\d+\.\d+$/ }).click();
+    await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
+    assert.ok(await page.getByRole('heading', { name: 'Unreleased', level: 2 }).isVisible());
+    await sections.getByRole('link', { name: 'Reference', exact: true }).click();
     await page.getByRole('heading', { name: 'API reference', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs\/api$/);
+    assert.equal(
+      await sections
+        .getByRole('link', { name: 'Reference', exact: true })
+        .getAttribute('aria-current'),
+      'page',
+    );
+    // Each package carries its concept's icon in the sidebar, here the Signals icon.
+    assert.ok(await sidebar.locator('svg.lucide-zap').first().isVisible(), 'Package icons');
     assert.ok(await sidebar.getByText('@joinbud/signals', { exact: true }).first().isVisible());
     assert.equal(await sidebar.getByText('Concepts', { exact: true }).count(), 0);
     // A signature renders one row per source line, not one row per token.

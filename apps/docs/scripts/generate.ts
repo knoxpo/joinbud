@@ -262,7 +262,7 @@ files.push(
   {
     type: 'meta',
     path: 'api/meta.json',
-    data: { title: 'API reference', description: 'Every public export', root: true },
+    data: { title: 'Reference', description: 'Every public export', root: true },
   },
   {
     type: 'page',
@@ -286,6 +286,20 @@ for (const folder of apiFolders)
     path: `${folder}/meta.json`,
     data: { title: `@joinbud/${folder.slice(4)}`, defaultOpen: false },
   });
+/**
+ * The released version shown in the docs header. Every package shares it, and the release script
+ * refuses a version without a CHANGELOG.md section, so the badge always has notes to link to.
+ */
+async function releaseVersion() {
+  const { version } = JSON.parse(
+    await readFile(join(root, 'packages/signals/package.json'), 'utf8'),
+  ) as { version: string };
+  const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8');
+  if (!new RegExp(`^## ${version.replaceAll('.', '\\.')}$`, 'm').test(changelog))
+    throw new Error(`CHANGELOG.md has no "## ${version}" section`);
+  return version;
+}
+
 disposeHighlighter();
 const source = loader({
   source: {
@@ -327,7 +341,10 @@ await index.export((key, data) => {
 });
 const output = join(docsDir, '.source');
 await mkdir(output, { recursive: true });
-await writeFile(join(output, 'reference.json'), JSON.stringify({ pages, search, tree }));
+await writeFile(
+  join(output, 'reference.json'),
+  JSON.stringify({ pages, search, tree, version: await releaseVersion() }),
+);
 const snapshotPath = join(docsDir, 'api-inventory.json');
 const snapshot = inventorySnapshot(entries, exampleUrl);
 if (process.argv.includes('--check')) {

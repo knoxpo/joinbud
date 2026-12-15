@@ -41,14 +41,18 @@ import {
 } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import { Home } from './home';
+import { withIcons } from './icons';
 import type { ReferencePage, SyntaxToken } from './model';
 import { restoreSearch } from './search';
+import { SectionLinks, VersionBadge } from './site';
 import './style.css';
 
 interface ReferenceData {
   pages: ReferencePage[];
   search: Record<string, string>;
   tree: PageTree.Root;
+  /** The released version every package shares. */
+  version: string;
 }
 
 /** Deployment base path, for example `/joinbud/` on GitHub Pages. */
@@ -491,9 +495,10 @@ function Search({ data, ...props }: SharedProps & { data: ReferenceData }) {
 function Documentation({ data }: { data: ReferenceData }) {
   const { pathname } = useLocation();
   const page = data.pages.find((entry) => entry.url === pathname.replace(/\/$/, ''));
+  const tree = useMemo(() => withIcons(data.tree), [data.tree]);
   return (
     <DocsLayout
-      tree={data.tree}
+      tree={tree}
       nav={{
         title: (
           <span className="inline-flex items-center gap-2 font-semibold">
@@ -503,6 +508,12 @@ function Documentation({ data }: { data: ReferenceData }) {
         ),
         url: '/',
         mode: 'top',
+        children: (
+          <>
+            <VersionBadge version={data.version} />
+            <SectionLinks />
+          </>
+        ),
       }}
       tabMode="navbar"
       githubUrl={repository}
@@ -520,7 +531,7 @@ function App({ data }: { data: ReferenceData }) {
   return (
     <RootProvider search={{ SearchDialog: SearchDialogWithData }}>
       <Routes>
-        <Route path="/" element={<Home pages={data.pages} />} />
+        <Route path="/" element={<Home pages={data.pages} version={data.version} />} />
         <Route path="*" element={<Documentation data={data} />} />
       </Routes>
     </RootProvider>

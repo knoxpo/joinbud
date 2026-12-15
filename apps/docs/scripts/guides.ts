@@ -112,18 +112,21 @@ async function sources() {
     page: 'contributing/index.md',
     section: 'Contributing',
   });
-  const records = (await readdir(join(root, 'docs')))
-    .filter((name) => name.endsWith('.md') && name !== 'status.md')
-    .sort();
-  for (const name of records) {
-    const slug = basename(name, '.md');
-    const group = contributing.has(slug) ? 'contributing' : 'records';
+  // Design notes, decision records and reviews stay in the repository for maintainers; only the
+  // contributor guides are published. Guide links to the other records point to GitHub.
+  for (const slug of contributing)
     list.push({
-      path: join(root, 'docs', name),
-      page: `${group}/${slug}.md`,
-      section: group === 'contributing' ? 'Contributing' : 'Project records',
+      path: join(root, 'docs', `${slug}.md`),
+      page: `contributing/${slug}.md`,
+      section: 'Contributing',
     });
-  }
+  // The release history, rendered from the CHANGELOG.md that release notes are cut from.
+  order.push('---Releases---', 'changelog');
+  list.push({
+    path: join(root, 'CHANGELOG.md'),
+    page: `${guidesFolder}/changelog.md`,
+    section: 'Releases',
+  });
   return { list, order };
 }
 
@@ -203,7 +206,7 @@ function tableOfContents(html: string): TocEntry[] {
   }));
 }
 
-/** Authored guides, contributor docs and project records as Fumadocs loader files. */
+/** Authored guides, contributor docs and the changelog as Fumadocs loader files. */
 export async function guideFiles(): Promise<GuideFile[]> {
   const { list, order } = await sources();
   const links = new Map(list.map((source) => [source.path, url(source.page)]));
@@ -216,13 +219,13 @@ export async function guideFiles(): Promise<GuideFile[]> {
     {
       type: 'meta',
       path: 'meta.json',
-      data: { pages: [guidesFolder, 'api', 'examples', 'contributing', 'records'] },
+      data: { pages: [guidesFolder, 'api', 'examples', 'contributing'] },
     },
     {
       type: 'meta',
       path: `${guidesFolder}/meta.json`,
       data: {
-        title: 'Documentation',
+        title: 'Docs',
         description: 'Guides and concepts',
         root: true,
         pages: order,
@@ -236,16 +239,6 @@ export async function guideFiles(): Promise<GuideFile[]> {
         description: 'Develop and release Joinbud',
         root: true,
         pages: ['index', 'development', 'releasing'],
-      },
-    },
-    {
-      type: 'meta',
-      path: 'records/meta.json',
-      data: {
-        title: 'Project records',
-        description: 'Designs, decisions and reviews',
-        root: true,
-        pages: ['index', '...'],
       },
     },
   ];
@@ -314,40 +307,5 @@ export async function guideFiles(): Promise<GuideFile[]> {
       },
     });
   }
-  files.push(recordsIndex(files));
   return files;
-}
-
-/** Landing page of the Project records tab: every record with its one-line summary. */
-function recordsIndex(files: GuideFile[]): GuideFile {
-  const records = files.flatMap((file) =>
-    file.type === 'page' && file.path.startsWith('records/') ? [file] : [],
-  );
-  const escapeHtml = (text: string) =>
-    text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  const items = records
-    .map(
-      ({ path, data }) =>
-        `<li><a href="${url(path)}">${escapeHtml(data.title)}</a> — ${escapeHtml(data.description)}</li>`,
-    )
-    .join('');
-  const intro =
-    'Design notes, decision records, reviews and verification reports kept with the source. ' +
-    'They explain why Joinbud works the way it does; the Documentation tab explains how to use it.';
-  return {
-    type: 'page',
-    path: 'records/index.md',
-    data: {
-      title: 'Project records',
-      description: intro,
-      section: 'Project records',
-      html: `<p>${intro}</p><ul>${items}</ul>`,
-      searchText: intro,
-      toc: [],
-      code: [],
-      members: [],
-      examples: [],
-      notes: [],
-    },
-  };
 }

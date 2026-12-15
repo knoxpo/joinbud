@@ -158,3 +158,39 @@ article img.jb-figure-dark,
   padding: 0.5rem 1rem 0.75rem;
   font-size: 0.875rem;
 }
+
+/*
+ * Docs header: one row that spans the whole window, with its border edge to edge. The content
+ * stays aligned with the page grid: logo, version and sections on the left, search and icons on
+ * the right. The section links replace Fumadocs' second row of tabs, which stays in the mobile
+ * sidebar.
+ */
+#nd-subnav {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  border-bottom: 1px solid var(--color-fd-border);
+}
+#nd-subnav > [data-header-body] {
+  grid-column: 2 / -2;
+  border-bottom: 0;
+}
+#nd-subnav > [data-header-tabs] {
+  display: none;
+}
+@media (min-width: 64rem) {
+  #nd-notebook-layout:has(> #nd-subnav) {
+    --fd-header-height: 3.5rem;
+  }
+  #nd-subnav > [data-header-body] > div:first-child {
+    flex: none;
+  }
+  #nd-subnav > [data-header-body] > [data-search-full] {
+    margin-inline-start: auto;
+    max-width: 16rem;
+  }
+  #nd-subnav > [data-header-body] > div:last-child {
+    flex: none;
+    padding-inline-start: 0.75rem;
+  }
+}

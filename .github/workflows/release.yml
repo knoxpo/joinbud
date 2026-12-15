@@ -170,7 +170,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(bun scripts/release.ts check)"
-          gh release view "v$version" >/dev/null 2>&1 || gh release create "v$version" dist/release/github/* --draft --generate-notes --title "Joinbud $version" --verify-tag
+          bun scripts/release.ts notes > "$RUNNER_TEMP/notes.md"
+          gh release view "v$version" >/dev/null 2>&1 || gh release create "v$version" dist/release/github/* --draft --notes-file "$RUNNER_TEMP/notes.md" --title "Joinbud $version" --verify-tag
       - name: Publish to npm, the VS Code Marketplace and Open VSX
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

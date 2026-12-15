@@ -1,8 +1,9 @@
 /**
  * Version, bundle, verify and publish Joinbud release artifacts.
  *
- *   bun scripts/release.ts version <x.y.z>   bump every published manifest in lockstep
- *   bun scripts/release.ts check             verify all versions agree
+ *   bun scripts/release.ts version <x.y.z>   bump every manifest and date the CHANGELOG.md section
+ *   bun scripts/release.ts check             verify all versions agree and CHANGELOG.md covers them
+ *   bun scripts/release.ts notes             print this version's CHANGELOG.md section
  *   bun scripts/release.ts npm               pack the 13 framework packages and @joinbud/cli
  *   bun scripts/release.ts native            build this host's CLI archive and npm platform package
  *   bun scripts/release.ts editors           package the VS Code .vsix and the Zed component
@@ -28,6 +29,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { cutReleaseFile, releaseNotes } from './changelog';
 import { nativeEnvironment } from './native-env';
 
 const root = resolve(import.meta.dir, '..');
@@ -138,11 +140,14 @@ export function releaseVersion() {
       .map(([file, v]) => `  ${v}  ${file}`)
       .join('\n')}`,
   );
-  return [...distinct][0];
+  const version = [...distinct][0];
+  releaseNotes(version);
+  return version;
 }
 
 function setVersion(version: string) {
   assert.match(version, /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/, 'Use a semver version such as 0.1.0');
+  cutReleaseFile(version);
   for (const name of packages) {
     const file = join(root, 'packages', name, 'package.json');
     writeJson(file, { ...readJson(file), version });
@@ -425,6 +430,7 @@ const command = process.argv[2];
 const commands: Record<string, () => unknown> = {
   version: () => setVersion(process.argv[3] ?? ''),
   check: () => console.log(releaseVersion()),
+  notes: () => console.log(releaseNotes(releaseVersion())),
   npm: npmPackages,
   native,
   editors,

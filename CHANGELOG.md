@@ -1,0 +1,47 @@
+# Changelog
+
+Every Joinbud package, the CLI and the editor extensions share one version. Joinbud follows [semantic versioning](https://semver.org); while it is below 1.0, a minor version can contain breaking changes, and each one is listed under **Breaking changes**.
+
+## Unreleased
+
+### CLI
+
+- Terminal output in the style of Vite: a coloured banner, aligned check marks, durations and sizes, and clearer hints when something fails.
+
+### Documentation
+
+- The site has separate sections for the docs, the API reference, examples, the changelog and contributing, linked from a single header row that spans the window, next to a version badge.
+- Each concept has an icon, shared by its guide, its API package and its example topic.
+- This changelog is published as the Changelog page and is the source of each GitHub release's notes.
+- Internal design notes, decision records and reviews are no longer published on the site; they remain in the repository.
+- API pages show the signature, parameters, return value and members as readable tables, with a usage snippet from a checked example.
+- Guides teach with short, React-first examples. Code that works with and without React is shown as **React** and **Without React** tabs, and every code block has line numbers.
+- A new guide compares the same cart written with plain React, Zustand and Joinbud.
+
+### Release
+
+- The VS Code extension publishes with trusted publishing, and the Open VSX publish step runs reliably.
+
+## 0.1.0
+
+Released 14 December 2026. The first public release.
+
+### Packages
+
+- `@joinbud/signals`: signals, computed values and effects with dynamic dependency tracking and deterministic cleanup.
+- `@joinbud/di`: typed, scoped dependency injection with owner-bound lifetimes.
+- `@joinbud/react`: hooks and providers that connect signals, services and routes to React.
+- `@joinbud/forms`: signal-backed form trees with nested arrays, dirty state, reset and schema validation.
+- `@joinbud/resource`: cancellable async resources with superseding, errors and disposal.
+- `@joinbud/router`: a typed route model with matching, navigation and server data.
+- `@joinbud/ssr`: per-request server rendering, streaming and safe state transfer.
+- `@joinbud/store`: reactive objects, maps and sets built on signals.
+- `@joinbud/http`: a `fetch` client with composable interceptors.
+- `@joinbud/interop`: bridges between signals and RxJS-style observables.
+- `@joinbud/devtools`: runtime inspection and hot service replacement.
+- `@joinbud/compiler` and `@joinbud/vite`: the native compiler host and its Vite plugin, with route generation and hot reload.
+
+### Tooling
+
+- The `joinbud` CLI: `create`, `dev`, `build`, `preview`, `test`, `check`, `routes`, `doctor --editor` and a language server (`lsp --stdio`). It ships as native binaries for macOS, Linux and Windows, through npm (`@joinbud/cli`) and an install script.
+- The Joinbud extension for VS Code, on the VS Code Marketplace and Open VSX.
