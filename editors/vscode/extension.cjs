@@ -1,4 +1,5 @@
 const { readFile, stat } = require('node:fs/promises');
+const { homedir } = require('node:os');
 const { join, isAbsolute } = require('node:path');
 const vscode = require('vscode');
 const { LanguageClient } = require('vscode-languageclient/node');
@@ -52,7 +53,9 @@ async function sync() {
     const client = new LanguageClient(
       'joinbud',
       `Joinbud (${folder.name})`,
-      { command, args: ['lsp', '--stdio'] },
+      // The client would start the server in the workspace folder, and Windows resolves a bare
+      // command name in the working directory before PATH. A repository must not supply it.
+      { command, args: ['lsp', '--stdio'], options: { cwd: homedir() } },
       {
         workspaceFolder: folder,
         initializationOptions: { joinbud: { analyzerVersion: 1 } },

@@ -547,7 +547,9 @@ fn artifacts(root: &Path) -> io::Result<(PathBuf, Value)> {
         .join("dist")
         .canonicalize()
         .map_err(|_| err("Missing production dist. Run joinbud build first"))?;
-    if !dist.starts_with(root) || !dist.join("index.html").is_file() {
+    // Compare canonical with canonical: the root may be reached through a link, and on
+    // Windows a canonical path carries a verbatim prefix the working directory lacks.
+    if !dist.starts_with(root.canonicalize()?) || !dist.join("index.html").is_file() {
         return Err(err("Invalid production output or missing index.html"));
     }
     // Vite writes .vite/manifest.json; @joinbud/bun writes the same shape to joinbud/manifest.json.

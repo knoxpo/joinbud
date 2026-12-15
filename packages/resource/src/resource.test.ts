@@ -284,3 +284,14 @@ test('refresh starts a new load instead of joining one already in flight', async
   expect(calls).toBe(2);
   second.dispose();
 });
+
+test("a loader's own AbortError is an error, not a cancellation", async () => {
+  const failing = resource({
+    params: () => 1,
+    loader: async () => {
+      throw new DOMException('upstream gave up', 'AbortError');
+    },
+  });
+  const result = await failing.preload();
+  expect(result.status).toBe('error');
+});

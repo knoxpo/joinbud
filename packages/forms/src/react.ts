@@ -252,7 +252,14 @@ export function handleSubmit<O>(
   return async (event) => {
     event.preventDefault();
     const element = event.currentTarget;
-    const result = await model.submit(save);
+    let result: ValidationResult<O>;
+    try {
+      result = await model.submit(save);
+    } catch (error) {
+      // React ignores the handler's promise, so a rejecting save would be unhandled.
+      reportError(error);
+      return;
+    }
     if (result.status === 'invalid' || result.status === 'failed') {
       const failed = new Set(result.issues.map((issue) => issue.nodeId));
       for (const input of element.querySelectorAll<HTMLElement>('[data-joinbud-field]')) {

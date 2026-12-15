@@ -787,3 +787,26 @@ test('a serialized transfer cannot close its script element and round-trips', as
   expect(text).not.toMatch(/[<>&\u2028\u2029]/);
   expect(readRouteTransfer(JSON.parse(text))).toEqual(prepared.transfer);
 });
+
+test('a configured public origin replaces the request URL origin for data requests', async () => {
+  const { matcher, options } = fixture();
+  const post = (origin: string) =>
+    handleRouteData(
+      // A TLS-terminating proxy: the host sees http and an internal name.
+      new Request('http://internal:8080/route-data', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin, 'x-fixture-user': 'A' },
+        body: JSON.stringify({
+          protocol: 1,
+          generation: 'abc',
+          rootId: 'test',
+          href: '/d/1',
+          instanceKeys: ['wrong'],
+        }),
+      }),
+      matcher,
+      { ...options, origin: 'https://shop.example' },
+    );
+  expect((await post('https://shop.example')).status).not.toBe(403);
+  expect((await post('http://internal:8080')).status).toBe(403);
+});

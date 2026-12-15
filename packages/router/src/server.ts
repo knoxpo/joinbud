@@ -14,6 +14,10 @@ export interface RouteServerOptions {
   readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;
   /** Explicitly select safe data for this client. Omission transfers an empty data record. */
   readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;
+  /** Public origin of this application, such as `https://shop.example`. Set it when a proxy
+   * terminates TLS and the host builds `request.url` with an internal scheme or host; data
+   * requests compare their Origin header with it. Defaults to the origin of `request.url`. */
+  readonly origin?: string;
   /** Receive errors thrown by request-owned cleanup after the response. Logged when omitted. */
   readonly onError?: (error: unknown) => void;
 }
@@ -180,7 +184,7 @@ export async function handleRouteData<Routes extends readonly RouteDefinition[]>
     return new Response(null, { status: 405, headers: { allow: 'POST' } });
   const origin = request.headers.get('origin');
   if (
-    (origin !== null && origin !== new URL(request.url).origin) ||
+    (origin !== null && origin !== (options.origin ?? new URL(request.url).origin)) ||
     request.headers.get('sec-fetch-site') === 'cross-site'
   )
     return json({ error: 'forbidden-origin' }, 403);

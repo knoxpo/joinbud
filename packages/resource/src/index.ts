@@ -257,7 +257,10 @@ export function resource<P, V>(options: ResourceOptions<P, V>): Resource<V> {
       return { status: 'success', value: result };
     } catch (cause) {
       if (!owns()) return { status: 'cancelled' };
-      if (cause instanceof DOMException && cause.name === 'AbortError') {
+      // This operation's own abort returned above. What remains is a shared cached load
+      // being aborted, or a loader throwing its own AbortError: that one failed and must
+      // show its error.
+      if (cause instanceof DOMException && cause.name === 'AbortError' && policy.cache) {
         status.set('cancelled');
         return { status: 'cancelled' };
       }
