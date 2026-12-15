@@ -18,6 +18,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ### Documentation
 
+- Wide tables scroll sideways inside the page on phones instead of running off the screen.
 - The site has separate sections for the docs, the API reference, examples, the changelog and contributing, linked from a single header row that spans the window, next to a version badge.
 - Each concept has an icon, shared by its guide, its API package and its example topic.
 - The docs are split into **Framework**, **CLI** and **Plugins** modules, chosen from a menu at the top of the sidebar, with a version menu below it that lists every release.

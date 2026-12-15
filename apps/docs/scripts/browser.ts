@@ -113,6 +113,23 @@ try {
     await page.goForward();
     await page.getByRole('heading', { name: 'Forms', level: 1 }).waitFor();
     assert.ok(await sidebar.getByRole('link', { name: 'Variants' }).isVisible());
+    // On a phone, a wide table scrolls inside its frame; the page itself never scrolls sideways.
+    const phone = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    await phone.goto(`http://127.0.0.1:${address.port}/docs/rendering`);
+    await phone.locator('.jb-table-scroll').first().waitFor();
+    const widths = await phone.evaluate(() => {
+      const frame = document.querySelector('.jb-table-scroll') as HTMLElement;
+      return {
+        page: document.documentElement.scrollWidth,
+        frame: frame.clientWidth,
+        table: frame.scrollWidth,
+        overflow: getComputedStyle(frame).overflowX,
+      };
+    });
+    assert.equal(widths.page, 375);
+    assert.equal(widths.overflow, 'auto');
+    assert.ok(widths.table > widths.frame, 'the wide table scrolls inside its frame');
+    await phone.close();
     // The Docs section has Framework, CLI and Plugins modules, picked from a sidebar menu.
     await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
     await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();

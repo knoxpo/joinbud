@@ -223,3 +223,22 @@ html {
     scroll-padding-top: 4.5rem;
   }
 }
+
+/* Wide tables scroll sideways inside the page instead of running off a phone screen. */
+.jb-table-scroll {
+  overflow-x: auto;
+  margin-block: 1.5em;
+  -webkit-overflow-scrolling: touch;
+}
+.jb-table-scroll > table {
+  margin-block: 0;
+}
+@media (max-width: 40rem) {
+  /* Keep columns readable: scroll rather than squeeze a cell to two words a line. */
+  .jb-table-scroll :is(th, td) {
+    min-width: 9rem;
+  }
+  .jb-table-scroll :is(th, td):first-child {
+    min-width: 7rem;
+  }
+}
