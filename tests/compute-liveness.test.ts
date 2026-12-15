@@ -1,15 +1,14 @@
 import { expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
-import { createCompilerHost } from '../packages/compiler/src/index';
 import { joinbud } from '../packages/vite/src/index';
+import { compileEntry, crate } from './compute-build';
 
 // Iteration 2.0: a native export is part of a build only when code that survives bundling
 // calls it (DCE-01). Every case runs the real plugin and inspects the real output.
 const root = resolve(import.meta.dirname, 'fixtures/compute');
-const crate = resolve(import.meta.dirname, '../compute/fixtures/accounting');
+// An application installs @joinbud/compute; the fixture directory has no node_modules.
+const runtime = resolve(import.meta.dirname, '../packages/compute/src/index.ts');
 const TOTAL = 'accounting#calculate_total';
 const AVERAGE = 'accounting#calculate_average';
 
@@ -24,6 +23,7 @@ async function bundle(entry: string, library = false) {
     root,
     configFile: false,
     logLevel: 'silent',
+    resolve: { alias: { '@joinbud/compute': runtime } },
     define: { __JB_FIXTURE_FEATURE__: 'false' },
     plugins: [joinbud({ compute: [crate] })],
     build: {
@@ -73,7 +73,13 @@ test('PRD 14.2: a caller reached from a handler keeps exactly its export', async
 });
 
 test('A-32: dynamic access keeps everything that could be called', async () => {
-  expect(live((await bundle('escaped.js')).manifest)).toEqual([AVERAGE, TOTAL]);
+  expect(live((await bundle('escaped.js')).manifest)).toEqual([
+    AVERAGE,
+    TOTAL,
+    'accounting#echo',
+    'accounting#explode',
+    'accounting#scale',
+  ]);
 });
 
 test('a lazy route keeps the exports only it calls', async () => {
@@ -95,6 +101,7 @@ test('an unknown compute module fails the build with a hint', async () => {
     root,
     configFile: false,
     logLevel: 'silent',
+    resolve: { alias: { '@joinbud/compute': runtime } },
     plugins: [
       joinbud({ compute: [crate] }),
       {
@@ -108,46 +115,17 @@ test('an unknown compute module fails the build with a hint', async () => {
   expect(attempt).rejects.toThrow('Unknown compute module "missing"');
 });
 
-// The generated entry is compiled for WebAssembly and its export list read back. This needs
-// the wasm32 target that compute/rust-toolchain.toml declares; without it the test says so
-// and passes, so the default toolchain job stays free of any WASM target (PH-01).
+// The generated entry is compiled for WebAssembly and its export list read back.
 test('A-34, A-35: the linked artifact exports the live set and nothing else', async () => {
-  const proof = resolve(crate, '../../target/entry-proof');
-  mkdirSync(join(proof, 'src'), { recursive: true });
-  const host = createCompilerHost();
-  try {
-    const source = await host.computeEntry(crate, [TOTAL], host.beginBuild());
-    writeFileSync(join(proof, 'src/lib.rs'), source);
-  } finally {
-    host.close();
-  }
-  writeFileSync(
-    join(proof, 'Cargo.toml'),
-    `[workspace]\n\n[package]\nname = "entry-proof"\nversion = "0.0.0"\nedition = "2024"\n\n[lib]\ncrate-type = ["cdylib"]\n\n[dependencies]\naccounting = { path = ${JSON.stringify(crate)} }\n`,
-  );
-  try {
-    execFileSync(
-      'cargo',
-      ['build', '--release', '--target', 'wasm32-unknown-unknown', '--target-dir', 'target'],
-      { cwd: proof, stdio: 'pipe' },
-    );
-  } catch (error) {
-    const stderr = String((error as { stderr?: unknown }).stderr ?? error);
-    if (
-      /can't find crate for `(?:core|std)`|rustup target add|is not installed|could not download/.test(
-        stderr,
-      )
-    ) {
-      console.warn('Skipped: the wasm32-unknown-unknown target is not installed.');
-      return;
-    }
-    throw new Error(stderr);
-  }
-  const wasm = readFileSync(join(proof, 'target/wasm32-unknown-unknown/release/entry_proof.wasm'));
+  const wasm = await compileEntry('one-export', [TOTAL]);
+  if (!wasm) return;
   const exported = WebAssembly.Module.exports(new WebAssembly.Module(wasm))
     .filter((e) => e.kind === 'function')
-    .map((e) => e.name);
-  // One wrapper for the one live binding. The other eligible function, the private helper it
-  // would have needed and the ineligible public function are not exports.
-  expect(exported).toEqual([TOTAL]);
+    .map((e) => e.name)
+    .sort();
+  // One wrapper for the one live binding, plus the two buffer functions every entry has.
+  // The other eligible functions, the private helper and the ineligible public function
+  // are not exports.
+  expect(exported).toEqual([TOTAL, 'jb_alloc', 'jb_free']);
+  expect(WebAssembly.Module.imports(new WebAssembly.Module(wasm))).toEqual([]);
 }, 300_000);

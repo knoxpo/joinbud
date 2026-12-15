@@ -1,0 +1,181 @@
+import { expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { build } from 'vite';
+import { joinbud } from '../packages/vite/src/index';
+import { compileEntry, crate } from './compute-build';
+
+// Iteration 2.1 (A-37, A-38): TypeScript calls real Rust through the generated bindings.
+// Values must cross exactly, bad input must fail before the call, and the module must be
+// instantiated once however many calls arrive first.
+const root = resolve(import.meta.dirname, 'fixtures/compute');
+// An application installs @joinbud/compute; the fixture directory has no node_modules.
+const runtime = resolve(import.meta.dirname, '../packages/compute/src/index.ts');
+const out = resolve(crate, '../../target/tests/contract');
+
+interface Failure {
+  code: string;
+  message: string;
+  exportId: string;
+}
+type Bindings = Record<string, (...args: unknown[]) => Promise<unknown>> & {
+  provideCompute(load: () => unknown): void;
+  ComputeError: new (...args: never[]) => Error;
+};
+
+// The real plugin generates the bindings; they are bundled with the runtime and imported.
+async function bindings(): Promise<Bindings> {
+  const result = await build({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    resolve: { alias: { '@joinbud/compute': runtime } },
+    plugins: [joinbud({ compute: [crate] })],
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: join(root, 'contract.js'), formats: ['es'] },
+    },
+  });
+  const chunk = (Array.isArray(result) ? result : [result])
+    .flatMap((o) => ('output' in o ? o.output : []))
+    .find((f) => f.type === 'chunk');
+  if (chunk?.type !== 'chunk') throw new Error('No bindings were bundled');
+  mkdirSync(out, { recursive: true });
+  // A fresh file name per test file run: the runtime keeps module state.
+  const file = join(out, `bindings-${Date.now()}.mjs`);
+  writeFileSync(file, chunk.code);
+  return import(file);
+}
+
+const failure = async (work: Promise<unknown>): Promise<Failure> => {
+  try {
+    await work;
+  } catch (error) {
+    return error as Failure;
+  }
+  throw new Error('Expected the call to reject');
+};
+
+const sample = {
+  flag: true,
+  small: 255,
+  signed: -2147483648,
+  big: -9223372036854775808n,
+  huge: 18446744073709551615n,
+  ratio: -0,
+  single: 0.5,
+  label: 'héllo ✓ 😀',
+  data: new Uint8Array([0, 127, 255]),
+  maybe: null,
+  list: ['a', null, ''],
+  nested: { totalMinor: 9223372036854775807n },
+};
+
+test('compute contract: exact values, checked input, typed errors, one instantiation', async () => {
+  const wasm = await compileEntry('contract', 'all');
+  if (!wasm) return;
+  const api = await bindings();
+
+  // Before a module is provided, a valid call says so; an invalid one is refused first.
+  expect((await failure(api.scale(1n, 2))).code).toBe('BACKEND_UNAVAILABLE');
+  expect((await failure(api.scale(1, 2))).code).toBe('INPUT_INVALID');
+
+  // A failed load is reported and not cached.
+  let loads = 0;
+  api.provideCompute(() => {
+    loads++;
+    if (loads === 1) throw new Error('offline');
+    return wasm;
+  });
+  const offline = await failure(api.scale(1n, 2));
+  expect(offline.code).toBe('TRANSPORT_ERROR');
+  expect(offline).toBeInstanceOf(api.ComputeError);
+
+  // A-38: concurrent first calls share one instantiation.
+  const [total, average, scaled] = await Promise.all([
+    api.calculateTotal({ quantity: 2, unitPriceMinor: 500n }),
+    api.calculateAverage([1, 2, 6]),
+    api.scale(-21n, 2),
+  ]);
+  expect(total).toEqual({ totalMinor: 1000n });
+  expect(average).toBe(3);
+  expect(scaled).toBe(-42n);
+  expect(loads).toBe(2);
+
+  // A-37: every supported kind round-trips exactly, including the 64-bit extremes.
+  const echoed = (await api.echo(sample)) as typeof sample;
+  expect(echoed).toEqual(sample);
+  expect(Object.is(echoed.ratio, -0)).toBe(true);
+  const odd = (await api.echo({
+    ...sample,
+    ratio: Number.NaN,
+    maybe: -7,
+    single: 0.1,
+  })) as typeof sample;
+  expect(Number.isNaN(odd.ratio)).toBe(true);
+  expect(odd.maybe).toBe(-7 as never);
+  // f32 is single precision: 0.1 comes back as the nearest float.
+  expect(odd.single).toBe(Math.fround(0.1));
+
+  // A-37: invalid JavaScript input fails predictably, naming the field, without calling Rust.
+  for (const [patch, text] of [
+    [{ small: 256 }, 'argument 1.small: expected an integer in the u8 range'],
+    [{ signed: 1.5 }, 'argument 1.signed: expected an integer in the i32 range'],
+    [{ big: 1 }, 'argument 1.big: expected a bigint in the i64 range'],
+    [{ huge: -1n }, 'argument 1.huge: expected a bigint in the u64 range'],
+    [{ label: 5 }, 'argument 1.label: expected a string'],
+    [{ data: [1, 2] }, 'argument 1.data: expected a Uint8Array'],
+    [{ list: ['a', 3] }, 'argument 1.list[1]: expected a string'],
+    [{ nested: null }, 'argument 1.nested: expected an object, got null'],
+    [{ flag: 1 }, 'argument 1.flag: expected a boolean'],
+  ] as const) {
+    const refused = await failure(api.echo({ ...sample, ...patch }));
+    expect(refused.code).toBe('INPUT_INVALID');
+    expect(refused.message).toBe(text);
+  }
+
+  // A Rust Err becomes DOMAIN_ERROR with its message; the code never comes from the text.
+  const overflow = await failure(api.scale(9223372036854775807n, 2));
+  expect([overflow.code, overflow.message, overflow.exportId]).toEqual([
+    'DOMAIN_ERROR',
+    'overflow',
+    'accounting#scale',
+  ]);
+
+  // A panic is a trap. The instance is discarded and the next call starts a fresh one.
+  expect((await failure(api.explode(7))).code).toBe('MODULE_TRAP');
+  expect(await api.scale(3n, 3)).toBe(9n);
+  expect(loads).toBe(3);
+
+  // Cancellation suppresses delivery.
+  const stop = new AbortController();
+  stop.abort();
+  expect((await failure(api.scale(1n, 1, { signal: stop.signal }))).code).toBe('CANCELLED');
+}, 300_000);
+
+test('generated declarations typecheck a consumer and reject wrong argument types', () => {
+  const types = resolve(root, '.joinbud/compute/accounting.d.ts');
+  const text = readFileSync(types, 'utf8');
+  expect(text).toContain("declare module 'virtual:joinbud/compute/accounting'");
+  mkdirSync(out, { recursive: true });
+  const config = join(out, 'tsconfig.json');
+  writeFileSync(
+    config,
+    JSON.stringify({
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        target: 'ES2023',
+        module: 'ESNext',
+        moduleResolution: 'bundler',
+        lib: ['ES2023', 'DOM'],
+        types: [],
+      },
+      files: [join(root, 'consumer.ts'), types],
+    }),
+  );
+  // tsc exits non-zero on any error, including an unused @ts-expect-error.
+  execFileSync('bun', ['run', 'tsc', '-p', config], { stdio: 'pipe' });
+});

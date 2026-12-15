@@ -6,6 +6,7 @@ import { relative, resolve, sep } from 'node:path';
 import {
   type CompilerOptions,
   type ComputeInterface,
+  type ComputeValueType,
   createCompilerHost,
   type ProviderDecision,
   type SourceEdit,
@@ -56,31 +57,44 @@ export interface JoinbudOptions {
 }
 
 const computePrefix = 'virtual:joinbud/compute/';
-const computeRuntime = 'virtual:joinbud/compute-runtime';
 
-// ponytail: until the bridge exists (iteration 2.1) a call rejects with the documented
-// BACKEND_UNAVAILABLE code. It is a real call, never marked pure, so bundlers treat a binding
-// exactly as they will treat the working one.
-const runtimeSource = `export function call(exportId, input, options) {
-  return Promise.reject(
-    Object.assign(new Error('Compute backend is not available for ' + exportId), {
-      code: 'BACKEND_UNAVAILABLE',
-      exportId,
-    }),
-  );
+// The wire layout of a value, in the form @joinbud/compute reads: scalars by Rust type name,
+// records with their fields inlined in order.
+function shape(type: ComputeValueType, found: ComputeInterface): unknown {
+  switch (type.kind) {
+    case 'bool':
+    case 'string':
+    case 'bytes':
+      return type.kind;
+    case 'int':
+    case 'bigInt':
+    case 'float':
+      return type.rust;
+    case 'option':
+    case 'list':
+      return [type.kind, shape(type.of as ComputeValueType, found)];
+    default: {
+      const record = found.types.find((t) => t.name === type.name);
+      if (!record) throw new Error(`Compute type ${type.name} is missing from its interface`);
+      return ['record', record.fields.map((f) => [f.name, shape(f.type, found)])];
+    }
+  }
 }
-`;
 
 function bindings(found: ComputeInterface) {
-  const lines = [`import { call } from ${JSON.stringify(computeRuntime)};`];
+  const lines = ["import { call } from '@joinbud/compute';"];
   for (const item of found.exports) {
     const params = item.params.map((p) => p.name);
-    const input = params.length === 1 ? params[0] : `{ ${params.join(', ')} }`;
-    // The id literal is how the build learns this binding survived tree shaking.
+    const signature = JSON.stringify([
+      item.params.map((p) => shape(p.type, found)),
+      shape(item.result, found),
+      item.error && shape(item.error, found),
+    ]);
+    // A real call, never marked pure. The id literal is also how the build learns that this
+    // binding survived tree shaking.
     lines.push(
-      `/** ${item.docs.replaceAll('*/', '* /')} */`,
       `export function ${item.name}(${[...params, 'options'].join(', ')}) {`,
-      `  return call(${JSON.stringify(item.id)}, ${input}, options);`,
+      `  return call(${JSON.stringify(item.id)}, ${signature}, [${params.join(', ')}], options);`,
       '}',
     );
   }
@@ -200,14 +214,17 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         if (s.compute.has(found.module))
           throw new Error(`Two compute crates are named ${found.module}`);
         s.compute.set(found.module, { root: crateRoot, found });
+        // Types for the virtual module, next to the generated route contract.
+        const types = resolve(root, '.joinbud/compute');
+        await mkdir(types, { recursive: true });
+        await writeFile(resolve(types, `${found.module}.d.ts`), found.declarations);
       }
       if (options.routes) await generate(this.environment.name, (p) => this.addWatchFile(p));
     },
     resolveId(id) {
-      if (id === computeRuntime || id.startsWith(computePrefix)) return `\0${id}`;
+      if (id.startsWith(computePrefix)) return `\0${id}`;
     },
     load(id) {
-      if (id === `\0${computeRuntime}`) return runtimeSource;
       if (!id.startsWith(`\0${computePrefix}`)) return;
       const name = id.slice(computePrefix.length + 1);
       const crate = state(this.environment.name).compute.get(name);

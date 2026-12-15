@@ -1,0 +1,62 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { createCompilerHost } from '../packages/compiler/src/index';
+
+/** The fixture compute crate used by the compute tests. */
+export const crate = resolve(import.meta.dirname, '../compute/fixtures/accounting');
+const sdk = resolve(crate, '../../joinbud-compute');
+const work = resolve(crate, '../../target/tests');
+
+/**
+ * Generate the entry for `live` and compile it for WebAssembly, as an application build will.
+ * The work happens under compute/target, where compute/rust-toolchain.toml declares the
+ * wasm32 target. Returns undefined, after saying why, when that target cannot be used, so
+ * the default toolchain job stays free of any WASM target (PH-01).
+ * @param name - Directory name for this entry; reused between runs for caching.
+ * @param live - Export ids to export, or "all" for every eligible export.
+ * @returns The compiled module bytes.
+ */
+export async function compileEntry(name: string, live: readonly string[] | 'all') {
+  const dir = join(work, name);
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  const host = createCompilerHost();
+  try {
+    const build = host.beginBuild();
+    const ids =
+      live === 'all' ? (await host.discoverCompute(crate, build)).exports.map((e) => e.id) : live;
+    writeFileSync(join(dir, 'src/lib.rs'), await host.computeEntry(crate, ids, build));
+  } finally {
+    host.close();
+  }
+  writeFileSync(
+    join(dir, 'Cargo.toml'),
+    `[workspace]\n\n[package]\nname = "entry"\nversion = "0.0.0"\nedition = "2024"\n\n[lib]\ncrate-type = ["cdylib"]\n\n[dependencies]\naccounting = { path = ${JSON.stringify(crate)} }\njoinbud-compute = { path = ${JSON.stringify(sdk)} }\n\n[profile.release]\nopt-level = "s"\nlto = true\npanic = "abort"\nstrip = true\n`,
+  );
+  try {
+    execFileSync(
+      'cargo',
+      [
+        'build',
+        '--release',
+        '--target',
+        'wasm32-unknown-unknown',
+        '--target-dir',
+        join(work, 'target'),
+      ],
+      { cwd: dir, stdio: 'pipe' },
+    );
+  } catch (error) {
+    const stderr = String((error as { stderr?: unknown }).stderr ?? error);
+    if (
+      /can't find crate for `(?:core|std)`|rustup target add|is not installed|could not download/.test(
+        stderr,
+      )
+    ) {
+      console.warn('Skipped: the wasm32-unknown-unknown target is not installed.');
+      return undefined;
+    }
+    throw new Error(stderr);
+  }
+  return readFileSync(join(work, 'target/wasm32-unknown-unknown/release/entry.wasm'));
+}

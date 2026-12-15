@@ -187,6 +187,10 @@
       "name": "@joinbud/compiler",
       "version": "0.1.1",
     },
+    "packages/compute": {
+      "name": "@joinbud/compute",
+      "version": "0.1.1",
+    },
     "packages/devtools": {
       "name": "@joinbud/devtools",
       "version": "0.1.1",
@@ -458,6 +462,8 @@
     "@joinbud/bun": ["@joinbud/bun@workspace:packages/bun"],
 
     "@joinbud/compiler": ["@joinbud/compiler@workspace:packages/compiler"],
+
+    "@joinbud/compute": ["@joinbud/compute@workspace:packages/compute"],
 
     "@joinbud/devtools": ["@joinbud/devtools@workspace:packages/devtools"],
 
