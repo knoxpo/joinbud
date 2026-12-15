@@ -120,7 +120,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     const cleanups: (() => void)[] = [];
     const stop = () => {
       for (const cleanup of cleanups) cleanup();
-      n.stops.delete(stop);
+      n.stops?.delete(stop);
       ruleStops.delete(n);
     };
     try {
@@ -129,6 +129,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
       stop();
       throw error;
     }
+    n.stops ??= new Set();
     n.stops.add(stop);
     ruleStops.set(n, stop);
   }

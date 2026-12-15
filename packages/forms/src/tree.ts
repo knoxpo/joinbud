@@ -42,12 +42,14 @@ export interface State {
   children: WritableSignal<readonly Child[]>;
   base: WritableSignal<Saved>;
   scalar: WritableSignal<unknown>;
-  stops: Set<() => void>;
+  /** Live subscriptions to guarded views, released on disposal. Created on first use. */
+  stops: Set<() => void> | undefined;
   /** Unguarded derived signals for the model's own reads. The public `api` hands out
    * guarded views of them, built when first asked for. */
   value: ReadonlySignal<unknown>;
-  status: ReadonlySignal<FormStatus>;
-  dirty: ReadonlySignal<boolean>;
+  /** Built on first use through `statusOf` and `dirtyOf`: most nodes are never asked. */
+  status: ReadonlySignal<FormStatus> | undefined;
+  dirty: ReadonlySignal<boolean> | undefined;
   /** Own dirty and touched bits. */
   bits: WritableSignal<number>;
   /** Own disabled, readonly and hidden bits. Kept apart from `bits` so that an edit, which
@@ -110,10 +112,12 @@ export function locked<T>(n: State, s: ReadonlySignal<T>): ReadonlySignal<T> {
     const release = s.subscribe(listener, options);
     const stop = () => {
       release();
-      n.stops.delete(stop);
+      n.stops?.delete(stop);
     };
-    if (n.alive) n.stops.add(stop);
-    else stop();
+    if (n.alive) {
+      n.stops ??= new Set();
+      n.stops.add(stop);
+    } else stop();
     return stop;
   };
   return view;
@@ -256,8 +260,10 @@ export function capture(n: State, fresh = false): Saved {
 export function dispose(n: State) {
   if (!n.alive) return;
   n.alive = false;
-  for (const stop of n.stops) stop();
-  n.stops.clear();
+  if (n.stops) {
+    for (const stop of n.stops) stop();
+    n.stops.clear();
+  }
   for (const child of n.children.peek()) dispose(child.node);
   n.ctx.count--;
 }
@@ -425,10 +431,10 @@ function allocate(
     children: shape.kind === 'field' ? NO_CHILDREN : signal<readonly Child[]>(empty),
     scalar: shape.kind === 'field' ? signal(value) : NO_SCALAR,
     base: signal({} as Saved),
-    stops: new Set(),
+    stops: undefined,
     value: undefined as never,
-    status: undefined as never,
-    dirty: undefined as never,
+    status: undefined,
+    dirty: undefined,
     bits,
     mode,
     inherited,
@@ -442,8 +448,6 @@ function allocate(
   }));
   if (children.length) n.children.set(children);
   n.value = computed(() => assembled(n));
-  n.dirty = computed(() => (bits() & DIRTY) !== 0 || n.children().some((c) => c.node.dirty()));
-  n.status = computed(() => statusOf(n));
   n.api = new API[shape.kind](n, id) as unknown as FormNode<unknown>;
   n.base.set(capture(n, true));
   if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
@@ -451,8 +455,8 @@ function allocate(
       value: () => ({
         kind: 'form',
         id: n.api.id,
-        status: n.alive ? n.status.peek() : 'disposed',
-        dirty: n.alive && n.dirty.peek(),
+        status: n.alive ? statusOf(n).peek() : 'disposed',
+        dirty: n.alive && dirtyOf(n).peek(),
       }),
     });
   }
@@ -460,9 +464,19 @@ function allocate(
   return n;
 }
 
-function statusOf(n: State): FormStatus {
+function dirtyOf(n: State): ReadonlySignal<boolean> {
+  n.dirty ??= computed(
+    () => (n.bits() & DIRTY) !== 0 || n.children().some((c) => dirtyOf(c.node)()),
+  );
+  return n.dirty;
+}
+function statusOf(n: State): ReadonlySignal<FormStatus> {
+  n.status ??= computed(() => deriveStatus(n));
+  return n.status;
+}
+function deriveStatus(n: State): FormStatus {
   if (n.inherited() & DISABLED) return 'disabled';
-  const statuses = n.children().map((c) => c.node.status());
+  const statuses = n.children().map((c) => statusOf(c.node)());
   if (
     statuses.length &&
     statuses.every((s) => s === 'disabled') &&
@@ -481,8 +495,8 @@ function statusOf(n: State): FormStatus {
 type Source<T = unknown> = (n: State) => ReadonlySignal<T>;
 const SIGNALS = {
   value: (n) => n.value,
-  dirty: (n) => n.dirty,
-  status: (n) => n.status,
+  dirty: dirtyOf,
+  status: statusOf,
   errors: (n) => n.issues,
   initialValue: (n) => computed(() => n.base().value),
   touched: (n) =>
@@ -498,9 +512,9 @@ const SIGNALS = {
   disabled: (n) => computed(() => (n.inherited() & DISABLED) !== 0),
   readonly: (n) => computed(() => (n.inherited() & READONLY) !== 0),
   hidden: (n) => computed(() => (n.inherited() & HIDDEN) !== 0),
-  valid: (n) => computed(() => n.status() === 'valid'),
-  invalid: (n) => computed(() => n.status() === 'invalid'),
-  pending: (n) => computed(() => n.status() === 'pending'),
+  valid: (n) => computed(() => statusOf(n)() === 'valid'),
+  invalid: (n) => computed(() => statusOf(n)() === 'invalid'),
+  pending: (n) => computed(() => statusOf(n)() === 'pending'),
   named: (n) =>
     computed(() => sealed(Object.fromEntries(n.children().map((c) => [c.key, c.node.api])))),
   ordered: (n) => computed(() => sealed(n.children().map((c) => c.node.api))),
@@ -515,7 +529,7 @@ const SIGNALS = {
           readonly: (inherited & READONLY) !== 0,
           hidden: (inherited & HIDDEN) !== 0,
           issues: n.issues(),
-          invalid: n.status() === 'invalid',
+          invalid: statusOf(n)() === 'invalid',
         };
       },
       {
