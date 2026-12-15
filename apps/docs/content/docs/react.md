@@ -54,11 +54,11 @@ This example renders a scoped counter on the server. The provider owns the servi
 
 ## Rendering routes
 
-The router adapter lives at `@joinbud/react/router`. `RouterProvider` takes a navigation controller, `RouterOutlet` renders the matched child of the nearest route, `RouterLink` renders a real anchor that runs guarded navigation on click, and `useRoute()` returns the active route's match, data and injector. Each mounted route provides its own injector to `useInject`. See [Routing](routing.md#rendering-with-react).
+The router adapter lives at `@joinbud/react/router`. `RouterProvider` takes a navigation controller, `RouterOutlet` renders the matched child of the nearest route, `RouterLink` renders a real anchor that runs guarded navigation on click, and `useRoute()` returns the active route's match, data and injector. Each mounted route provides its own injector to `useInject`. See [Routing](routing/index.md#rendering-with-react).
 
 ## Forms
 
-`@joinbud/forms/react` binds form nodes to native inputs with accessible labels and error messages. See [Forms](forms.md#react-bindings).
+`@joinbud/forms/react` binds form nodes to native inputs with accessible labels and error messages. See [Forms](forms/index.md#react-bindings).
 
 ## Rules of thumb
 

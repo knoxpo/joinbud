@@ -1,0 +1,15 @@
+{
+  "pages": [
+    "---Routes---",
+    "defining-routes",
+    "outlets",
+    "urls",
+    "---Navigation---",
+    "navigation-lifecycle",
+    "guards",
+    "resolvers",
+    "locations",
+    "---Tooling---",
+    "generated-routes"
+  ]
+}

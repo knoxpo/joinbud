@@ -88,7 +88,12 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/forms"]
+    "examples": [
+      "/docs/examples/forms-inputs",
+      "/docs/examples/forms-lifecycle",
+      "/docs/examples/forms-shapes",
+      "/docs/examples/forms"
+    ]
   },
   {
     "name": "ArrayControls",
@@ -212,7 +217,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-batching"]
   },
   {
     "name": "bigintSlot",
@@ -378,7 +383,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compiler-build"]
+    "examples": ["/docs/examples/compiler-build", "/docs/examples/signals-scopes"]
   },
   {
     "name": "checkboxInput",
@@ -392,7 +397,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
   },
   {
     "name": "combine",
@@ -430,7 +435,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
   },
   {
     "name": "CompilerEnvironment",
@@ -614,6 +619,9 @@
     "examples": [
       "/docs/examples/cart-joinbud",
       "/docs/examples/reactivity",
+      "/docs/examples/signals-batching",
+      "/docs/examples/signals-computed",
+      "/docs/examples/signals-effects",
       "/docs/examples/signals-react",
       "/docs/examples/streaming"
     ]
@@ -655,7 +663,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/routing-locations", "/docs/examples/routing"]
   },
   {
     "name": "createCompilerHost",
@@ -728,12 +736,25 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/di-context",
+      "/docs/examples/di-hierarchy",
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-providers",
+      "/docs/examples/di-react",
+      "/docs/examples/di-testing",
+      "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
       "/docs/examples/resources",
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
-      "/docs/examples/route-server"
+      "/docs/examples/route-server",
+      "/docs/examples/routing-define",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-outlets",
+      "/docs/examples/routing-resolvers"
     ]
   },
   {
@@ -748,7 +769,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-navigation"]
+    "examples": ["/docs/examples/route-navigation", "/docs/examples/routing-guards"]
   },
   {
     "name": "createMemoryLocation",
@@ -762,7 +783,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-navigation", "/docs/examples/routing"]
+    "examples": [
+      "/docs/examples/route-navigation",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing"
+    ]
   },
   {
     "name": "createNavigation",
@@ -781,7 +806,13 @@
     "examples": [
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
-      "/docs/examples/route-server"
+      "/docs/examples/route-server",
+      "/docs/examples/routing-define",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-outlets",
+      "/docs/examples/routing-resolvers"
     ]
   },
   {
@@ -796,7 +827,14 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/observable", "/docs/examples/reactivity"]
+    "examples": [
+      "/docs/examples/observable",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-effects",
+      "/docs/examples/signals-observables",
+      "/docs/examples/signals-react-effect",
+      "/docs/examples/signals-scopes"
+    ]
   },
   {
     "name": "createRequestScope",
@@ -863,6 +901,13 @@
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
       "/docs/examples/route-server",
+      "/docs/examples/routing-define",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-outlets",
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/routing-urls",
       "/docs/examples/routing"
     ]
   },
@@ -894,7 +939,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/routing-urls", "/docs/examples/routing"]
   },
   {
     "name": "defineRoutes",
@@ -913,6 +958,13 @@
       "/docs/examples/route-navigation",
       "/docs/examples/route-outlets",
       "/docs/examples/route-server",
+      "/docs/examples/routing-define",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-outlets",
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/routing-urls",
       "/docs/examples/routing"
     ]
   },
@@ -946,7 +998,13 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": [
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-effects",
+      "/docs/examples/signals-react-effect",
+      "/docs/examples/signals-scopes"
+    ]
   },
   {
     "name": "EntryContext",
@@ -1009,7 +1067,7 @@
         ]
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/routing-guards"]
   },
   {
     "name": "field",
@@ -1027,6 +1085,9 @@
     "examples": [
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
+      "/docs/examples/forms-inputs",
+      "/docs/examples/forms-lifecycle",
+      "/docs/examples/forms-shapes",
       "/docs/examples/forms"
     ]
   },
@@ -1155,7 +1216,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": [
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-effects",
+      "/docs/examples/signals-react-effect"
+    ]
   },
   {
     "name": "form",
@@ -1195,6 +1260,9 @@
     "examples": [
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
+      "/docs/examples/forms-inputs",
+      "/docs/examples/forms-lifecycle",
+      "/docs/examples/forms-shapes",
       "/docs/examples/forms"
     ]
   },
@@ -1630,6 +1698,9 @@
     "examples": [
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
+      "/docs/examples/forms-inputs",
+      "/docs/examples/forms-lifecycle",
+      "/docs/examples/forms-shapes",
       "/docs/examples/forms"
     ]
   },
@@ -2097,7 +2168,15 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/injector"]
+    "examples": [
+      "/docs/examples/di-context",
+      "/docs/examples/di-hierarchy",
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-providers",
+      "/docs/examples/di-testing",
+      "/docs/examples/di-tokens",
+      "/docs/examples/injector"
+    ]
   },
   {
     "name": "InjectionProvider",
@@ -2113,6 +2192,7 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/di-react",
       "/docs/examples/feature",
       "/docs/examples/resources"
     ]
@@ -2374,7 +2454,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/route-navigation"]
+    "examples": ["/docs/examples/route-navigation", "/docs/examples/routing-guards"]
   },
   {
     "name": "LeaveConfirmation",
@@ -2485,7 +2565,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/route-navigation"]
+    "examples": ["/docs/examples/route-navigation", "/docs/examples/routing-guards"]
   },
   {
     "name": "LinkedPrevious",
@@ -2525,7 +2605,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/streaming"]
+    "examples": [
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-linked",
+      "/docs/examples/streaming"
+    ]
   },
   {
     "name": "LinkedSignalOptions",
@@ -2720,7 +2804,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
   },
   {
     "name": "multiSelectInput",
@@ -2734,7 +2818,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
   },
   {
     "name": "NavigateOptions",
@@ -2967,7 +3051,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/contact-fields"]
+    "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
   },
   {
     "name": "Observable",
@@ -2988,7 +3072,7 @@
         ]
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/signals-observables"]
   },
   {
     "name": "ObservableSignal",
@@ -3064,7 +3148,7 @@
         "notes": []
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/signals-observables"]
   },
   {
     "name": "onActivate",
@@ -3078,7 +3162,14 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/injector", "/docs/examples/resources"]
+    "examples": [
+      "/docs/examples/di-context",
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-react",
+      "/docs/examples/di-testing",
+      "/docs/examples/injector",
+      "/docs/examples/resources"
+    ]
   },
   {
     "name": "onDispose",
@@ -3092,7 +3183,14 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/injector", "/docs/examples/resources"]
+    "examples": [
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-providers",
+      "/docs/examples/di-react",
+      "/docs/examples/injector",
+      "/docs/examples/resources",
+      "/docs/examples/routing-lifecycle"
+    ]
   },
   {
     "name": "OutletBranch",
@@ -3118,7 +3216,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/injector"]
+    "examples": [
+      "/docs/examples/di-providers",
+      "/docs/examples/di-testing",
+      "/docs/examples/injector"
+    ]
   },
   {
     "name": "OwnerTrail",
@@ -3143,7 +3245,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/routing-urls", "/docs/examples/routing"]
   },
   {
     "name": "pipeRequest",
@@ -3300,7 +3402,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/routing-urls", "/docs/examples/routing"]
   },
   {
     "name": "QueryCodec",
@@ -3339,7 +3441,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/routing-urls", "/docs/examples/routing"]
   },
   {
     "name": "QueryPair",
@@ -3389,7 +3491,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
   },
   {
     "name": "reactiveMap",
@@ -3721,7 +3823,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/contact-fields"]
+    "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
   },
   {
     "name": "renderRequestStream",
@@ -4425,7 +4527,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": [
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/routing-urls",
+      "/docs/examples/routing"
+    ]
   },
   {
     "name": "RouteGeneration",
@@ -4599,7 +4705,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": []
+    "examples": ["/docs/examples/routing-define"]
   },
   {
     "name": "RoutePlan",
@@ -4743,7 +4849,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-outlets"]
+    "examples": ["/docs/examples/route-outlets", "/docs/examples/routing-outlets"]
   },
   {
     "name": "RouterLinkProps",
@@ -4805,7 +4911,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-outlets"]
+    "examples": ["/docs/examples/route-outlets", "/docs/examples/routing-outlets"]
   },
   {
     "name": "RouterOutletProps",
@@ -4844,7 +4950,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-outlets"]
+    "examples": [
+      "/docs/examples/route-outlets",
+      "/docs/examples/routing-outlets",
+      "/docs/examples/routing-resolvers"
+    ]
   },
   {
     "name": "RouterProviderProps",
@@ -5021,7 +5131,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/injector"]
+    "examples": ["/docs/examples/di-context", "/docs/examples/injector"]
   },
   {
     "name": "RuntimeInspection",
@@ -5092,7 +5202,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
   },
   {
     "name": "selectInput",
@@ -5106,7 +5216,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
   },
   {
     "name": "serializeRouteUrl",
@@ -5120,7 +5230,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/routing"]
+    "examples": ["/docs/examples/routing-urls", "/docs/examples/routing"]
   },
   {
     "name": "ServerIssue",
@@ -5168,10 +5278,21 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/di-context",
+      "/docs/examples/di-hierarchy",
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-providers",
+      "/docs/examples/di-react",
+      "/docs/examples/di-testing",
+      "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
       "/docs/examples/resources",
-      "/docs/examples/route-navigation"
+      "/docs/examples/route-navigation",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-resolvers"
     ]
   },
   {
@@ -5288,12 +5409,27 @@
       "/docs/examples/cart-joinbud",
       "/docs/examples/compiler-build",
       "/docs/examples/counter",
+      "/docs/examples/di-hierarchy",
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-react",
+      "/docs/examples/di-testing",
+      "/docs/examples/di-tokens",
       "/docs/examples/feature",
+      "/docs/examples/forms-lifecycle",
       "/docs/examples/injector",
       "/docs/examples/observable",
       "/docs/examples/reactivity",
       "/docs/examples/resources",
+      "/docs/examples/signals-batching",
+      "/docs/examples/signals-computed",
+      "/docs/examples/signals-effects",
+      "/docs/examples/signals-linked",
+      "/docs/examples/signals-observables",
+      "/docs/examples/signals-react-effect",
       "/docs/examples/signals-react",
+      "/docs/examples/signals-scopes",
+      "/docs/examples/signals-selecting",
+      "/docs/examples/signals-writable",
       "/docs/examples/streaming"
     ]
   },
@@ -5473,7 +5609,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/forms"]
+    "examples": ["/docs/examples/forms-shapes", "/docs/examples/forms"]
   },
   {
     "name": "SubscribeOptions",
@@ -5547,6 +5683,12 @@
       }
     ],
     "examples": [
+      "/docs/examples/di-context",
+      "/docs/examples/di-hierarchy",
+      "/docs/examples/di-providers",
+      "/docs/examples/di-react",
+      "/docs/examples/di-testing",
+      "/docs/examples/di-tokens",
       "/docs/examples/injector",
       "/docs/examples/route-server",
       "/docs/examples/rsc",
@@ -5597,7 +5739,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/observable"]
+    "examples": ["/docs/examples/observable", "/docs/examples/signals-observables"]
   },
   {
     "name": "ToObservableOptions",
@@ -5647,7 +5789,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/observable"]
+    "examples": ["/docs/examples/observable", "/docs/examples/signals-observables"]
   },
   {
     "name": "ToSignalOptions",
@@ -5826,7 +5968,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/contact-fields"]
+    "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
   },
   {
     "name": "untracked",
@@ -5841,7 +5983,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-effects"]
   },
   {
     "name": "useField",
@@ -5856,7 +5998,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/form-controls", "/docs/examples/invoice-controls"]
+    "examples": [
+      "/docs/examples/form-controls",
+      "/docs/examples/forms-inputs",
+      "/docs/examples/invoice-controls"
+    ]
   },
   {
     "name": "useInject",
@@ -5873,6 +6019,7 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/di-react",
       "/docs/examples/feature",
       "/docs/examples/resources",
       "/docs/examples/invoice-controls"
@@ -5916,7 +6063,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/route-outlets"]
+    "examples": [
+      "/docs/examples/route-outlets",
+      "/docs/examples/routing-outlets",
+      "/docs/examples/routing-resolvers"
+    ]
   },
   {
     "name": "useSignal",
@@ -5942,7 +6093,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/feature"]
+    "examples": ["/docs/examples/feature", "/docs/examples/signals-react-effect"]
   },
   {
     "name": "useSignalValue",
@@ -5960,7 +6111,9 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/di-react",
       "/docs/examples/feature",
+      "/docs/examples/forms-inputs",
       "/docs/examples/resources",
       "/docs/examples/signals-react",
       "/docs/examples/invoice-controls"
@@ -5978,7 +6131,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/form-controls", "/docs/examples/invoice-controls"]
+    "examples": [
+      "/docs/examples/form-controls",
+      "/docs/examples/forms-inputs",
+      "/docs/examples/invoice-controls"
+    ]
   },
   {
     "name": "validateWith",
@@ -5995,7 +6152,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/contact-fields"]
+    "examples": [
+      "/docs/examples/contact-fields",
+      "/docs/examples/forms-lifecycle",
+      "/docs/examples/forms-shapes"
+    ]
   },
   {
     "name": "ValidationOptions",
@@ -6057,7 +6218,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/contact-fields"]
+    "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
   },
   {
     "name": "watch",
@@ -6074,7 +6235,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity"]
+    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-effects"]
   },
   {
     "name": "WatchOptions",

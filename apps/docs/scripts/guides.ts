@@ -94,18 +94,58 @@ async function sources() {
   } = JSON.parse(await readFile(join(userContent, 'meta.json'), 'utf8'));
   const list: Source[] = [];
   const modules: Module[] = [];
+  /** `meta.json` of the concepts that have their own pages. */
+  const folders: Array<{
+    path: string;
+    data: { title: string; defaultOpen: boolean; pages: string[] };
+  }> = [];
   for (const { title: moduleTitle, description, sections } of meta.modules) {
     const folder = `(${moduleTitle.toLowerCase()})`;
     const order: string[] = [];
     for (const { title, pages } of sections) {
       order.push(`---${title}---`);
       for (const slug of pages) {
+        order.push(slug);
+        const directory = join(userContent, slug);
+        if (!(await stat(directory).catch(() => null))?.isDirectory()) {
+          list.push({
+            path: join(userContent, `${slug}.md`),
+            page: `${folder}/${slug}.md`,
+            section: title,
+          });
+          continue;
+        }
+        // A concept with its own pages: `<slug>/index.md` is the overview that opens the folder,
+        // and `<slug>/meta.json` orders the pages under it, with optional `---Group---` labels.
+        const nested: { pages: string[] } = JSON.parse(
+          await readFile(join(directory, 'meta.json'), 'utf8'),
+        );
+        const listed = new Set(nested.pages);
+        const missing = (await readdir(directory)).filter(
+          (name) =>
+            name.endsWith('.md') && name !== 'index.md' && !listed.has(basename(name, '.md')),
+        );
+        if (missing.length)
+          throw new Error(`Add ${missing.join(', ')} to content/docs/${slug}/meta.json`);
+        const overview = await readFile(join(directory, 'index.md'), 'utf8');
+        const conceptTitle = overview.match(/^# (.+)$/m)?.[1];
+        if (!conceptTitle)
+          throw new Error(`Expected Markdown title in content/docs/${slug}/index.md`);
         list.push({
-          path: join(userContent, `${slug}.md`),
-          page: `${folder}/${slug}.md`,
+          path: join(directory, 'index.md'),
+          page: `${folder}/${slug}/index.md`,
           section: title,
         });
-        order.push(slug);
+        for (const page of nested.pages.filter((entry) => !entry.startsWith('---')))
+          list.push({
+            path: join(directory, `${page}.md`),
+            page: `${folder}/${slug}/${page}.md`,
+            section: conceptTitle,
+          });
+        folders.push({
+          path: `${folder}/${slug}/meta.json`,
+          data: { title: conceptTitle, defaultOpen: false, pages: nested.pages },
+        });
       }
       if (title === 'Concepts') {
         list.push({
@@ -118,7 +158,11 @@ async function sources() {
     }
     modules.push({ folder, title: moduleTitle, description, order });
   }
-  const authored = new Set(list.map((source) => basename(source.path, '.md')));
+  const authored = new Set(
+    list.flatMap((source) =>
+      dirname(source.path) === userContent ? [basename(source.path, '.md')] : [],
+    ),
+  );
   const unlisted = (await readdir(userContent)).filter(
     (name) => name.endsWith('.md') && !authored.has(basename(name, '.md')),
   );
@@ -142,7 +186,7 @@ async function sources() {
     page: '(changelog)/changelog.md',
     section: 'Releases',
   });
-  return { list, modules };
+  return { list, modules, folders };
 }
 
 const url = (page: string) =>
@@ -223,7 +267,7 @@ function tableOfContents(html: string): TocEntry[] {
 
 /** Authored guides, contributor docs and the changelog as Fumadocs loader files. */
 export async function guideFiles(): Promise<GuideFile[]> {
-  const { list, modules } = await sources();
+  const { list, modules, folders } = await sources();
   const links = new Map(list.map((source) => [source.path, url(source.page)]));
   const index: Record<string, string> = JSON.parse(
     await readFile(join(content, 'figures/index.json'), 'utf8'),
@@ -252,6 +296,7 @@ export async function guideFiles(): Promise<GuideFile[]> {
         data: { title, description, root: true, pages: order },
       }),
     ),
+    ...folders.map((folder): GuideFile => ({ type: 'meta', ...folder })),
     {
       type: 'meta',
       path: '(changelog)/meta.json',

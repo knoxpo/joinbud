@@ -36,7 +36,7 @@ Components stay short and there's no provider. The trade-off is that the store i
 
 ## Joinbud
 
-Joinbud splits the job into two parts. [Signals](signals.md) hold the data and derive values from it, and a [service](dependency-injection.md) owns one cart's signals.
+Joinbud splits the job into two parts. [Signals](signals/index.md) hold the data and derive values from it, and a [service](dependency-injection/index.md) owns one cart's signals.
 
 ::example cart-joinbud#state
 
@@ -67,4 +67,4 @@ Compared with the other two versions:
 - Zustand suits client-only apps that want a small global store.
 - Joinbud fits apps that also need server rendering, per-request or per-screen state, typed forms, routing with data loading, or services you test without rendering.
 
-Next: [Signals](signals.md) explains the reactive model, and [Dependency injection](dependency-injection.md) explains services and injectors.
+Next: [Signals](signals/index.md) explains the reactive model, and [Dependency injection](dependency-injection/index.md) explains services and injectors.

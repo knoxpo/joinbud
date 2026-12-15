@@ -1,0 +1,18 @@
+{
+  "pages": [
+    "---Building blocks---",
+    "field",
+    "group",
+    "array",
+    "record",
+    "tuple",
+    "nullable",
+    "variant",
+    "subform",
+    "---Working with forms---",
+    "state",
+    "validation",
+    "submitting",
+    "react-bindings"
+  ]
+}

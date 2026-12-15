@@ -7,7 +7,7 @@ This page covers the packages that load and hold application data:
 - `@joinbud/http` for a request-scoped HTTP client
 - `@joinbud/interop` for converting between signals and Observables
 
-All of them are built on [signals](signals.md) and follow the same ownership rules as [services](dependency-injection.md): nothing starts external work until its owner is active.
+All of them are built on [signals](signals/index.md) and follow the same ownership rules as [services](dependency-injection/index.md): nothing starts external work until its owner is active.
 
 A typical screen loads data in a service and shows it from a component. The component reads the resource's `value` and `status` like any other signal. Without React, you activate the service's owner yourself and read the same signals:
 
