@@ -1,7 +1,7 @@
 # Phase 2 compute crates live in their own workspace. The root workspace, the CLI and the
 # compiler never depend on them, so a project that does not use compute needs no WASM target.
 [workspace]
-members = ["joinbud-compute", "fixtures/accounting"]
+members = ["joinbud-compute", "joinbud-compute-macros", "fixtures/accounting"]
 resolver = "3"
 
 [workspace.package]

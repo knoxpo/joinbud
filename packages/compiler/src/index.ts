@@ -64,6 +64,21 @@ export interface RouteGeneration {
   watch: readonly string[];
 }
 
+/**
+ * A value type in a compute contract, as the native compiler describes it. `kind` is one of
+ * `bool`, `string`, `int`, `bigInt`, `float`, `bytes`, `option`, `list` or `record`.
+ */
+export interface ComputeValueType {
+  /** Which kind of value this is. */
+  kind: string;
+  /** Rust type name of a number, such as `u32`. */
+  rust?: string;
+  /** Element of a list, or the present value of an option. */
+  of?: ComputeValueType;
+  /** Name of a record, found in the interface's `types`. */
+  name?: string;
+}
+
 /** One Rust function a compute crate offers for binding. */
 export interface ComputeExport {
   /** Stable identity, `<module>#<rust path>`. It names the binding in every artifact. */
@@ -72,8 +87,12 @@ export interface ComputeExport {
   name: string;
   /** Documentation from the Rust source. */
   docs: string;
-  /** Parameters in order. Their types are described by the interface; codecs arrive later. */
-  params: readonly { name: string; type: unknown }[];
+  /** Parameters in order. */
+  params: readonly { name: string; type: ComputeValueType }[];
+  /** Value the function returns on success. */
+  result: ComputeValueType;
+  /** Error value of a Rust `Result`, or null when the function cannot fail. */
+  error: ComputeValueType | null;
 }
 
 /** The compute contract read from one Rust crate. */
@@ -84,6 +103,13 @@ export interface ComputeInterface {
   module: string;
   /** Functions marked `#[export]` with supported signatures, sorted by id. */
   exports: readonly ComputeExport[];
+  /** Records the exports mention, each with its fields in wire order. */
+  types: readonly {
+    name: string;
+    fields: readonly { name: string; type: ComputeValueType }[];
+  }[];
+  /** TypeScript declarations for the module, documented from the Rust source. */
+  declarations: string;
   /** Annotated items that cannot be bound, each with the reason. */
   diagnostics: readonly { file: string; item: string; message: string }[];
 }
@@ -318,7 +344,9 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         typeof found.module !== 'string' ||
         !Array.isArray(found.exports) ||
         !found.exports.every((e) => typeof e.id === 'string' && typeof e.name === 'string') ||
-        !Array.isArray(found.diagnostics)
+        !Array.isArray(found.diagnostics) ||
+        !Array.isArray(found.types) ||
+        typeof found.declarations !== 'string'
       ) {
         const error = new Error('Malformed compute interface');
         transport.stop(error);

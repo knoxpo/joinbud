@@ -1,25 +1,293 @@
-//! Markers for Rust code that Joinbud may bind to TypeScript.
+//! Rust side of Joinbud compute.
 //!
-//! An attribute here declares eligibility and nothing else: it does not export the item from
-//! the final binary. The Joinbud compiler reads these markers from source, and the build
-//! exports a function only when retained application code calls it.
+//! Mark a function with [`macro@export`] and its parameter and result structs with
+//! [`derive@ComputeType`]. The Joinbud compiler reads those markers and generates the
+//! TypeScript binding, the wrapper that decodes arguments and encodes the result, and the
+//! entry point that exports only the functions an application still calls.
+//!
+//! # Wire format
+//!
+//! Values cross the boundary as bytes, little-endian, in declaration order, with no names:
+//! `bool` is one byte (0 or 1); integers and floats are their fixed width; `String` and
+//! `Vec<T>` are a `u32` count followed by the UTF-8 bytes or the items; `Option<T>` is one
+//! tag byte (0 or 1) followed by the value when present; a struct is its fields in order.
 #![deny(missing_docs)]
 
-use proc_macro::TokenStream;
+pub use joinbud_compute_macros::{ComputeType, export};
 
-/// Marks a public function as eligible for a generated TypeScript binding.
-///
-/// ponytail: passes the item through unchanged. Argument and result codecs are generated
-/// here from iteration 2.1.
-#[proc_macro_attribute]
-pub fn export(_args: TokenStream, item: TokenStream) -> TokenStream {
-    item
+/// Largest argument or result buffer, in bytes.
+pub const MAX_MESSAGE_BYTES: usize = 16 << 20;
+
+/// Why bytes could not be read as the expected value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WireError {
+    /// The input ended before the value did.
+    Truncated,
+    /// A tag byte, boolean or string was not valid.
+    Invalid(&'static str),
+    /// Bytes were left over after the last argument.
+    Trailing,
 }
 
-/// Marks a struct or enum as a value that may cross the compute boundary.
-///
-/// ponytail: emits nothing yet; see [`macro@export`].
-#[proc_macro_derive(ComputeType)]
-pub fn compute_type(_item: TokenStream) -> TokenStream {
-    TokenStream::new()
+impl core::fmt::Display for WireError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Truncated => f.write_str("input ended early"),
+            Self::Invalid(what) => write!(f, "invalid {what}"),
+            Self::Trailing => f.write_str("unexpected bytes after the last argument"),
+        }
+    }
+}
+
+/// Reads values from the front of a byte slice.
+pub struct Reader<'a> {
+    bytes: &'a [u8],
+}
+
+impl<'a> Reader<'a> {
+    /// Start reading at the beginning of `bytes`.
+    pub fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes }
+    }
+
+    /// Take the next `count` bytes.
+    ///
+    /// # Errors
+    /// [`WireError::Truncated`] when fewer remain.
+    pub fn bytes(&mut self, count: usize) -> Result<&'a [u8], WireError> {
+        if count > self.bytes.len() {
+            return Err(WireError::Truncated);
+        }
+        let (head, tail) = self.bytes.split_at(count);
+        self.bytes = tail;
+        Ok(head)
+    }
+
+    /// Check that every byte was consumed.
+    ///
+    /// # Errors
+    /// [`WireError::Trailing`] when input remains.
+    pub fn finish(&self) -> Result<(), WireError> {
+        if self.bytes.is_empty() {
+            Ok(())
+        } else {
+            Err(WireError::Trailing)
+        }
+    }
+}
+
+/// A value that can cross the compute boundary.
+pub trait Wire: Sized {
+    /// Append this value's bytes.
+    fn put(&self, out: &mut Vec<u8>);
+    /// Read one value from the front of `input`.
+    ///
+    /// # Errors
+    /// A [`WireError`] when the bytes are not a valid value of this type.
+    fn take(input: &mut Reader<'_>) -> Result<Self, WireError>;
+}
+
+macro_rules! number {
+    ($($ty:ty),*) => {$(
+        impl Wire for $ty {
+            fn put(&self, out: &mut Vec<u8>) {
+                out.extend_from_slice(&self.to_le_bytes());
+            }
+            fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
+                let bytes = input.bytes(size_of::<$ty>())?;
+                Ok(<$ty>::from_le_bytes(bytes.try_into().map_err(|_| WireError::Truncated)?))
+            }
+        }
+    )*};
+}
+number!(u8, u16, u32, u64, i8, i16, i32, i64, f32, f64);
+
+impl Wire for bool {
+    fn put(&self, out: &mut Vec<u8>) {
+        out.push(u8::from(*self));
+    }
+    fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
+        match u8::take(input)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(WireError::Invalid("boolean")),
+        }
+    }
+}
+
+fn count(input: &mut Reader<'_>) -> Result<usize, WireError> {
+    Ok(u32::take(input)? as usize)
+}
+
+fn put_count(len: usize, out: &mut Vec<u8>) {
+    // A message is capped far below u32::MAX bytes, so a longer collection cannot be sent.
+    u32::try_from(len).unwrap_or(u32::MAX).put(out);
+}
+
+impl Wire for String {
+    fn put(&self, out: &mut Vec<u8>) {
+        put_count(self.len(), out);
+        out.extend_from_slice(self.as_bytes());
+    }
+    fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
+        let len = count(input)?;
+        String::from_utf8(input.bytes(len)?.to_vec()).map_err(|_| WireError::Invalid("UTF-8"))
+    }
+}
+
+impl<T: Wire> Wire for Vec<T> {
+    fn put(&self, out: &mut Vec<u8>) {
+        put_count(self.len(), out);
+        for item in self {
+            item.put(out);
+        }
+    }
+    fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
+        let len = count(input)?;
+        // Never trust the count for the allocation: a short message can claim any length.
+        let mut items = Vec::with_capacity(len.min(input.bytes.len()));
+        for _ in 0..len {
+            items.push(T::take(input)?);
+        }
+        Ok(items)
+    }
+}
+
+impl<T: Wire> Wire for Option<T> {
+    fn put(&self, out: &mut Vec<u8>) {
+        match self {
+            None => out.push(0),
+            Some(value) => {
+                out.push(1);
+                value.put(out);
+            }
+        }
+    }
+    fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
+        match u8::take(input)? {
+            0 => Ok(None),
+            1 => Ok(Some(T::take(input)?)),
+            _ => Err(WireError::Invalid("option tag")),
+        }
+    }
+}
+
+/// Plumbing for generated wrappers. Not for application code.
+pub mod rt {
+    use super::{MAX_MESSAGE_BYTES, Reader, Wire, WireError};
+
+    /// First byte of a reply: the function returned a value.
+    pub const OK: u8 = 0;
+    /// First byte of a reply: the function returned its error value.
+    pub const DOMAIN: u8 = 1;
+    /// First byte of a reply: the arguments could not be read. A message follows.
+    pub const INPUT: u8 = 2;
+
+    /// Allocate a buffer the host fills with arguments.
+    pub fn alloc(len: usize) -> *mut u8 {
+        if len > MAX_MESSAGE_BYTES {
+            return core::ptr::null_mut();
+        }
+        Box::into_raw(vec![0u8; len].into_boxed_slice()).cast()
+    }
+
+    /// Release a buffer from [`alloc`] or a reply.
+    ///
+    /// # Safety
+    /// `ptr` and `len` must be exactly a pair this module handed out, not yet freed.
+    pub unsafe fn free(ptr: *mut u8, len: usize) {
+        if !ptr.is_null() {
+            // SAFETY: the caller passes back a boxed slice this module leaked.
+            drop(unsafe { Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len)) });
+        }
+    }
+
+    /// A reply carrying a returned value.
+    pub fn ok<T: Wire>(value: &T) -> Vec<u8> {
+        let mut out = vec![OK];
+        value.put(&mut out);
+        out
+    }
+
+    /// A reply carrying the function's error value.
+    pub fn domain<E: Wire>(error: &E) -> Vec<u8> {
+        let mut out = vec![DOMAIN];
+        error.put(&mut out);
+        out
+    }
+
+    /// Run one call: take ownership of the argument buffer, decode, call, and hand back the
+    /// reply as a pointer in the high half and a length in the low half.
+    ///
+    /// # Safety
+    /// `ptr` and `len` must be a buffer from [`alloc`] that the host has filled and will not
+    /// use again.
+    pub unsafe fn call(
+        ptr: *mut u8,
+        len: usize,
+        run: impl FnOnce(&mut Reader<'_>) -> Result<Vec<u8>, WireError>,
+    ) -> u64 {
+        // SAFETY: the host passes a buffer from `alloc`, and ownership moves here.
+        let input = unsafe { Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len)) };
+        let mut reader = Reader::new(&input);
+        let reply = run(&mut reader).unwrap_or_else(|error| {
+            let mut out = vec![INPUT];
+            error.to_string().put(&mut out);
+            out
+        });
+        let reply = reply.into_boxed_slice();
+        let len = reply.len() as u64;
+        let ptr = Box::into_raw(reply).cast::<u8>() as usize as u64;
+        (ptr << 32) | len
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn round<T: Wire + PartialEq + core::fmt::Debug>(value: T) {
+        let mut bytes = Vec::new();
+        value.put(&mut bytes);
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(T::take(&mut reader), Ok(value));
+        assert_eq!(reader.finish(), Ok(()));
+    }
+
+    #[test]
+    fn values_round_trip_exactly() {
+        round(true);
+        round(u32::MAX);
+        round(i64::MIN);
+        round(u64::MAX);
+        round((-0.0f64).to_bits());
+        round(String::from("héllo ✓"));
+        round(vec![Some(1i16), None, Some(-3)]);
+        round(Some(vec![0u8, 255]));
+        let mut bytes = Vec::new();
+        f64::NAN.put(&mut bytes);
+        assert!(f64::take(&mut Reader::new(&bytes)).unwrap().is_nan());
+    }
+
+    #[test]
+    fn malformed_input_is_rejected() {
+        assert_eq!(
+            bool::take(&mut Reader::new(&[2])),
+            Err(WireError::Invalid("boolean"))
+        );
+        assert_eq!(
+            u32::take(&mut Reader::new(&[1, 2])),
+            Err(WireError::Truncated)
+        );
+        // A count far beyond the message must fail, not allocate.
+        assert_eq!(
+            Vec::<u64>::take(&mut Reader::new(&[255, 255, 255, 255])),
+            Err(WireError::Truncated)
+        );
+        assert_eq!(
+            String::take(&mut Reader::new(&[1, 0, 0, 0, 0xff])),
+            Err(WireError::Invalid("UTF-8"))
+        );
+        assert_eq!(Reader::new(&[0]).finish(), Err(WireError::Trailing));
+    }
 }

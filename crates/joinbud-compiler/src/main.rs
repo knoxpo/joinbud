@@ -139,7 +139,10 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                 .map_err(|_| "computeDiscover requires a crate path")?;
             let found = joinbud_analysis::compute::discover(std::path::Path::new(&root.source))
                 .map_err(|e| e.to_string())?;
-            serde_json::to_value(found).map_err(|e| e.to_string())
+            let declarations = joinbud_analysis::compute::declarations(&found);
+            let mut value = serde_json::to_value(found).map_err(|e| e.to_string())?;
+            value["declarations"] = declarations.into();
+            Ok(value)
         }
         "computeEntry" => {
             // The payload carries one string, so the crate path and the live ids travel as JSON.

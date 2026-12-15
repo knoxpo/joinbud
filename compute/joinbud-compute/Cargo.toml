@@ -1,9 +1,9 @@
 [package]
 name = "joinbud-compute"
-description = "Attributes that mark Rust functions and types as eligible for Joinbud compute bindings."
+description = "Mark Rust functions and types for Joinbud compute bindings, and carry their values across the boundary."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
-[lib]
-proc-macro = true
+[dependencies]
+joinbud-compute-macros = { path = "../joinbud-compute-macros" }

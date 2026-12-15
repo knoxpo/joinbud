@@ -14,7 +14,7 @@ pub struct TotalInput {
 }
 
 /// Checked result expressed in the same minor currency units as the input.
-#[derive(Serialize, Deserialize, ComputeType)]
+#[derive(Serialize, Deserialize, ComputeType, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TotalOutput {
     /// Signed 64-bit product; transported exactly rather than rounded to JS number.
@@ -39,6 +39,56 @@ pub fn calculate_average(values: Vec<f64>) -> f64 {
         return 0.0;
     }
     values.iter().sum::<f64>() / values.len() as f64
+}
+
+/// One value of every supported kind, for the contract tests.
+#[derive(ComputeType, Debug, PartialEq)]
+pub struct Sample {
+    /// A boolean.
+    pub flag: bool,
+    /// An unsigned 8-bit integer.
+    pub small: u8,
+    /// A signed 32-bit integer.
+    pub signed: i32,
+    /// A signed 64-bit integer.
+    pub big: i64,
+    /// An unsigned 64-bit integer.
+    pub huge: u64,
+    /// A double.
+    pub ratio: f64,
+    /// A single-precision float.
+    pub single: f32,
+    /// Text.
+    pub label: String,
+    /// Raw bytes.
+    pub data: Vec<u8>,
+    /// A value that may be absent.
+    pub maybe: Option<i16>,
+    /// A list whose items may be absent.
+    pub list: Vec<Option<String>>,
+    /// A record inside a record.
+    pub nested: TotalOutput,
+}
+
+/// Returns its argument unchanged.
+#[export]
+pub fn echo(sample: Sample) -> Sample {
+    sample
+}
+
+/// Multiplies a 64-bit value by a factor, failing on overflow.
+///
+/// # Errors
+/// Returns `Err("overflow")` when the product does not fit in an i64.
+#[export]
+pub fn scale(value: i64, factor: u32) -> Result<i64, String> {
+    checked(value, i64::from(factor)).ok_or_else(|| "overflow".to_owned())
+}
+
+/// Always panics, to show how a trap is reported.
+#[export]
+pub fn explode(code: u32) -> u32 {
+    panic!("fixture panic {code}")
 }
 
 // A-34: a native helper no TypeScript imports. It ships because a retained export calls it.
