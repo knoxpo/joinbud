@@ -4,7 +4,7 @@
 
 ## Binding a field
 
-`useField(node)` subscribes a component to one node and returns a binding:
+`useField(node)` subscribes a component to one node and returns a binding. The node publishes everything the binding needs as one snapshot, so each bound control holds a single subscription:
 
 | Member     | Meaning                                                                     |
 | ---------- | --------------------------------------------------------------------------- |
@@ -60,7 +60,7 @@ Render the rows of an [array](array.md) from its `controls` signal, and key each
 
 - Create forms in a module or a [service](../dependency-injection/index.md), never during render. A form built in a component body is rebuilt, with fresh IDs and lost edits, every time the component renders.
 - Automatic validation needs an active form. Call `activate()` when the editor mounts, for example in an effect or in a service's activation hook, and `deactivate()` when it leaves. See [Validation](validation.md#when-validation-runs).
-- `handleSubmit` doesn't catch errors from `save`. Catch them inside `save` if your API can fail, or call `submit` yourself, as shown in [Submitting](submitting.md#server-errors).
+- `handleSubmit` doesn't turn an error from `save` into a result. A rejecting `save` is reported to the page's global `error` event and `finish` is not called. Catch errors inside `save` if your API can fail, or call `submit` yourself, as shown in [Submitting](submitting.md#server-errors).
 - `fileInput` leaves the native input uncontrolled, and `File` values can't go into a [snapshot](state.md#snapshots).
 
 ## API reference

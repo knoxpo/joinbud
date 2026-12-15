@@ -28,6 +28,8 @@ For a small, fixed set of fields, use a store. For server data you fetch, use a 
 | `keys()`    | A key is added or removed. Value updates keep it |
 | `entries()` | Anything changes, including a value              |
 
+A read of a key that is not in the map keeps no record of it. It reruns when any key is added or removed, and from then on follows that key alone once it exists. Probing many absent keys therefore costs no memory.
+
 So a list that renders `keys()` and lets each row read `get(id)` re-renders only the row whose value changed:
 
 ::example state-collections#tracking

@@ -44,9 +44,9 @@ Here is a profile resource that loads, fails after a parameter change and keeps 
 
 ::example state-resource-lifecycle#results
 
-The result is `{ status: 'success', value }`, `{ status: 'error', error }` or `{ status: 'cancelled' }`. A load that a newer one replaced also resolves as `'cancelled'`.
+The result is `{ status: 'success', value }`, `{ status: 'error', error }` or `{ status: 'cancelled' }`. A load that a newer one replaced also resolves as `'cancelled'`. A loader that throws an `AbortError` of its own, for example from an upstream timeout, is an `'error'`: only cancelling the resource's own load, or clearing a shared cache, counts as cancelled.
 
-- `refresh()` loads again with the current params, skipping [debounce, throttle and completed cache entries](policies.md). It throws if the resource is not active.
+- `refresh()` loads again with the current params, skipping [debounce, throttle and the cache](policies.md). It never joins a load that was already running, so the result reflects the moment you asked. It throws if the resource is not active.
 - `preload()` runs one load without activating the resource, so later parameter changes do not reload it. It is meant for the server: see [Resources on the server](server-data.md).
 
 ## Ownership and cancellation

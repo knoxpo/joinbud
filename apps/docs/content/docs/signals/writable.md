@@ -62,8 +62,23 @@ How subscriptions behave:
 
 Every readable signal has `subscribe`, including computed values. React's `useSignalValue` is built on it. Inside an application, you usually observe signals with [effects](effects.md) or React hooks rather than with `subscribe`, because those clean up with their owner.
 
+## Call methods on the signal
+
+A signal is a single function. Calling it reads the value, and that call can be passed around on its own, for example as a getter. Its methods are different: `set`, `update`, `peek`, `subscribe` and `asReadonly` are shared by every signal and find their signal through the call, so they only work when called on it.
+
+```ts
+count.set(1); // works
+const { set } = count;
+set(1); // TypeScript error, and it would fail at run time
+
+<input onChange={(event) => name.set(event.currentTarget.value)} />; // wrap it in a function
+```
+
+TypeScript reports a detached method that you call directly. It cannot report one passed as a callback, such as `onChange={name.set}`, so wrap those in an arrow function. To observe a signal from React, use [`useSignalValue`](../react.md) instead of handing `subscribe` and `peek` to `useSyncExternalStore` yourself.
+
 ## Pitfalls
 
+- **Passing a method without its signal.** `button.onclick = count.set` and `const { peek } = count` lose the signal. Write `() => count.set(1)`.
 - **Mutating in place.** `items().push(item)` changes the array but notifies nobody. Use `items.update((list) => [...list, item])`.
 - **Writing during a calculation.** Computed values and equality functions must not write signals. Joinbud throws an error if they do. Write from event handlers, effects or services.
 - **Forgetting to unsubscribe.** A subscription keeps its listener and the signals it reads alive. Call the function that `subscribe` returns when you are done.

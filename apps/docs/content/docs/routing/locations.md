@@ -69,7 +69,7 @@ History is written at commit only. A denied, failed or superseded navigation lea
 ## Pitfalls
 
 - Create one location per navigation, and dispose the navigation when the app unmounts. `dispose()` also stops listening to pops.
-- Pass `onHistoryError`. Without it, recovery errors are rethrown asynchronously, where you cannot handle them.
+- Pass `onHistoryError` to handle recovery errors and errors thrown by subscribers or route cleanup. Without it they are reported, not thrown: a browser raises the page's global `error` event and a server logs them.
 - Reloads and closing the tab are not pops. Leave guards do not run for them; see [Guards](guards.md#reloads-and-closing-the-tab).
 - Two routers on one page need distinct root IDs, so each recognizes only its own history entries.
 

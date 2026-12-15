@@ -81,7 +81,7 @@ stateDiagram-v2
 
 ## Errors
 
-When an effect throws, the other effects in the queue still run. The error then goes to the scope's `onError` option, if you passed one to `createReactiveScope`. Without `onError`, the error is rethrown from the microtask and surfaces as an unhandled promise rejection. When you call `flushEffects`, errors are thrown from that call instead.
+When an effect throws, the other effects in the queue still run. The error then goes to the scope's `onError` option, if you passed one to `createReactiveScope`. Without `onError`, the error is reported without stopping anything: a browser raises the page's global `error` event, and a server logs it with `console.error`. Services created by an injector report to the injector's own [`onError`](../dependency-injection/lifecycle.md) when it has one. When you call `flushEffects`, errors are thrown from that call instead.
 
 ## How they relate to the other kinds
 

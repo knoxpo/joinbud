@@ -63,7 +63,7 @@ The baseline is the accepted state of a node: its value and its row order. `modi
 
 ::example forms-lifecycle#snapshot
 
-`restore(snapshot)` applies a snapshot to a live form with the same root ID.
+`restore(snapshot)` applies a snapshot to a live form with the same root ID. It throws, and leaves the form unchanged, when the snapshot's baseline does not match the form's structure, for example when a baseline ID belongs to a node of a different shape.
 
 Snapshots are for plain data. `snapshot()` throws if the form holds a value that isn't plain JSON, such as a `File` or a `Date`, or a [sensitive field](field.md#sensitive-fields).
 
@@ -71,6 +71,7 @@ Snapshots are for plain data. `snapshot()` throws if the form holds a value that
 
 - An edit is any change to a value or to the disabled flag, by the user or by code. Each one advances the form's revision and resets validation results: see [Validation](validation.md#when-validation-runs).
 - `errors` only holds a node's own issues. To show "something in this section is wrong", read `invalid` or `status` on the section.
+- Call methods on the node: `field.setValue(next)`, `rows.append(row)`. A method taken off its node, as in `onClick={field.reset}`, loses it; write `onClick={() => field.reset()}`. The node's signals (`field.value`, `field.errors` and the rest) follow the [signal rule](../signals/writable.md#call-methods-on-the-signal).
 - Reading a disposed node throws `FORM_NODE_DISPOSED`. Rows removed from an [array](array.md) and branches replaced in a [variant](variant.md) or [nullable](nullable.md) node are disposed of.
 
 ## API reference

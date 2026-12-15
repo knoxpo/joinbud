@@ -131,6 +131,16 @@ sequenceDiagram
 
 If a cleanup throws, the remaining cleanups still run. The errors are thrown together afterwards, as an `AggregateError` when there is more than one.
 
+## Errors from a service's effects
+
+An effect or watch that a service starts runs later, from its scope's queue, so there is no caller to throw to. Pass `onError` when you create the injector to receive those errors; child injectors inherit it unless they set their own:
+
+```ts
+const root = createInjector({ providers, onError: (error) => report(error) });
+```
+
+Without `onError`, the error is reported and nothing stops: a browser raises the page's global `error` event, and a server logs it with `console.error`.
+
 ## Fresh instances with construct
 
 `injector.construct(service)` builds a new instance on every call and makes the injector its owner, with the same lifecycle as a cached service. Use it when one owner needs several independent copies, such as one per upload:

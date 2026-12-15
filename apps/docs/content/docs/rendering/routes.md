@@ -18,7 +18,7 @@ The server's declaration adds the resolver, which may read a database and drop p
 
 ## Rendering the document
 
-`prepareRouteDocument(request, matcher, options)` handles a `GET`. It creates a fresh root injector and navigation for the request, runs server guards and then resolvers. It returns one of two things:
+`prepareRouteDocument(request, matcher, options)` handles a `GET` or `HEAD`. It creates a fresh root injector and navigation for the request, runs server guards and then resolvers. It returns one of two things:
 
 ```mermaid
 flowchart TD
@@ -36,7 +36,7 @@ Send a `Response` as it is. A prepared document has a `navigation` to render wit
 
 ::example rendering-routes#document
 
-The request scope owns the stream. Its signal aborts when the stream ends, fails or the client leaves, and that calls `prepared.close()`. React writes the text of a script element as it is, without escaping. Replace `<` in the transfer JSON before you embed it, so the data cannot end the element early.
+The request scope owns the stream. Its signal aborts when the stream ends, fails or the client leaves, and that calls `prepared.close()`. React writes the text of a script element as it is, without escaping, and the transfer carries text from the URL. Embed it with `serializeRouteTransfer(prepared.transfer)`, which returns JSON that cannot end the element early; `JSON.parse` reads it back unchanged.
 
 ## Hydrating in the browser
 

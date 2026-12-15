@@ -4,7 +4,7 @@
 
 ## When to use it
 
-- Wrap a screen, editor or dialog in an `InjectionProvider` with `providers` when it should have its own instances, created on mount and disposed on unmount.
+- Wrap a screen, editor or dialog in an `InjectionProvider` with `providers` when it should have its own instances, created on mount and disposed on unmount. Pass `onError` to receive errors thrown by the effects of services created there; see [Errors from a service's effects](lifecycle.md#errors-from-a-services-effects).
 - Pass an `injector` you created yourself at the top of the tree for an application root or a server request.
 - Call `useInject(key)` in any component below a provider to get a service.
 

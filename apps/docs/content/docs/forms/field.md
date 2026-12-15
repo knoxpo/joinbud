@@ -29,7 +29,7 @@ Pass `{ sensitive: true }` for passwords, card numbers and other values that mus
 ## Pitfalls
 
 - `setValue` compares the new value with the current one by content. Writing an equal value does nothing, so it doesn't mark the field dirty either.
-- Field values are frozen when they are plain objects or arrays. Build a new value instead of changing the old one, as the example does with `[...interests.value(), 'product-updates']`.
+- Treat field values as read-only. Build a new value instead of changing the old one, as the example does with `[...interests.value(), 'product-updates']`. In development and in tests, plain objects and arrays that the form hands out are frozen, so a mutation throws. A production build (`NODE_ENV=production`) skips the freeze for speed, and a mutation there would silently corrupt the snapshot.
 - Snapshots accept only plain data. A field that holds a `File`, a `Date` or a class instance works while editing, but `snapshot()` throws for it.
 
 ## API reference

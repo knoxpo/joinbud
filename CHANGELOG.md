@@ -7,11 +7,23 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 ### Packages
 
 - **Breaking:** signal methods (`set`, `peek`, `subscribe`, `update`, `asReadonly`) must be called on the signal (`count.set(1)`). Passing one detached, as in `onChange={count.set}`, no longer works; wrap it in an arrow. The read call `count()` can still be passed around. Form control methods such as `setValue`, `reset` and `markTouched` must likewise be called on the control.
+- **Breaking:** form value snapshots, child lists and control maps are frozen only outside production builds. With `NODE_ENV=production` a mutation no longer throws.
 - Signals are several times cheaper to create and to evaluate for the first time, and form controls build their derived signals on first use. `useField` holds one subscription per control.
+- New: `onError` on `createInjector` and `InjectionProvider` receives errors from the effects of an injector's services. Without a handler, effect errors and route cleanup errors are reported to the page's `error` event or logged; they no longer end a server process.
+- New: `serializeRouteTransfer` returns transfer JSON that is safe inside a script element. `RouteServerOptions` gains `origin`, for hosts behind a TLS-terminating proxy, and `onError`. `prepareRouteDocument` accepts `HEAD`.
+- Fixed: a computed value first observed after its input changed could stay stale, which let a component commit an outdated render.
+- Fixed: a blur during submit validation cancelled the submit; `restore` accepted a baseline that did not match the form's structure; a nested validation issue indexed every node of the form.
+- Fixed: `refresh()` on a cached resource joined a load already in flight; a loader's own `AbortError` was reported as a cancellation; `seed()` rejected a record when the server clock was ahead.
+- Fixed: `reactiveMap` and `reactiveSet` kept a record of every key ever probed. A read of an absent key now reruns when any key is added or removed.
+- Fixed: a web stream stayed open while a loader ignored its abort signal; late boundary errors were swallowed when no `onError` was passed.
+- Fixed: one synchronous resolver failure could leave sibling resolver promises unhandled on the server.
+- The compiler refuses bracket nesting deeper than 10,000 levels and no longer aborts on deeply nested or long chained source. Its per-file timeout no longer counts time spent queued. `@joinbud/vite` and `@joinbud/bun` read `JOINBUD_COMPILER` when no `binary` option is given. `@joinbud/bun`'s `build` refuses an output directory that contains an entry point.
 - New `@joinbud/bun` package: a Bun bundler plugin with the same route generation, compiled components, provider analysis, policy selection and build receipt as `@joinbud/vite`, a `build()` helper for production builds, and a plugin for Bun's development server.
 
 ### CLI
 
+- The VS Code extension starts the language server outside the workspace folder, so a repository cannot supply its own `joinbud` executable.
+- Fixed: `build`, `preview`, `analyze` and `package` rejected a project reached through a linked path.
 - `joinbud dev` and `joinbud build` take `--bundler vite|bun`, or read `joinbud.bundler` from `package.json`. Vite stays the default; `analyze`, `preview` and `package` work on either build.
 - New apps include `@joinbud/bun` and a `bunfig.toml` that loads it in Bun's development server.
 
