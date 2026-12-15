@@ -178,10 +178,17 @@ function tracking(invalidate: () => void) {
     live(next: boolean) {
       if (next === live) return;
       live = next;
-      for (const dep of deps.keys()) {
-        if (live) dep.observe(invalidate);
-        else dep.forget(invalidate);
+      if (!live) {
+        for (const dep of deps.keys()) dep.forget(invalidate);
+        return;
       }
+      // Inputs may have moved while no reverse edge existed (a write between a
+      // render and its commit). Without this recheck the node reads as clean.
+      // One batch covers the nested attachments so observers hear about it once.
+      batch(() => {
+        for (const dep of deps.keys()) dep.observe(invalidate);
+        if (initialized && this.changed()) invalidate();
+      });
     },
     changed() {
       if (!initialized) return true;

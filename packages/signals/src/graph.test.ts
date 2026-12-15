@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   batch,
+  captureSignalReads,
   combine,
   computed,
   linkedSignal,
@@ -221,4 +222,21 @@ test('computations reject writes and thenables without losing the outer collecto
   expect(safe()).toBe(2);
   x.set(4);
   expect(safe()).toBe(4);
+});
+
+test('a computed first observed after its input changed is revalidated', () => {
+  const a = signal(0);
+  const inner = computed(() => a());
+  const outer = computed(() => inner() + 1);
+  const capture = captureSignalReads(() => outer());
+  expect(capture.value).toBe(1);
+  // Write between render and commit: no reverse edges exist yet.
+  a.set(1);
+  let notified = 0;
+  const release = capture.subscribe(() => notified++);
+  expect(capture.isCurrent()).toBe(false);
+  expect(inner()).toBe(1);
+  expect(outer()).toBe(2);
+  expect(notified).toBe(1);
+  release();
 });
