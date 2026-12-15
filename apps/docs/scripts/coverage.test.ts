@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { checkBrowserAsset } from './check-assets';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
-import { codeTabs, embedExamples, publishLinks } from './guides';
+import { codeTabs, embedExamples, expandPackageManagers, publishLinks } from './guides';
 import { createProgram, entryPoints, root } from './program';
 import { exampleRegions, regionUsing, teachingCode, teachingTabs, withoutMarkers } from './regions';
 
@@ -320,6 +320,48 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
     );
     expect(codeTabs(Bun.markdown.html(tabbed))).toMatch(
       /^<!--jb-tabs-->[\s\S]*<!--jb-tab:React-->[\s\S]*const view[\s\S]*<!--jb-tab:Without React-->[\s\S]*const script[\s\S]*<!--jb-end-tabs-->\n$/,
+    );
+    // `::pm` writes one command per package manager in a remembered tab group.
+    const commands = (line: string) =>
+      Array.from(
+        expandPackageManagers(line, 'guide.md').matchAll(/```sh\n(.+)\n```/g),
+        (m) => m[1],
+      );
+    expect(commands('::pm add @joinbud/signals @joinbud/react')).toEqual([
+      'npm install @joinbud/signals @joinbud/react',
+      'pnpm add @joinbud/signals @joinbud/react',
+      'yarn add @joinbud/signals @joinbud/react',
+      'bun add @joinbud/signals @joinbud/react',
+    ]);
+    expect(commands('::pm add -D @joinbud/vite')).toEqual([
+      'npm install -D @joinbud/vite',
+      'pnpm add -D @joinbud/vite',
+      'yarn add -D @joinbud/vite',
+      'bun add -d @joinbud/vite',
+    ]);
+    expect(commands('::pm add -g @joinbud/cli')).toEqual([
+      'npm install -g @joinbud/cli',
+      'pnpm add -g @joinbud/cli',
+      'yarn global add @joinbud/cli',
+      'bun add -g @joinbud/cli',
+    ]);
+    expect(commands('::pm install')).toEqual([
+      'npm install',
+      'pnpm install',
+      'yarn',
+      'bun install',
+    ]);
+    expect(commands('::pm x vite build')).toEqual([
+      'npx vite build',
+      'pnpm dlx vite build',
+      'yarn dlx vite build',
+      'bunx vite build',
+    ]);
+    expect(codeTabs(Bun.markdown.html(expandPackageManagers('::pm install', 'guide.md')))).toMatch(
+      /^<!--jb-tabs:package-manager-->[\s\S]*<!--jb-tab:npm-->[\s\S]*<!--jb-tab:Bun-->[\s\S]*<!--jb-end-tabs-->\n$/,
+    );
+    expect(() => expandPackageManagers('::pm publish x', 'guide.md')).toThrow(
+      'Unknown ::pm command "publish" in guide.md',
     );
     await expect(embedExamples('::tabs React=tagged#view', 'guide.md', dir)).rejects.toThrow(
       '::tabs needs at least two tabs in guide.md',

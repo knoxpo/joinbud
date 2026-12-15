@@ -1,6 +1,6 @@
 # Quick start
 
-This guide creates a small counter application, runs it in development, edits it and builds it for production. You need the `joinbud` CLI and Bun; see [Installation](installation.md).
+This guide creates a small counter application, runs it in development, edits it and builds it for production. You need the `joinbud` CLI and Bun 1.4 or later: the CLI's application commands run through Bun, and a new project pins Bun as its package manager in `packageManager`. See [Installation](installation.md). To add Joinbud to an existing project with npm, pnpm or Yarn instead, see [Add packages to a project](installation.md#add-packages-to-a-project).
 
 ## Create an application
 
@@ -110,4 +110,4 @@ The packaged server listens on `127.0.0.1:3000` by default and reads `HOST` and 
 - Learn how [signals](signals/index.md) track reads and schedule effects.
 - Organize state into services with [dependency injection](dependency-injection/index.md) and use them in [React](react.md).
 - See every command and flag in the [CLI reference](cli.md).
-- Install an [editor extension](editors.md).
+- Install the [editor extension](editors/index.md) for VS Code or Zed.

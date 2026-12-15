@@ -1,29 +1,44 @@
 # Installation
 
-Joinbud has two parts: the `joinbud` command line, a native executable that scaffolds, checks and builds applications and runs the language server, and the `@joinbud/*` packages your application imports. Install the CLI once per machine, then add packages per project.
+Joinbud has two parts: the `@joinbud/*` packages your application imports, and the `joinbud` command line, a native executable that scaffolds, checks and builds applications and runs the language server. Add packages per project with your package manager, and install the CLI once per machine.
 
 0.1.0 is the first Joinbud release.
 
 ## Requirements
 
-- [Bun](https://bun.sh). Applications created by `joinbud create` pin Bun 1.4.5 in their `packageManager` field. The CLI starts TypeScript, Vite, tests and scripts through the Bun executable on your `PATH`.
-- Node.js is **not** required for the CLI's own work: `joinbud dev`, `check`, `build` and `test` all run through Bun. You only need Node.js 20 or later if you install the CLI through npm, because the npm launcher is a small Node script.
-- A supported platform for the prebuilt CLI: macOS (Apple silicon and Intel), Linux with glibc (x64 and arm64) or Windows x64.
+Joinbud is built for the JavaScript ecosystem as it is today: two runtimes and four package managers.
 
-## Install the CLI with npm
+| You need                                          | Node.js                                    | Bun                                  |
+| ------------------------------------------------- | ------------------------------------------ | ------------------------------------ |
+| The `@joinbud/*` packages                         | 20 or later                                | 1.4 or later                         |
+| Installing the CLI from npm                       | 20 or later; the launcher is a Node script | Also needs Node.js 20 on your `PATH` |
+| `joinbud create`, `dev`, `check`, `build`, `test` | Not yet                                    | 1.4 or later                         |
+
+- **Packages** are plain ES modules with no runtime-specific code. Install them with npm, pnpm, Yarn or Bun, and run them on Node.js or Bun, in the browser or on a server.
+- **The CLI's application commands** start TypeScript, Vite and your tests through the Bun executable on your `PATH`, so they need Bun today, whichever package manager installed your dependencies. Running those tools on Node.js is planned.
+- **React** 19 and React DOM 19 for the React adapters.
+- **A prebuilt CLI** exists for macOS (Apple silicon and Intel), Linux with glibc (x64 and arm64) and Windows x64.
+
+## Install the CLI
+
+Install `@joinbud/cli` globally with your package manager:
+
+::pm add -g @joinbud/cli
+
+Then check that it is on your `PATH`:
 
 ```sh
-npm install -g @joinbud/cli
 joinbud --version
 ```
 
-npm installs the prebuilt binary for your platform from an optional dependency named `@joinbud/cli-<platform>`, for example `@joinbud/cli-darwin-arm64`. The launcher runs that binary and points it at the native compiler (`joinbud-compiler`) shipped in the same package.
+The package installs the prebuilt binary for your platform from an optional dependency named `@joinbud/cli-<platform>`, for example `@joinbud/cli-darwin-arm64`. A small launcher runs that binary and points it at the native compiler (`joinbud-compiler`) shipped in the same package.
 
-If the platform package is missing, for example because optional dependencies were skipped or your platform has no prebuilt build, `joinbud` exits with a message naming the package it expected. Install that package directly, or use the install script below.
+- **Yarn 2 and later** have no global installs. Use another package manager for the CLI, or the install script below.
+- **If the platform package is missing**, for example because optional dependencies were skipped, `joinbud` exits with a message naming the package it expected. Install that package directly, or use the install script.
 
-## Install the CLI without Node.js
+## Install the CLI without a package manager
 
-The install script downloads a release archive from GitHub Releases, verifies it against the release's `SHA256SUMS` file and installs both native executables:
+The install script downloads a release archive from GitHub Releases, verifies it against the release's `SHA256SUMS` file and installs both native executables. It needs neither Node.js nor a package manager:
 
 ```sh
 curl -fsSL https://github.com/knoxpo/joinbud/releases/latest/download/install.sh | sh
@@ -47,7 +62,22 @@ curl -fsSL https://github.com/knoxpo/joinbud/releases/latest/download/install.sh
   | JOINBUD_VERSION=0.1.0 JOINBUD_INSTALL="$HOME/.local" sh
 ```
 
-The script supports macOS and Linux on arm64 and x86_64 and needs `curl` or `wget` plus `tar`. On Windows, download the `.zip` archive for your platform from the [releases page](https://github.com/knoxpo/joinbud/releases) and put `joinbud.exe` and `joinbud-compiler.exe` in the same directory on your `PATH`.
+The script supports macOS and Linux on arm64 and x86_64, and needs `curl` or `wget` plus `tar`.
+
+### Download a release by hand
+
+Every [GitHub release](https://github.com/knoxpo/joinbud/releases) lists one archive per platform, a `SHA256SUMS` file and the VS Code extension:
+
+| File                                                 | Platform                                            |
+| ---------------------------------------------------- | --------------------------------------------------- |
+| `joinbud-<version>-aarch64-apple-darwin.tar.gz`      | macOS, Apple silicon                                |
+| `joinbud-<version>-x86_64-apple-darwin.tar.gz`       | macOS, Intel                                        |
+| `joinbud-<version>-aarch64-unknown-linux-gnu.tar.gz` | Linux, arm64 (glibc)                                |
+| `joinbud-<version>-x86_64-unknown-linux-gnu.tar.gz`  | Linux, x64 (glibc)                                  |
+| `joinbud-<version>-x86_64-pc-windows-msvc.zip`       | Windows, x64                                        |
+| `joinbud-editor-<version>.vsix`                      | VS Code extension; see [VS Code](editors/vscode.md) |
+
+Check the archive against `SHA256SUMS`, unpack it, and put `joinbud` and `joinbud-compiler` (`joinbud.exe` and `joinbud-compiler.exe` on Windows) in the same directory on your `PATH`.
 
 Keep `joinbud` and `joinbud-compiler` together. The CLI looks for the compiler next to its own executable unless `JOINBUD_COMPILER` names another path.
 
@@ -67,29 +97,36 @@ Inside an application, `joinbud doctor` checks the compiler handshake and the lo
 
 ## Add packages to a project
 
-`joinbud create` writes a project with the core packages already listed. To add Joinbud to an existing project, or to add more packages, install them with Bun:
+`joinbud create` writes a project with the core packages already listed. To add Joinbud to an existing project, or to add more packages, install them with your package manager:
 
-```sh
-bun add @joinbud/signals @joinbud/di @joinbud/react
-bun add @joinbud/forms @joinbud/resource @joinbud/router
-bun add -d @joinbud/vite @joinbud/compiler
-```
+::pm add @joinbud/signals @joinbud/di @joinbud/react
 
-npm works the same way:
+Forms, resources and the router are separate packages:
 
-```sh
-npm install @joinbud/signals @joinbud/react
-```
+::pm add @joinbud/forms @joinbud/resource @joinbud/router
+
+The Vite plugin and the compiler are build tools, so add them as development dependencies:
+
+::pm add -D @joinbud/vite @joinbud/compiler
 
 Keep every `@joinbud/*` package on the same version as each other and as the CLI. `joinbud create` writes `^<cli version>` ranges for this reason.
 
-The packages are independent. `@joinbud/signals` has no framework dependencies, so you can use it in any TypeScript project. The React adapters need React and React DOM 19.
+The packages are independent. `@joinbud/signals` has no framework dependencies, so you can use it in any TypeScript project on Node.js or Bun. The React adapters need React and React DOM 19.
 
-## Build from source
+## Development builds
 
-To work on Joinbud itself, or to run an unreleased build, use the development install from a checkout. It builds the native workspace and the packages, puts a `joinbud` shim on your `PATH` and links the packages so new applications pick up every rebuild. It needs Bun and the pinned Rust toolchain. See the [development install guide](../../../../docs/development.md).
+To work on Joinbud itself, or to try an unreleased build, use the development install from a checkout. It builds the native workspace and the packages, puts a `joinbud` shim on your `PATH` and links the packages so new applications pick up every rebuild. It needs Bun and the pinned Rust toolchain:
+
+```sh
+git clone https://github.com/knoxpo/joinbud.git
+cd joinbud
+bun install
+bun run dev:install
+```
+
+See the [development install guide](../../../../docs/development.md) for options, the editor extensions and uninstalling.
 
 ## Next steps
 
 - Create your first application with the [quick start](quick-start.md).
-- Install an [editor extension](editors.md) for Joinbud diagnostics and completions.
+- Install the [editor extension](editors/index.md) for VS Code or Zed.

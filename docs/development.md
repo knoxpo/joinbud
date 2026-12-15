@@ -64,7 +64,7 @@ This bundles the extension with its language client into a development `.vsix` (
 bun run dev:install --skip-build --zed
 ```
 
-This builds the Zed component for `wasm32-wasip2` to check it compiles. Zed has no command line for dev extensions, so once run **zed: install dev extension** and choose `editors/zed`. Zed rebuilds the component itself when you reinstall it. Released builds of the extension download the CLI from GitHub Releases when no `joinbud` is on `PATH`, but a dev install always wins.
+This builds the Zed component for `wasm32-wasip2` to check it compiles. Zed has no command line for dev extensions, so once run **zed: install dev extension** and choose `editors/zed`. Zed rebuilds the component itself when you reinstall it. The extension only ever runs the `joinbud` on `PATH`, so with the shell hook active it runs the dev build.
 
 ## Uninstall
 

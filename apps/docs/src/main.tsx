@@ -129,6 +129,10 @@ function Code({
 
 /** Every React / Without React tab group on the site switches together and remembers the choice. */
 const frameworkTabs = { groupId: 'joinbud-framework', persist: true } as const;
+/** Tab groups whose choice persists across pages, by the group a guide's tab marker names. */
+const tabGroups: Record<string, { groupId: string; persist: true }> = {
+  'package-manager': { groupId: 'joinbud-package-manager', persist: true },
+};
 
 /** React and Without React versions of an example page. */
 function ExampleTabs({
@@ -161,7 +165,11 @@ function ExampleTabs({
 type GuideSegment =
   | { kind: 'html'; html: string }
   | { kind: 'code'; code: string; lines: number }
-  | { kind: 'tabs'; tabs: Array<{ label: string; segments: GuideSegment[] }> };
+  | {
+      kind: 'tabs';
+      group?: string;
+      tabs: Array<{ label: string; segments: GuideSegment[] }>;
+    };
 
 /**
  * Split build-rendered guide HTML into prose, Shiki code blocks and tab groups, so code renders
@@ -170,18 +178,18 @@ type GuideSegment =
 function guideSegments(html: string): GuideSegment[] {
   const segments: GuideSegment[] = [];
   const pattern =
-    /<!--jb-tabs-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>/g;
+    /<!--jb-tabs(?::([\w-]+))?-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>/g;
   let last = 0;
   for (const match of html.matchAll(pattern)) {
     if (match.index > last) segments.push({ kind: 'html', html: html.slice(last, match.index) });
-    if (match[1] !== undefined) {
-      const panels = match[1].split(/<!--jb-tab:([^>]*?)-->/).slice(1);
+    if (match[2] !== undefined) {
+      const panels = match[2].split(/<!--jb-tab:([^>]*?)-->/).slice(1);
       const tabs = [];
       for (let i = 0; i < panels.length; i += 2)
         tabs.push({ label: panels[i], segments: guideSegments(panels[i + 1]) });
-      segments.push({ kind: 'tabs', tabs });
+      segments.push({ kind: 'tabs', group: match[1], tabs });
     } else {
-      const code = match[2];
+      const code = match[3];
       segments.push({ kind: 'code', code, lines: code.split('class="line"').length - 1 });
     }
     last = match.index + match[0].length;
@@ -211,8 +219,12 @@ function GuideBody({ segments }: { segments: GuideSegment[] }) {
         <div key={index} dangerouslySetInnerHTML={{ __html: withBase(segment.html) }} />
       );
     return (
-      // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
-      <CodeBlockTabs key={index} {...frameworkTabs} defaultValue={segment.tabs[0]?.label}>
+      <CodeBlockTabs
+        // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
+        key={index}
+        {...((segment.group && tabGroups[segment.group]) || frameworkTabs)}
+        defaultValue={segment.tabs[0]?.label}
+      >
         <CodeBlockTabsList>
           {segment.tabs.map((tab) => (
             <CodeBlockTabsTrigger key={tab.label} value={tab.label}>

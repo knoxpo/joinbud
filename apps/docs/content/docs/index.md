@@ -6,7 +6,7 @@ Joinbud is pre-1.0. The first release is 0.1.0, and APIs may change between mino
 
 ## Toolchain
 
-Joinbud applications run on [Bun](https://bun.sh). The CLI runs TypeScript and Vite through Bun, so Node.js is not needed to develop, check or build an application. The framework targets React 19 and Vite 8.
+Joinbud is built for the JavaScript ecosystem. The `@joinbud/*` packages run on [Node.js](https://nodejs.org) 20 or later and [Bun](https://bun.sh) 1.4 or later, and install with npm, pnpm, Yarn or Bun. The `joinbud` CLI's development commands run TypeScript, Vite and tests through Bun today; see [Installation](installation.md#requirements). The framework targets React 19 and Vite 8.
 
 ## What Joinbud gives you
 
@@ -57,5 +57,5 @@ The native tools sit alongside the runtime. The Vite plugin runs the Rust compil
 - [Install the CLI](installation.md) and the packages.
 - Follow the [quick start](quick-start.md) to create and run an application.
 - Read the concepts, starting with [signals](signals/index.md) and [dependency injection](dependency-injection/index.md).
-- Look up commands in the [CLI reference](cli.md) and set up your [editor](editors.md).
+- Look up commands in the [CLI reference](cli.md) and set up your [editor](editors/index.md).
 - Browse the generated API reference, for example [`signal`](/docs/api/signals/signal) or [`createInjector`](/docs/api/di/createInjector).
