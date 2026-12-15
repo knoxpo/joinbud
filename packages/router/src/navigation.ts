@@ -175,11 +175,12 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
   let disposed = false;
   let attempts = 0;
   function report(error: unknown) {
+    // A cleanup failure has no caller. Throwing from a microtask is an uncaught
+    // exception, which ends a server process after the response already went out.
     if (options.onHistoryError) options.onHistoryError(error);
-    else
-      queueMicrotask(() => {
-        throw error;
-      });
+    else if (typeof document !== 'undefined' && typeof reportError === 'function')
+      reportError(error);
+    else console.error(error);
   }
   function safe(action: () => void) {
     try {
@@ -443,7 +444,14 @@ export function createNavigation<Routes extends readonly RouteDefinition[]>(
           if (Object.hasOwn(data, key)) reject('conflicting-data-key', key);
         const values = await wait(
           Promise.all(
-            resolvers.map(([, fn]) => runInInjectionContext(pending.draft, () => fn(stage))),
+            // A synchronous throw must become a rejection inside the array. Otherwise the
+            // siblings already started are never awaited and reject unhandled on abort.
+            resolvers.map(
+              ([, fn]) =>
+                new Promise((resolve) => {
+                  resolve(runInInjectionContext(pending.draft, () => fn(stage)));
+                }),
+            ),
           ),
         );
         check();

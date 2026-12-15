@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createInjector, onDispose, service, token } from '@joinbud/di';
+import { createInjector, inject, onDispose, service, token } from '@joinbud/di';
 import {
   createMemoryLocation,
   createNavigation,
@@ -696,4 +696,65 @@ test('A-75: server responses and console carry no resolver, form-field or sessio
   expect(seen).toHaveLength(11);
   for (const output of [...seen.map(([, text]) => text), ...lines])
     for (const secret of [SESSION, FIELD, RESOLVED]) expect(output).not.toContain(secret);
+});
+
+test('a synchronous resolver throw leaves no sibling rejection unhandled', async () => {
+  const rejections: unknown[] = [];
+  const onRejection = (reason: unknown) => rejections.push(reason);
+  process.on('unhandledRejection', onRejection);
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      {
+        id: 'pair',
+        path: 'a/:id',
+        resolve: {
+          slow: (ctx) =>
+            new Promise<number>((_, fail) =>
+              ctx.abortSignal.addEventListener('abort', () => fail(new Error('aborted fetch'))),
+            ),
+          sync: () => {
+            throw new Error('sync failure');
+          },
+        },
+      },
+    ]),
+    { rootId: 'orphan' },
+  );
+  try {
+    const response = await prepareRouteDocument(new Request('http://fixture.test/a/1'), matcher, {
+      generation: 'g',
+    });
+    expect(response instanceof Response && response.status).toBe(500);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  } finally {
+    process.off('unhandledRejection', onRejection);
+  }
+  expect(rejections).toEqual([]);
+});
+
+test('a throwing request cleanup reaches onError instead of the process', async () => {
+  const cleanup = service(
+    () => {
+      onDispose(() => {
+        throw new Error('cleanup failed');
+      });
+      return 1;
+    },
+    { name: 'cleanup', providedIn: null },
+  );
+  const matcher = createRouteMatcher(
+    defineRoutes([
+      { id: 'owned', path: 'b', providers: [cleanup], resolve: { value: () => inject(cleanup) } },
+    ]),
+    { rootId: 'cleanup' },
+  );
+  const errors: unknown[] = [];
+  const prepared = await prepareRouteDocument(new Request('http://fixture.test/b'), matcher, {
+    generation: 'g',
+    onError: (error) => errors.push(error),
+  });
+  if (prepared instanceof Response) throw new Error(`Unexpected ${prepared.status}`);
+  prepared.close();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(errors.map(String)).toEqual(['Error: cleanup failed']);
 });

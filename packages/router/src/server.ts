@@ -14,6 +14,8 @@ export interface RouteServerOptions {
   readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;
   /** Explicitly select safe data for this client. Omission transfers an empty data record. */
   readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;
+  /** Receive errors thrown by request-owned cleanup after the response. Logged when omitted. */
+  readonly onError?: (error: unknown) => void;
 }
 
 /** An authorized document request held open through the host's rendering/streaming lifecycle.
@@ -85,6 +87,7 @@ async function prepare<Routes extends readonly RouteDefinition[]>(
     injector: root,
     environment: 'server',
     generation: options.generation,
+    onHistoryError: options.onError,
   });
   let closed = false,
     handedOff = false;

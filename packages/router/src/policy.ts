@@ -155,7 +155,8 @@ export interface NavigationOptions {
   readonly injector: Injector;
   /** Optional history adapter. Servers omit it. */
   readonly location?: LocationAdapter;
-  /** Receive history recovery errors and errors thrown by publication subscribers or finalizers. */
+  /** Receive history recovery errors and errors thrown by publication subscribers or finalizers.
+   * Without it they go to the page's global error event, or are logged where no document exists. */
   readonly onHistoryError?: (error: unknown) => void;
 }
 
