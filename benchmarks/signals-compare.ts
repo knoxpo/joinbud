@@ -35,7 +35,12 @@ const libraries: Library[] = [
     name: 'preact',
     signal: (value) => {
       const s = preact.signal(value);
-      return { get: () => s.value, set: (next) => void (s.value = next) };
+      return {
+        get: () => s.value,
+        set: (next) => {
+          s.value = next;
+        },
+      };
     },
     computed: (read) => {
       const c = preact.computed(read);
