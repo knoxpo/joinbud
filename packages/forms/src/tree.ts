@@ -485,7 +485,42 @@ const SIGNALS = {
     computed(() => Object.freeze(Object.fromEntries(n.children().map((c) => [c.key, c.node.api])))),
   ordered: (n) => computed(() => Object.freeze(n.children().map((c) => c.node.api))),
   branch: (n) => computed(() => n.children()[0]?.node.api ?? null),
+  binding: (n) =>
+    computed<FieldState>(
+      () => {
+        const inherited = n.inherited();
+        return {
+          value: n.value(),
+          disabled: (inherited & DISABLED) !== 0,
+          readonly: (inherited & READONLY) !== 0,
+          hidden: (inherited & HIDDEN) !== 0,
+          issues: n.issues(),
+          invalid: n.status() === 'invalid',
+        };
+      },
+      {
+        equal: (a, b) =>
+          Object.is(a.value, b.value) &&
+          a.disabled === b.disabled &&
+          a.readonly === b.readonly &&
+          a.hidden === b.hidden &&
+          a.issues === b.issues &&
+          a.invalid === b.invalid,
+      },
+    ),
 } satisfies Record<string, Source>;
+
+/** Everything a bound control renders from, as one snapshot behind one subscription. */
+export interface FieldState {
+  value: unknown;
+  disabled: boolean;
+  readonly: boolean;
+  hidden: boolean;
+  issues: readonly FormIssue[];
+  invalid: boolean;
+}
+/** Key under which a control exposes its {@link FieldState} signal to the React binding. */
+export const BINDING = Symbol('joinbud.form.binding');
 
 // Symbol keys keep the node and its view cache out of enumeration and serialization.
 const NODE = Symbol('joinbud.form.node');
@@ -557,6 +592,9 @@ class Control {
   }
   get errors() {
     return this.signal('errors');
+  }
+  get [BINDING]() {
+    return this.signal('binding');
   }
   setValue(input: unknown, options?: EditOptions) {
     const n = this[NODE];

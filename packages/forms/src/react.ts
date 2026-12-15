@@ -1,4 +1,5 @@
 import { useSignalValue } from '@joinbud/react';
+import type { ReadonlySignal } from '@joinbud/signals';
 import {
   type ChangeEvent,
   type CompositionEvent,
@@ -10,6 +11,7 @@ import {
   useState,
 } from 'react';
 import type { FormActions, FormNode, ValidationResult } from './index.js';
+import { BINDING, type FieldState } from './tree.js';
 
 /** Accessible identity shared by a native control, its label and its error message. */
 export interface FieldAttributes {
@@ -59,12 +61,12 @@ export interface FieldBinding<T> {
  */
 export function useField<T>(node: FormNode<T>): FieldBinding<T> {
   const id = useId();
-  const value = useSignalValue(node.value);
-  const disabled = useSignalValue(node.disabled);
-  const readonly = useSignalValue(node.readonly);
-  const hidden = useSignalValue(node.hidden);
-  const issues = useSignalValue(node.errors);
-  const invalid = useSignalValue(node.invalid);
+  // One subscription per control: the node publishes everything rendered here as one snapshot.
+  const state = useSignalValue(
+    (node as unknown as { [BINDING]: ReadonlySignal<FieldState> })[BINDING],
+  );
+  const value = state.value as T;
+  const { disabled, readonly, hidden, issues, invalid } = state;
   const errorId = `${id}-errors`;
   return {
     value,
