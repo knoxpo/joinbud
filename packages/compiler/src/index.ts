@@ -64,6 +64,30 @@ export interface RouteGeneration {
   watch: readonly string[];
 }
 
+/** One Rust function a compute crate offers for binding. */
+export interface ComputeExport {
+  /** Stable identity, `<module>#<rust path>`. It names the binding in every artifact. */
+  id: string;
+  /** Name of the generated TypeScript function. */
+  name: string;
+  /** Documentation from the Rust source. */
+  docs: string;
+  /** Parameters in order. Their types are described by the interface; codecs arrive later. */
+  params: readonly { name: string; type: unknown }[];
+}
+
+/** The compute contract read from one Rust crate. */
+export interface ComputeInterface {
+  /** Version of this description and of the wrapper calling convention. */
+  abi: number;
+  /** Logical module name, as in `virtual:joinbud/compute/<module>`. */
+  module: string;
+  /** Functions marked `#[export]` with supported signatures, sorted by id. */
+  exports: readonly ComputeExport[];
+  /** Annotated items that cannot be bound, each with the reason. */
+  diagnostics: readonly { file: string; item: string; message: string }[];
+}
+
 /** Native compiler process and resource limits for a single host. */
 export interface CompilerOptions {
   /** Path to a built joinbud-compiler; defaults to the workspace debug build. */
@@ -100,6 +124,21 @@ export interface CompilerHost {
    * @returns The saved contract revision and inputs.
    */
   generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;
+  /**
+   * Read the compute contract of a Rust crate from its source. Nothing is compiled.
+   * @param root - Absolute directory of the crate.
+   * @param buildGeneration - Current generation from beginBuild.
+   * @returns Eligible exports and the reasons other annotated items were rejected.
+   */
+  discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;
+  /**
+   * Generate the Rust entry point that exports exactly the given bindings.
+   * @param root - Absolute directory of the crate.
+   * @param live - Export ids retained by the application build.
+   * @param buildGeneration - Current generation from beginBuild.
+   * @returns Rust source for the application's link target.
+   */
+  computeEntry(root: string, live: readonly string[], buildGeneration: string): Promise<string>;
   /** Terminate the process and reject any pending work. Idempotent. */
   close(): void;
 }
@@ -131,8 +170,10 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
   let closed = false;
   let pending = 0;
   const revisions = new Map<string, { revision: number; hash: string }>();
+  // Compute requests are not tied to one source file, so each takes the next revision.
+  let computeRevision = 0;
   async function execute(
-    method: 'analyze' | 'generateRoutes' | 'transform',
+    method: 'analyze' | 'generateRoutes' | 'transform' | 'computeDiscover' | 'computeEntry',
     { sourceId, environment, sourceRevision, buildGeneration, source }: CompilerInput,
   ) {
     if (closed) throw new Error('Compiler host is closed');
@@ -262,6 +303,43 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         throw error;
       }
       return { revision, watch };
+    },
+    async discoverCompute(root, buildGeneration) {
+      const { result, transport } = await execute('computeDiscover', {
+        source: root,
+        sourceId: '@compute',
+        environment: 'client',
+        sourceRevision: ++computeRevision,
+        buildGeneration,
+      });
+      const found = result as unknown as ComputeInterface;
+      if (
+        typeof found.abi !== 'number' ||
+        typeof found.module !== 'string' ||
+        !Array.isArray(found.exports) ||
+        !found.exports.every((e) => typeof e.id === 'string' && typeof e.name === 'string') ||
+        !Array.isArray(found.diagnostics)
+      ) {
+        const error = new Error('Malformed compute interface');
+        transport.stop(error);
+        throw error;
+      }
+      return found;
+    },
+    async computeEntry(root, live, buildGeneration) {
+      const { result, transport } = await execute('computeEntry', {
+        source: JSON.stringify({ root, live }),
+        sourceId: '@compute-entry',
+        environment: 'client',
+        sourceRevision: ++computeRevision,
+        buildGeneration,
+      });
+      if (typeof result.source !== 'string') {
+        const error = new Error('Malformed compute entry');
+        transport.stop(error);
+        throw error;
+      }
+      return result.source;
     },
     close() {
       closed = true;

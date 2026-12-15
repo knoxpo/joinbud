@@ -39,6 +39,13 @@ struct Source {
     source: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ComputeEntry {
+    root: String,
+    live: Vec<String>,
+}
+
 fn digest_valid(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -127,6 +134,24 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                 .map_err(|e| e.to_string())?;
             Ok(json!({"revision":g.revision, "watch":g.watch}))
         }
+        "computeDiscover" => {
+            let root: Source = serde_json::from_value(request.payload.clone())
+                .map_err(|_| "computeDiscover requires a crate path")?;
+            let found = joinbud_analysis::compute::discover(std::path::Path::new(&root.source))
+                .map_err(|e| e.to_string())?;
+            serde_json::to_value(found).map_err(|e| e.to_string())
+        }
+        "computeEntry" => {
+            // The payload carries one string, so the crate path and the live ids travel as JSON.
+            let input: Source = serde_json::from_value(request.payload.clone())
+                .map_err(|_| "computeEntry requires a request")?;
+            let wanted: ComputeEntry = serde_json::from_str(&input.source)
+                .map_err(|_| "computeEntry requires a crate path and live export ids")?;
+            let found = joinbud_analysis::compute::discover(std::path::Path::new(&wanted.root))
+                .map_err(|e| e.to_string())?;
+            let source = joinbud_analysis::compute::entry(&found, &wanted.live)?;
+            Ok(json!({"module": found.module, "source": source}))
+        }
         "analyze" | "inspect" => {
             let value: Source = serde_json::from_value(request.payload.clone())
                 .map_err(|_| "analyze requires a source string")?;
@@ -152,7 +177,7 @@ fn serve(mut reader: impl Read, mut writer: impl Write) -> io::Result<()> {
         match outcome {
             Ok(result) => response["result"] = result,
             Err(message) => {
-                response["error"] = json!({"code": if request.header.method=="generateRoutes" {"JB_ROUTE_GENERATE"}else if request.header.method=="transform"{"JB_TRANSFORM"}else{"JB_PROTOCOL"}, "message": message})
+                response["error"] = json!({"code": if request.header.method=="generateRoutes" {"JB_ROUTE_GENERATE"}else if request.header.method=="transform"{"JB_TRANSFORM"}else if request.header.method.starts_with("compute"){"JB_COMPUTE"}else{"JB_PROTOCOL"}, "message": message})
             }
         }
         write_frame(&mut writer, &serde_json::to_vec(&response)?)?;

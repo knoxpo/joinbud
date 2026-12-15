@@ -1,0 +1,644 @@
+//! Compute contracts read from Rust source.
+//!
+//! A compute crate marks functions with `#[export]`. This module turns those into a
+//! language-neutral interface description, and turns a set of retained export ids back into
+//! the Rust entry point that exports exactly those functions. Being eligible never makes a
+//! function part of the final binary: only the retained set does.
+
+use crate::route_project::read_regular;
+use quote::ToTokens;
+use serde::{Deserialize, Serialize};
+use std::{fs, io, path::Path};
+use syn::{Attribute, Expr, Fields, FnArg, Item, Lit, Meta, Pat, ReturnType, Type, Visibility};
+
+/// Version of the interface description and of the wrapper calling convention.
+pub const COMPUTE_ABI: u32 = 1;
+const MAX_SOURCE_BYTES: u64 = 1 << 20;
+const MAX_SOURCE_FILES: usize = 512;
+
+/// A value that may cross the compute boundary (PRD 16.3).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ComputeType {
+    /// `bool`, a TypeScript `boolean`.
+    Bool,
+    /// `String`, a TypeScript `string`.
+    String,
+    /// A fixed-width integer of at most 32 bits, a range-checked TypeScript `number`.
+    Int {
+        /// Rust type name such as `u32`.
+        rust: String,
+    },
+    /// `i64` or `u64`, an exact TypeScript `bigint`.
+    BigInt {
+        /// Rust type name.
+        rust: String,
+    },
+    /// `f32` or `f64`, a TypeScript `number`.
+    Float {
+        /// Rust type name.
+        rust: String,
+    },
+    /// `Vec<u8>`, a TypeScript `Uint8Array`.
+    Bytes,
+    /// `Option<T>`, `T | null`.
+    Option {
+        /// The present value.
+        of: Box<ComputeType>,
+    },
+    /// `Vec<T>`, `T[]`.
+    List {
+        /// The element.
+        of: Box<ComputeType>,
+    },
+    /// A struct declared in the same crate, a TypeScript interface.
+    Record {
+        /// The struct's name.
+        name: String,
+    },
+}
+
+/// One field of a record.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Field {
+    /// Name in TypeScript.
+    pub name: String,
+    /// Name in Rust.
+    pub rust: String,
+    /// Field type.
+    #[serde(rename = "type")]
+    pub ty: ComputeType,
+    /// Source documentation.
+    pub docs: String,
+}
+
+/// A struct that crosses the boundary.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Record {
+    /// Struct name, the same on both sides.
+    pub name: String,
+    /// Source documentation.
+    pub docs: String,
+    /// Fields in declaration order.
+    pub fields: Vec<Field>,
+}
+
+/// A function eligible for a binding.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Export {
+    /// Stable identity, `<module>#<rust path>`. It names the binding in every artifact.
+    pub id: String,
+    /// Name in TypeScript.
+    pub name: String,
+    /// Path inside the crate, such as `invoices::calculate_total`.
+    pub rust: String,
+    /// Source documentation.
+    pub docs: String,
+    /// Parameters in order.
+    pub params: Vec<Field>,
+    /// Success value.
+    pub result: ComputeType,
+    /// Error value of a `Result`, when the function returns one.
+    pub error: Option<ComputeType>,
+}
+
+/// Why an annotated item cannot be bound.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Diagnostic {
+    /// Source file, relative to the crate.
+    pub file: String,
+    /// The item, such as `fn parse`.
+    pub item: String,
+    /// What is unsupported.
+    pub message: String,
+}
+
+/// Everything a compute crate offers.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Interface {
+    /// Version of this description.
+    pub abi: u32,
+    /// Logical module name, used in `virtual:joinbud/compute/<module>`.
+    pub module: String,
+    /// Eligible functions, sorted by id.
+    pub exports: Vec<Export>,
+    /// Records the exports mention, sorted by name.
+    pub types: Vec<Record>,
+    /// Annotated items that were rejected.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+fn invalid(message: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message.into())
+}
+
+fn docs(attrs: &[Attribute]) -> String {
+    let mut lines = Vec::new();
+    for attr in attrs {
+        if let Meta::NameValue(pair) = &attr.meta
+            && pair.path.is_ident("doc")
+            && let Expr::Lit(value) = &pair.value
+            && let Lit::Str(text) = &value.lit
+        {
+            lines.push(text.value().trim().to_owned());
+        }
+    }
+    lines.join("\n").trim().to_owned()
+}
+
+fn has(attrs: &[Attribute], name: &str) -> bool {
+    attrs
+        .iter()
+        .any(|a| a.path().segments.last().is_some_and(|s| s.ident == name))
+}
+
+fn derives(attrs: &[Attribute], name: &str) -> bool {
+    attrs
+        .iter()
+        .any(|a| a.path().is_ident("derive") && a.meta.to_token_stream().to_string().contains(name))
+}
+
+fn camel_fields(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        a.path().is_ident("serde")
+            && a.meta
+                .to_token_stream()
+                .to_string()
+                .replace(' ', "")
+                .contains("rename_all=\"camelCase\"")
+    })
+}
+
+fn camel(name: &str) -> String {
+    let mut out = String::new();
+    let mut upper = false;
+    for ch in name.chars() {
+        if ch == '_' {
+            upper = !out.is_empty();
+        } else if upper {
+            out.extend(ch.to_uppercase());
+            upper = false;
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn generic_argument(segment: &syn::PathSegment) -> Option<&Type> {
+    let syn::PathArguments::AngleBracketed(list) = &segment.arguments else {
+        return None;
+    };
+    match (list.args.len(), list.args.first()) {
+        (1, Some(syn::GenericArgument::Type(inner))) => Some(inner),
+        _ => None,
+    }
+}
+
+fn convert(ty: &Type) -> Result<ComputeType, String> {
+    let text = || ty.to_token_stream().to_string().replace(' ', "");
+    let Type::Path(path) = ty else {
+        return Err(format!("`{}` cannot cross the compute boundary", text()));
+    };
+    if path.qself.is_some() || path.path.segments.len() != 1 {
+        return Err(format!("`{}` must be a plain type name", text()));
+    }
+    let segment = &path.path.segments[0];
+    let name = segment.ident.to_string();
+    let inner = generic_argument(segment);
+    Ok(match (name.as_str(), inner) {
+        ("bool", None) => ComputeType::Bool,
+        ("String", None) => ComputeType::String,
+        ("u8" | "u16" | "u32" | "i8" | "i16" | "i32", None) => ComputeType::Int { rust: name },
+        ("u64" | "i64", None) => ComputeType::BigInt { rust: name },
+        ("f32" | "f64", None) => ComputeType::Float { rust: name },
+        ("usize" | "isize", None) => {
+            return Err(format!(
+                "`{name}` has a target-dependent size; use a fixed width"
+            ));
+        }
+        ("Option", Some(of)) => ComputeType::Option {
+            of: Box::new(convert(of)?),
+        },
+        ("Vec", Some(of)) => match convert(of)? {
+            ComputeType::Int { rust } if rust == "u8" => ComputeType::Bytes,
+            of => ComputeType::List { of: Box::new(of) },
+        },
+        (_, None) if segment.arguments.is_none() => ComputeType::Record { name },
+        _ => return Err(format!("`{}` is not a supported compute type", text())),
+    })
+}
+
+fn mentions(ty: &ComputeType, out: &mut Vec<String>) {
+    match ty {
+        ComputeType::Record { name } => out.push(name.clone()),
+        ComputeType::Option { of } | ComputeType::List { of } => mentions(of, out),
+        _ => {}
+    }
+}
+
+#[derive(Default)]
+struct Found {
+    exports: Vec<Export>,
+    records: Vec<Record>,
+    diagnostics: Vec<Diagnostic>,
+}
+
+fn function(module: &str, path: &[String], item: &syn::ItemFn) -> Result<Export, String> {
+    let sig = &item.sig;
+    if !matches!(item.vis, Visibility::Public(_)) {
+        return Err("an exported function must be `pub`".into());
+    }
+    if !sig.generics.params.is_empty() || sig.asyncness.is_some() || sig.unsafety.is_some() {
+        return Err("generic, async and unsafe functions cannot be exported".into());
+    }
+    let mut params = Vec::new();
+    for arg in &sig.inputs {
+        let FnArg::Typed(arg) = arg else {
+            return Err("methods cannot be exported".into());
+        };
+        let Pat::Ident(name) = &*arg.pat else {
+            return Err("parameters must be plain names".into());
+        };
+        let rust = name.ident.to_string();
+        params.push(Field {
+            name: camel(&rust),
+            rust,
+            ty: convert(&arg.ty)?,
+            docs: String::new(),
+        });
+    }
+    let (result, error) = match &sig.output {
+        ReturnType::Default => return Err("an exported function must return a value".into()),
+        ReturnType::Type(_, ty) => match &**ty {
+            Type::Path(p) if p.path.segments.len() == 1 && p.path.segments[0].ident == "Result" => {
+                let syn::PathArguments::AngleBracketed(list) = &p.path.segments[0].arguments else {
+                    return Err("`Result` needs a value and an error type".into());
+                };
+                let mut types = list.args.iter().filter_map(|a| match a {
+                    syn::GenericArgument::Type(t) => Some(t),
+                    _ => None,
+                });
+                match (types.next(), types.next()) {
+                    (Some(ok), Some(err)) => (convert(ok)?, Some(convert(err)?)),
+                    _ => return Err("`Result` needs a value and an error type".into()),
+                }
+            }
+            ty => (convert(ty)?, None),
+        },
+    };
+    let rust = [path, &[sig.ident.to_string()]].concat().join("::");
+    Ok(Export {
+        id: format!("{module}#{rust}"),
+        name: camel(&sig.ident.to_string()),
+        rust,
+        docs: docs(&item.attrs),
+        params,
+        result,
+        error,
+    })
+}
+
+fn record(item: &syn::ItemStruct) -> Result<Record, String> {
+    let Fields::Named(named) = &item.fields else {
+        return Err("a compute type must have named fields".into());
+    };
+    if !item.generics.params.is_empty() {
+        return Err("a compute type cannot be generic".into());
+    }
+    let camel_case = camel_fields(&item.attrs);
+    let mut fields = Vec::new();
+    for field in &named.named {
+        let rust = field
+            .ident
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        if !matches!(field.vis, Visibility::Public(_)) {
+            return Err(format!("field `{rust}` must be `pub`"));
+        }
+        fields.push(Field {
+            name: if camel_case {
+                camel(&rust)
+            } else {
+                rust.clone()
+            },
+            rust,
+            ty: convert(&field.ty)?,
+            docs: docs(&field.attrs),
+        });
+    }
+    Ok(Record {
+        name: item.ident.to_string(),
+        docs: docs(&item.attrs),
+        fields,
+    })
+}
+
+fn items(module: &str, file: &str, path: &mut Vec<String>, list: &[Item], found: &mut Found) {
+    for item in list {
+        let (label, outcome) = match item {
+            Item::Fn(f) if has(&f.attrs, "export") => (
+                format!("fn {}", f.sig.ident),
+                function(module, path, f).map(|e| found.exports.push(e)),
+            ),
+            Item::Struct(s) if derives(&s.attrs, "ComputeType") => (
+                format!("struct {}", s.ident),
+                record(s).map(|r| found.records.push(r)),
+            ),
+            Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content {
+                    path.push(m.ident.to_string());
+                    items(module, file, path, inner, found);
+                    path.pop();
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        if let Err(message) = outcome {
+            found.diagnostics.push(Diagnostic {
+                file: file.into(),
+                item: label,
+                message,
+            });
+        }
+    }
+}
+
+fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) -> io::Result<()> {
+    let mut entries: Vec<_> = fs::read_dir(dir)?.collect::<Result<_, _>>()?;
+    entries.sort_by_key(fs::DirEntry::path);
+    for entry in entries {
+        let path = entry.path();
+        // Links are not followed: a crate cannot pull in source from outside itself.
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            sources(&path, out)?;
+        } else if kind.is_file() && path.extension().is_some_and(|e| e == "rs") {
+            out.push(path);
+            if out.len() > MAX_SOURCE_FILES {
+                return Err(invalid("compute crate has too many source files"));
+            }
+        }
+    }
+    Ok(())
+}
+
+// ponytail: the module path comes from the file path (`src/a/b.rs` is `a::b`). `#[path]`
+// attributes and private modules are not resolved; rustc reports those when the generated
+// entry is compiled. Resolve the real module tree if that proves too late.
+fn module_path(src: &Path, file: &Path) -> Vec<String> {
+    let relative = file.strip_prefix(src).unwrap_or(file).with_extension("");
+    let mut parts: Vec<String> = relative
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    if parts
+        .last()
+        .is_some_and(|last| last == "lib" || last == "mod")
+    {
+        parts.pop();
+    }
+    parts
+}
+
+fn package_name(manifest: &str) -> Option<String> {
+    let mut in_package = false;
+    for line in manifest.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_package = line == "[package]";
+        } else if in_package
+            && let Some(rest) = line.strip_prefix("name")
+            && let Some(value) = rest.trim_start().strip_prefix('=')
+        {
+            return Some(value.trim().trim_matches('"').to_owned());
+        }
+    }
+    None
+}
+
+/// Read the compute interface of the crate at `root`.
+///
+/// # Errors
+/// Fails when the crate cannot be read, a source file does not parse, two exports share a
+/// TypeScript name, or an export mentions a type that is not a compute type in this crate.
+pub fn discover(root: &Path) -> io::Result<Interface> {
+    let manifest = String::from_utf8(read_regular(&root.join("Cargo.toml"), MAX_SOURCE_BYTES)?)
+        .map_err(|_| invalid("Cargo.toml is not UTF-8"))?;
+    let package =
+        package_name(&manifest).ok_or_else(|| invalid("Cargo.toml has no package name"))?;
+    let module = package.replace('-', "_");
+    if module.is_empty()
+        || !module
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err(invalid("compute crate name must be an identifier"));
+    }
+    let src = root.join("src");
+    let mut files = Vec::new();
+    sources(&src, &mut files)?;
+    let mut found = Found::default();
+    for file in files {
+        let text = String::from_utf8(read_regular(&file, MAX_SOURCE_BYTES)?)
+            .map_err(|_| invalid(format!("{} is not UTF-8", file.display())))?;
+        let name = file
+            .strip_prefix(root)
+            .unwrap_or(&file)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let parsed = syn::parse_file(&text).map_err(|e| invalid(format!("{name}: {e}")))?;
+        items(
+            &module,
+            &name,
+            &mut module_path(&src, &file),
+            &parsed.items,
+            &mut found,
+        );
+    }
+    found.exports.sort_by(|a, b| a.id.cmp(&b.id));
+    found.records.sort_by(|a, b| a.name.cmp(&b.name));
+    for pair in found.records.windows(2) {
+        if pair[0].name == pair[1].name {
+            return Err(invalid(format!(
+                "two compute types are named `{}`",
+                pair[0].name
+            )));
+        }
+    }
+    let mut names: Vec<&str> = found.exports.iter().map(|e| e.name.as_str()).collect();
+    names.sort_unstable();
+    if let Some(pair) = names.windows(2).find(|pair| pair[0] == pair[1]) {
+        return Err(invalid(format!(
+            "two exports are named `{}` in TypeScript",
+            pair[0]
+        )));
+    }
+    let mut used = Vec::new();
+    for export in &found.exports {
+        for field in &export.params {
+            mentions(&field.ty, &mut used);
+        }
+        mentions(&export.result, &mut used);
+        if let Some(error) = &export.error {
+            mentions(error, &mut used);
+        }
+    }
+    let mut next = 0;
+    while next < used.len() {
+        let name = used[next].clone();
+        next += 1;
+        let record = found
+            .records
+            .iter()
+            .find(|r| r.name == name)
+            .ok_or_else(|| {
+                invalid(format!(
+                    "`{name}` is used by an export but does not derive ComputeType"
+                ))
+            })?;
+        for field in &record.fields {
+            let before = used.len();
+            mentions(&field.ty, &mut used);
+            // A type that mentions itself would never finish; keep each name once.
+            let fresh: Vec<String> = used.drain(before..).collect();
+            for name in fresh {
+                if !used.contains(&name) {
+                    used.push(name);
+                }
+            }
+        }
+    }
+    found.records.retain(|r| used.contains(&r.name));
+    Ok(Interface {
+        abi: COMPUTE_ABI,
+        module,
+        exports: found.exports,
+        types: found.records,
+        diagnostics: found.diagnostics,
+    })
+}
+
+/// Rust source of the application entry that exports exactly `live`.
+///
+/// Each wrapper is exported under its binding id, so the artifact's export list can be
+/// compared with the manifest directly.
+///
+/// # Errors
+/// Fails when `live` names an id the interface does not offer: the manifest and the crate
+/// have drifted apart, and linking would silently drop a binding the application calls.
+pub fn entry(interface: &Interface, live: &[String]) -> Result<String, String> {
+    let mut ids: Vec<&String> = live.iter().collect();
+    ids.sort();
+    ids.dedup();
+    let mut out = String::from(
+        "// Generated by Joinbud. Exports only the bindings that retained application code calls.\n",
+    );
+    for (index, id) in ids.iter().enumerate() {
+        let export = interface
+            .exports
+            .iter()
+            .find(|e| &&e.id == id)
+            .ok_or_else(|| format!("unknown compute export `{id}`"))?;
+        // ponytail: the wrapper only pins the function for the linker. Iteration 2.1 replaces
+        // the body with argument decoding, the call and result encoding.
+        out.push_str(&format!(
+            "\n#[unsafe(export_name = {id:?})]\npub extern \"C\" fn jb_export_{index}() -> usize {{\n    {}::{} as usize\n}}\n",
+            interface.module, export.rust
+        ));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compute/fixtures/accounting")
+    }
+
+    #[test]
+    fn reads_eligible_exports_types_and_documentation() {
+        let found = discover(&fixture()).unwrap();
+        assert_eq!(found.module, "accounting");
+        let ids: Vec<_> = found.exports.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["accounting#calculate_average", "accounting#calculate_total"]
+        );
+        let total = &found.exports[1];
+        assert_eq!(total.name, "calculateTotal");
+        assert_eq!(
+            total.params[0].ty,
+            ComputeType::Record {
+                name: "TotalInput".into()
+            }
+        );
+        assert_eq!(total.error, Some(ComputeType::String));
+        assert!(total.docs.starts_with("Multiplies quantity by unit price"));
+        let input = found.types.iter().find(|t| t.name == "TotalInput").unwrap();
+        assert_eq!(input.fields[1].name, "unitPriceMinor");
+        assert_eq!(
+            input.fields[1].ty,
+            ComputeType::BigInt { rust: "i64".into() }
+        );
+        assert_eq!(
+            found.exports[0].params[0].ty,
+            ComputeType::List {
+                of: Box::new(ComputeType::Float { rust: "f64".into() })
+            }
+        );
+        assert!(found.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn rejects_unsupported_signatures_with_a_reason() {
+        let dir = std::env::temp_dir().join(format!("jb-compute-{}", std::process::id()));
+        fs::create_dir_all(dir.join("src/nested")).unwrap();
+        fs::write(dir.join("Cargo.toml"), "[package]\nname = \"bad-case\"\n").unwrap();
+        fs::write(
+            dir.join("src/lib.rs"),
+            "#[export] pub fn size(n: usize) -> u32 { 0 }\n\
+             #[export] pub fn borrowed(s: &str) -> u32 { 0 }\n\
+             #[export] fn private() -> u32 { 0 }\n\
+             #[export] pub fn generic<T>(t: T) -> u32 { 0 }\n\
+             #[export] pub fn fine(n: u8) -> Option<Vec<u8>> { None }\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("src/nested/mod.rs"),
+            "#[export] pub fn deep() -> bool { true }\n",
+        )
+        .unwrap();
+        let found = discover(&dir).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let ids: Vec<_> = found.exports.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, ["bad_case#fine", "bad_case#nested::deep"]);
+        assert_eq!(
+            found.exports[0].result,
+            ComputeType::Option {
+                of: Box::new(ComputeType::Bytes)
+            }
+        );
+        let rejected: Vec<_> = found.diagnostics.iter().map(|d| d.item.as_str()).collect();
+        assert_eq!(
+            rejected,
+            ["fn size", "fn borrowed", "fn private", "fn generic"]
+        );
+        assert!(found.diagnostics[0].message.contains("target-dependent"));
+    }
+
+    #[test]
+    fn entry_exports_only_the_live_set() {
+        let found = discover(&fixture()).unwrap();
+        let source = entry(&found, &["accounting#calculate_total".into()]).unwrap();
+        assert!(source.contains("export_name = \"accounting#calculate_total\""));
+        assert!(source.contains("accounting::calculate_total as usize"));
+        assert!(!source.contains("calculate_average"));
+        assert!(entry(&found, &[]).unwrap().lines().count() == 1);
+        assert!(entry(&found, &["accounting#missing".into()]).is_err());
+    }
+}
