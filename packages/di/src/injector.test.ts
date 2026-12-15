@@ -348,3 +348,27 @@ test('activation rollback prevents reentrant parent disposal and allows a clean 
   root.dispose();
   expect(started).toBe(0);
 });
+
+test('a failing service effect reaches the injector handler and children inherit it', async () => {
+  const errors: unknown[] = [];
+  const trigger = signal(0);
+  const noisy = service(
+    () => {
+      effect(() => {
+        if (trigger() === 1) throw new Error('boom');
+      });
+      return {};
+    },
+    { name: 'noisy', providedIn: null },
+  );
+  const root = createInjector({ onError: (error) => errors.push(error) });
+  const child = root.createChild({ providers: [noisy] });
+  root.activate();
+  child.activate();
+  child.get(noisy);
+  await Promise.resolve();
+  trigger.set(1);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(errors.map(String)).toEqual(['Error: boom']);
+  root.dispose();
+});

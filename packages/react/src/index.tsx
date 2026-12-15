@@ -25,6 +25,8 @@ export interface InjectionProviderProps {
   providers?: readonly Provider[];
   /** Externally managed injector. Its creator controls activation and final disposal. */
   injector?: Injector;
+  /** Receives failures from effects owned by services created at this boundary. */
+  onError?: (error: unknown) => void;
   /** Descendants that can resolve values at this boundary. */
   children?: ReactNode;
 }
@@ -39,10 +41,9 @@ export function InjectionProvider(props: InjectionProviderProps): ReactNode {
   const [lease] = useState(() => {
     if (props.injector && props.providers)
       throw new Error('Supply an injector or providers, not both');
+    const options = { providers: props.providers, onError: props.onError };
     const injector =
-      props.injector ??
-      parent?.createChild({ providers: props.providers }) ??
-      createInjector({ providers: props.providers });
+      props.injector ?? parent?.createChild(options) ?? createInjector(options);
     return {
       injector,
       parent,
