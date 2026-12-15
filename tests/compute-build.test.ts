@@ -103,6 +103,13 @@ test('DCE-04: browser and server builds of one source carry only their own bindi
   // The server-only function is not an export of the browser module.
   const wasm = readFileSync(join(client.outDir, client.manifest.artifact.file));
   expect(functions(wasm)).toEqual([TOTAL, 'jb_alloc', 'jb_free']);
+  // The server build carries its own module inside the bundle and runs it without a fetch.
+  expect(server.manifest.artifact.file).toBeNull();
+  expect(server.files.filter((f) => f.endsWith('.wasm'))).toEqual([]);
+  const entry = server.files.find((f) => /^split\.m?js$/.test(f)) as string;
+  await import(join(server.outDir, entry));
+  const run = (globalThis as { joinbudSplit?: () => Promise<unknown> }).joinbudSplit;
+  expect(await run?.()).toBe(2);
 }, 300_000);
 
 test('A-36: a final build whose live set differs from the analysis build publishes nothing', async () => {

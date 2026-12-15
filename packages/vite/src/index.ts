@@ -61,6 +61,7 @@ export interface JoinbudOptions {
 }
 
 const computePrefix = 'virtual:joinbud/compute/';
+const computeModule = 'virtual:joinbud/compute-module';
 
 // The wire layout of a value, in the form @joinbud/compute reads: scalars by Rust type name,
 // records with their fields inlined in order.
@@ -123,7 +124,10 @@ async function entryManifest(crateRoot: string, crate: string) {
 }
 
 interface Artifact {
-  ref: string;
+  /** Browser builds: the emitted asset. */
+  ref?: string;
+  /** Server builds: the module's bytes, carried in a lazily imported chunk. */
+  inline?: string;
   sha256: string;
   bytes: number;
   toolchain: string;
@@ -153,9 +157,15 @@ async function compile(dir: string, target: string) {
 function bindings(found: ComputeInterface, artifact: Artifact | undefined) {
   const lines = ["import { call } from '@joinbud/compute';"];
   // Unused unless a binding below survives, so a build with no live binding drops it too.
-  if (artifact)
+  if (artifact?.ref)
     lines.push(
       `const source = () => fetch(new URL(import.meta.ROLLUP_FILE_URL_${artifact.ref}, import.meta.url));`,
+    );
+  // A server has no URL to fetch from and may be packed into one file, so its module rides
+  // in a chunk of its own, imported on the first call.
+  else if (artifact)
+    lines.push(
+      `const source = () => import(${JSON.stringify(computeModule)}).then((m) => m.default);`,
     );
   for (const item of found.exports) {
     const params = item.params.map((p) => p.name);
@@ -321,8 +331,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         const live = twoPass ? analysed.get(this.environment.name) : undefined;
         if (twoPass && !live)
           throw new Error(`The analysis build produced no ${this.environment.name} environment`);
-        // The module is compiled for the browser build. Server execution arrives later.
-        if (live?.length && this.environment.config.consumer === 'client') {
+        if (live?.length) {
           const dir = resolve(root, '.joinbud/compute', this.environment.name);
           await mkdir(resolve(dir, 'src'), { recursive: true });
           await writeFile(resolve(dir, 'Cargo.toml'), await entryManifest(crateRoot, crate));
@@ -331,8 +340,11 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
             await s.schedule(() => s.host.computeEntry(crateRoot, live, build)),
           );
           const { wasm, toolchain } = await compile(dir, resolve(root, '.joinbud/compute/target'));
+          const server = this.environment.config.consumer !== 'client';
           s.artifact = {
-            ref: this.emitFile({ type: 'asset', name: 'compute.wasm', source: wasm }),
+            ...(server
+              ? { inline: wasm.toString('base64') }
+              : { ref: this.emitFile({ type: 'asset', name: 'compute.wasm', source: wasm }) }),
             sha256: createHash('sha256').update(wasm).digest('hex'),
             bytes: wasm.length,
             toolchain,
@@ -342,9 +354,13 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       if (options.routes) await generate(this.environment.name, (p) => this.addWatchFile(p));
     },
     resolveId(id) {
-      if (id.startsWith(computePrefix)) return `\0${id}`;
+      if (id === computeModule || id.startsWith(computePrefix)) return `\0${id}`;
     },
     load(id) {
+      if (id === `\0${computeModule}`) {
+        const inline = state(this.environment.name).artifact?.inline;
+        return `export default Uint8Array.from(atob(${JSON.stringify(inline ?? '')}), (c) => c.charCodeAt(0));`;
+      }
       if (!id.startsWith(`\0${computePrefix}`)) return;
       const name = id.slice(computePrefix.length + 1);
       const crate = state(this.environment.name).compute.get(name);
@@ -466,7 +482,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                   generation: s.build,
                   target: 'wasm32-unknown-unknown',
                   artifact: artifact && {
-                    file: this.getFileName(artifact.ref),
+                    file: artifact.ref ? this.getFileName(artifact.ref) : null,
                     sha256: artifact.sha256,
                     bytes: artifact.bytes,
                     profile: 'release, opt-level=s, lto, panic=abort, strip',

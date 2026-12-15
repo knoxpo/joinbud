@@ -447,12 +447,13 @@
   {
     "name": "call",
     "description": "Call one compute function. Generated bindings call this; application code imports the\nbindings from `virtual:joinbud/compute/<crate>` instead.",
-    "signature": "export declare function call(exportId: string, signature: ComputeSignature, args: readonly unknown[], options?: ComputeCallOptions): Promise<unknown>;",
+    "signature": "export declare function call(exportId: string, signature: ComputeSignature, args: readonly unknown[], options?: ComputeCallOptions, source?: () => ComputeSource | Promise<ComputeSource>): Promise<unknown>;",
     "notes": [
       "@param exportId - Identity of the binding, `<module>#<rust path>`.",
       "@param signature - Wire layout of its parameters, result and error value.",
       "@param args - Arguments in parameter order. They are validated before anything is loaded.",
       "@param options - Per-call controls.",
+      "@param source - Loader of the module this binding was built with. `provideCompute` wins.",
       "@returns The decoded result. Rejects with a {@link ComputeError}."
     ],
     "packageName": "@joinbud/compute",
@@ -717,7 +718,7 @@
   {
     "name": "ComputeCallOptions",
     "description": "Per-call controls.",
-    "signature": "export interface ComputeCallOptions {\n    signal?: AbortSignal;\n}",
+    "signature": "export interface ComputeCallOptions {\n    signal?: AbortSignal;\n    background?: boolean;\n    timeoutMs?: number;\n}",
     "notes": [],
     "packageName": "@joinbud/compute",
     "interfaceTable": true,
@@ -725,12 +726,24 @@
     "members": [
       {
         "name": "signal",
-        "description": "Cancels delivery of the result. Work already running is not interrupted.",
+        "description": "Cancels the call. A queued call never starts; a running background call is stopped; a call\nrunning on this thread finishes but its result is dropped.",
         "signature": "signal?: AbortSignal;",
+        "notes": []
+      },
+      {
+        "name": "background",
+        "description": "Run in the shared compute worker so this thread stays responsive.",
+        "signature": "background?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "timeoutMs",
+        "description": "Background calls only: stop the call and reject with `TIMEOUT` after this many milliseconds.",
+        "signature": "timeoutMs?: number;",
         "notes": []
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/compute-resource"]
   },
   {
     "name": "computed",
@@ -871,6 +884,73 @@
         "name": "diagnostics",
         "description": "Annotated items that cannot be bound, each with the reason.",
         "signature": "diagnostics: readonly {\n    file: string;\n    item: string;\n    message: string;\n}[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "computeResource",
+    "description": "Bind a compute function to the resource lifecycle. A compute call is asynchronous, so it\ncannot be the body of a `computed`; this gives it status, the last value, cancellation of\nsuperseded runs and server-to-browser transfer instead.",
+    "signature": "export declare function computeResource<P, V>(options: ComputeResourceOptions<P, V>): Resource<V>;",
+    "notes": [
+      "@typeParam P - Argument the function takes.",
+      "@typeParam V - Value it resolves with.",
+      "@param options - Parameters, the function, and optional owner, policy and transfer.",
+      "@returns A resource whose value is the latest result."
+    ],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-resource"]
+  },
+  {
+    "name": "ComputeResourceOptions",
+    "description": "A compute result as a resource: recomputed when its parameters change.",
+    "signature": "export interface ComputeResourceOptions<P, V> {\n    params: () => P;\n    compute: (params: P, options?: ComputeCallOptions) => Promise<V>;\n    owner?: ReactiveScope;\n    policy?: ResourcePolicy<P, V>;\n    background?: boolean;\n    transfer?: Omit<ResourceTransferPolicy<P, V>, 'encode' | 'decode'> & Partial<Pick<ResourceTransferPolicy<P, V>, 'encode' | 'decode'>>;\n}",
+    "notes": [
+      "@typeParam P - Argument the function takes.",
+      "@typeParam V - Value it resolves with."
+    ],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "params",
+        "description": "Synchronous read of the arguments. Signals read here decide when to compute again.",
+        "signature": "params: () => P;",
+        "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "A generated compute binding, or any function with its shape.",
+        "signature": "compute: (params: P, options?: ComputeCallOptions) => Promise<V>;",
+        "notes": []
+      },
+      {
+        "name": "owner",
+        "description": "Owner that activates and releases the resource.",
+        "signature": "owner?: ReactiveScope;",
+        "notes": []
+      },
+      {
+        "name": "policy",
+        "description": "Timing, retry and cache settings, as for any resource.",
+        "signature": "policy?: ResourcePolicy<P, V>;",
+        "notes": []
+      },
+      {
+        "name": "background",
+        "description": "Run each computation in the shared compute worker.",
+        "signature": "background?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "transfer",
+        "description": "Send the server's result to the browser so it is not computed again there. The value is\nencoded with {@link encodeComputeValue} unless `encode` and `decode` are given.",
+        "signature": "transfer?: Omit<ResourceTransferPolicy<P, V>, 'encode' | 'decode'> & Partial<Pick<ResourceTransferPolicy<P, V>, 'encode' | 'decode'>>;",
         "notes": []
       }
     ],
@@ -1171,6 +1251,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/compute-resource",
       "/docs/examples/observable",
       "/docs/examples/reactivity",
       "/docs/examples/signals-effects",
@@ -1281,6 +1362,20 @@
     "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
+    "name": "decodeComputeValue",
+    "description": "Restore a value encoded by {@link encodeComputeValue}. The input is treated as untrusted:\nanything that is not plain data, an unknown tag or excessive nesting is rejected.",
+    "signature": "export declare function decodeComputeValue(payload: unknown): unknown;",
+    "notes": [
+      "@param payload - Parsed JSON from a transfer.",
+      "@returns The original compute value."
+    ],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-resource"]
+  },
+  {
     "name": "default",
     "description": "The Joinbud plugin for Bun's development server, with routes and transforms enabled. List it in\n`bunfig.toml` under `[serve.static] plugins`; it uses the compiler the `joinbud` CLI selects.",
     "signature": "_default: Bun.BunPlugin",
@@ -1373,6 +1468,17 @@
       "/docs/examples/signals-react-effect",
       "/docs/examples/signals-scopes"
     ]
+  },
+  {
+    "name": "encodeComputeValue",
+    "description": "Turn a compute value into plain JSON without losing anything: a bigint, bytes, NaN, an\ninfinity or negative zero becomes a tagged record that {@link decodeComputeValue} restores.",
+    "signature": "export declare function encodeComputeValue(value: unknown): unknown;",
+    "notes": ["@param value - A value a compute function returned.", "@returns JSON-safe data."],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-resource"]
   },
   {
     "name": "EntryContext",
@@ -2888,7 +2994,7 @@
       },
       {
         "name": "compute",
-        "description": "Rust compute crates, as directories relative to the project root. Each is importable as\n`virtual:joinbud/compute/<crate name>`. A function is part of the build only when code\nthat survives bundling calls it; with none, the build contains no compute output at all.",
+        "description": "The application's Rust compute crate, as a directory relative to the project root, in a\none-element list. It is importable as `virtual:joinbud/compute/<crate name>`. A production\nbuild compiles one WebAssembly module exporting only the functions that code surviving\nbundling calls; with none, the build contains no compute output at all. Compiling needs\n`cargo` and the `wasm32-unknown-unknown` target.",
         "signature": "compute?: readonly string[];",
         "notes": []
       }
@@ -3785,7 +3891,7 @@
   },
   {
     "name": "provideCompute",
-    "description": "Say where the compiled compute module comes from. Nothing is fetched or instantiated until\nthe first call, and concurrent first calls share one instantiation. Calling this again\nreplaces the module for later calls.",
+    "description": "Say where the compiled compute module comes from, instead of the module a build generated.\nNothing is fetched or instantiated until the first call, and concurrent first calls share\none instantiation. Calling this again replaces the module for later calls. Use it on a\nserver, in tests, or to host the module yourself.",
     "signature": "export declare function provideCompute(load: () => ComputeSource | Promise<ComputeSource>): void;",
     "notes": [
       "@param load - Returns the WebAssembly bytes, a compiled module, or a fetch response."
@@ -5946,6 +6052,7 @@
     "examples": [
       "/docs/examples/cart-joinbud",
       "/docs/examples/compiler-build",
+      "/docs/examples/compute-resource",
       "/docs/examples/counter",
       "/docs/examples/di-hierarchy",
       "/docs/examples/di-lifecycle",

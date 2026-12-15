@@ -11,5 +11,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/index.ts", "src/worker.ts"]
+  "include": ["src/index.ts", "src/worker.ts", "src/resource.ts"]
 }
