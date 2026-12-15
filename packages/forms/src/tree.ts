@@ -391,11 +391,18 @@ function allocate(
   }));
   n.children.set(children);
   const view = <T>(read: () => T) => locked(n, computed(read));
-  const combined = (key: 'dirty' | 'touched') =>
-    view(() => flags[key]() || n.children().some((c) => c.node.api[key]()));
-  const inherited = (key: 'disabled' | 'readonly' | 'hidden') =>
-    view(() => flags[key]() || (parent?.api[key]() ?? false));
-  const disabled = inherited('disabled');
+  // Most controls are never asked for most of these. Each is built on first access and
+  // then keeps one identity, as an eagerly created signal would.
+  const lazily = <T>(read: () => T) => {
+    let made: ReadonlySignal<T> | undefined;
+    return () => {
+      made ??= view(read);
+      return made;
+    };
+  };
+  const expose = (key: string, get: () => unknown) =>
+    Object.defineProperty(n.api, key, { get, enumerable: true });
+  const disabled = view(() => flags.disabled() || (parent?.api.disabled() ?? false));
   const status: ReadonlySignal<FormStatus> = view(() => {
     if (disabled()) return 'disabled';
     const statuses = n.children().map((c) => c.node.api.status());
@@ -411,27 +418,51 @@ function allocate(
     if (n.issues().length || statuses.includes('invalid')) return 'invalid';
     return statuses.includes('unvalidated') ? 'unvalidated' : 'valid';
   });
+  const initialValue = lazily(() => n.base().value);
+  const touched = lazily(() => flags.touched() || n.children().some((c) => c.node.api.touched()));
+  const modified = lazily(
+    () =>
+      !equal(n.api.value(), n.base().value) ||
+      n
+        .children()
+        .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
+  );
+  const readonly = lazily(() => flags.readonly() || (parent?.api.readonly() ?? false));
+  const hidden = lazily(() => flags.hidden() || (parent?.api.hidden() ?? false));
+  const valid = lazily(() => status() === 'valid');
+  const invalid = lazily(() => status() === 'invalid');
+  const pending = lazily(() => status() === 'pending');
   n.api = {
     id,
     isDisposed: () => !n.alive,
     value: view(() => assembled(n)),
-    initialValue: view(() => n.base().value),
-    dirty: combined('dirty'),
-    touched: combined('touched'),
-    modified: view(
-      () =>
-        !equal(n.api.value(), n.base().value) ||
-        n
-          .children()
-          .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
-    ),
+    get initialValue() {
+      return initialValue();
+    },
+    dirty: view(() => flags.dirty() || n.children().some((c) => c.node.api.dirty())),
+    get touched() {
+      return touched();
+    },
+    get modified() {
+      return modified();
+    },
     disabled,
-    readonly: inherited('readonly'),
-    hidden: inherited('hidden'),
+    get readonly() {
+      return readonly();
+    },
+    get hidden() {
+      return hidden();
+    },
     status,
-    valid: view(() => status() === 'valid'),
-    invalid: view(() => status() === 'invalid'),
-    pending: view(() => status() === 'pending'),
+    get valid() {
+      return valid();
+    },
+    get invalid() {
+      return invalid();
+    },
+    get pending() {
+      return pending();
+    },
     errors: locked(n, n.issues),
     setValue(input, options) {
       live(n);
@@ -473,24 +504,24 @@ function allocate(
     },
   };
   if (shape.kind === 'group' || shape.kind === 'record') {
-    const mapping = view(() =>
+    const mapping = lazily(() =>
       Object.freeze(Object.fromEntries(n.children().map((c) => [c.key, c.node.api]))),
     );
     if (shape.kind === 'group') {
-      Object.defineProperty(n.api, 'fields', { get: () => mapping() });
+      Object.defineProperty(n.api, 'fields', { get: () => mapping()() });
       Object.assign(n.api, {
         patchValue(patch: Record<string, unknown>, opts?: EditOptions) {
           live(n);
           n.api.setValue(patched(n, patch), opts);
         },
       });
-    } else
+    } else {
+      expose('controls', mapping);
       Object.assign(n.api, {
-        controls: mapping,
         put(key: string, v: unknown, opts?: EditOptions) {
           live(n);
           n.api.setValue({ ...(n.api.value.peek() as object), [key]: v }, opts);
-          return mapping.peek()[key];
+          return mapping().peek()[key];
         },
         remove(key: string, opts?: EditOptions) {
           live(n);
@@ -500,17 +531,18 @@ function allocate(
           n.api.setValue(copy, opts);
         },
       });
-  } else if (shape.kind === 'array')
-    arrayMethods(
-      n,
-      view(() => Object.freeze(n.children().map((c) => c.node.api))),
+    }
+  } else if (shape.kind === 'array' || shape.kind === 'tuple') {
+    expose(
+      'controls',
+      lazily(() => Object.freeze(n.children().map((c) => c.node.api))),
     );
-  else if (shape.kind === 'tuple')
-    Object.assign(n.api, {
-      controls: view(() => Object.freeze(n.children().map((c) => c.node.api))),
-    });
-  else if (shape.kind === 'nullable' || shape.kind === 'variant')
-    Object.assign(n.api, { branch: view(() => n.children()[0]?.node.api ?? null) });
+    if (shape.kind === 'array') arrayMethods(n);
+  } else if (shape.kind === 'nullable' || shape.kind === 'variant')
+    expose(
+      'branch',
+      lazily(() => n.children()[0]?.node.api ?? null),
+    );
   n.base.set(capture(n));
   if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
     Object.defineProperty(n.api, Symbol.for('joinbud.inspect.v1'), {
@@ -526,7 +558,7 @@ function allocate(
   return n;
 }
 
-function arrayMethods(n: State, controls: ReadonlySignal<readonly FormNode<unknown>[]>) {
+function arrayMethods(n: State) {
   function existing(i: number) {
     live(n);
     if (!Number.isSafeInteger(i) || i < 0 || i >= n.children.peek().length)
@@ -617,7 +649,6 @@ function arrayMethods(n: State, controls: ReadonlySignal<readonly FormNode<unkno
     );
   }
   Object.assign(n.api, {
-    controls,
     at: (i: number) => existing(i).node.api,
     insert,
     append: (v: unknown, opts?: EditOptions) => insert(n.children.peek().length, v, opts),
