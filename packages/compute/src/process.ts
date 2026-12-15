@@ -52,7 +52,6 @@ export function createComputeProcess(
   const crashes: number[] = [];
   let child: ChildProcess | undefined;
   let running: Job | undefined;
-  let buffered = Buffer.alloc(0);
   let restarted = 0;
   let closed = false;
   // Set while this side stops the process on purpose, so the exit is not counted as a crash.
@@ -61,8 +60,12 @@ export function createComputeProcess(
 
   function start() {
     const process = spawn(binary, [], { stdio: ['pipe', 'pipe', 'inherit'] });
-    buffered = Buffer.alloc(0);
+    // Output belongs to the process that wrote it. A process that was stopped can still
+    // have bytes in its pipe; they must never be read as the reply to a later call, which
+    // on a server would hand one request another request's result.
+    let buffered = Buffer.alloc(0);
     process.stdout?.on('data', (chunk: Buffer) => {
+      if (child !== process) return;
       buffered = Buffer.concat([buffered, chunk]);
       while (buffered.length >= 4 && buffered.length >= 4 + buffered.readUInt32LE()) {
         const length = buffered.readUInt32LE();
@@ -79,6 +82,8 @@ export function createComputeProcess(
     const ended = (detail: string) => {
       if (child !== process) return;
       child = undefined;
+      process.stdout?.removeAllListeners('data');
+      process.stdout?.destroy();
       const job = running;
       running = undefined;
       clearTimers();
@@ -108,6 +113,14 @@ export function createComputeProcess(
     return process;
   }
 
+  // Stop the process on purpose. Its output is cut off first, so a reply that was already on
+  // its way cannot settle the stopped call or, worse, the call that follows it.
+  function halt(reason: 'CANCELLED' | 'TIMEOUT') {
+    stopping = reason;
+    child?.stdout?.removeAllListeners('data');
+    child?.kill('SIGKILL');
+  }
+
   function next() {
     if (running || closed) return;
     const job = waiting.shift();
@@ -131,10 +144,7 @@ export function createComputeProcess(
     }
     running = job;
     const { signal, timeoutMs } = job.options ?? {};
-    const stop = (reason: 'CANCELLED' | 'TIMEOUT') => {
-      stopping = reason;
-      child?.kill('SIGKILL');
-    };
+    const stop = (reason: 'CANCELLED' | 'TIMEOUT') => halt(reason);
     const onAbort = () => stop('CANCELLED');
     signal?.addEventListener('abort', onAbort, { once: true });
     const timer =
@@ -178,8 +188,7 @@ export function createComputeProcess(
       closed = true;
       for (const job of waiting.splice(0))
         job.reject(new ComputeError('CANCELLED', job.exportId, 'The compute process was closed'));
-      stopping = 'CANCELLED';
-      child?.kill('SIGKILL');
+      halt('CANCELLED');
     },
   };
 }

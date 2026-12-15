@@ -347,6 +347,92 @@ const instantiated = (backend: Backend) =>
     return instance.exports as unknown as Entry;
   });
 
+interface Registration {
+  generation: number;
+  source: Loader;
+  signatures: Readonly<Record<string, ComputeSignature>>;
+}
+const registry = new Map<string, Registration>();
+const watchers = new Set<(module: string, generation: number) => void>();
+
+/**
+ * Publish one generation of a compute module during development. Bindings are stable
+ * proxies: functions imported before an edit keep working and reach the newest generation.
+ * A generation that is not newer than the current one is ignored, so a slow rebuild cannot
+ * replace a later one. Replacing a module stops the work running on the old one.
+ * @param module - Module name, as in `virtual:joinbud/compute/<module>`.
+ * @param generation - Increases with each successful rebuild.
+ * @param source - Loader of that generation's compiled module.
+ * @param signatures - Wire layout of every binding, by export id.
+ */
+export function registerCompute(
+  module: string,
+  generation: number,
+  source: () => ComputeSource | Promise<ComputeSource>,
+  signatures: Readonly<Record<string, ComputeSignature>>,
+): void {
+  const current = registry.get(module);
+  if (current && current.generation >= generation) return;
+  registry.set(module, { generation, source, signatures });
+  if (current) generated.get(current.source)?.lane?.stop();
+  for (const watcher of [...watchers]) watcher(module, generation);
+}
+
+/**
+ * Hear about each newly published compute generation, for example to compute a query again.
+ * @param listener - Called with the module name and its new generation.
+ * @returns Stops listening.
+ */
+export function onComputeGeneration(
+  listener: (module: string, generation: number) => void,
+): () => void {
+  watchers.add(listener);
+  return () => {
+    watchers.delete(listener);
+  };
+}
+
+/**
+ * Call a binding of a registered module through its newest generation. Development bindings
+ * call this. A call that was in flight when a newer generation arrived is rejected with
+ * `CANCELLED` and is not run again: a result from replaced code is never delivered, and a
+ * call with side effects is never replayed.
+ * @param module - Module name given to {@link registerCompute}.
+ * @param exportId - Identity of the binding.
+ * @param args - Arguments in parameter order, checked against the newest signature.
+ * @param options - Per-call controls.
+ * @returns The decoded result. Rejects with a {@link ComputeError}.
+ */
+export async function invoke(
+  module: string,
+  exportId: string,
+  args: readonly unknown[],
+  options?: ComputeCallOptions,
+): Promise<unknown> {
+  const current = registry.get(module);
+  const signature = current?.signatures[exportId];
+  if (!current || !signature)
+    throw new ComputeError(
+      'BACKEND_UNAVAILABLE',
+      exportId,
+      current
+        ? 'The current compute module no longer has this function'
+        : 'No compute module has been registered',
+    );
+  const superseded = () =>
+    new ComputeError('CANCELLED', exportId, 'A newer compute module replaced this call');
+  let value: unknown;
+  try {
+    value = await call(exportId, signature, args, options, current.source);
+  } catch (error) {
+    // Work stopped by the replacement reports as that, whatever the worker said.
+    if (registry.get(module) !== current) throw superseded();
+    throw error;
+  }
+  if (registry.get(module) !== current) throw superseded();
+  return value;
+}
+
 /** Most background calls that may wait for the worker at once. */
 const MAX_QUEUED = 256;
 

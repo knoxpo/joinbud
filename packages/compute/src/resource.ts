@@ -5,7 +5,7 @@ import {
   resource,
 } from '@joinbud/resource';
 import type { ReactiveScope } from '@joinbud/signals';
-import type { ComputeCallOptions } from './index.js';
+import { type ComputeCallOptions, onComputeGeneration } from './index.js';
 
 /**
  * A compute result as a resource: recomputed when its parameters change.
@@ -42,7 +42,7 @@ export interface ComputeResourceOptions<P, V> {
  */
 export function computeResource<P, V>(options: ComputeResourceOptions<P, V>): Resource<V> {
   const { transfer, background } = options;
-  return resource({
+  const created = resource({
     owner: options.owner,
     params: options.params,
     policy: options.policy,
@@ -55,6 +55,20 @@ export function computeResource<P, V>(options: ComputeResourceOptions<P, V>): Re
       ...transfer,
     },
   });
+  // Development: when the compute module is rebuilt, a query is computed again with the new
+  // code. It needs an owner so the subscription has an end.
+  const { owner } = options;
+  if (owner) {
+    const stop = onComputeGeneration(() => {
+      try {
+        void created.refresh();
+      } catch {
+        // Not active: the next activation computes with the new module anyway.
+      }
+    });
+    owner.onDispose(stop);
+  }
+  return created;
 }
 
 const TAG = '$joinbud';

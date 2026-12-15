@@ -75,6 +75,20 @@ test('native process adapter: same results as WebAssembly, restart policy, inter
   expect(await call('accounting#scale', SCALE, [2n, 2])).toBe(4n);
   expect(server.restarts()).toBe(0);
 
+  // A stopped call's late output must never become the next call's reply. Stop many calls
+  // right as they are sent, each followed by a call with a distinct answer.
+  for (let n = 1; n <= 40; n++) {
+    const quick = new AbortController();
+    const dropped = outcome(
+      call('accounting#scale', SCALE, [1000n, 1000], { signal: quick.signal }),
+    );
+    const kept = call('accounting#scale', SCALE, [BigInt(n), 7]);
+    quick.abort();
+    expect((await dropped).code ?? 'CANCELLED').toBe('CANCELLED');
+    expect(await kept).toBe(BigInt(n * 7));
+  }
+  expect(server.restarts()).toBe(0);
+
   // A panic ends the process: that call is a trap and the next one starts a new process.
   expect((await outcome(call('accounting#explode', EXPLODE, [1]))).code).toBe('MODULE_TRAP');
   expect(await call('accounting#scale', SCALE, [3n, 3])).toBe(9n);
