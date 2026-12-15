@@ -60,6 +60,17 @@ export interface State {
 }
 
 const empty = Object.freeze([]);
+
+declare const process: { env: { NODE_ENV?: string } };
+// Value snapshots, child lists and control maps must not be mutated by callers. Outside
+// production they are frozen so that a mutation throws. A production build skips it: freezing
+// a 1,000-row array costs more than rebuilding it, and a frozen array is slower to read.
+let production = false;
+try {
+  // Bundlers replace this expression; where `process` does not exist the read throws.
+  production = process.env.NODE_ENV === 'production';
+} catch {}
+const sealed: <T>(value: T) => Readonly<T> = production ? (value) => value : Object.freeze;
 export const DIRTY = 1,
   TOUCHED = 2,
   DISABLED = 4,
@@ -109,9 +120,9 @@ export function immutable(value: unknown, seen = new Set<object>()): unknown {
   if (seen.has(value)) throw Error('Cyclic form value');
   seen.add(value);
   try {
-    if (Array.isArray(value)) return Object.freeze(value.map((v) => immutable(v, seen)));
+    if (Array.isArray(value)) return sealed(value.map((v) => immutable(v, seen)));
     if (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
-      return Object.freeze(
+      return sealed(
         Object.fromEntries(Object.entries(value).map(([k, v]) => [k, immutable(v, seen)])),
       );
     return value;
@@ -212,10 +223,10 @@ function assembled(n: State): unknown {
       return n.scalar();
     case 'group':
     case 'record':
-      return Object.freeze(Object.fromEntries(list.map((c) => [c.key, c.node.value()])));
+      return sealed(Object.fromEntries(list.map((c) => [c.key, c.node.value()])));
     case 'array':
     case 'tuple':
-      return Object.freeze(list.map((c) => c.node.value()));
+      return sealed(list.map((c) => c.node.value()));
     case 'variant':
     case 'nullable':
       return list[0]?.node.api.value() ?? null;
@@ -245,7 +256,7 @@ export function dispose(n: State) {
 function setChildren(n: State, children: Child[]) {
   if (n.shape.kind === 'array')
     children = children.map((c, i) => ({ key: String(i), node: c.node }));
-  n.children.set(Object.freeze(children));
+  n.children.set(sealed(children));
 }
 // A user-defined rule dependency can throw while a new subtree is constructed. Prepare
 // every new node and subscription before mutating retained siblings or disposing old rows.
@@ -330,11 +341,11 @@ function acceptBranch(n: State) {
     switch (parent.shape.kind) {
       case 'group':
       case 'record':
-        value = Object.freeze(Object.fromEntries(children.map((c) => [c.key, c.tree.value])));
+        value = sealed(Object.fromEntries(children.map((c) => [c.key, c.tree.value])));
         break;
       case 'tuple':
       case 'array':
-        value = Object.freeze(children.map((c) => c.tree.value));
+        value = sealed(children.map((c) => c.tree.value));
         break;
       default:
         value = children[0]?.tree.value ?? null;
@@ -482,8 +493,8 @@ const SIGNALS = {
   invalid: (n) => computed(() => n.status() === 'invalid'),
   pending: (n) => computed(() => n.status() === 'pending'),
   named: (n) =>
-    computed(() => Object.freeze(Object.fromEntries(n.children().map((c) => [c.key, c.node.api])))),
-  ordered: (n) => computed(() => Object.freeze(n.children().map((c) => c.node.api))),
+    computed(() => sealed(Object.fromEntries(n.children().map((c) => [c.key, c.node.api])))),
+  ordered: (n) => computed(() => sealed(n.children().map((c) => c.node.api))),
   branch: (n) => computed(() => n.children()[0]?.node.api ?? null),
   binding: (n) =>
     computed<FieldState>(

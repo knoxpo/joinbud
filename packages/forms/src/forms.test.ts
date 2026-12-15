@@ -651,3 +651,24 @@ test('restore rejects a baseline whose ids point at nodes of another shape', () 
   expect(() => model.restore(snapshot)).toThrow('Snapshot baseline');
   expect(model.value.peek()).toEqual({ name: 'n', addr: { city: 'c' } });
 });
+
+test('value snapshots are frozen outside production and nested issue paths resolve', async () => {
+  const model = form({
+    structure: group({ lines: array(group({ qty: field<string>() })) }),
+    initialValue: () => ({ lines: [{ qty: '1' }, { qty: '0' }] }),
+    schema: {
+      '~standard': {
+        version: 1 as const,
+        vendor: 'test',
+        validate: () => ({ issues: [{ path: ['lines', 1, 'qty'], message: 'bad' }] }),
+      },
+    },
+  });
+  const value = model.value.peek();
+  expect(Object.isFrozen(value.lines)).toBe(true);
+  expect(() => (value.lines as { qty: string }[]).push({ qty: '2' })).toThrow();
+  expect((await model.validate()).status).toBe('invalid');
+  expect(model.fields.lines.at(1).fields.qty.errors.peek()[0]?.message).toBe('bad');
+  expect(model.fields.lines.at(0).fields.qty.errors.peek()).toEqual([]);
+  model.dispose();
+});
