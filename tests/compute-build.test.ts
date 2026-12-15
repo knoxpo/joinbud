@@ -62,7 +62,10 @@ test('a production build compiles one module for the live set and the built app 
   // A-35: one artifact. `scale` was imported but only an uncalled function used it.
   expect(functions(wasm)).toEqual([TOTAL, 'jb_alloc', 'jb_free']);
   // The bundle refers to that exact file, so both belong to one build.
-  const chunk = files.find((f) => f.endsWith('.js')) as string;
+  // The output also holds the compute worker script; the application is the other chunk.
+  const chunk = files.find(
+    (f) => f.endsWith('.js') && readFileSync(join(outDir, f), 'utf8').includes('joinbudFixture'),
+  ) as string;
   const code = readFileSync(join(outDir, chunk), 'utf8');
   expect(code).toContain(file.split('/').pop() as string);
   expect(code).not.toContain('accounting#scale');
@@ -90,7 +93,8 @@ test('a production build compiles one module for the live set and the built app 
 test('DCE-05: with no live binding the output directory has no compute files', async () => {
   const { files, manifest } = await produce('none', 'greeting-only.js');
   expect(manifest).toBeUndefined();
-  expect(files.filter((f) => /wasm|compute/.test(f))).toEqual([]);
+  // No module, no manifest, and no compute worker script either.
+  expect(files.filter((f) => /wasm|compute|worker/.test(f))).toEqual([]);
 }, 300_000);
 
 test('DCE-04: browser and server builds of one source carry only their own bindings', async () => {
