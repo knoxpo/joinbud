@@ -1,0 +1,158 @@
+# Rust compute
+
+Rust compute lets an application call functions written in Rust from TypeScript, with generated types and exact integers. It is optional and experimental. An application that does not enable it contains none of it: no WebAssembly, no loader, no worker.
+
+Reach for it when a calculation is CPU-bound, needs exact 64-bit arithmetic, or already exists in Rust. Signals, services, forms and routing stay in TypeScript.
+
+## When it helps and when it does not
+
+A call crosses a boundary: arguments are validated and encoded, and the result is decoded. For small or data-heavy calls that cost is larger than the work. Measured on one machine (Apple M5 Max, Bun 1.4.5), against the same function in TypeScript:
+
+| Work                              | TypeScript | Rust, same thread | Rust, worker | Rust, native process |
+| --------------------------------- | ---------: | ----------------: | -----------: | -------------------: |
+| Multiply two integers             |    0.08 µs |           0.83 µs |        12 µs |                11 µs |
+| Average of 10,000 numbers         |     6.2 µs |             83 µs |        93 µs |               104 µs |
+| 2,000,000 rounds of 64-bit mixing |  91,000 µs |          2,350 µs |     2,370 µs |             2,360 µs |
+
+The first two are slower in Rust because marshalling dominates. The third is about 39 times faster, because TypeScript needs `bigint` for 64-bit arithmetic. Measure your own workload before moving it.
+
+## Write the Rust side
+
+A compute crate is an ordinary Rust library that depends on `joinbud-compute`. Mark functions with `#[export]` and the structs they take or return with `#[derive(ComputeType)]`:
+
+```rust
+use joinbud_compute::{ComputeType, export};
+
+#[derive(ComputeType)]
+pub struct TotalInput {
+    /// Number of items.
+    pub quantity: u32,
+    /// Price of one item in minor currency units.
+    pub unit_price_minor: i64,
+}
+
+/// Multiplies quantity by unit price without wrapping on overflow.
+#[export]
+pub fn calculate_total(input: TotalInput) -> Result<i64, String> {
+    input
+        .unit_price_minor
+        .checked_mul(i64::from(input.quantity))
+        .ok_or_else(|| "overflow".to_owned())
+}
+```
+
+The attribute makes a function eligible. It does not put it in your application: only functions your bundled code still calls are compiled in.
+
+| Rust                              | TypeScript                                     |
+| --------------------------------- | ---------------------------------------------- |
+| `bool`, `String`                  | `boolean`, `string`                            |
+| `u8` `u16` `u32` `i8` `i16` `i32` | `number`, range-checked                        |
+| `u64`, `i64`                      | `bigint`, exact                                |
+| `f32`, `f64`                      | `number`                                       |
+| `Vec<u8>`                         | `Uint8Array`                                   |
+| `Vec<T>`, `Option<T>`             | `T[]`, `T \| null`                             |
+| struct with named public fields   | interface                                      |
+| `Result<T, E>`                    | resolves with `T`, rejects with `DOMAIN_ERROR` |
+
+`usize`, references, generics, methods, enums and `async` functions are not supported; the build warns for each annotated item it skips. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
+
+## Enable it
+
+List the crate in the Vite plugin and install the runtime:
+
+```ts
+import { joinbud } from '@joinbud/vite';
+
+export default {
+  plugins: [joinbud({ compute: ['./compute'] })],
+};
+```
+
+Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. One crate per application is supported.
+
+Import the generated bindings from a virtual module named after the crate. Types are written to `.joinbud/compute/<crate>.d.ts`; include that folder in your `tsconfig.json`.
+
+```ts
+import { calculateTotal } from 'virtual:joinbud/compute/accounting';
+
+const total = await calculateTotal({ quantity: 2, unitPriceMinor: 500n });
+```
+
+Every binding is asynchronous, so it cannot be the body of a `computed`. Use [`computeResource`](#as-a-resource) to bind one to signals.
+
+## What the build does
+
+- **Development.** The dev server compiles one module with every exported function and serves it. Saving a Rust file rebuilds it. A new version is published only when the whole rebuild succeeded, so a compile error leaves the previous version running. Functions you already imported keep working and reach the new code.
+- **Production.** The build runs twice. The first pass finds which bindings survive tree shaking. The module is then compiled with exactly those and emitted as a hashed asset that the bindings load on first use. `joinbud/compute-manifest.json` lists them with the module's hash. If no binding survives, the build contains no compute files at all.
+- **Server builds** get their own module, with only the functions the server bundle calls, carried inside the bundle.
+
+## Errors
+
+A failed call rejects with a `ComputeError`. Branch on `code`:
+
+| Code                  | Meaning                                                               |
+| --------------------- | --------------------------------------------------------------------- |
+| `INPUT_INVALID`       | An argument has the wrong type or is out of range. Nothing was called |
+| `DOMAIN_ERROR`        | The Rust function returned `Err`. A `String` error is the message     |
+| `MODULE_TRAP`         | The Rust function panicked. The next call starts a fresh instance     |
+| `CANCELLED`           | The call was cancelled, or a newer module replaced it in development  |
+| `TIMEOUT`             | A background call exceeded `timeoutMs`                                |
+| `TRANSPORT_ERROR`     | The module could not be loaded, or a reply could not be read          |
+| `BACKEND_UNAVAILABLE` | No module is available, or it does not have this function             |
+
+::example compute-errors#invalid
+
+## Background work
+
+A call runs on the thread that makes it. For anything long, pass `{ background: true }` to run it in a shared worker so the page stays responsive:
+
+```ts
+const controller = new AbortController();
+const result = await spin(2_000_000, {
+  background: true,
+  signal: controller.signal,
+  timeoutMs: 5_000,
+});
+```
+
+Background calls run one at a time, in order. Cancelling does different things depending on where the call is:
+
+- **Waiting in the queue:** it never starts.
+- **Running in the worker:** the worker is stopped, which really interrupts the work. The next call starts a new worker.
+- **Running on the calling thread:** it cannot be interrupted. It finishes and its result is dropped.
+
+Arguments are copied, so a `Uint8Array` you pass is still yours afterwards.
+
+## As a resource
+
+`computeResource` gives a compute call the [resource](resources/resource.md) lifecycle: status, the last value, recomputation when its parameters change, and cancellation of superseded runs.
+
+::example compute-resource#server
+
+The server's result can be sent to the browser so it is not computed twice. Values are encoded so that a `bigint`, bytes and `NaN` survive JSON:
+
+::example compute-resource#browser
+
+## On the server
+
+A server build runs the same functions in WebAssembly with no extra setup, under Node and Bun, including a Bun single-file executable.
+
+For work that should run outside the server's own process, `@joinbud/compute/process` runs a native executable built from a process entry and talks to it over its standard input and output. If the process exits, the call it was running is rejected with `MODULE_TRAP` and the next call starts a new one, within a restart limit:
+
+::example compute-server#process
+
+Building that executable is not wired into the bundler yet: generate its entry with the compiler host's `computeEntry(crate, ids, build, 'process')` and build it with `cargo`.
+
+## Pitfalls
+
+- **Passing a `number` where Rust takes `i64` or `u64`.** Those are `bigint` in TypeScript. The call rejects with `INPUT_INVALID` and names the field.
+- **Expecting a long call to keep the page responsive.** Without `background: true` it blocks the thread, promise or not.
+- **Keeping state in Rust.** Every call is independent and a panic replaces the instance. Keep state in TypeScript and pass it in.
+- **Reading an error message to decide what to do.** Use `code`.
+- **Moving small functions to Rust for speed.** See the table at the top.
+
+## API reference
+
+- [`call`](/docs/api/compute/call), [`provideCompute`](/docs/api/compute/provideCompute), [`ComputeError`](/docs/api/compute/ComputeError), [`ComputeCallOptions`](/docs/api/compute/ComputeCallOptions)
+- [`computeResource`](/docs/api/compute/resource/computeResource), [`encodeComputeValue`](/docs/api/compute/resource/encodeComputeValue), [`decodeComputeValue`](/docs/api/compute/resource/decodeComputeValue)
+- [`provideComputeProcess`](/docs/api/compute/process/provideComputeProcess), [`createComputeProcess`](/docs/api/compute/process/createComputeProcess)

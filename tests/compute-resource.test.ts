@@ -40,6 +40,9 @@ test('transfer codec is exact and rejects anything that is not plain data', () =
   let deep: unknown = 1;
   for (let i = 0; i < 100; i++) deep = [deep];
   expect(() => decodeComputeValue(deep)).toThrow('Invalid transferred compute value');
+  // A megabyte of bytes: larger than one call's argument limit.
+  const large = Uint8Array.from({ length: 1 << 20 }, (_, i) => i & 255);
+  expect(decodeComputeValue(JSON.parse(JSON.stringify(encodeComputeValue(large))))).toEqual(large);
 });
 
 test('compute resource: computed once on the server, reused in the browser, isolated per request', async () => {

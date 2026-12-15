@@ -126,7 +126,9 @@ class Writer {
   done() {
     return this.bytes.subarray(0, this.length);
   }
-  put(shape: ComputeShape, value: unknown, path: string): void {
+  // `path` is only passed when diagnosing a failure: building it for every element of a
+  // large array costs far more than the encoding itself.
+  put(shape: ComputeShape, value: unknown, path?: string): void {
     if (typeof shape !== 'string') {
       const [kind, inner] = shape;
       if (kind === 'option') {
@@ -138,12 +140,12 @@ class Writer {
       } else if (kind === 'list') {
         if (!Array.isArray(value)) throw new Invalid(`${path}: expected an array`);
         this.count(value.length);
-        for (let i = 0; i < value.length; i++) this.put(inner, value[i], `${path}[${i}]`);
+        for (let i = 0; i < value.length; i++) this.put(inner, value[i], path && `${path}[${i}]`);
       } else {
         if (value === null || typeof value !== 'object')
           throw new Invalid(`${path}: expected an object, got ${describe(value)}`);
         for (const [name, field] of inner)
-          this.put(field, (value as Record<string, unknown>)[name], `${path}.${name}`);
+          this.put(field, (value as Record<string, unknown>)[name], path && `${path}.${name}`);
       }
       return;
     }
@@ -610,11 +612,18 @@ async function perform(
   };
   const writer = new Writer();
   try {
-    params.forEach((shape, index) => {
-      writer.put(shape, args[index], `argument ${index + 1}`);
-    });
-  } catch (cause) {
-    throw fail('INPUT_INVALID', (cause as Error).message);
+    for (let index = 0; index < params.length; index++) writer.put(params[index], args[index]);
+  } catch {
+    // Encode again with paths, to say which argument and field was wrong.
+    try {
+      const diagnose = new Writer();
+      params.forEach((shape, index) => {
+        diagnose.put(shape, args[index], `argument ${index + 1}`);
+      });
+    } catch (cause) {
+      throw fail('INPUT_INVALID', (cause as Error).message);
+    }
+    throw fail('INPUT_INVALID', 'The arguments could not be encoded');
   }
   cancelled();
   let current = allowProvided ? provided : undefined;

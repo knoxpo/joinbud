@@ -8,12 +8,14 @@ import {
 } from '@joinbud/compute';
 import { createComputeProcess, provideComputeProcess } from '@joinbud/compute/process';
 
+// #region helpers
 const scale: ComputeSignature = [['i64', 'u32'], 'i64', 'string'];
 const codeOf = (work: Promise<unknown>) =>
   work.then(
     () => 'none',
     (error) => (error instanceof ComputeError ? error.code : 'unexpected'),
   );
+// #endregion
 
 // #region transport
 // A transport receives the encoded arguments and returns the encoded reply. This one answers

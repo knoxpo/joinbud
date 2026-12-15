@@ -40,3 +40,11 @@ None for Phase 1 beyond keeping compute crates out of the Cargo workspace.
 - `bun test tests/compute-build.test.ts`: a production build writes one module whose function exports are the live binding plus `jb_alloc` and `jb_free`, the manifest's hash and size match the file, the bundle names that file, and the built application run from disk returns the Rust result. Building again gives the same hash. A build with no live binding leaves no compute file. Browser and server builds of one source record different live sets, and the server-only function is not in the browser module. A final pass that calls an extra binding fails the build with nothing written.
 - `bun test tests/compute-liveness.test.ts`, "the linked artifact exports the live set and nothing else".
 - `bun run analyze` rejects compute crates (`wasm-*`, `joinbud-compute`, `joinbud-*-compute`) in the default Cargo tree.
+
+## Server modules, the process entry and development (iterations 2.4 to 2.6)
+
+- **Server builds** link their own module from the server bundle's live set and carry it inside the bundle (base64 in a lazily imported chunk), so a server bundle or a single-file executable has no separate file to locate.
+- **Process entry.** `computeEntry(root, live, build, 'process')` generates a `main` that serves the same exports over standard input and output. The bundler does not build it: an application that wants a native process generates the entry and runs `cargo` itself.
+- **Development** links every eligible export into one module and relinks on save. See ADR-10.
+
+Open: `wasm-opt` is not run; one compute crate per application; `@joinbud/bun` has no compute support.

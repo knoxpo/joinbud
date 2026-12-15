@@ -86,8 +86,13 @@ export function encodeComputeValue(value: unknown): unknown {
     return Number.isFinite(value) && !Object.is(value, -0)
       ? value
       : { [TAG]: 'number', value: Object.is(value, -0) ? '-0' : String(value) };
-  if (value instanceof Uint8Array)
-    return { [TAG]: 'bytes', value: btoa(String.fromCharCode(...value)) };
+  if (value instanceof Uint8Array) {
+    // In pieces: spreading a large array into one call exceeds the engine's argument limit.
+    let binary = '';
+    for (let at = 0; at < value.length; at += 0x8000)
+      binary += String.fromCharCode(...value.subarray(at, at + 0x8000));
+    return { [TAG]: 'bytes', value: btoa(binary) };
+  }
   if (Array.isArray(value)) return value.map(encodeComputeValue);
   if (value !== null && typeof value === 'object')
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, encodeComputeValue(v)]));

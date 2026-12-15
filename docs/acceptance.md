@@ -10,24 +10,24 @@ Line numbers point to the `test(...)` / `fn` declaration or to the asserting lin
 
 **Not Phase 1:** A-28, A-29, A-30, A-31, A-32, A-33, A-34, A-35, A-36, A-37, A-38, A-39, A-40 (Phase 2/3), A-41 (Phase 3). A-42 and A-43 apply and are listed below.
 
-## Phase 2, iterations 2.0 and 2.1
+## Phase 2, iterations 2.0 to 2.7
 
-Evidence so far. A case marked partial has more to prove in a later iteration.
+A case marked partial or not started is an open limit of this phase, listed in [status](status.md).
 
-| ID         | Status      | Evidence                                                                                                                             |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| A-28       | Covered     | `tests/compute-liveness.test.ts` "no compute output at all: A-28 an import that is never used"                                       |
-| A-29       | Covered     | same file, "A-29 a call behind an uncalled function and a re-export chain"                                                           |
-| A-30, A-31 | Not started | Service and member pruning is not attempted; such code is retained                                                                   |
-| A-32       | Partial     | "dynamic access keeps everything that could be called"; effects not yet covered                                                      |
-| A-33       | Covered     | "a library build keeps its public compute exports"                                                                                   |
-| A-34       | Covered     | The private helper is not an export of the compiled entry, and `tests/compute-contract.test.ts` gets the checked product it computes |
-| A-35       | Partial     | One artifact from the generated entry; only one source crate so far                                                                  |
-| A-36       | Not started | Iteration 2.2                                                                                                                        |
-| A-37       | Covered     | `tests/compute-contract.test.ts`: bigints, ranges, null, errors and invalid input                                                    |
-| A-38       | Partial     | Same test: first initialization deduplicates and a trap replaces the instance; workers and buffer transfer are 2.3                   |
-| A-39       | Not started | Iteration 2.6                                                                                                                        |
-| A-40       | Partial     | `bun run analyze` and the four no-output cases; worker and network checks come with the runtime                                      |
+| ID         | Status      | Evidence                                                                                                                                                                                                                            |
+| ---------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A-28       | Covered     | `tests/compute-liveness.test.ts` "no compute output at all: A-28 an import that is never used"                                                                                                                                      |
+| A-29       | Covered     | same file, "A-29 a call behind an uncalled function and a re-export chain"                                                                                                                                                          |
+| A-30, A-31 | Not started | Service and member pruning is not attempted; such code is retained                                                                                                                                                                  |
+| A-32       | Partial     | "dynamic access keeps everything that could be called"; a call from inside an effect is not covered by its own case                                                                                                                 |
+| A-33       | Covered     | "a library build keeps its public compute exports"                                                                                                                                                                                  |
+| A-34       | Covered     | The private helper is not an export of the compiled entry, and `tests/compute-contract.test.ts` gets the checked product it computes                                                                                                |
+| A-35       | Partial     | `tests/compute-build.test.ts`: one module per target from the generated entry. Only one source crate per application is supported                                                                                                   |
+| A-36       | Covered     | `tests/compute-build.test.ts`: analysis pass, link for that live set, and the final set must match or the build fails; client and server each get their own module                                                                  |
+| A-37       | Covered     | `tests/compute-contract.test.ts`: bigints, ranges, null, errors and invalid input                                                                                                                                                   |
+| A-38       | Covered     | `tests/compute-contract.test.ts` and `tests/compute-worker.test.ts`: one initialization, a trap replaces the instance, queued calls run in order, a running background call is interrupted. Arguments are copied, never transferred |
+| A-39       | Covered     | `tests/compute-hmr.test.ts`: stable bindings, newest generation wins, a failed rebuild keeps the last good one, an in-flight call is cancelled and not replayed, signature change, rapid saves                                      |
+| A-40       | Covered     | `bun run analyze`, `bun run verify:phase`, `bun run bench:sizes`, the four no-output liveness cases, and `tests/compute-build.test.ts` "no worker script without compute"                                                           |
 
 **Summary:** 82 Evidenced · 0 Partial · 0 Missing (82 Phase 1 rows).
 

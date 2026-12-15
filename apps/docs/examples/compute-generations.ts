@@ -8,11 +8,13 @@ import {
   registerCompute,
 } from '@joinbud/compute';
 
+// #region helpers
 const codeOf = (work: Promise<unknown>) =>
   work.then(
     () => 'none',
     (error) => (error instanceof ComputeError ? error.code : 'unexpected'),
   );
+// #endregion
 
 // #region proxy
 // The development server generates this for you. A binding names its module and export, not

@@ -111,3 +111,26 @@ Scope: the typed bridge (PRD 20.3). TypeScript now calls Rust.
 - The contract test calls the compiled fixture through the real plugin output.
 
 Limits: an application must hand the compiled module to `provideCompute` itself, and nothing builds that module for it yet (2.2); there is no worker, so a long call blocks its thread (2.3); cancellation only suppresses delivery; the language server knows nothing about Rust bridges (LSP-20); `@joinbud/bun` has no compute support. CI now requires the `wasm32-unknown-unknown` target for the quality step.
+
+## Phase 2, iterations 2.2 to 2.7 on December 16, 2026
+
+Scope: the rest of PRD 20.3. Rust compute works end to end and stays experimental.
+
+- **2.2 Production build.** `@joinbud/vite` builds twice: an in-memory pass finds the live bindings, then the module is compiled with exactly those and emitted as a hashed asset the bindings load on first use. The final live set must equal the analysed one or the build fails.
+- **2.3 Worker.** `{ background: true }` runs a call in one shared worker. A queued call that is cancelled never starts; a running one is interrupted by stopping the worker; `timeoutMs` does the same on a deadline. Measured: a 470 ms call stalls the calling thread for under 10 ms.
+- **2.4 Resources and servers.** `computeResource` binds a call to signals with the resource lifecycle. A server build gets its own module inside the bundle. Results transfer to the browser with `bigint`, bytes and non-finite numbers intact.
+- **2.5 Native process.** `@joinbud/compute/process` runs a native executable over standard input and output, with restart on exit.
+- **2.6 Development.** The dev server compiles and serves the module, rebuilds on save, and publishes only complete generations. Bindings imported before an edit reach the new code; a call in flight on replaced code is cancelled and not replayed.
+- **2.7 Comparison.** `bun benchmarks/compute.ts` on an Apple M5 Max under Bun 1.4.5, medians. Tiny call: TypeScript 0.08 µs, WebAssembly 0.83 µs on the calling thread, 12 µs in the worker, 11 µs in a native process. 10,000 floats in: 6.2 µs against 83, 93 and 104 µs. Two million rounds of 64-bit mixing: 91 ms against 2.35, 2.37 and 2.36 ms. First call including compile and instantiate: 1.7 ms. The fixture module with every export is 26.9 kB. Compute pays off only when the work outweighs marshalling.
+
+Compute-disabled control: default applications contain no compute file, loader or worker, and their bundle sizes are unchanged.
+
+Open limits:
+
+- One compute crate per application. `@joinbud/bun` has no compute support.
+- Service and member pruning (A-30, A-31) is not attempted; such code is retained.
+- The language server knows nothing about Rust bridges (LSP-20).
+- The native process executable is not built by the bundler.
+- `wasm-opt` is not run. No streaming compilation; the module is fetched whole.
+- A call on the calling thread cannot be interrupted.
+- Measured on one macOS machine. CI builds and tests the WebAssembly path on Linux; Windows is untested. No browser-engine run of the worker path: the worker tests run under Bun.
