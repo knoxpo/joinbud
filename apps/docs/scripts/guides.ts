@@ -276,6 +276,16 @@ export function codeTabs(html: string) {
     .replace(/<p>::jb-tab ([^<]+)<\/p>/g, (_, label: string) => `<!--jb-tab:${label.trim()}-->`);
 }
 
+/**
+ * Wrap each table in a horizontal scroller, as Fumadocs does for MDX tables, so a wide table
+ * scrolls inside the page on a phone instead of running off the screen.
+ */
+export function scrollableTables(html: string) {
+  return html
+    .replace(/<table>/g, '<div class="jb-table-scroll"><table>')
+    .replace(/<\/table>/g, '</table></div>');
+}
+
 /** Replace `::example slug` or `::example slug#region` with checked example source. */
 export async function embedExamples(
   body: string,
@@ -384,15 +394,17 @@ export async function guideFiles(): Promise<GuideFile[]> {
     // Embed checked example sources so guides cannot drift from the code CI runs.
     body = await embedExamples(body, path);
     body = await publishLinks(body, path, links);
-    const html = codeTabs(
-      themedFigures(
-        highlightHtml(
-          Bun.markdown.html(body, {
-            headings: { ids: true },
-            noHtmlBlocks: true,
-            noHtmlSpans: true,
-            tagFilter: true,
-          }),
+    const html = scrollableTables(
+      codeTabs(
+        themedFigures(
+          highlightHtml(
+            Bun.markdown.html(body, {
+              headings: { ids: true },
+              noHtmlBlocks: true,
+              noHtmlSpans: true,
+              tagFilter: true,
+            }),
+          ),
         ),
       ),
     );

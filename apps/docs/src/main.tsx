@@ -324,26 +324,28 @@ function NamedTable({
   return (
     <>
       <h2 id={id}>{title}</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.name}>
-              <td>
-                <code>{row.name}</code>
-              </td>
-              <td>
-                <Prose text={row.description} />
-              </td>
+      <div className="jb-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Description</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.name}>
+                <td>
+                  <code>{row.name}</code>
+                </td>
+                <td>
+                  <Prose text={row.description} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -380,40 +382,42 @@ function ApiBody({ page, pages }: { page: ReferencePage; pages: ReferencePage[] 
       {page.members.length > 0 && (
         <>
           <h2 id="members">Members</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Member</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.members.map((member) => {
-                const prop = property(member.name);
-                return (
-                  <tr key={member.signature}>
-                    <td className="align-top">
-                      <code className="whitespace-nowrap">{member.name}</code>
-                      {prop?.required === false && (
-                        <small className="ms-2 text-fd-muted-foreground">optional</small>
-                      )}
-                      <div className="mt-1 font-mono text-xs text-fd-muted-foreground">
-                        {prop?.type ?? member.signature.replace(/;$/, '')}
-                      </div>
-                    </td>
-                    <td className="align-top">
-                      <Prose text={member.description} />
-                      {member.notes.map((note) => (
-                        <p key={note} className="mt-1 text-sm text-fd-muted-foreground">
-                          <Prose text={note} />
-                        </p>
-                      ))}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="jb-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                {page.members.map((member) => {
+                  const prop = property(member.name);
+                  return (
+                    <tr key={member.signature}>
+                      <td className="align-top">
+                        <code className="whitespace-nowrap">{member.name}</code>
+                        {prop?.required === false && (
+                          <small className="ms-2 text-fd-muted-foreground">optional</small>
+                        )}
+                        <div className="mt-1 font-mono text-xs text-fd-muted-foreground">
+                          {prop?.type ?? member.signature.replace(/;$/, '')}
+                        </div>
+                      </td>
+                      <td className="align-top">
+                        <Prose text={member.description} />
+                        {member.notes.map((note) => (
+                          <p key={note} className="mt-1 text-sm text-fd-muted-foreground">
+                            <Prose text={note} />
+                          </p>
+                        ))}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
       {page.usage && (
