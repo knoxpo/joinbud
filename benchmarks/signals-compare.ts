@@ -154,6 +154,67 @@ function fanOut(lib: Library) {
   return { ns: ns / writes / width };
 }
 
+/**
+ * Creation cost through each library's own API, with no adapter object in between.
+ * Best of several rounds: allocation timing is dominated by collector noise otherwise.
+ */
+let held: unknown[] = [];
+function direct(make: (index: number) => unknown) {
+  const count = 200_000;
+  let ns = Number.POSITIVE_INFINITY;
+  let bytes = 0;
+  for (let round = 0; round < 10; round++) {
+    Bun.gc(true);
+    const before = process.memoryUsage().heapUsed;
+    const kept = new Array<unknown>(count);
+    const elapsed = timed(() => {
+      for (let i = 0; i < count; i++) kept[i] = make(i);
+    });
+    Bun.gc(true);
+    if (elapsed / count < ns) {
+      ns = elapsed / count;
+      bytes = (process.memoryUsage().heapUsed - before) / count;
+    }
+    // Keep this round alive until the next one has taken its starting heap reading.
+    held = kept;
+  }
+  assert.equal(held.length, count);
+  return `${ns.toFixed(0)} ns / ${bytes.toFixed(0)} B`;
+}
+const jSource = joinbud.signal(1);
+const pSource = preact.signal(1);
+const aSource = alien.signal(1);
+const directRows = {
+  'signal()': {
+    joinbud: direct((i) => joinbud.signal(i)),
+    preact: direct((i) => preact.signal(i)),
+    alien: direct((i) => alien.signal(i)),
+  },
+  'computed(), unread': {
+    joinbud: direct(() => joinbud.computed(() => jSource() + 1)),
+    preact: direct(() => preact.computed(() => pSource.value + 1)),
+    alien: direct(() => alien.computed(() => aSource() + 1)),
+  },
+  'computed() + first read': {
+    joinbud: direct(() => {
+      const c = joinbud.computed(() => jSource() + 1);
+      c();
+      return c;
+    }),
+    preact: direct(() => {
+      const c = preact.computed(() => pSource.value + 1);
+      c.value;
+      return c;
+    }),
+    alien: direct(() => {
+      const c = alien.computed(() => aSource() + 1);
+      c();
+      return c;
+    }),
+  },
+};
+console.table(directRows);
+
 const rows: Record<string, Record<string, string>> = {};
 const record = (metric: string, lib: string, value: number, digits = 0) => {
   rows[metric] ??= {};
