@@ -77,12 +77,32 @@ Fixed:
 
 Checked and found sound: snapshot escaping, prototype pollution in params, query, bodies and snapshots, redirects, client and server URL parsing, guard-before-resolver ordering, origin and content-type checks on data requests, body and depth limits, LSP and compiler framing, path confinement, quoting in generated code, VS Code and Zed server lookup, the npm launcher and the GitHub workflows.
 
+A second pass the same day covered `packages/bun`, the native parser on pathological source and the SSR stream paths under abort, backpressure and failing cleanup.
+
+Fixed in the second pass:
+
+- Deeply nested or long chained source overflowed the stack and aborted the compiler (2,000 nested parentheses in a debug build). Parsing now runs on a 1 GiB stack and refuses bracket nesting past 10,000. A release build parses every nesting shape that fits the 1 MiB frame; a debug build still overflows on some shapes above roughly 300,000 levels.
+- Doc-comment lookup scanned the whole file for each route: 20,000 routes took 7.1 s, now 0.19 s.
+- Route sources and `package.json` in route generation are read only as bounded regular files.
+- A web stream stayed open after its last byte while any loader ignored its abort signal.
+- Late boundary errors were swallowed when the caller passed no `onError`.
+- The compiler deadline counted time queued behind other requests, so 32 large modules timed out together.
+- `joinbud-bun build` could empty an output directory that contained its entry point.
+- A loader's own `AbortError` was reported as a cancellation.
+- `handleSubmit` left a rejecting `save` unhandled.
+- `RouteServerOptions.origin` names the public origin for hosts behind a TLS-terminating proxy.
+- The CLI compared the production output against a non-canonical project root.
+- VS Code started the language server in the workspace folder, where Windows resolves a bare command name first.
+
+Measured and left alone: a warm navigation costs about 27 µs of router work, with no dominant function; the gap to the React control is asynchronous guarded navigation against a synchronous store write. Building signal methods on first access saved 14% memory and cost 10% creation time. Reusing child baselines during form construction measured no gain. Both were reverted.
+
 Open, not fixed:
 
-- A loader that throws its own `AbortError` is reported as `cancelled` with no error.
-- `handleSubmit` does not catch a rejecting `save`.
-- The data-request origin check compares against `request.url`; a host behind a TLS-terminating proxy must rebuild the URL with the public scheme.
+- The Bun development server generates routes once at startup. Bun 1.4.5 calls `onStart` once and never calls `onEnd` in development, so `.joinbud/routes.ts` is not regenerated on edits and the compiler host is not closed. The stale file was inferred from the hook order, not observed.
+- A source file near 1 MiB fails the build with a frame-limit error; there is no pass-through.
+- A throwing `injector.dispose()` after a finished stream is now logged; on abort it is still swallowed.
 - `InjectionProvider` disposes its injector a microtask after effect cleanup, so hiding and revealing it through React `<Activity>` would reactivate a disposed injector. Simulated only.
-- On Windows, the CLI's `dist` prefix check on a canonicalized path and its rename onto an existing directory probably fail, and VS Code may resolve a workspace-root `joinbud.exe` before `PATH`. None of this has been run on Windows.
+- On Windows, the CLI's rename onto an existing directory probably fails. Nothing here has been run on Windows.
 - `install.sh` verifies a checksum fetched from the same release as the archive.
-- Not examined: the Rust parser on deeply nested source, `packages/bun`, and the SSR stream paths beyond the existing suites.
+- The bracket limit is lexical: a file with more than 10,000 unmatched opening brackets inside strings or comments is refused.
+- Not examined: the language server under pathological source (same parser, same stack), and a real client disconnect over HTTP.
