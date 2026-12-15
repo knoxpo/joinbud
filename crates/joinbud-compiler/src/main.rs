@@ -44,6 +44,7 @@ struct Source {
 struct ComputeEntry {
     root: String,
     live: Vec<String>,
+    kind: joinbud_analysis::compute::EntryKind,
 }
 
 fn digest_valid(value: &str) -> bool {
@@ -152,7 +153,7 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                 .map_err(|_| "computeEntry requires a crate path and live export ids")?;
             let found = joinbud_analysis::compute::discover(std::path::Path::new(&wanted.root))
                 .map_err(|e| e.to_string())?;
-            let source = joinbud_analysis::compute::entry(&found, &wanted.live)?;
+            let source = joinbud_analysis::compute::entry(&found, &wanted.live, wanted.kind)?;
             Ok(json!({"module": found.module, "source": source}))
         }
         "analyze" | "inspect" => {

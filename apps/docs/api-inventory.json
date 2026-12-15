@@ -460,7 +460,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compute-errors"]
+    "examples": ["/docs/examples/compute-errors", "/docs/examples/compute-server"]
   },
   {
     "name": "captureSignalReads",
@@ -543,7 +543,7 @@
   {
     "name": "CompilerHost",
     "description": "Owns one lazy native compiler process and a single current build generation.",
-    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(root: string, live: readonly string[], buildGeneration: string): Promise<string>;\n    close(): void;\n}",
+    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(root: string, live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;\n    close(): void;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -596,11 +596,12 @@
       {
         "name": "computeEntry",
         "description": "Generate the Rust entry point that exports exactly the given bindings.",
-        "signature": "computeEntry(root: string, live: readonly string[], buildGeneration: string): Promise<string>;",
+        "signature": "computeEntry(root: string, live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;",
         "notes": [
           "@param root - Absolute directory of the crate.",
           "@param live - Export ids retained by the application build.",
           "@param buildGeneration - Current generation from beginBuild.",
+          "@param kind - `wasm` for a WebAssembly module (the default), `process` for a native\nexecutable that serves calls over standard input and output.",
           "@returns Rust source for the application's link target."
         ]
       },
@@ -780,7 +781,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compute-errors"]
+    "examples": ["/docs/examples/compute-errors", "/docs/examples/compute-server"]
   },
   {
     "name": "ComputeErrorCode",
@@ -890,6 +891,60 @@
     "examples": []
   },
   {
+    "name": "ComputeProcess",
+    "description": "A native compute process and its lifecycle.",
+    "signature": "export interface ComputeProcess {\n    transport: ComputeTransport;\n    restarts(): number;\n    close(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "transport",
+        "description": "Sends one call to the process. Pass it to `provideComputeTransport`.",
+        "signature": "transport: ComputeTransport;",
+        "notes": []
+      },
+      {
+        "name": "restarts",
+        "description": "How many times the process was started again after it exited unexpectedly.",
+        "signature": "restarts(): number;",
+        "notes": []
+      },
+      {
+        "name": "close",
+        "description": "Stops the process. Calls still waiting are rejected with `CANCELLED`.",
+        "signature": "close(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeProcessOptions",
+    "description": "Limits for a native compute process.",
+    "signature": "export interface ComputeProcessOptions {\n    maxRestarts?: number;\n    restartWindowMs?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "maxRestarts",
+        "description": "How many times the process may be restarted after a crash within `restartWindowMs`. Default 5.",
+        "signature": "maxRestarts?: number;",
+        "notes": []
+      },
+      {
+        "name": "restartWindowMs",
+        "description": "Window for `maxRestarts`, in milliseconds. Default 60,000.",
+        "signature": "restartWindowMs?: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "computeResource",
     "description": "Bind a compute function to the resource lifecycle. A compute call is asynchronous, so it\ncannot be the body of a `computed`; this gives it status, the last value, cancellation of\nsuperseded runs and server-to-browser transfer instead.",
     "signature": "export declare function computeResource<P, V>(options: ComputeResourceOptions<P, V>): Resource<V>;",
@@ -976,12 +1031,23 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/compute-errors"]
+    "examples": ["/docs/examples/compute-errors", "/docs/examples/compute-server"]
   },
   {
     "name": "ComputeSource",
     "description": "Where the compiled compute module comes from.",
     "signature": "export type ComputeSource = BufferSource | WebAssembly.Module | Response;",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ComputeTransport",
+    "description": "Carries one call to a backend that is not a WebAssembly module in this process, such as a\nnative server process: argument bytes in, reply bytes out.",
+    "signature": "export type ComputeTransport = (exportId: string, input: Uint8Array, options?: ComputeCallOptions) => Promise<Uint8Array>;",
     "notes": [],
     "packageName": "@joinbud/compute",
     "interfaceTable": false,
@@ -1082,6 +1148,21 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/compiler-build", "/docs/examples/native-analysis"]
+  },
+  {
+    "name": "createComputeProcess",
+    "description": "Run compute functions in a native executable built from a process entry, one call at a\ntime over its standard input and output. The process starts on the first call. If it exits,\nthe call it was running is rejected with `MODULE_TRAP` and the next call starts a new one,\nuntil it has crashed more often than the limits allow; then calls are refused with\n`BACKEND_UNAVAILABLE`. Aborting a running call stops the process.",
+    "signature": "export declare function createComputeProcess(binary: string, options?: ComputeProcessOptions): ComputeProcess;",
+    "notes": [
+      "@param binary - Path to the executable.",
+      "@param options - Restart limits.",
+      "@returns The transport and controls for the process."
+    ],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-server"]
   },
   {
     "name": "createHotRegistry",
@@ -3901,6 +3982,34 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/compute-errors"]
+  },
+  {
+    "name": "provideComputeProcess",
+    "description": "Start using a native compute process for every compute call in this server process.",
+    "signature": "export declare function provideComputeProcess(binary: string, options?: ComputeProcessOptions): ComputeProcess;",
+    "notes": [
+      "@param binary - Path to the executable.",
+      "@param options - Restart limits.",
+      "@returns Controls for the process; call `close()` on shutdown."
+    ],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-server"]
+  },
+  {
+    "name": "provideComputeTransport",
+    "description": "Route every compute call through a transport instead of a WebAssembly module in this\nprocess. `@joinbud/compute/process` uses it for a native server process.",
+    "signature": "export declare function provideComputeTransport(send: ComputeTransport): void;",
+    "notes": [
+      "@param send - Delivers one call and resolves with the reply bytes. A rejection that is not\na {@link ComputeError} is reported as `TRANSPORT_ERROR`."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-server"]
   },
   {
     "name": "Provider",

@@ -1,0 +1,120 @@
+import { expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { build } from 'vite';
+import { type ComputeSignature, call, provideCompute } from '../packages/compute/dist/index.js';
+import { provideComputeProcess } from '../packages/compute/dist/process.js';
+import { joinbud } from '../packages/vite/src/index';
+import { compileEntry, compileProcess, crate } from './compute-build';
+
+// Iteration 2.5: the optional native server adapter runs the same contract in a separate
+// process, with a restart policy, and the server WebAssembly path survives packaging.
+const SCALE: ComputeSignature = [['i64', 'u32'], 'i64', 'string'];
+const SPIN: ComputeSignature = [['u32'], 'u64', null];
+const EXPLODE: ComputeSignature = [['u32'], 'u32', null];
+const TOTAL: ComputeSignature = [
+  [
+    [
+      'record',
+      [
+        ['quantity', 'u32'],
+        ['unitPriceMinor', 'i64'],
+      ],
+    ],
+  ],
+  ['record', [['totalMinor', 'i64']]],
+  'string',
+];
+
+const outcome = async (work: Promise<unknown>) => {
+  try {
+    return { value: await work };
+  } catch (error) {
+    const { code, message } = error as { code: string; message: string };
+    return { code, message: code === 'DOMAIN_ERROR' ? message : undefined };
+  }
+};
+const cases = () =>
+  [
+    call('accounting#scale', SCALE, [-21n, 2]),
+    call('accounting#scale', SCALE, [9223372036854775807n, 2]),
+    call('accounting#calculate_total', TOTAL, [{ quantity: 4294967295, unitPriceMinor: 2n }]),
+    call('accounting#scale', SCALE, [1, 2]),
+    call('accounting#missing', SCALE, [1n, 2]),
+  ].map(outcome);
+
+test('native process adapter: same results as WebAssembly, restart policy, interruption', async () => {
+  const wasm = await compileEntry('contract', 'all');
+  if (!wasm) return;
+  const binary = await compileProcess();
+
+  // Parity: values, a domain error, invalid input and an unknown export, on both backends.
+  provideCompute(() => wasm);
+  const inWasm = await Promise.all(cases());
+  const server = provideComputeProcess(binary, { maxRestarts: 2 });
+  const inProcess = await Promise.all(cases());
+  expect(inProcess).toEqual(inWasm);
+  expect(inProcess[0]).toEqual({ value: -42n });
+  expect(inProcess[1]).toEqual({ code: 'DOMAIN_ERROR', message: 'overflow' });
+  expect(inProcess[4].code).toBe('BACKEND_UNAVAILABLE');
+  expect(server.restarts()).toBe(0);
+
+  // A running call is interrupted by stopping the process; that is not counted as a crash.
+  const stop = new AbortController();
+  const started = performance.now();
+  const interrupted = outcome(
+    call('accounting#spin', SPIN, [4_000_000_000], { signal: stop.signal }),
+  );
+  setTimeout(() => stop.abort(), 30);
+  expect((await interrupted).code).toBe('CANCELLED');
+  expect(performance.now() - started).toBeLessThan(2000);
+  expect(
+    (await outcome(call('accounting#spin', SPIN, [4_000_000_000], { timeoutMs: 30 }))).code,
+  ).toBe('TIMEOUT');
+  expect(await call('accounting#scale', SCALE, [2n, 2])).toBe(4n);
+  expect(server.restarts()).toBe(0);
+
+  // A panic ends the process: that call is a trap and the next one starts a new process.
+  expect((await outcome(call('accounting#explode', EXPLODE, [1]))).code).toBe('MODULE_TRAP');
+  expect(await call('accounting#scale', SCALE, [3n, 3])).toBe(9n);
+  expect(server.restarts()).toBe(1);
+
+  // Past the restart limit the process is left down and calls are refused.
+  expect((await outcome(call('accounting#explode', EXPLODE, [1]))).code).toBe('MODULE_TRAP');
+  expect((await outcome(call('accounting#explode', EXPLODE, [1]))).code).toBe('MODULE_TRAP');
+  expect((await outcome(call('accounting#scale', SCALE, [1n, 1]))).code).toBe(
+    'BACKEND_UNAVAILABLE',
+  );
+  server.close();
+  expect((await outcome(call('accounting#scale', SCALE, [1n, 1]))).code).toBe('CANCELLED');
+}, 600_000);
+
+test('the server WebAssembly bundle runs under Node and inside a Bun single-file executable', async () => {
+  const root = resolve(import.meta.dirname, 'fixtures/compute');
+  const outDir = resolve(crate, '../../target/tests/dist/packaging');
+  await build({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    resolve: {
+      alias: {
+        '@joinbud/compute': resolve(import.meta.dirname, '../packages/compute/dist/index.js'),
+      },
+    },
+    plugins: [joinbud({ compute: [crate] })],
+    build: { outDir, emptyOutDir: true, ssr: join(root, 'split.js') },
+  });
+  const runner = join(outDir, 'run.mjs');
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(
+    runner,
+    "await import('./split.js');\nconsole.log(String(await globalThis.joinbudSplit()));\n",
+  );
+  // The module is inside the bundle, so nothing but the JavaScript files is needed.
+  expect(execFileSync('node', [runner], { encoding: 'utf8' }).trim()).toBe('2');
+  const binary = join(outDir, process.platform === 'win32' ? 'server.exe' : 'server');
+  execFileSync('bun', ['build', '--compile', runner, '--outfile', binary], { stdio: 'pipe' });
+  // Run from another directory: the executable must not depend on files next to it.
+  expect(execFileSync(binary, [], { encoding: 'utf8', cwd: '/' }).trim()).toBe('2');
+}, 600_000);

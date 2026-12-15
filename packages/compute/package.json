@@ -24,6 +24,10 @@
     "./resource": {
       "types": "./dist/resource.d.ts",
       "import": "./dist/resource.js"
+    },
+    "./process": {
+      "types": "./dist/process.d.ts",
+      "import": "./dist/process.js"
     }
   },
   "scripts": {

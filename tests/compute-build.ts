@@ -62,3 +62,34 @@ export async function compileEntry(name: string, live: readonly string[] | 'all'
   }
   return readFileSync(join(work, 'target/wasm32-unknown-unknown/release/entry.wasm'));
 }
+
+/**
+ * Generate the process entry for every export and build it as a native executable for this
+ * machine. No WASM target is involved.
+ * @returns Path to the executable.
+ */
+export async function compileProcess() {
+  const dir = join(work, 'process');
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  const host = createCompilerHost();
+  try {
+    const build = host.beginBuild();
+    const ids = (await host.discoverCompute(crate, build)).exports.map((e) => e.id);
+    writeFileSync(join(dir, 'src/main.rs'), await host.computeEntry(crate, ids, build, 'process'));
+  } finally {
+    host.close();
+  }
+  writeFileSync(
+    join(dir, 'Cargo.toml'),
+    `[workspace]\n\n[package]\nname = "compute-server"\nversion = "0.0.0"\nedition = "2024"\n\n[dependencies]\naccounting = { path = ${JSON.stringify(crate)} }\njoinbud-compute = { path = ${JSON.stringify(sdk)} }\n`,
+  );
+  execFileSync('cargo', ['build', '--release', '--target-dir', join(work, 'native')], {
+    cwd: dir,
+    stdio: 'pipe',
+  });
+  return join(
+    work,
+    'native/release',
+    process.platform === 'win32' ? 'compute-server.exe' : 'compute-server',
+  );
+}

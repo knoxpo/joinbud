@@ -113,7 +113,7 @@ const exampleTopics: Record<string, string[]> = {
     'routing-resolvers',
     'routing-locations',
   ],
-  Compute: ['compute-errors', 'compute-resource'],
+  Compute: ['compute-errors', 'compute-resource', 'compute-server'],
   'Server rendering': [
     'streaming',
     'rsc',
@@ -187,6 +187,7 @@ const exampleTitles: Record<string, string> = {
   'state-http': 'Typed HTTP requests',
   'compute-errors': 'Compute call failures',
   'compute-resource': 'A compute result as a resource',
+  'compute-server': 'Compute transports and a native server process',
   'state-http-interceptors': 'HTTP interceptors',
   'state-http-services': 'HTTP client as a service',
   'rendering-client': 'Client-rendered shop',
@@ -362,6 +363,7 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/interop': 'Convert between signals and observables.',
   '@joinbud/interop/rxjs': 'RxJS adapter for signals.',
   '@joinbud/compute': 'Call Rust compute functions: lazy loading, exact values, typed errors.',
+  '@joinbud/compute/process': 'Run compute in a native server process with a restart policy.',
   '@joinbud/compute/resource':
     'Compute results as resources, with exact server-to-browser transfer.',
   '@joinbud/compiler': 'The native compiler host used by build tools.',

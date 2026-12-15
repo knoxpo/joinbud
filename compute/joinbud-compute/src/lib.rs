@@ -182,6 +182,8 @@ pub mod rt {
     pub const DOMAIN: u8 = 1;
     /// First byte of a reply: the arguments could not be read. A message follows.
     pub const INPUT: u8 = 2;
+    /// First byte of a reply from a process: it does not serve that export.
+    pub const UNKNOWN: u8 = 3;
 
     /// Allocate a buffer the host fills with arguments.
     pub fn alloc(len: usize) -> *mut u8 {
@@ -216,8 +218,22 @@ pub mod rt {
         out
     }
 
-    /// Run one call: take ownership of the argument buffer, decode, call, and hand back the
-    /// reply as a pointer in the high half and a length in the low half.
+    /// Decode arguments from `input`, run the call and return the reply bytes. Arguments that
+    /// cannot be read become an [`INPUT`] reply carrying the reason.
+    pub fn reply(
+        input: &[u8],
+        run: impl FnOnce(&mut Reader<'_>) -> Result<Vec<u8>, WireError>,
+    ) -> Vec<u8> {
+        let mut reader = Reader::new(input);
+        run(&mut reader).unwrap_or_else(|error| {
+            let mut out = vec![INPUT];
+            error.to_string().put(&mut out);
+            out
+        })
+    }
+
+    /// Run one WebAssembly call: take ownership of the argument buffer, call, and hand back
+    /// the reply as a pointer in the high half and a length in the low half.
     ///
     /// # Safety
     /// `ptr` and `len` must be a buffer from [`alloc`] that the host has filled and will not
@@ -229,16 +245,49 @@ pub mod rt {
     ) -> u64 {
         // SAFETY: the host passes a buffer from `alloc`, and ownership moves here.
         let input = unsafe { Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len)) };
-        let mut reader = Reader::new(&input);
-        let reply = run(&mut reader).unwrap_or_else(|error| {
-            let mut out = vec![INPUT];
-            error.to_string().put(&mut out);
-            out
-        });
-        let reply = reply.into_boxed_slice();
+        let reply = reply(&input, run).into_boxed_slice();
         let len = reply.len() as u64;
         let ptr = Box::into_raw(reply).cast::<u8>() as usize as u64;
         (ptr << 32) | len
+    }
+
+    /// Serve calls over standard input and output, for a native server process.
+    ///
+    /// A request is a `u32` length, then a `u16` length and the export id, then the argument
+    /// bytes. A response is a `u32` length and the reply. `dispatch` returns `None` for an id
+    /// it does not serve. The loop ends when input closes. A panic ends the process: the host
+    /// reports it as a trap and starts a new one.
+    ///
+    /// # Errors
+    /// Any I/O error on the pipes, or a malformed request frame.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn serve(dispatch: impl Fn(&str, &[u8]) -> Option<Vec<u8>>) -> std::io::Result<()> {
+        use std::io::{Error, ErrorKind, Read, Write};
+        let (mut input, mut output) = (std::io::stdin().lock(), std::io::stdout().lock());
+        loop {
+            let mut size = [0u8; 4];
+            match input.read_exact(&mut size) {
+                Err(error) if error.kind() == ErrorKind::UnexpectedEof => return Ok(()),
+                other => other?,
+            }
+            let size = u32::from_le_bytes(size) as usize;
+            if !(2..=MAX_MESSAGE_BYTES + 2 + usize::from(u16::MAX)).contains(&size) {
+                return Err(Error::new(ErrorKind::InvalidData, "invalid compute frame"));
+            }
+            let mut frame = vec![0u8; size];
+            input.read_exact(&mut frame)?;
+            let id_len = usize::from(u16::from_le_bytes([frame[0], frame[1]]));
+            let (id, payload) = frame[2..]
+                .split_at_checked(id_len)
+                .ok_or_else(|| Error::new(ErrorKind::InvalidData, "invalid compute frame"))?;
+            let reply = core::str::from_utf8(id)
+                .ok()
+                .and_then(|id| dispatch(id, payload))
+                .unwrap_or_else(|| vec![UNKNOWN]);
+            output.write_all(&(reply.len() as u32).to_le_bytes())?;
+            output.write_all(&reply)?;
+            output.flush()?;
+        }
     }
 }
 

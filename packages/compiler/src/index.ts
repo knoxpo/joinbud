@@ -162,9 +162,16 @@ export interface CompilerHost {
    * @param root - Absolute directory of the crate.
    * @param live - Export ids retained by the application build.
    * @param buildGeneration - Current generation from beginBuild.
+   * @param kind - `wasm` for a WebAssembly module (the default), `process` for a native
+   * executable that serves calls over standard input and output.
    * @returns Rust source for the application's link target.
    */
-  computeEntry(root: string, live: readonly string[], buildGeneration: string): Promise<string>;
+  computeEntry(
+    root: string,
+    live: readonly string[],
+    buildGeneration: string,
+    kind?: 'wasm' | 'process',
+  ): Promise<string>;
   /** Terminate the process and reject any pending work. Idempotent. */
   close(): void;
 }
@@ -354,9 +361,9 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       }
       return found;
     },
-    async computeEntry(root, live, buildGeneration) {
+    async computeEntry(root, live, buildGeneration, kind = 'wasm') {
       const { result, transport } = await execute('computeEntry', {
-        source: JSON.stringify({ root, live }),
+        source: JSON.stringify({ root, live, kind }),
         sourceId: '@compute-entry',
         environment: 'client',
         sourceRevision: ++computeRevision,

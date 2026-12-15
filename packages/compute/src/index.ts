@@ -269,8 +269,20 @@ interface Entry {
   [exportId: string]: unknown;
 }
 type Loader = () => ComputeSource | Promise<ComputeSource>;
+
+/**
+ * Carries one call to a backend that is not a WebAssembly module in this process, such as a
+ * native server process: argument bytes in, reply bytes out.
+ */
+export type ComputeTransport = (
+  exportId: string,
+  input: Uint8Array,
+  options?: ComputeCallOptions,
+) => Promise<Uint8Array>;
+
 interface Backend {
   load: Loader;
+  transport?: ComputeTransport;
   // COMPUTE-03: one compiled module, shared; one instance per thread that runs it.
   module?: Promise<WebAssembly.Module>;
   entry?: Promise<Entry>;
@@ -290,6 +302,22 @@ const generated = new WeakMap<Loader, Backend>();
 export function provideCompute(load: () => ComputeSource | Promise<ComputeSource>): void {
   provided?.lane?.stop();
   provided = { load };
+}
+
+/**
+ * Route every compute call through a transport instead of a WebAssembly module in this
+ * process. `@joinbud/compute/process` uses it for a native server process.
+ * @param send - Delivers one call and resolves with the reply bytes. A rejection that is not
+ * a {@link ComputeError} is reported as `TRANSPORT_ERROR`.
+ */
+export function provideComputeTransport(send: ComputeTransport): void {
+  provided?.lane?.stop();
+  provided = {
+    load: () => {
+      throw new Error('This backend has no module');
+    },
+    transport: send,
+  };
 }
 
 // A failed start must not be cached, but only if it is still this attempt that is stored.
@@ -490,7 +518,14 @@ export async function call(
   if (!current) throw fail('BACKEND_UNAVAILABLE', 'No compute module has been provided');
   const backend = current;
   let outcome: Outcome;
-  if (options?.background) {
+  if (backend.transport) {
+    try {
+      outcome = { reply: await backend.transport(exportId, writer.done().slice(), options) };
+    } catch (cause) {
+      if (cause instanceof ComputeError) throw cause;
+      throw fail('TRANSPORT_ERROR', `The compute backend failed: ${String(cause)}`);
+    }
+  } else if (options?.background) {
     backend.lane ??= new Lane(backend);
     const lane = backend.lane;
     // A copy, because the worker takes ownership of the buffer it is sent.
@@ -548,6 +583,8 @@ export async function call(
         : fail('DOMAIN_ERROR', 'The compute function returned an error', details);
     }
     if (reply[0] === 2) throw fail('INPUT_INVALID', String(reader.read('string')));
+    if (reply[0] === 3)
+      throw fail('BACKEND_UNAVAILABLE', 'The compute backend does not serve this function');
     throw new Invalid('reply has an unknown status');
   } catch (cause) {
     if (cause instanceof ComputeError) throw cause;
