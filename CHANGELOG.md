@@ -12,6 +12,8 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 - The site has separate sections for the docs, the API reference, examples, the changelog and contributing, linked from a single header row that spans the window, next to a version badge.
 - Each concept has an icon, shared by its guide, its API package and its example topic.
+- The docs are split into **Framework**, **CLI** and **Plugins** modules, chosen from a menu at the top of the sidebar, with a version menu below it that lists every release.
+- Sidebar groups start collapsed, with only the group of the current page open.
 - This changelog is published as the Changelog page and is the source of each GitHub release's notes.
 - Internal design notes, decision records and reviews are no longer published on the site; they remain in the repository.
 - API pages show the signature, parameters, return value and members as readable tables, with a usage snippet from a checked example.

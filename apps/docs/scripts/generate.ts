@@ -141,7 +141,7 @@ files.push(
     (topic): GuideFile => ({
       type: 'meta',
       path: `examples/${folderOf(topic)}/meta.json`,
-      data: { title: topic, defaultOpen: true, pages: exampleTopics[topic] },
+      data: { title: topic, defaultOpen: false, pages: exampleTopics[topic] },
     }),
   ),
   {
@@ -287,17 +287,22 @@ for (const folder of apiFolders)
     data: { title: `@joinbud/${folder.slice(4)}`, defaultOpen: false },
   });
 /**
- * The released version shown in the docs header. Every package shares it, and the release script
- * refuses a version without a CHANGELOG.md section, so the badge always has notes to link to.
+ * The released version every package shares, and every release in CHANGELOG.md, newest first, for
+ * the header badge and the sidebar's version menu. The release script refuses a version without a
+ * changelog section, so the current version always has notes to link to.
  */
-async function releaseVersion() {
+async function releases() {
   const { version } = JSON.parse(
     await readFile(join(root, 'packages/signals/package.json'), 'utf8'),
   ) as { version: string };
   const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8');
-  if (!new RegExp(`^## ${version.replaceAll('.', '\\.')}$`, 'm').test(changelog))
-    throw new Error(`CHANGELOG.md has no "## ${version}" section`);
-  return version;
+  const versions = Array.from(
+    changelog.matchAll(/^## (\d+\.\d+\.\d+\S*)\n+Released ([^.\n]+)\./gm),
+    ([, number, released]) => ({ version: number, released }),
+  );
+  if (!versions.some((entry) => entry.version === version))
+    throw new Error(`CHANGELOG.md has no "## ${version}" section with a "Released <date>." line`);
+  return { version, versions };
 }
 
 disposeHighlighter();
@@ -343,7 +348,7 @@ const output = join(docsDir, '.source');
 await mkdir(output, { recursive: true });
 await writeFile(
   join(output, 'reference.json'),
-  JSON.stringify({ pages, search, tree, version: await releaseVersion() }),
+  JSON.stringify({ pages, search, tree, ...(await releases()) }),
 );
 const snapshotPath = join(docsDir, 'api-inventory.json');
 const snapshot = inventorySnapshot(entries, exampleUrl);

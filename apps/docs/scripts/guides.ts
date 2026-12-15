@@ -73,34 +73,50 @@ interface Source {
 }
 
 const userContent = join(content, 'docs');
-/** Loader group folder: keeps guide URLs at `/docs/<slug>` while forming the Documentation tab. */
-const guidesFolder = '(guides)';
 const contributing = new Set(['development', 'releasing']);
 
+interface Module {
+  /** Loader group folder: keeps guide URLs at `/docs/<slug>` while forming one root folder. */
+  folder: string;
+  title: string;
+  description: string;
+  /** The folder's `meta.json` page order, with `---Section---` separators. */
+  order: string[];
+}
+
 async function sources() {
-  const meta: { sections: Array<{ title: string; pages: string[] }> } = JSON.parse(
-    await readFile(join(userContent, 'meta.json'), 'utf8'),
-  );
+  const meta: {
+    modules: Array<{
+      title: string;
+      description: string;
+      sections: Array<{ title: string; pages: string[] }>;
+    }>;
+  } = JSON.parse(await readFile(join(userContent, 'meta.json'), 'utf8'));
   const list: Source[] = [];
-  const order: string[] = [];
-  for (const { title, pages } of meta.sections) {
-    order.push(`---${title}---`);
-    for (const slug of pages) {
-      list.push({
-        path: join(userContent, `${slug}.md`),
-        page: `${guidesFolder}/${slug}.md`,
-        section: title,
-      });
-      order.push(slug);
+  const modules: Module[] = [];
+  for (const { title: moduleTitle, description, sections } of meta.modules) {
+    const folder = `(${moduleTitle.toLowerCase()})`;
+    const order: string[] = [];
+    for (const { title, pages } of sections) {
+      order.push(`---${title}---`);
+      for (const slug of pages) {
+        list.push({
+          path: join(userContent, `${slug}.md`),
+          page: `${folder}/${slug}.md`,
+          section: title,
+        });
+        order.push(slug);
+      }
+      if (title === 'Concepts') {
+        list.push({
+          path: join(content, 'architecture.md'),
+          page: `${folder}/architecture.md`,
+          section: title,
+        });
+        order.push('architecture');
+      }
     }
-    if (title === 'Concepts') {
-      list.push({
-        path: join(content, 'architecture.md'),
-        page: `${guidesFolder}/architecture.md`,
-        section: title,
-      });
-      order.push('architecture');
-    }
+    modules.push({ folder, title: moduleTitle, description, order });
   }
   const authored = new Set(list.map((source) => basename(source.path, '.md')));
   const unlisted = (await readdir(userContent)).filter(
@@ -121,13 +137,12 @@ async function sources() {
       section: 'Contributing',
     });
   // The release history, rendered from the CHANGELOG.md that release notes are cut from.
-  order.push('---Releases---', 'changelog');
   list.push({
     path: join(root, 'CHANGELOG.md'),
-    page: `${guidesFolder}/changelog.md`,
+    page: '(changelog)/changelog.md',
     section: 'Releases',
   });
-  return { list, order };
+  return { list, modules };
 }
 
 const url = (page: string) =>
@@ -208,7 +223,7 @@ function tableOfContents(html: string): TocEntry[] {
 
 /** Authored guides, contributor docs and the changelog as Fumadocs loader files. */
 export async function guideFiles(): Promise<GuideFile[]> {
-  const { list, order } = await sources();
+  const { list, modules } = await sources();
   const links = new Map(list.map((source) => [source.path, url(source.page)]));
   const index: Record<string, string> = JSON.parse(
     await readFile(join(content, 'figures/index.json'), 'utf8'),
@@ -219,17 +234,28 @@ export async function guideFiles(): Promise<GuideFile[]> {
     {
       type: 'meta',
       path: 'meta.json',
-      data: { pages: [guidesFolder, 'api', 'examples', 'contributing'] },
+      data: {
+        pages: [
+          ...modules.map((module) => module.folder),
+          '(changelog)',
+          'api',
+          'examples',
+          'contributing',
+        ],
+      },
     },
+    // Each module of the Docs section is a root folder, picked from the sidebar's module menu.
+    ...modules.map(
+      ({ folder, title, description, order }): GuideFile => ({
+        type: 'meta',
+        path: `${folder}/meta.json`,
+        data: { title, description, root: true, pages: order },
+      }),
+    ),
     {
       type: 'meta',
-      path: `${guidesFolder}/meta.json`,
-      data: {
-        title: 'Docs',
-        description: 'Guides and concepts',
-        root: true,
-        pages: order,
-      },
+      path: '(changelog)/meta.json',
+      data: { title: 'Changelog', description: 'Every release', root: true, pages: ['changelog'] },
     },
     {
       type: 'meta',

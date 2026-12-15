@@ -15,9 +15,11 @@ import {
   GitPullRequest,
   Globe,
   History,
+  Layers,
   type LucideIcon,
   Network,
   Plug,
+  Puzzle,
   Rocket,
   Route,
   Scale,
@@ -67,12 +69,15 @@ const pages: Record<string, LucideIcon> = {
   '/docs/contributing/releasing': Tag,
 };
 
-/** The section tabs, by the URL of their landing page. */
+/** Root folders: the Docs modules and the other sections, by name. */
 const sections: Record<string, LucideIcon> = {
-  '/docs': BookOpen,
-  '/docs/api': Braces,
-  '/docs/examples': FlaskConical,
-  '/docs/contributing': GitPullRequest,
+  Framework: Layers,
+  CLI: SquareTerminal,
+  Plugins: Puzzle,
+  Changelog: History,
+  Reference: Braces,
+  Examples: FlaskConical,
+  Contributing: GitPullRequest,
 };
 
 const slug = (name: PageTree.Node['name']) =>
@@ -87,8 +92,7 @@ function iconFor(node: PageTree.Node): LucideIcon | undefined {
   if (node.type === 'separator') return undefined;
   if (node.type === 'page')
     return pages[node.url] ?? concepts[node.url.replace(/^\/docs\//, '')] ?? undefined;
-  const url = node.index?.url;
-  if (node.root && url) return sections[url];
+  if (node.root) return typeof node.name === 'string' ? sections[node.name] : undefined;
   return concepts[slug(node.name)];
 }
 

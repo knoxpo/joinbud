@@ -44,7 +44,7 @@ import { Home } from './home';
 import { withIcons } from './icons';
 import type { ReferencePage, SyntaxToken } from './model';
 import { restoreSearch } from './search';
-import { SectionLinks, VersionBadge } from './site';
+import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
 import './style.css';
 
 interface ReferenceData {
@@ -53,7 +53,12 @@ interface ReferenceData {
   tree: PageTree.Root;
   /** The released version every package shares. */
   version: string;
+  /** Every release in CHANGELOG.md, newest first. */
+  versions: Release[];
 }
+
+/** The modules of the Docs section, picked from the menu at the top of the sidebar. */
+const docsModules = new Set(['Framework', 'CLI', 'Plugins']);
 
 /** Deployment base path, for example `/joinbud/` on GitHub Pages. */
 const base = import.meta.env.BASE_URL;
@@ -515,7 +520,19 @@ function Documentation({ data }: { data: ReferenceData }) {
           </>
         ),
       }}
-      tabMode="navbar"
+      tabs={{
+        transform: (option, node) =>
+          typeof node.name === 'string' && docsModules.has(node.name) ? option : null,
+      }}
+      sidebar={{
+        banner: ({ children, ...props }) => (
+          <div {...props} className="flex flex-col gap-2 p-4 pb-2">
+            <MobileSectionLinks />
+            {children}
+            <VersionMenu version={data.version} versions={data.versions} />
+          </div>
+        ),
+      }}
       githubUrl={repository}
     >
       {page ? <Article key={page.url} page={page} pages={data.pages} /> : <NotFound />}

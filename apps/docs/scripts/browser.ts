@@ -49,7 +49,7 @@ try {
       'The Joinbud logo links to the home page',
     );
     const sidebar = page.locator('#nd-sidebar');
-    for (const group of ['Getting started', 'Concepts', 'Tooling'])
+    for (const group of ['Getting started', 'Concepts'])
       assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
     assert.equal(await sidebar.getByText('@joinbud/signals', { exact: true }).count(), 0);
     // One header row: section links, the current one marked, and the version badge.
@@ -77,6 +77,29 @@ try {
         .getAttribute('aria-current'),
       'page',
     );
+    // Groups start collapsed; only the one holding the current page is open.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/examples/observable`);
+    await page.getByRole('heading', { name: 'Observable', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Reactivity', exact: true }).isVisible());
+    assert.equal(
+      await sidebar.getByRole('link', { name: 'Injectors and services' }).isVisible(),
+      false,
+      'Groups other than the current one start collapsed',
+    );
+    // The Docs section has Framework, CLI and Plugins modules, picked from a sidebar menu.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
+    await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();
+    await sidebar.getByRole('button', { name: /^Framework/ }).click();
+    await page.getByRole('link', { name: /^Plugins/ }).click();
+    await page.getByRole('heading', { name: 'Compiler and Vite', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Editors', exact: true }).isVisible());
+    assert.equal(await sidebar.getByRole('link', { name: 'Signals', exact: true }).count(), 0);
+    // The version menu lists releases and opens their changelog entries.
+    await sidebar.getByRole('button', { name: /^Version / }).click();
+    await page.getByRole('link', { name: /^v\d+\.\d+\.\d+ Latest/ }).click();
+    await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
+    await page.goto(`http://127.0.0.1:${address.port}/docs/api`);
+    await page.getByRole('heading', { name: 'API reference', level: 1 }).waitFor();
     // Each package carries its concept's icon in the sidebar, here the Signals icon.
     assert.ok(await sidebar.locator('svg.lucide-zap').first().isVisible(), 'Package icons');
     assert.ok(await sidebar.getByText('@joinbud/signals', { exact: true }).first().isVisible());
