@@ -1,6 +1,6 @@
 # ADR-22: Initial runtime size and performance budgets
 
-- Status: Proposed (size budgets met; forms gap narrowed to under 3× the React control, route trace gap open)
+- Status: Proposed (size budgets met; forms mount and trace at 1.5× the React control, release at 3.4×, route trace gap open)
 - PRD: §19.5; review item O8 in [the v1.4 review](../reviews/phase-1-v1.4-review.md)
 
 ## Context
@@ -57,6 +57,35 @@ Still open:
 - The route trace is 1.7 ms warm and 7.95 ms cold against 0.4 and 1.5 ms for the control. It was the same before this pass (1.7 and 8.2 ms) and has not been profiled.
 - Creation cost and retained memory per signal are about 2.8× and 2× the reference libraries. Each public signal still carries its own bound `peek`, `subscribe`, `set`, `update` and `asReadonly` functions.
 - The archived `benchmarks/iteration-1.9` datasets are unchanged; they are checksummed records of earlier heads.
+
+## Creation and form model pass, December 16, 2026
+
+Head `a1870eb`, same machine and harnesses. Baseline is this branch before the pass (`d8b2b92` for the browser run).
+
+Signals, measured through each library's own API with no adapter (`bun run bench:signals:compare`, best of ten rounds, ns / retained bytes):
+
+|                           |    Before |    After |   Preact |    alien |
+| ------------------------- | --------: | -------: | -------: | -------: |
+| `signal()`                |  29 / 536 | 17 / 344 |   4 / 88 |  8 / 168 |
+| `computed()`, unread      |  53 / 552 | 17 / 328 | 10 / 168 |  9 / 216 |
+| `computed()` + first read | 127 / 648 | 28 / 376 | 18 / 248 | 21 / 296 |
+
+What changed: writable sources and computed values are separate node classes; a dependency list is one array of node and version pairs, with no map on the first evaluation; state booleans are one integer; subscribing to a writable signal registers a listener without a tracker. `update` and `asReadonly` are shared functions and must be called as methods; the read call, `peek`, `subscribe` and `set` remain bound per signal, which is what keeps `signal()` above the reference libraries. Other workloads: chain 35 ns per node, fan-in 5.1 µs per write, fan-out 15 ns per delivery (faster than both references on the last two).
+
+Forms, invoice with 1,000 quantity fields, median milliseconds over 30 paired rounds:
+
+| Measure      | React control | Before | After | Ratio |
+| ------------ | ------------: | -----: | ----: | ----: |
+| Warm mount   |         15.10 |  34.70 | 22.65 |  1.5× |
+| Warm trace   |          1.10 |   3.35 |  1.70 |  1.5× |
+| Warm release |          0.70 |   3.95 |  2.40 |  3.4× |
+| Cold trace   |          3.00 |   6.30 |  4.40 |  1.5× |
+
+What changed: a control is one class instance with shared methods instead of an object of closures; five flag signals became two masks and the three inherited chains one computed; derived signals and their guards are built on first access; `useField` holds one subscription to one snapshot signal instead of six; an issue path is resolved by descending the tree instead of indexing every node; value snapshots, child lists and control maps are frozen only when `NODE_ENV` is not `production`. The last item alone took edit plus validation from 256 to 80 µs headless: freezing a 1,000-element array costs about 54 µs and a plain copy 3 µs.
+
+Incremental gzip bytes: 4,913 for signals + DI + React (5,127 before), 7,554 for forms (7,122), 8,801 for the router with outlets (unchanged).
+
+Against the targets set for this pass: `signal()` 17 ns for a target of 15; `computed()` + first read 28 ns for 25; mount 1.5× for 1.4×; trace 1.5× for 1.8× (met); release 3.4× for 2× (missed). The release path was not profiled in the browser; headless, unsubscribing 1,000 bindings takes 0.4 ms and disposing the form 0.1 ms.
 
 ## Proposed decision
 
