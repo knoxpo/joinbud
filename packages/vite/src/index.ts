@@ -1,8 +1,10 @@
 /** Build-time integration with Vite's environment-specific plugin hooks. */
 
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
+import { promisify } from 'node:util';
 import {
   type CompilerOptions,
   type ComputeInterface,
@@ -12,7 +14,7 @@ import {
   type SourceEdit,
 } from '@joinbud/compiler';
 import MagicString from 'magic-string';
-import type { Plugin } from 'vite';
+import { type Plugin, type ResolvedConfig, build as viteBuild } from 'vite';
 
 // Inject only into the generated browser module in serve mode. Keep the running
 // document alive until its owner explicitly resets it, including on syntax errors.
@@ -49,9 +51,11 @@ export interface JoinbudOptions {
   /** Lower opted-in components and emit a provider decisions report for the production bundle. */
   transforms?: boolean;
   /**
-   * Rust compute crates, as directories relative to the project root. Each is importable as
-   * `virtual:joinbud/compute/<crate name>`. A function is part of the build only when code
-   * that survives bundling calls it; with none, the build contains no compute output at all.
+   * The application's Rust compute crate, as a directory relative to the project root, in a
+   * one-element list. It is importable as `virtual:joinbud/compute/<crate name>`. A production
+   * build compiles one WebAssembly module exporting only the functions that code surviving
+   * bundling calls; with none, the build contains no compute output at all. Compiling needs
+   * `cargo` and the `wasm32-unknown-unknown` target.
    */
   compute?: readonly string[];
 }
@@ -81,8 +85,78 @@ function shape(type: ComputeValueType, found: ComputeInterface): unknown {
   }
 }
 
-function bindings(found: ComputeInterface) {
+const run = promisify(execFile);
+
+// The generated entry depends on the application's crate and on the same joinbud-compute
+// the crate itself uses, whatever form that dependency takes.
+async function entryManifest(crateRoot: string, crate: string) {
+  const manifest = await readFile(resolve(crateRoot, 'Cargo.toml'), 'utf8');
+  const sdk = /^joinbud-compute\s*=\s*(.+)$/m.exec(manifest)?.[1];
+  if (!sdk) throw new Error(`${crate} must depend on joinbud-compute`);
+  const dependency = sdk.replace(
+    /path\s*=\s*"([^"]+)"/,
+    (_, path: string) => `path = ${JSON.stringify(resolve(crateRoot, path))}`,
+  );
+  const name = /^name\s*=\s*"([^"]+)"/m.exec(manifest)?.[1];
+  return [
+    '[workspace]',
+    '',
+    '[package]',
+    'name = "joinbud-compute-entry"',
+    'version = "0.0.0"',
+    'edition = "2024"',
+    '',
+    '[lib]',
+    'crate-type = ["cdylib"]',
+    '',
+    '[dependencies]',
+    `${name} = { path = ${JSON.stringify(crateRoot)} }`,
+    `joinbud-compute = ${dependency}`,
+    '',
+    '[profile.release]',
+    'opt-level = "s"',
+    'lto = true',
+    'panic = "abort"',
+    'strip = true',
+    '',
+  ].join('\n');
+}
+
+interface Artifact {
+  ref: string;
+  sha256: string;
+  bytes: number;
+  toolchain: string;
+}
+
+async function compile(dir: string, target: string) {
+  const options = { cwd: dir, maxBuffer: 16 << 20 };
+  try {
+    await run(
+      'cargo',
+      ['build', '--release', '--target', 'wasm32-unknown-unknown', '--target-dir', target],
+      options,
+    );
+  } catch (error) {
+    const stderr = String((error as { stderr?: unknown }).stderr ?? error);
+    throw new Error(
+      `Compiling the compute module failed. It needs cargo and the wasm32 target (rustup target add wasm32-unknown-unknown).\n${stderr.slice(-4000)}`,
+    );
+  }
+  const wasm = await readFile(
+    resolve(target, 'wasm32-unknown-unknown/release/joinbud_compute_entry.wasm'),
+  );
+  const toolchain = (await run('rustc', ['--version'], options)).stdout.trim();
+  return { wasm, toolchain };
+}
+
+function bindings(found: ComputeInterface, artifact: Artifact | undefined) {
   const lines = ["import { call } from '@joinbud/compute';"];
+  // Unused unless a binding below survives, so a build with no live binding drops it too.
+  if (artifact)
+    lines.push(
+      `const source = () => fetch(new URL(import.meta.ROLLUP_FILE_URL_${artifact.ref}, import.meta.url));`,
+    );
   for (const item of found.exports) {
     const params = item.params.map((p) => p.name);
     const signature = JSON.stringify([
@@ -94,7 +168,7 @@ function bindings(found: ComputeInterface) {
     // binding survived tree shaking.
     lines.push(
       `export function ${item.name}(${[...params, 'options'].join(', ')}) {`,
-      `  return call(${JSON.stringify(item.id)}, ${signature}, [${params.join(', ')}], options);`,
+      `  return call(${JSON.stringify(item.id)}, ${signature}, [${params.join(', ')}], options${artifact ? ', source' : ''});`,
       '}',
     );
   }
@@ -137,6 +211,12 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
   let pendingEdit = 0;
   let routeError: string | undefined;
   let root = '';
+  let resolved: ResolvedConfig | undefined;
+  // PRD 14.5: a production build with compute runs twice. The analysis pass bundles with
+  // the same configuration and records which bindings survive; the final pass compiles the
+  // module for exactly that set and must arrive at the same set.
+  let analysing = false;
+  const analysed = new Map<string, string[]>();
   function open() {
     const host = createCompilerHost(options.compiler);
     const maximum = options.compiler?.maxPending ?? 32;
@@ -165,6 +245,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       routeGeneration: null as string | null,
       build: host.beginBuild(),
       compute: new Map<string, { root: string; found: ComputeInterface }>(),
+      artifact: undefined as Artifact | undefined,
       revisions: new Map<string, number>(),
       report: new Map<string, readonly ProviderDecision[]>(),
     };
@@ -197,14 +278,33 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
     enforce: 'pre',
     configResolved(config) {
       root = config.root;
+      resolved = config;
     },
     async buildStart() {
       if (!(options.routes || options.transforms || options.compute?.length)) return;
+      if ((options.compute?.length ?? 0) > 1)
+        throw new Error('One compute crate per application is supported for now');
+      const twoPass =
+        Boolean(options.compute?.length) && resolved?.command === 'build' && !analysing;
+      if (twoPass && !analysed.has(this.environment.name)) {
+        const inline = resolved?.inlineConfig ?? {};
+        analysing = true;
+        try {
+          await viteBuild({
+            ...inline,
+            logLevel: 'silent',
+            build: { ...inline.build, write: false, watch: null },
+          });
+        } finally {
+          analysing = false;
+        }
+      }
       const s = state(this.environment.name);
       s.build = s.host.beginBuild();
       s.revisions.clear();
       s.report.clear();
       s.compute.clear();
+      s.artifact = undefined;
       for (const crate of options.compute ?? []) {
         const crateRoot = resolve(root, crate);
         const build = s.build;
@@ -218,6 +318,26 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         const types = resolve(root, '.joinbud/compute');
         await mkdir(types, { recursive: true });
         await writeFile(resolve(types, `${found.module}.d.ts`), found.declarations);
+        const live = twoPass ? analysed.get(this.environment.name) : undefined;
+        if (twoPass && !live)
+          throw new Error(`The analysis build produced no ${this.environment.name} environment`);
+        // The module is compiled for the browser build. Server execution arrives later.
+        if (live?.length && this.environment.config.consumer === 'client') {
+          const dir = resolve(root, '.joinbud/compute', this.environment.name);
+          await mkdir(resolve(dir, 'src'), { recursive: true });
+          await writeFile(resolve(dir, 'Cargo.toml'), await entryManifest(crateRoot, crate));
+          await writeFile(
+            resolve(dir, 'src/lib.rs'),
+            await s.schedule(() => s.host.computeEntry(crateRoot, live, build)),
+          );
+          const { wasm, toolchain } = await compile(dir, resolve(root, '.joinbud/compute/target'));
+          s.artifact = {
+            ref: this.emitFile({ type: 'asset', name: 'compute.wasm', source: wasm }),
+            sha256: createHash('sha256').update(wasm).digest('hex'),
+            bytes: wasm.length,
+            toolchain,
+          };
+        }
       }
       if (options.routes) await generate(this.environment.name, (p) => this.addWatchFile(p));
     },
@@ -232,7 +352,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         throw new Error(
           `Unknown compute module "${name}". List its crate in the joinbud plugin's compute option.`,
         );
-      return bindings(crate.found);
+      return bindings(crate.found, state(this.environment.name).artifact);
     },
     async transform(code, id) {
       if (options.routes && id === resolve(root, '.joinbud/routes.ts')) {
@@ -320,6 +440,20 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 reason: library ? 'public-library-export' : 'retained-code',
               })),
           );
+          const ids = exports.map((e) => e.id).sort();
+          if (analysing) {
+            analysed.set(this.environment.name, ids);
+            return;
+          }
+          const expected = analysed.get(this.environment.name);
+          analysed.delete(this.environment.name);
+          // A-36: the module was linked for the analysis pass's set. If the final bundle
+          // disagrees, the artifact is wrong for it; fail instead of shipping a mismatch.
+          if (expected && expected.join() !== ids.join())
+            throw new Error(
+              `The compute live set changed between the analysis build (${expected.join(', ') || 'none'}) and the final build (${ids.join(', ') || 'none'}). Nothing was published.`,
+            );
+          const artifact = s.artifact;
           // No live binding means no compute output of any kind, manifest included.
           if (exports.length)
             this.emitFile({
@@ -331,6 +465,13 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                   environment: this.environment.name,
                   generation: s.build,
                   target: 'wasm32-unknown-unknown',
+                  artifact: artifact && {
+                    file: this.getFileName(artifact.ref),
+                    sha256: artifact.sha256,
+                    bytes: artifact.bytes,
+                    profile: 'release, opt-level=s, lto, panic=abort, strip',
+                    toolchain: artifact.toolchain,
+                  },
                   modules: Object.fromEntries(
                     [...s.compute].map(([name, { found }]) => [
                       name,

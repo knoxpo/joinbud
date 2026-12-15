@@ -70,7 +70,7 @@ test('PRD 14.2: a caller reached from a handler keeps exactly its export', async
   // The minified output must still carry the id the liveness scan relies on.
   expect(code).toContain(TOTAL);
   expect(code).not.toContain(AVERAGE);
-});
+}, 300_000);
 
 test('A-32: dynamic access keeps everything that could be called', async () => {
   expect(live((await bundle('escaped.js')).manifest)).toEqual([
@@ -80,21 +80,21 @@ test('A-32: dynamic access keeps everything that could be called', async () => {
     'accounting#explode',
     'accounting#scale',
   ]);
-});
+}, 300_000);
 
 test('a lazy route keeps the exports only it calls', async () => {
   expect(live((await bundle('lazy.js')).manifest)).toEqual([AVERAGE]);
-});
+}, 300_000);
 
 test('a runtime flag keeps both branches', async () => {
   expect(live((await bundle('runtime-flag.js')).manifest)).toEqual([AVERAGE, TOTAL]);
-});
+}, 300_000);
 
 test('A-33: a library build keeps its public compute exports', async () => {
   const { manifest } = await bundle('library.js', true);
   expect(live(manifest)).toEqual([AVERAGE, TOTAL]);
   expect(manifest?.exports.every((e) => e.reason === 'public-library-export')).toBe(true);
-});
+}, 300_000);
 
 test('an unknown compute module fails the build with a hint', async () => {
   const attempt = build({
@@ -113,7 +113,7 @@ test('an unknown compute module fails the build with a hint', async () => {
     build: { write: false, rollupOptions: { input: 'entry' } },
   });
   expect(attempt).rejects.toThrow('Unknown compute module "missing"');
-});
+}, 300_000);
 
 // The generated entry is compiled for WebAssembly and its export list read back.
 test('A-34, A-35: the linked artifact exports the live set and nothing else', async () => {

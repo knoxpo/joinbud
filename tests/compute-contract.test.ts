@@ -93,8 +93,7 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   if (!wasm) return;
   const api = await bindings();
 
-  // Before a module is provided, a valid call says so; an invalid one is refused first.
-  expect((await failure(api.scale(1n, 2))).code).toBe('BACKEND_UNAVAILABLE');
+  // An invalid call is refused before any module is loaded.
   expect((await failure(api.scale(1, 2))).code).toBe('INPUT_INVALID');
 
   // A failed load is reported and not cached.

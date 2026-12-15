@@ -265,16 +265,19 @@ interface Backend {
   load: () => ComputeSource | Promise<ComputeSource>;
   entry?: Promise<Entry>;
 }
-let backend: Backend | undefined;
+let provided: Backend | undefined;
+// Built applications pass each binding the loader of their own compiled module.
+const generated = new WeakMap<() => ComputeSource | Promise<ComputeSource>, Backend>();
 
 /**
- * Say where the compiled compute module comes from. Nothing is fetched or instantiated until
- * the first call, and concurrent first calls share one instantiation. Calling this again
- * replaces the module for later calls.
+ * Say where the compiled compute module comes from, instead of the module a build generated.
+ * Nothing is fetched or instantiated until the first call, and concurrent first calls share
+ * one instantiation. Calling this again replaces the module for later calls. Use it on a
+ * server, in tests, or to host the module yourself.
  * @param load - Returns the WebAssembly bytes, a compiled module, or a fetch response.
  */
 export function provideCompute(load: () => ComputeSource | Promise<ComputeSource>): void {
-  backend = { load };
+  provided = { load };
 }
 
 function instantiate(current: Backend): Promise<Entry> {
@@ -304,6 +307,7 @@ function instantiate(current: Backend): Promise<Entry> {
  * @param signature - Wire layout of its parameters, result and error value.
  * @param args - Arguments in parameter order. They are validated before anything is loaded.
  * @param options - Per-call controls.
+ * @param source - Loader of the module this binding was built with. `provideCompute` wins.
  * @returns The decoded result. Rejects with a {@link ComputeError}.
  */
 export async function call(
@@ -311,6 +315,7 @@ export async function call(
   signature: ComputeSignature,
   args: readonly unknown[],
   options?: ComputeCallOptions,
+  source?: () => ComputeSource | Promise<ComputeSource>,
 ): Promise<unknown> {
   const [params, result, error] = signature;
   const fail = (code: ComputeErrorCode, message: string, details?: unknown) =>
@@ -327,7 +332,14 @@ export async function call(
     throw fail('INPUT_INVALID', (cause as Error).message);
   }
   cancelled();
-  const current = backend;
+  let current = provided;
+  if (!current && source) {
+    current = generated.get(source);
+    if (!current) {
+      current = { load: source };
+      generated.set(source, current);
+    }
+  }
   if (!current) throw fail('BACKEND_UNAVAILABLE', 'No compute module has been provided');
   let entry: Entry;
   try {

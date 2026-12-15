@@ -1,6 +1,6 @@
 # ADR-09: Consolidated native link target and dependency diagnostics
 
-- Status: Proposed (entry generation and manifest shape decided in 2.0; production linking due in 2.2)
+- Status: Accepted for the browser build (2.2); server artifacts follow in 2.4 and 2.5
 - PRD: §23.2 item 9, D-09
 
 ## Context
@@ -17,7 +17,15 @@ Decided in iteration 2.0:
 - An empty live set emits nothing: no manifest, no binding runtime, no artifact.
 - Compute crates live in `compute/`, a workspace of its own with its own toolchain file. The root workspace, the CLI and the compiler do not depend on it and need no WASM target.
 
-Not decided yet: the production link step (profile, optimizer, cache keys, toolchain hashes in the manifest) and the bounded relink loop when the final live set shrinks. Those are iteration 2.2. The 2.0 manifest carries no toolchain hash.
+Decided in iteration 2.2, the production pipeline of PRD 14.5:
+
+1. **Analysis pass.** When a build has a compute crate, the Vite plugin first runs the same build again in memory (`write: false`, same inline configuration) and records which binding ids survive in each environment.
+2. **Link.** For the browser environment it writes the generated entry and a `Cargo.toml` under `.joinbud/compute/<environment>/`, depending on the application's crate and on the same `joinbud-compute` that crate uses, and runs `cargo build --release --target wasm32-unknown-unknown` (profile: `opt-level = "s"`, LTO, `panic = "abort"`, stripped). One crate per application, one artifact.
+3. **Final pass.** The artifact is emitted as a hashed asset. Each generated binding carries a loader for that file, so the bundle and the module are tied to each other by name. A build with no live binding emits neither.
+4. **Verify.** The final bundle's live set must equal the analysis pass's. If it differs the build fails and writes nothing (A-36). A shrinking set is not relinked; it fails the same way.
+5. **Manifest.** `joinbud/compute-manifest.json` adds the artifact's file name, SHA-256, size, link profile and `rustc --version`.
+
+Server builds record their own live set and manifest but compile no module yet. No WASM optimizer is run: `wasm-opt` is not a dependency. Cargo's own cache under `.joinbud/compute/target` is the build cache.
 
 ## Alternatives considered
 
@@ -29,5 +37,6 @@ None for Phase 1 beyond keeping compute crates out of the Cargo workspace.
 
 ## Evidence
 
-- `bun test tests/compute-liveness.test.ts`, "the linked artifact exports the live set and nothing else": the generated entry for one live binding is compiled for `wasm32-unknown-unknown`, and the module's function exports are exactly that binding. The 20 KiB artifact has no imports.
+- `bun test tests/compute-build.test.ts`: a production build writes one module whose function exports are the live binding plus `jb_alloc` and `jb_free`, the manifest's hash and size match the file, the bundle names that file, and the built application run from disk returns the Rust result. Building again gives the same hash. A build with no live binding leaves no compute file. Browser and server builds of one source record different live sets, and the server-only function is not in the browser module. A final pass that calls an extra binding fails the build with nothing written.
+- `bun test tests/compute-liveness.test.ts`, "the linked artifact exports the live set and nothing else".
 - `bun run analyze` rejects compute crates (`wasm-*`, `joinbud-compute`, `joinbud-*-compute`) in the default Cargo tree.
