@@ -105,6 +105,25 @@ Cost of the change: methods must be called on the signal (`count.set(1)`); a det
 
 No regression elsewhere: chain 35.5 ns per node, fan-in 5.2 µs per write, fan-out 16.6 ns per delivery; invoice form at 1,000 fields 23.6 ms warm mount, 1.8 ms trace, 2.4 ms release against 16.55, 1.3 and 0.8 for the control. Signals + DI + React is 5,013 gzip bytes (4,913 before).
 
+## Form profile in the browser, December 16, 2026
+
+Head `6ca66ea`. The invoice form at 1,000 fields was CPU-profiled in Chrome 159 against the React control (unminified production bundle, 40 warm rounds, 50 µs sampling). Busy time per round was 26.6 ms for Joinbud and 18.4 ms for the control. The 8.2 ms difference had no dominant function: garbage collection 2.4 against 0.6 ms, React's `completeWork` 13.2 against 11.8 ms, signal edge attachment 1.0 ms, and about 2.4 ms spread over a dozen model functions of 0.1 to 0.4 ms each.
+
+Changes made from that profile: a consumer validated since the last write attaches its edges without revalidating (1.0 to 0.3 ms); node construction reuses each child's baseline instead of copying the subtree at every ancestor; field nodes share one constant children signal and containers one constant scalar signal; `dirty`, `status` and the per-node subscription set are built on first use. Busy time fell to 23.5 ms. Headless, building the model went from 1.45 to 0.91 ms and retained memory from 7.0 to 4.6 MiB.
+
+Paired run (`benchmarks/integration/run.ts`, 30 rounds, minified), median milliseconds:
+
+| 1,000 fields | React control | Before | After | Ratio |
+| ------------ | ------------: | -----: | ----: | ----: |
+| Warm mount   |         16.45 |  23.60 | 22.70 |  1.4× |
+| Warm trace   |          1.20 |   1.80 |  1.75 |  1.5× |
+| Warm release |          0.80 |   2.40 |  2.20 |  2.8× |
+| Cold mount   |         21.40 |  31.25 | 29.60 |  1.4× |
+
+At 100 fields warm mount is 1.7 ms against 1.0 (2.3 before). Incremental gzip bytes: forms 7,634 (7,554 before), signals + DI + React 5,037 (5,013).
+
+What remains is spread thin. The model allocates roughly 30 objects per node where the control allocates about three per input, which is where the collector time comes from; release walks about ten reverse edges per field on unsubscribe. Neither has a single cause left to remove. Narrowing further means fewer reactive cells per node, for example one state record per node instead of separate signals, which changes how finely a control's signals update.
+
 ## Proposed decision
 
 Accept the 15 KiB and 20 KiB size budgets as confirmed. Keep the performance budget proposed until the forms gap is explained or fixed.
