@@ -87,6 +87,24 @@ Incremental gzip bytes: 4,913 for signals + DI + React (5,127 before), 7,554 for
 
 Against the targets set for this pass: `signal()` 17 ns for a target of 15; `computed()` + first read 28 ns for 25; mount 1.5× for 1.4×; trace 1.5× for 1.8× (met); release 3.4× for 2× (missed). The release path was not profiled in the browser; headless, unsubscribing 1,000 bindings takes 0.4 ms and disposing the form 0.1 ms.
 
+## Shared signal methods, December 16, 2026
+
+Head `2f1db79`. Every signal method is now one shared function; a signal is a callable with a link to its node. Creation through each library's own API, ns / retained bytes:
+
+|                           |   Before |    After |   Preact |    alien |
+| ------------------------- | -------: | -------: | -------: | -------: |
+| `signal()`                | 17 / 344 | 10 / 200 |   4 / 88 |  8 / 168 |
+| `computed()`, unread      | 17 / 328 | 14 / 264 | 10 / 168 | 10 / 216 |
+| `computed()` + first read | 28 / 376 | 24 / 312 | 18 / 248 | 21 / 296 |
+
+Shapes measured in this runtime before choosing (ns / bytes for one writable signal): plain object node, not callable, 3.7 / 56; callable with no methods, 7.4 / 136; callable with a node link and five shared methods, 10.5 / 200; four bound closures and two shared methods (the previous shape), 16.2 / 296; bound function inheriting a shared prototype, 25.8 / 184.
+
+Limits: a signal read as `count()` is a function, which costs about 7 ns and 136 B before any method exists, so it cannot reach an object signal read as `count.value` (Preact). One bare object allocation is 3.7 ns. Removing the three evaluation-only fields from the computed node measured 0.2 ns and 16 B and was not done.
+
+Cost of the change: methods must be called on the signal (`count.set(1)`); a detached `count.set` no longer works. TypeScript reports a detached method that is called directly, but not one passed as a callback. `useSignalValue` keeps one bound subscribe and peek pair per signal.
+
+No regression elsewhere: chain 35.5 ns per node, fan-in 5.2 µs per write, fan-out 16.6 ns per delivery; invoice form at 1,000 fields 23.6 ms warm mount, 1.8 ms trace, 2.4 ms release against 16.55, 1.3 and 0.8 for the control. Signals + DI + React is 5,013 gzip bytes (4,913 before).
+
 ## Proposed decision
 
 Accept the 15 KiB and 20 KiB size budgets as confirmed. Keep the performance budget proposed until the forms gap is explained or fixed.
