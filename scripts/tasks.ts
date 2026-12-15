@@ -99,6 +99,10 @@ const tasks: Record<string, () => void> = {
     run('bun', 'run', '--cwd', 'packages/signals', 'build');
     run('bun', 'benchmarks/signals.ts');
   },
+  'bench:signals:compare'() {
+    run('bun', 'run', '--cwd', 'packages/signals', 'build');
+    run('bun', 'benchmarks/signals-compare.ts');
+  },
   'routes:generate'() {
     routes('generate');
   },
