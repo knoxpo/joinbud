@@ -88,3 +88,14 @@ At `591a321`, the Rust compiler and Vite host produced one route model for expli
 Independent review found that a custom loader could supply old deployment data, client hydration could drop the fragment, and a throwing rule attachment could partially update form state. Fixes at `b48f17d` and `cf09d9b` have regression tests. Earlier timing output affected by a mid-run source change was discarded. Runtime measurements after those fixes are kept separately.
 
 The independent locked-install check passed for 21 JS workspaces and three native Cargo workspace members. The private docs host built 207 reference pages, 18 checked example pages and 15 Markdown guides on this checkpoint. Seven coverage regression tests passed. Chrome followed the API search result, copied its code, reloaded the example and decoded all fourteen static architecture figures.
+
+## Phase 2, iteration 2.0 on December 16, 2026
+
+Branch `phase/2-rust-compute` from `v0.1.1`. Scope: the compute contract and the liveness prototype (PRD 20.3).
+
+- `compute/` holds the marker attributes and the accounting fixture in a workspace of its own.
+- `joinbud-compiler` answers `computeDiscover` and `computeEntry`; the host exposes `discoverCompute` and `computeEntry`.
+- `@joinbud/vite` takes a `compute` option, serves `virtual:joinbud/compute/<crate>`, and writes `joinbud/compute-manifest.json` from the bundled output.
+- Eleven liveness cases pass, including a generated entry compiled for `wasm32-unknown-unknown` whose only function export is the one live binding.
+
+Limits: a binding call rejects with `BACKEND_UNAVAILABLE` until 2.1; no TypeScript declarations are generated for virtual modules yet, so the fixtures are JavaScript; the manifest has no toolchain hash; `@joinbud/bun` has no compute support; nothing was run on Linux or Windows. Decisions are in ADR-07, ADR-08 and ADR-09.

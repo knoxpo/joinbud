@@ -525,7 +525,7 @@
   {
     "name": "CompilerHost",
     "description": "Owns one lazy native compiler process and a single current build generation.",
-    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    close(): void;\n}",
+    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(root: string, live: readonly string[], buildGeneration: string): Promise<string>;\n    close(): void;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -563,6 +563,27 @@
           "@param root - Absolute application directory containing joinbud.routes.json.",
           "@param buildGeneration - Current generation from beginBuild.",
           "@returns The saved contract revision and inputs."
+        ]
+      },
+      {
+        "name": "discoverCompute",
+        "description": "Read the compute contract of a Rust crate from its source. Nothing is compiled.",
+        "signature": "discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;",
+        "notes": [
+          "@param root - Absolute directory of the crate.",
+          "@param buildGeneration - Current generation from beginBuild.",
+          "@returns Eligible exports and the reasons other annotated items were rejected."
+        ]
+      },
+      {
+        "name": "computeEntry",
+        "description": "Generate the Rust entry point that exports exactly the given bindings.",
+        "signature": "computeEntry(root: string, live: readonly string[], buildGeneration: string): Promise<string>;",
+        "notes": [
+          "@param root - Absolute directory of the crate.",
+          "@param live - Export ids retained by the application build.",
+          "@param buildGeneration - Current generation from beginBuild.",
+          "@returns Rust source for the application's link target."
         ]
       },
       {
@@ -701,6 +722,78 @@
       "/docs/examples/state-select",
       "/docs/examples/streaming"
     ]
+  },
+  {
+    "name": "ComputeExport",
+    "description": "One Rust function a compute crate offers for binding.",
+    "signature": "export interface ComputeExport {\n    id: string;\n    name: string;\n    docs: string;\n    params: readonly {\n        name: string;\n        type: unknown;\n    }[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Stable identity, `<module>#<rust path>`. It names the binding in every artifact.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "Name of the generated TypeScript function.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "docs",
+        "description": "Documentation from the Rust source.",
+        "signature": "docs: string;",
+        "notes": []
+      },
+      {
+        "name": "params",
+        "description": "Parameters in order. Their types are described by the interface; codecs arrive later.",
+        "signature": "params: readonly {\n    name: string;\n    type: unknown;\n}[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeInterface",
+    "description": "The compute contract read from one Rust crate.",
+    "signature": "export interface ComputeInterface {\n    abi: number;\n    module: string;\n    exports: readonly ComputeExport[];\n    diagnostics: readonly {\n        file: string;\n        item: string;\n        message: string;\n    }[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "abi",
+        "description": "Version of this description and of the wrapper calling convention.",
+        "signature": "abi: number;",
+        "notes": []
+      },
+      {
+        "name": "module",
+        "description": "Logical module name, as in `virtual:joinbud/compute/<module>`.",
+        "signature": "module: string;",
+        "notes": []
+      },
+      {
+        "name": "exports",
+        "description": "Functions marked `#[export]` with supported signatures, sorted by id.",
+        "signature": "exports: readonly ComputeExport[];",
+        "notes": []
+      },
+      {
+        "name": "diagnostics",
+        "description": "Annotated items that cannot be bound, each with the reason.",
+        "signature": "diagnostics: readonly {\n    file: string;\n    item: string;\n    message: string;\n}[];",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "ConfirmLeaveOptions",
@@ -2619,7 +2712,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Vite project.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n}",
     "notes": [],
     "packageName": "@joinbud/vite",
     "interfaceTable": true,
@@ -2641,6 +2734,12 @@
         "name": "transforms",
         "description": "Lower opted-in components and emit a provider decisions report for the production bundle.",
         "signature": "transforms?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "Rust compute crates, as directories relative to the project root. Each is importable as\n`virtual:joinbud/compute/<crate name>`. A function is part of the build only when code\nthat survives bundling calls it; with none, the build contains no compute output at all.",
+        "signature": "compute?: readonly string[];",
         "notes": []
       }
     ],

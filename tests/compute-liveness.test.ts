@@ -133,7 +133,11 @@ test('A-34, A-35: the linked artifact exports the live set and nothing else', as
     );
   } catch (error) {
     const stderr = String((error as { stderr?: unknown }).stderr ?? error);
-    if (/target may not be installed|can't find crate for `(?:core|std)`/.test(stderr)) {
+    if (
+      /can't find crate for `(?:core|std)`|rustup target add|is not installed|could not download/.test(
+        stderr,
+      )
+    ) {
       console.warn('Skipped: the wasm32-unknown-unknown target is not installed.');
       return;
     }

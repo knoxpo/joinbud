@@ -57,9 +57,15 @@ mod tests {
 
     #[test]
     fn total_is_checked() {
-        let ok = calculate_total(TotalInput { quantity: 2, unit_price_minor: 500 });
+        let ok = calculate_total(TotalInput {
+            quantity: 2,
+            unit_price_minor: 500,
+        });
         assert_eq!(ok.map(|t| t.total_minor), Ok(1000));
-        let overflow = calculate_total(TotalInput { quantity: 2, unit_price_minor: i64::MAX });
+        let overflow = calculate_total(TotalInput {
+            quantity: 2,
+            unit_price_minor: i64::MAX,
+        });
         assert_eq!(overflow.map(|t| t.total_minor), Err("overflow".to_owned()));
         assert_eq!(calculate_average(vec![1.0, 3.0]), 2.0);
     }

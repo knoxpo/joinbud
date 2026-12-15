@@ -5,7 +5,9 @@ import { nativeEnvironment } from './native-env';
 import { inspectRuntimeDependencies } from './phase-dependencies';
 
 const forbidden =
-  /(?:\.wasm\b|WebAssembly\s*\.|@joinbud\/(?:compute|compiler|go-compute|rust-compute)\b|wasm_exec\.js)/;
+  // A-40: an application that does not use compute carries none of it, including the
+  // binding runtime (`BACKEND_UNAVAILABLE`), binding ids and the liveness manifest.
+  /(?:\.wasm\b|WebAssembly\s*\.|@joinbud\/(?:compute|compiler|go-compute|rust-compute)\b|wasm_exec\.js|joinbud\/compute|compute-manifest|BACKEND_UNAVAILABLE)/;
 const apps = ['baseline', 'ownership', 'invoice'];
 const assets = apps.flatMap((app) => {
   const dist = `apps/${app}/dist`;
@@ -54,11 +56,11 @@ const crates = [
 ].sort();
 for (const crate of crates) {
   if (
-    /^(?:wasm-|wasmtime|wasmer|js-sys|web-sys|zed_extension_api|joinbud-zed|joinbud-(?:rust|go)-compute)/.test(
+    /^(?:wasm-|wasmtime|wasmer|js-sys|web-sys|zed_extension_api|joinbud-zed|joinbud-(?:rust-|go-)?compute)/.test(
       crate,
     )
   ) {
-    throw new Error(`Phase 1 native dependency graph contains ${crate}`);
+    throw new Error(`Default native dependency graph contains ${crate}`);
   }
 }
 console.log(JSON.stringify({ inspectedPackages: [...inspected], crates, outputs }, null, 2));

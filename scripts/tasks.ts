@@ -55,10 +55,19 @@ const tasks: Record<string, () => void> = {
     biome('format', '--error-on-warnings', '.');
     rust('fmt', '--all', '--', '--check');
   },
+  // The compute crates are a workspace of their own (compute/). These run on the root
+  // toolchain, so they need no WASM target.
+  'test:compute'() {
+    const manifest = ['--manifest-path', 'compute/Cargo.toml'];
+    rust('fmt', ...manifest, '--all', '--', '--check');
+    rust('clippy', ...manifest, '--all-targets', '--locked', '--', '-D', 'warnings');
+    rust('test', ...manifest, '--locked');
+  },
   test() {
     packages();
     native();
     rust('test', '--workspace', '--locked');
+    tasks['test:compute']();
     run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests', 'scripts');
   },
   'test:streaming'() {

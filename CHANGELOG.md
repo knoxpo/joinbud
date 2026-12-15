@@ -4,6 +4,10 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Packages
+
+- Experimental: `@joinbud/vite` takes a `compute` option listing Rust crates. Functions marked `#[export]` are importable from `virtual:joinbud/compute/<crate>`, and the build records in `joinbud/compute-manifest.json` which of them the bundled application still calls. Calls reject with `BACKEND_UNAVAILABLE` until the bridge lands; an application that does not use compute is unchanged.
+
 ## 0.1.1
 
 Released 15 December 2026.
