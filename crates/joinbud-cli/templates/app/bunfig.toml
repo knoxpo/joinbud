@@ -1,0 +1,3 @@
+# Bun's development server (joinbud dev --bundler bun) runs the Joinbud compiler and routes.
+[serve.static]
+plugins = ["@joinbud/bun/serve"]

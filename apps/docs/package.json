@@ -11,6 +11,7 @@
     "test:browser": "bun scripts/browser.ts"
   },
   "dependencies": {
+    "@joinbud/bun": "workspace:*",
     "@joinbud/compiler": "workspace:*",
     "@joinbud/devtools": "workspace:*",
     "@joinbud/di": "workspace:*",

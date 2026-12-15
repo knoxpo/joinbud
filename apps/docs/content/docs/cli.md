@@ -9,9 +9,9 @@ Application commands run in the nearest directory, at or above the current one, 
 | Command                                                 | Purpose                                                   |
 | ------------------------------------------------------- | --------------------------------------------------------- |
 | `joinbud create <directory> [--link \| --packages DIR]` | Create a new application                                  |
-| `joinbud dev [vite args]`                               | Start the Vite development server                         |
+| `joinbud dev [--bundler vite\|bun] [args]`              | Start the Vite or Bun development server                  |
 | `joinbud check [--entry FILE]`                          | Generate routes, check framework rules and run TypeScript |
-| `joinbud build`                                         | Check, then build for production into `dist`              |
+| `joinbud build [--bundler vite\|bun]`                   | Check, then build for production into `dist`              |
 | `joinbud preview [vite args]`                           | Serve the production build                                |
 | `joinbud test`                                          | Run the `test` script from `package.json`                 |
 | `joinbud bench`                                         | Run the `bench` script from `package.json`                |
@@ -44,6 +44,8 @@ Inside a development install, `create` links packages automatically.
 
 Starts Vite with the project's configuration. Every argument after `dev` is passed to Vite, for example `joinbud dev --port 4000 --host`. The process replaces itself with Vite on macOS and Linux, so `Ctrl+C` reaches Vite directly.
 
+With `--bundler bun`, it starts Bun's development server on `index.html` instead, which loads the Joinbud plugin from `bunfig.toml`. Other arguments go to Bun, for example `joinbud dev --bundler bun --port=4000 --host=127.0.0.1`. Without the flag, `dev` and `build` use `joinbud.bundler` from `package.json` when it is set, and Vite otherwise. See [the Bun plugin](compiler.md#the-bun-plugin).
+
 ## joinbud check
 
 Runs, in one pass:
@@ -58,9 +60,11 @@ Both the framework and TypeScript errors are reported even when the first one fa
 
 Runs `joinbud check`, then `vite build` with a manifest into `dist`. After the build it verifies that the manifest has an entry, that every chunk reference resolves and that every listed asset exists inside `dist`. A failed check stops the build.
 
+`joinbud build --bundler bun` runs the same check, then bundles with Bun through `@joinbud/bun` and verifies `dist/joinbud/manifest.json` the same way. `analyze`, `preview` and `package` work on either build.
+
 ## joinbud preview
 
-Serves the verified `dist` output with `vite preview`. Run `joinbud build` first. Extra arguments go to Vite, such as `--port`.
+Serves the verified `dist` output with `vite preview`, whichever bundler built it, so it needs `vite` installed. Run `joinbud build` first. Extra arguments go to Vite, such as `--port`.
 
 ## joinbud test and joinbud bench
 

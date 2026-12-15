@@ -285,6 +285,34 @@ async function verify() {
     assert(served.size >= 2);
     for (const path of served) assert(path in files, `Served ${path} is not in files.json`);
     await container(deployed, files, production, page);
+    // The same application bundled by Bun: compiled, verified by the CLI, previewed and served
+    // by Bun's development server, then rebuilt with Vite for the checks below.
+    run([cli, 'build', '--bundler', 'bun']);
+    assert(existsSync(join(app, 'dist/joinbud/manifest.json')));
+    assert(!existsSync(join(app, 'dist/.vite')));
+    const bunReport = JSON.parse(run([cli, 'analyze', '--json']));
+    assert(Object.values(bunReport.assets).length >= 2);
+    assert.equal(bunReport.buildReport.environment, 'client');
+    for (const file of Object.keys(bunReport.assets))
+      assert.doesNotMatch(read(join('dist', file)), /joinbud\.inspect\.v1|isolated-consumer/);
+    const bunPreview = freePort();
+    await serving(
+      [cli, 'preview', '--host', '127.0.0.1', '--port', String(bunPreview), '--strictPort'],
+      bunPreview,
+      production,
+    );
+    // The HMR fixtures below use Vite's import.meta.hot API; serve the plain counter entry.
+    const hotMain = read('src/main.tsx');
+    write('src/main.tsx', savedMain);
+    const bunDev = freePort();
+    await serving(
+      [cli, 'dev', '--bundler', 'bun', '--host=127.0.0.1', `--port=${bunDev}`],
+      bunDev,
+      production,
+    );
+    write('src/main.tsx', hotMain);
+    run([cli, 'build', '--bundler', 'webpack'], app, /Unknown bundler webpack/);
+    run([cli, 'build']);
     const dev = freePort();
     await serving(
       [cli, 'dev', '--host', '127.0.0.1', '--port', String(dev), '--strictPort'],

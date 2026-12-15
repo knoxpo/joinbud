@@ -62,7 +62,7 @@ Mark a route with `entryEnvironment: 'client'` if it needs a decision only the b
 
 ## Generated routes
 
-With the native compiler, put server guards and resolvers in a `serverPolicies` module. Vite imports it only into the server build, and it then requires a browser `loadData` endpoint. See [Compiler and Vite](../compiler.md).
+With the native compiler, put server guards and resolvers in a `serverPolicies` module. The bundler plugin imports it only into the server build, and it then requires a browser `loadData` endpoint. See [Compiler and bundlers](../compiler.md).
 
 ## Pitfalls
 

@@ -142,7 +142,10 @@ pub(crate) fn help() -> String {
         (
             "Develop",
             &[
-                ("dev", "Start the development server with hot replacement"),
+                (
+                    "dev [--bundler vite|bun]",
+                    "Start the development server with hot replacement",
+                ),
                 (
                     "check [--entry FILE]",
                     "Validate routes, providers and TypeScript",
@@ -158,7 +161,10 @@ pub(crate) fn help() -> String {
         (
             "Build and ship",
             &[
-                ("build", "Check, then build for production into dist/"),
+                (
+                    "build [--bundler vite|bun]",
+                    "Check, then build for production into dist/",
+                ),
                 ("preview", "Serve the production build locally"),
                 (
                     "analyze [--json]",

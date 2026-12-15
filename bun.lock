@@ -40,6 +40,7 @@
       },
       "devDependencies": {
         "@babel/core": "8.1.7",
+        "@joinbud/bun": "workspace:*",
         "@joinbud/vite": "workspace:*",
         "@jridgewell/trace-mapping": "0.3.31",
         "@rolldown/plugin-babel": "0.3.2",
@@ -53,6 +54,7 @@
       "name": "@joinbud/docs",
       "version": "0.0.0",
       "dependencies": {
+        "@joinbud/bun": "workspace:*",
         "@joinbud/compiler": "workspace:*",
         "@joinbud/devtools": "workspace:*",
         "@joinbud/di": "workspace:*",
@@ -167,6 +169,16 @@
       "version": "0.1.0",
       "dependencies": {
         "vscode-languageclient": "12.0.0",
+      },
+    },
+    "packages/bun": {
+      "name": "@joinbud/bun",
+      "version": "0.1.0",
+      "bin": {
+        "joinbud-bun": "./dist/cli.js",
+      },
+      "dependencies": {
+        "@joinbud/compiler": "workspace:*",
       },
     },
     "packages/compiler": {
@@ -440,6 +452,8 @@
     "@inquirer/type": ["@inquirer/type@3.0.10", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-BvziSRxfz5Ov8ch0z/n3oijRSEcEsHnhggm4xFZe93DHcUCTlutlq9Ox4SVENAfcRD22UQq7T/atg9Wr3k09eA=="],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
+
+    "@joinbud/bun": ["@joinbud/bun@workspace:packages/bun"],
 
     "@joinbud/compiler": ["@joinbud/compiler@workspace:packages/compiler"],
 

@@ -338,6 +338,80 @@
     "examples": []
   },
   {
+    "name": "build",
+    "description": "Bundle an application for production with Bun: the counterpart of `vite build`.\n\nWrites the bundle to `dist`, the compiler report and build receipt, and\n`dist/joinbud/manifest.json`, which `joinbud build`, `preview`, `analyze` and `package` read.",
+    "signature": "export declare function build(options?: BuildOptions): Promise<BuildOutput>;",
+    "notes": [
+      "@param options - Root, entry points, output directory and Joinbud features.",
+      "@returns Bun's build output. Throws an `AggregateError` with Bun's messages when the build fails."
+    ],
+    "packageName": "@joinbud/bun",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/bun-build"]
+  },
+  {
+    "name": "BuildOptions",
+    "description": "Options for {@link build}: the Joinbud plugin options plus the Bun build settings to use.",
+    "signature": "export interface BuildOptions extends JoinbudOptions {\n    entrypoints?: string[];\n    outdir?: string;\n    config?: Omit<BuildConfig, 'entrypoints' | 'outdir'>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/bun",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "entrypoints",
+        "description": "Entry points, relative to `root`. Defaults to `index.html`, as in a Vite application.",
+        "signature": "entrypoints?: string[];",
+        "notes": []
+      },
+      {
+        "name": "outdir",
+        "description": "Output directory, relative to `root`. Defaults to `dist`; it is emptied first.",
+        "signature": "outdir?: string;",
+        "notes": []
+      },
+      {
+        "name": "config",
+        "description": "Further `Bun.build` settings, such as `define` or extra `plugins`.",
+        "signature": "config?: Omit<BuildConfig, 'entrypoints' | 'outdir'>;",
+        "notes": []
+      },
+      {
+        "name": "compiler",
+        "description": "Native executable and bounded transport settings for build tooling.",
+        "signature": "compiler?: CompilerOptions;",
+        "notes": []
+      },
+      {
+        "name": "routes",
+        "description": "Publish the saved route contract configured by joinbud.routes.json.",
+        "signature": "routes?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "transforms",
+        "description": "Lower opted-in components and emit a provider decisions report for the production bundle.",
+        "signature": "transforms?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "root",
+        "description": "Application root that holds `joinbud.routes.json` and `.joinbud`. Defaults to the working directory.",
+        "signature": "root?: string;",
+        "notes": []
+      },
+      {
+        "name": "inspect",
+        "description": "Keep the runtime inspection hooks that `@joinbud/vite/hmr` turns on for editor tooling.\nDefaults to false, which removes them from the bundle as a Vite production build does.",
+        "signature": "inspect?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/bun-build"]
+  },
+  {
     "name": "CachePolicy",
     "description": "Shared only among consumers explicitly given the same cache instance.",
     "signature": "export interface CachePolicy<P, V> {\n    scope: ResourceCache<V>;\n    key: (params: P) => string;\n    maxAgeMs: number;\n}",
@@ -962,6 +1036,17 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
+  },
+  {
+    "name": "default",
+    "description": "The Joinbud plugin for Bun's development server, with routes and transforms enabled. List it in\n`bunfig.toml` under `[serve.static] plugins`; it uses the compiler the `joinbud` CLI selects.",
+    "signature": "_default: Bun.BunPlugin",
+    "notes": [],
+    "packageName": "@joinbud/bun/serve",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/bun-build"]
   },
   {
     "name": "defineQuery",
@@ -2437,6 +2522,20 @@
   },
   {
     "name": "joinbud",
+    "description": "Run the Rust compiler on application sources while Bun bundles them, with the same route\ngeneration, transforms and build receipt as `@joinbud/vite`.\n\nWorks with `Bun.build`, `bun build` and Bun's development server. A browser target compiles for\nthe `client` environment; `bun` and `node` targets compile for `ssr`.",
+    "signature": "export declare function joinbud(options?: JoinbudOptions): BunPlugin;",
+    "notes": [
+      "@param options - Optional route generation and source instrumentation.",
+      "@returns A Bun plugin that owns one compiler session per build."
+    ],
+    "packageName": "@joinbud/bun",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/bun-build"]
+  },
+  {
+    "name": "joinbud",
     "description": "Run the Rust compiler before Vite lowers TS/JSX, preserving original positions and directives.",
     "signature": "export declare function joinbud(options?: JoinbudOptions): Plugin;",
     "notes": [
@@ -2462,6 +2561,48 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/hot-replacement"]
+  },
+  {
+    "name": "JoinbudOptions",
+    "description": "Select the native compiler and the application features enabled in this Bun build.",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/bun",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "compiler",
+        "description": "Native executable and bounded transport settings for build tooling.",
+        "signature": "compiler?: CompilerOptions;",
+        "notes": []
+      },
+      {
+        "name": "routes",
+        "description": "Publish the saved route contract configured by joinbud.routes.json.",
+        "signature": "routes?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "transforms",
+        "description": "Lower opted-in components and emit a provider decisions report for the production bundle.",
+        "signature": "transforms?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "root",
+        "description": "Application root that holds `joinbud.routes.json` and `.joinbud`. Defaults to the working directory.",
+        "signature": "root?: string;",
+        "notes": []
+      },
+      {
+        "name": "inspect",
+        "description": "Keep the runtime inspection hooks that `@joinbud/vite/hmr` turns on for editor tooling.\nDefaults to false, which removes them from the bundle as a Vite production build does.",
+        "signature": "inspect?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "JoinbudOptions",
