@@ -225,7 +225,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
           revision,
           nodeId: node.api.id,
         },
-        value: node.api.value.peek(),
+        value: node.value.peek(),
         clearOnEdit: node !== root && policy === 'relevant-edit',
       };
     });
@@ -258,7 +258,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
   function edit() {
     revision++;
     server = server.filter(
-      (s) => s.node.alive && (!s.clearOnEdit || s.node.api.value.peek() === s.value),
+      (s) => s.node.alive && (!s.clearOnEdit || s.node.value.peek() === s.value),
     );
     running?.stop('superseded');
     resetValidation();
@@ -297,12 +297,12 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
             jobs.push({ node, path: [...path], schema, primary: false });
       });
     if (rootSchema) jobs.push({ node: root, path: [], schema: rootSchema, primary: true });
-    const snapshots = jobs.map((job) => job.node.api.value.peek());
+    const snapshots = jobs.map((job) => job.node.value.peek());
     const remaining = new Map<State, number>();
     for (const job of jobs) remaining.set(job.node, (remaining.get(job.node) ?? 0) + 1);
     const attached = new Map<State, FormIssue[]>(),
       issues: FormIssue[] = [];
-    let output = root.api.value.peek(),
+    let output = root.value.peek(),
       failed = false;
     const controller = new AbortController();
     let stop: Running['stop'] = () => {};

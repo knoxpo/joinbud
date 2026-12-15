@@ -43,6 +43,11 @@ export interface State {
   base: WritableSignal<Saved>;
   scalar: WritableSignal<unknown>;
   stops: Set<() => void>;
+  /** Unguarded derived signals for the model's own reads. The public `api` hands out
+   * guarded views of them, built when first asked for. */
+  value: ReadonlySignal<unknown>;
+  status: ReadonlySignal<FormStatus>;
+  dirty: ReadonlySignal<boolean>;
   /** Own dirty and touched bits. */
   bits: WritableSignal<number>;
   /** Own disabled, readonly and hidden bits. Kept apart from `bits` so that an edit, which
@@ -77,27 +82,26 @@ export function live(n: State) {
 }
 
 export function locked<T>(n: State, s: ReadonlySignal<T>): ReadonlySignal<T> {
-  const read = () => {
+  const view = (() => {
     live(n);
     return s();
+  }) as ReadonlySignal<T>;
+  view.peek = () => {
+    live(n);
+    return s.peek();
   };
-  return Object.assign(read, {
-    peek: () => {
-      live(n);
-      return s.peek();
-    },
-    subscribe(listener: (value: T) => void, options?: { emitInitial?: boolean }) {
-      live(n);
-      const release = s.subscribe(listener, options);
-      const stop = () => {
-        release();
-        n.stops.delete(stop);
-      };
-      if (n.alive) n.stops.add(stop);
-      else stop();
-      return stop;
-    },
-  });
+  view.subscribe = (listener, options) => {
+    live(n);
+    const release = s.subscribe(listener, options);
+    const stop = () => {
+      release();
+      n.stops.delete(stop);
+    };
+    if (n.alive) n.stops.add(stop);
+    else stop();
+    return stop;
+  };
+  return view;
 }
 
 export function immutable(value: unknown, seen = new Set<object>()): unknown {
@@ -208,10 +212,10 @@ function assembled(n: State): unknown {
       return n.scalar();
     case 'group':
     case 'record':
-      return Object.freeze(Object.fromEntries(list.map((c) => [c.key, c.node.api.value()])));
+      return Object.freeze(Object.fromEntries(list.map((c) => [c.key, c.node.value()])));
     case 'array':
     case 'tuple':
-      return Object.freeze(list.map((c) => c.node.api.value()));
+      return Object.freeze(list.map((c) => c.node.value()));
     case 'variant':
     case 'nullable':
       return list[0]?.node.api.value() ?? null;
@@ -221,7 +225,7 @@ function assembled(n: State): unknown {
 export function capture(n: State): Saved {
   return {
     id: n.api.id,
-    value: n.api.value.peek(),
+    value: n.value.peek(),
     children: n.children.peek().map(({ key, node }) => ({ key, tree: capture(node) })),
     dirty: (n.bits.peek() & DIRTY) !== 0,
     touched: (n.bits.peek() & TOUCHED) !== 0,
@@ -276,7 +280,7 @@ function update(n: State, value: unknown, changes: Changes) {
     const kept = old.get(key);
     if (kept && n.shape.kind !== 'array' && kept.shape === shape) {
       old.delete(key);
-      if (!equal(kept.api.value.peek(), v)) update(kept, v, changes);
+      if (!equal(kept.value.peek(), v)) update(kept, v, changes);
       next.push({ key, node: kept });
     } else next.push({ key, node: changes.create(n, shape, v) });
   }
@@ -349,7 +353,7 @@ function patched(n: State, input: unknown): unknown {
     if (!child) throw Error(`Unknown group field: ${key}`);
     return [key, patched(child, v)];
   });
-  return { ...(n.api.value.peek() as object), ...Object.fromEntries(updates) };
+  return { ...(n.value.peek() as object), ...Object.fromEntries(updates) };
 }
 
 function edit(n: State, options: EditOptions | undefined, fn: () => void) {
@@ -402,6 +406,9 @@ function allocate(
     scalar: signal(value),
     base: signal({} as Saved),
     stops: new Set(),
+    value: undefined as never,
+    status: undefined as never,
+    dirty: undefined as never,
     bits,
     mode,
     inherited,
@@ -426,9 +433,18 @@ function allocate(
   };
   const expose = (key: string, get: () => unknown) =>
     Object.defineProperty(n.api, key, { get, enumerable: true });
-  const status: ReadonlySignal<FormStatus> = view(() => {
+  const guarded = <T>(raw: ReadonlySignal<T>) => {
+    let made: ReadonlySignal<T> | undefined;
+    return () => {
+      made ??= locked(n, raw);
+      return made;
+    };
+  };
+  n.value = computed(() => assembled(n));
+  n.dirty = computed(() => (bits() & DIRTY) !== 0 || n.children().some((c) => c.node.dirty()));
+  const status = computed<FormStatus>(() => {
     if (inherited() & DISABLED) return 'disabled';
-    const statuses = n.children().map((c) => c.node.api.status());
+    const statuses = n.children().map((c) => c.node.status());
     if (
       statuses.length &&
       statuses.every((s) => s === 'disabled') &&
@@ -441,13 +457,18 @@ function allocate(
     if (n.issues().length || statuses.includes('invalid')) return 'invalid';
     return statuses.includes('unvalidated') ? 'unvalidated' : 'valid';
   });
+  n.status = status;
+  const valueView = guarded(n.value),
+    dirtyView = guarded(n.dirty),
+    statusView = guarded(status),
+    errorsView = guarded(n.issues);
   const initialValue = lazily(() => n.base().value);
   const touched = lazily(
     () => (bits() & TOUCHED) !== 0 || n.children().some((c) => c.node.api.touched()),
   );
   const modified = lazily(
     () =>
-      !equal(n.api.value(), n.base().value) ||
+      !equal(n.value(), n.base().value) ||
       n
         .children()
         .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
@@ -461,11 +482,15 @@ function allocate(
   n.api = {
     id,
     isDisposed: () => !n.alive,
-    value: view(() => assembled(n)),
+    get value() {
+      return valueView();
+    },
     get initialValue() {
       return initialValue();
     },
-    dirty: view(() => (bits() & DIRTY) !== 0 || n.children().some((c) => c.node.api.dirty())),
+    get dirty() {
+      return dirtyView();
+    },
     get touched() {
       return touched();
     },
@@ -481,7 +506,9 @@ function allocate(
     get hidden() {
       return hidden();
     },
-    status,
+    get status() {
+      return statusView();
+    },
     get valid() {
       return valid();
     },
@@ -491,11 +518,13 @@ function allocate(
     get pending() {
       return pending();
     },
-    errors: locked(n, n.issues),
+    get errors() {
+      return errorsView();
+    },
     setValue(input, options) {
       live(n);
       const next = immutable(input);
-      if (shape.kind !== 'array' && equal(n.api.value.peek(), next)) return;
+      if (shape.kind !== 'array' && equal(n.value.peek(), next)) return;
       capacity(n, shape, next, subtree(n));
       edit(n, options, () => changeTree((changes) => update(n, next, changes)));
     },
@@ -548,12 +577,12 @@ function allocate(
       Object.assign(n.api, {
         put(key: string, v: unknown, opts?: EditOptions) {
           live(n);
-          n.api.setValue({ ...(n.api.value.peek() as object), [key]: v }, opts);
+          n.api.setValue({ ...(n.value.peek() as object), [key]: v }, opts);
           return mapping().peek()[key];
         },
         remove(key: string, opts?: EditOptions) {
           live(n);
-          const copy = { ...(n.api.value.peek() as Record<string, unknown>) };
+          const copy = { ...(n.value.peek() as Record<string, unknown>) };
           if (!Object.hasOwn(copy, key)) throw Error('Unknown record key');
           delete copy[key];
           n.api.setValue(copy, opts);
@@ -578,7 +607,7 @@ function allocate(
         kind: 'form',
         id: n.api.id,
         status: n.alive ? status.peek() : 'disposed',
-        dirty: n.alive && n.api.dirty.peek(),
+        dirty: n.alive && n.dirty.peek(),
       }),
     });
   }
@@ -654,7 +683,7 @@ function arrayMethods(n: State) {
       return list;
     }
     const old = n.children.peek(),
-      prior = keys(old.map((c) => c.node.api.value.peek())),
+      prior = keys(old.map((c) => c.node.value.peek())),
       next = keys(values);
     const byKey = new Map(prior.map((k, i) => [k, old[i].node]));
     edit(n, opts, () =>
@@ -662,8 +691,7 @@ function arrayMethods(n: State) {
         const children = next.map((k, i) => {
           const reused = byKey.get(k);
           byKey.delete(k);
-          if (reused && !equal(reused.api.value.peek(), values[i]))
-            update(reused, values[i], changes);
+          if (reused && !equal(reused.value.peek(), values[i])) update(reused, values[i], changes);
           return {
             key: String(i),
             node: reused ?? changes.create(n, n.shape.item as Shape<unknown>, values[i]),
