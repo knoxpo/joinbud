@@ -63,8 +63,14 @@ let currentScope: ReactiveScope | undefined;
 // An effect failure has no caller to return to. Rethrowing from a detached microtask is an
 // unhandled rejection, which ends a server process, so report it without throwing.
 function reportUnowned(error: unknown) {
-  if (typeof document !== 'undefined' && typeof reportError === 'function') reportError(error);
-  else console.error(error);
+  // This package compiles without DOM or host typings.
+  const host = globalThis as {
+    document?: unknown;
+    reportError?: (error: unknown) => void;
+    console?: { error(error: unknown): void };
+  };
+  if (host.document && host.reportError) host.reportError(error);
+  else host.console?.error(error);
 }
 
 function failTogether(errors: unknown[]) {
