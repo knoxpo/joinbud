@@ -4,7 +4,14 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Packages
+
+- New `@joinbud/bun` package: a Bun bundler plugin with the same route generation, compiled components, provider analysis, policy selection and build receipt as `@joinbud/vite`, a `build()` helper for production builds, and a plugin for Bun's development server.
+
 ### CLI
+
+- `joinbud dev` and `joinbud build` take `--bundler vite|bun`, or read `joinbud.bundler` from `package.json`. Vite stays the default; `analyze`, `preview` and `package` work on either build.
+- New apps include `@joinbud/bun` and a `bunfig.toml` that loads it in Bun's development server.
 
 - Terminal output in the style of Vite: a coloured banner, aligned check marks, durations and sizes, and clearer hints when something fails.
 - The help banner describes Joinbud as the application suite for TypeScript.
@@ -24,6 +31,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - This changelog is published as the Changelog page and is the source of each GitHub release's notes.
 - Internal design notes, decision records and reviews are no longer published on the site; they remain in the repository.
 - API pages show the signature, parameters, return value and members as readable tables, with a usage snippet from a checked example.
+- Compiler and bundlers covers bundling with Bun next to Vite, with a comparison of the two.
 - Guides teach with short, React-first examples. Code that works with and without React is shown as **React** and **Without React** tabs, and every code block has line numbers.
 - A new guide compares the same cart written with plain React, Zustand and Joinbud.
 

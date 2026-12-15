@@ -49,6 +49,7 @@ const concepts: Record<string, Icon> = {
   rendering: [Server, '#f97316'],
   compiler: [Cpu, '#84cc16'],
   vite: [Plug, '#a855f7'],
+  bun: [Plug, '#f59e0b'],
   store: [Database, '#6366f1'],
   http: [Globe, '#3b82f6'],
   interop: [ArrowLeftRight, '#f43f5e'],

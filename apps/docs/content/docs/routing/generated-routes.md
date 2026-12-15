@@ -29,7 +29,7 @@ With server policies, the browser must get its data from the server: configure `
 
 When you save a route change, the Vite plugin regenerates the contract and expires `routeGenerationSignal`. A navigation created with that signal declines new attempts as `cancelled`, but keeps the current page, drafts and history, so the user can save work before reloading.
 
-See [Compiler and Vite](../compiler.md#route-generation) for every option, file convention and command.
+See [Compiler and bundlers](../compiler.md#route-generation) for every option, file convention and command.
 
 ## API reference
 

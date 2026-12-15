@@ -29,7 +29,7 @@
     },
     {
       "title": "Plugins",
-      "description": "Vite, the compiler and editor extensions",
+      "description": "Vite, Bun, the compiler and editor extensions",
       "sections": [
         { "title": "Build", "pages": ["compiler"] },
         { "title": "Editors", "pages": ["editors"] }
