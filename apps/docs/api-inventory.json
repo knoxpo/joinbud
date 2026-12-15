@@ -781,7 +781,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compute-errors", "/docs/examples/compute-server"]
+    "examples": [
+      "/docs/examples/compute-errors",
+      "/docs/examples/compute-generations",
+      "/docs/examples/compute-server"
+    ]
   },
   {
     "name": "ComputeErrorCode",
@@ -1031,7 +1035,11 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/compute-errors", "/docs/examples/compute-server"]
+    "examples": [
+      "/docs/examples/compute-errors",
+      "/docs/examples/compute-generations",
+      "/docs/examples/compute-server"
+    ]
   },
   {
     "name": "ComputeSource",
@@ -2963,6 +2971,23 @@
     "examples": ["/docs/examples/hot-replacement"]
   },
   {
+    "name": "invoke",
+    "description": "Call a binding of a registered module through its newest generation. Development bindings\ncall this. A call that was in flight when a newer generation arrived is rejected with\n`CANCELLED` and is not run again: a result from replaced code is never delivered, and a\ncall with side effects is never replayed.",
+    "signature": "export declare function invoke(module: string, exportId: string, args: readonly unknown[], options?: ComputeCallOptions): Promise<unknown>;",
+    "notes": [
+      "@param module - Module name given to {@link registerCompute}.",
+      "@param exportId - Identity of the binding.",
+      "@param args - Arguments in parameter order, checked against the newest signature.",
+      "@param options - Per-call controls.",
+      "@returns The decoded result. Rejects with a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
+  },
+  {
     "name": "joinbud",
     "description": "Run the Rust compiler on application sources while Bun bundles them, with the same route\ngeneration, transforms and build receipt as `@joinbud/vite`.\n\nWorks with `Bun.build`, `bun build` and Bun's development server. A browser target compiles for\nthe `client` environment; `bun` and `node` targets compile for `ssr`.",
     "signature": "export declare function joinbud(options?: JoinbudOptions): BunPlugin;",
@@ -3820,6 +3845,20 @@
     ]
   },
   {
+    "name": "onComputeGeneration",
+    "description": "Hear about each newly published compute generation, for example to compute a query again.",
+    "signature": "export declare function onComputeGeneration(listener: (module: string, generation: number) => void): () => void;",
+    "notes": [
+      "@param listener - Called with the module name and its new generation.",
+      "@returns Stops listening."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
+  },
+  {
     "name": "onDispose",
     "description": "Register final cleanup for an owned factory instance.",
     "signature": "export declare function onDispose(cleanup: () => void): () => void;",
@@ -4522,6 +4561,22 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
+  },
+  {
+    "name": "registerCompute",
+    "description": "Publish one generation of a compute module during development. Bindings are stable\nproxies: functions imported before an edit keep working and reach the newest generation.\nA generation that is not newer than the current one is ignored, so a slow rebuild cannot\nreplace a later one. Replacing a module stops the work running on the old one.",
+    "signature": "export declare function registerCompute(module: string, generation: number, source: () => ComputeSource | Promise<ComputeSource>, signatures: Readonly<Record<string, ComputeSignature>>): void;",
+    "notes": [
+      "@param module - Module name, as in `virtual:joinbud/compute/<module>`.",
+      "@param generation - Increases with each successful rebuild.",
+      "@param source - Loader of that generation's compiled module.",
+      "@param signatures - Wire layout of every binding, by export id."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
   },
   {
     "name": "renderRequestStream",

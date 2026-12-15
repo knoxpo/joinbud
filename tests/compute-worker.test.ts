@@ -117,6 +117,10 @@ test('background compute: responsive thread, one instance, queue and cancellatio
   expect(results.filter((c) => c === 'BACKEND_UNAVAILABLE').length).toBeGreaterThan(0);
   expect(results.filter((c) => c === 'none').length).toBeGreaterThanOrEqual(256);
   expect(loads).toBe(1);
-  // Let the worker exit so the test process can.
+  // Replacing the module while a background call runs settles that call instead of leaving
+  // it waiting on a worker that no longer exists.
+  const orphan = code(call('accounting#spin', SPIN, [4_000_000_000], { background: true }));
+  await new Promise((resolve) => setTimeout(resolve, 30));
   provideCompute(() => wasm);
+  expect(await orphan).toBe('CANCELLED');
 }, 300_000);

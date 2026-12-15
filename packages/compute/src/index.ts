@@ -300,7 +300,7 @@ const generated = new WeakMap<Loader, Backend>();
  * @param load - Returns the WebAssembly bytes, a compiled module, or a fetch response.
  */
 export function provideCompute(load: () => ComputeSource | Promise<ComputeSource>): void {
-  provided?.lane?.stop();
+  provided?.lane?.abandon();
   provided = { load };
 }
 
@@ -311,7 +311,7 @@ export function provideCompute(load: () => ComputeSource | Promise<ComputeSource
  * a {@link ComputeError} is reported as `TRANSPORT_ERROR`.
  */
 export function provideComputeTransport(send: ComputeTransport): void {
-  provided?.lane?.stop();
+  provided?.lane?.abandon();
   provided = {
     load: () => {
       throw new Error('This backend has no module');
@@ -374,7 +374,7 @@ export function registerCompute(
   const current = registry.get(module);
   if (current && current.generation >= generation) return;
   registry.set(module, { generation, source, signatures });
-  if (current) generated.get(current.source)?.lane?.stop();
+  if (current) generated.get(current.source)?.lane?.abandon();
   for (const watcher of [...watchers]) watcher(module, generation);
 }
 
@@ -423,7 +423,8 @@ export async function invoke(
     new ComputeError('CANCELLED', exportId, 'A newer compute module replaced this call');
   let value: unknown;
   try {
-    value = await call(exportId, signature, args, options, current.source);
+    // Always this generation's own module, even if `provideCompute` installed another one.
+    value = await perform(exportId, signature, args, options, current.source, false);
   } catch (error) {
     // Work stopped by the replacement reports as that, whatever the worker said.
     if (registry.get(module) !== current) throw superseded();
@@ -480,8 +481,20 @@ class Lane {
   }
 
   stop() {
-    this.worker?.terminate();
+    const worker = this.worker;
     this.worker = undefined;
+    // Detach first and terminate on a later turn: whoever was waiting on this lane is told
+    // before the runtime spends any time tearing a busy worker down.
+    if (worker) setTimeout(() => worker.terminate(), 0);
+  }
+
+  // The module behind this lane was replaced. Stop the worker and settle everything as
+  // cancelled: a terminated worker never answers, so nothing may be left waiting on it.
+  abandon() {
+    for (const job of this.waiting.splice(0)) job.settle({ halted: 'CANCELLED' });
+    const running = this.running;
+    this.stop();
+    running?.release();
   }
 
   private async next() {
@@ -502,7 +515,7 @@ class Lane {
       this.stop();
       finish({ halted: reason });
     };
-    this.running = { job, id, release: () => {} };
+    this.running = { job, id, release: () => finish({ halted: 'CANCELLED' }) };
     const { signal, timeoutMs } = job.options ?? {};
     if (signal) {
       const onAbort = () => halt('CANCELLED');
@@ -571,12 +584,23 @@ function direct(entry: Entry, exportId: string, input: Uint8Array): Outcome {
  * @param source - Loader of the module this binding was built with. `provideCompute` wins.
  * @returns The decoded result. Rejects with a {@link ComputeError}.
  */
-export async function call(
+export function call(
   exportId: string,
   signature: ComputeSignature,
   args: readonly unknown[],
   options?: ComputeCallOptions,
   source?: () => ComputeSource | Promise<ComputeSource>,
+): Promise<unknown> {
+  return perform(exportId, signature, args, options, source, true);
+}
+
+async function perform(
+  exportId: string,
+  signature: ComputeSignature,
+  args: readonly unknown[],
+  options: ComputeCallOptions | undefined,
+  source: Loader | undefined,
+  allowProvided: boolean,
 ): Promise<unknown> {
   const [params, result, error] = signature;
   const fail = (code: ComputeErrorCode, message: string, details?: unknown) =>
@@ -593,7 +617,7 @@ export async function call(
     throw fail('INPUT_INVALID', (cause as Error).message);
   }
   cancelled();
-  let current = provided;
+  let current = allowProvided ? provided : undefined;
   if (!current && source) {
     current = generated.get(source);
     if (!current) {

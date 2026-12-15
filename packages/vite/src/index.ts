@@ -14,7 +14,7 @@ import {
   type SourceEdit,
 } from '@joinbud/compiler';
 import MagicString from 'magic-string';
-import { type Plugin, type ResolvedConfig, build as viteBuild } from 'vite';
+import { type Plugin, type ResolvedConfig, type ViteDevServer, build as viteBuild } from 'vite';
 
 // Inject only into the generated browser module in serve mode. Keep the running
 // document alive until its owner explicitly resets it, including on syntax errors.
@@ -154,6 +154,51 @@ async function compile(dir: string, target: string) {
   return { wasm, toolchain };
 }
 
+function signatureOf(item: ComputeInterface['exports'][number], found: ComputeInterface) {
+  return [
+    item.params.map((p) => shape(p.type, found)),
+    shape(item.result, found),
+    item.error && shape(item.error, found),
+  ];
+}
+
+interface DevModule {
+  root: string;
+  crate: string;
+  found: ComputeInterface;
+  /** Increases with each successful rebuild; the first build is generation 1. */
+  generation: number;
+  /** Counts saves, so a rebuild that was overtaken does not publish. */
+  edits: number;
+  wasm?: Promise<Buffer>;
+}
+
+// Development bindings are stable proxies. They register this generation with the runtime
+// and call through it by name, so functions imported before an edit reach the newest module.
+// Liveness is not computed while serving: the module exports every eligible function.
+function devBindings(mod: DevModule, server: boolean, file: string) {
+  const { found, generation } = mod;
+  const name = JSON.stringify(found.module);
+  const source = server
+    ? `() => import('node:fs/promises').then((fs) => fs.readFile(${JSON.stringify(file)}))`
+    : `() => fetch(${JSON.stringify(`/@joinbud/compute/${found.module}.wasm?g=${generation}`)})`;
+  const signatures = Object.fromEntries(found.exports.map((e) => [e.id, signatureOf(e, found)]));
+  const lines = [
+    "import { invoke, registerCompute } from '@joinbud/compute';",
+    `registerCompute(${name}, ${generation}, ${source}, ${JSON.stringify(signatures)});`,
+  ];
+  for (const item of found.exports) {
+    const params = item.params.map((p) => p.name);
+    lines.push(
+      `export function ${item.name}(${[...params, 'options'].join(', ')}) {`,
+      `  return invoke(${name}, ${JSON.stringify(item.id)}, [${params.join(', ')}], options);`,
+      '}',
+    );
+  }
+  lines.push('if (import.meta.hot) import.meta.hot.accept();');
+  return `${lines.join('\n')}\n`;
+}
+
 function bindings(found: ComputeInterface, artifact: Artifact | undefined) {
   const lines = ["import { call } from '@joinbud/compute';"];
   // Unused unless a binding below survives, so a build with no live binding drops it too.
@@ -169,11 +214,7 @@ function bindings(found: ComputeInterface, artifact: Artifact | undefined) {
     );
   for (const item of found.exports) {
     const params = item.params.map((p) => p.name);
-    const signature = JSON.stringify([
-      item.params.map((p) => shape(p.type, found)),
-      shape(item.result, found),
-      item.error && shape(item.error, found),
-    ]);
+    const signature = JSON.stringify(signatureOf(item, found));
     // A real call, never marked pure. The id literal is also how the build learns that this
     // binding survived tree shaking.
     lines.push(
@@ -227,6 +268,81 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
   // module for exactly that set and must arrive at the same set.
   let analysing = false;
   const analysed = new Map<string, string[]>();
+  // Development: one module per crate, rebuilt on save and published as a new generation
+  // only when the whole rebuild succeeded (A-39). The last good generation stays in use
+  // while a rebuild is running and after one fails.
+  const dev = new Map<string, DevModule>();
+  let devServer: ViteDevServer | undefined;
+  let devHost: ReturnType<typeof createCompilerHost> | undefined;
+  let devBuild = '';
+  let devQueue: Promise<void> = Promise.resolve();
+  const devFile = (mod: DevModule, generation = mod.generation) =>
+    resolve(root, '.joinbud/compute/dev', `${mod.found.module}-${generation}.wasm`);
+  function devCompiler() {
+    if (!devHost) {
+      devHost = createCompilerHost(options.compiler);
+      devBuild = devHost.beginBuild();
+    }
+    return devHost;
+  }
+  async function devCompile(mod: DevModule, found: ComputeInterface, generation: number) {
+    const dir = resolve(root, '.joinbud/compute/dev');
+    await mkdir(resolve(dir, 'src'), { recursive: true });
+    await writeFile(resolve(dir, 'Cargo.toml'), await entryManifest(mod.root, mod.crate));
+    const all = found.exports.map((e) => e.id);
+    await writeFile(
+      resolve(dir, 'src/lib.rs'),
+      await devCompiler().computeEntry(mod.root, all, devBuild),
+    );
+    const { wasm } = await compile(dir, resolve(root, '.joinbud/compute/target'));
+    await writeFile(devFile(mod, generation), wasm);
+    return wasm;
+  }
+  function devArtifact(mod: DevModule) {
+    if (!mod.wasm) {
+      const attempt = devCompile(mod, mod.found, mod.generation);
+      mod.wasm = attempt;
+      attempt.catch(() => {
+        if (mod.wasm === attempt) mod.wasm = undefined;
+      });
+    }
+    return mod.wasm;
+  }
+  function republish(mod: DevModule) {
+    const edit = ++mod.edits;
+    devQueue = devQueue.then(async () => {
+      // A newer save is already queued: go straight to it.
+      if (edit !== mod.edits) return;
+      const server = devServer;
+      try {
+        const found = await devCompiler().discoverCompute(mod.root, devBuild);
+        const generation = mod.generation + 1;
+        const wasm = await devCompile(mod, found, generation);
+        if (edit !== mod.edits) return;
+        // Publish the complete generation at once: interface, module and types together.
+        mod.found = found;
+        mod.generation = generation;
+        mod.wasm = Promise.resolve(wasm);
+        await writeFile(
+          resolve(root, '.joinbud/compute', `${found.module}.d.ts`),
+          found.declarations,
+        );
+        for (const environment of Object.values(server?.environments ?? {})) {
+          const module = environment.moduleGraph.getModuleById(`\0${computePrefix}${found.module}`);
+          if (module) await environment.reloadModule(module);
+        }
+        server?.ws.send({ type: 'custom', event: 'joinbud:compute', data: { generation } });
+      } catch (error) {
+        if (edit !== mod.edits) return;
+        server?.ws.send({
+          type: 'custom',
+          event: 'joinbud:compute',
+          data: { generation: mod.generation, error: String(error).slice(0, 4000) },
+        });
+      }
+    });
+    return devQueue;
+  }
   function open() {
     const host = createCompilerHost(options.compiler);
     const maximum = options.compiler?.maxPending ?? 32;
@@ -328,6 +444,10 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         const types = resolve(root, '.joinbud/compute');
         await mkdir(types, { recursive: true });
         await writeFile(resolve(types, `${found.module}.d.ts`), found.declarations);
+        if (resolved?.command === 'serve' && !dev.has(found.module)) {
+          dev.set(found.module, { root: crateRoot, crate, found, generation: 1, edits: 0 });
+          devServer?.watcher.add(crateRoot);
+        }
         const live = twoPass ? analysed.get(this.environment.name) : undefined;
         if (twoPass && !live)
           throw new Error(`The analysis build produced no ${this.environment.name} environment`);
@@ -363,6 +483,14 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       }
       if (!id.startsWith(`\0${computePrefix}`)) return;
       const name = id.slice(computePrefix.length + 1);
+      const served = dev.get(name);
+      if (served) {
+        const server = this.environment.config.consumer !== 'client';
+        // A server reads the module from disk, so it must exist before the bindings load.
+        if (server)
+          return devArtifact(served).then(() => devBindings(served, true, devFile(served)));
+        return devBindings(served, false, '');
+      }
       const crate = state(this.environment.name).compute.get(name);
       if (!crate)
         throw new Error(
@@ -567,9 +695,38 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       },
     },
     configureServer(server) {
+      devServer = server;
       server.httpServer?.once('close', () => {
         for (const name of [...envs.keys()]) close(name);
+        devHost?.close();
       });
+      // The browser fetches the current generation of a compute module from here.
+      server.middlewares.use((request, response, next) => {
+        const name = /^\/@joinbud\/compute\/([A-Za-z0-9_]+)\.wasm(?:\?|$)/.exec(
+          request.url ?? '',
+        )?.[1];
+        const mod = name ? dev.get(name) : undefined;
+        if (!mod) return next();
+        devArtifact(mod).then(
+          (wasm) => {
+            response.setHeader('content-type', 'application/wasm');
+            response.setHeader('cache-control', 'no-store');
+            response.end(wasm);
+          },
+          (error) => {
+            response.statusCode = 500;
+            response.end(String(error).slice(0, 4000));
+          },
+        );
+      });
+      const changed = (file: string) => {
+        for (const mod of dev.values()) {
+          const inside = relative(mod.root, file);
+          if (inside.startsWith('..') || inside.split(sep).includes('target')) continue;
+          if (file.endsWith('.rs') || file.endsWith('Cargo.toml')) void republish(mod);
+        }
+      };
+      for (const event of ['change', 'add', 'unlink'] as const) server.watcher.on(event, changed);
     },
     async hotUpdate(ctx) {
       if (!options.routes) return;
