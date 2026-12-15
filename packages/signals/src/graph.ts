@@ -459,7 +459,7 @@ export function createReaction(onInvalidate: () => void) {
   return new Reaction(onInvalidate);
 }
 
-// Read once: a bundler replaces the expression, and an unbundled host pays for the lookup.
+// Read once so an unbundled host does not pay for the lookup on every signal.
 const INSPECT =
   (import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true;
 
@@ -751,7 +751,12 @@ function inspectable<S extends object>(
   view: S,
   node: { version: number; observerCount(): number },
 ): S {
-  if (INSPECT) {
+  // The literal check must stay here: a bundler replaces it with a constant and drops this
+  // block from production builds, which it does not do through the variable alone.
+  if (
+    INSPECT &&
+    (import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true
+  ) {
     Object.defineProperty(view, Symbol.for('joinbud.inspect.v1'), {
       value: () => ({
         kind: 'signal',
