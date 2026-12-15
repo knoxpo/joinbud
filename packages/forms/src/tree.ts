@@ -694,12 +694,22 @@ export function validateSaved(shape: RuntimeShape, data: unknown, ctx: Context):
 export function restoreTree(root: State, current: Saved, baseline: Saved) {
   if (root.api.id !== current.id || baseline.id !== current.id)
     throw Error('Snapshot belongs to a different logical form');
+  // Baselines are assigned by id. Each snapshot is validated on its own, so check here
+  // that a baseline id never lands on a current node of a different shape.
+  const shapes = new Map<string, RuntimeShape>();
   const bases = new Map<string, Saved>();
-  function collect(saved: Saved) {
-    bases.set(saved.id, saved);
-    for (const child of saved.children) collect(child.tree);
+  function each(shape: RuntimeShape, saved: Saved, visit: (s: RuntimeShape, t: Saved) => void) {
+    visit(shape, saved);
+    parts(shape, saved.value).forEach(([, child], i) => {
+      each(child as RuntimeShape, saved.children[i].tree, visit);
+    });
   }
-  collect(baseline);
+  each(root.shape, current, (shape, saved) => shapes.set(saved.id, shape));
+  each(root.shape, baseline, (shape, saved) => {
+    if ((shapes.get(saved.id) ?? shape) !== shape)
+      throw Error('Snapshot baseline does not match the form structure');
+    bases.set(saved.id, saved);
+  });
   batch(() => {
     changeTree((changes) => savedState(root, current, false, changes));
     function apply(n: State) {

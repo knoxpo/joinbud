@@ -250,7 +250,9 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     cancelTimer();
     timer = setTimeout(() => {
       timer = undefined;
-      if (active && root.alive) void validate();
+      // A submit already validates these exact values. A blur or change timer firing
+      // meanwhile would supersede that run and silently drop the save.
+      if (active && root.alive && !submitting.peek()) void validate();
     }, options.debounceMs ?? 0);
   }
   function edit() {

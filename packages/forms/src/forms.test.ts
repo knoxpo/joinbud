@@ -611,3 +611,43 @@ test('A-75: framework validation issues and errors never echo field, session or 
   for (const text of [...outputs, ...lines])
     for (const secret of [FIELD, SESSION, RESOLVED]) expect(text).not.toContain(secret);
 });
+
+test('a blur during submit validation does not drop the save', async () => {
+  const slow = {
+    '~standard': {
+      version: 1 as const,
+      vendor: 'test',
+      validate: async (value: unknown) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return { value };
+      },
+    },
+  };
+  const model = form({
+    structure: group({ a: field<string>(), b: field<string>() }),
+    initialValue: () => ({ a: 'x', b: 'y' }),
+    schema: slow,
+    mode: 'blur',
+  });
+  model.activate();
+  let saved = 0;
+  const pending = model.submit(async () => {
+    saved++;
+  });
+  model.fields.b.markTouched();
+  expect((await pending).status).toBe('valid');
+  expect(saved).toBe(1);
+  model.dispose();
+});
+
+test('restore rejects a baseline whose ids point at nodes of another shape', () => {
+  const model = form({
+    structure: group({ name: field<string>(), addr: group({ city: field<string>() }) }),
+    initialValue: () => ({ name: 'n', addr: { city: 'c' } }),
+  });
+  const snapshot = JSON.parse(JSON.stringify(model.snapshot()));
+  const [first, second] = snapshot.baseline.children;
+  [first.tree.id, second.tree.id] = [second.tree.id, first.tree.id];
+  expect(() => model.restore(snapshot)).toThrow('Snapshot baseline');
+  expect(model.value.peek()).toEqual({ name: 'n', addr: { city: 'c' } });
+});
