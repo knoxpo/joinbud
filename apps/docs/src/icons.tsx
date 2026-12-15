@@ -46,7 +46,7 @@ const concepts: Record<string, Icon> = {
   router: [Route, '#8b5cf6'],
   routing: [Route, '#8b5cf6'],
   ssr: [Server, '#f97316'],
-  'server-rendering': [Server, '#f97316'],
+  rendering: [Server, '#f97316'],
   compiler: [Cpu, '#84cc16'],
   vite: [Plug, '#a855f7'],
   store: [Database, '#6366f1'],

@@ -67,7 +67,10 @@ interface Renderer {
   render(id: string, source: string): Promise<{ svg: string }>;
 }
 if (import.meta.main) {
-  const guide = await readFile(join(content, 'architecture.md'), 'utf8');
+  // Every guide can embed diagrams: the architecture gallery and the concept pages.
+  const guides = [join(content, 'architecture.md')];
+  for (const file of new Bun.Glob('docs/**/*.md').scanSync(content))
+    guides.push(join(content, file));
   const browser = await chromium.launch({
     channel: process.env.CHROME_PATH ? undefined : 'chrome',
     executablePath: process.env.CHROME_PATH,
@@ -77,55 +80,56 @@ if (import.meta.main) {
     const page = await browser.newPage();
     await page.addScriptTag({ path: join(content, '../node_modules/mermaid/dist/mermaid.min.js') });
     const index: Record<string, string> = {};
-    for (const [, source] of guide.matchAll(figures)) {
-      const id = `figure-${hash(source).slice(0, 12)}`;
-      const heading = guide
-        .slice(0, guide.indexOf(source))
-        .trimEnd()
-        .split('\n')
-        .reverse()
-        .find((line) => line.startsWith('## '))
-        ?.slice(3);
-      if (!heading) throw new Error('Missing accessible figure heading');
-      for (const [theme, themeVariables] of Object.entries(palettes)) {
-        const svg = await page.evaluate(
-          async ({ id, source, heading, themeVariables }) => {
-            const renderer = (window as unknown as { mermaid: Renderer }).mermaid;
-            renderer.initialize({
-              startOnLoad: false,
-              securityLevel: 'strict',
-              deterministicIds: true,
-              deterministicIDSeed: id,
-              htmlLabels: false,
-              theme: 'base',
-              themeVariables,
-            });
-            const result = await renderer.render(id, source);
-            const doc = new DOMParser().parseFromString(result.svg, 'image/svg+xml');
-            const svg = doc.documentElement;
-            const title = doc.createElementNS('http://www.w3.org/2000/svg', 'title');
-            title.id = `${id}-title`;
-            title.textContent = heading;
-            svg.prepend(title);
-            svg.setAttribute('aria-labelledby', title.id);
-            // Give the image its natural size so pages scale it down, never up.
-            const [, , width, height] = (svg.getAttribute('viewBox') ?? '')
-              .split(/\s+/)
-              .map(Number);
-            if (width && height) {
-              svg.setAttribute('width', String(Math.ceil(width)));
-              svg.setAttribute('height', String(Math.ceil(height)));
-              svg.removeAttribute('style');
-            }
-            return new XMLSerializer().serializeToString(svg);
-          },
-          { id, source, heading, themeVariables },
-        );
-        const name = theme === 'light' ? id : `${id}.dark`;
-        await writeFile(join(content, 'figures', `${name}.svg`), svg);
-        index[name] = hash(svg);
+    for (const guide of await Promise.all(guides.sort().map((file) => readFile(file, 'utf8'))))
+      for (const [, source] of guide.matchAll(figures)) {
+        const id = `figure-${hash(source).slice(0, 12)}`;
+        const heading = guide
+          .slice(0, guide.indexOf(source))
+          .trimEnd()
+          .split('\n')
+          .reverse()
+          .find((line) => line.startsWith('## '))
+          ?.slice(3);
+        if (!heading) throw new Error('Missing accessible figure heading');
+        for (const [theme, themeVariables] of Object.entries(palettes)) {
+          const svg = await page.evaluate(
+            async ({ id, source, heading, themeVariables }) => {
+              const renderer = (window as unknown as { mermaid: Renderer }).mermaid;
+              renderer.initialize({
+                startOnLoad: false,
+                securityLevel: 'strict',
+                deterministicIds: true,
+                deterministicIDSeed: id,
+                htmlLabels: false,
+                theme: 'base',
+                themeVariables,
+              });
+              const result = await renderer.render(id, source);
+              const doc = new DOMParser().parseFromString(result.svg, 'image/svg+xml');
+              const svg = doc.documentElement;
+              const title = doc.createElementNS('http://www.w3.org/2000/svg', 'title');
+              title.id = `${id}-title`;
+              title.textContent = heading;
+              svg.prepend(title);
+              svg.setAttribute('aria-labelledby', title.id);
+              // Give the image its natural size so pages scale it down, never up.
+              const [, , width, height] = (svg.getAttribute('viewBox') ?? '')
+                .split(/\s+/)
+                .map(Number);
+              if (width && height) {
+                svg.setAttribute('width', String(Math.ceil(width)));
+                svg.setAttribute('height', String(Math.ceil(height)));
+                svg.removeAttribute('style');
+              }
+              return new XMLSerializer().serializeToString(svg);
+            },
+            { id, source, heading, themeVariables },
+          );
+          const name = theme === 'light' ? id : `${id}.dark`;
+          await writeFile(join(content, 'figures', `${name}.svg`), svg);
+          index[name] = hash(svg);
+        }
       }
-    }
     await writeFile(join(content, 'figures/index.json'), `${JSON.stringify(index, null, 2)}\n`);
     console.log(`Rendered ${Object.keys(index).length / 2} diagrams in light and dark`);
   } finally {

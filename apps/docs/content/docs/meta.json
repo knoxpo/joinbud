@@ -17,7 +17,7 @@
             "forms",
             "resources",
             "routing",
-            "server-rendering"
+            "rendering"
           ]
         }
       ]

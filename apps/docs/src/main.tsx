@@ -36,6 +36,7 @@ import {
   Route,
   RouterProvider,
   Routes,
+  ScrollRestoration,
   useLocation,
   useNavigate,
 } from 'react-router';
@@ -547,6 +548,9 @@ function App({ data }: { data: ReferenceData }) {
   );
   return (
     <RootProvider search={{ SearchDialog: SearchDialogWithData }}>
+      {/* A new page starts at the top (or at its #anchor); Back and Forward restore the
+          position the reader left. Data routers only manage scroll when this is rendered. */}
+      <ScrollRestoration />
       <Routes>
         <Route path="/" element={<Home pages={data.pages} version={data.version} />} />
         <Route path="*" element={<Documentation data={data} />} />

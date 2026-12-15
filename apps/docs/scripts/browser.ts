@@ -88,6 +88,31 @@ try {
       false,
       'Groups other than the current one start collapsed',
     );
+    // Concepts with their own pages open as folders: only the current concept is expanded,
+    // and its lifecycle diagrams are drawn.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/routing/navigation-lifecycle`);
+    await page.getByRole('heading', { name: 'Navigation lifecycle', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Guards', exact: true }).isVisible());
+    assert.equal(
+      await sidebar.getByRole('link', { name: 'Writable signals' }).isVisible(),
+      false,
+      'Other concepts stay collapsed',
+    );
+    assert.ok(
+      (await page.locator('article img[src*="figure-"]').count()) >= 2,
+      'Lifecycle diagrams',
+    );
+    // A new page starts at the top, and Back returns to where the reader was.
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await sidebar.getByRole('link', { name: 'Forms', exact: true }).click();
+    await page.getByRole('heading', { name: 'Forms', level: 1 }).waitFor();
+    assert.equal(await page.evaluate(() => window.scrollY), 0, 'Navigation resets the scroll');
+    await page.goBack();
+    await page.getByRole('heading', { name: 'Navigation lifecycle', level: 1 }).waitFor();
+    await page.waitForFunction(() => window.scrollY === 1500);
+    await page.goForward();
+    await page.getByRole('heading', { name: 'Forms', level: 1 }).waitFor();
+    assert.ok(await sidebar.getByRole('link', { name: 'Variants' }).isVisible());
     // The Docs section has Framework, CLI and Plugins modules, picked from a sidebar menu.
     await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
     await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();
@@ -137,7 +162,8 @@ try {
       await input.fill(query);
       return page.getByRole('dialog');
     };
-    let dialog = await openSearch('subscrib');
+    // API members are searchable by their descriptions.
+    let dialog = await openSearch('registers an observer');
     await dialog
       .getByRole('option')
       .filter({ hasText: /signalsReadonlySignal$/ })

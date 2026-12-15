@@ -36,7 +36,7 @@ Components stay short and there's no provider. The trade-off is that the store i
 
 ## Joinbud
 
-Joinbud splits the job into two parts. [Signals](signals.md) hold the data and derive values from it, and a [service](dependency-injection.md) owns one cart's signals.
+Joinbud splits the job into two parts. [Signals](signals/index.md) hold the data and derive values from it, and a [service](dependency-injection/index.md) owns one cart's signals.
 
 ::example cart-joinbud#state
 
@@ -48,7 +48,7 @@ Compared with the other two versions:
 
 - **Fine-grained updates.** `CartBadge` subscribes to `count`, so a change that leaves the count the same, such as a new price, doesn't re-render it. Nothing needs to be memoized by hand.
 - **Cached derived values.** `count` and `total` recalculate only when `items` changes, not on every read or every store update.
-- **A cart per injector.** The service is created by the injector that owns it. One app gets one cart, each server request gets its own cart, and each test gets a fresh one, with no extra wiring. See [Server rendering](server-rendering.md).
+- **A cart per injector.** The service is created by the injector that owns it. One app gets one cart, each server request gets its own cart, and each test gets a fresh one, with no extra wiring. See [Server rendering](rendering/index.md).
 - **Usable outside React.** The cart is plain TypeScript, so you can test it or drive it without rendering anything, as the Without React tab shows.
 
 ## At a glance
@@ -67,4 +67,4 @@ Compared with the other two versions:
 - Zustand suits client-only apps that want a small global store.
 - Joinbud fits apps that also need server rendering, per-request or per-screen state, typed forms, routing with data loading, or services you test without rendering.
 
-Next: [Signals](signals.md) explains the reactive model, and [Dependency injection](dependency-injection.md) explains services and injectors.
+Next: [Signals](signals/index.md) explains the reactive model, and [Dependency injection](dependency-injection/index.md) explains services and injectors.

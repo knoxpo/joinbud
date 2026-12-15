@@ -16,6 +16,9 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - The docs are split into **Framework**, **CLI** and **Plugins** modules, chosen from a menu at the top of the sidebar, with a version menu below it that lists every release.
 - Sidebar groups start collapsed, with only the group of the current page open.
 - The home page and the introduction present Joinbud as an application suite for TypeScript with a framework-agnostic core, with React as its first renderer.
+- Signals, dependency injection, routing and forms each have their own section of pages, with lifecycle and flow diagrams: every kind of signal, the injector and service lifecycles, the navigation lifecycle with guards and resolvers, and one page per form building block.
+- State and data has its own section with pages for stores, resources and the HTTP client, and Rendering compares client and server rendering, with pages for request scopes, streaming, hydration and server routes.
+- Opening a page starts at the top; Back and Forward return to where you were, and anchor links land below the header.
 - This changelog is published as the Changelog page and is the source of each GitHub release's notes.
 - Internal design notes, decision records and reviews are no longer published on the site; they remain in the repository.
 - API pages show the signature, parameters, return value and members as readable tables, with a usage snippet from a checked example.

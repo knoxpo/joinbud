@@ -75,7 +75,7 @@ export const routes = defineRoutes([
 ]);
 ```
 
-The Vite plugin regenerates `.joinbud/routes.ts` on save. Read [Routing](routing.md) to render routes with outlets and links.
+The Vite plugin regenerates `.joinbud/routes.ts` on save. Read [Routing](routing/index.md) to render routes with outlets and links.
 
 ## Check, test and build
 
@@ -107,7 +107,7 @@ The packaged server listens on `127.0.0.1:3000` by default and reads `HOST` and 
 
 ## Next steps
 
-- Learn how [signals](signals.md) track reads and schedule effects.
-- Organize state into services with [dependency injection](dependency-injection.md) and use them in [React](react.md).
+- Learn how [signals](signals/index.md) track reads and schedule effects.
+- Organize state into services with [dependency injection](dependency-injection/index.md) and use them in [React](react.md).
 - See every command and flag in the [CLI reference](cli.md).
 - Install an [editor extension](editors.md).

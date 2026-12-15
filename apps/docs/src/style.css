@@ -212,3 +212,14 @@ article img.jb-figure-dark,
   width: 62%;
   height: 62%;
 }
+
+/* Anchors land below the sticky header, and below the "On this page" bar that replaces the
+   table of contents on narrower screens, not under them. */
+html {
+  scroll-padding-top: 7rem;
+}
+@media (min-width: 80rem) {
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+}
