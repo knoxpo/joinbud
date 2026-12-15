@@ -59,25 +59,14 @@ export interface WritableSignal<T> extends ReadonlySignal<T> {
   asReadonly(): ReadonlySignal<T>;
 }
 
-interface Dependency {
-  label: string;
-  version: number;
-  refresh(): void;
-  observe(notify: () => void): void;
-  forget(notify: () => void): void;
-}
-
-let collector: Map<Dependency, number> | undefined;
+let collector: Tracker | undefined;
 let epoch = 0;
 let depth = 0;
 let settling = false;
 let writeBarrier = 0;
-interface Evaluation {
-  node: Dependency;
-  reads?: Map<Dependency, number>;
-}
-const evaluating: Evaluation[] = [];
+const evaluating: Cell<unknown>[] = [];
 const pending = new Set<() => void>();
+const NONE: never[] = [];
 
 function report(errors: unknown[]) {
   if (errors.length === 1) throw errors[0];
@@ -110,8 +99,21 @@ function settle(errors: unknown[]) {
   }
 }
 
+// Closes an internal notification boundary opened with depth++.
+function leave() {
+  depth--;
+  if (depth || settling || !pending.size) return;
+  const errors: unknown[] = [];
+  settle(errors);
+  report(errors);
+}
+
 function sync<T>(value: T): T {
-  if (value != null && typeof (value as { then?: unknown }).then === 'function') {
+  if (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function'
+  ) {
     throw new TypeError('Reactive callbacks must be synchronous');
   }
   return value;
@@ -168,57 +170,162 @@ function changeAllowed() {
   if (writeBarrier) throw new Error('Signal write during a computation or comparison');
 }
 
-// An unobserved computed retains its inputs for version checks, but inputs do
-// not retain it. The first/last observer attaches/detaches reverse graph edges.
-function tracking(invalidate: () => void) {
-  let deps = new Map<Dependency, number>();
-  let live = false;
-  let initialized = false;
-  return {
-    live(next: boolean) {
-      if (next === live) return;
-      live = next;
-      if (!live) {
-        for (const dep of deps.keys()) dep.forget(invalidate);
+// Owns one consumer's dependency list. An unobserved consumer retains its inputs for
+// version checks, but inputs do not retain it. The first/last observer attaches/detaches
+// the reverse edges.
+//
+// Inputs are kept in read order. An evaluation that reads the same inputs in the same
+// order only refreshes versions in place; `fresh` is allocated when the order diverges.
+abstract class Tracker {
+  deps: Cell<unknown>[] = NONE;
+  versions: number[] = NONE;
+  attached = false;
+  initialized = false;
+  private cursor = 0;
+  private fresh: Map<Cell<unknown>, number> | undefined;
+
+  /** An input changed, or may have. */
+  abstract invalidated(): void;
+
+  record(dep: Cell<unknown>, version: number) {
+    let fresh = this.fresh;
+    if (!fresh) {
+      const deps = this.deps;
+      const at = this.cursor;
+      if (deps[at] === dep) {
+        this.versions[at] = version;
+        this.cursor = at + 1;
         return;
       }
-      // Inputs may have moved while no reverse edge existed (a write between a
-      // render and its commit). Without this recheck the node reads as clean.
-      // One batch covers the nested attachments so observers hear about it once.
-      batch(() => {
-        for (const dep of deps.keys()) dep.observe(invalidate);
-        if (initialized && this.changed()) invalidate();
-      });
-    },
-    changed() {
-      if (!initialized) return true;
-      for (const [dep, version] of deps) {
-        dep.refresh();
-        if (dep.version !== version) return true;
-      }
-      return false;
-    },
-    track<T>(read: () => T): T {
-      const parent = collector;
-      const before = epoch;
-      const next = new Map<Dependency, number>();
-      collector = next;
-      try {
-        return read();
-      } finally {
-        collector = parent;
-        if (live) {
-          for (const dep of deps.keys()) if (!next.has(dep)) dep.forget(invalidate);
-          for (const dep of next.keys()) if (!deps.has(dep)) dep.observe(invalidate);
+      // A repeated read keeps the list as it is. Short lists are scanned; a long one
+      // falls through to the map, which also keeps each input once.
+      if (at <= 8) {
+        for (let i = at - 1; i >= 0; i--) {
+          if (deps[i] === dep) {
+            this.versions[i] = version;
+            return;
+          }
         }
-        deps = next;
-        initialized = true;
-        // A first-time effect can write a newly read input before its reverse
-        // edge is attached. Do not lose that change when publishing new edges.
-        if (live && before !== epoch && this.changed()) batch(invalidate);
       }
-    },
-  };
+      fresh = new Map();
+      for (let i = 0; i < at; i++) fresh.set(deps[i], this.versions[i]);
+      this.fresh = fresh;
+    }
+    fresh.set(dep, version);
+  }
+
+  /** Inputs read so far by an evaluation that is still running. */
+  eachRead(visit: (dep: Cell<unknown>, version: number) => void) {
+    if (this.fresh) for (const [dep, version] of this.fresh) visit(dep, version);
+    else for (let i = 0; i < this.cursor; i++) visit(this.deps[i], this.versions[i]);
+  }
+
+  start() {
+    collector = this;
+    this.cursor = 0;
+    this.fresh = undefined;
+  }
+
+  finish(parent: Tracker | undefined, before: number) {
+    collector = parent;
+    const fresh = this.fresh;
+    const old = this.deps;
+    if (fresh) {
+      this.fresh = undefined;
+      this.deps = [...fresh.keys()];
+      this.versions = [...fresh.values()];
+      if (this.attached) {
+        for (const dep of old) if (!fresh.has(dep)) dep.forget(this);
+        for (let i = this.cursor; i < this.deps.length; i++) this.deps[i].observe(this);
+      }
+    } else if (this.cursor < old.length) {
+      if (this.attached) for (let i = this.cursor; i < old.length; i++) old[i].forget(this);
+      old.length = this.cursor;
+      this.versions.length = this.cursor;
+    }
+    this.initialized = true;
+    // A first-time effect can write a newly read input before its reverse
+    // edge is attached. Do not lose that change when publishing new edges.
+    if (this.attached && before !== epoch && this.changed()) {
+      depth++;
+      try {
+        this.invalidated();
+      } finally {
+        leave();
+      }
+    }
+  }
+
+  changed(): boolean {
+    if (!this.initialized) return true;
+    const deps = this.deps;
+    const versions = this.versions;
+    for (let i = 0; i < deps.length; i++) {
+      const dep = deps[i];
+      dep.refresh();
+      if (dep.version !== versions[i]) return true;
+    }
+    return false;
+  }
+
+  track<T>(read: () => T): T {
+    const parent = collector;
+    const before = epoch;
+    this.start();
+    try {
+      return read();
+    } finally {
+      this.finish(parent, before);
+    }
+  }
+
+  attach(next: boolean) {
+    if (next === this.attached) return;
+    this.attached = next;
+    const deps = this.deps;
+    if (!next) {
+      for (let i = 0; i < deps.length; i++) deps[i].forget(this);
+      return;
+    }
+    if (!deps.length) return;
+    // Inputs may have moved while no reverse edge existed (a write between a
+    // render and its commit). Without this recheck the node reads as clean.
+    // One boundary covers the nested attachments so observers hear about it once.
+    depth++;
+    try {
+      for (let i = 0; i < deps.length; i++) deps[i].observe(this);
+      if (this.initialized && this.changed()) this.invalidated();
+    } finally {
+      leave();
+    }
+  }
+}
+
+// Queues one job when an input changes. Lifecycle owners enqueue their own work;
+// explicit value subscribers deliver synchronously at the batch boundary. Both
+// validate actual upstream changes.
+class Watcher extends Tracker {
+  constructor(readonly job: () => void) {
+    super();
+  }
+  invalidated() {
+    pending.add(this.job);
+  }
+}
+
+class Reaction extends Watcher {
+  private disposed = false;
+  constructor(onInvalidate: () => void) {
+    super(() => {
+      if (!this.disposed) onInvalidate();
+    });
+    this.attach(true);
+  }
+  dispose() {
+    this.disposed = true;
+    pending.delete(this.job);
+    this.attach(false);
+  }
 }
 
 /** One immutable render evaluation with subscriptions deferred until the consumer commits.
@@ -246,21 +353,19 @@ export function captureSignalReads<T>(read: () => T): ReadCapture<T> {
   const deliver = () => {
     for (const callback of [...subscribers]) callback();
   };
-  const tracker = tracking(() => {
-    pending.add(deliver);
-  });
-  const value = tracker.track(() => pure(read));
+  const watcher = new Watcher(deliver);
+  const value = watcher.track(() => pure(read));
   return {
     value,
-    isCurrent: () => !tracker.changed(),
+    isCurrent: () => !watcher.changed(),
     subscribe(notify) {
       const registered = () => notify();
       subscribers.add(registered);
-      tracker.live(true);
+      watcher.attach(true);
       return () => {
         subscribers.delete(registered);
         if (!subscribers.size) {
-          tracker.live(false);
+          watcher.attach(false);
           pending.delete(deliver);
         }
       };
@@ -268,123 +373,191 @@ export function captureSignalReads<T>(read: () => T): ReadCapture<T> {
   };
 }
 
-// Lifecycle owners enqueue their own work; explicit value subscribers deliver
-// synchronously at the batch boundary. Both validate actual upstream changes.
 export function createReaction(onInvalidate: () => void) {
-  let disposed = false;
-  const notify = () => {
-    if (!disposed) onInvalidate();
-  };
-  const tracker = tracking(() => {
-    pending.add(notify);
-  });
-  tracker.live(true);
-  return {
-    changed: tracker.changed,
-    track: <T>(read: () => T) => tracker.track(read),
-    dispose() {
-      disposed = true;
-      pending.delete(notify);
-      tracker.live(false);
-    },
-  };
+  return new Reaction(onInvalidate);
 }
 
-type State<T> = { ok: true; value: T } | { ok: false; error: unknown };
+const EMPTY = 0;
+const VALUE = 1;
+const FAILED = 2;
 
-function cell<T>(
-  initial: State<T> | undefined,
-  derive: (() => T) | undefined,
-  options: SignalOptions<T>,
-  onValue?: (value: T) => void,
-) {
-  const equal = options.equal ?? Object.is;
-  const equivalent = (a: T, b: T) => pure(() => untracked(() => equal(a, b)));
-  const observers = new Set<() => void>();
-  const label = derive?.name || 'computed';
-  let state = initial;
-  let checked = -1;
-  let dirty = true;
-  const invalidate = () => {
-    if (dirty) return;
-    dirty = true;
-    for (const notify of observers) notify();
-  };
-  const tracker = tracking(invalidate);
-  function accept(value: T) {
-    if (state?.ok && equivalent(state.value, value)) {
-      onValue?.(state.value);
+// One node for writable sources, computed values and linked signals. A source has no
+// `derive` and never tracks, so its inherited dependency list stays empty.
+class Cell<T> extends Tracker {
+  version = 0;
+  private state: typeof EMPTY | typeof VALUE | typeof FAILED = EMPTY;
+  private value: unknown;
+  private observers: Set<Tracker> | undefined;
+  private checked = -1;
+  private dirty = true;
+  private computing = false;
+  private deriving = false;
+  private view: ReadonlySignal<T> | undefined;
+  readonly label: string;
+
+  constructor(
+    private readonly derive: (() => T) | undefined,
+    private readonly equal: ((left: T, right: T) => boolean) | undefined,
+    private readonly onValue: ((value: T) => void) | undefined,
+  ) {
+    super();
+    this.label = derive?.name || 'computed';
+  }
+
+  static source<T>(initial: T, equal: ((left: T, right: T) => boolean) | undefined) {
+    const cell = new Cell<T>(undefined, equal, undefined);
+    cell.state = VALUE;
+    cell.value = initial;
+    return cell;
+  }
+
+  private equivalent(left: T, right: T): boolean {
+    const equal = this.equal;
+    if (!equal) return Object.is(left, right);
+    const parent = collector;
+    collector = undefined;
+    writeBarrier++;
+    try {
+      return sync(equal(left, right));
+    } finally {
+      writeBarrier--;
+      collector = parent;
+    }
+  }
+
+  private accept(value: T) {
+    if (this.state === VALUE && this.equivalent(this.value as T, value)) {
+      this.onValue?.(this.value as T);
       return false;
     }
-    state = { ok: true, value };
-    onValue?.(value);
-    node.version++;
+    this.state = VALUE;
+    this.value = value;
+    this.onValue?.(value);
+    this.version++;
     return true;
   }
-  const node = {
-    label,
-    version: 0,
-    refresh() {
-      if (!derive || checked === epoch || (observers.size && !dirty)) return;
-      const start = evaluating.findIndex((entry) => entry.node === node);
-      if (start >= 0) {
-        // A dynamic cycle can disappear when an external branch condition changes.
-        // Preserve the conditions already read, without installing cyclic edges.
-        const cycle = evaluating.slice(start);
-        const members = new Set(cycle.map((entry) => entry.node));
-        for (const entry of cycle) {
-          for (const [input, version] of entry.reads ?? []) {
-            if (!members.has(input)) collector?.set(input, version);
-          }
-        }
-        const path = [...cycle.map((entry) => entry.node.label), label];
-        throw new Error(`Reactive dependency cycle: ${path.join(' -> ')}`);
-      }
-      const frame: Evaluation = { node };
-      evaluating.push(frame);
-      try {
-        if (!state || tracker.changed()) {
-          accept(
-            pure(() =>
-              tracker.track(() => {
-                frame.reads = collector;
-                return derive();
-              }),
-            ),
-          );
-        }
-      } catch (error) {
-        state = { ok: false, error };
-        node.version++;
-      } finally {
-        evaluating.pop();
-        checked = epoch;
-        dirty = false;
-      }
-    },
-    observe(notify: () => void) {
-      observers.add(notify);
-      tracker.live(true);
-    },
-    forget(notify: () => void) {
-      observers.delete(notify);
-      if (!observers.size) tracker.live(false);
-    },
-  };
-  function read(): T {
-    node.refresh();
-    collector?.set(node, node.version);
-    if (!state) throw new Error('Missing reactive value');
-    if (!state.ok) throw state.error;
-    return state.value;
+
+  invalidated() {
+    if (this.dirty) return;
+    this.dirty = true;
+    this.publish();
   }
-  const peek = () => untracked(read);
-  function subscribe(listener: (value: T) => void, subscription: SubscribeOptions = {}) {
+
+  private publish() {
+    const observers = this.observers;
+    if (observers) for (const observer of observers) observer.invalidated();
+  }
+
+  refresh() {
+    const derive = this.derive;
+    if (!derive || this.checked === epoch || (!this.dirty && this.observers?.size)) return;
+    if (this.computing) this.cycle();
+    this.computing = true;
+    evaluating.push(this as Cell<unknown>);
+    try {
+      if (this.state === EMPTY || this.changed()) {
+        const parent = collector;
+        const before = epoch;
+        let value: T;
+        this.start();
+        this.deriving = true;
+        writeBarrier++;
+        try {
+          value = sync(derive());
+        } finally {
+          writeBarrier--;
+          this.deriving = false;
+          this.finish(parent, before);
+        }
+        this.accept(value);
+      }
+    } catch (error) {
+      this.state = FAILED;
+      this.value = error;
+      this.version++;
+    } finally {
+      evaluating.pop();
+      this.computing = false;
+      this.checked = epoch;
+      this.dirty = false;
+    }
+  }
+
+  // A dynamic cycle can disappear when an external branch condition changes.
+  // Preserve the conditions already read, without installing cyclic edges.
+  private cycle(): never {
+    const members = evaluating.slice(evaluating.indexOf(this as Cell<unknown>));
+    const inside = new Set(members);
+    const reader = collector;
+    if (reader) {
+      for (const member of members) {
+        if (!member.deriving || member === reader) continue;
+        member.eachRead((input, version) => {
+          if (!inside.has(input)) reader.record(input, version);
+        });
+      }
+    }
+    const path = [...members.map((member) => member.label), this.label];
+    throw new Error(`Reactive dependency cycle: ${path.join(' -> ')}`);
+  }
+
+  observe(observer: Tracker) {
+    this.observers ??= new Set();
+    this.observers.add(observer);
+    this.attach(true);
+  }
+
+  forget(observer: Tracker) {
+    const observers = this.observers;
+    if (!observers) return;
+    observers.delete(observer);
+    if (!observers.size) this.attach(false);
+  }
+
+  read(): T {
+    if (this.derive) this.refresh();
+    collector?.record(this as Cell<unknown>, this.version);
+    if (this.state === VALUE) return this.value as T;
+    if (this.state === FAILED) throw this.value;
+    throw new Error('Missing reactive value');
+  }
+
+  peek(): T {
+    const parent = collector;
+    collector = undefined;
+    try {
+      return this.read();
+    } finally {
+      collector = parent;
+    }
+  }
+
+  set(next: T) {
+    changeAllowed();
+    if (this.derive) this.refresh();
+    if (!this.accept(next)) return;
+    epoch++;
+    if (!this.observers?.size) return;
+    depth++;
+    try {
+      this.publish();
+    } finally {
+      leave();
+    }
+  }
+
+  update(updater: (value: T) => T) {
+    changeAllowed();
+    this.set(updater(this.peek()));
+  }
+
+  subscribe(listener: (value: T) => void, subscription: SubscribeOptions = {}) {
     let last: T;
-    const reaction = createReaction(() => {
+    const read = () => this.read();
+    const reaction = new Reaction(() => {
       if (!reaction.changed()) return;
       const value = reaction.track(read);
-      if (!equivalent(last, value)) {
+      if (!this.equivalent(last, value)) {
         last = value;
         listener(value);
       }
@@ -396,37 +569,40 @@ function cell<T>(
       reaction.dispose();
       throw error;
     }
-    return reaction.dispose;
+    return () => reaction.dispose();
   }
-  const readonly = Object.assign(read, { peek, subscribe });
-  function set(next: T) {
-    changeAllowed();
-    node.refresh();
-    if (!accept(next)) return;
-    epoch++;
-    batch(() => {
-      for (const notify of observers) notify();
-    });
+
+  private inspectable<S extends object>(target: S): S {
+    if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+      Object.defineProperty(target, Symbol.for('joinbud.inspect.v1'), {
+        value: () => ({
+          kind: 'signal',
+          revision: this.version,
+          observers: this.observers?.size ?? 0,
+        }),
+      });
+    }
+    return target;
   }
-  const writable = Object.assign(() => read(), {
-    peek,
-    subscribe,
-    set,
-    update(updater: (value: T) => T) {
-      changeAllowed();
-      set(updater(peek()));
-    },
-    asReadonly: () => readonly,
-  });
-  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
-    const info = {
-      value: () => ({ kind: 'signal', revision: node.version, observers: observers.size }),
-    };
-    const key = Symbol.for('joinbud.inspect.v1');
-    Object.defineProperty(readonly, key, info);
-    Object.defineProperty(writable, key, info);
+
+  readonly(): ReadonlySignal<T> {
+    if (this.view) return this.view;
+    const view = (() => this.read()) as ReadonlySignal<T>;
+    view.peek = () => this.peek();
+    view.subscribe = (listener, options) => this.subscribe(listener, options);
+    this.view = this.inspectable(view);
+    return view;
   }
-  return { readonly, writable };
+
+  writable(): WritableSignal<T> {
+    const view = (() => this.read()) as WritableSignal<T>;
+    view.peek = () => this.peek();
+    view.subscribe = (listener, options) => this.subscribe(listener, options);
+    view.set = (value) => this.set(value);
+    view.update = (updater) => this.update(updater);
+    view.asReadonly = () => this.readonly();
+    return this.inspectable(view);
+  }
 }
 
 /**
@@ -437,7 +613,7 @@ function cell<T>(
  * @returns A callable writable signal.
  */
 export function signal<T>(initial: T, options: SignalOptions<T> = {}): WritableSignal<T> {
-  return cell({ ok: true, value: initial }, undefined, options).writable;
+  return Cell.source(initial, options.equal).writable();
 }
 
 /**
@@ -448,7 +624,7 @@ export function signal<T>(initial: T, options: SignalOptions<T> = {}): WritableS
  * @returns A lazy read-only signal.
  */
 export function computed<T>(derive: () => T, options: SignalOptions<T> = {}): ReadonlySignal<T> {
-  return cell(undefined, derive, options).readonly;
+  return new Cell(derive, options.equal, undefined).readonly();
 }
 
 /**
@@ -488,19 +664,18 @@ export function linkedSignal<S, T>(options: LinkedSignalOptions<S, T>): Writable
   const source = computed(options.source);
   let previous: LinkedPrevious<S, T> | undefined;
   let latest: { source: S } | undefined;
-  return cell<T>(
-    undefined,
+  return new Cell<T>(
     () => {
       const next = source();
       const value = untracked(() => options.computation(next, previous));
       latest = { source: next };
       return value;
     },
-    options,
+    options.equal,
     (value) => {
       if (latest) previous = { source: latest.source, value };
     },
-  ).writable;
+  ).writable();
 }
 
 /**
