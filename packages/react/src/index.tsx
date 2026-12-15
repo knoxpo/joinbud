@@ -106,11 +106,27 @@ export function useInject<T>(key: Token<T>): T {
  * @param getServerSnapshot - Optional request-specific initial snapshot for server rendering and hydration.
  * @returns The selected value for the current render.
  */
-export function useSignalValue<T>(
-  source: ReadonlySignal<T>,
-  getServerSnapshot: () => T = source.peek,
-): T {
-  return useSyncExternalStore(source.subscribe, source.peek, getServerSnapshot);
+export function useSignalValue<T>(source: ReadonlySignal<T>, getServerSnapshot?: () => T): T {
+  const store = storeOf(source);
+  return useSyncExternalStore(store.subscribe, store.peek, getServerSnapshot ?? store.peek);
+}
+
+// React needs `subscribe` and `getSnapshot` as stable standalone functions, and signal methods
+// only work when called on their signal. Build the pair once per signal and keep it on the
+// signal, so components bound to it allocate nothing per render.
+const STORE = Symbol('joinbud.react.store');
+interface ExternalStore<T> {
+  subscribe(notify: () => void): () => void;
+  peek(): T;
+}
+function storeOf<T>(source: ReadonlySignal<T>): ExternalStore<T> {
+  const holder = source as ReadonlySignal<T> & { [STORE]?: ExternalStore<T> };
+  let store = holder[STORE];
+  if (!store) {
+    store = { subscribe: (notify) => source.subscribe(notify), peek: () => source.peek() };
+    holder[STORE] = store;
+  }
+  return store;
 }
 
 /**

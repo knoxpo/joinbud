@@ -24,17 +24,24 @@ export interface ReadonlySignal<T> {
    */
   (): T;
   /**
-   * Reads without registering a dependency.
+   * Reads without registering a dependency. Call it on the signal (`count.peek()`):
+   * signal methods are shared and do not work once detached from it.
+   * @param this - The signal the method is called on.
    * @returns The current value by reference.
    */
-  peek(): T;
+  peek(this: ReadonlySignal<T>): T;
   /**
-   * Registers an observer for subsequent changes.
+   * Registers an observer for subsequent changes. Call it on the signal.
+   * @param this - The signal the method is called on.
    * @param listener - Receives each published value.
    * @param options - Controls synchronous initial delivery.
    * @returns An idempotent function that removes this subscription.
    */
-  subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;
+  subscribe(
+    this: ReadonlySignal<T>,
+    listener: (value: T) => void,
+    options?: SubscribeOptions,
+  ): () => void;
 }
 
 /**
@@ -43,22 +50,24 @@ export interface ReadonlySignal<T> {
  */
 export interface WritableSignal<T> extends ReadonlySignal<T> {
   /**
-   * Publishes a replacement when the equality comparator detects a change.
+   * Publishes a replacement when the equality comparator detects a change. Call it on the
+   * signal (`count.set(1)`); to hand it to a callback, wrap it: `(next) => count.set(next)`.
+   * @param this - The signal the method is called on.
    * @param value - Candidate replacement.
    */
-  set(value: T): void;
+  set(this: WritableSignal<T>, value: T): void;
   /**
-   * Applies a synchronous update to the current value. Call it on the signal
-   * (`count.update(fn)`): unlike `set`, it does not work once detached from it.
+   * Applies a synchronous update to the current value. Call it on the signal.
+   * @param this - The signal the method is called on.
    * @param updater - Computes a replacement from the last accepted value.
    */
-  update(updater: (value: T) => T): void;
+  update(this: WritableSignal<T>, updater: (value: T) => T): void;
   /**
-   * Returns a stable read-only view of this signal. Call it on the signal
-   * (`count.asReadonly()`): it does not work once detached from it.
+   * Returns a stable read-only view of this signal. Call it on the signal.
+   * @param this - The signal the method is called on.
    * @returns A callable view sharing the underlying value and subscriptions.
    */
-  asReadonly(): ReadonlySignal<T>;
+  asReadonly(this: WritableSignal<T>): ReadonlySignal<T>;
 }
 
 let collector: Tracker | undefined;
@@ -501,6 +510,10 @@ class Source<T> implements Node {
 
   refresh() {}
 
+  peek(): T {
+    return this.value;
+  }
+
   observerCount() {
     return this.observers?.size ?? 0;
   }
@@ -743,42 +756,55 @@ function inspectable<S extends object>(
   return view;
 }
 
-function computedView<T>(node: Computed<T>): ReadonlySignal<T> {
-  const view = (() => node.read()) as ReadonlySignal<T>;
-  view.peek = () => node.peek();
-  view.subscribe = (listener, options) => node.subscribe(listener, options);
-  return inspectable(view, node);
-}
-
-// `update` and `asReadonly` are shared by every writable signal and find their signal
-// through `this`, so they must be called as methods. The other members are bound per signal
-// and may be passed around detached (`onChange={s.set}`, `useSyncExternalStore(s.subscribe)`).
+// A public signal is one callable that reads its node. Its methods are these few functions,
+// shared by every signal: they find the node through `this`, so they must be called on the
+// signal (`count.set(1)`). Only the read call itself can be passed around on its own.
+const NODE = Symbol('joinbud.node');
 const READONLY = Symbol('joinbud.readonly');
-type Shared<T> = WritableSignal<T> & { [READONLY]?: ReadonlySignal<T> };
-function update<T>(this: WritableSignal<T>, updater: (value: T) => T) {
-  changeAllowed();
-  this.set(updater(this.peek()));
+interface Bound<T> {
+  [NODE]: Readable<T> & { set?(value: T): void };
+  [READONLY]?: ReadonlySignal<T>;
 }
-function asReadonly<T>(this: Shared<T>): ReadonlySignal<T> {
-  let view = this[READONLY];
+// `this` is typed loosely here; the public interfaces declare the real receiver.
+const nodeOf = <T>(signal: unknown) => (signal as Bound<T>)[NODE];
+function peek<T>(this: unknown): T {
+  return nodeOf<T>(this).peek();
+}
+function subscribe<T>(this: unknown, listener: (value: T) => void, options?: SubscribeOptions) {
+  return nodeOf<T>(this).subscribe(listener, options);
+}
+function set<T>(this: unknown, value: T) {
+  (nodeOf<T>(this) as Source<T>).set(value);
+}
+function update<T>(this: unknown, updater: (value: T) => T) {
+  changeAllowed();
+  const node = nodeOf<T>(this) as Source<T>;
+  node.set(updater(node.peek()));
+}
+function asReadonly<T>(this: unknown): ReadonlySignal<T> {
+  const signal = this as Bound<T>;
+  let view = signal[READONLY];
   if (!view) {
-    const read = this as () => T;
-    view = (() => read()) as ReadonlySignal<T>;
-    view.peek = this.peek;
-    view.subscribe = this.subscribe;
-    this[READONLY] = view;
+    view = readable(signal[NODE]);
+    signal[READONLY] = view;
   }
   return view;
 }
 
-function writableView<T>(
-  view: WritableSignal<T>,
-  node: Readable<T> & { set(value: T): void },
-  peek: () => T,
-): WritableSignal<T> {
+function readable<T>(node: Readable<T>): ReadonlySignal<T> {
+  const view = (() => node.read()) as ReadonlySignal<T> & Bound<T>;
+  view[NODE] = node;
   view.peek = peek;
-  view.subscribe = (listener, options) => node.subscribe(listener, options);
-  view.set = (value) => node.set(value);
+  view.subscribe = subscribe;
+  return inspectable(view, node);
+}
+
+function writable<T>(node: Readable<T> & { set(value: T): void }): WritableSignal<T> {
+  const view = (() => node.read()) as WritableSignal<T> & Bound<T>;
+  view[NODE] = node;
+  view.peek = peek;
+  view.subscribe = subscribe;
+  view.set = set;
   view.update = update;
   view.asReadonly = asReadonly;
   return inspectable(view, node);
@@ -792,8 +818,7 @@ function writableView<T>(
  * @returns A callable writable signal.
  */
 export function signal<T>(initial: T, options: SignalOptions<T> = {}): WritableSignal<T> {
-  const node = new Source(initial, options.equal);
-  return writableView((() => node.read()) as WritableSignal<T>, node, () => node.value);
+  return writable(new Source(initial, options.equal));
 }
 
 /**
@@ -804,7 +829,7 @@ export function signal<T>(initial: T, options: SignalOptions<T> = {}): WritableS
  * @returns A lazy read-only signal.
  */
 export function computed<T>(derive: () => T, options: SignalOptions<T> = {}): ReadonlySignal<T> {
-  return computedView(new Computed(derive, options.equal));
+  return readable(new Computed(derive, options.equal));
 }
 
 /**
@@ -856,7 +881,7 @@ export function linkedSignal<S, T>(options: LinkedSignalOptions<S, T>): Writable
       if (latest) previous = { source: latest.source, value };
     },
   );
-  return writableView((() => node.read()) as WritableSignal<T>, node, () => node.peek());
+  return writable(node);
 }
 
 /**

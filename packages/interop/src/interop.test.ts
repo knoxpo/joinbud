@@ -86,7 +86,10 @@ test('a failed computed terminates its subscriber and reentrant subscriptions se
       if (current === 2) throw Error('invalid input');
       return current;
     },
-    { peek: n.peek, subscribe: n.subscribe },
+    {
+      peek: () => n.peek(),
+      subscribe: (listener: (value: number) => void) => n.subscribe(listener),
+    },
   );
   const stream = toObservable(read, { owner });
   stream.subscribe({ next: () => {}, error: (cause) => failures.push(cause) });

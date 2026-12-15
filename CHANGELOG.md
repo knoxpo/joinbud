@@ -6,7 +6,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ### Packages
 
-- **Breaking:** `update` and `asReadonly` on a writable signal must be called as methods (`count.update(fn)`). The read call, `peek`, `subscribe` and `set` can still be passed around detached. Form control methods such as `setValue`, `reset` and `markTouched` must likewise be called on the control.
+- **Breaking:** signal methods (`set`, `peek`, `subscribe`, `update`, `asReadonly`) must be called on the signal (`count.set(1)`). Passing one detached, as in `onChange={count.set}`, no longer works; wrap it in an arrow. The read call `count()` can still be passed around. Form control methods such as `setValue`, `reset` and `markTouched` must likewise be called on the control.
 - Signals are several times cheaper to create and to evaluate for the first time, and form controls build their derived signals on first use. `useField` holds one subscription per control.
 - New `@joinbud/bun` package: a Bun bundler plugin with the same route generation, compiled components, provider analysis, policy selection and build receipt as `@joinbud/vite`, a `build()` helper for production builds, and a plugin for Bun's development server.
 

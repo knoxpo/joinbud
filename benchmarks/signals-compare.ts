@@ -25,7 +25,7 @@ const libraries: Library[] = [
     name: 'joinbud',
     signal: (value) => {
       const s = joinbud.signal(value);
-      return { get: s, set: s.set };
+      return { get: s, set: (next) => s.set(next) };
     },
     computed: (read) => ({ get: joinbud.computed(read) }),
     observe: (cell, listener) =>

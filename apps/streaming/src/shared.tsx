@@ -1,6 +1,6 @@
 import { signal, type WritableSignal } from '@joinbud/signals';
 import type { HydrationSnapshot, TransferSchema, TransferSlot } from '@joinbud/ssr';
-import { Suspense, use, useEffect, useSyncExternalStore } from 'react';
+import { Suspense, use, useCallback, useEffect, useSyncExternalStore } from 'react';
 export const revision: TransferSlot<number> = {
   id: 'revision',
   version: 1,
@@ -27,7 +27,9 @@ interface Props {
 function Boundary({ name, state }: { name: string; state: Props }) {
   const suspended = name === 'late' ? state.hold?.() : undefined;
   if (suspended) use(suspended);
-  const value = useSyncExternalStore(state.live.subscribe, state.live, () => {
+  // Signal methods are shared: bind the subscription once per signal.
+  const subscribe = useCallback((notify: () => void) => state.live.subscribe(notify), [state.live]);
+  const value = useSyncExternalStore(subscribe, state.live, () => {
     const initial = state.snapshot.read(scopeId, revision);
     state.observe?.(name, initial);
     return initial;
