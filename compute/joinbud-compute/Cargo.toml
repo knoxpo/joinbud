@@ -1,0 +1,9 @@
+[package]
+name = "joinbud-compute"
+description = "Attributes that mark Rust functions and types as eligible for Joinbud compute bindings."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+proc-macro = true
