@@ -37,10 +37,12 @@ try {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`http://127.0.0.1:${address.port}/`);
-    await page.getByRole('heading', { name: /Fine-grained React/, level: 1 }).waitFor();
+    await page
+      .getByRole('heading', { name: /Structure for serious TypeScript apps/, level: 1 })
+      .waitFor();
     assert.ok((await page.locator('.jb-window pre span[style]').count()) > 1);
     await page.getByRole('link', { name: 'Read the docs' }).click();
-    await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs$/);
     // The logo returns home; each header tab shows only its own sidebar.
     assert.equal(
@@ -125,7 +127,7 @@ try {
     assert.ok(await page.locator('#nd-page figure[data-line-numbers]').first().isVisible());
     await page.getByRole('tab', { name: 'React', exact: true }).click();
     await page.goto(`http://127.0.0.1:${address.port}/docs`);
-    await page.getByRole('heading', { name: 'Joinbud documentation', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
     const openSearch = async (query: string) => {
       await page
         .getByRole('button', { name: /search/i })

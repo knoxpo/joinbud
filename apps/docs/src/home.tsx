@@ -222,21 +222,22 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
           <div>
             <p className="jb-rise inline-flex items-center gap-2 rounded-full border bg-fd-card/70 px-3 py-1 text-xs text-fd-muted-foreground backdrop-blur">
               <span className="size-1.5 rounded-full bg-fd-primary" />
-              React 19 · TypeScript · native Rust tooling
+              TypeScript application suite · React first · native tooling
             </p>
             <h1
               className="jb-rise mt-6 text-5xl font-semibold tracking-tight text-balance sm:text-6xl"
               style={{ animationDelay: '80ms' }}
             >
-              Fine-grained React, <span className="jb-gradient-text">compiled by Rust.</span>
+              Structure for <span className="jb-gradient-text">serious TypeScript apps.</span>
             </h1>
             <p
               className="jb-rise mt-6 max-w-xl text-lg text-fd-muted-foreground text-pretty"
               style={{ animationDelay: '160ms' }}
             >
-              Joinbud pairs signals, scoped services, forms and a typed router with a native
-              compiler, CLI and language server. Explicit ownership in the runtime, one shared
-              analysis in your build and your editor.
+              Joinbud gives your app the architecture large projects need: signals, dependency
+              injection, recursive forms, a typed router and server rendering, with a native
+              compiler, CLI and language server. The core is framework-agnostic; React is the first
+              renderer it supports.
             </p>
             <div
               className="jb-rise mt-8 flex flex-wrap items-center gap-3"

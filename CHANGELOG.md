@@ -7,6 +7,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 ### CLI
 
 - Terminal output in the style of Vite: a coloured banner, aligned check marks, durations and sizes, and clearer hints when something fails.
+- The help banner describes Joinbud as the application suite for TypeScript.
 
 ### Documentation
 
@@ -14,6 +15,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - Each concept has an icon, shared by its guide, its API package and its example topic.
 - The docs are split into **Framework**, **CLI** and **Plugins** modules, chosen from a menu at the top of the sidebar, with a version menu below it that lists every release.
 - Sidebar groups start collapsed, with only the group of the current page open.
+- The home page and the introduction present Joinbud as an application suite for TypeScript with a framework-agnostic core, with React as its first renderer.
 - This changelog is published as the Changelog page and is the source of each GitHub release's notes.
 - Internal design notes, decision records and reviews are no longer published on the site; they remain in the repository.
 - API pages show the signature, parameters, return value and members as readable tables, with a usage snippet from a checked example.

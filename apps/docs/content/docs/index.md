@@ -1,6 +1,6 @@
-# Joinbud documentation
+# Introduction
 
-Joinbud is an application foundation for React and TypeScript, paired with native tooling written in Rust. It gives you fine-grained signals for state, scoped dependency injection with explicit React ownership, recursive forms, cancellable resources, a typed first-party router and streaming server rendering. A native compiler, command line and language server tie them together.
+Joinbud is an application suite for TypeScript: the architecture that large applications need, with native tooling written in Rust. Its core packages are framework-agnostic, and React is the first renderer it supports. It gives you fine-grained signals for state, scoped dependency injection with explicit React ownership, recursive forms, cancellable resources, a typed first-party router and streaming server rendering. A native compiler, command line and language server tie them together.
 
 Joinbud is pre-1.0. The first release is 0.1.0, and APIs may change between minor versions.
 

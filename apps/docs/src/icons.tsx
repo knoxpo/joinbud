@@ -30,29 +30,31 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { createElement } from 'react';
+import { type CSSProperties, createElement, type ReactNode } from 'react';
 
-/** One icon per concept, shared by its guide, its API package and its example topic. */
-const concepts: Record<string, LucideIcon> = {
-  signals: Zap,
-  di: Boxes,
-  'dependency-injection': Boxes,
-  react: Atom,
-  forms: TextCursorInput,
-  resource: CloudDownload,
-  resources: CloudDownload,
-  router: Route,
-  routing: Route,
-  ssr: Server,
-  'server-rendering': Server,
-  compiler: Cpu,
-  vite: Plug,
-  store: Database,
-  http: Globe,
-  interop: ArrowLeftRight,
-  devtools: Bug,
-  compared: Scale,
-  'compared-with-react': Scale,
+type Icon = [LucideIcon, tone: string];
+
+/** One icon and colour per concept, shared by its guide, its API package and its example topic. */
+const concepts: Record<string, Icon> = {
+  signals: [Zap, '#f59e0b'],
+  di: [Boxes, '#0ea5e9'],
+  'dependency-injection': [Boxes, '#0ea5e9'],
+  react: [Atom, '#06b6d4'],
+  forms: [TextCursorInput, '#ec4899'],
+  resource: [CloudDownload, '#14b8a6'],
+  resources: [CloudDownload, '#14b8a6'],
+  router: [Route, '#8b5cf6'],
+  routing: [Route, '#8b5cf6'],
+  ssr: [Server, '#f97316'],
+  'server-rendering': [Server, '#f97316'],
+  compiler: [Cpu, '#84cc16'],
+  vite: [Plug, '#a855f7'],
+  store: [Database, '#6366f1'],
+  http: [Globe, '#3b82f6'],
+  interop: [ArrowLeftRight, '#f43f5e'],
+  devtools: [Bug, '#ef4444'],
+  compared: [Scale, '#64748b'],
+  'compared-with-react': [Scale, '#64748b'],
 };
 
 /** Pages that are not a concept, by URL. */
@@ -69,16 +71,25 @@ const pages: Record<string, LucideIcon> = {
   '/docs/contributing/releasing': Tag,
 };
 
-/** Root folders: the Docs modules and the other sections, by name. */
-const sections: Record<string, LucideIcon> = {
-  Framework: Layers,
-  CLI: SquareTerminal,
-  Plugins: Puzzle,
-  Changelog: History,
-  Reference: Braces,
-  Examples: FlaskConical,
-  Contributing: GitPullRequest,
+/** Root folders: the Docs modules and the other sections, by name, drawn as coloured tiles. */
+const sections: Record<string, Icon> = {
+  Framework: [Layers, '#10b981'],
+  CLI: [SquareTerminal, '#f59e0b'],
+  Plugins: [Puzzle, '#8b5cf6'],
+  Changelog: [History, '#0ea5e9'],
+  Reference: [Braces, '#3b82f6'],
+  Examples: [FlaskConical, '#ec4899'],
+  Contributing: [GitPullRequest, '#f97316'],
 };
+
+/** A small rounded tile in the icon's colour, sized by its container. */
+export function IconTile({ icon: [Glyph, tone] }: { icon: Icon }) {
+  return (
+    <span className="jb-tile" style={{ '--jb-tone': tone } as CSSProperties}>
+      <Glyph />
+    </span>
+  );
+}
 
 const slug = (name: PageTree.Node['name']) =>
   typeof name === 'string'
@@ -88,17 +99,24 @@ const slug = (name: PageTree.Node['name']) =>
         .replaceAll(' ', '-')
     : '';
 
-function iconFor(node: PageTree.Node): LucideIcon | undefined {
+function iconFor(node: PageTree.Node): ReactNode {
   if (node.type === 'separator') return undefined;
-  if (node.type === 'page')
-    return pages[node.url] ?? concepts[node.url.replace(/^\/docs\//, '')] ?? undefined;
-  if (node.root) return typeof node.name === 'string' ? sections[node.name] : undefined;
-  return concepts[slug(node.name)];
+  if (node.type === 'folder' && node.root) {
+    const section = typeof node.name === 'string' ? sections[node.name] : undefined;
+    return section && <IconTile icon={section} />;
+  }
+  const page = node.type === 'page' ? pages[node.url] : undefined;
+  if (page) return createElement(page);
+  const concept =
+    node.type === 'page'
+      ? concepts[node.url.replace(/^\/docs\//, '')]
+      : (concepts[slug(node.name)] ?? concepts[(node.index?.url ?? '').replace(/^\/docs\//, '')]);
+  return concept && createElement(concept[0], { style: { color: concept[1] } });
 }
 
 function withIcon<T extends PageTree.Node>(node: T): T {
-  const Icon = node.icon ? undefined : iconFor(node);
-  const next = Icon ? { ...node, icon: createElement(Icon) } : node;
+  const icon = node.icon ? undefined : iconFor(node);
+  const next = icon ? { ...node, icon } : node;
   if (next.type !== 'folder') return next;
   return {
     ...next,
