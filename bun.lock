@@ -58,6 +58,7 @@
       "dependencies": {
         "@joinbud/bun": "workspace:*",
         "@joinbud/compiler": "workspace:*",
+        "@joinbud/compute": "workspace:*",
         "@joinbud/devtools": "workspace:*",
         "@joinbud/di": "workspace:*",
         "@joinbud/forms": "workspace:*",

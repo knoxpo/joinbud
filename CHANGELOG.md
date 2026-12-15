@@ -6,7 +6,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ### Packages
 
-- Experimental: `@joinbud/vite` takes a `compute` option listing Rust crates. Functions marked `#[export]` are importable from `virtual:joinbud/compute/<crate>`, and the build records in `joinbud/compute-manifest.json` which of them the bundled application still calls. Calls reject with `BACKEND_UNAVAILABLE` until the bridge lands; an application that does not use compute is unchanged.
+- Experimental: Rust compute. `@joinbud/vite` takes a `compute` option listing Rust crates; functions marked `#[export]` are importable from `virtual:joinbud/compute/<crate>` with generated, documented TypeScript declarations, and the build records in `joinbud/compute-manifest.json` which of them the bundled application still calls. New package `@joinbud/compute` is the runtime: it validates arguments, carries 64-bit integers and floats exactly, loads the module once on first use and rejects with a `ComputeError` whose `code` is stable. The application supplies the compiled module through `provideCompute` for now. An application that does not use compute is unchanged.
 
 ## 0.1.1
 

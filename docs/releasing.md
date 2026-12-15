@@ -4,7 +4,7 @@ Every Joinbud artifact shares one version. A release produces:
 
 | Channel                          | Artifacts                                                                                                              |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| npm                              | 13 framework packages `@joinbud/<name>`, the `@joinbud/cli` launcher and 5 platform packages `@joinbud/cli-<platform>` |
+| npm                              | 14 framework packages `@joinbud/<name>`, the `@joinbud/cli` launcher and 5 platform packages `@joinbud/cli-<platform>` |
 | GitHub Releases                  | `joinbud-<version>-<target>.tar.gz`/`.zip` per platform, the `.vsix`, `install.sh` and `SHA256SUMS`                    |
 | VS Code Marketplace and Open VSX | `joinbud.joinbud-editor`                                                                                               |
 | Zed extension registry           | `joinbud-lsp`, built by Zed from this repository                                                                       |

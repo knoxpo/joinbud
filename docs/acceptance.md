@@ -10,21 +10,24 @@ Line numbers point to the `test(...)` / `fn` declaration or to the asserting lin
 
 **Not Phase 1:** A-28, A-29, A-30, A-31, A-32, A-33, A-34, A-35, A-36, A-37, A-38, A-39, A-40 (Phase 2/3), A-41 (Phase 3). A-42 and A-43 apply and are listed below.
 
-## Phase 2, iteration 2.0
+## Phase 2, iterations 2.0 and 2.1
 
-Evidence so far, all in `tests/compute-liveness.test.ts` unless noted. A case marked partial has more to prove in a later iteration.
+Evidence so far. A case marked partial has more to prove in a later iteration.
 
-| ID           | Status      | Evidence                                                                                                             |
-| ------------ | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| A-28         | Covered     | "no compute output at all: A-28 an import that is never used"                                                        |
-| A-29         | Covered     | "no compute output at all: A-29 a call behind an uncalled function and a re-export chain"                            |
-| A-30, A-31   | Not started | Service and member pruning is not attempted; such code is retained                                                   |
-| A-32         | Partial     | "dynamic access keeps everything that could be called"; effects not yet covered                                      |
-| A-33         | Covered     | "a library build keeps its public compute exports"                                                                   |
-| A-34         | Partial     | The private helper is not an export of the compiled entry; that its behaviour is retained needs a working call (2.1) |
-| A-35         | Partial     | One artifact from the generated entry; only one source crate so far                                                  |
-| A-36 to A-39 | Not started | Iterations 2.1 to 2.6                                                                                                |
-| A-40         | Partial     | `bun run analyze` and the four no-output cases; worker and network checks come with the runtime                      |
+| ID         | Status      | Evidence                                                                                                                             |
+| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A-28       | Covered     | `tests/compute-liveness.test.ts` "no compute output at all: A-28 an import that is never used"                                       |
+| A-29       | Covered     | same file, "A-29 a call behind an uncalled function and a re-export chain"                                                           |
+| A-30, A-31 | Not started | Service and member pruning is not attempted; such code is retained                                                                   |
+| A-32       | Partial     | "dynamic access keeps everything that could be called"; effects not yet covered                                                      |
+| A-33       | Covered     | "a library build keeps its public compute exports"                                                                                   |
+| A-34       | Covered     | The private helper is not an export of the compiled entry, and `tests/compute-contract.test.ts` gets the checked product it computes |
+| A-35       | Partial     | One artifact from the generated entry; only one source crate so far                                                                  |
+| A-36       | Not started | Iteration 2.2                                                                                                                        |
+| A-37       | Covered     | `tests/compute-contract.test.ts`: bigints, ranges, null, errors and invalid input                                                    |
+| A-38       | Partial     | Same test: first initialization deduplicates and a trap replaces the instance; workers and buffer transfer are 2.3                   |
+| A-39       | Not started | Iteration 2.6                                                                                                                        |
+| A-40       | Partial     | `bun run analyze` and the four no-output cases; worker and network checks come with the runtime                                      |
 
 **Summary:** 82 Evidenced · 0 Partial · 0 Missing (82 Phase 1 rows).
 

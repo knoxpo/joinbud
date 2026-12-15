@@ -14,6 +14,21 @@ const root = resolve(import.meta.dirname, 'fixtures/compute');
 const runtime = resolve(import.meta.dirname, '../packages/compute/src/index.ts');
 const out = resolve(crate, '../../target/tests/contract');
 
+const CONSUMER = `// Typechecked against the generated declarations; never run.
+import { calculateTotal, echo, type Sample, scale } from 'virtual:joinbud/compute/accounting';
+
+export async function typed(sample: Sample, signal: AbortSignal) {
+  const total: bigint = (await calculateTotal({ quantity: 1, unitPriceMinor: 1n })).totalMinor;
+  const scaled: bigint = await scale(total, 2, { signal });
+  const back: (string | null)[] = (await echo(sample)).list;
+  // @ts-expect-error a 64-bit field takes a bigint, not a number.
+  await calculateTotal({ quantity: 1, unitPriceMinor: 1 });
+  // @ts-expect-error unknown fields are rejected.
+  await calculateTotal({ quantity: 1, unitPriceMinor: 1n, extra: true });
+  return [scaled, back] as const;
+}
+`;
+
 interface Failure {
   code: string;
   message: string;
@@ -160,6 +175,10 @@ test('generated declarations typecheck a consumer and reject wrong argument type
   const text = readFileSync(types, 'utf8');
   expect(text).toContain("declare module 'virtual:joinbud/compute/accounting'");
   mkdirSync(out, { recursive: true });
+  // Written here, not kept as a fixture file: the workspace typecheck has no generated
+  // declarations to resolve the virtual module against.
+  const consumer = join(out, 'consumer.ts');
+  writeFileSync(consumer, CONSUMER);
   const config = join(out, 'tsconfig.json');
   writeFileSync(
     config,
@@ -173,7 +192,7 @@ test('generated declarations typecheck a consumer and reject wrong argument type
         lib: ['ES2023', 'DOM'],
         types: [],
       },
-      files: [join(root, 'consumer.ts'), types],
+      files: [consumer, types],
     }),
   );
   // tsc exits non-zero on any error, including an unused @ts-expect-error.

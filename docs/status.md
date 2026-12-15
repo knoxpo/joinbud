@@ -99,3 +99,15 @@ Branch `phase/2-rust-compute` from `v0.1.1`. Scope: the compute contract and the
 - Eleven liveness cases pass, including a generated entry compiled for `wasm32-unknown-unknown` whose only function export is the one live binding.
 
 Limits: a binding call rejects with `BACKEND_UNAVAILABLE` until 2.1; no TypeScript declarations are generated for virtual modules yet, so the fixtures are JavaScript; the manifest has no toolchain hash; `@joinbud/bun` has no compute support; nothing was run on Linux or Windows. Decisions are in ADR-07, ADR-08 and ADR-09.
+
+## Phase 2, iteration 2.1 on December 16, 2026
+
+Scope: the typed bridge (PRD 20.3). TypeScript now calls Rust.
+
+- `compute/joinbud-compute` implements the wire codec and the call plumbing; `compute/joinbud-compute-macros` holds `#[export]` and `#[derive(ComputeType)]`.
+- The compiler generates a wrapper per live export and documented TypeScript declarations.
+- New package `@joinbud/compute`: validation and encoding, one lazy instantiation, stable error codes.
+- `@joinbud/vite` bindings carry their wire signature and declarations are written to `.joinbud/compute/`.
+- The contract test calls the compiled fixture through the real plugin output.
+
+Limits: an application must hand the compiled module to `provideCompute` itself, and nothing builds that module for it yet (2.2); there is no worker, so a long call blocks its thread (2.3); cancellation only suppresses delivery; the language server knows nothing about Rust bridges (LSP-20); `@joinbud/bun` has no compute support. CI now requires the `wasm32-unknown-unknown` target for the quality step.

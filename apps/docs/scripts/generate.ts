@@ -113,6 +113,7 @@ const exampleTopics: Record<string, string[]> = {
     'routing-resolvers',
     'routing-locations',
   ],
+  Compute: ['compute-errors'],
   'Server rendering': [
     'streaming',
     'rsc',
@@ -184,6 +185,7 @@ const exampleTitles: Record<string, string> = {
   'state-resource-react': 'Resources in React',
   'state-resource-transfer': 'Transferring a resource from the server',
   'state-http': 'Typed HTTP requests',
+  'compute-errors': 'Compute call failures',
   'state-http-interceptors': 'HTTP interceptors',
   'state-http-services': 'HTTP client as a service',
   'rendering-client': 'Client-rendered shop',
@@ -358,6 +360,7 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/ssr/rsc': 'Resolve request services inside React Server Components.',
   '@joinbud/interop': 'Convert between signals and observables.',
   '@joinbud/interop/rxjs': 'RxJS adapter for signals.',
+  '@joinbud/compute': 'Call Rust compute functions: lazy loading, exact values, typed errors.',
   '@joinbud/compiler': 'The native compiler host used by build tools.',
   '@joinbud/vite': 'The Vite plugin.',
   '@joinbud/vite/hmr': 'Hot replacement descriptors for the Vite plugin.',

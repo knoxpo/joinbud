@@ -53,6 +53,8 @@ export async function compileEntry(name: string, live: readonly string[] | 'all'
         stderr,
       )
     ) {
+      // CI sets this so a missing target fails the run instead of skipping the evidence.
+      if (process.env.JOINBUD_REQUIRE_COMPUTE_TARGET) throw new Error(stderr);
       console.warn('Skipped: the wasm32-unknown-unknown target is not installed.');
       return undefined;
     }
