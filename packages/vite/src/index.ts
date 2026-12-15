@@ -1,10 +1,11 @@
 /** Build-time integration with Vite's environment-specific plugin hooks. */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
   type CompilerOptions,
+  type ComputeInterface,
   createCompilerHost,
   type ProviderDecision,
   type SourceEdit,
@@ -46,6 +47,44 @@ export interface JoinbudOptions {
   routes?: boolean;
   /** Lower opted-in components and emit a provider decisions report for the production bundle. */
   transforms?: boolean;
+  /**
+   * Rust compute crates, as directories relative to the project root. Each is importable as
+   * `virtual:joinbud/compute/<crate name>`. A function is part of the build only when code
+   * that survives bundling calls it; with none, the build contains no compute output at all.
+   */
+  compute?: readonly string[];
+}
+
+const computePrefix = 'virtual:joinbud/compute/';
+const computeRuntime = 'virtual:joinbud/compute-runtime';
+
+// ponytail: until the bridge exists (iteration 2.1) a call rejects with the documented
+// BACKEND_UNAVAILABLE code. It is a real call, never marked pure, so bundlers treat a binding
+// exactly as they will treat the working one.
+const runtimeSource = `export function call(exportId, input, options) {
+  return Promise.reject(
+    Object.assign(new Error('Compute backend is not available for ' + exportId), {
+      code: 'BACKEND_UNAVAILABLE',
+      exportId,
+    }),
+  );
+}
+`;
+
+function bindings(found: ComputeInterface) {
+  const lines = [`import { call } from ${JSON.stringify(computeRuntime)};`];
+  for (const item of found.exports) {
+    const params = item.params.map((p) => p.name);
+    const input = params.length === 1 ? params[0] : `{ ${params.join(', ')} }`;
+    // The id literal is how the build learns this binding survived tree shaking.
+    lines.push(
+      `/** ${item.docs.replaceAll('*/', '* /')} */`,
+      `export function ${item.name}(${[...params, 'options'].join(', ')}) {`,
+      `  return call(${JSON.stringify(item.id)}, ${input}, options);`,
+      '}',
+    );
+  }
+  return `${lines.join('\n')}\n`;
 }
 function apply(source: string, edits: readonly SourceEdit[], id: string) {
   if (!edits.length) return null;
@@ -111,6 +150,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       schedule,
       routeGeneration: null as string | null,
       build: host.beginBuild(),
+      compute: new Map<string, { root: string; found: ComputeInterface }>(),
       revisions: new Map<string, number>(),
       report: new Map<string, readonly ProviderDecision[]>(),
     };
@@ -145,12 +185,37 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       root = config.root;
     },
     async buildStart() {
-      if (!(options.routes || options.transforms)) return;
+      if (!(options.routes || options.transforms || options.compute?.length)) return;
       const s = state(this.environment.name);
       s.build = s.host.beginBuild();
       s.revisions.clear();
       s.report.clear();
+      s.compute.clear();
+      for (const crate of options.compute ?? []) {
+        const crateRoot = resolve(root, crate);
+        const build = s.build;
+        const found = await s.schedule(() => s.host.discoverCompute(crateRoot, build));
+        for (const d of found.diagnostics)
+          this.warn(`${crate}/${d.file}: ${d.item} is not exported to TypeScript: ${d.message}`);
+        if (s.compute.has(found.module))
+          throw new Error(`Two compute crates are named ${found.module}`);
+        s.compute.set(found.module, { root: crateRoot, found });
+      }
       if (options.routes) await generate(this.environment.name, (p) => this.addWatchFile(p));
+    },
+    resolveId(id) {
+      if (id === computeRuntime || id.startsWith(computePrefix)) return `\0${id}`;
+    },
+    load(id) {
+      if (id === `\0${computeRuntime}`) return runtimeSource;
+      if (!id.startsWith(`\0${computePrefix}`)) return;
+      const name = id.slice(computePrefix.length + 1);
+      const crate = state(this.environment.name).compute.get(name);
+      if (!crate)
+        throw new Error(
+          `Unknown compute module "${name}". List its crate in the joinbud plugin's compute option.`,
+        );
+      return bindings(crate.found);
     },
     async transform(code, id) {
       if (options.routes && id === resolve(root, '.joinbud/routes.ts')) {
@@ -220,7 +285,52 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
     },
     generateBundle: {
       order: 'post',
-      handler() {
+      handler(_output, bundle) {
+        const s = state(this.environment.name);
+        if (s.compute.size) {
+          // Liveness is read from what the bundler kept, not from what the source imports:
+          // a binding whose id literal is gone was shaken out, however it was referenced.
+          const code = Object.values(bundle)
+            .map((file) => (file.type === 'chunk' ? file.code : ''))
+            .join('\n');
+          const library = Boolean(this.environment.config.build.lib);
+          const exports = [...s.compute.values()].flatMap(({ found }) =>
+            found.exports
+              .filter((item) => code.includes(item.id))
+              .map((item) => ({
+                id: item.id,
+                module: found.module,
+                reason: library ? 'public-library-export' : 'retained-code',
+              })),
+          );
+          // No live binding means no compute output of any kind, manifest included.
+          if (exports.length)
+            this.emitFile({
+              type: 'asset',
+              fileName: 'joinbud/compute-manifest.json',
+              source: `${JSON.stringify(
+                {
+                  abi: Math.max(...[...s.compute.values()].map((c) => c.found.abi)),
+                  environment: this.environment.name,
+                  generation: s.build,
+                  target: 'wasm32-unknown-unknown',
+                  modules: Object.fromEntries(
+                    [...s.compute].map(([name, { found }]) => [
+                      name,
+                      {
+                        interfaceSha256: createHash('sha256')
+                          .update(JSON.stringify(found))
+                          .digest('hex'),
+                      },
+                    ]),
+                  ),
+                  exports,
+                },
+                null,
+                2,
+              )}\n`,
+            });
+        }
         if (options.transforms || options.routes) {
           const providers = [...state(this.environment.name).report.values()]
             .flat()
