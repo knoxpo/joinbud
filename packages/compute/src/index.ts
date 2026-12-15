@@ -62,8 +62,15 @@ export type ComputeSignature = readonly [
 
 /** Per-call controls. */
 export interface ComputeCallOptions {
-  /** Cancels delivery of the result. Work already running is not interrupted. */
+  /**
+   * Cancels the call. A queued call never starts; a running background call is stopped; a call
+   * running on this thread finishes but its result is dropped.
+   */
   signal?: AbortSignal;
+  /** Run in the shared compute worker so this thread stays responsive. */
+  background?: boolean;
+  /** Background calls only: stop the call and reject with `TIMEOUT` after this many milliseconds. */
+  timeoutMs?: number;
 }
 
 /** Where the compiled compute module comes from. */
@@ -261,13 +268,17 @@ interface Entry {
   jb_free(pointer: number, length: number): void;
   [exportId: string]: unknown;
 }
+type Loader = () => ComputeSource | Promise<ComputeSource>;
 interface Backend {
-  load: () => ComputeSource | Promise<ComputeSource>;
+  load: Loader;
+  // COMPUTE-03: one compiled module, shared; one instance per thread that runs it.
+  module?: Promise<WebAssembly.Module>;
   entry?: Promise<Entry>;
+  lane?: Lane;
 }
 let provided: Backend | undefined;
 // Built applications pass each binding the loader of their own compiled module.
-const generated = new WeakMap<() => ComputeSource | Promise<ComputeSource>, Backend>();
+const generated = new WeakMap<Loader, Backend>();
 
 /**
  * Say where the compiled compute module comes from, instead of the module a build generated.
@@ -277,27 +288,163 @@ const generated = new WeakMap<() => ComputeSource | Promise<ComputeSource>, Back
  * @param load - Returns the WebAssembly bytes, a compiled module, or a fetch response.
  */
 export function provideCompute(load: () => ComputeSource | Promise<ComputeSource>): void {
+  provided?.lane?.stop();
   provided = { load };
 }
 
-function instantiate(current: Backend): Promise<Entry> {
-  current.entry ??= (async () => {
-    const source = await current.load();
-    const module =
-      source instanceof WebAssembly.Module
-        ? source
-        : await WebAssembly.compile(
-            source instanceof Response ? await source.arrayBuffer() : source,
-          );
-    const instance = await WebAssembly.instantiate(module, {});
-    return instance.exports as unknown as Entry;
-  })();
-  // A failed start must not be cached, but only if it is still this attempt that is stored.
-  const attempt = current.entry;
-  attempt.catch(() => {
-    if (current.entry === attempt) current.entry = undefined;
+// A failed start must not be cached, but only if it is still this attempt that is stored.
+function once<K extends 'module' | 'entry'>(
+  backend: Backend,
+  key: K,
+  start: () => NonNullable<Backend[K]>,
+): NonNullable<Backend[K]> {
+  backend[key] ??= start();
+  const attempt = backend[key] as NonNullable<Backend[K]>;
+  (attempt as Promise<unknown>).catch(() => {
+    if (backend[key] === attempt) backend[key] = undefined;
   });
   return attempt;
+}
+
+const compiled = (backend: Backend) =>
+  once(backend, 'module', async () => {
+    const source = await backend.load();
+    if (source instanceof WebAssembly.Module) return source;
+    return WebAssembly.compile(source instanceof Response ? await source.arrayBuffer() : source);
+  });
+
+const instantiated = (backend: Backend) =>
+  once(backend, 'entry', async () => {
+    const instance = await WebAssembly.instantiate(await compiled(backend), {});
+    return instance.exports as unknown as Entry;
+  });
+
+/** Most background calls that may wait for the worker at once. */
+const MAX_QUEUED = 256;
+
+type Outcome =
+  | { reply: Uint8Array }
+  | { trap: string }
+  | { missing: true }
+  | { tooLarge: true }
+  | { halted: 'CANCELLED' | 'TIMEOUT' };
+interface Job {
+  exportId: string;
+  input: Uint8Array;
+  settle(outcome: Outcome): void;
+  options?: ComputeCallOptions;
+}
+
+// One worker, one call at a time. The queue lives on this thread, so a queued call that is
+// cancelled is never sent, and stopping the worker to interrupt the running call disturbs
+// nothing else: the next call starts a fresh worker with a fresh instance.
+class Lane {
+  private worker: Worker | undefined;
+  private readonly waiting: Job[] = [];
+  private running: { job: Job; id: number; release(): void } | undefined;
+  private sequence = 0;
+  constructor(private readonly backend: Backend) {}
+
+  submit(job: Job) {
+    if (this.waiting.length >= MAX_QUEUED) return false;
+    this.waiting.push(job);
+    const { signal } = job.options ?? {};
+    // Level one: a call still waiting is removed before it ever runs.
+    signal?.addEventListener(
+      'abort',
+      () => {
+        const at = this.waiting.indexOf(job);
+        if (at >= 0) {
+          this.waiting.splice(at, 1);
+          job.settle({ halted: 'CANCELLED' });
+        }
+      },
+      { once: true },
+    );
+    void this.next();
+    return true;
+  }
+
+  stop() {
+    this.worker?.terminate();
+    this.worker = undefined;
+  }
+
+  private async next() {
+    if (this.running) return;
+    const job = this.waiting.shift();
+    if (!job) return;
+    const id = ++this.sequence;
+    const timers: (() => void)[] = [];
+    const finish = (outcome: Outcome) => {
+      if (this.running?.id !== id) return;
+      for (const clear of timers) clear();
+      this.running = undefined;
+      job.settle(outcome);
+      void this.next();
+    };
+    // Level three: stopping the worker is the only way to interrupt running WebAssembly.
+    const halt = (reason: 'CANCELLED' | 'TIMEOUT') => {
+      this.stop();
+      finish({ halted: reason });
+    };
+    this.running = { job, id, release: () => {} };
+    const { signal, timeoutMs } = job.options ?? {};
+    if (signal) {
+      const onAbort = () => halt('CANCELLED');
+      signal.addEventListener('abort', onAbort, { once: true });
+      timers.push(() => signal.removeEventListener('abort', onAbort));
+    }
+    if (timeoutMs !== undefined) {
+      const timer = setTimeout(() => halt('TIMEOUT'), timeoutMs);
+      timers.push(() => clearTimeout(timer));
+    }
+    try {
+      const module = await compiled(this.backend);
+      if (this.running?.id !== id) return;
+      if (!this.worker) {
+        const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+        worker.postMessage({ module });
+        this.worker = worker;
+      }
+      const worker = this.worker;
+      worker.onmessage = ({ data }: MessageEvent<Outcome & { id: number }>) => {
+        if (data.id !== id) return;
+        // A trap leaves that instance unusable.
+        if ('trap' in data) this.stop();
+        finish(data);
+      };
+      worker.onerror = (event) => {
+        this.stop();
+        finish({ trap: String(event.message ?? event) });
+      };
+      // The encoded arguments are this runtime's own copy, so handing the buffer over
+      // detaches nothing the caller holds.
+      worker.postMessage({ id, exportId: job.exportId, input: job.input }, [
+        job.input.buffer as ArrayBuffer,
+      ]);
+    } catch (cause) {
+      finish({ trap: `load:${String(cause)}` });
+    }
+  }
+}
+
+function direct(entry: Entry, exportId: string, input: Uint8Array): Outcome {
+  const target = entry[exportId];
+  if (typeof target !== 'function') return { missing: true };
+  const pointer = entry.jb_alloc(input.length);
+  if (!pointer) return { tooLarge: true };
+  new Uint8Array(entry.memory.buffer, pointer, input.length).set(input);
+  // The wrapper takes the argument buffer and returns its reply as pointer and length.
+  const packed = BigInt.asUintN(
+    64,
+    (target as (p: number, n: number) => bigint)(pointer, input.length),
+  );
+  const at = Number(packed >> 32n);
+  const length = Number(packed & 0xffffffffn);
+  const reply = new Uint8Array(entry.memory.buffer, at, length).slice();
+  entry.jb_free(at, length);
+  return { reply };
 }
 
 /**
@@ -341,38 +488,52 @@ export async function call(
     }
   }
   if (!current) throw fail('BACKEND_UNAVAILABLE', 'No compute module has been provided');
-  let entry: Entry;
-  try {
-    entry = await instantiate(current);
-  } catch (cause) {
-    throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
+  const backend = current;
+  let outcome: Outcome;
+  if (options?.background) {
+    backend.lane ??= new Lane(backend);
+    const lane = backend.lane;
+    // A copy, because the worker takes ownership of the buffer it is sent.
+    const input = writer.done().slice();
+    outcome = await new Promise<Outcome>((settle) => {
+      if (!lane.submit({ exportId, input, settle, options }))
+        settle({ trap: 'queue:The compute queue is full' });
+    });
+  } else {
+    let entry: Entry;
+    try {
+      entry = await instantiated(backend);
+    } catch (cause) {
+      throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
+    }
+    cancelled();
+    try {
+      outcome = direct(entry, exportId, writer.done());
+    } catch (cause) {
+      // A trap leaves the instance in an unknown state. The next call starts a fresh one.
+      if (backend.entry && (await backend.entry) === entry) backend.entry = undefined;
+      outcome = { trap: String(cause) };
+    }
+    // Level two: the call ran to completion on this thread, but its result is not delivered.
+    cancelled();
   }
-  cancelled();
-  const target = entry[exportId];
-  if (typeof target !== 'function')
+  if ('halted' in outcome)
+    throw outcome.halted === 'TIMEOUT'
+      ? fail('TIMEOUT', `The compute call exceeded ${options?.timeoutMs} ms and was stopped`)
+      : fail('CANCELLED', 'The compute call was cancelled');
+  if ('missing' in outcome)
     throw fail('BACKEND_UNAVAILABLE', 'The compute module does not export this function');
-  const input = writer.done();
-  let reply: Uint8Array;
-  try {
-    const pointer = entry.jb_alloc(input.length);
-    if (!pointer) throw new Invalid('arguments exceed the module limit');
-    new Uint8Array(entry.memory.buffer, pointer, input.length).set(input);
-    // The wrapper takes the argument buffer and returns its reply as pointer and length.
-    const packed = BigInt.asUintN(
-      64,
-      (target as (p: number, n: number) => bigint)(pointer, input.length),
-    );
-    const at = Number(packed >> 32n);
-    const length = Number(packed & 0xffffffffn);
-    reply = new Uint8Array(entry.memory.buffer, at, length).slice();
-    entry.jb_free(at, length);
-  } catch (cause) {
-    if (cause instanceof Invalid) throw fail('INPUT_INVALID', cause.message);
-    // A trap leaves the instance in an unknown state. The next call starts a fresh one.
-    if (current.entry && (await current.entry) === entry) current.entry = undefined;
-    throw fail('MODULE_TRAP', `The compute function trapped: ${String(cause)}`);
+  if ('tooLarge' in outcome) throw fail('INPUT_INVALID', 'arguments exceed the module limit');
+  if ('trap' in outcome) {
+    if (outcome.trap.startsWith('load:'))
+      throw fail(
+        'TRANSPORT_ERROR',
+        `The compute module could not be loaded: ${outcome.trap.slice(5)}`,
+      );
+    if (outcome.trap.startsWith('queue:')) throw fail('BACKEND_UNAVAILABLE', outcome.trap.slice(6));
+    throw fail('MODULE_TRAP', `The compute function trapped: ${outcome.trap}`);
   }
-  cancelled();
+  const { reply } = outcome;
   const reader = new Reader(reply.subarray(1));
   try {
     if (reply[0] === 0) {

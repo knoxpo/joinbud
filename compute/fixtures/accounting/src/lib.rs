@@ -85,6 +85,18 @@ pub fn scale(value: i64, factor: u32) -> Result<i64, String> {
     checked(value, i64::from(factor)).ok_or_else(|| "overflow".to_owned())
 }
 
+/// Burns CPU for `rounds` iterations and returns a checksum, to exercise background execution.
+#[export]
+pub fn spin(rounds: u32) -> u64 {
+    let mut state = 0x9E37_79B9_7F4A_7C15u64;
+    for round in 0..rounds {
+        state = (state ^ u64::from(round))
+            .wrapping_mul(0x0000_0100_0000_01B3)
+            .rotate_left(17);
+    }
+    state
+}
+
 /// Always panics, to show how a trap is reported.
 #[export]
 pub fn explode(code: u32) -> u32 {

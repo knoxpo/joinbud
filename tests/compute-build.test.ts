@@ -43,7 +43,7 @@ async function produce(
   return { outDir, files, manifest };
 }
 
-const functions = (wasm: Uint8Array) =>
+const functions = (wasm: BufferSource) =>
   WebAssembly.Module.exports(new WebAssembly.Module(wasm))
     .filter((e) => e.kind === 'function')
     .map((e) => e.name)

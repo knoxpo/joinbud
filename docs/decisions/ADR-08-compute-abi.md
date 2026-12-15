@@ -1,6 +1,6 @@
 # ADR-08: Compute ABI, schema, async/sync APIs, transfer and cancellation
 
-- Status: Proposed (interface and codec decided in 2.0 and 2.1; buffer transfer and interruption due in 2.3)
+- Status: Accepted (2.0 to 2.3). Borrowed buffers, stateful handles and shared memory are not offered.
 - PRD: §23.2 item 8, D-06, D-05
 
 ## Context
@@ -28,7 +28,14 @@ Decided in iteration 2.1:
 
 Why not `wasm-bindgen`: it turns Rust structs into JavaScript classes with their own lifetime, where the contract here is plain records with exact integers and stable error codes (PRD 16.2). The codec is about 250 lines on each side and needs no build tool beyond `cargo`.
 
-Not decided yet: where an application's module comes from (today the application calls `provideCompute`; the production build wires it in 2.2), buffer transfer and borrowing, and interrupting running work (2.3).
+Decided in iteration 2.3, background execution:
+
+- **One shared worker, one call at a time.** `{ background: true }` runs a call in a module worker. The calling thread compiles the module once and posts it; the worker makes its own instance. The queue lives on the calling thread and holds at most 256 waiting calls; past that a call is refused with `BACKEND_UNAVAILABLE`.
+- **Three cancellation levels.** A call cancelled while queued is never sent. A running background call is interrupted by terminating the worker, which is safe because nothing else is running in it; the next call starts a fresh worker and instance. A call running on the calling thread cannot be interrupted, so only its result is dropped.
+- **`timeoutMs`** applies to background calls, stops the call the same way and rejects with `TIMEOUT`.
+- **Buffers are copied.** Arguments are encoded into the runtime's own buffer, which is what gets transferred to the worker, so nothing the caller holds is detached. There is no borrowed view into module memory and no transfer of caller buffers.
+- **No stateful handles.** Every value crosses by copy, so there is nothing generation-bound to dispose. A trap discards the instance; the compiled module is kept and re-instantiated.
+- Validation, encoding and decoding stay on the calling thread; the worker only moves bytes.
 
 ## Alternatives considered
 
@@ -44,3 +51,4 @@ Phase 1 must stay free of compute and WASM paths so this decision is not constra
 - `bun run test:compute`: the codec round-trips every kind and rejects malformed bytes without over-allocating.
 - `bun test tests/compute-contract.test.ts`: TypeScript calls the compiled fixture through the generated bindings. Every supported kind round-trips, including the 64-bit extremes, NaN and negative zero; nine kinds of invalid input are refused with the field named; a Rust `Err` is `DOMAIN_ERROR`; a panic is `MODULE_TRAP` and the next call works; three concurrent first calls instantiate once; a failed load is retried. The generated declarations typecheck a consumer and reject wrong argument types.
 - Phase 1 applications stay free of compute: `bun run analyze`, `tests/phase-dependencies.test.ts`.
+- `bun test tests/compute-worker.test.ts`: a 470 ms call blocks the calling thread for its duration but stalls it for under 10 ms in the worker; queued calls complete in order on one compiled module; a call cancelled while queued never runs; a running background call and a timed-out one are stopped early and the next call works; a panic in the worker is `MODULE_TRAP` and the worker is replaced; 300 simultaneous calls are bounded at 256 waiting.

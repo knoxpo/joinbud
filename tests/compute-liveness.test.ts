@@ -79,6 +79,7 @@ test('A-32: dynamic access keeps everything that could be called', async () => {
     'accounting#echo',
     'accounting#explode',
     'accounting#scale',
+    'accounting#spin',
   ]);
 }, 300_000);
 

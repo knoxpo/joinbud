@@ -161,7 +161,8 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   // A panic is a trap. The instance is discarded and the next call starts a fresh one.
   expect((await failure(api.explode(7))).code).toBe('MODULE_TRAP');
   expect(await api.scale(3n, 3)).toBe(9n);
-  expect(loads).toBe(3);
+  // The fresh instance comes from the already compiled module: nothing is loaded again.
+  expect(loads).toBe(2);
 
   // Cancellation suppresses delivery.
   const stop = new AbortController();

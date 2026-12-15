@@ -637,8 +637,12 @@ pub fn declarations(interface: &Interface) -> String {
     );
     out.push_str(
         "  /** Per-call controls. */\n  export interface ComputeCallOptions {\n    \
-         /** Cancels delivery of the result. Work already running is not interrupted. */\n    \
-         signal?: AbortSignal;\n  }\n",
+         /** Cancels the call. A queued call never starts; a running background call is stopped; a call running on this thread finishes but its result is dropped. */\n    \
+         signal?: AbortSignal;\n    \
+         /** Run in the shared compute worker so this thread stays responsive. */\n    \
+         background?: boolean;\n    \
+         /** Background calls only: stop the call and reject with `TIMEOUT` after this many milliseconds. */\n    \
+         timeoutMs?: number;\n  }\n",
     );
     for record in &interface.types {
         comment("  ", std::slice::from_ref(&record.docs), &mut out);
@@ -705,7 +709,8 @@ mod tests {
                 "accounting#calculate_total",
                 "accounting#echo",
                 "accounting#explode",
-                "accounting#scale"
+                "accounting#scale",
+                "accounting#spin"
             ]
         );
         let total = &found.exports[1];

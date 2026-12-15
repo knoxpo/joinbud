@@ -1,0 +1,122 @@
+import { expect, test } from 'bun:test';
+import { type ComputeSignature, call, provideCompute } from '../packages/compute/dist/index.js';
+import { compileEntry } from './compute-build';
+
+// Iteration 2.3 (A-38): heavy work runs in one shared worker with a bounded queue, and the
+// three cancellation levels behave differently.
+const SPIN: ComputeSignature = [['u32'], 'u64', null];
+const SCALE: ComputeSignature = [['i64', 'u32'], 'i64', 'string'];
+const HEAVY = 400_000_000;
+
+const code = async (work: Promise<unknown>) => {
+  try {
+    await work;
+    return 'none';
+  } catch (error) {
+    return (error as { code: string }).code;
+  }
+};
+// How long the event loop was blocked at worst while `work` ran.
+async function longestStall(work: Promise<unknown>) {
+  let worst = 0;
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    worst = Math.max(worst, now - last);
+    last = now;
+  }, 5);
+  await work.catch(() => {});
+  clearInterval(timer);
+  return worst;
+}
+
+test('background compute: responsive thread, one instance, queue and cancellation levels', async () => {
+  const wasm = await compileEntry('contract', 'all');
+  if (!wasm) return;
+  let loads = 0;
+  provideCompute(() => {
+    loads++;
+    return wasm;
+  });
+
+  // The same work, on this thread and in the worker.
+  const started = performance.now();
+  const here = await call('accounting#spin', SPIN, [HEAVY]);
+  const blocking = performance.now() - started;
+  const stall = await longestStall(
+    call('accounting#spin', SPIN, [HEAVY], { background: true }).then((there) => {
+      expect(there).toBe(here);
+    }),
+  );
+  // On this thread the call blocks for its whole duration; in the worker the loop keeps turning.
+  console.info(
+    `spin: ${blocking.toFixed(0)} ms on this thread; longest stall with the worker ${stall.toFixed(0)} ms`,
+  );
+  expect(blocking).toBeGreaterThan(100);
+  expect(stall).toBeLessThan(blocking / 4);
+
+  // Calls queue behind the running one and all complete, in order, on one compiled module.
+  const order: number[] = [];
+  const queued = [1, 2, 3].map((n) =>
+    call('accounting#scale', SCALE, [BigInt(n), 10], { background: true }).then((value) => {
+      order.push(Number(value));
+    }),
+  );
+  await Promise.all(queued);
+  expect(order).toEqual([10, 20, 30]);
+  expect(loads).toBe(1);
+
+  // Level one: a call cancelled while it waits never starts.
+  const first = call('accounting#spin', SPIN, [HEAVY], { background: true });
+  const waiting = new AbortController();
+  const never = code(
+    call('accounting#explode', [['u32'], 'u32', null], [1], {
+      background: true,
+      signal: waiting.signal,
+    }),
+  );
+  waiting.abort();
+  expect(await never).toBe('CANCELLED');
+  // Had it run, its panic would have replaced the worker and failed this call.
+  expect(await first).toBe(here);
+
+  // Level three: a running background call is actually stopped, well before it would finish.
+  const running = new AbortController();
+  const stopped = performance.now();
+  const interrupted = code(
+    call('accounting#spin', SPIN, [4_000_000_000], { background: true, signal: running.signal }),
+  );
+  setTimeout(() => running.abort(), 20);
+  expect(await interrupted).toBe('CANCELLED');
+  expect(performance.now() - stopped).toBeLessThan(blocking * 2);
+  // The next call gets a fresh worker and works.
+  expect(await call('accounting#scale', SCALE, [7n, 3], { background: true })).toBe(21n);
+
+  // A timeout stops the call the same way and has its own code.
+  expect(
+    await code(call('accounting#spin', SPIN, [4_000_000_000], { background: true, timeoutMs: 20 })),
+  ).toBe('TIMEOUT');
+
+  // Level two: on this thread the call cannot be interrupted, only its result dropped.
+  const late = new AbortController();
+  const dropped = code(call('accounting#scale', SCALE, [1n, 1], { signal: late.signal }));
+  late.abort();
+  expect(await dropped).toBe('CANCELLED');
+
+  // A panic in the worker is a trap; the worker is replaced.
+  expect(
+    await code(call('accounting#explode', [['u32'], 'u32', null], [1], { background: true })),
+  ).toBe('MODULE_TRAP');
+  expect(await call('accounting#scale', SCALE, [2n, 2], { background: true })).toBe(4n);
+
+  // The queue is bounded: past its limit a call is refused, not buffered without end.
+  const flood = Array.from({ length: 300 }, () =>
+    code(call('accounting#scale', SCALE, [1n, 1], { background: true })),
+  );
+  const results = await Promise.all(flood);
+  expect(results.filter((c) => c === 'BACKEND_UNAVAILABLE').length).toBeGreaterThan(0);
+  expect(results.filter((c) => c === 'none').length).toBeGreaterThanOrEqual(256);
+  expect(loads).toBe(1);
+  // Let the worker exit so the test process can.
+  provideCompute(() => wasm);
+}, 300_000);
