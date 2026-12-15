@@ -367,16 +367,18 @@ pub(crate) fn run(mut input: impl BufRead, output: impl Write + Send) -> io::Res
     thread::scope(|scope| {
         let sink = &output;
         let registry = pending.clone();
-        let worker = scope.spawn(move || -> io::Result<()> {
-            while let Ok(job) = queue.recv() {
-                let reply = job.run();
-                let mut out = sink.lock().unwrap();
-                let mut map = registry.lock().unwrap();
-                wire::write(&mut *out, &job.stale().unwrap_or(reply))?;
-                map.remove(&job.key);
-            }
-            Ok(())
-        });
+        let worker = thread::Builder::new()
+            .stack_size(joinbud_analysis::ANALYSIS_STACK_BYTES)
+            .spawn_scoped(scope, move || -> io::Result<()> {
+                while let Ok(job) = queue.recv() {
+                    let reply = job.run();
+                    let mut out = sink.lock().unwrap();
+                    let mut map = registry.lock().unwrap();
+                    wire::write(&mut *out, &job.stale().unwrap_or(reply))?;
+                    map.remove(&job.key);
+                }
+                Ok(())
+            })?;
         let mut state = Session {
             can_edit: false,
             entry: None,

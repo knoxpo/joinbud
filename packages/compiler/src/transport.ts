@@ -21,7 +21,8 @@ interface Identity {
 interface Pending {
   finish(reply: Record<string, unknown>): void;
   reject(error: Error): void;
-  timer: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setTimeout>;
+  method: string;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -98,15 +99,22 @@ export class Transport {
       });
   }
 
+  // The native process answers one request at a time, in order. Only the request it is
+  // working on runs against the deadline; time spent queued behind others does not count.
+  private arm() {
+    const [oldest] = this.pending.values();
+    if (!oldest || oldest.timer) return;
+    oldest.timer = setTimeout(
+      () => this.stop(new Error(`Compiler ${oldest.method} timed out`)),
+      this.timeoutMs,
+    );
+  }
+
   send({ header, frame }: ReturnType<typeof prepareRequest>): Promise<Record<string, unknown>> {
     if (this.failure) return Promise.reject(this.failure);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () => this.stop(new Error(`Compiler ${header.method} timed out`)),
-        this.timeoutMs,
-      );
       this.pending.set(header.requestId, {
-        timer,
+        method: header.method,
         reject,
         finish(reply) {
           if (!Object.entries(header).every(([key, value]) => reply[key] === value)) {
@@ -128,6 +136,7 @@ export class Transport {
           }
         },
       });
+      this.arm();
       this.child.stdin.write(frame, (error) => {
         if (error) this.stop(error);
       });
@@ -154,6 +163,7 @@ export class Transport {
         pending.finish(reply);
         clearTimeout(pending.timer);
         this.pending.delete(reply.requestId);
+        this.arm();
       }
     } catch (error) {
       this.stop(error instanceof Error ? error : new Error('Invalid compiler frame'));

@@ -5234,7 +5234,7 @@
   {
     "name": "RouteServerOptions",
     "description": "Configure guarded server requests without importing server providers into the client module graph.",
-    "signature": "export interface RouteServerOptions {\n    readonly generation: string;\n    readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;\n    readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;\n    readonly onError?: (error: unknown) => void;\n}",
+    "signature": "export interface RouteServerOptions {\n    readonly generation: string;\n    readonly providers?: (request: Request) => readonly Provider[] | Promise<readonly Provider[]>;\n    readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;\n    readonly origin?: string;\n    readonly onError?: (error: unknown) => void;\n}",
     "notes": [],
     "packageName": "@joinbud/router/server",
     "interfaceTable": true,
@@ -5256,6 +5256,12 @@
         "name": "selectData",
         "description": "Explicitly select safe data for this client. Omission transfers an empty data record.",
         "signature": "readonly selectData?: (frame: ActiveRoute) => Readonly<Record<string, TransferValue>>;",
+        "notes": []
+      },
+      {
+        "name": "origin",
+        "description": "Public origin of this application, such as `https://shop.example`. Set it when a proxy\nterminates TLS and the host builds `request.url` with an internal scheme or host; data\nrequests compare their Origin header with it. Defaults to the origin of `request.url`.",
+        "signature": "readonly origin?: string;",
         "notes": []
       },
       {

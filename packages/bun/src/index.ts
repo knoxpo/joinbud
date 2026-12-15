@@ -203,8 +203,12 @@ export async function build(options: BuildOptions = {}): Promise<BuildOutput> {
   const inside = relative(root, outdir);
   if (!inside || inside.startsWith('..') || resolve(root, inside) !== outdir)
     throw new Error('The output directory must be inside the application root');
-  await rm(outdir, { recursive: true, force: true });
   const { config = {}, entrypoints = ['index.html'], ...plugin } = options;
+  // The directory is emptied first. Never do that to one that holds the sources.
+  for (const entry of entrypoints)
+    if (!relative(outdir, resolve(root, entry)).startsWith('..'))
+      throw new Error(`The output directory contains the entry point ${entry}`);
+  await rm(outdir, { recursive: true, force: true });
   const result = await Bun.build({
     target: 'browser',
     minify: true,

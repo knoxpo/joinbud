@@ -221,8 +221,11 @@ fn declarations(
         let docs = collector.source[..obj.span.start as usize]
             .trim_end()
             .strip_suffix("*/")
-            .and_then(|s| s.rsplit_once("/**"))
-            .map(|(_, s)| s.trim())
+            // Look only as far back as this comment's opener. Searching the whole file for
+            // the last doc comment made a module of plain-commented routes quadratic.
+            .and_then(|s| s.rfind("/*").map(|at| &s[at..]))
+            .and_then(|s| s.strip_prefix("/**"))
+            .map(str::trim)
             .filter(|s| !s.contains("*/"))
             .map(|s| {
                 s.lines()
@@ -557,7 +560,7 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
 pub(crate) fn inspect(file: &Path, source: &str) -> Module {
     let alloc = Allocator::default();
     let parsed = Source::from_str(
-        source,
+        crate::bounded(source),
         SourceType::from_path(file).unwrap_or_else(|_| SourceType::tsx()),
         &alloc,
     )
@@ -852,7 +855,7 @@ pub(crate) fn index(modules: BTreeMap<PathBuf, Module>) -> Catalog {
 pub fn companion_id(file: &Path, source: &str) -> Result<Option<String>, String> {
     let alloc = Allocator::default();
     let parsed = Source::from_str(
-        source,
+        crate::bounded(source),
         SourceType::from_path(file).map_err(|e| e.to_string())?,
         &alloc,
     )
@@ -912,7 +915,7 @@ pub fn companion_id(file: &Path, source: &str) -> Result<Option<String>, String>
 pub fn check_page(file: &Path, source: &str) -> Result<(), String> {
     let alloc = Allocator::default();
     let parsed = Source::from_str(
-        source,
+        crate::bounded(source),
         SourceType::from_path(file).map_err(|e| e.to_string())?,
         &alloc,
     )

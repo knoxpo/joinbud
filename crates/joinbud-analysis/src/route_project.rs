@@ -278,7 +278,7 @@ pub fn load(
 
 /// Read a project configuration file. A repository can make the name a link to a device or a
 /// FIFO, so check that it is a regular file within `limit` before reading anything.
-fn read_regular(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
+pub fn read_regular(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     let meta = fs::metadata(path)?;
     if !meta.is_file() || meta.len() > limit {
         return Err(io::Error::new(

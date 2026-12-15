@@ -22,12 +22,60 @@ pub struct Analysis {
     pub imports: Option<Vec<String>>,
 }
 
+/// Stack reserved for threads that parse or walk source text.
+///
+/// The parser and the syntax tree visitors recurse once per nesting level and a stack
+/// overflow aborts the process, so a deeply nested or long chained expression in a source
+/// file would take down the compiler or the language server. Sources are capped at 1 MiB;
+/// this reserve covers that worst case. The pages are committed only when touched.
+pub const ANALYSIS_STACK_BYTES: usize = 1 << 30;
+
+/// Run `work` on a thread with [`ANALYSIS_STACK_BYTES`] of stack and return its result.
+/// Every entry point that reaches the parser goes through this.
+pub fn on_analysis_stack<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(ANALYSIS_STACK_BYTES)
+            .spawn_scoped(scope, work)
+            .expect("analysis thread")
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })
+}
+
+/// Deepest bracket nesting the analyzer parses. Parse time grows with the square of the
+/// nesting depth of parentheses (a megabyte of them takes minutes), and no hand-written or
+/// bundled module comes near this.
+pub const MAX_NESTING: usize = 10_000;
+
+/// The source to hand to the parser: `text`, or a stand-in that fails to parse when its
+/// brackets nest deeper than [`MAX_NESTING`]. Callers already report a syntax error and keep
+/// the last good result. The count is lexical, so brackets inside strings and comments count.
+pub(crate) fn bounded(text: &str) -> &str {
+    let (mut depth, mut deepest) = (0usize, 0usize);
+    for byte in text.bytes() {
+        match byte {
+            b'(' | b'[' | b'{' => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    if deepest > MAX_NESTING {
+        "/* brackets nest too deeply to analyze */ ("
+    } else {
+        text
+    }
+}
+
 /// Inspect a TS, TSX or JavaScript source without resolving or executing its imports.
 /// Only static import declarations on a syntactically complete module produce confirmed facts.
 pub fn analyze(path: &Path, text: &str) -> Analysis {
     let allocator = Allocator::default();
     let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::tsx());
-    let parsed = Source::from_str(text, source_type, &allocator).parse();
+    let parsed = Source::from_str(bounded(text), source_type, &allocator).parse();
     let imports = parsed.diagnostics.is_empty().then(|| {
         let mut imports = BTreeSet::new();
         for statement in &parsed.program.body {
@@ -52,6 +100,18 @@ pub fn analyze(path: &Path, text: &str) -> Analysis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deep_nesting_is_refused_before_parsing() {
+        let deep = format!(
+            "x={}1{}",
+            "(".repeat(MAX_NESTING + 1),
+            ")".repeat(MAX_NESTING + 1)
+        );
+        assert!(analyze(Path::new("a.ts"), &deep).imports.is_none());
+        let wide = format!("x=[{}]", "(1),".repeat(MAX_NESTING + 1));
+        assert!(analyze(Path::new("a.ts"), &wide).imports.is_some());
+    }
 
     #[test]
     fn parses_actual_tsx_imports_and_rejects_incomplete_source() {
