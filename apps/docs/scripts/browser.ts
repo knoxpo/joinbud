@@ -263,7 +263,8 @@ try {
       for (const [path, bytes] of originals) await writeFile(path, bytes);
       await shows(guidePage, marker, false);
       await shows(apiPage, marker, false);
-      assert.ok(await apiPage.getByRole('cell', { name: /Registers an observer/ }).isVisible());
+      // The restored comment comes back through the same refresh, so wait for it.
+      await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
     } finally {
       await dev.close();
       for (const [path, bytes] of originals)
