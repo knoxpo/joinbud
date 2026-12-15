@@ -24,7 +24,11 @@ export interface ComputeProcess {
   close(): void;
 }
 
+// Every reply frame starts with these bytes ("JBR1"), then a u32 length.
+const MAGIC = 0x3152424a;
+
 interface Job {
+  unqueue?: () => void;
   exportId: string;
   input: Uint8Array;
   options?: ComputeCallOptions;
@@ -64,13 +68,31 @@ export function createComputeProcess(
     // have bytes in its pipe; they must never be read as the reply to a later call, which
     // on a server would hand one request another request's result.
     let buffered = Buffer.alloc(0);
+    let pieces: Buffer[] = [];
+    let pending = 0;
+    let stray = false;
     process.stdout?.on('data', (chunk: Buffer) => {
       if (child !== process) return;
-      buffered = Buffer.concat([buffered, chunk]);
-      while (buffered.length >= 4 && buffered.length >= 4 + buffered.readUInt32LE()) {
-        const length = buffered.readUInt32LE();
-        const reply = new Uint8Array(buffered.subarray(4, 4 + length));
-        buffered = buffered.subarray(4 + length);
+      // Joined only once a whole reply is here, so a large reply is not copied per chunk.
+      pieces.push(chunk);
+      pending += chunk.length;
+      if (buffered.length >= 8 && buffered.length + pending < 8 + buffered.readUInt32LE(4)) return;
+      buffered = Buffer.concat([buffered, ...pieces]);
+      pieces = [];
+      pending = 0;
+      while (buffered.length >= 4) {
+        // Anything else on standard output (a `println!` in a compute function, say) is
+        // not a frame and leaves the stream unreadable. Stop the process and say why.
+        if (buffered.readUInt32LE() !== MAGIC) {
+          stray = true;
+          process.stdout?.removeAllListeners('data');
+          process.kill('SIGKILL');
+          return;
+        }
+        if (buffered.length < 8 || buffered.length < 8 + buffered.readUInt32LE(4)) return;
+        const length = buffered.readUInt32LE(4);
+        const reply = new Uint8Array(buffered.subarray(8, 8 + length));
+        buffered = buffered.subarray(8 + length);
         const job = running;
         running = undefined;
         clearTimers();
@@ -102,7 +124,13 @@ export function createComputeProcess(
           job.reject(new ComputeError('CANCELLED', job.exportId, 'The compute call was cancelled'));
         else
           job.reject(
-            new ComputeError('MODULE_TRAP', job.exportId, `The compute process exited (${detail})`),
+            new ComputeError(
+              'MODULE_TRAP',
+              job.exportId,
+              stray
+                ? 'The compute process wrote to standard output, which carries its replies. Log with eprintln! instead. The process was stopped.'
+                : `The compute process exited (${detail})`,
+            ),
           );
       }
       if (!reason && !closed) crashes.push(Date.now());
@@ -125,6 +153,7 @@ export function createComputeProcess(
     if (running || closed) return;
     const job = waiting.shift();
     if (!job) return;
+    job.unqueue?.();
     if (!child) {
       const now = Date.now();
       while (crashes.length && now - crashes[0] > windowMs) crashes.shift();
@@ -170,17 +199,15 @@ export function createComputeProcess(
         const job: Job = { exportId, input, options: callOptions, resolve, reject };
         waiting.push(job);
         // A call cancelled while it waits is never sent.
-        callOptions?.signal?.addEventListener(
-          'abort',
-          () => {
-            const at = waiting.indexOf(job);
-            if (at >= 0) {
-              waiting.splice(at, 1);
-              reject(cancelled());
-            }
-          },
-          { once: true },
-        );
+        const onAbort = () => {
+          const at = waiting.indexOf(job);
+          if (at >= 0) {
+            waiting.splice(at, 1);
+            reject(cancelled());
+          }
+        };
+        callOptions?.signal?.addEventListener('abort', onAbort, { once: true });
+        job.unqueue = () => callOptions?.signal?.removeEventListener('abort', onAbort);
         next();
       }),
     restarts: () => restarted,

@@ -219,9 +219,15 @@ class Reader {
   read(shape: ComputeShape): unknown {
     if (typeof shape !== 'string') {
       const [kind, inner] = shape;
-      if (kind === 'option') return this.bytes[this.take(1)] ? this.read(inner) : null;
+      if (kind === 'option') {
+        const tag = this.bytes[this.take(1)];
+        if (tag > 1) throw new Invalid('reply has an invalid option tag');
+        return tag ? this.read(inner) : null;
+      }
       if (kind === 'list') {
         const count = this.view.getUint32(this.take(4), true);
+        // No reply can hold more elements than its size limit, even of an empty record.
+        if (count > MAX_MESSAGE_BYTES) throw new Invalid('reply has an invalid length');
         const items: unknown[] = [];
         for (let i = 0; i < count; i++) items.push(this.read(inner));
         return items;
@@ -231,8 +237,11 @@ class Reader {
       return record;
     }
     switch (shape) {
-      case 'bool':
-        return this.bytes[this.take(1)] === 1;
+      case 'bool': {
+        const byte = this.bytes[this.take(1)];
+        if (byte > 1) throw new Invalid('reply has an invalid boolean');
+        return byte === 1;
+      }
       case 'string':
       case 'bytes': {
         const length = this.view.getUint32(this.take(4), true);
@@ -446,6 +455,8 @@ type Outcome =
   | { tooLarge: true }
   | { halted: 'CANCELLED' | 'TIMEOUT' };
 interface Job {
+  /** Removes the listener that watches for cancellation while the job is queued. */
+  unqueue?: () => void;
   exportId: string;
   input: Uint8Array;
   settle(outcome: Outcome): void;
@@ -467,17 +478,17 @@ class Lane {
     this.waiting.push(job);
     const { signal } = job.options ?? {};
     // Level one: a call still waiting is removed before it ever runs.
-    signal?.addEventListener(
-      'abort',
-      () => {
-        const at = this.waiting.indexOf(job);
-        if (at >= 0) {
-          this.waiting.splice(at, 1);
-          job.settle({ halted: 'CANCELLED' });
-        }
-      },
-      { once: true },
-    );
+    const onAbort = () => {
+      const at = this.waiting.indexOf(job);
+      if (at >= 0) {
+        this.waiting.splice(at, 1);
+        job.settle({ halted: 'CANCELLED' });
+      }
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    // Removed when the job leaves the queue, so a long-lived signal does not keep every
+    // job it was ever passed with.
+    job.unqueue = () => signal?.removeEventListener('abort', onAbort);
     void this.next();
     return true;
   }
@@ -503,6 +514,7 @@ class Lane {
     if (this.running) return;
     const job = this.waiting.shift();
     if (!job) return;
+    job.unqueue?.();
     const id = ++this.sequence;
     const timers: (() => void)[] = [];
     const finish = (outcome: Outcome) => {

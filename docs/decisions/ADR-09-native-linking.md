@@ -44,6 +44,8 @@ None for Phase 1 beyond keeping compute crates out of the Cargo workspace.
 ## Server modules, the process entry and development (iterations 2.4 to 2.6)
 
 - **Server builds** link their own module from the server bundle's live set and carry it inside the bundle (base64 in a lazily imported chunk), so a server bundle or a single-file executable has no separate file to locate.
+- **The two passes share state through the process, not a closure.** The analysis build reads the configuration file again, which creates a second plugin instance; a closure flag would not be seen by it and the analysis would start another analysis. Each environment is analysed by building that same environment in memory.
+- **Names.** Generated bindings use generated local names and export them under the Rust-derived name, so no Rust name can collide with a local. Names JavaScript reserves, names that collide after camel-casing, and items under `#[cfg]` are refused with a diagnostic. An export counts as live only when its whole id is in the output, not when it is the start of a longer one.
 - **Process entry.** `computeEntry(root, live, build, 'process')` generates a `main` that serves the same exports over standard input and output. The bundler does not build it: an application that wants a native process generates the entry and runs `cargo` itself.
 - **Development** links every eligible export into one module and relinks on save. See ADR-10.
 

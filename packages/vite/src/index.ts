@@ -14,7 +14,7 @@ import {
   type SourceEdit,
 } from '@joinbud/compiler';
 import MagicString from 'magic-string';
-import { type Plugin, type ResolvedConfig, type ViteDevServer, build as viteBuild } from 'vite';
+import { createBuilder, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
 
 // Inject only into the generated browser module in serve mode. Keep the running
 // document alive until its owner explicitly resets it, including on syntax errors.
@@ -88,6 +88,22 @@ function shape(type: ComputeValueType, found: ComputeInterface): unknown {
 
 const run = promisify(execFile);
 
+// The analysis build re-reads the configuration file, which creates a new plugin instance,
+// so the two passes cannot talk through a closure. They share this process-wide record
+// instead: which roots are being analysed, and the live set found per root and environment.
+interface Analysis {
+  active: Set<string>;
+  live: Map<string, string[]>;
+}
+const ANALYSIS = Symbol.for('joinbud.compute.analysis');
+const shared = globalThis as { [ANALYSIS]?: Analysis };
+shared[ANALYSIS] ??= { active: new Set(), live: new Map() };
+const analysis = shared[ANALYSIS];
+
+// One cargo build at a time: every build shares a target directory and an artifact name, so
+// two at once could read each other's module.
+let compiling: Promise<unknown> = Promise.resolve();
+
 // The generated entry depends on the application's crate and on the same joinbud-compute
 // the crate itself uses, whatever form that dependency takes.
 async function entryManifest(crateRoot: string, crate: string) {
@@ -133,7 +149,16 @@ interface Artifact {
   toolchain: string;
 }
 
-async function compile(dir: string, target: string) {
+function compile(dir: string, target: string) {
+  const next = compiling.then(
+    () => compileNow(dir, target),
+    () => compileNow(dir, target),
+  );
+  compiling = next.catch(() => {});
+  return next;
+}
+
+async function compileNow(dir: string, target: string) {
   const options = { cwd: dir, maxBuffer: 16 << 20 };
   try {
     await run(
@@ -187,14 +212,15 @@ function devBindings(mod: DevModule, server: boolean, file: string) {
     "import { invoke, registerCompute } from '@joinbud/compute';",
     `registerCompute(${name}, ${generation}, ${source}, ${JSON.stringify(signatures)});`,
   ];
-  for (const item of found.exports) {
-    const params = item.params.map((p) => p.name);
+  found.exports.forEach((item, index) => {
+    const params = item.params.map((_, at) => `a${at}`);
     lines.push(
-      `export function ${item.name}(${[...params, 'options'].join(', ')}) {`,
+      `function f${index}(${[...params, 'options'].join(', ')}) {`,
       `  return invoke(${name}, ${JSON.stringify(item.id)}, [${params.join(', ')}], options);`,
       '}',
+      `export { f${index} as ${item.name} };`,
     );
-  }
+  });
   lines.push('if (import.meta.hot) import.meta.hot.accept();');
   return `${lines.join('\n')}\n`;
 }
@@ -212,17 +238,20 @@ function bindings(found: ComputeInterface, artifact: Artifact | undefined) {
     lines.push(
       `const source = () => import(${JSON.stringify(computeModule)}).then((m) => m.default);`,
     );
-  for (const item of found.exports) {
-    const params = item.params.map((p) => p.name);
+  found.exports.forEach((item, index) => {
+    // Local names are generated, so no Rust name can collide with `call`, `source` or
+    // `options`, or be a word JavaScript reserves.
+    const params = item.params.map((_, at) => `a${at}`);
     const signature = JSON.stringify(signatureOf(item, found));
     // A real call, never marked pure. The id literal is also how the build learns that this
     // binding survived tree shaking.
     lines.push(
-      `export function ${item.name}(${[...params, 'options'].join(', ')}) {`,
+      `function f${index}(${[...params, 'options'].join(', ')}) {`,
       `  return call(${JSON.stringify(item.id)}, ${signature}, [${params.join(', ')}], options${artifact ? ', source' : ''});`,
       '}',
+      `export { f${index} as ${item.name} };`,
     );
-  }
+  });
   return `${lines.join('\n')}\n`;
 }
 function apply(source: string, edits: readonly SourceEdit[], id: string) {
@@ -266,8 +295,6 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
   // PRD 14.5: a production build with compute runs twice. The analysis pass bundles with
   // the same configuration and records which bindings survive; the final pass compiles the
   // module for exactly that set and must arrive at the same set.
-  let analysing = false;
-  const analysed = new Map<string, string[]>();
   // Development: one module per crate, rebuilt on save and published as a new generation
   // only when the whole rebuild succeeded (A-39). The last good generation stays in use
   // while a rebuild is running and after one fails.
@@ -372,6 +399,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       build: host.beginBuild(),
       compute: new Map<string, { root: string; found: ComputeInterface }>(),
       artifact: undefined as Artifact | undefined,
+      expected: undefined as string[] | undefined,
       revisions: new Map<string, number>(),
       report: new Map<string, readonly ProviderDecision[]>(),
     };
@@ -410,22 +438,34 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       if (!(options.routes || options.transforms || options.compute?.length)) return;
       if ((options.compute?.length ?? 0) > 1)
         throw new Error('One compute crate per application is supported for now');
+      const name = this.environment.name;
+      const key = `${root}\0${name}`;
       const twoPass =
-        Boolean(options.compute?.length) && resolved?.command === 'build' && !analysing;
-      if (twoPass && !analysed.has(this.environment.name)) {
+        Boolean(options.compute?.length) &&
+        resolved?.command === 'build' &&
+        !analysis.active.has(root);
+      let live: string[] | undefined;
+      if (twoPass) {
         const inline = resolved?.inlineConfig ?? {};
-        analysing = true;
+        analysis.active.add(root);
         try {
-          await viteBuild({
+          // The same environment as this build, whichever it is, built in memory.
+          const builder = await createBuilder({
             ...inline,
             logLevel: 'silent',
             build: { ...inline.build, write: false, watch: null },
           });
+          const environment = builder.environments[name];
+          if (environment) await builder.build(environment);
         } finally {
-          analysing = false;
+          analysis.active.delete(root);
         }
+        live = analysis.live.get(key);
+        analysis.live.delete(key);
+        if (!live) throw new Error(`The analysis build produced no ${name} environment`);
       }
-      const s = state(this.environment.name);
+      const s = state(name);
+      s.expected = live;
       s.build = s.host.beginBuild();
       s.revisions.clear();
       s.report.clear();
@@ -448,9 +488,6 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
           dev.set(found.module, { root: crateRoot, crate, found, generation: 1, edits: 0 });
           devServer?.watcher.add(crateRoot);
         }
-        const live = twoPass ? analysed.get(this.environment.name) : undefined;
-        if (twoPass && !live)
-          throw new Error(`The analysis build produced no ${this.environment.name} environment`);
         if (live?.length) {
           const dir = resolve(root, '.joinbud/compute', this.environment.name);
           await mkdir(resolve(dir, 'src'), { recursive: true });
@@ -577,7 +614,8 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
           const library = Boolean(this.environment.config.build.lib);
           const exports = [...s.compute.values()].flatMap(({ found }) =>
             found.exports
-              .filter((item) => code.includes(item.id))
+              // The id as a whole: `m#scale` must not be found inside `m#scale_all`.
+              .filter((item) => new RegExp(`${item.id}(?![A-Za-z0-9_])`).test(code))
               .map((item) => ({
                 id: item.id,
                 module: found.module,
@@ -585,12 +623,11 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
               })),
           );
           const ids = exports.map((e) => e.id).sort();
-          if (analysing) {
-            analysed.set(this.environment.name, ids);
+          if (analysis.active.has(root)) {
+            analysis.live.set(`${root}\0${this.environment.name}`, ids);
             return;
           }
-          const expected = analysed.get(this.environment.name);
-          analysed.delete(this.environment.name);
+          const expected = s.expected;
           // A-36: the module was linked for the analysis pass's set. If the final bundle
           // disagrees, the artifact is wrong for it; fail instead of shipping a mismatch.
           if (expected && expected.join() !== ids.join())
@@ -713,9 +750,11 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
             response.setHeader('cache-control', 'no-store');
             response.end(wasm);
           },
-          (error) => {
+          () => {
+            // The compiler output went to the developer's console and the page's event;
+            // it is not repeated to whoever asked for this URL.
             response.statusCode = 500;
-            response.end(String(error).slice(0, 4000));
+            response.end('The compute module did not compile');
           },
         );
       });

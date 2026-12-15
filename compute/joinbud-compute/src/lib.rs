@@ -116,7 +116,13 @@ impl Wire for bool {
 }
 
 fn count(input: &mut Reader<'_>) -> Result<usize, WireError> {
-    Ok(u32::take(input)? as usize)
+    let len = u32::take(input)? as usize;
+    // No message can hold more elements than its size limit, even of a zero-sized record,
+    // so a false count cannot make a decoder loop or allocate without bound.
+    if len > MAX_MESSAGE_BYTES {
+        return Err(WireError::Invalid("length exceeds the message limit"));
+    }
+    Ok(len)
 }
 
 fn put_count(len: usize, out: &mut Vec<u8>) {
@@ -254,7 +260,8 @@ pub mod rt {
     /// Serve calls over standard input and output, for a native server process.
     ///
     /// A request is a `u32` length, then a `u16` length and the export id, then the argument
-    /// bytes. A response is a `u32` length and the reply. `dispatch` returns `None` for an id
+    /// bytes. A response is the four bytes `JBR1`, a `u32` length and the reply, so the host can
+    /// tell a reply from anything else a function prints to standard output. `dispatch` returns `None` for an id
     /// it does not serve. The loop ends when input closes. A panic ends the process: the host
     /// reports it as a trap and starts a new one.
     ///
@@ -284,7 +291,10 @@ pub mod rt {
                 .ok()
                 .and_then(|id| dispatch(id, payload))
                 .unwrap_or_else(|| vec![UNKNOWN]);
-            output.write_all(&(reply.len() as u32).to_le_bytes())?;
+            let len = u32::try_from(reply.len())
+                .map_err(|_| Error::new(ErrorKind::InvalidData, "compute reply exceeds 4 GiB"))?;
+            output.write_all(b"JBR1")?;
+            output.write_all(&len.to_le_bytes())?;
             output.write_all(&reply)?;
             output.flush()?;
         }
@@ -331,6 +341,10 @@ mod tests {
         // A count far beyond the message must fail, not allocate.
         assert_eq!(
             Vec::<u64>::take(&mut Reader::new(&[255, 255, 255, 255])),
+            Err(WireError::Invalid("length exceeds the message limit"))
+        );
+        assert_eq!(
+            Vec::<u64>::take(&mut Reader::new(&[0, 0, 0, 1])),
             Err(WireError::Truncated)
         );
         assert_eq!(

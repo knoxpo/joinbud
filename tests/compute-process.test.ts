@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import { type ComputeSignature, call, provideCompute } from '../packages/compute/dist/index.js';
@@ -131,4 +131,50 @@ test('the server WebAssembly bundle runs under Node and inside a Bun single-file
   execFileSync('bun', ['build', '--compile', runner, '--outfile', binary], { stdio: 'pipe' });
   // Run from another directory: the executable must not depend on files next to it.
   expect(execFileSync(binary, [], { encoding: 'utf8', cwd: '/' }).trim()).toBe('2');
+}, 600_000);
+
+test('stray standard output stops the process with an explanation; signals are not left with listeners', async () => {
+  const wasm = await compileEntry('contract', 'all');
+  if (!wasm || process.platform === 'win32') return;
+  // Count the listeners calls leave on a signal that outlives them, like a shutdown signal.
+  const controller = new AbortController();
+  let attached = 0;
+  const { signal } = controller;
+  const add = signal.addEventListener.bind(signal);
+  const remove = signal.removeEventListener.bind(signal);
+  signal.addEventListener = ((...args: Parameters<typeof add>) => {
+    attached++;
+    add(...args);
+  }) as typeof add;
+  signal.removeEventListener = ((...args: Parameters<typeof remove>) => {
+    attached--;
+    remove(...args);
+  }) as typeof remove;
+
+  const server = provideComputeProcess(await compileProcess());
+  for (let i = 0; i < 20; i++)
+    expect(await call('accounting#scale', SCALE, [2n, 3], { signal })).toBe(6n);
+  server.close();
+  provideCompute(() => wasm);
+  for (let i = 0; i < 20; i++)
+    expect(await call('accounting#scale', SCALE, [2n, 3], { signal, background: true })).toBe(6n);
+  expect(attached).toBe(0);
+  provideCompute(() => wasm);
+
+  // A program that prints a line and then waits, as a compute function with a `println!` would.
+  const dir = join(crate, '../../target/tests/stray');
+  mkdirSync(dir, { recursive: true });
+  const noisy = join(dir, 'noisy.sh');
+  writeFileSync(noisy, '#!/bin/sh\necho "debug: here"\nsleep 30\n');
+  chmodSync(noisy, 0o755);
+  const stray = provideComputeProcess(noisy, { maxRestarts: 0 });
+  const started = performance.now();
+  const error = (await call('accounting#scale', SCALE, [2n, 3]).catch((e) => e)) as {
+    code: string;
+    message: string;
+  };
+  expect(error.code).toBe('MODULE_TRAP');
+  expect(error.message).toContain('eprintln!');
+  expect(performance.now() - started).toBeLessThan(5000);
+  stray.close();
 }, 600_000);

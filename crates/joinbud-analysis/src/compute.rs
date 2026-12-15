@@ -185,6 +185,96 @@ fn camel(name: &str) -> String {
     out
 }
 
+// Words that cannot name a JavaScript function or parameter. `options` is the extra parameter
+// every binding takes.
+const RESERVED: &[&str] = &[
+    "arguments",
+    "await",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "eval",
+    "export",
+    "extends",
+    "false",
+    "finally",
+    "for",
+    "function",
+    "if",
+    "implements",
+    "import",
+    "in",
+    "instanceof",
+    "interface",
+    "let",
+    "new",
+    "null",
+    "options",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "static",
+    "super",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typeof",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield",
+];
+
+/// The TypeScript name for a Rust identifier, without a raw prefix (`r#type` is `type`).
+fn ts_name(ident: &syn::Ident, camel_case: bool, binding: bool) -> Result<String, String> {
+    let rust = syn::ext::IdentExt::unraw(ident).to_string();
+    let name = if camel_case { camel(&rust) } else { rust };
+    if name.is_empty() {
+        return Err(format!("`{ident}` has no usable TypeScript name"));
+    }
+    if binding && RESERVED.contains(&name.as_str()) {
+        return Err(format!(
+            "`{name}` is a reserved name in TypeScript; rename it"
+        ));
+    }
+    Ok(name)
+}
+
+fn distinct(fields: &[Field]) -> Result<(), String> {
+    for (at, field) in fields.iter().enumerate() {
+        if fields[..at].iter().any(|other| other.name == field.name) {
+            return Err(format!("two names become `{}` in TypeScript", field.name));
+        }
+    }
+    Ok(())
+}
+
+// Conditional compilation would make the Rust layout differ from the one described to
+// TypeScript, so it is refused on anything that crosses the boundary.
+fn conditional(attrs: &[Attribute]) -> Result<(), String> {
+    if attrs
+        .iter()
+        .any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))
+    {
+        return Err("conditional compilation (`cfg`) is not supported on compute items".into());
+    }
+    Ok(())
+}
+
 fn generic_argument(segment: &syn::PathSegment) -> Option<&Type> {
     let syn::PathArguments::AngleBracketed(list) = &segment.arguments else {
         return None;
@@ -260,14 +350,17 @@ fn function(module: &str, path: &[String], item: &syn::ItemFn) -> Result<Export,
         let Pat::Ident(name) = &*arg.pat else {
             return Err("parameters must be plain names".into());
         };
+        conditional(&arg.attrs)?;
         let rust = name.ident.to_string();
         params.push(Field {
-            name: camel(&rust),
+            name: ts_name(&name.ident, true, true)?,
             rust,
             ty: convert(&arg.ty)?,
             docs: String::new(),
         });
     }
+    distinct(&params)?;
+    conditional(&item.attrs)?;
     let (result, error) = match &sig.output {
         ReturnType::Default => return Err("an exported function must return a value".into()),
         ReturnType::Type(_, ty) => match &**ty {
@@ -290,7 +383,7 @@ fn function(module: &str, path: &[String], item: &syn::ItemFn) -> Result<Export,
     let rust = [path, &[sig.ident.to_string()]].concat().join("::");
     Ok(Export {
         id: format!("{module}#{rust}"),
-        name: camel(&sig.ident.to_string()),
+        name: ts_name(&sig.ident, true, true)?,
         rust,
         docs: docs(&item.attrs),
         params,
@@ -317,17 +410,20 @@ fn record(item: &syn::ItemStruct) -> Result<Record, String> {
         if !matches!(field.vis, Visibility::Public(_)) {
             return Err(format!("field `{rust}` must be `pub`"));
         }
+        conditional(&field.attrs)?;
+        let name = match &field.ident {
+            Some(ident) => ts_name(ident, camel_case, false)?,
+            None => String::new(),
+        };
         fields.push(Field {
-            name: if camel_case {
-                camel(&rust)
-            } else {
-                rust.clone()
-            },
+            name,
             rust,
             ty: convert(&field.ty)?,
             docs: docs(&field.attrs),
         });
     }
+    distinct(&fields)?;
+    conditional(&item.attrs)?;
     Ok(Record {
         name: item.ident.to_string(),
         docs: docs(&item.attrs),
@@ -347,7 +443,10 @@ fn items(module: &str, file: &str, path: &mut Vec<String>, list: &[Item], found:
                 record(s).map(|r| found.records.push(r)),
             ),
             Item::Mod(m) => {
-                if let Some((_, inner)) = &m.content {
+                // A conditionally compiled module (tests, usually) exports nothing.
+                if conditional(&m.attrs).is_ok()
+                    && let Some((_, inner)) = &m.content
+                {
                     path.push(m.ident.to_string());
                     items(module, file, path, inner, found);
                     path.pop();
@@ -723,6 +822,51 @@ mod tests {
 
     fn fixture() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compute/fixtures/accounting")
+    }
+
+    #[test]
+    fn names_that_cannot_cross_are_reported_not_exported() {
+        let dir = std::env::temp_dir().join(format!("joinbud-names-{}", std::process::id()));
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("Cargo.toml"), "[package]\nname = \"names\"\n").unwrap();
+        fs::write(
+            dir.join("src/lib.rs"),
+            r#"
+            #[export] pub fn delete(v: u32) -> u32 { v }
+            #[export] pub fn clash(a_b: u32, a__b: u32) -> u32 { a_b + a__b }
+            #[export] pub fn takes(options: u32) -> u32 { options }
+            #[export] #[cfg(feature = "x")] pub fn gated(v: u32) -> u32 { v }
+            #[export] pub fn fine(r#type: u32, source: u32) -> u32 { r#type + source }
+            #[derive(ComputeType)] pub struct Gated { pub a: u32, #[cfg(feature = "x")] pub b: u32 }
+            #[derive(ComputeType)] #[serde(rename_all = "camelCase")]
+            pub struct Twice { pub a_b: u32, pub a__b: u32 }
+            #[cfg(test)] mod tests { #[export] pub fn hidden(v: u32) -> u32 { v } }
+            "#,
+        )
+        .unwrap();
+        let found = discover(&dir).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let exported: Vec<_> = found.exports.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(exported, ["fine"]);
+        let params: Vec<_> = found.exports[0]
+            .params
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect();
+        assert_eq!(params, ["type", "source"]);
+        assert!(found.types.is_empty());
+        let refused: Vec<_> = found.diagnostics.iter().map(|d| d.item.as_str()).collect();
+        assert_eq!(
+            refused,
+            [
+                "fn delete",
+                "fn clash",
+                "fn takes",
+                "fn gated",
+                "struct Gated",
+                "struct Twice"
+            ]
+        );
     }
 
     #[test]

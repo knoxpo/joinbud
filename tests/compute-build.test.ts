@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { build, type Plugin } from 'vite';
+import { build, createBuilder, type Plugin } from 'vite';
 import { joinbud } from '../packages/vite/src/index';
-import { crate } from './compute-build';
+import { crate, variantCrate } from './compute-build';
 
 // Iteration 2.2 (A-35, A-36, DCE-04, DCE-05): the production build compiles one module for
 // exactly the bindings the final bundle calls, and publishes nothing when they disagree.
@@ -139,3 +139,70 @@ test('A-36: a final build whose live set differs from the analysis build publish
   await expect(attempt).rejects.toThrow('The compute live set changed between the analysis build');
   expect(existsSync(join(dist, 'flip/joinbud/compute-manifest.json'))).toBe(false);
 }, 300_000);
+
+test('a configuration file, several environments, and Rust names that clash with JavaScript', async () => {
+  // Names chosen to break naive bindings: a parameter called `source` (the loader's name),
+  // one export id that is the start of another, and a raw identifier.
+  const names = variantCrate(
+    'names',
+    (source) =>
+      `${source}
+/// Adds two numbers.
+#[export]
+pub fn scale_all(source: u32, r#type: u32) -> u32 {
+    source + r#type
+}
+
+/// Reserved in JavaScript, so it is reported instead of exported.
+#[export]
+pub fn delete(value: u32) -> u32 {
+    value
+}
+`,
+  );
+  const app = join(dist, '../config-app');
+  rmSync(app, { recursive: true, force: true });
+  mkdirSync(app, { recursive: true });
+  writeFileSync(
+    join(app, 'app.js'),
+    "import { scaleAll } from 'virtual:joinbud/compute/accounting';\nglobalThis.joinbudNames = (a, b) => scaleAll(a, b);\n",
+  );
+  // A real configuration file: the analysis build evaluates it again, which makes a second
+  // plugin instance. That used to start another analysis build, without end.
+  writeFileSync(
+    join(app, 'vite.config.mjs'),
+    `import { joinbud } from ${JSON.stringify(resolve(import.meta.dirname, '../packages/vite/dist/index.js'))};
+globalThis.joinbudConfigLoads = (globalThis.joinbudConfigLoads ?? 0) + 1;
+export default {
+  logLevel: 'silent',
+  resolve: { alias: { '@joinbud/compute': ${JSON.stringify(runtime)} } },
+  plugins: [joinbud({ compute: [${JSON.stringify(names)}] })],
+  build: { rollupOptions: { input: 'app.js' } },
+  environments: { client: {}, ssr: { build: { outDir: 'dist-ssr', rollupOptions: { input: 'app.js' } } } },
+};
+`,
+  );
+  await build({ root: app });
+  // Vite reads the file once per environment: twice for this build, twice for its analysis.
+  expect((globalThis as { joinbudConfigLoads?: number }).joinbudConfigLoads).toBe(4);
+  const manifest = JSON.parse(
+    readFileSync(join(app, 'dist/joinbud/compute-manifest.json'), 'utf8'),
+  );
+  // `accounting#scale` is not live just because `accounting#scale_all` contains it.
+  expect(manifest.exports.map((e: { id: string }) => e.id)).toEqual(['accounting#scale_all']);
+  expect(functions(readFileSync(join(app, 'dist', manifest.artifact.file)))).toEqual([
+    'accounting#scale_all',
+    'jb_alloc',
+    'jb_free',
+  ]);
+
+  // Every environment of one builder gets its own analysis, not only the first.
+  const builder = await createBuilder({ root: app });
+  await builder.build(builder.environments.ssr);
+  const server = readdirSync(join(app, 'dist-ssr'), { recursive: true }) as string[];
+  const entry = server.find((f) => f.endsWith('.js') && !f.includes('/')) as string;
+  await import(join(app, 'dist-ssr', entry));
+  const call = (globalThis as { joinbudNames?: (a: number, b: number) => Promise<unknown> })
+    .joinbudNames;
+  expect(await call?.(40, 2)).toBe(42);
+}, 600_000);

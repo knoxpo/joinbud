@@ -149,6 +149,8 @@ Building that executable is not wired into the bundler yet: generate its entry w
 - **Expecting a long call to keep the page responsive.** Without `background: true` it blocks the thread, promise or not.
 - **Keeping state in Rust.** Every call is independent and a panic replaces the instance. Keep state in TypeScript and pass it in.
 - **Reading an error message to decide what to do.** Use `code`.
+- **Printing from Rust in a native process.** Standard output carries the replies. A `println!` stops the process and the call rejects with `MODULE_TRAP`; log with `eprintln!`.
+- **Names JavaScript reserves.** A function or parameter called `delete` or `options`, two names that become the same in camel case, and anything under `#[cfg]` are reported by the build and not exported.
 - **Moving small functions to Rust for speed.** See the table at the top.
 
 ## API reference
