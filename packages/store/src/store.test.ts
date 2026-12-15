@@ -70,3 +70,27 @@ test('set membership is independent of unrelated members and preserves insertion
   expect(seen).toEqual([false, true, false]);
   expect(set.size()).toBe(0);
 });
+
+test('absent keys retain nothing and still react when the key appears', () => {
+  const set = reactiveSet<object>();
+  const key = {};
+  const seen: boolean[] = [];
+  const stop = computed(() => set.has(key)).subscribe((v) => seen.push(v), { emitInitial: true });
+  set.add({});
+  set.add(key);
+  set.delete(key);
+  set.add(key);
+  stop();
+  expect(seen).toEqual([false, true, false, true]);
+
+  const probes = reactiveSet<object>();
+  const refs = Array.from({ length: 200 }, () => {
+    const probe = {};
+    probes.has(probe);
+    probes.add(probe);
+    probes.delete(probe);
+    return new WeakRef(probe);
+  });
+  Bun.gc(true);
+  expect(refs.filter((ref) => ref.deref()).length).toBeLessThan(20);
+});

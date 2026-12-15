@@ -152,8 +152,8 @@ export async function prepareRouteDocument<Routes extends readonly RouteDefiniti
   matcher: RouteMatcher<Routes>,
   options: RouteServerOptions,
 ): Promise<PreparedDocument<Routes> | Response> {
-  if (request.method !== 'GET')
-    return new Response(null, { status: 405, headers: { allow: 'GET' } });
+  if (request.method !== 'GET' && request.method !== 'HEAD')
+    return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
   try {
     const url = new URL(request.url);
     return await prepare(request, url.pathname + url.search, matcher, options);

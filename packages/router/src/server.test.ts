@@ -758,3 +758,14 @@ test('a throwing request cleanup reaches onError instead of the process', async 
   await new Promise((resolve) => setTimeout(resolve, 5));
   expect(errors.map(String)).toEqual(['Error: cleanup failed']);
 });
+
+test('HEAD prepares a document like GET', async () => {
+  const matcher = createRouteMatcher(defineRoutes([{ id: 'home', path: '' }]), { rootId: 'head' });
+  const prepared = await prepareRouteDocument(
+    new Request('http://fixture.test/', { method: 'HEAD' }),
+    matcher,
+    { generation: 'g' },
+  );
+  if (prepared instanceof Response) throw new Error(`Unexpected ${prepared.status}`);
+  prepared.close();
+});

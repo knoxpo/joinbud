@@ -513,7 +513,10 @@ function missingTarget(): Record<string, TargetPolicy> {{ throw Error('Target po
 const knownIds = new Set<string>({});
 for (const id of Object.keys(targetPolicies)) if (!knownIds.has(id)) throw Error('Unknown policy route ' + id);
 export const routes = attachPolicies(authored, targetPolicies) as unknown as Saved<typeof authored>;"#,
-            serde_json::to_string(&targets)?,
+            // U+2028 and U+2029 end a line in TypeScript and would end this comment.
+            serde_json::to_string(&targets)?
+                .replace('\u{2028}', "\\u2028")
+                .replace('\u{2029}', "\\u2029"),
             include_str!("route-policies.ts.inc"),
             serde_json::to_string(&build.ids)?
         )

@@ -372,3 +372,20 @@ test('a failing service effect reaches the injector handler and children inherit
   expect(errors.map(String)).toEqual(['Error: boom']);
   root.dispose();
 });
+
+test('committing a draft after its owner was disposed releases its candidates', () => {
+  let disposed = 0;
+  const held = service(
+    () => {
+      onDispose(() => disposed++);
+      return {};
+    },
+    { name: 'held', providedIn: 'root' },
+  );
+  const root = createInjector();
+  const draft = root.beginResolution();
+  draft.get(held);
+  root.dispose();
+  expect(() => draft.commit()).toThrow('disposed');
+  expect(disposed).toBe(1);
+});

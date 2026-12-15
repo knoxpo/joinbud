@@ -188,8 +188,9 @@ export function resource<P, V>(options: ResourceOptions<P, V>): Resource<V> {
     }
   }
   function compatible(at: number) {
-    const age = Date.now() - at;
-    return Number.isFinite(at) && age >= 0 && age < (options.transfer?.maxAgeMs ?? 0);
+    // The timestamp comes from the server's clock. One that is ahead of this client's
+    // gives a negative age, which still means fresh.
+    return Number.isFinite(at) && Date.now() - at < (options.transfer?.maxAgeMs ?? 0);
   }
   async function run(p: P, kind: 'auto' | 'refresh' | 'preload'): Promise<ResourceResult<V>> {
     const prior = current;

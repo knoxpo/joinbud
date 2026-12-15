@@ -70,7 +70,7 @@ export class Transport {
     this.child.on('error', (err) =>
       this.stop(
         new Error(
-          `Cannot start native compiler (${binary}). Build it with cargo build -p joinbud-compiler. ${err.message}`,
+          `Cannot start native compiler (${binary}). Run through the joinbud CLI, set JOINBUD_COMPILER, or build it with cargo build -p joinbud-compiler. ${err.message}`,
         ),
       ),
     );

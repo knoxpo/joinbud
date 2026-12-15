@@ -57,7 +57,9 @@ export function acquire<V>(
   if (!storage) throw Error('Unknown resource cache scope');
   const { slots, limit } = storage;
   let slot = slots.get(key);
-  if (slot?.completeAt !== undefined && (force || Date.now() - slot.completeAt >= age)) {
+  // A forced refresh must not join a load that started before the refresh was asked for.
+  // The evicted load keeps serving its existing users; every removal checks slot identity.
+  if (slot && (force || (slot.completeAt !== undefined && Date.now() - slot.completeAt >= age))) {
     slots.delete(key);
     slot = undefined;
   }

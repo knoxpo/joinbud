@@ -138,7 +138,8 @@ pub fn load(
     cache: &mut Cache,
     cancelled: &dyn Fn() -> bool,
 ) -> io::Result<ProjectRoutes> {
-    let manifest: Value = serde_json::from_slice(&fs::read(root.join("package.json"))?)?;
+    let manifest: Value =
+        serde_json::from_slice(&read_regular(&root.join("package.json"), 1 << 20)?)?;
     let participates = [
         "dependencies",
         "devDependencies",
@@ -161,9 +162,8 @@ pub fn load(
     }
     // The CLI, compiler and editor resolve one configured graph: an explicit editor entry,
     // then `joinbud.routes.json`, then conventional package entries.
-    let config: Value = fs::read(root.join("joinbud.routes.json"))
+    let config: Value = read_regular(&root.join("joinbud.routes.json"), 65536)
         .ok()
-        .filter(|b| b.len() <= 65536)
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or(Value::Null);
     let candidates: Vec<_> = if let Some(path) = entry {
@@ -274,6 +274,22 @@ pub fn load(
         catalog: routes::index(modules),
         files,
     })
+}
+
+/// Read a project configuration file. A repository can make the name a link to a device or a
+/// FIFO, so check that it is a regular file within `limit` before reading anything.
+fn read_regular(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
+    let meta = fs::metadata(path)?;
+    if !meta.is_file() || meta.len() > limit {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "{} is not a regular file within {limit} bytes",
+                path.display()
+            ),
+        ));
+    }
+    fs::read(path)
 }
 
 #[cfg(all(test, unix))]

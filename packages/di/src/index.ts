@@ -322,7 +322,13 @@ class Draft implements Resolution {
 
   commit() {
     if (this.state === 'committed') return;
-    this.assertOpen();
+    try {
+      this.assertOpen();
+    } catch (error) {
+      // The owner was disposed first. Release the candidates this draft still holds.
+      this.discard();
+      throw error;
+    }
     const additions = [...this.entries].filter((entry) => entry.binding.value !== entry);
     this.state = 'publishing';
     try {
