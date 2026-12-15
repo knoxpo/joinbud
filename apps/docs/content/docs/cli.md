@@ -2,7 +2,7 @@
 
 The `joinbud` executable scaffolds applications, runs the development loop, checks and builds projects, packages production output and serves editor features. It is a native binary that works alongside a second executable, `joinbud-compiler`. See [Installation](installation.md).
 
-Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. They start Bun, TypeScript and Vite from the application's own `node_modules`, so install dependencies first (`bun install` in a project created by `joinbud create`). Bun must be on your `PATH`; see [Requirements](installation.md#requirements).
+Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. They start Bun, TypeScript and Vite from the application's own `node_modules`, so install dependencies first with your package manager, for example `npm install` or `bun install`. Bun must be on your `PATH`; see [Requirements](installation.md#requirements).
 
 ## Commands
 

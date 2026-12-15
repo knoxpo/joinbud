@@ -7,7 +7,17 @@ This guide creates a small counter application, runs it in development, edits it
 ```sh
 joinbud create my-app
 cd my-app
-bun install
+```
+
+Install the dependencies with your package manager:
+
+::pm install
+
+A new project pins Bun in the `packageManager` field of `package.json`. npm and Bun install as is. pnpm and Corepack's Yarn refuse a project pinned to another package manager, so delete that line before you install with them. The CLI still runs the app through Bun either way.
+
+Then start the development server:
+
+```sh
 joinbud dev
 ```
 

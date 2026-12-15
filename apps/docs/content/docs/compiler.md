@@ -49,11 +49,9 @@ The `joinbud` CLI sets `JOINBUD_COMPILER` for every Bun process it starts, and t
 
 ## The Bun plugin
 
-`@joinbud/bun` brings the same features to Bun's bundler. Install it as a development dependency (Bun 1.4 or later):
+`@joinbud/bun` brings the same features to Bun's bundler. Install it as a development dependency with any package manager. Building and serving need Bun 1.4 or later:
 
-```sh
-bun add -d @joinbud/bun @joinbud/compiler
-```
+::pm add -D @joinbud/bun @joinbud/compiler
 
 ### With the CLI
 

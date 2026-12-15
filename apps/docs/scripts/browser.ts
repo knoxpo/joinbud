@@ -41,6 +41,18 @@ try {
       .getByRole('heading', { name: /Structure for serious TypeScript apps/, level: 1 })
       .waitFor();
     assert.ok((await page.locator('.jb-window pre span[style]').count()) > 1);
+    // The install box has a tab per package manager, and copies the chosen command.
+    const managers = page.getByRole('tablist', { name: 'Package manager' }).first();
+    await managers.getByRole('tab', { name: 'Yarn' }).click();
+    await page
+      .getByRole('button', { name: 'Copy install command: yarn global add @joinbud/cli' })
+      .first()
+      .click();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      'yarn global add @joinbud/cli',
+    );
+    await managers.getByRole('tab', { name: 'npm', exact: true }).click();
     await page.getByRole('link', { name: 'Read the docs' }).click();
     await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs$/);
