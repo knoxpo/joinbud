@@ -83,6 +83,10 @@ const FLAG = {
   readonly: READONLY,
   hidden: HIDDEN,
 };
+// A field has no children and a container has no scalar. Those nodes share one constant
+// signal each instead of owning one that never changes.
+const NO_CHILDREN = signal<readonly Child[]>(empty);
+const NO_SCALAR = signal<unknown>(undefined);
 function mark(n: State, flag: number, on: boolean) {
   const cell = flag & (DIRTY | TOUCHED) ? n.bits : n.mode;
   const bits = cell.peek();
@@ -233,11 +237,15 @@ function assembled(n: State): unknown {
   }
 }
 
-export function capture(n: State): Saved {
+// `fresh` is for a node whose children were allocated a moment ago: each child's baseline is
+// already its own capture, so reuse it instead of copying the subtree once per ancestor.
+export function capture(n: State, fresh = false): Saved {
   return {
     id: n.api.id,
     value: n.value.peek(),
-    children: n.children.peek().map(({ key, node }) => ({ key, tree: capture(node) })),
+    children: n.children
+      .peek()
+      .map(({ key, node }) => ({ key, tree: fresh ? node.base.peek() : capture(node) })),
     dirty: (n.bits.peek() & DIRTY) !== 0,
     touched: (n.bits.peek() & TOUCHED) !== 0,
     disabled: (n.mode.peek() & DISABLED) !== 0,
@@ -254,6 +262,7 @@ export function dispose(n: State) {
   n.ctx.count--;
 }
 function setChildren(n: State, children: Child[]) {
+  if (n.shape.kind === 'field') return;
   if (n.shape.kind === 'array')
     children = children.map((c, i) => ({ key: String(i), node: c.node }));
   n.children.set(sealed(children));
@@ -313,7 +322,7 @@ function savedState(n: State, saved: Saved, reset: boolean, changes: Changes) {
   changes.steps.push(() => {
     for (const removed of old.values()) dispose(removed);
     setChildren(n, next);
-    n.scalar.set(saved.value);
+    if (n.shape.kind === 'field') n.scalar.set(saved.value);
     let bits = 0;
     for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
       if (!(reset && (key === 'dirty' || key === 'touched')) && saved[key]) bits |= FLAG[key];
@@ -413,8 +422,8 @@ function allocate(
     depth,
     alive: true,
     api: {} as FormNode<unknown>,
-    children: signal<readonly Child[]>(empty),
-    scalar: signal(value),
+    children: shape.kind === 'field' ? NO_CHILDREN : signal<readonly Child[]>(empty),
+    scalar: shape.kind === 'field' ? signal(value) : NO_SCALAR,
     base: signal({} as Saved),
     stops: new Set(),
     value: undefined as never,
@@ -431,12 +440,12 @@ function allocate(
     key,
     node: allocate(ctx, s, v, n, saved?.children[i].tree, fresh),
   }));
-  n.children.set(children);
+  if (children.length) n.children.set(children);
   n.value = computed(() => assembled(n));
   n.dirty = computed(() => (bits() & DIRTY) !== 0 || n.children().some((c) => c.node.dirty()));
   n.status = computed(() => statusOf(n));
   n.api = new API[shape.kind](n, id) as unknown as FormNode<unknown>;
-  n.base.set(capture(n));
+  n.base.set(capture(n, true));
   if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
     Object.defineProperty(n.api, Symbol.for('joinbud.inspect.v1'), {
       value: () => ({
