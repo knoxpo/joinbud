@@ -1,12 +1,17 @@
 /** Bun bundler integration: the Joinbud compiler, route generation and build receipts. */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
   type CompilerHost,
   type CompilerOptions,
+  type ComputeCrate,
+  compileComputeEntry,
+  computeBindings,
+  computeEntryManifest,
   createCompilerHost,
+  liveComputeExports,
   type ProviderDecision,
 } from '@joinbud/compiler';
 import type { BuildConfig, BuildOutput, BunPlugin, PluginBuilder } from 'bun';
@@ -27,6 +32,26 @@ export interface JoinbudOptions {
    * Defaults to false, which removes them from the bundle as a Vite production build does.
    */
   inspect?: boolean;
+  /**
+   * The application's Rust compute crates, as directories relative to `root`. Each is
+   * importable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one
+   * WebAssembly module exporting only the functions that code surviving bundling calls. Used
+   * as a plain plugin (`Bun.build`, the development server) the module exports every eligible
+   * function, because a plugin cannot see Bun's output. Compiling needs `cargo` and the
+   * `wasm32-unknown-unknown` target.
+   */
+  compute?: readonly string[];
+}
+
+const computePrefix = 'virtual:joinbud/compute/';
+const computeModule = 'virtual:joinbud/compute-module';
+
+// How `build` steers the plugin through its two passes. Without one the plugin stands alone.
+interface Pass {
+  /** Undefined in the analysis pass; the ids to link in the final pass. */
+  live?: readonly string[];
+  crates?: ComputeCrate[];
+  artifact?: { file: string | null; sha256: string; bytes: number; toolchain: string };
 }
 
 const sourceFile = /\.[cm]?[tj]sx?$/;
@@ -42,6 +67,10 @@ const packageFile = /[\\/]node_modules[\\/]@joinbud[\\/][\w-]+[\\/]dist[\\/].+\.
  * @returns A Bun plugin that owns one compiler session per build.
  */
 export function joinbud(options: JoinbudOptions = {}): BunPlugin {
+  return create(options);
+}
+
+function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
   return {
     name: 'joinbud',
     setup(builder: PluginBuilder) {
@@ -57,6 +86,10 @@ export function joinbud(options: JoinbudOptions = {}): BunPlugin {
       const waiting: (() => void)[] = [];
       const revisions = new Map<string, number>();
       const report = new Map<string, readonly ProviderDecision[]>();
+      const crates = new Map<string, ComputeCrate>();
+      // JavaScript expression that loads the compiled module, when this build has one.
+      let computeSource: string | undefined;
+      let inline = '';
 
       // A wide import graph can reach the plugin all at once; respect the native admission limit.
       async function schedule<T>(work: () => Promise<T>): Promise<T> {
@@ -80,16 +113,98 @@ export function joinbud(options: JoinbudOptions = {}): BunPlugin {
       }
 
       builder.onStart(async () => {
-        if (!(options.routes || options.transforms)) return;
+        if (!(options.routes || options.transforms || options.compute?.length)) return;
         // Each build, and each rebuild of the development server, is a new generation.
         generation = compiler().beginBuild();
         revisions.clear();
         report.clear();
         routeGeneration = null;
+        crates.clear();
+        computeSource = undefined;
+        for (const crate of options.compute ?? []) {
+          const crateRoot = resolve(root, crate);
+          const build = generation;
+          const found = await schedule(() => compiler().discoverCompute(crateRoot, build));
+          for (const d of found.diagnostics)
+            console.warn(
+              `${crate}/${d.file}: ${d.item} is not exported to TypeScript: ${d.message}`,
+            );
+          if (crates.has(found.module))
+            throw new Error(`Two compute crates are named ${found.module}`);
+          crates.set(found.module, { root: crateRoot, found });
+          await mkdir(resolve(root, '.joinbud/compute'), { recursive: true });
+          await writeFile(
+            resolve(root, '.joinbud/compute', `${found.module}.d.ts`),
+            found.declarations,
+          );
+        }
+        const all = [...crates.values()];
+        if (pass) pass.crates = all;
+        // ponytail: a plain plugin cannot read Bun's output, so it links every eligible
+        // export. `build` runs an analysis pass first and links only the live set.
+        const live = pass ? pass.live : all.flatMap((c) => c.found.exports.map((e) => e.id));
+        if (live?.length) {
+          const dir = resolve(root, '.joinbud/compute', environment);
+          await mkdir(resolve(dir, 'src'), { recursive: true });
+          await writeFile(resolve(dir, 'Cargo.toml'), await computeEntryManifest(all));
+          const build = generation;
+          const roots = all.map((c) => c.root);
+          await writeFile(
+            resolve(dir, 'src/lib.rs'),
+            await schedule(() => compiler().computeEntry(roots, live, build)),
+          );
+          const { bytes, toolchain } = await compileComputeEntry(
+            dir,
+            resolve(root, '.joinbud/compute/target'),
+          );
+          const sha256 = createHash('sha256').update(bytes).digest('hex');
+          let file: string | null = null;
+          if (environment === 'client') {
+            // Bun copies a file import into the output and hands back its public path.
+            file = resolve(dir, `compute-${sha256.slice(0, 8)}.wasm`);
+            await writeFile(file, bytes);
+            computeSource = `() => import(${JSON.stringify(file)}, { with: { type: 'file' } }).then((m) => fetch(m.default))`;
+          } else {
+            // A server may be packed into one file, so its module rides in the bundle.
+            inline = bytes.toString('base64');
+            computeSource = `() => import(${JSON.stringify(computeModule)}).then((m) => m.default)`;
+          }
+          if (pass) pass.artifact = { file, sha256, bytes: bytes.length, toolchain };
+        }
         if (options.routes) {
           const build = generation;
           routeGeneration = (await schedule(() => compiler().generateRoutes(root, build))).revision;
         }
+      });
+
+      builder.onResolve({ filter: /^virtual:joinbud\/compute/ }, (args) => ({
+        path: args.path,
+        namespace: 'joinbud-compute',
+      }));
+      // Generated bindings live in no directory, so their imports resolve from the root.
+      builder.onResolve({ filter: /.*/, namespace: 'joinbud-compute' }, (args) => {
+        if (args.path.startsWith('virtual:joinbud/compute'))
+          return { path: args.path, namespace: 'joinbud-compute' };
+        try {
+          return { path: Bun.resolveSync(args.path, root) };
+        } catch {
+          // Not installed under the root: leave it to the next plugin or to Bun's own error.
+          return undefined;
+        }
+      });
+      builder.onLoad({ filter: /.*/, namespace: 'joinbud-compute' }, (args) => {
+        if (args.path === computeModule)
+          return {
+            contents: `export default Uint8Array.from(atob(${JSON.stringify(inline)}), (c) => c.charCodeAt(0));`,
+            loader: 'js',
+          };
+        const name = args.path.slice(computePrefix.length);
+        const crate = crates.get(name);
+        if (!crate)
+          throw new Error(
+            `Unknown compute module "${name}". List its crate in the joinbud plugin's compute option.`,
+          );
+        return { contents: computeBindings(crate.found, computeSource), loader: 'js' };
       });
 
       const inspect = options.inspect ?? false;
@@ -208,23 +323,82 @@ export async function build(options: BuildOptions = {}): Promise<BuildOutput> {
   for (const entry of entrypoints)
     if (!relative(outdir, resolve(root, entry)).startsWith('..'))
       throw new Error(`The output directory contains the entry point ${entry}`);
+  const settings = (pass: Pass | undefined, write: boolean) =>
+    ({
+      target: 'browser',
+      minify: true,
+      sourcemap: write ? 'linked' : 'none',
+      splitting: true,
+      ...config,
+      // Production React and JSX runtimes, as `vite build` selects.
+      define: { 'process.env.NODE_ENV': '"production"', ...config.define },
+      jsx: { development: false, ...config.jsx },
+      root,
+      entrypoints: entrypoints.map((entry) => resolve(root, entry)),
+      ...(write && { outdir }),
+      throw: false,
+      plugins: [create({ ...plugin, root }, pass), ...(config.plugins ?? [])],
+    }) as BuildConfig;
+  const scan = async (found: BuildOutput, pass: Pass) => {
+    const texts = await Promise.all(
+      found.outputs.map((o) => (o.kind === 'sourcemap' || o.kind === 'asset' ? '' : o.text())),
+    );
+    return liveComputeExports(pass.crates ?? [], texts.join('\n'));
+  };
+  // PRD 14.5: with compute, bundle once in memory to learn which bindings survive, link the
+  // module for exactly those, and require the written bundle to agree.
+  let pass: Pass | undefined;
+  if (options.compute?.length) {
+    const analysis: Pass = {};
+    const probe = await Bun.build(settings(analysis, false));
+    if (!probe.success) throw new AggregateError(probe.logs, 'Bun build failed');
+    const live = (await scan(probe, analysis)).map((e) => e.id).sort();
+    pass = { live };
+  }
   await rm(outdir, { recursive: true, force: true });
-  const result = await Bun.build({
-    target: 'browser',
-    minify: true,
-    sourcemap: 'linked',
-    splitting: true,
-    ...config,
-    // Production React and JSX runtimes, as `vite build` selects.
-    define: { 'process.env.NODE_ENV': '"production"', ...config.define },
-    jsx: { development: false, ...config.jsx },
-    root,
-    entrypoints: entrypoints.map((entry) => resolve(root, entry)),
-    outdir,
-    throw: false,
-    plugins: [joinbud({ ...plugin, root }), ...(config.plugins ?? [])],
-  } as BuildConfig);
+  const result = await Bun.build(settings(pass, true));
   if (!result.success) throw new AggregateError(result.logs, 'Bun build failed');
+  if (pass) {
+    const exports = (await scan(result, pass)).map((e) => ({ ...e, reason: 'retained-code' }));
+    const ids = exports.map((e) => e.id).sort();
+    if (ids.join() !== pass.live?.join()) {
+      await rm(outdir, { recursive: true, force: true });
+      throw new Error(
+        `The compute live set changed between the analysis build (${pass.live?.join(', ') || 'none'}) and the final build (${ids.join(', ') || 'none'}). Nothing was published.`,
+      );
+    }
+    const built = pass.artifact;
+    // No live binding means no compute output of any kind, manifest included.
+    if (exports.length && built) {
+      const name = built.file && relative(resolve(built.file, '..'), built.file);
+      const stem = name?.replace(/\.wasm$/, '');
+      const emitted = result.outputs.find(
+        (o) => stem && o.path.endsWith('.wasm') && o.path.includes(stem),
+      );
+      await mkdir(resolve(outdir, 'joinbud'), { recursive: true });
+      await writeFile(
+        resolve(outdir, 'joinbud/compute-manifest.json'),
+        `${JSON.stringify(
+          {
+            abi: Math.max(...(pass.crates ?? []).map((c) => c.found.abi)),
+            environment: !config.target || config.target === 'browser' ? 'client' : 'ssr',
+            target: 'wasm32-unknown-unknown',
+            artifact: {
+              file: emitted ? relative(outdir, emitted.path).split(sep).join('/') : null,
+              sha256: built.sha256,
+              bytes: built.bytes,
+              profile: 'release, opt-level=s, lto, panic=abort, strip',
+              toolchain: built.toolchain,
+            },
+            exports,
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    }
+  }
+  await mkdir(resolve(outdir, 'joinbud'), { recursive: true });
   await writeFile(
     resolve(outdir, 'joinbud/manifest.json'),
     `${JSON.stringify(manifest(result, outdir), null, 2)}\n`,

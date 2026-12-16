@@ -136,3 +136,71 @@ test('edits splice at UTF-8 byte offsets and the inspection flag becomes a const
     ),
   ).toBe('if (false === true) x(); false;');
 });
+
+test('Bun builds compute: one module for the live set, in the browser bundle and on the server', async () => {
+  const { crate } = await import('./compute-build');
+  const root = scratch('bun-compute-');
+  try {
+    writeFileSync(
+      join(root, 'app.ts'),
+      `import { calculateAverage, scale } from 'virtual:joinbud/compute/accounting';
+function neverCalled() {
+  return calculateAverage([1]);
+}
+(globalThis as { joinbudBun?: unknown }).joinbudBun = (a: bigint, b: number) => scale(a, b);
+`,
+    );
+    // An application installs @joinbud/compute; this scratch directory has not.
+    const runtime: import('bun').BunPlugin = {
+      name: 'runtime',
+      setup(builder) {
+        builder.onResolve({ filter: /^@joinbud\/compute$/ }, () => ({
+          path: join(repo, 'packages/compute/src/index.ts'),
+        }));
+      },
+    };
+    const options = {
+      root,
+      entrypoints: ['app.ts'],
+      compute: [crate],
+      config: { plugins: [runtime] },
+    };
+    const client = await build(options);
+    const manifest = json(join(root, 'dist/joinbud/compute-manifest.json'));
+    expect(manifest.exports.map((e: { id: string }) => e.id)).toEqual(['accounting#scale']);
+    const wasm = client.outputs.filter((o) => o.path.endsWith('.wasm'));
+    expect(wasm).toHaveLength(1);
+    expect(join(root, 'dist', manifest.artifact.file)).toBe(wasm[0].path);
+    const functions = WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(wasm[0].path)))
+      .filter((e) => e.kind === 'function')
+      .map((e) => e.name)
+      .sort();
+    expect(functions).toEqual(['accounting#scale', 'jb_alloc', 'jb_free']);
+
+    // The server build carries its module inside the bundle and really calls it.
+    const server = await build({
+      ...options,
+      outdir: 'dist-server',
+      config: { ...options.config, target: 'bun' },
+    });
+    expect(server.outputs.some((o) => o.path.endsWith('.wasm'))).toBe(false);
+    await import(join(root, 'dist-server/app.js'));
+    const call = (globalThis as { joinbudBun?: (a: bigint, b: number) => Promise<bigint> })
+      .joinbudBun;
+    expect(await call?.(21n, 2)).toBe(42n);
+
+    // No live binding: no compute output at all.
+    writeFileSync(
+      join(root, 'app.ts'),
+      "import { scale } from 'virtual:joinbud/compute/accounting';\nconst unused = () => scale(1n, 1);\nconsole.log('no compute');\n",
+    );
+    const none = await build(options);
+    expect(none.outputs.some((o) => o.path.endsWith('.wasm'))).toBe(false);
+    expect(existsSync(join(root, 'dist/joinbud/compute-manifest.json'))).toBe(false);
+    const code = readFileSync(join(root, 'dist/app.js'), 'utf8');
+    expect(code).not.toContain('accounting#');
+    expect(code).not.toContain('WebAssembly');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 600_000);
