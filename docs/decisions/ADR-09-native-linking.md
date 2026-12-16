@@ -1,6 +1,6 @@
 # ADR-09: Consolidated native link target and dependency diagnostics
 
-- Status: Accepted for the browser build (2.2); server artifacts follow in 2.4 and 2.5
+- Status: Accepted
 - PRD: §23.2 item 9, D-09
 
 ## Context
@@ -20,20 +20,21 @@ Decided in iteration 2.0:
 Decided in iteration 2.2, the production pipeline of PRD 14.5:
 
 1. **Analysis pass.** When a build has a compute crate, the Vite plugin first runs the same build again in memory (`write: false`, same inline configuration) and records which binding ids survive in each environment.
-2. **Link.** For the browser environment it writes the generated entry and a `Cargo.toml` under `.joinbud/compute/<environment>/`, depending on the application's crate and on the same `joinbud-compute` that crate uses, and runs `cargo build --release --target wasm32-unknown-unknown` (profile: `opt-level = "s"`, LTO, `panic = "abort"`, stripped). One crate per application, one artifact.
+2. **Link.** For the browser environment it writes the generated entry and a `Cargo.toml` under `.joinbud/compute/<environment>/`, depending on the application's crate and on the same `joinbud-compute` that crate uses, and runs `cargo build --release --target wasm32-unknown-unknown` (profile: `opt-level = "s"`, LTO, `panic = "abort"`, stripped). One artifact per environment; 2.2 allowed one crate, later sections lift that.
 3. **Final pass.** The artifact is emitted as a hashed asset. Each generated binding carries a loader for that file, so the bundle and the module are tied to each other by name. A build with no live binding emits neither.
 4. **Verify.** The final bundle's live set must equal the analysis pass's. If it differs the build fails and writes nothing (A-36). A shrinking set is not relinked; it fails the same way.
 5. **Manifest.** `joinbud/compute-manifest.json` adds the artifact's file name, SHA-256, size, link profile and `rustc --version`.
 
-Server builds record their own live set and manifest but compile no module yet. No WASM optimizer is run: `wasm-opt` is not a dependency. Cargo's own cache under `.joinbud/compute/target` is the build cache.
+In 2.2 server builds recorded their live set but compiled no module; they do since 2.4, see below. No WASM optimizer is run: `wasm-opt` is not a dependency. Cargo's own cache under `.joinbud/compute/target` is the build cache.
 
 ## Alternatives considered
 
-To be recorded in Phase 2: one artifact per crate versus one per target/configuration; diagnostics for incompatible dependency graphs versus silent splitting.
+- One artifact per crate: more files to load and no shared Rust code between crates. Rejected for production; development uses it because relinking one crate is faster.
+- Splitting silently when crates need incompatible dependencies: rejected. `cargo` reports the conflict and the build fails.
 
 ## Consequences
 
-None for Phase 1 beyond keeping compute crates out of the Cargo workspace.
+A production build with compute runs the bundler twice and `cargo` once per environment. Compute crates stay out of the root Cargo workspace.
 
 ## Evidence
 
@@ -47,7 +48,7 @@ None for Phase 1 beyond keeping compute crates out of the Cargo workspace.
 - **The two passes share state through the process, not a closure.** The analysis build reads the configuration file again, which creates a second plugin instance; a closure flag would not be seen by it and the analysis would start another analysis. Each environment is analysed by building that same environment in memory.
 - **Names.** Generated bindings use generated local names and export them under the Rust-derived name, so no Rust name can collide with a local. Names JavaScript reserves, names that collide after camel-casing, and items under `#[cfg]` are refused with a diagnostic. An export counts as live only when its whole id is in the output, not when it is the start of a longer one.
 - **Process entry.** `computeEntry(roots, live, build, 'process')` generates a `main` that serves the same exports over standard input and output.
-- **Development** links every eligible export into one module and relinks on save. See ADR-10.
+- **Development** links every eligible export, one module per crate, and relinks on save. See ADR-10.
 
 ## Several crates, the native executable and Bun
 

@@ -1,6 +1,10 @@
 # Implementation status
 
-## Current phase on December 12, 2026
+## Current state on December 16, 2026
+
+Phase 1 is merged and released as 0.1.1. Phase 2 (optional Rust compute, iterations 2.0 to 2.7) is on branch `phase/2-rust-compute`, under review in [draft PR 17](https://github.com/knoxpo/joinbud/pull/17); its record starts at [Phase 2, iteration 2.0](#phase-2-iteration-20-on-december-16-2026) and its open limits are at the end of this page. Phase 3 (Go) has not started. The sections below are dated checkpoints in the order they happened; each describes the tree at that time, and a limit listed in one may be closed in a later one.
+
+## Phase 1 on December 12, 2026
 
 The working branch is `phase/1-foundation` in the original checkout. `main` points to the README-only base `049b935da4e701c81746b95b642e5cef2a116d48`. The three-phase plan and its dependency order are in the [roadmap](../ROADMAP.md). The foundation is under review in [draft PR 1](https://github.com/knoxpo/joinbud/pull/1). The [source ledger](../ROADMAP.md#source-ledger) records the v1.4 PRD, coding handoff and review headers and SHA-256 digests. Their reconciliation with this implementation is the [v1.4 review](reviews/phase-1-v1.4-review.md).
 
@@ -98,7 +102,7 @@ Branch `phase/2-rust-compute` from `v0.1.1`. Scope: the compute contract and the
 - `@joinbud/vite` takes a `compute` option, serves `virtual:joinbud/compute/<crate>`, and writes `joinbud/compute-manifest.json` from the bundled output.
 - Eleven liveness cases pass, including a generated entry compiled for `wasm32-unknown-unknown` whose only function export is the one live binding.
 
-Limits: a binding call rejects with `BACKEND_UNAVAILABLE` until 2.1; no TypeScript declarations are generated for virtual modules yet, so the fixtures are JavaScript; the manifest has no toolchain hash; `@joinbud/bun` has no compute support; nothing was run on Linux or Windows. Decisions are in ADR-07, ADR-08 and ADR-09.
+Limits at this checkpoint, all closed in later iterations except Windows: a binding call rejects with `BACKEND_UNAVAILABLE` until 2.1; no TypeScript declarations are generated for virtual modules yet, so the fixtures are JavaScript; the manifest has no toolchain hash; `@joinbud/bun` has no compute support; nothing was run on Linux or Windows. Decisions are in ADR-07, ADR-08 and ADR-09.
 
 ## Phase 2, iteration 2.1 on December 16, 2026
 
@@ -110,7 +114,7 @@ Scope: the typed bridge (PRD 20.3). TypeScript now calls Rust.
 - `@joinbud/vite` bindings carry their wire signature and declarations are written to `.joinbud/compute/`.
 - The contract test calls the compiled fixture through the real plugin output.
 
-Limits: an application must hand the compiled module to `provideCompute` itself, and nothing builds that module for it yet (2.2); there is no worker, so a long call blocks its thread (2.3); cancellation only suppresses delivery; the language server knows nothing about Rust bridges (LSP-20); `@joinbud/bun` has no compute support. CI now requires the `wasm32-unknown-unknown` target for the quality step.
+Limits at this checkpoint, all closed below: an application must hand the compiled module to `provideCompute` itself, and nothing builds that module for it yet (2.2); there is no worker, so a long call blocks its thread (2.3); cancellation only suppresses delivery; the language server knows nothing about Rust bridges (LSP-20); `@joinbud/bun` has no compute support. CI now requires the `wasm32-unknown-unknown` target for the quality step.
 
 ## Phase 2, iterations 2.2 to 2.7 on December 16, 2026
 
@@ -125,7 +129,7 @@ Scope: the rest of PRD 20.3. Rust compute works end to end and stays experimenta
 
 After 2.7, the items left open were closed:
 
-- **Several crates.** Every crate links into one module per environment (A-35).
+- **Several crates.** A production build links every crate into one module per environment (A-35). The dev server keeps one module per crate.
 - **Native executable.** `computeProcess: true` builds it for a server environment's live set.
 - **Bun.** `@joinbud/bun` takes `compute`; `build()` does the two passes.
 - **Pruning.** A dead service or unread computed no longer keeps bindings alive (A-30); unreachable members of a module-private service are blanked (A-31).
@@ -133,6 +137,20 @@ After 2.7, the items left open were closed:
 - **Browser.** Thread, worker and cancellation pass in Chromium for both bundlers.
 
 Compute-disabled control: default applications contain no compute file, loader or worker, and their bundle sizes are unchanged.
+
+Re-checked on December 16 at `4fad2e7`: `bun run quality`, `cargo test --workspace --locked`, `test:compute`, `analyze`, `verify:phase`, `routes:check`, `docs:check`, `test:compute:browser`, `test:lsp`, `test:cli`, `test:ssr` and `bench:sizes` all returned zero on macOS, and the Ubuntu job passed on the pull request. `benchmarks/compute.ts` reproduced the 2.7 figures within 10% with the same ratios. Bundle sizes for applications without compute: 5,035, 7,634 and 8,801 gzip bytes, unchanged from 0.1.1.
+
+Open against the PRD (not built):
+
+- **Benchmark protocol (PRD 19, A-43).** The compute comparison prints medians and archives nothing: no raw samples, checksums or 30 paired observations, one list size instead of the three B-COMPUTE sizes, no cost breakdown, no browser timing. Its figures are a smoke result.
+- **Release record (2.7).** No independent review of target claims, no accepted head or benchmark tag, no compute rows in the compatibility matrix.
+- **CLI (PRD 18.1).** No `joinbud compute check`, `build` or `inspect`; `joinbud doctor` does not check for `cargo` or the WebAssembly target; `joinbud analyze` has no compute report.
+- **SDK distribution.** `joinbud-compute` is not published to crates.io and the release script does not version it; an outside application needs a path or git dependency.
+- **Types.** No enums as discriminated unions; only `Vec<u8>` maps to a typed array; no per-field size limits beyond the 16 MiB message cap.
+- **Errors.** No `isComputeError` type guard, no generation in the error, no domain-error codes beyond the message string.
+- **Development.** Nothing in the browser listens for the `joinbud:compute` failure event, so a failed rebuild shows in the terminal only. Old generation files under `.joinbud/compute/dev` are not deleted.
+- **Tests that stop short.** Memory release under repeated work is not measured. Server and browser parity runs in one Bun process, not through a real server render and hydration. Hot replacement is driven by a real Vite server but without a browser page. No compute case in the packaged-consumer run. Build verification compares two scans of the bundle and does not read the linked module's export list.
+- **Local runs.** Without the `wasm32-unknown-unknown` target most compute tests return early and pass; only CI forces them.
 
 Open limits:
 

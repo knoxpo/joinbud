@@ -1,4 +1,4 @@
-# Phase 1 acceptance evidence (PRD §21)
+# Acceptance evidence (PRD §21)
 
 This ledger maps each Phase 1 row of [PRD §21](specification/v1.4/Joinbud_PRD.md) (A-01–A-96) to the automated test or recorded benchmark that exercises it. It was re-audited on branch `phase/1-review-fixes` against the tree after merging `phase/1-foundation` at `bdb38ff` (merge `f820601`), and re-checked in the December 13 peer review of pull request 2.
 
@@ -8,7 +8,7 @@ This ledger maps each Phase 1 row of [PRD §21](specification/v1.4/Joinbud_PRD.m
 
 Line numbers point to the `test(...)` / `fn` declaration or to the asserting line in scripts.
 
-**Not Phase 1:** A-28, A-29, A-30, A-31, A-32, A-33, A-34, A-35, A-36, A-37, A-38, A-39, A-40 (Phase 2/3), A-41 (Phase 3). A-42 and A-43 apply and are listed below.
+A-28 to A-40 belong to Phase 2 and are in the next section. A-41 belongs to Phase 3. A-42 and A-43 apply in every phase; their Phase 1 evidence is listed below and their Phase 2 gaps are in [status](status.md).
 
 ## Phase 2, iterations 2.0 to 2.7
 
@@ -28,7 +28,7 @@ A case marked partial or not started is an open limit of this phase, listed in [
 | A-37   | Covered | `tests/compute-contract.test.ts`: bigints, ranges, null, errors and invalid input                                                                                                                                                                    |
 | A-38   | Covered | `tests/compute-contract.test.ts` and `tests/compute-worker.test.ts`: one initialization, a trap replaces the instance, queued calls run in order, a running background call is interrupted. Arguments are copied, never transferred                  |
 | A-39   | Covered | `tests/compute-hmr.test.ts`: stable bindings, newest generation wins, a failed rebuild keeps the last good one, an in-flight call is cancelled and not replayed, signature change, rapid saves                                                       |
-| A-40   | Covered | `bun run analyze`, `bun run verify:phase`, `bun run bench:sizes`, the four no-output liveness cases, and `tests/compute-build.test.ts` "no worker script without compute"                                                                            |
+| A-40   | Covered | `bun run analyze`, `bun run verify:phase`, `bun run bench:sizes`, the four no-output liveness cases, and `tests/compute-build.test.ts` "DCE-05: with no live binding the output directory has no compute files"                                      |
 | LSP-20 | Covered | `cargo test -p joinbud-cli compute_bridges`: Rust-side reasons at the item, stale bindings and unexported imports in TypeScript, definition to the Rust function, and a record pointing outside the folder is ignored. Not run inside VS Code or Zed |
 
 **Summary:** 82 Evidenced · 0 Partial · 0 Missing (82 Phase 1 rows).

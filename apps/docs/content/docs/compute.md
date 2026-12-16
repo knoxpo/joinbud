@@ -14,7 +14,7 @@ A call crosses a boundary: arguments are validated and encoded, and the result i
 | Average of 10,000 numbers         |     6.2 µs |             83 µs |        93 µs |               104 µs |
 | 2,000,000 rounds of 64-bit mixing |  91,000 µs |          2,350 µs |     2,370 µs |             2,360 µs |
 
-The first two are slower in Rust because marshalling dominates. The third is about 39 times faster, because TypeScript needs `bigint` for 64-bit arithmetic. Measure your own workload before moving it.
+The first two are slower in Rust because marshalling dominates. The third is about 39 times faster, because TypeScript needs `bigint` for 64-bit arithmetic. These are medians from a short run on one machine, not an archived benchmark. Measure your own workload before moving it.
 
 ## Write the Rust side
 
@@ -68,7 +68,7 @@ export default {
 };
 ```
 
-Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. List as many crates as you need; they are linked into one module.
+Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. List as many crates as you need; a production build links them into one module.
 
 Import the generated bindings from a virtual module named after the crate. Types are written to `.joinbud/compute/<crate>.d.ts`; include that folder in your `tsconfig.json`.
 
@@ -82,7 +82,7 @@ Every binding is asynchronous, so it cannot be the body of a `computed`. Use [`c
 
 ## What the build does
 
-- **Development.** The dev server compiles one module with every exported function and serves it. Saving a Rust file rebuilds it. A new version is published only when the whole rebuild succeeded, so a compile error leaves the previous version running. Functions you already imported keep working and reach the new code.
+- **Development.** The dev server compiles one module per crate with every exported function and serves it. Saving a Rust file rebuilds it. A new version is published only when the whole rebuild succeeded, so a compile error leaves the previous version running. Functions you already imported keep working and reach the new code.
 - **Production.** The build runs twice. The first pass finds which bindings survive tree shaking. The module is then compiled with exactly those and emitted as a hashed asset that the bindings load on first use. `joinbud/compute-manifest.json` lists them with the module's hash. If no binding survives, the build contains no compute files at all.
 - **Server builds** get their own module, with only the functions the server bundle calls, carried inside the bundle.
 
@@ -121,15 +121,15 @@ A function is linked when code that survives bundling calls it. With `transforms
 
 A failed call rejects with a `ComputeError`. Branch on `code`:
 
-| Code                  | Meaning                                                               |
-| --------------------- | --------------------------------------------------------------------- |
-| `INPUT_INVALID`       | An argument has the wrong type or is out of range. Nothing was called |
-| `DOMAIN_ERROR`        | The Rust function returned `Err`. A `String` error is the message     |
-| `MODULE_TRAP`         | The Rust function panicked. The next call starts a fresh instance     |
-| `CANCELLED`           | The call was cancelled, or a newer module replaced it in development  |
-| `TIMEOUT`             | A background call exceeded `timeoutMs`                                |
-| `TRANSPORT_ERROR`     | The module could not be loaded, or a reply could not be read          |
-| `BACKEND_UNAVAILABLE` | No module is available, or it does not have this function             |
+| Code                  | Meaning                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `INPUT_INVALID`       | An argument has the wrong type or is out of range. Nothing was called                                                                 |
+| `DOMAIN_ERROR`        | The Rust function returned `Err`. A `String` error is the message                                                                     |
+| `MODULE_TRAP`         | The Rust function panicked. The next call starts a fresh instance                                                                     |
+| `CANCELLED`           | The call was cancelled, or a newer module replaced it in development                                                                  |
+| `TIMEOUT`             | A background or native-process call exceeded `timeoutMs`                                                                              |
+| `TRANSPORT_ERROR`     | The module could not be loaded, or a reply could not be read                                                                          |
+| `BACKEND_UNAVAILABLE` | No module is available, it does not have this function, 256 background calls are already waiting, or the native process keeps exiting |
 
 ::example compute-errors#invalid
 

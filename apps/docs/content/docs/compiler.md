@@ -39,11 +39,13 @@ export default defineConfig({
 });
 ```
 
-| Option       | Effect                                                                                                                             |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `routes`     | Generate the saved route contract configured by `joinbud.routes.json` before bundling, and regenerate it when route sources change |
-| `transforms` | Compile components marked with `'use joinbud'` and write a provider analysis report for production builds                          |
-| `compiler`   | Native compiler settings: `binary` (path to `joinbud-compiler`), `timeoutMs` per operation and `maxPending` concurrent analyses    |
+| Option           | Effect                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`         | Generate the saved route contract configured by `joinbud.routes.json` before bundling, and regenerate it when route sources change |
+| `transforms`     | Compile components marked with `'use joinbud'` and write a provider analysis report for production builds                          |
+| `compiler`       | Native compiler settings: `binary` (path to `joinbud-compiler`), `timeoutMs` per operation and `maxPending` concurrent analyses    |
+| `compute`        | Rust crates whose exported functions become importable bindings. See [Rust compute](/docs/compute)                                 |
+| `computeProcess` | Also build a native executable for the functions a server build calls                                                              |
 
 The `joinbud` CLI sets `JOINBUD_COMPILER` for every Bun process it starts, and the configuration above, which `joinbud create` writes for you, passes it to the plugin, so builds always use the compiler that matches your CLI. A feature you enable fails explicitly if the native compiler is unavailable. When `binary` is not set, the plugin reads `JOINBUD_COMPILER` itself, so running Vite or Bun directly works as long as that variable names the compiler.
 
@@ -105,7 +107,7 @@ For full control, add the plugin to your own `Bun.build` call. A `browser` targe
 
 ::example bun-build#plugin
 
-The plugin takes the same `routes`, `transforms` and `compiler` options as the Vite plugin, plus `root` (default: the working directory) and `inspect`, which keeps the development inspection hooks in the bundle (default `false`).
+The plugin takes the same `routes`, `transforms`, `compiler` and `compute` options as the Vite plugin, plus `root` (default: the working directory) and `inspect`, which keeps the development inspection hooks in the bundle (default `false`).
 
 ## Route generation
 

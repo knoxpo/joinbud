@@ -50,6 +50,7 @@ To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn
 | `@joinbud/devtools`                  | Development-time inspection                                                              |
 | `@joinbud/compiler`, `@joinbud/vite` | Native compiler host and Vite integration                                                |
 | `@joinbud/bun`                       | Bun bundler integration with the same compiler features                                  |
+| `@joinbud/compute`                   | Optional runtime for functions written in Rust: codecs, worker, native process           |
 
 ## Editors
 

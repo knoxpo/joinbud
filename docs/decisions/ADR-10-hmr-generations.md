@@ -1,6 +1,6 @@
 # ADR-10: HMR generation publication and declared-state migration
 
-- Status: Accepted for TypeScript services and forms; compute generations deferred to Phase 2
+- Status: Accepted
 - PRD: §23.2 item 10
 - Detail: [CLI and HMR guide](../cli-hmr.md)
 
@@ -24,7 +24,7 @@ Hot updates must keep the last good build when a rebuild fails, avoid replaying 
 
 ## Consequences
 
-Route HMR is covered by ADR-17. Compute generation staging waits for Phase 2.
+Route HMR is covered by ADR-17. Compute generations are described below.
 
 ## Evidence
 
@@ -35,7 +35,7 @@ Route HMR is covered by ADR-17. Compute generation staging waits for Phase 2.
 
 The same rule as for routes applies to Rust compute: publish only a complete generation, keep the last good one.
 
-- While serving, the Vite plugin compiles one module with every eligible export (liveness is a production concern) and serves it at `/@joinbud/compute/<module>.wasm`. Server environments read the same file from `.joinbud/compute/dev/`.
+- While serving, the Vite plugin compiles one module per crate with every eligible export (liveness is a production concern) and serves it at `/@joinbud/compute/<module>.wasm`. Server environments read the same file from `.joinbud/compute/dev/`.
 - Saving a `.rs` file or `Cargo.toml` in the crate queues a rebuild. Interface discovery and compilation both finish before anything is published; then the interface, the module, the declarations and the generation number change together and the bindings module is reloaded. Saves that arrive during a rebuild are collapsed: an overtaken rebuild does not publish.
 - A rebuild that fails publishes nothing. The previous generation keeps serving and a `joinbud:compute` event carries the error.
 - Development bindings are stable proxies. They register their generation with the runtime (`registerCompute`) and call through it by module and export name (`invoke`), so a function imported before an edit reaches the newest module without its importers reloading.

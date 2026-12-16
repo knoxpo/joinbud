@@ -1,6 +1,6 @@
 # ADR-08: Compute ABI, schema, async/sync APIs, transfer and cancellation
 
-- Status: Accepted (2.0 to 2.3). Borrowed buffers, stateful handles and shared memory are not offered.
+- Status: Accepted. Borrowed buffers, stateful handles and shared memory are not offered.
 - PRD: §23.2 item 8, D-06, D-05
 
 ## Context
@@ -14,16 +14,16 @@ Decided in iteration 2.0:
 - A compute crate marks functions with `#[export]` and boundary types with `#[derive(ComputeType)]` (`compute/joinbud-compute`). The attributes declare eligibility only. They pass the item through unchanged and export nothing.
 - The native compiler reads the crate's source with `syn` into a versioned, language-neutral interface (`crates/joinbud-analysis/src/compute.rs`, `COMPUTE_ABI = 1`): module name, exports with a stable id `<module>#<rust path>`, parameters, result, error type, the records they mention, and source documentation. Nothing is compiled to produce it.
 - Supported value types follow PRD 16.3: `bool`, `String`, fixed-width integers up to 32 bits, `i64`/`u64` as bigint, `f32`/`f64`, `Vec<u8>` as bytes, `Option<T>`, `Vec<T>` and records with named public fields. `usize`/`isize`, references, generics, methods, async and unsafe functions are rejected with a diagnostic naming the item.
-- A call from TypeScript is asynchronous. Until the bridge exists it rejects with `BACKEND_UNAVAILABLE`.
+- A call from TypeScript is asynchronous. Without a module to run, it rejects with `BACKEND_UNAVAILABLE`.
 
 Decided in iteration 2.1:
 
 - **A first-party codec, no `wasm-bindgen`.** Values cross as bytes in a fixed layout: little-endian, declaration order, no names. `bool` is one byte; integers and floats are their fixed width; `String`, bytes and `Vec<T>` are a `u32` count followed by the content; `Option<T>` is a tag byte and then the value; a record is its fields in order. 64-bit integers, NaN and negative zero cross exactly. Rust implements it in `joinbud-compute` (`Wire`, with `#[derive(ComputeType)]` for records); TypeScript implements it in `@joinbud/compute`, driven by a signature the generated binding carries.
-- **Calling convention.** The entry exports `jb_alloc` and `jb_free` and one wrapper per live binding, taking a pointer and a length and returning the reply as pointer and length packed in a `u64`. The reply's first byte is its status: value, the function's error, or unreadable arguments. The compiled module has no imports.
+- **Calling convention.** The entry exports `jb_alloc` and `jb_free` and one wrapper per live binding, taking a pointer and a length and returning the reply as pointer and length packed in a `u64`. The reply's first byte is its status: value, the function's error, unreadable arguments, or an export the module does not have (reported as `BACKEND_UNAVAILABLE`). The compiled module has no imports.
 - **Validation happens in TypeScript before the call.** Integers are range-checked, 64-bit values must be bigints, and a failure names the argument path. The Rust side checks again, since JavaScript callers can bypass the types.
-- **Errors.** Rejections are `ComputeError` with a stable `code`: `INPUT_INVALID`, `DOMAIN_ERROR` (a Rust `Err`, whose string becomes the message), `MODULE_TRAP` (a panic; the instance is discarded and the next call starts a fresh one), `TRANSPORT_ERROR`, `BACKEND_UNAVAILABLE` and `CANCELLED`. `TIMEOUT` is reserved.
+- **Errors.** Rejections are `ComputeError` with a stable `code`: `INPUT_INVALID`, `DOMAIN_ERROR` (a Rust `Err`, whose string becomes the message), `MODULE_TRAP` (a panic; the instance is discarded and the next call starts a fresh one), `TRANSPORT_ERROR`, `BACKEND_UNAVAILABLE`, `CANCELLED` and, from 2.3, `TIMEOUT`.
 - **Instantiation.** Nothing is loaded until the first call; concurrent first calls share one instantiation; a failed load is not cached.
-- **Cancellation** so far only suppresses delivery. Messages are capped at 16 MiB on both sides.
+- **Cancellation** in 2.1 only suppressed delivery; 2.3 below adds interruption. Messages are capped at 16 MiB on both sides.
 - **Declarations** are generated from the interface, documented from the Rust source, and written to `.joinbud/compute/<module>.d.ts`.
 
 Why not `wasm-bindgen`: it turns Rust structs into JavaScript classes with their own lifetime, where the contract here is plain records with exact integers and stable error codes (PRD 16.2). The codec is about 250 lines on each side and needs no build tool beyond `cargo`.
@@ -32,18 +32,20 @@ Decided in iteration 2.3, background execution:
 
 - **One shared worker, one call at a time.** `{ background: true }` runs a call in a module worker. The calling thread compiles the module once and posts it; the worker makes its own instance. The queue lives on the calling thread and holds at most 256 waiting calls; past that a call is refused with `BACKEND_UNAVAILABLE`.
 - **Three cancellation levels.** A call cancelled while queued is never sent. A running background call is interrupted by terminating the worker, which is safe because nothing else is running in it; the next call starts a fresh worker and instance. A call running on the calling thread cannot be interrupted, so only its result is dropped.
-- **`timeoutMs`** applies to background calls, stops the call the same way and rejects with `TIMEOUT`.
+- **`timeoutMs`** applies to background calls and to the process transport, stops the call the same way and rejects with `TIMEOUT`.
 - **Buffers are copied.** Arguments are encoded into the runtime's own buffer, which is what gets transferred to the worker, so nothing the caller holds is detached. There is no borrowed view into module memory and no transfer of caller buffers.
 - **No stateful handles.** Every value crosses by copy, so there is nothing generation-bound to dispose. A trap discards the instance; the compiled module is kept and re-instantiated.
 - Validation, encoding and decoding stay on the calling thread; the worker only moves bytes.
 
 ## Alternatives considered
 
-To be recorded when Phase 2 starts: wasm-bindgen generated glue versus a first-party IR and codec generator; copy versus transfer versus borrow for buffers; cooperative versus interrupting cancellation.
+- `wasm-bindgen` generated glue: rejected, see "Why not `wasm-bindgen`" above.
+- Transferring or borrowing caller buffers: not offered. Copying keeps the caller's buffers usable and leaves nothing to dispose. The measured cost is in `benchmarks/compute.ts` (a 10,000-number list costs about 80 µs to marshal).
+- Cooperative cancellation inside Rust: needs every function to poll a flag. Terminating the worker interrupts any function and is safe because the worker runs one call at a time.
 
 ## Consequences
 
-Phase 1 must stay free of compute and WASM paths so this decision is not constrained early.
+Small calls are slower than the same work in TypeScript because marshalling dominates; compute pays off for CPU-bound work. Applications that do not use compute stay free of compute and WASM paths (A-40).
 
 ## Evidence
 

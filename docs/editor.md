@@ -54,7 +54,7 @@ The VS Code prototype launches the configured native binary with `lsp --stdio` a
 | 1.L3 | Fresh native launches from both editors with TypeScript and Biome active. Verify ordinary completion/rename, formatting and TS diagnostics alongside Joinbud features. Inspect the Zed adapter and dependency graph independently and build the default workspace without its target.                                                |
 | 1.L4 | Record versions and eligible platforms, actual installation workflows, startup, indexing, edit-to-diagnostic and completion latency, cancellation, peak memory and repeated workspace cleanup. Pair measurements with identical editor, TypeScript, Biome, project data and edit sequences. Retain raw samples and run instructions. |
 
-Phase 2 extends this shared analyzer with Rust bridge signatures, ABI errors, generated-binding origins and native build status. Phase 3 extends those contracts to Go. Language-specific Rust and Go editing stays with the established host tooling. Each optional compute phase remains gated by its parent head.
+Phase 2 extends this shared analyzer to Rust bridges (LSP-20): the reason a Rust item is not exported (`JB-COMPUTE-001`), generated bindings that no longer match the crate (`JB-COMPUTE-002`), an import the crate does not export (`JB-COMPUTE-003`), and definition from a binding to its Rust function. Native build status is not reported in the editor. Phase 3 extends those contracts to Go. Language-specific Rust and Go editing stays with the established host tooling. Each optional compute phase remains gated by its parent head.
 
 ## macOS host checks on December 12, 2026
 

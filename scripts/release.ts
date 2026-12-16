@@ -4,7 +4,7 @@
  *   bun scripts/release.ts version <x.y.z>   bump every manifest and date the CHANGELOG.md section
  *   bun scripts/release.ts check             verify all versions agree and CHANGELOG.md covers them
  *   bun scripts/release.ts notes             print this version's CHANGELOG.md section
- *   bun scripts/release.ts npm               pack the 13 framework packages and @joinbud/cli
+ *   bun scripts/release.ts npm               pack the framework packages and @joinbud/cli
  *   bun scripts/release.ts native            build this host's CLI archive and npm platform package
  *   bun scripts/release.ts editors           package the VS Code .vsix and the Zed component
  *   bun scripts/release.ts sums              write SHA256SUMS for the GitHub release assets
