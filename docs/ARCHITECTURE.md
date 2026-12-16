@@ -44,11 +44,11 @@ These must not be imported from runtime barrels. `scripts/phase-dependencies.ts`
 
 ## Native crates
 
-| Crate              | Responsibility                                                                                                                                                        | Depends on                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `joinbud-analysis` | Shared framework analysis on Oxc: route catalog, route project loading, DI and component facts, transforms, rule codes, Rust compute discovery and generated bindings | Oxc 0.162.0 crates, `serde_json` |
-| `joinbud-compiler` | `joinbud-compiler` binary and library: framed stdio protocol, transforms, route contract generation, `computeDiscover` and `computeEntry`                             | analysis, `sha2`                 |
-| `joinbud-cli`      | `joinbud` binary: `create`, `dev`, `check`, `build`, `preview`, `test`, `bench`, `analyze`, `doctor`, `package`, `routes generate/check`, `lsp --stdio`               | analysis, compiler, `url`        |
+| Crate              | Responsibility                                                                                                                                                                                                 | Depends on                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `joinbud-analysis` | Shared framework analysis on Oxc: route catalog, route project loading, DI and component facts, transforms, rule codes, Rust compute discovery and generated bindings                                          | Oxc 0.162.0 crates, `serde_json` |
+| `joinbud-compiler` | `joinbud-compiler` binary and library: framed stdio protocol, transforms, route contract generation, `computeDiscover` and `computeEntry` (entry source and its Cargo manifest, read through `cargo metadata`) | analysis, `sha2`                 |
+| `joinbud-cli`      | `joinbud` binary: `create`, `dev`, `check`, `build`, `preview`, `test`, `bench`, `analyze`, `doctor`, `package`, `compute check/inspect/build`, `routes generate/check`, `lsp --stdio`                         | analysis, compiler, `url`        |
 
 Direction: `joinbud-cli` → `joinbud-compiler` → `joinbud-analysis`. Both the compiler and the language server call the same analysis code, so rule codes and spans agree ([ADR-18](decisions/ADR-18-language-server-and-shared-analysis.md)).
 

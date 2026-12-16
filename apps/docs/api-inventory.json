@@ -352,6 +352,25 @@
     "examples": ["/docs/examples/bun-build"]
   },
   {
+    "name": "buildComputeEntry",
+    "description": "Write the entry crate the native compiler generated and compile it: the whole of linking\none compute artifact.",
+    "signature": "export declare function buildComputeEntry(entry: {\n    source: string;\n    manifest: string;\n}, dir: string, target: string, kind?: 'wasm' | 'process', live?: readonly string[], options?: ComputeCompileOptions): Promise<{\n    bytes: Buffer;\n    toolchain: string;\n    optimizer?: string;\n    lockSha256: string;\n    configSha256: string;\n}>;",
+    "notes": [
+      "@param entry - Result of the compiler host's `computeEntry`.",
+      "@param dir - Directory to write the entry crate into.",
+      "@param target - Cargo target directory.",
+      "@param kind - `wasm` or `process`, the same kind the entry was generated for.",
+      "@param live - Export ids the module must contain.",
+      "@param options - Optimizer and cross-compilation target.",
+      "@returns The artifact, and `configSha256`: a hash of everything besides the sources and the\nlive set that decides the output (profile, dependency specification, target, optimizer)."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
     "name": "BuildOptions",
     "description": "Options for {@link build}: the Joinbud plugin options plus the Bun build settings to use.",
     "signature": "export interface BuildOptions extends JoinbudOptions {\n    entrypoints?: string[];\n    outdir?: string;\n    config?: Omit<BuildConfig, 'entrypoints' | 'outdir'>;\n}",
@@ -410,8 +429,14 @@
       },
       {
         "name": "compute",
-        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls. Used\nas a plain plugin (`Bun.build`, the development server) the module exports every eligible\nfunction, because a plugin cannot see Bun's output. Compiling needs `cargo` and the\n`wasm32-unknown-unknown` target.",
+        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls, and so\ndoes the plugin on its own in `Bun.build`, by bundling once in memory first. Under Bun's\ndevelopment server the module exports every eligible function. Compiling needs `cargo`\nand the `wasm32-unknown-unknown` target.",
         "signature": "compute?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "computeOptimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
+        "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
         "notes": []
       }
     ],
@@ -538,13 +563,14 @@
   {
     "name": "compileComputeEntry",
     "description": "Build the entry crate in `dir` with cargo, after any build already running.",
-    "signature": "export declare function compileComputeEntry(dir: string, target: string, kind?: 'wasm' | 'process', live?: readonly string[]): Promise<{\n    bytes: NonSharedBuffer;\n    toolchain: string;\n}>;",
+    "signature": "export declare function compileComputeEntry(dir: string, target: string, kind?: 'wasm' | 'process', live?: readonly string[], options?: ComputeCompileOptions): Promise<ComputeArtifact>;",
     "notes": [
       "@param dir - Directory holding the generated `Cargo.toml` and entry source.",
       "@param target - Cargo target directory, shared between builds for caching.",
       "@param kind - `wasm` for the WebAssembly module, `process` for the native executable.",
       "@param live - Export ids the module must contain, no more and no fewer. Checked against\nthe linked WebAssembly module's own export list; a difference fails the build.",
-      "@returns The artifact's bytes and the `rustc --version` that built it."
+      "@param options - Optimizer and cross-compilation target.",
+      "@returns The artifact with the toolchain and lockfile that produced it."
     ],
     "packageName": "@joinbud/compiler",
     "interfaceTable": false,
@@ -566,7 +592,7 @@
   {
     "name": "CompilerHost",
     "description": "Owns one lazy native compiler process and a single current build generation.",
-    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;\n    close(): void;\n}",
+    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<{\n        source: string;\n        manifest: string;\n    }>;\n    close(): void;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -619,13 +645,13 @@
       {
         "name": "computeEntry",
         "description": "Generate the Rust entry point that exports exactly the given bindings.",
-        "signature": "computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;",
+        "signature": "computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<{\n    source: string;\n    manifest: string;\n}>;",
         "notes": [
           "@param roots - Absolute directory of each crate linked into the one artifact.",
           "@param live - Export ids retained by the application build.",
           "@param buildGeneration - Current generation from beginBuild.",
           "@param kind - `wasm` for a WebAssembly module (the default), `process` for a native\nexecutable that serves calls over standard input and output.",
-          "@returns Rust source for the application's link target."
+          "@returns The application's link target as a crate: Rust `source` and Cargo `manifest`.\nHand it to `buildComputeEntry`. Reading the crates' dependencies runs `cargo metadata`."
         ]
       },
       {
@@ -740,6 +766,42 @@
     "examples": []
   },
   {
+    "name": "ComputeArtifact",
+    "description": "A compiled entry crate.",
+    "signature": "export interface ComputeArtifact {\n    bytes: Buffer;\n    toolchain: string;\n    optimizer?: string;\n    lockSha256: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "bytes",
+        "description": "The WebAssembly module or the native executable.",
+        "signature": "bytes: Buffer;",
+        "notes": []
+      },
+      {
+        "name": "toolchain",
+        "description": "`rustc --version` of the compiler that built it.",
+        "signature": "toolchain: string;",
+        "notes": []
+      },
+      {
+        "name": "optimizer",
+        "description": "`wasm-opt --version`, when the module was optimized.",
+        "signature": "optimizer?: string;",
+        "notes": []
+      },
+      {
+        "name": "lockSha256",
+        "description": "SHA-256 of the entry crate's `Cargo.lock`: every dependency version that was linked.",
+        "signature": "lockSha256: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "computeBindings",
     "description": "JavaScript source of the production bindings for one compute crate.",
     "signature": "export declare function computeBindings(found: ComputeInterface, source: string | undefined): string;",
@@ -783,6 +845,30 @@
       }
     ],
     "examples": ["/docs/examples/compute-resource"]
+  },
+  {
+    "name": "ComputeCompileOptions",
+    "description": "How the entry crate is compiled, beyond which exports it holds.",
+    "signature": "export interface ComputeCompileOptions {\n    optimize?: boolean | string;\n    triple?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "optimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the WebAssembly module after linking: `true` finds\n`wasm-opt` on the PATH, a string is the path of the executable. Off by default, so a build\ndoes not depend on a tool the machine may not have; when asked for and missing, the build\nfails.",
+        "signature": "optimize?: boolean | string;",
+        "notes": []
+      },
+      {
+        "name": "triple",
+        "description": "Native executable only: the Rust target triple to build for, such as\n`x86_64-unknown-linux-gnu`. The target and a linker for it must be installed. Without it\nthe executable is built for the machine that runs the build.",
+        "signature": "triple?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "ComputeCrate",
@@ -835,21 +921,6 @@
     ]
   },
   {
-    "name": "computeEntryManifest",
-    "description": "Cargo manifest of the generated entry crate. It depends on every compute crate of the\napplication and on the same joinbud-compute they use.",
-    "signature": "export declare function computeEntryManifest(crates: readonly ComputeCrate[], kind?: 'wasm' | 'process'): Promise<string>;",
-    "notes": [
-      "@param crates - The application's compute crates.",
-      "@param kind - `wasm` for a WebAssembly library, `process` for a native executable.",
-      "@returns Manifest source."
-    ],
-    "packageName": "@joinbud/compiler",
-    "interfaceTable": false,
-    "runtimeEntry": true,
-    "members": [],
-    "examples": ["/docs/examples/compute-custom-build"]
-  },
-  {
     "name": "ComputeError",
     "description": "The rejection of a failed compute call. Branch on `code`, never on the message.",
     "signature": "export declare class ComputeError extends Error {\n    readonly code: ComputeErrorCode;\n    readonly exportId: string;\n    readonly details?: unknown;\n    generation?: number;\n    constructor(code: ComputeErrorCode, exportId: string, message: string, details?: unknown);\n}",
@@ -874,7 +945,7 @@
   {
     "name": "ComputeExport",
     "description": "One Rust function a compute crate offers for binding.",
-    "signature": "export interface ComputeExport {\n    id: string;\n    name: string;\n    docs: string;\n    params: readonly {\n        name: string;\n        type: ComputeValueType;\n    }[];\n    result: ComputeValueType;\n    error: ComputeValueType | null;\n}",
+    "signature": "export interface ComputeExport {\n    id: string;\n    name: string;\n    docs: string;\n    params: readonly ComputeField[];\n    result: ComputeValueType;\n    error: ComputeValueType | null;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -901,7 +972,7 @@
       {
         "name": "params",
         "description": "Parameters in order.",
-        "signature": "params: readonly {\n    name: string;\n    type: ComputeValueType;\n}[];",
+        "signature": "params: readonly ComputeField[];",
         "notes": []
       },
       {
@@ -920,9 +991,39 @@
     "examples": []
   },
   {
+    "name": "ComputeField",
+    "description": "A parameter of an export, or a field of a struct or enum variant.",
+    "signature": "export interface ComputeField {\n    name: string;\n    type: ComputeValueType;\n    max?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Name in TypeScript. A positional field of an enum variant is its index.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "type",
+        "description": "Its type.",
+        "signature": "type: ComputeValueType;",
+        "notes": []
+      },
+      {
+        "name": "max",
+        "description": "Longest accepted length, from `#[compute(max = N)]` in the Rust source.",
+        "signature": "max?: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "ComputeInterface",
     "description": "The compute contract read from one Rust crate.",
-    "signature": "export interface ComputeInterface {\n    abi: number;\n    module: string;\n    exports: readonly ComputeExport[];\n    types: readonly {\n        name: string;\n        fields: readonly {\n            name: string;\n            type: ComputeValueType;\n        }[];\n        variants?: readonly {\n            name: string;\n            fields: readonly {\n                name: string;\n                type: ComputeValueType;\n            }[];\n        }[];\n    }[];\n    declarations: string;\n    diagnostics: readonly {\n        file: string;\n        item: string;\n        message: string;\n    }[];\n}",
+    "signature": "export interface ComputeInterface {\n    abi: number;\n    module: string;\n    exports: readonly ComputeExport[];\n    types: readonly {\n        name: string;\n        fields: readonly ComputeField[];\n        variants?: readonly {\n            name: string;\n            fields: readonly ComputeField[];\n        }[];\n    }[];\n    declarations: string;\n    diagnostics: readonly {\n        file: string;\n        item: string;\n        message: string;\n    }[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -949,7 +1050,7 @@
       {
         "name": "types",
         "description": "Structs and enums the exports mention. A struct has `fields` in wire order; an enum has\n`variants` in wire order, each with its own fields.",
-        "signature": "types: readonly {\n    name: string;\n    fields: readonly {\n        name: string;\n        type: ComputeValueType;\n    }[];\n    variants?: readonly {\n        name: string;\n        fields: readonly {\n            name: string;\n            type: ComputeValueType;\n        }[];\n    }[];\n}[];",
+        "signature": "types: readonly {\n    name: string;\n    fields: readonly ComputeField[];\n    variants?: readonly {\n        name: string;\n        fields: readonly ComputeField[];\n    }[];\n}[];",
         "notes": []
       },
       {
@@ -1090,8 +1191,8 @@
   },
   {
     "name": "ComputeShape",
-    "description": "Layout of one value on the wire. A scalar is named by its Rust type; `option`, `list` and\n`record` wrap other shapes, a record listing its fields in order. An `enum` lists its\nvariants in order, each with its fields; a value is an object whose `kind` names the variant.",
-    "signature": "export type ComputeShape = 'bool' | 'string' | 'bytes' | 'u8' | 'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64' | readonly [\n    'option',\n    ComputeShape\n] | readonly [\n    'list',\n    ComputeShape\n] | readonly [\n    'record',\n    readonly (readonly [\n        string,\n        ComputeShape\n    ])[]\n] | readonly [\n    'enum',\n    readonly (readonly [\n        string,\n        readonly (readonly [\n            string,\n            ComputeShape\n        ])[]\n    ])[]\n];",
+    "description": "Layout of one value on the wire. A scalar is named by its Rust type; `option`, `list` and\n`record` wrap other shapes, a record listing its fields in order. An `enum` lists its\nvariants in order, each with its fields; a value is an object whose `kind` names the variant.\nA `buffer` is a typed array of the named number type, and `max` limits the length of the\nstring, bytes, list or buffer it wraps.",
+    "signature": "export type ComputeShape = 'bool' | 'string' | 'bytes' | 'u8' | 'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64' | readonly [\n    'option',\n    ComputeShape\n] | readonly [\n    'list',\n    ComputeShape\n] | readonly [\n    'buffer',\n    'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64'\n] | readonly [\n    'max',\n    number,\n    ('string' | 'bytes' | readonly [\n        'list',\n        ComputeShape\n    ] | readonly [\n        'buffer',\n        keyof typeof TYPED\n    ])\n] | readonly [\n    'record',\n    readonly (readonly [\n        string,\n        ComputeShape\n    ])[]\n] | readonly [\n    'enum',\n    readonly (readonly [\n        string,\n        readonly (readonly [\n            string,\n            ComputeShape\n        ])[]\n    ])[]\n];",
     "notes": [],
     "packageName": "@joinbud/compute",
     "interfaceTable": false,
@@ -1153,7 +1254,7 @@
   },
   {
     "name": "ComputeValueType",
-    "description": "A value type in a compute contract, as the native compiler describes it. `kind` is one of\n`bool`, `string`, `int`, `bigInt`, `float`, `bytes`, `option`, `list` or `record`.",
+    "description": "A value type in a compute contract, as the native compiler describes it. `kind` is one of\n`bool`, `string`, `int`, `bigInt`, `float`, `bytes`, `option`, `list`, `buffer` or `record`.",
     "signature": "export interface ComputeValueType {\n    kind: string;\n    rust?: string;\n    of?: ComputeValueType;\n    name?: string;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
@@ -1168,7 +1269,7 @@
       },
       {
         "name": "rust",
-        "description": "Rust type name of a number, such as `u32`.",
+        "description": "Rust type name of a number, or of a buffer's elements, such as `u32`.",
         "signature": "rust?: string;",
         "notes": []
       },
@@ -1652,7 +1753,7 @@
   },
   {
     "name": "encodeComputeValue",
-    "description": "Turn a compute value into plain JSON without losing anything: a bigint, bytes, NaN, an\ninfinity or negative zero becomes a tagged record that {@link decodeComputeValue} restores.",
+    "description": "Turn a compute value into plain JSON without losing anything: a bigint, bytes, a numeric\nbuffer, NaN, an infinity or negative zero becomes a tagged record that {@link decodeComputeValue} restores.",
     "signature": "export declare function encodeComputeValue(value: unknown): unknown;",
     "notes": ["@param value - A value a compute function returned.", "@returns JSON-safe data."],
     "packageName": "@joinbud/compute/resource",
@@ -3135,7 +3236,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Bun build.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
     "notes": [],
     "packageName": "@joinbud/bun",
     "interfaceTable": true,
@@ -3173,8 +3274,14 @@
       },
       {
         "name": "compute",
-        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls. Used\nas a plain plugin (`Bun.build`, the development server) the module exports every eligible\nfunction, because a plugin cannot see Bun's output. Compiling needs `cargo` and the\n`wasm32-unknown-unknown` target.",
+        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls, and so\ndoes the plugin on its own in `Bun.build`, by bundling once in memory first. Under Bun's\ndevelopment server the module exports every eligible function. Compiling needs `cargo`\nand the `wasm32-unknown-unknown` target.",
         "signature": "compute?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "computeOptimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
+        "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
         "notes": []
       }
     ],
@@ -3183,7 +3290,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Vite project.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean;\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean | {\n        target: string;\n    };\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
     "notes": [],
     "packageName": "@joinbud/vite",
     "interfaceTable": true,
@@ -3215,8 +3322,14 @@
       },
       {
         "name": "computeProcess",
-        "description": "Also build a native executable serving the live functions of each server environment,\nwritten to `joinbud/compute-server` in its output directory (`.exe` on Windows). Hand its\npath to `provideComputeProcess` from `@joinbud/compute/process`. It is built for the\nmachine running the build.",
-        "signature": "computeProcess?: boolean;",
+        "description": "Also build a native executable serving the live functions of each server environment,\nwritten to `joinbud/compute-server` in its output directory (`.exe` on Windows). Hand its\npath to `provideComputeProcess` from `@joinbud/compute/process`. `true` builds it for the\nmachine running the build; `{ target }` names a Rust target triple to build for instead,\nwhich needs that target and a linker for it installed.",
+        "signature": "computeProcess?: boolean | {\n    target: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "computeOptimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. The manifest records its version. Off by\ndefault; when asked for and missing, the build fails.",
+        "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
         "notes": []
       }
     ],

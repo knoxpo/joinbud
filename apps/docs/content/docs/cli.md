@@ -20,6 +20,7 @@ Application commands run in the nearest directory, at or above the current one, 
 | `joinbud doctor [--editor]`                             | Diagnose the local toolchain                                   |
 | `joinbud compute check <crate>...`                      | Report Rust functions that cannot be bound, and stale bindings |
 | `joinbud compute inspect <crate>... [--json]`           | Print the bindings a Rust compute crate offers                 |
+| `joinbud compute build <crate>... [--out <file>]`       | Link every Rust export into one `.wasm`                        |
 | `joinbud routes generate \| check`                      | Write or verify the saved route contract                       |
 | `joinbud lsp --stdio`                                   | Run the language server                                        |
 | `joinbud --version`                                     | Print version information                                      |
@@ -76,6 +77,8 @@ Run the `test` or `bench` script from `package.json` with `bun run` and exit wit
 
 Lists every file of the last production build with its size in bytes and why it is included, followed by the compiler's provider decisions from the build report and from the current sources. `--json` prints the same data as JSON, plus the sizes of the native executables. Run `joinbud build` first.
 
+When the build has a compute manifest (`joinbud/compute-manifest.json`), the report ends with a **Compute** section: the target, one line for the module and one for the native executable if there is one (file, size, the start of its SHA-256, the Rust toolchain), then each linked function with the reason it was kept. `--json` has the whole manifest under `compute`; the key is `null` for a build without compute. Only the file is read; no Rust tool runs.
+
 ## joinbud package
 
 ```sh
@@ -94,11 +97,13 @@ The server answers `GET` and `HEAD` for the listed files, serves `index.html` fo
 
 ## joinbud compute
 
-For applications that use [Rust compute](compute.md). Neither command compiles anything.
+For applications that use [Rust compute](compute.md). `check` and `inspect` compile nothing; `build` runs `cargo`.
 
 `joinbud compute check <crate>...` reads each crate and prints one line per crate with its number of exported functions. Every item marked `#[export]` or `#[derive(ComputeType)]` that cannot cross the boundary is printed as `path:line:column: reason`, and so are generated bindings in `.joinbud/compute` that no longer match the crate. Any of these makes the command exit with status 1, so it can run in CI.
 
 `joinbud compute inspect <crate>...` prints each binding: its id, its TypeScript name and types, and its error type. `--json` prints the whole contract.
+
+`joinbud compute build <crate>... [--out <file>]` links every exported function of the named crates into one WebAssembly module and prints the file's path and size, then one export id per line. The default file is `.joinbud/compute/build/compute.wasm`; `--out` is relative to the current directory and its folder must exist. Use the module with `provideCompute` when you host it yourself, or in tests. It differs from `joinbud build`, which links only the functions the bundled application calls: this command does no liveness analysis, does not run `wasm-opt` and writes no manifest. It needs `cargo` and the `wasm32-unknown-unknown` target, and fails when no crate has an exported function.
 
 ## joinbud doctor
 

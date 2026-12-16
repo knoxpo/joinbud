@@ -151,22 +151,37 @@ Closed after that check, on December 16:
 - **Tests.** A server bundle computes a result and Chromium shows it without loading WebAssembly, with the same error code and message on both sides. Three hundred calls with 800 kB of arguments do not grow memory, on the thread and in the worker. The native-process queue is bounded at 256. A built server bundle runs from a copy outside the repository with an empty environment. A missing WebAssembly target now fails the compute tests instead of skipping them; set `JOINBUD_SKIP_COMPUTE_TARGET=1` to skip.
 - **Release script.** The compute crates' version is checked with the others.
 
+Closed after that, in the working tree on December 16:
+
+- **Types.** `joinbud_compute::Buffer<T>` is a `Vec` in Rust and the matching typed array in TypeScript in both directions (`Buffer<f64>` is a `Float64Array`), copied whole each way; a plain array is refused for a `Buffer` parameter and `Buffer<u8>` is bytes. `Vec<f64>` results stay plain arrays. Enum variants with positional fields cross with fields named `0`, `1` and so on. `#[compute(max = N)]` on a `String`, `Vec` or `Buffer` parameter or field sets its longest accepted length, checked in TypeScript before the call and in Rust when decoding. A compute type that contains itself is refused at discovery, which bounds nesting depth. The server-to-browser transfer encoding carries typed arrays.
+- **Streaming compilation.** The runtime uses `WebAssembly.compileStreaming` when the module arrives as a `Response` served as `application/wasm`; otherwise it reads the bytes first.
+- **Entry manifest.** The native compiler generates the entry crate's `Cargo.toml` from `cargo metadata`, so every way of writing the `joinbud-compute` dependency is read: table form, workspace inheritance, git, registry. `computeEntry` returns `{ source, manifest }`; `computeEntryManifest` is removed and `buildComputeEntry` writes and compiles the entry crate.
+- **Manifest.** The artifact records `lockSha256` (the entry crate's `Cargo.lock`), `configSha256` and, when used, `optimizer`. The process entry records the two hashes and, for a cross build, `target`. `joinbud analyze` prints a Compute section and `--json` has a `compute` key when the build has a compute manifest.
+- **Optimizer.** `computeOptimize` (Vite and Bun) runs Binaryen's `wasm-opt -Os --strip-debug` on the linked module before the export check. Off by default; the build fails when it is asked for and missing.
+- **Cross target.** `computeProcess: { target: '<rust triple>' }` (Vite) builds the native executable for that target. It needs the target and a linker installed.
+- **Bun.** Used as a plain plugin in `Bun.build`, `@joinbud/bun` links only the live set: it bundles once in memory first and checks that the final bundle agrees.
+- **CLI.** `joinbud compute build <crate-dir>... [--out <file>]` links every export of the named crates into one `.wasm`, for `provideCompute` or tests. The CLI uses the analysis crate's TypeScript type printer; its own copy is removed.
+- **SDK from git.** A crate that depends on `joinbud-compute` by git revision, in table form, builds (`tests/compute-build.test.ts`).
+- **Compute-disabled comparison.** An application whose compute import is dead bundles to the same bytes as the same application without compute (`tests/compute-build.test.ts`, "A-40 paired").
+- **Browsers.** `bun run test:compute:browser` takes `COMPUTE_BROWSERS=chromium,firefox,webkit` and passed locally in Chrome 159, Firefox 162 and WebKit 27.2; the last two are Playwright's builds, and WebKit is not Safari itself. It also drives a Vite development server page: an edit reaches a binding the page already holds, a broken edit shows the overlay while the last good module answers, and a repair works. `--bench` writes `test-results/compute-browser.json`.
+- **Benchmark.** `benchmarks/compute.ts` is scenario `b-compute/2`: it adds the workload `buffer-1000000` and worker figures for 64 calls at once, stopping a running call and the first call on the replacement worker. The archive in `benchmarks/iteration-2.7` is from `b-compute/1` and has not been regenerated.
+- **CI.** The Ubuntu job gains a Firefox and WebKit step, and a `compute-windows` job (windows-2025) runs the compute crates' tests and the contract, build, worker, process, resource and hot-replacement tests.
+
 Still open against the PRD:
 
-- **SDK distribution.** `joinbud-compute` is not on crates.io. An application depends on it from the repository by git tag. Publishing needs a release instruction.
-- **Release record (2.7).** No independent review of target claims and no accepted head or benchmark tag; both belong to the review of this pull request.
-- **Benchmark coverage.** No browser timings, no separate queue-time or disposal figures, no paired run of a compute-disabled application beyond the size and asset checks.
-- **Types.** Results that are lists of numbers are plain arrays, not typed arrays. Enum variants with positional fields are refused. No per-field size limits beyond the 16 MiB message cap.
-- **Manifest.** No lockfile or configuration hash; `joinbud analyze` has no compute report.
-- **Hot replacement** is tested against a real Vite server without a browser page.
-- **`joinbud compute build`** does not exist; `joinbud build` runs the bundler, which builds compute.
+- **SDK distribution.** `joinbud-compute` is not on crates.io. An application depends on it from the repository by git tag or revision. Publishing needs the owner's instruction.
+- **Release record (2.7).** The independent review is recorded in `docs/reviews/phase-2-compute-review.md`; its eight findings are fixed. There is no accepted head and no benchmark tag `bench/p2-rust-compute`; both need the owner's instruction.
+- **Benchmark coverage.** The `b-compute/2` figures and the browser timings are not archived yet. The paired compute-disabled check compares bundle bytes, not timings.
 
 Open limits:
 
 - Member pruning (A-31) is proven within one module. A service injected from another module is retained whole.
-- `@joinbud/bun`: `build()` links only the live set. As a plain plugin, including Bun's development server, every eligible export is linked and compute is not hot-replaced. The worker script assumes chunks in the output root.
+- A call on the calling thread cannot be interrupted. This is a platform limit.
+- `@joinbud/bun`: under Bun's development server every eligible export is linked and compute is not hot-replaced. The worker script assumes chunks in the output root.
+- `computeOptimize` is tested with a stand-in executable. Real Binaryen was not run on the development machine.
+- `computeProcess: { target }` is tested only with the host's own triple. Cross-compilation to a foreign target was not exercised.
+- `joinbud compute build` does not run the optimizer and does not read the module's export list back.
+- Browsers: Chromium, Firefox and WebKit builds pass. Safari itself is untested.
+- Windows is exercised by a CI job added in this change; result pending. Windows support is not claimed. The git-dependency, optimizer and target-triple tests are skipped on Windows.
 - The language server's Rust diagnostics describe the saved crate. They were tested through the server's protocol, not inside VS Code or Zed. Zed sends only TypeScript files to the server.
-- The native executable is built for the machine that runs the build; there is no cross-compilation.
-- `wasm-opt` is not run. No streaming compilation; the module is fetched whole.
-- A call on the calling thread cannot be interrupted.
-- Measured on one macOS machine. CI builds and tests the WebAssembly path on Linux; Windows is untested. The worker path runs in Chromium for Vite and Bun builds (`bun run test:compute:browser`); Firefox and Safari are untested.
+- Measured on one macOS machine. CI builds and tests the WebAssembly path on Linux.

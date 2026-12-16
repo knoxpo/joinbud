@@ -20,7 +20,7 @@ The first four are slower in Rust because copying the arguments across costs mor
 
 ## Write the Rust side
 
-A compute crate is an ordinary Rust library that depends on `joinbud-compute`. The crate is not on crates.io yet; depend on it from the Joinbud repository, on one line: `joinbud-compute = { git = "https://github.com/knoxpo/joinbud", tag = "..." }`, with the tag of the Joinbud version you use. Mark functions with `#[export]` and the structs and enums they take or return with `#[derive(ComputeType)]`:
+A compute crate is an ordinary Rust library that depends on `joinbud-compute`. The crate is not on crates.io yet; depend on it from the Joinbud repository: `joinbud-compute = { git = "https://github.com/knoxpo/joinbud", tag = "..." }`, with the tag of the Joinbud version you use, or `rev = "..."` for one commit. The build reads the dependency through `cargo metadata`, so a `[dependencies.joinbud-compute]` table or a workspace dependency works as well. Mark functions with `#[export]` and the structs and enums they take or return with `#[derive(ComputeType)]`:
 
 ```rust
 use joinbud_compute::{ComputeType, export};
@@ -51,17 +51,39 @@ The attribute makes a function eligible. It does not put it in your application:
 | `u8` `u16` `u32` `i8` `i16` `i32` | `number`, range-checked                        |
 | `u64`, `i64`                      | `bigint`, exact                                |
 | `f32`, `f64`                      | `number`                                       |
-| `Vec<u8>`                         | `Uint8Array`                                   |
+| `Vec<u8>`, `Buffer<u8>`           | `Uint8Array`                                   |
 | `Vec<T>`, `Option<T>`             | `T[]`, `T \| null`                             |
+| `Buffer<T>`, `T` a wider number   | matching typed array: `Float64Array`, ...      |
 | struct with named public fields   | interface                                      |
 | enum                              | union of `{ kind: 'Variant', ...fields }`      |
 | `Result<T, E>`                    | resolves with `T`, rejects with `DOMAIN_ERROR` |
 
-`usize`, references, generics, methods and `async` functions are not supported; the build warns for each annotated item it skips, and `joinbud compute check <crate>` lists them without building. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
+`usize`, references, generics, methods and `async` functions are not supported, and neither is a type that contains itself, directly or through other types; the build warns for each annotated item it skips, and `joinbud compute check <crate>` lists them without building. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
 
-An enum's variants are unit variants or have named fields. In TypeScript the variant is named by `kind`, with the Rust variant name: `Discount::Fixed { amount_minor }` is `{ kind: 'Fixed', amount_minor: 250n }`. Use `#[serde(rename_all_fields = "camelCase")]` on the enum for camel-case field names. An enum as the error of a `Result` arrives as `error.details`, so application code can branch on its `kind`.
+An enum's variants are unit variants or have named or positional fields. In TypeScript the variant is named by `kind`, with the Rust variant name: `Discount::Fixed { amount_minor }` is `{ kind: 'Fixed', amount_minor: 250n }`. Positional fields are named `0`, `1` and so on: `Figure::Rect(2.0, 3.0)` is `{ kind: 'Rect', 0: 2, 1: 3 }`. Use `#[serde(rename_all_fields = "camelCase")]` on the enum for camel-case field names. An enum as the error of a `Result` arrives as `error.details`, so application code can branch on its `kind`.
 
-A parameter that is a list of numbers also accepts the matching typed array (`Vec<f64>` takes a `Float64Array`, `Vec<i32>` an `Int32Array`, and so on), which is copied in one step. Results are plain arrays.
+A parameter that is a list of numbers also accepts the matching typed array (`Vec<f64>` takes a `Float64Array`, `Vec<i32>` an `Int32Array`, and so on), which is copied in one step. A `Vec` result is a plain array.
+
+For a typed array in both directions, use `joinbud_compute::Buffer<T>`, where `T` is a number wider than a byte. It is a `Vec` in Rust (it dereferences to one, and a `Vec` converts with `.into()`) and the matching typed array in TypeScript: `Buffer<f64>` takes and returns a `Float64Array`, `Buffer<i64>` a `BigInt64Array`. The array is copied whole each way, so neither side keeps a view of the other's memory. A `Buffer` parameter refuses a plain array.
+
+```rust
+use joinbud_compute::{Buffer, export};
+
+/// Every value multiplied by `factor`.
+#[export]
+pub fn scaled(values: Buffer<f64>, factor: f64) -> Buffer<f64> {
+    values.iter().map(|value| value * factor).collect::<Vec<_>>().into()
+}
+```
+
+`#[compute(max = N)]` on a `String`, `Vec` or `Buffer` parameter or field sets the longest value it accepts: UTF-8 bytes of a string, items otherwise. A longer value is refused in TypeScript before the call, with `INPUT_INVALID` and a message such as `argument 1: longer than 4`, and again in Rust when the arguments are decoded. Without a limit, a whole message is capped at 16 MiB.
+
+```rust
+#[export]
+pub fn tally(#[compute(max = 4)] names: Vec<String>) -> u32 {
+    names.len() as u32
+}
+```
 
 ## Enable it
 
@@ -90,12 +112,17 @@ Every binding is asynchronous, so it cannot be the body of a `computed`. Use [`c
 ## What the build does
 
 - **Development.** The dev server compiles one module per crate with every exported function and serves it. Saving a Rust file rebuilds it. A new version is published only when the whole rebuild succeeded, so a compile error leaves the previous version running and shows in the browser's error overlay. Functions you already imported keep working and reach the new code.
-- **Production.** The build runs twice. The first pass finds which bindings survive tree shaking. The module is then compiled with exactly those and emitted as a hashed asset that the bindings load on first use. `joinbud/compute-manifest.json` lists them with the module's hash. After linking, the build reads the module's own export list and fails if it is not exactly the functions the bundle calls. If no binding survives, the build contains no compute files at all.
+- **Production.** The build runs twice. The first pass finds which bindings survive tree shaking. The module is then compiled with exactly those and emitted as a hashed asset that the bindings load on first use. `joinbud/compute-manifest.json` lists them with the module's hash, the hash of the `Cargo.lock` that was linked (`lockSha256`) and a hash of the build configuration (`configSha256`). After linking, the build reads the module's own export list and fails if it is not exactly the functions the bundle calls. If no binding survives, the build contains no compute files at all.
 - **Server builds** get their own module, with only the functions the server bundle calls, carried inside the bundle.
+- **Loading.** A browser fetches the module on the first call. When the server sends it as `application/wasm`, it is compiled while it downloads (`WebAssembly.compileStreaming`); with any other content type it is downloaded first and then compiled.
+
+`computeOptimize: true` runs Binaryen's `wasm-opt -Os --strip-debug` on the linked module before its export list is checked, and the manifest records the optimizer's version. `true` finds `wasm-opt` on the `PATH`; a string is the path of the executable. It is off by default, and a build that asks for it without having it fails. `@joinbud/vite` and `@joinbud/bun` both take the option; the Vite development server does not run it. The option is tested with a stand-in executable; it has not been run against Binaryen itself here, so check the result of your first optimized build.
+
+`joinbud analyze` prints the manifest of the last build under **Compute**. To link every exported function of one or more crates into a single module without a bundler, for [`provideCompute`](/docs/api/compute/provideCompute) or a test, run `joinbud compute build <crate>... [--out <file>]`. See the [CLI page](cli.md#joinbud-compute).
 
 ### With Bun
 
-`@joinbud/bun` takes the same `compute` option. Its `build()` does the same two passes and writes the same manifest. Used as a plain plugin, with `Bun.build` or Bun's development server, the plugin cannot read Bun's output, so the module exports every eligible function and there is no hot replacement: restart the server after a Rust edit.
+`@joinbud/bun` takes the same `compute` and `computeOptimize` options. Its `build()` does the same two passes and writes the same manifest. Used as a plain plugin in `Bun.build`, it also links only the functions the bundle calls: it bundles once in memory first, and the build fails if the final bundle calls a different set. A plain plugin writes no compute manifest. Under Bun's development server the module exports every eligible function and there is no hot replacement: restart the server after a Rust edit.
 
 ### With another build tool
 
@@ -111,7 +138,7 @@ After bundling, find what survived:
 
 ::example compute-custom-build#live
 
-Then link one module for exactly that set and serve the bindings with a loader for it:
+Then link one module for exactly that set and serve the bindings with a loader for it. `computeEntry` returns the entry crate as `{ source, manifest }`, and `buildComputeEntry` writes and compiles it; its last argument takes `optimize` and, for a native executable, `triple`:
 
 ::example compute-custom-build#link
 
@@ -130,7 +157,7 @@ A failed call rejects with a `ComputeError`. Recognise one with `isComputeError(
 
 | Code                  | Meaning                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `INPUT_INVALID`       | An argument has the wrong type or is out of range. Nothing was called                                                                 |
+| `INPUT_INVALID`       | An argument has the wrong type, is out of range or is longer than its limit. Nothing was called                                       |
 | `DOMAIN_ERROR`        | The Rust function returned `Err`. A `String` error is the message                                                                     |
 | `MODULE_TRAP`         | The Rust function panicked. The next call starts a fresh instance                                                                     |
 | `CANCELLED`           | The call was cancelled, or a newer module replaced it in development                                                                  |
@@ -167,7 +194,7 @@ Arguments are copied, so a `Uint8Array` you pass is still yours afterwards.
 
 ::example compute-resource#server
 
-The server's result can be sent to the browser so it is not computed twice. Values are encoded so that a `bigint`, bytes and `NaN` survive JSON:
+The server's result can be sent to the browser so it is not computed twice. Values are encoded so that a `bigint`, bytes, typed arrays and `NaN` survive JSON:
 
 ::example compute-resource#browser
 
@@ -179,7 +206,7 @@ For work that should run outside the server's own process, `@joinbud/compute/pro
 
 ::example compute-server#process
 
-`computeProcess: true` in the Vite plugin builds that executable for each server environment, with the same functions as the server's module, and writes it to `joinbud/compute-server` in the output directory (`.exe` on Windows). It is built for the machine that runs the build.
+`computeProcess: true` in the Vite plugin builds that executable for each server environment, with the same functions as the server's module, and writes it to `joinbud/compute-server` in the output directory (`.exe` on Windows). `true` builds it for the machine that runs the build. `computeProcess: { target: 'x86_64-unknown-linux-gnu' }` builds it for that Rust target instead, which needs the target (`rustup target add`) and a linker for it installed; the manifest records the target. This has been tested only with the build machine's own target.
 
 ## In the editor
 
@@ -200,4 +227,4 @@ The Joinbud language server reports, in a Rust file, why a function marked `#[ex
 - [`call`](/docs/api/compute/call), [`provideCompute`](/docs/api/compute/provideCompute), [`ComputeError`](/docs/api/compute/ComputeError), [`isComputeError`](/docs/api/compute/isComputeError), [`ComputeCallOptions`](/docs/api/compute/ComputeCallOptions)
 - [`computeResource`](/docs/api/compute/resource/computeResource), [`encodeComputeValue`](/docs/api/compute/resource/encodeComputeValue), [`decodeComputeValue`](/docs/api/compute/resource/decodeComputeValue)
 - [`provideComputeProcess`](/docs/api/compute/process/provideComputeProcess), [`createComputeProcess`](/docs/api/compute/process/createComputeProcess)
-- [`computeBindings`](/docs/api/compiler/computeBindings), [`computeSignature`](/docs/api/compiler/computeSignature), [`liveComputeExports`](/docs/api/compiler/liveComputeExports), [`computeEntryManifest`](/docs/api/compiler/computeEntryManifest), [`compileComputeEntry`](/docs/api/compiler/compileComputeEntry), [`writeComputeContract`](/docs/api/compiler/writeComputeContract)
+- [`computeBindings`](/docs/api/compiler/computeBindings), [`computeSignature`](/docs/api/compiler/computeSignature), [`liveComputeExports`](/docs/api/compiler/liveComputeExports), [`buildComputeEntry`](/docs/api/compiler/buildComputeEntry), [`compileComputeEntry`](/docs/api/compiler/compileComputeEntry), [`writeComputeContract`](/docs/api/compiler/writeComputeContract)

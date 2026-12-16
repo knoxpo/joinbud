@@ -45,4 +45,6 @@ The same rule as for routes applies to Rust compute: publish only a complete gen
 - After a signature change, an old caller's arguments are validated against the new contract (`INPUT_INVALID`); a removed export is `BACKEND_UNAVAILABLE`.
 - There are no native handles to migrate: every value crosses by copy.
 
-Evidence: `bun test tests/compute-hmr.test.ts`. The runtime test covers proxies, ordering, an in-flight call stopped within 1.5 s and run once, query recomputation, a signature break and a removed export. The dev-server test runs a real Vite server over a copy of the fixture crate through a save, a compile failure, a signature change and three rapid saves.
+Evidence: `bun test tests/compute-hmr.test.ts`. The runtime test covers proxies, ordering, an in-flight call stopped within 1.5 s and run once, query recomputation, a signature break and a removed export. The dev-server test runs a real Vite server over a copy of the fixture crate through a save, a compile failure, a signature change and three rapid saves. `bun run test:compute:browser` opens a page of a Vite development server in Chromium, Firefox and WebKit builds: an edit reaches a binding the page already holds, a broken edit shows the overlay while the last good module answers, and a repair answers again without a page reload.
+
+Not covered: Bun's development server does not hot-replace compute; restart it after a Rust edit.

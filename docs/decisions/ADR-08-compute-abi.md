@@ -44,6 +44,16 @@ Decided after 2.7:
 - **`isComputeError`** recognises a failure by shape as well as class. In development an error carries the generation it ran on.
 - **The native-process queue** is bounded at 256 waiting calls, like the worker's.
 
+Decided later in Phase 2:
+
+- **`Buffer<T>`.** `joinbud_compute::Buffer<T>`, for a number wider than a byte, is a `Vec` in Rust with the same bytes on the wire as a list. TypeScript sees the matching typed array in both directions (`Buffer<f64>` is a `Float64Array`), copied whole each way, so neither side keeps a view of the other's memory. A plain array is refused for a `Buffer` parameter. `Buffer<u8>` is bytes. The interface has a `buffer` kind and the signature a `['buffer', '<number type>']` shape. `Vec` results stay plain arrays, and `Vec` numeric parameters still accept the typed array.
+- **Positional variant fields.** An enum variant may have positional fields. They are named by index in TypeScript, `0`, `1` and so on: `Figure::Rect(2.0, 3.0)` is `{ kind: 'Rect', 0: 2, 1: 3 }`. The layout is the same as for named fields. This supersedes "Variants are unit or have named fields" above.
+- **Length limits.** `#[compute(max = N)]` on a `String`, `Vec` or `Buffer` parameter or field sets the longest accepted length: UTF-8 bytes of a string, items otherwise. The signature wraps the shape as `['max', N, shape]`. TypeScript checks it before the call and rejects with `INPUT_INVALID` and a message such as `argument 1: longer than 4`. Rust checks again when decoding (`joinbud_compute::limit`), in the generated wrapper for a parameter and in the derived `Wire` implementation for a field. On any other type the attribute is refused with a diagnostic. The 16 MiB message cap still applies.
+- **No recursive types.** A compute type that contains itself, directly or through other types, is refused at discovery. A value's layout is its fields written out in full, so such a type has none; refusing it also bounds how deeply a value can nest.
+- **Transfer.** `encodeComputeValue` and `decodeComputeValue` carry the typed arrays a `Buffer` becomes, tagged by element type, as base64 of their little-endian bytes. A payload whose length is not a whole number of elements is refused.
+- **Streaming compilation.** When the module source is a `Response` served as `application/wasm` and the host has `WebAssembly.compileStreaming`, the runtime compiles while the bytes arrive. Otherwise it reads the bytes and compiles them.
+- The ABI version is unchanged: existing layouts did not move.
+
 ## Alternatives considered
 
 - `wasm-bindgen` generated glue: rejected, see "Why not `wasm-bindgen`" above.
@@ -59,6 +69,7 @@ Small calls are slower than the same work in TypeScript because marshalling domi
 - `cargo test -p joinbud-analysis compute`: interface, wrappers and declarations, including that every declaration is documented and that generation is deterministic.
 - `bun run test:compute`: the codec round-trips every kind and rejects malformed bytes without over-allocating.
 - `bun test tests/compute-contract.test.ts`: TypeScript calls the compiled fixture through the generated bindings. Every supported kind round-trips, including the 64-bit extremes, NaN and negative zero; nine kinds of invalid input are refused with the field named; a Rust `Err` is `DOMAIN_ERROR`; a panic is `MODULE_TRAP` and the next call works; three concurrent first calls instantiate once; a failed load is retried. The generated declarations typecheck a consumer and reject wrong argument types.
+- The same contract test covers `Buffer<f64>` in both directions and a plain array refused, positional variant fields, and length limits refused in TypeScript and, for a caller that skips the generated check, in Rust. `cargo test -p joinbud-analysis compute` covers the refused recursive type and a `max` on a type that has no length. `tests/compute-resource.test.ts` covers typed arrays in the transfer codec.
 - Phase 1 applications stay free of compute: `bun run analyze`, `tests/phase-dependencies.test.ts`.
 - `bun test tests/compute-worker.test.ts`: a 470 ms call blocks the calling thread for its duration but stalls it for under 10 ms in the worker; queued calls complete in order on one compiled module; a call cancelled while queued never runs; a running background call and a timed-out one are stopped early and the next call works; a panic in the worker is `MODULE_TRAP` and the worker is replaced; 300 simultaneous calls are bounded at 256 waiting.
 
