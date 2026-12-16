@@ -585,6 +585,11 @@ mod tests {
         write(".joinbud/compute/native.d.ts", &fresh);
         let ts = ask(4, "textDocument/diagnostic", document("app.ts"));
         assert_eq!(codes(&ts), ["JB-COMPUTE-003"]);
+
+        // A record that points outside the opened folder is not followed.
+        write(".joinbud/compute/native.json", "{\"crate\":\"..\"}\n");
+        let ts = ask(5, "textDocument/diagnostic", document("app.ts"));
+        assert_eq!(codes(&ts), [] as [&str; 0]);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

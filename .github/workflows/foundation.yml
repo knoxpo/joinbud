@@ -59,6 +59,10 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: bun run test:compiler-browser
+      - name: Exercise compute in Chrome for Vite and Bun builds
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:compute:browser
       - name: Check live route generation, SSR and draft retention
         env:
           CHROME_PATH: /usr/bin/google-chrome

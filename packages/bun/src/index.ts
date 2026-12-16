@@ -178,10 +178,9 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         path: args.path,
         namespace: 'joinbud-compute',
       }));
-      // Generated bindings live in no directory, so their imports resolve from the root.
-      builder.onResolve({ filter: /.*/, namespace: 'joinbud-compute' }, (args) => {
-        if (args.path.startsWith('virtual:joinbud/compute'))
-          return { path: args.path, namespace: 'joinbud-compute' };
+      // Generated bindings live in no directory, so their runtime import resolves from the root.
+      builder.onResolve({ filter: /^@joinbud\/compute$/ }, (args) => {
+        if (!args.importer.startsWith('virtual:joinbud/compute')) return undefined;
         try {
           return { path: Bun.resolveSync(args.path, root) };
         } catch {
@@ -365,6 +364,21 @@ export async function build(options: BuildOptions = {}): Promise<BuildOutput> {
       );
     }
     const built = pass.artifact;
+    if (exports.length && (!config.target || config.target === 'browser')) {
+      // The runtime starts its worker from `./worker.js` beside its own chunk, and Bun does
+      // not bundle a worker it finds that way.
+      // ponytail: assumes chunks land in the output root, Bun's default naming. With a custom
+      // chunk directory background calls fail to start; emit the worker there if needed.
+      const worker = await Bun.build({
+        entrypoints: [resolve(Bun.resolveSync('@joinbud/compute', root), '../worker.js')],
+        outdir,
+        naming: 'worker.js',
+        target: 'browser',
+        minify: true,
+        throw: false,
+      });
+      if (!worker.success) throw new AggregateError(worker.logs, 'Bun build failed');
+    }
     // No live binding means no compute output of any kind, manifest included.
     if (exports.length && built) {
       const name = built.file && relative(resolve(built.file, '..'), built.file);

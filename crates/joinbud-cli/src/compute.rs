@@ -5,10 +5,7 @@
 use crate::documents::Encoding;
 use joinbud_analysis::compute::{self, Origin};
 use serde_json::{Value, json};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 use url::Url;
 
 fn ancestor(file: &Path, workspace: &Path, marks: impl Fn(&Path) -> bool) -> Option<PathBuf> {
@@ -17,6 +14,13 @@ fn ancestor(file: &Path, workspace: &Path, marks: impl Fn(&Path) -> bool) -> Opt
         .take_while(|p| p.starts_with(workspace))
         .find(|p| marks(p))
         .map(Path::to_owned)
+}
+
+// Everything read here is named by the repository, so it is bounded and must be a regular
+// file: a link to a device or a huge file must not stall or exhaust the server.
+const LIMIT: u64 = 4 << 20;
+fn read(path: &Path) -> Option<String> {
+    String::from_utf8(joinbud_analysis::route_project::read_regular(path, LIMIT).ok()?).ok()
 }
 
 fn position(text: &str, line: u32, column: u32, encoding: Encoding) -> Value {
@@ -42,25 +46,27 @@ fn item(range: Value, severity: u8, code: &str, message: String) -> Value {
 
 /// The crate a compute module was generated from, as the bundler plugin recorded it beside
 /// the generated declarations.
-fn origin_of(package: &Path, module: &str) -> Option<PathBuf> {
+fn origin_of(package: &Path, module: &str, workspace: &Path) -> Option<PathBuf> {
     if !module
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '_')
     {
         return None;
     }
-    let record =
-        fs::read_to_string(package.join(format!(".joinbud/compute/{module}.json"))).ok()?;
+    let record = read(&package.join(format!(".joinbud/compute/{module}.json")))?;
     let value: Value = serde_json::from_str(&record).ok()?;
-    Some(package.join(value["crate"].as_str()?))
+    // The record is a file in the repository: it must not point the server outside the
+    // folder the editor opened.
+    let root = package.join(value["crate"].as_str()?).canonicalize().ok()?;
+    root.starts_with(workspace.canonicalize().ok()?)
+        .then_some(root)
 }
 
 /// Diagnostics for a Rust file of a compute crate: each annotated item that cannot be bound.
 /// They describe the saved crate, like `cargo check`; an unsaved edit shows after saving.
 fn rust(file: &Path, text: &str, workspace: &Path, encoding: Encoding) -> Vec<Value> {
-    let depends = |dir: &Path| {
-        fs::read_to_string(dir.join("Cargo.toml")).is_ok_and(|m| m.contains("joinbud-compute"))
-    };
+    let depends =
+        |dir: &Path| read(&dir.join("Cargo.toml")).is_some_and(|m| m.contains("joinbud-compute"));
     let Some(root) = ancestor(file, workspace, depends) else {
         return vec![];
     };
@@ -93,7 +99,7 @@ fn typescript(file: &Path, text: &str, workspace: &Path, encoding: Encoding) -> 
     let mut items = Vec::new();
     for import in imports {
         // No record yet: the build has never run, and TypeScript already reports the import.
-        let Some(root) = origin_of(&package, &import.module) else {
+        let Some(root) = origin_of(&package, &import.module, workspace) else {
             continue;
         };
         let Ok(found) = compute::discover(&root) else {
@@ -109,7 +115,7 @@ fn typescript(file: &Path, text: &str, workspace: &Path, encoding: Encoding) -> 
             continue;
         };
         let generated = package.join(format!(".joinbud/compute/{}.d.ts", import.module));
-        if fs::read_to_string(generated).ok().as_deref() != Some(&compute::declarations(&found)) {
+        if read(&generated).as_deref() != Some(&compute::declarations(&found)) {
             items.push(item(span(import.source), 2, "JB-COMPUTE-002", format!("The generated bindings for `{}` are older than its Rust source. Run the build or the development server to regenerate them.", import.module)));
         }
         for (name, at) in import.names {
@@ -167,11 +173,11 @@ pub(crate) fn definition(
     let (_, at) = compute::binding_imports(file, text, Some(offset));
     let (module, name) = at?;
     let package = ancestor(file, workspace, |p| p.join("package.json").is_file())?;
-    let root = origin_of(&package, &module)?;
+    let root = origin_of(&package, &module, workspace)?;
     let found = compute::discover(&root).ok()?;
     let export = found.exports.iter().find(|e| e.name == name)?;
     let target = root.join(&export.origin.file);
-    let source = fs::read_to_string(&target).ok()?;
+    let source = read(&target)?;
     Some(
         json!({"uri":Url::from_file_path(&target).ok()?.as_str(),"range":range(&source,&export.origin,encoding)}),
     )

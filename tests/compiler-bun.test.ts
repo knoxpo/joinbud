@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -150,21 +151,10 @@ function neverCalled() {
 (globalThis as { joinbudBun?: unknown }).joinbudBun = (a: bigint, b: number) => scale(a, b);
 `,
     );
-    // An application installs @joinbud/compute; this scratch directory has not.
-    const runtime: import('bun').BunPlugin = {
-      name: 'runtime',
-      setup(builder) {
-        builder.onResolve({ filter: /^@joinbud\/compute$/ }, () => ({
-          path: join(repo, 'packages/compute/src/index.ts'),
-        }));
-      },
-    };
-    const options = {
-      root,
-      entrypoints: ['app.ts'],
-      compute: [crate],
-      config: { plugins: [runtime] },
-    };
+    // The application has the runtime installed, as a real one would.
+    mkdirSync(join(root, 'node_modules/@joinbud'), { recursive: true });
+    symlinkSync(join(repo, 'packages/compute'), join(root, 'node_modules/@joinbud/compute'), 'dir');
+    const options = { root, entrypoints: ['app.ts'], compute: [crate] };
     const client = await build(options);
     const manifest = json(join(root, 'dist/joinbud/compute-manifest.json'));
     expect(manifest.exports.map((e: { id: string }) => e.id)).toEqual(['accounting#scale']);
@@ -176,12 +166,14 @@ function neverCalled() {
       .map((e) => e.name)
       .sort();
     expect(functions).toEqual(['accounting#scale', 'jb_alloc', 'jb_free']);
+    // Bun does not bundle the runtime's worker by itself; the build adds it.
+    expect(existsSync(join(root, 'dist/worker.js'))).toBe(true);
 
     // The server build carries its module inside the bundle and really calls it.
     const server = await build({
       ...options,
       outdir: 'dist-server',
-      config: { ...options.config, target: 'bun' },
+      config: { target: 'bun' },
     });
     expect(server.outputs.some((o) => o.path.endsWith('.wasm'))).toBe(false);
     await import(join(root, 'dist-server/app.js'));
