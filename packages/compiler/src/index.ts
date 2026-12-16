@@ -45,7 +45,7 @@ export interface ProviderDecision {
   /** Package-relative module and local declaration name. */
   key: string;
   /** A proven inert descriptor allocation may be annotated for the host bundler. */
-  action: 'pure-descriptor' | 'retain';
+  action: 'pure-descriptor' | 'prune-member' | 'retain';
   /** Proven usage or observable condition behind this decision. */
   reason: string;
 }
@@ -309,7 +309,7 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
             p &&
             typeof p.key === 'string' &&
             typeof p.reason === 'string' &&
-            ['pure-descriptor', 'retain'].includes(p.action),
+            ['pure-descriptor', 'prune-member', 'retain'].includes(p.action),
         )
       ) {
         const error = new Error('Malformed native transform');

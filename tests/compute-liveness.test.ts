@@ -18,7 +18,7 @@ interface Manifest {
   exports: { id: string; module: string; reason: string }[];
 }
 
-async function bundle(entry: string, library = false) {
+async function bundle(entry: string, library = false, transforms = false) {
   const output = await build({
     root,
     configFile: false,
@@ -27,10 +27,11 @@ async function bundle(entry: string, library = false) {
       alias: {
         '@joinbud/compute': runtime,
         '@joinbud/signals': resolve(import.meta.dirname, '../packages/signals/src/index.ts'),
+        '@joinbud/di': resolve(import.meta.dirname, '../packages/di/src/index.ts'),
       },
     },
     define: { __JB_FIXTURE_FEATURE__: 'false' },
-    plugins: [joinbud({ compute: [crate] })],
+    plugins: [joinbud({ compute: [crate], transforms })],
     build: {
       write: false,
       minify: true,
@@ -90,6 +91,24 @@ test('A-32: dynamic access keeps everything that could be called', async () => {
 
 test('A-32: a call made only inside an effect is kept', async () => {
   expect(live((await bundle('effect.js')).manifest)).toEqual([AVERAGE]);
+}, 300_000);
+
+test('A-30: a dead service and an unread computed keep nothing; a registered service is retained', async () => {
+  const dead = await bundle('dead-service.ts', false, true);
+  expect(dead.manifest).toBeUndefined();
+  expect(dead.code).not.toContain('accounting#');
+  // Without the compiler's proof the bundler has to keep both descriptors.
+  expect(live((await bundle('dead-service.ts')).manifest)).toEqual([AVERAGE, TOTAL]);
+  expect(live((await bundle('registered-service.ts', false, true)).manifest)).toEqual([AVERAGE]);
+}, 300_000);
+
+test('A-31: an unreachable member of a live service is pruned; an escaped instance keeps all', async () => {
+  const pruned = await bundle('live-service.ts', false, true);
+  expect(live(pruned.manifest)).toEqual([TOTAL]);
+  expect(live((await bundle('escaped-service.ts', false, true)).manifest)).toEqual([
+    AVERAGE,
+    TOTAL,
+  ]);
 }, 300_000);
 
 test('a lazy route keeps the exports only it calls', async () => {
