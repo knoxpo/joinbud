@@ -27,8 +27,8 @@
   "benchmarks/iteration-1.L4/zed-mixed-restart.json": "ef6ca858e53a42d345f44d17c01b4bd3f41b9cde059e553c1da99790bb15805c",
   "benchmarks/iteration-1.L4/zed-navigate.json": "71cc1158748ab6204dca1030148d5fbe7a76c316c0d836a675e182542fd3610a",
   "benchmarks/iteration-1.L4/zed-refactor-restart.json": "13f45560eefb88185dba0d77ce11573414b199c1b4e35c732cf7c8b61de2bace",
-  "benchmarks/iteration-2.7/compute.json": "f1e14969042a36944843352687e02871809941810498df3527cf9744d22731f7",
+  "benchmarks/iteration-2.7/compute.json": "81d78ee1914c1f7d0455793c32e4eb0a519ce024c34bb1a2bd549c767388d9b3",
   "benchmarks/routing/macos-arm64-ssr.json": "4e2b88de6d3c78bb42b79fc7c091edfc891f5a7fa6b9d7aba48a7b792fdc53b5",
   "benchmarks/routing/macos-arm64.json": "129be5130fd8273f8a6c79c0b9d0fcdc61ce7d9a10d8443918573db2f7623e68",
-  "benchmarks/iteration-2.7/compute-browser.json": "c3eea367585035fb1e5f78364b619573257b5b9dfc0151522c5a2974763d615f"
+  "benchmarks/iteration-2.7/compute-browser.json": "735a657f7e7abb4c3b2b051441334756af53b8f936cb6f40257c3edcf4c9fc4f"
 }
