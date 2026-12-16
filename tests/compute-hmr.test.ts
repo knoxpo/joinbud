@@ -111,7 +111,8 @@ test('dev server: served module, rebuild on save, failure keeps the last good ge
   if (!probe) return;
   const crate = variantCrate('hmr-dev');
   const source = join(crate, 'src/lib.rs');
-  const original = readFileSync(source, 'utf8');
+  // A Windows checkout may hold CRLF; the replacements below match LF.
+  const original = readFileSync(source, 'utf8').replaceAll('\r\n', '\n');
   const events: { generation: number; error?: string }[] = [];
   let overlays = 0;
   const server = await createServer({

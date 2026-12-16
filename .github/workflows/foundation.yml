@@ -17,6 +17,8 @@ jobs:
           bun-version: 1.4.5
       - name: Install locked JS dependencies
         run: bun install --frozen-lockfile --ignore-scripts
+      - name: Add the WASM target the compute builds need
+        run: rustup target add wasm32-unknown-unknown
       - name: Build baseline and native compiler
         run: bun run build
       - name: Format, lint, typecheck, unit tests, benchmark archive, examples and docs (PRD 22.3)
@@ -85,6 +87,8 @@ jobs:
           bun-version: 1.4.5
       - name: Install locked JS dependencies
         run: bun install --frozen-lockfile --ignore-scripts
+      - name: Add the WASM target the compute builds need
+        run: rustup target add wasm32-unknown-unknown
       - name: Build the native compiler and the packages
         run: cargo build --locked -p joinbud-compiler && bun run build:packages
       - name: Rust compute crates
