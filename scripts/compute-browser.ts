@@ -1,14 +1,21 @@
 // Compute in a real browser engine: the production bundle of each bundler loads its module
 // over HTTP, runs a call on the page's thread and in the worker, and stops a running call.
 // Before that, a server bundle computes a result with its own module, the page receives it in
-// the document and shows it without loading WebAssembly (PRD 16.6, iteration 2.4).
+// the document and shows it without loading WebAssembly (PRD 16.6, iteration 2.4). Last, a
+// page of the development server keeps a binding while the Rust source is edited, broken and
+// repaired.
+//
+// COMPUTE_BROWSERS picks the engines, comma separated: chromium (the default), firefox, webkit.
+// Firefox and WebKit are Playwright's builds (`bun x playwright-core install firefox webkit`).
+// `--bench` also times calls in each engine and writes test-results/compute-browser.json.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
-import { chromium } from 'playwright-core';
-import { build as viteBuild } from 'vite';
+import { chromium, firefox, webkit } from 'playwright-core';
+import { createServer, build as viteBuild } from 'vite';
 import { build as bunBuild } from '../packages/bun/src/index';
 import { joinbud } from '../packages/vite/src/index';
+import { variantCrate } from '../tests/compute-build';
 
 interface Fixture {
   inline(): Promise<string>;
@@ -16,10 +23,14 @@ interface Fixture {
   cancel(): Promise<string>;
   hydrate(): Promise<string>;
   overflow(): Promise<string>;
+  first(): Promise<number>;
+  bench(): Promise<Record<string, number>>;
 }
 declare global {
   interface Window {
     joinbudCompute: Fixture;
+    joinbudScale(): Promise<string>;
+    joinbudHeld(): Promise<string>;
   }
 }
 
@@ -62,7 +73,7 @@ writeFileSync(
 );
 writeFileSync(
   join(root, 'main.js'),
-  `import { scale, spin } from 'virtual:joinbud/compute/accounting';
+  `import { calculateAverage, scale, spin } from 'virtual:joinbud/compute/accounting';
 import { createReactiveScope } from '@joinbud/signals';
 import { big, failure, invoice } from './shared.js';
 globalThis.joinbudCompute = {
@@ -87,6 +98,31 @@ globalThis.joinbudCompute = {
     const started = performance.now();
     const code = await call.then(() => 'finished', (error) => error.code);
     return code + (performance.now() - started < 5000 ? '' : ' late');
+  },
+  // Milliseconds for the very first call: fetch, compile, instantiate and run.
+  async first() {
+    const started = performance.now();
+    await scale(21n, 2);
+    return performance.now() - started;
+  },
+  // Microseconds per call, averaged over a loop: browser clocks are too coarse for one call.
+  async bench() {
+    const time = async (work, count) => {
+      await work();
+      const started = performance.now();
+      for (let i = 0; i < count; i++) await work();
+      return ((performance.now() - started) * 1000) / count;
+    };
+    const values = Float64Array.from({ length: 100_000 }, (_, i) => i);
+    const background = { background: true };
+    return {
+      'tiny thread': await time(() => scale(21n, 2), 2000),
+      'tiny worker': await time(() => scale(21n, 2, background), 500),
+      'average-100000 thread': await time(() => calculateAverage(values), 50),
+      'average-100000 worker': await time(() => calculateAverage(values, background), 50),
+      'spin-2000000 thread': await time(() => spin(2_000_000), 5),
+      'spin-2000000 worker': await time(() => spin(2_000_000, background), 5),
+    };
   },
 };
 `,
@@ -124,12 +160,87 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.wasm': 'application/wasm',
 };
-const browser = await chromium.launch({
-  headless: true,
-  channel: process.env.CHROME_PATH ? undefined : 'chrome',
-  executablePath: process.env.CHROME_PATH,
-});
-try {
+// Development server: a page that keeps a binding while the crate behind it is edited.
+const plusOne = (source: string) =>
+  source.replace(
+    'checked(value, i64::from(factor)).ok_or_else',
+    'checked(value, i64::from(factor)).map(|v| v + 1).ok_or_else',
+  );
+const devRoot = join(root, 'dev');
+mkdirSync(join(devRoot, 'node_modules/@joinbud'), { recursive: true });
+symlinkSync(resolve('packages/compute'), join(devRoot, 'node_modules/@joinbud/compute'), 'dir');
+writeFileSync(
+  join(devRoot, 'index.html'),
+  '<!doctype html><html><body><script type="module" src="./main.js"></script></body></html>',
+);
+writeFileSync(
+  join(devRoot, 'main.js'),
+  `import { scale } from 'virtual:joinbud/compute/accounting';
+globalThis.joinbudScale = () => scale(2n, 3).then(String);
+// What a component that imported the binding before an edit still holds.
+globalThis.joinbudHeld ??= globalThis.joinbudScale;
+`,
+);
+
+const engines = { chromium, firefox, webkit };
+const wanted = (process.env.COMPUTE_BROWSERS ?? 'chromium').split(',') as (keyof typeof engines)[];
+const bench = process.argv.includes('--bench');
+const timings: Record<string, unknown> = {};
+type Browser = Awaited<ReturnType<typeof chromium.launch>>;
+
+// Wait until the binding the page holds answers with `value`: a rebuild takes a few seconds.
+async function answers(page: Awaited<ReturnType<Browser['newPage']>>, value: string) {
+  const deadline = Date.now() + 180_000;
+  while ((await page.evaluate(() => window.joinbudHeld())) !== value) {
+    if (Date.now() > deadline) throw new Error(`The page never answered ${value}`);
+    await Bun.sleep(300);
+  }
+}
+
+async function development(browser: Browser, engine: string) {
+  const editable = variantCrate(`browser-hmr-${engine}`);
+  const source = join(editable, 'src/lib.rs');
+  const original = readFileSync(source, 'utf8');
+  const dev = await createServer({
+    root: devRoot,
+    configFile: false,
+    logLevel: 'silent',
+    server: { host: '127.0.0.1', port: 0 },
+    plugins: [joinbud({ compute: [editable] })],
+  });
+  await dev.listen();
+  try {
+    const page = await browser.newPage();
+    await page.goto(dev.resolvedUrls?.local[0] ?? '');
+    await page.waitForFunction(() => 'joinbudHeld' in window);
+    assert.equal(await page.evaluate(() => window.joinbudHeld()), '6', engine);
+    // An edit: the function the page already holds reaches the rebuilt module.
+    writeFileSync(source, plusOne(original));
+    await answers(page, '7');
+    // A broken edit: the overlay says so, and the last good module keeps answering.
+    writeFileSync(source, `${plusOne(original)}\nfn broken( {`);
+    await page.waitForSelector('vite-error-overlay', { state: 'attached', timeout: 180_000 });
+    assert.match(
+      await page.evaluate(
+        () => document.querySelector('vite-error-overlay')?.shadowRoot?.textContent ?? '',
+      ),
+      /Rust compute did not build; the previous version is still running/,
+      engine,
+    );
+    assert.equal(await page.evaluate(() => window.joinbudHeld()), '7', engine);
+    // Repaired: the newest code answers again, with no page reload in between.
+    writeFileSync(source, original);
+    await answers(page, '6');
+    await page.close();
+    console.log(
+      `compute in ${engine}, development server: edit, failed edit with overlay, repair pass`,
+    );
+  } finally {
+    await dev.close();
+  }
+}
+
+async function production(browser: Browser, engine: string) {
   for (const bundler of ['vite', 'bun']) {
     const dist = join(root, `dist-${bundler}`);
     const server = Bun.serve({
@@ -180,12 +291,60 @@ try {
       assert.deepEqual(errors, [], bundler);
       await page.close();
       console.log(
-        `compute in Chromium, ${bundler} build: server result reused, thread, worker and cancellation pass`,
+        `compute in ${engine}, ${bundler} build: server result reused, thread, worker and cancellation pass`,
       );
+      if (bench) {
+        // A fresh page for the first call, so nothing is compiled or cached yet in it.
+        const fresh = await browser.newPage();
+        await fresh.goto(`http://127.0.0.1:${server.port}/`);
+        await fresh.waitForFunction(() => 'joinbudCompute' in window);
+        const first = await fresh.evaluate(() => window.joinbudCompute.first());
+        const calls = await fresh.evaluate(() => window.joinbudCompute.bench());
+        await fresh.close();
+        timings[`${engine} ${bundler}`] = {
+          version: browser.version(),
+          'first call ms': first,
+          ...calls,
+        };
+        console.log(`${engine} ${bundler}:`, JSON.stringify({ first, ...calls }));
+      }
     } finally {
       await server.stop(true);
     }
   }
-} finally {
-  await browser.close();
+}
+
+for (const engine of wanted) {
+  if (!engines[engine]) throw new Error(`Unknown browser ${engine}`);
+  const browser = await engines[engine].launch(
+    engine === 'chromium'
+      ? {
+          headless: true,
+          channel: process.env.CHROME_PATH ? undefined : 'chrome',
+          executablePath: process.env.CHROME_PATH,
+        }
+      : { headless: true },
+  );
+  try {
+    await production(browser, engine);
+    await development(browser, engine);
+  } finally {
+    await browser.close();
+  }
+}
+if (bench) {
+  mkdirSync('test-results', { recursive: true });
+  writeFileSync(
+    'test-results/compute-browser.json',
+    `${JSON.stringify(
+      {
+        scenario: 'b-compute-browser/1',
+        unit: 'microseconds per call, averaged over a loop; first call in milliseconds',
+        platform: `${process.platform}-${process.arch}`,
+        results: timings,
+      },
+      null,
+      2,
+    )}\n`,
+  );
 }

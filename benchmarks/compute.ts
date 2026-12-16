@@ -3,9 +3,12 @@
  * in TypeScript. Each round measures every workload on every backend once, in rotated order,
  * so a round is one paired observation. Workloads: a tiny call (marshalling dominates), a list
  * of 1,000, 100,000 and 1,000,000 numbers (argument size), the largest again as a typed
- * array, and CPU-bound 64-bit mixing.
+ * array, the same size in and out as a `Buffer` (a typed array both ways), and CPU-bound
+ * 64-bit mixing.
  * Backends: TypeScript, WebAssembly on the calling thread, WebAssembly in the worker, and a
  * native process. Cold costs are measured apart: compile, instantiate, first call, spawn.
+ * So are the worker's queue (a burst of calls waiting for the one worker) and disposal
+ * (stopping a running call, and the first call on the worker that replaces it).
  * Every result is checked against the TypeScript implementation.
  * Needs the fixture artifacts the compute tests build: `bun test tests/compute-process.test.ts`.
  * Writes test-results/compute.json. `--smoke` runs three rounds.
@@ -39,7 +42,7 @@ const command = (file: string, args: string[]) =>
   execFileSync(file, args, { cwd: project, encoding: 'utf8' }).trim();
 
 const scenario = {
-  name: 'b-compute/1',
+  name: 'b-compute/2',
   rounds: process.argv.includes('--smoke') ? 3 : 30,
   warmupRounds: 2,
   backends: ['typescript', 'wasm-thread', 'wasm-worker', 'native-process'],
@@ -50,9 +53,17 @@ const scenario = {
     { name: 'average-100000', repeat: 5, note: '100,000 f64 in, one f64 out' },
     { name: 'average-1000000', repeat: 1, note: '1,000,000 f64 in, one f64 out' },
     { name: 'typed-1000000', repeat: 1, note: '1,000,000 f64 in as a Float64Array' },
+    {
+      name: 'buffer-1000000',
+      repeat: 1,
+      note: '1,000,000 f64 in and 1,000,000 out as Float64Array',
+    },
     { name: 'spin-2000000', repeat: 1, note: '2,000,000 rounds of 64-bit multiply and rotate' },
   ],
   coldSamples: 30,
+  // Background calls submitted together, all waiting on the one worker.
+  queueBurst: 64,
+  lifecycleSamples: 30,
 } as const;
 type Backend = (typeof scenario.backends)[number];
 
@@ -71,6 +82,9 @@ const TOTAL: ComputeSignature = [
 ];
 const AVERAGE: ComputeSignature = [[['list', 'f64']], 'f64', null];
 const SPIN: ComputeSignature = [['u32'], 'u64', null];
+const SCALED: ComputeSignature = [[['buffer', 'f64'], 'f64'], ['buffer', 'f64'], null];
+// A million results are checked by their length and ends, not printed.
+const ends = (values: Float64Array) => [values.length, values[1], values[values.length - 1]];
 
 // The same three functions in TypeScript.
 const tsTotal = (input: { quantity: number; unitPriceMinor: bigint }) => {
@@ -112,8 +126,15 @@ function work(name: string, backend: Backend): () => unknown {
     return backend === 'typescript'
       ? () => tsTotal(invoice)
       : () => call('accounting#calculate_total', TOTAL, [invoice], options);
-  if (kind === 'average' || kind === 'typed') {
+  if (kind === 'average' || kind === 'typed' || kind === 'buffer') {
     const list = lists.get(Number(size)) as number[];
+    if (kind === 'buffer') {
+      const typed = Float64Array.from(list);
+      return backend === 'typescript'
+        ? () => ends(typed.map((value) => value * 3))
+        : async () =>
+            ends((await call('accounting#scaled', SCALED, [typed, 3], options)) as Float64Array);
+    }
     if (kind === 'typed') {
       const typed = Float64Array.from(list);
       return backend === 'typescript'
@@ -204,6 +225,44 @@ for (let round = 0; round < scenario.warmupRounds + scenario.rounds; round++) {
 server.close();
 provideCompute(() => module);
 
+// The worker's queue and its disposal, each sample on the warm worker the rounds left.
+const background = { background: true };
+const tiny = () => call('accounting#calculate_total', TOTAL, [invoice], background);
+const lifecycle = {
+  queueMeanUs: [],
+  queueLastUs: [],
+  stopUs: [],
+  replacedFirstCallUs: [],
+} as Record<string, number[]>;
+await tiny();
+for (let i = 0; i < scenario.lifecycleSamples; i++) {
+  // Every call is submitted at once; each one's time includes its wait for those ahead.
+  let at = Bun.nanoseconds();
+  const waits = await Promise.all(
+    Array.from({ length: scenario.queueBurst }, () => tiny().then(() => micros(at))),
+  );
+  lifecycle.queueMeanUs.push(waits.reduce((a, b) => a + b, 0) / waits.length);
+  lifecycle.queueLastUs.push(Math.max(...waits));
+  // Stop a call that would run for seconds: abort to rejection, then the first call on the
+  // worker and instance that replace the stopped ones.
+  const running = new AbortController();
+  const stopped = call('accounting#spin', SPIN, [4_000_000_000], {
+    background: true,
+    signal: running.signal,
+  }).then(
+    () => 'finished',
+    (error: { code: string }) => error.code,
+  );
+  await Bun.sleep(5);
+  at = Bun.nanoseconds();
+  running.abort();
+  assert.equal(await stopped, 'CANCELLED');
+  lifecycle.stopUs.push(micros(at));
+  at = Bun.nanoseconds();
+  await tiny();
+  lifecycle.replacedFirstCallUs.push(micros(at));
+}
+
 const quartiles = (values: number[]) => {
   const sorted = values.toSorted((a, b) => a - b);
   const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
@@ -285,8 +344,12 @@ const report = {
     'Microseconds per call on the monotonic Bun.nanoseconds clock, from the call to its decoded result, so validation, encoding, transport and decoding are included. Each observation is the mean of `repeat` consecutive calls. Cold samples each use a fresh module or process.',
   summaries,
   cold: Object.fromEntries(Object.entries(cold).map(([key, values]) => [key, quartiles(values)])),
+  lifecycle: Object.fromEntries(
+    Object.entries(lifecycle).map(([key, values]) => [key, quartiles(values)]),
+  ),
   raw,
   coldRaw: cold,
+  lifecycleRaw: lifecycle,
 };
 mkdirSync(resolve(project, 'test-results'), { recursive: true });
 await Bun.write(
@@ -308,5 +371,10 @@ console.log(
   `Cold medians: compile ${report.cold.compileUs.median.toFixed(0)} µs, instantiate ${report.cold.instantiateUs.median.toFixed(0)} µs, first call ${report.cold.firstCallUs.median.toFixed(0)} µs, spawn and first call ${report.cold.spawnFirstCallUs.median.toFixed(0)} µs`,
 );
 console.log(
+  `Worker medians: ${scenario.queueBurst} calls at once ${report.lifecycle.queueMeanUs.median.toFixed(0)} µs each on average and ${report.lifecycle.queueLastUs.median.toFixed(0)} µs for the last; stopping a running call ${report.lifecycle.stopUs.median.toFixed(0)} µs; first call on the replacement ${report.lifecycle.replacedFirstCallUs.median.toFixed(0)} µs`,
+);
+console.log(
   `B-COMPUTE: ${raw.length} validated observations in ${scenario.rounds} paired rounds, output ${report.outputSha256}, test-results/compute.json`,
 );
+// The worker would keep the process alive.
+process.exit(0);
