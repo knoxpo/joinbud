@@ -196,6 +196,11 @@ export function createComputeProcess(
         const cancelled = () =>
           new ComputeError('CANCELLED', exportId, 'The compute call was cancelled');
         if (closed) return reject(cancelled());
+        // Bounded like the worker queue, so a stalled process cannot hold unlimited requests.
+        if (waiting.length >= 256)
+          return reject(
+            new ComputeError('BACKEND_UNAVAILABLE', exportId, 'Too many compute calls are waiting'),
+          );
         const job: Job = { exportId, input, options: callOptions, resolve, reject };
         waiting.push(job);
         // A call cancelled while it waits is never sent.

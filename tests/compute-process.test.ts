@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import { type ComputeSignature, call, provideCompute } from '../packages/compute/dist/index.js';
@@ -59,6 +60,13 @@ test('native process adapter: same results as WebAssembly, restart policy, inter
   expect(inProcess[1]).toEqual({ code: 'DOMAIN_ERROR', message: 'overflow' });
   expect(inProcess[4].code).toBe('BACKEND_UNAVAILABLE');
   expect(server.restarts()).toBe(0);
+
+  // The queue is bounded: one call runs, 256 wait and the rest are refused at once.
+  const flood = await Promise.all(
+    Array.from({ length: 300 }, () => outcome(call('accounting#scale', SCALE, [1n, 1]))),
+  );
+  expect(flood.filter((o) => o.code === 'BACKEND_UNAVAILABLE').length).toBe(43);
+  expect(flood.filter((o) => 'value' in o).length).toBe(257);
 
   // A running call is interrupted by stopping the process; that is not counted as a crash.
   const stop = new AbortController();
@@ -127,6 +135,21 @@ test('the server WebAssembly bundle runs under Node and inside a Bun single-file
   );
   // The module is inside the bundle, so nothing but the JavaScript files is needed.
   expect(execFileSync('node', [runner], { encoding: 'utf8' }).trim()).toBe('2');
+  // A-42: the output alone, copied outside the repository and run with an empty environment,
+  // so nothing is resolved from this checkout's node_modules or configuration.
+  const clean = mkdtempSync(join(tmpdir(), 'joinbud-compute-'));
+  try {
+    cpSync(outDir, clean, { recursive: true });
+    expect(
+      execFileSync(process.execPath, [join(clean, 'run.mjs')], {
+        encoding: 'utf8',
+        cwd: clean,
+        env: {},
+      }).trim(),
+    ).toBe('2');
+  } finally {
+    rmSync(clean, { recursive: true, force: true });
+  }
   const binary = join(outDir, process.platform === 'win32' ? 'server.exe' : 'server');
   execFileSync('bun', ['build', '--compile', runner, '--outfile', binary], { stdio: 'pipe' });
   // Run from another directory: the executable must not depend on files next to it.

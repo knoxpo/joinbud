@@ -124,3 +124,33 @@ test('background compute: responsive thread, one instance, queue and cancellatio
   provideCompute(() => wasm);
   expect(await orphan).toBe('CANCELLED');
 }, 300_000);
+
+test('repeated work releases its memory, and a caller keeps its own buffers', async () => {
+  const wasm = await compileEntry('contract', 'all');
+  if (!wasm) return;
+  provideCompute(() => wasm);
+  const AVERAGE: ComputeSignature = [[['list', 'f64']], 'f64', null];
+  // 800 kB of arguments per call. Kept across calls, 300 calls would hold 240 MB.
+  const values = Array.from({ length: 100_000 }, (_, i) => i / 7);
+  const round = async (count: number, background: boolean) => {
+    for (let i = 0; i < count; i++)
+      expect(await call('accounting#calculate_average', AVERAGE, [values], { background })).toBe(
+        7142.785714285715,
+      );
+  };
+  for (const background of [false, true]) {
+    await round(30, background);
+    Bun.gc(true);
+    const before = process.memoryUsage().rss;
+    await round(300, background);
+    Bun.gc(true);
+    const grown = (process.memoryUsage().rss - before) / (1 << 20);
+    console.info(`300 calls ${background ? 'in the worker' : 'on this thread'}: ${grown.toFixed(1)} MiB`);
+    expect(grown).toBeLessThan(64);
+  }
+  // Arguments are copied: a buffer passed to the worker is not detached.
+  const BYTES: ComputeSignature = [['bytes'], 'bytes', null];
+  const mine = Uint8Array.from([1, 2, 3]);
+  await call('accounting#missing', BYTES, [mine], { background: true }).catch(() => {});
+  expect([...mine]).toEqual([1, 2, 3]);
+}, 300_000);
