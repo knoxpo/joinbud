@@ -54,7 +54,13 @@ const live = liveComputeExports([crate], bundled).map((e) => e.id);
 async function link(dir: string) {
   writeFileSync(join(dir, 'Cargo.toml'), await computeEntryManifest([crate]));
   writeFileSync(join(dir, 'src/lib.rs'), await host.computeEntry([crate.root], live, build));
-  const { bytes, toolchain } = await compileComputeEntry(dir, join(dir, 'target'));
+  const { bytes, toolchain } = await compileComputeEntry(
+    dir,
+    join(dir, 'target'),
+    'wasm',
+    // Fails unless the linked module exports exactly these.
+    live,
+  );
   // Serve the bindings again, now with a loader for the module you just wrote.
   const final = computeBindings(crate.found, `() => fetch('/compute.wasm')`);
   return { bytes, toolchain, final };

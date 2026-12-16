@@ -153,6 +153,8 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           const { bytes, toolchain } = await compileComputeEntry(
             dir,
             resolve(root, '.joinbud/compute/target'),
+            'wasm',
+            live,
           );
           const sha256 = createHash('sha256').update(bytes).digest('hex');
           let file: string | null = null;

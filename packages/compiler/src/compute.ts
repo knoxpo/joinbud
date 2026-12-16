@@ -168,7 +168,12 @@ export async function computeEntryManifest(
 // two at once could read each other's output.
 let compiling: Promise<unknown> = Promise.resolve();
 
-async function compileNow(dir: string, target: string, kind: 'wasm' | 'process') {
+async function compileNow(
+  dir: string,
+  target: string,
+  kind: 'wasm' | 'process',
+  live?: readonly string[],
+) {
   const options = { cwd: dir, maxBuffer: 16 << 20 };
   const wasm = kind === 'wasm';
   try {
@@ -193,6 +198,18 @@ async function compileNow(dir: string, target: string, kind: 'wasm' | 'process')
     ? 'wasm32-unknown-unknown/release/joinbud_compute_entry.wasm'
     : `release/joinbud-compute-entry${process.platform === 'win32' ? '.exe' : ''}`;
   const bytes = await readFile(resolve(target, file));
+  if (wasm && live) {
+    // PRD 14.5 step 8: read what was actually linked, instead of trusting the entry source.
+    const linked = WebAssembly.Module.exports(new WebAssembly.Module(bytes))
+      .filter((e) => e.kind === 'function' && e.name !== 'jb_alloc' && e.name !== 'jb_free')
+      .map((e) => e.name)
+      .sort();
+    const wanted = [...live].sort();
+    if (linked.join('\n') !== wanted.join('\n'))
+      throw new Error(
+        `The linked compute module exports (${linked.join(', ') || 'none'}) but the application calls (${wanted.join(', ') || 'none'}).`,
+      );
+  }
   const toolchain = (await run('rustc', ['--version'], options)).stdout.trim();
   return { bytes, toolchain };
 }
@@ -202,16 +219,19 @@ async function compileNow(dir: string, target: string, kind: 'wasm' | 'process')
  * @param dir - Directory holding the generated `Cargo.toml` and entry source.
  * @param target - Cargo target directory, shared between builds for caching.
  * @param kind - `wasm` for the WebAssembly module, `process` for the native executable.
+ * @param live - Export ids the module must contain, no more and no fewer. Checked against
+ * the linked WebAssembly module's own export list; a difference fails the build.
  * @returns The artifact's bytes and the `rustc --version` that built it.
  */
 export function compileComputeEntry(
   dir: string,
   target: string,
   kind: 'wasm' | 'process' = 'wasm',
+  live?: readonly string[],
 ) {
   const next = compiling.then(
-    () => compileNow(dir, target, kind),
-    () => compileNow(dir, target, kind),
+    () => compileNow(dir, target, kind, live),
+    () => compileNow(dir, target, kind, live),
   );
   compiling = next.catch(() => {});
   return next;

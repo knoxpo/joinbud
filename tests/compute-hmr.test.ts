@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
 import {
@@ -110,6 +110,7 @@ test('dev server: served module, rebuild on save, failure keeps the last good ge
   const source = join(crate, 'src/lib.rs');
   const original = readFileSync(source, 'utf8');
   const events: { generation: number; error?: string }[] = [];
+  let overlays = 0;
   const server = await createServer({
     root: resolve(import.meta.dirname, 'fixtures/compute'),
     configFile: false,
@@ -128,6 +129,7 @@ test('dev server: served module, rebuild on save, failure keeps the last good ge
     data?: { generation: number; error?: string };
   }) => {
     if (payload?.event === 'joinbud:compute' && payload.data) events.push(payload.data);
+    if ((payload as { type?: string }).type === 'error') overlays++;
     return (send as (p: unknown) => void)(payload);
   }) as typeof server.ws.send;
   await server.listen();
@@ -170,6 +172,7 @@ test('dev server: served module, rebuild on save, failure keeps the last good ge
     writeFileSync(source, plusOne(original).replace('pub fn scale(', 'pub fn scale(('));
     await until(() => events.some((e) => e.error));
     expect(events.at(-1)?.generation).toBe(2);
+    expect(overlays).toBe(1);
     expect(await scaleNow()).toEqual({ generation: 2, value: 7n });
 
     // Fix it with a different signature: the bindings carry the new contract.
@@ -207,6 +210,11 @@ test('dev server: served module, rebuild on save, failure keeps the last good ge
     expect(final.value).toBe(36n);
     expect(final.generation).toBeLessThanOrEqual(6);
     expect(events.at(-1)).toEqual({ generation: final.generation });
+    // Replaced modules are deleted: at most the current one and the one before it remain.
+    const kept = readdirSync(resolve(import.meta.dirname, 'fixtures/compute/.joinbud/compute/dev'))
+      .filter((name) => /^accounting-\d+\.wasm$/.test(name));
+    expect(kept.length).toBeLessThanOrEqual(2);
+    expect(kept).toContain(`accounting-${final.generation}.wasm`);
   } finally {
     await server.close();
   }

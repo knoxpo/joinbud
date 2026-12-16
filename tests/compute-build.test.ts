@@ -11,8 +11,13 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build, createBuilder, type Plugin } from 'vite';
+import {
+  compileComputeEntry,
+  computeEntryManifest,
+  createCompilerHost,
+} from '../packages/compiler/src/index';
 import { joinbud } from '../packages/vite/src/index';
-import { crate, variantCrate } from './compute-build';
+import { compileEntry, crate, variantCrate } from './compute-build';
 
 // Iteration 2.2 (A-35, A-36, DCE-04, DCE-05): the production build compiles one module for
 // exactly the bindings the final bundle calls, and publishes nothing when they disagree.
@@ -306,4 +311,25 @@ globalThis.joinbudTwo = async (w, h) => scale(BigInt(await area(w, h)), 2);
   } finally {
     running.close();
   }
+}, 600_000);
+
+test('PRD 14.5 step 8: the linked module is read back and must export exactly the live set', async () => {
+  if (!(await compileEntry('contract', 'all'))) return;
+  const dir = resolve(crate, '../../target/tests/verify');
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  const host = createCompilerHost();
+  try {
+    const build = host.beginBuild();
+    const found = await host.discoverCompute(crate, build);
+    writeFileSync(join(dir, 'Cargo.toml'), await computeEntryManifest([{ root: crate, found }]));
+    writeFileSync(join(dir, 'src/lib.rs'), await host.computeEntry([crate], [TOTAL], build));
+  } finally {
+    host.close();
+  }
+  const target = resolve(crate, '../../target/tests/verify-target');
+  expect((await compileComputeEntry(dir, target, 'wasm', [TOTAL])).bytes.length).toBeGreaterThan(0);
+  // The entry was generated for one function; a caller that expects two is told.
+  await expect(compileComputeEntry(dir, target, 'wasm', [TOTAL, AVERAGE])).rejects.toThrow(
+    /exports \(accounting#calculate_total\) but the application calls/,
+  );
 }, 600_000);

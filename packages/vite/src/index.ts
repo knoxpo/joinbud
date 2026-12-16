@@ -1,7 +1,7 @@
 /** Build-time integration with Vite's environment-specific plugin hooks. */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
   type CompilerOptions,
@@ -217,6 +217,8 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
     const { bytes: wasm } = await compileComputeEntry(
       dir,
       resolve(root, '.joinbud/compute/target'),
+      'wasm',
+      all,
     );
     await writeFile(devFile(mod, generation), wasm);
     return wasm;
@@ -252,8 +254,27 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
           if (module) await environment.reloadModule(module);
         }
         server?.ws.send({ type: 'custom', event: 'joinbud:compute', data: { generation } });
+        // Keep this generation and the one before it, which a request may still be reading.
+        const stale = new RegExp(`^${found.module}-(\\d+)\\.wasm$`);
+        const folder = resolve(root, '.joinbud/compute/dev');
+        for (const name of await readdir(folder)) {
+          const match = stale.exec(name);
+          if (match && Number(match[1]) !== generation && Number(match[1]) !== generation - 1)
+            await rm(resolve(folder, name), { force: true });
+        }
       } catch (error) {
         if (edit !== mod.edits) return;
+        // Vite's own overlay, so a Rust error is seen in the browser and not only in the
+        // terminal. The next successful update clears it.
+        server?.ws.send({
+          type: 'error',
+          err: {
+            message: `Rust compute did not build; the previous version is still running.\n${String(error).slice(0, 4000)}`,
+            stack: '',
+            plugin: '@joinbud/vite',
+            id: mod.root,
+          },
+        });
         server?.ws.send({
           type: 'custom',
           event: 'joinbud:compute',
@@ -393,7 +414,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
             resolve(dir, kind === 'wasm' ? 'src/lib.rs' : 'src/main.rs'),
             await s.schedule(() => s.host.computeEntry(roots, live, build, kind)),
           );
-          return compileComputeEntry(dir, target, kind);
+          return compileComputeEntry(dir, target, kind, live);
         };
         const dir = resolve(root, '.joinbud/compute', name);
         const { bytes: wasm, toolchain } = await prepare(dir, 'wasm');
