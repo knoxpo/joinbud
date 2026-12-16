@@ -58,8 +58,12 @@ export async function compileEntry(
         stderr,
       )
     ) {
-      // CI sets this so a missing target fails the run instead of skipping the evidence.
-      if (process.env.JOINBUD_REQUIRE_COMPUTE_TARGET) throw new Error(stderr);
+      // A missing target fails the run: a test that returns early would pass without
+      // having checked anything. Skipping has to be asked for.
+      if (!process.env.JOINBUD_SKIP_COMPUTE_TARGET)
+        throw new Error(
+          `The wasm32-unknown-unknown target is not installed. Run \`rustup target add wasm32-unknown-unknown\`, or set JOINBUD_SKIP_COMPUTE_TARGET=1 to skip the compute tests.\n${stderr}`,
+        );
       console.warn('Skipped: the wasm32-unknown-unknown target is not installed.');
       return undefined;
     }

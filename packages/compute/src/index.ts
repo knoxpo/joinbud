@@ -16,6 +16,8 @@ export class ComputeError extends Error {
   readonly exportId: string;
   /** For `DOMAIN_ERROR`, the function's own error value when it is not a string. */
   readonly details?: unknown;
+  /** In development, the module generation the call ran on. Unset in a built application. */
+  generation?: number;
   /**
    * @param code - Failure category.
    * @param exportId - Binding that was called.
@@ -29,6 +31,22 @@ export class ComputeError extends Error {
     this.exportId = exportId;
     this.details = details;
   }
+}
+
+/**
+ * Tell a compute failure from any other caught value. Checks the shape as well as the class,
+ * so it also recognises an error from another copy of this package.
+ * @param value - Anything caught.
+ * @returns Whether it is a {@link ComputeError}.
+ */
+export function isComputeError(value: unknown): value is ComputeError {
+  return (
+    value instanceof ComputeError ||
+    (value instanceof Error &&
+      value.name === 'ComputeError' &&
+      typeof (value as ComputeError).code === 'string' &&
+      typeof (value as ComputeError).exportId === 'string')
+  );
 }
 
 /**
@@ -430,8 +448,9 @@ export async function invoke(
         ? 'The current compute module no longer has this function'
         : 'No compute module has been registered',
     );
+  const stamped = (error: ComputeError) => Object.assign(error, { generation: current.generation });
   const superseded = () =>
-    new ComputeError('CANCELLED', exportId, 'A newer compute module replaced this call');
+    stamped(new ComputeError('CANCELLED', exportId, 'A newer compute module replaced this call'));
   let value: unknown;
   try {
     // Always this generation's own module, even if `provideCompute` installed another one.
@@ -439,7 +458,7 @@ export async function invoke(
   } catch (error) {
     // Work stopped by the replacement reports as that, whatever the worker said.
     if (registry.get(module) !== current) throw superseded();
-    throw error;
+    throw isComputeError(error) ? stamped(error) : error;
   }
   if (registry.get(module) !== current) throw superseded();
   return value;

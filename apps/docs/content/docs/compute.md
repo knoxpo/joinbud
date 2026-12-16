@@ -119,7 +119,7 @@ A function is linked when code that survives bundling calls it. With `transforms
 
 ## Errors
 
-A failed call rejects with a `ComputeError`. Branch on `code`:
+A failed call rejects with a `ComputeError`. Recognise one with `isComputeError(error)` and branch on `code`:
 
 | Code                  | Meaning                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -190,7 +190,7 @@ The Joinbud language server reports, in a Rust file, why a function marked `#[ex
 
 ## API reference
 
-- [`call`](/docs/api/compute/call), [`provideCompute`](/docs/api/compute/provideCompute), [`ComputeError`](/docs/api/compute/ComputeError), [`ComputeCallOptions`](/docs/api/compute/ComputeCallOptions)
+- [`call`](/docs/api/compute/call), [`provideCompute`](/docs/api/compute/provideCompute), [`ComputeError`](/docs/api/compute/ComputeError), [`isComputeError`](/docs/api/compute/isComputeError), [`ComputeCallOptions`](/docs/api/compute/ComputeCallOptions)
 - [`computeResource`](/docs/api/compute/resource/computeResource), [`encodeComputeValue`](/docs/api/compute/resource/encodeComputeValue), [`decodeComputeValue`](/docs/api/compute/resource/decodeComputeValue)
 - [`provideComputeProcess`](/docs/api/compute/process/provideComputeProcess), [`createComputeProcess`](/docs/api/compute/process/createComputeProcess)
 - [`computeBindings`](/docs/api/compiler/computeBindings), [`computeSignature`](/docs/api/compiler/computeSignature), [`liveComputeExports`](/docs/api/compiler/liveComputeExports), [`computeEntryManifest`](/docs/api/compiler/computeEntryManifest), [`compileComputeEntry`](/docs/api/compiler/compileComputeEntry), [`writeComputeContract`](/docs/api/compiler/writeComputeContract)

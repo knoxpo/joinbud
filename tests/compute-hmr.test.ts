@@ -6,6 +6,7 @@ import {
   type ComputeSignature,
   call,
   invoke,
+  isComputeError,
   onComputeGeneration,
   provideCompute,
   registerCompute,
@@ -70,11 +71,14 @@ test('runtime: stable proxies, newest generation wins, stale work is dropped and
     mutations++;
     return invoke('hmr', 'accounting#spin', [4_000_000_000], { background: true });
   };
-  const inFlight = code(mutate());
+  const pending = mutate();
+  const inFlight = code(pending);
   await settle(50);
   const started = performance.now();
   registerCompute('hmr', 2, () => second, signatures);
   expect(await inFlight).toBe('CANCELLED');
+  // The error names the generation the call ran on.
+  expect(await pending.catch((error) => [isComputeError(error), error.generation])).toEqual([true, 1]);
   expect(performance.now() - started).toBeLessThan(1500);
   expect(mutations).toBe(1);
 

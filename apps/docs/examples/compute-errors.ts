@@ -1,6 +1,6 @@
 /** Tell apart the ways a compute call can fail, using the runtime directly with no compiled module. */
 import assert from 'node:assert/strict';
-import { ComputeError, type ComputeSignature, call, provideCompute } from '@joinbud/compute';
+import { type ComputeSignature, call, isComputeError, provideCompute } from '@joinbud/compute';
 
 // #region signature
 // A binding's wire layout: parameters, result, and the error value of a Rust `Result`.
@@ -14,7 +14,7 @@ async function codeOf(work: Promise<unknown>) {
     return 'none';
   } catch (error) {
     // Branch on the code. Messages are for people and may change.
-    return error instanceof ComputeError ? error.code : 'unexpected';
+    return isComputeError(error) ? error.code : 'unexpected';
   }
 }
 // #endregion
