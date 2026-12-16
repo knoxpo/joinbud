@@ -845,12 +845,15 @@ async function perform(
       // copied now. Once the instance exists there is no wait and no such copy.
       const snapshot = writer.owned();
       input = { total: snapshot.length, copyTo: (target) => target.set(snapshot) };
+      const attempt = instantiated(backend);
       try {
-        entry = await instantiated(backend);
+        entry = await attempt;
       } catch (cause) {
         throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
       }
-      backend.ready = entry;
+      // Kept for later calls only if it is still the current instance: another call that
+      // waited on the same one may have trapped in the meantime and discarded it.
+      if (backend.entry === attempt) backend.ready = entry;
       cancelled();
     }
     try {
