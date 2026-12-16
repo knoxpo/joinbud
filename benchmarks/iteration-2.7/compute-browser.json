@@ -1,0 +1,67 @@
+{
+  "scenario": "b-compute-browser/1",
+  "unit": "microseconds per call, averaged over a loop; first call in milliseconds",
+  "platform": "darwin-arm64",
+  "results": {
+    "chromium vite": {
+      "version": "159.0.8154.60",
+      "first call ms": 2.200000047683716,
+      "tiny thread": 2,
+      "tiny worker": 18,
+      "average-100000 thread": 244.00000095367432,
+      "average-100000 worker": 395.9999990463257,
+      "spin-2000000 thread": 2379.9999952316284,
+      "spin-2000000 worker": 2419.9999809265137
+    },
+    "chromium bun": {
+      "version": "159.0.8154.60",
+      "first call ms": 2.3000000715255737,
+      "tiny thread": 1.550000011920929,
+      "tiny worker": 18.59999990463257,
+      "average-100000 thread": 254.00000095367432,
+      "average-100000 worker": 337.99999952316284,
+      "spin-2000000 thread": 2380.0000190734863,
+      "spin-2000000 worker": 2400
+    },
+    "firefox vite": {
+      "version": "162.0",
+      "first call ms": 2,
+      "tiny thread": 4,
+      "tiny worker": 26,
+      "average-100000 thread": 280,
+      "average-100000 worker": 420,
+      "spin-2000000 thread": 3000,
+      "spin-2000000 worker": 3200
+    },
+    "firefox bun": {
+      "version": "162.0",
+      "first call ms": 3,
+      "tiny thread": 4.5,
+      "tiny worker": 28,
+      "average-100000 thread": 320,
+      "average-100000 worker": 400,
+      "spin-2000000 thread": 3000,
+      "spin-2000000 worker": 3200
+    },
+    "webkit vite": {
+      "version": "27.2",
+      "first call ms": 3,
+      "tiny thread": 2,
+      "tiny worker": 28,
+      "average-100000 thread": 260,
+      "average-100000 worker": 320,
+      "spin-2000000 thread": 2200,
+      "spin-2000000 worker": 2400
+    },
+    "webkit bun": {
+      "version": "27.2",
+      "first call ms": 4,
+      "tiny thread": 1.5,
+      "tiny worker": 28,
+      "average-100000 thread": 240,
+      "average-100000 worker": 300,
+      "spin-2000000 thread": 2400,
+      "spin-2000000 worker": 2600
+    }
+  }
+}

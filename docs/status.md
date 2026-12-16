@@ -125,7 +125,7 @@ Scope: the rest of PRD 20.3. Rust compute works end to end and stays experimenta
 - **2.4 Resources and servers.** `computeResource` binds a call to signals with the resource lifecycle. A server build gets its own module inside the bundle. Results transfer to the browser with `bigint`, bytes and non-finite numbers intact.
 - **2.5 Native process.** `@joinbud/compute/process` runs a native executable over standard input and output, with restart on exit.
 - **2.6 Development.** The dev server compiles and serves the module, rebuilds on save, and publishes only complete generations. Bindings imported before an edit reach the new code; a call in flight on replaced code is cancelled and not replayed.
-- **2.7 Comparison.** B-COMPUTE, 30 paired rounds on an Apple M5 Max under Bun 1.4.5, [archived](../benchmarks/iteration-2.7/compute.json). Medians per call: a tiny call is 0.05 µs in TypeScript, 0.52 µs in WebAssembly on the calling thread, 13 µs in the worker and 11 µs in a native process. One million floats in: 538 µs against 3,600 µs, or 2,220 µs as a `Float64Array`. Two million rounds of 64-bit mixing: 88.6 ms against 2.39 ms, about 37 times faster. First call including compile and instantiate: 0.8 ms. Compute pays off only when the work outweighs marshalling.
+- **2.7 Comparison.** B-COMPUTE, 30 paired rounds on an Apple M5 Max under Bun 1.4.5, [archived](../benchmarks/iteration-2.7/compute.json). Medians per call: a tiny call is 0.05 µs in TypeScript, 0.58 µs in WebAssembly on the calling thread, 13 µs in the worker and 12 µs in a native process. One million floats in: 542 µs against 3,850 µs, or 1,940 µs as a `Float64Array`; one million in and out as a `Buffer<f64>`: 4.0 ms against 8.0 ms. Two million rounds of 64-bit mixing: 92.0 ms against 2.46 ms, about 37 times faster. First call including compile and instantiate: 0.9 ms. Worker: 64 calls at once take 1.2 ms each on average, stopping a running call 26 µs, the first call on the replacement 1.5 ms. Browser timings for Chrome, Firefox and WebKit are [archived](../benchmarks/iteration-2.7/compute-browser.json): a tiny call takes 2 to 5 µs on the thread and 18 to 28 µs in the worker. Compute pays off only when the work outweighs marshalling.
 
 After 2.7, the items left open were closed:
 
@@ -164,14 +164,14 @@ Closed after that, in the working tree on December 16:
 - **SDK from git.** A crate that depends on `joinbud-compute` by git revision, in table form, builds (`tests/compute-build.test.ts`).
 - **Compute-disabled comparison.** An application whose compute import is dead bundles to the same bytes as the same application without compute (`tests/compute-build.test.ts`, "A-40 paired").
 - **Browsers.** `bun run test:compute:browser` takes `COMPUTE_BROWSERS=chromium,firefox,webkit` and passed locally in Chrome 159, Firefox 162 and WebKit 27.2; the last two are Playwright's builds, and WebKit is not Safari itself. It also drives a Vite development server page: an edit reaches a binding the page already holds, a broken edit shows the overlay while the last good module answers, and a repair works. `--bench` writes `test-results/compute-browser.json`.
-- **Benchmark.** `benchmarks/compute.ts` is scenario `b-compute/2`: it adds the workload `buffer-1000000` and worker figures for 64 calls at once, stopping a running call and the first call on the replacement worker. The archive in `benchmarks/iteration-2.7` is from `b-compute/1` and has not been regenerated.
+- **Benchmark.** `benchmarks/compute.ts` is scenario `b-compute/2`: it adds the workload `buffer-1000000` and worker figures for 64 calls at once, stopping a running call and the first call on the replacement worker. The archive in `benchmarks/iteration-2.7` is a `b-compute/2` run, with the browser timings beside it.
 - **CI.** The Ubuntu job gains a Firefox and WebKit step, and a `compute-windows` job (windows-2025) runs the compute crates' tests and the contract, build, worker, process, resource and hot-replacement tests.
 
 Still open against the PRD:
 
 - **SDK distribution.** `joinbud-compute` is not on crates.io. An application depends on it from the repository by git tag or revision. Publishing needs the owner's instruction.
 - **Release record (2.7).** The independent review is recorded in `docs/reviews/phase-2-compute-review.md`; its eight findings are fixed. There is no accepted head and no benchmark tag `bench/p2-rust-compute`; both need the owner's instruction.
-- **Benchmark coverage.** The `b-compute/2` figures and the browser timings are not archived yet. The paired compute-disabled check compares bundle bytes, not timings.
+- **Benchmark coverage.** The browser timings are loop averages from page clocks, with no raw observations. The paired compute-disabled check compares bundle bytes, not timings.
 
 Open limits:
 
