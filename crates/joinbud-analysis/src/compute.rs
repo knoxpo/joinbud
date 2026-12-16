@@ -12,7 +12,7 @@ use std::{fs, io, path::Path};
 use syn::{Attribute, Expr, Fields, FnArg, Item, Lit, Meta, Pat, ReturnType, Type, Visibility};
 
 /// Version of the interface description and of the wrapper calling convention.
-pub const COMPUTE_ABI: u32 = 1;
+pub const COMPUTE_ABI: u32 = 2;
 const MAX_SOURCE_BYTES: u64 = 1 << 20;
 const MAX_SOURCE_FILES: usize = 512;
 
@@ -80,6 +80,9 @@ pub struct Field {
     /// of a `Vec` or `Buffer`. Checked in TypeScript before the call and in Rust when decoding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max: Option<u32>,
+    /// A parameter written `&[T]` in Rust: the same list on the wire, read in place.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub borrowed: bool,
 }
 
 /// One variant of an enum that crosses the boundary.
@@ -452,13 +455,33 @@ fn function(module: &str, path: &[String], item: &syn::ItemFn) -> Result<Export,
         };
         conditional(&arg.attrs)?;
         let rust = name.ident.to_string();
-        let ty = convert(&arg.ty)?;
+        // `&[T]` of numbers is a `Vec<T>` to TypeScript; the wrapper lends it to the function.
+        let slice = match &*arg.ty {
+            Type::Reference(r) if r.mutability.is_none() && r.lifetime.is_none() => {
+                match &*r.elem {
+                    Type::Slice(slice) => Some(&*slice.elem),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let ty = match slice {
+            None => convert(&arg.ty)?,
+            Some(of) => match convert(of)? {
+                ComputeType::Int { rust } if rust == "u8" => ComputeType::Bytes,
+                of @ (ComputeType::Int { .. }
+                | ComputeType::BigInt { .. }
+                | ComputeType::Float { .. }) => ComputeType::List { of: Box::new(of) },
+                _ => return Err("a `&[T]` parameter must hold numbers".into()),
+            },
+        };
         params.push(Field {
             name: ts_name(&name.ident, true, true)?,
             rust,
             max: limit(&arg.attrs, &ty)?,
             ty,
             docs: String::new(),
+            borrowed: slice.is_some(),
         });
     }
     distinct(&params)?;
@@ -524,6 +547,7 @@ fn named_fields(
             max: limit(&field.attrs, &ty)?,
             ty,
             docs: docs(&field.attrs),
+            borrowed: false,
         });
     }
     distinct(&fields)?;
@@ -542,6 +566,7 @@ fn positional_fields(unnamed: &syn::FieldsUnnamed) -> Result<Vec<Field>, String>
             max: limit(&field.attrs, &ty)?,
             ty,
             docs: docs(&field.attrs),
+            borrowed: false,
         });
     }
     Ok(fields)
@@ -891,19 +916,31 @@ pub fn entry(interfaces: &[Interface], live: &[String], kind: EntryKind) -> Resu
         let takes: String = names
             .iter()
             .zip(&export.params)
-            .map(|(n, param)| match param.max {
-                None => format!("        let {n} = Wire::take(input)?;\n"),
-                Some(max) => format!(
-                    "        let {n} = joinbud_compute::limit(Wire::take(input)?, {max}, {:?})?;\n",
-                    format!("`{}`: longer than {max}", param.name)
-                ),
+            .map(|(n, param)| {
+                let take = if param.borrowed {
+                    "rt::slice(input)?"
+                } else {
+                    "Wire::take(input)?"
+                };
+                match param.max {
+                    None => format!("        let {n} = {take};\n"),
+                    Some(max) => format!(
+                        "        let {n} = joinbud_compute::limit({take}, {max}, {:?})?;\n",
+                        format!("`{}`: longer than {max}", param.name)
+                    ),
+                }
             })
+            .collect();
+        let arguments: Vec<String> = names
+            .iter()
+            .zip(&export.params)
+            .map(|(n, param)| format!("{}{n}", if param.borrowed { "&" } else { "" }))
             .collect();
         let call = format!(
             "{}::{}({})",
             interface.module,
             export.rust,
-            names.join(", ")
+            arguments.join(", ")
         );
         let reply = if export.error.is_some() {
             format!(

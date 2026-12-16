@@ -41,6 +41,7 @@ Decided after 2.7:
 
 - **Enums.** An enum that derives `ComputeType` crosses as its variant's index in one byte followed by that variant's fields. Variants are unit or have named fields. TypeScript sees a union discriminated by `kind`, whose value is the Rust variant name. The interface lists an enum among `types` with `variants` instead of `fields`; the ABI version is unchanged because existing layouts did not move.
 - **Numeric lists.** A list of numbers given as the matching typed array is copied whole on a little-endian host, and a plain array of doubles is written into one reserved block. Results stay plain arrays.
+- **ABI 2: the argument buffer stays the host's.** A wrapper reads its arguments and no longer releases them; the host calls `jb_free` after the call. That lets the host ask for seven bytes more than the message and start it where the first large block of numbers falls on an 8-byte boundary. A plain array of doubles is then written by the engine straight into the module's memory, and a parameter declared `&[T]` of numbers (the interface marks it `borrowed`; on the wire it is a list) is read in place, with a copy only when the bytes are not aligned, as in the native process. `Vec<T>` parameters still copy, because a `Vec` owns its memory. Measured cause and effect are in `benchmarks/README.md`.
 - **`isComputeError`** recognises a failure by shape as well as class. In development an error carries the generation it ran on.
 - **The native-process queue** is bounded at 256 waiting calls, like the worker's.
 

@@ -59,11 +59,13 @@ The attribute makes a function eligible. It does not put it in your application:
 | enum                              | union of `{ kind: 'Variant', ...fields }`      |
 | `Result<T, E>`                    | resolves with `T`, rejects with `DOMAIN_ERROR` |
 
-`usize`, references, generics, methods and `async` functions are not supported, and neither is a type that contains itself, directly or through other types; the build warns for each annotated item it skips, and `joinbud compute check <crate>` lists them without building. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
+`usize`, references other than a `&[T]` parameter of numbers, generics, methods and `async` functions are not supported, and neither is a type that contains itself, directly or through other types; the build warns for each annotated item it skips, and `joinbud compute check <crate>` lists them without building. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
 
 An enum's variants are unit variants or have named or positional fields. In TypeScript the variant is named by `kind`, with the Rust variant name: `Discount::Fixed { amount_minor }` is `{ kind: 'Fixed', amount_minor: 250n }`. Positional fields are named `0`, `1` and so on: `Figure::Rect(2.0, 3.0)` is `{ kind: 'Rect', 0: 2, 1: 3 }`. Use `#[serde(rename_all_fields = "camelCase")]` on the enum for camel-case field names. An enum as the error of a `Result` arrives as `error.details`, so application code can branch on its `kind`.
 
 A parameter that is a list of numbers also accepts the matching typed array (`Vec<f64>` takes a `Float64Array`, `Vec<i32>` an `Int32Array`, and so on), which is copied in one step. A `Vec` result is a plain array.
+
+When a function only reads a list of numbers, declare the parameter as a slice: `values: &[f64]`. TypeScript sees the same `number[]` that also accepts a `Float64Array`, but Rust reads the numbers where the call placed them instead of copying them into a `Vec` first. Only parameters can be slices, and only of numbers.
 
 For a typed array in both directions, use `joinbud_compute::Buffer<T>`, where `T` is a number wider than a byte. It is a `Vec` in Rust (it dereferences to one, and a `Vec` converts with `.into()`) and the matching typed array in TypeScript: `Buffer<f64>` takes and returns a `Float64Array`, `Buffer<i64>` a `BigInt64Array`. The array is copied whole each way, so neither side keeps a view of the other's memory. A `Buffer` parameter refuses a plain array.
 

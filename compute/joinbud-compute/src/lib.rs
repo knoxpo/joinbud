@@ -160,6 +160,8 @@ macro_rules! number {
                     .collect())
             }
         }
+        // SAFETY: a primitive number has no padding and every bit pattern is a valid value.
+        unsafe impl rt::Number for $ty {}
     )*};
 }
 number!(u8, u16, u32, u64, i8, i16, i32, i64, f32, f64);
@@ -288,6 +290,11 @@ impl<T> Length for Buffer<T> {
         self.0.len()
     }
 }
+impl<T: Clone> Length for std::borrow::Cow<'_, [T]> {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
 
 /// Refuse a decoded value longer than its `#[compute(max = N)]`. Generated code calls this;
 /// the limit is enforced here as well as in TypeScript, because a JavaScript caller can skip
@@ -306,6 +313,40 @@ pub fn limit<T: Length>(value: T, max: usize, what: &'static str) -> Result<T, W
 /// Plumbing for generated wrappers. Not for application code.
 pub mod rt {
     use super::{MAX_MESSAGE_BYTES, Reader, Wire, WireError};
+    use std::borrow::Cow;
+
+    /// A primitive number: its list on the wire is, on a little-endian target, the bytes of a
+    /// slice of it.
+    ///
+    /// # Safety
+    /// The type must have no padding and accept every bit pattern.
+    pub unsafe trait Number: Wire + Copy {}
+
+    /// Read the list a `&[T]` parameter points at. The numbers are used where they lie in the
+    /// argument buffer, with no copy, when they are aligned there, which the WebAssembly host
+    /// arranges; otherwise they are copied out.
+    ///
+    /// # Errors
+    /// A [`WireError`] when the count is invalid or the input ends first.
+    pub fn slice<'a, T: Number>(input: &mut Reader<'a>) -> Result<Cow<'a, [T]>, WireError> {
+        let len = super::count(input)?;
+        #[cfg(target_endian = "little")]
+        {
+            let size = len
+                .checked_mul(size_of::<T>())
+                .ok_or(WireError::Truncated)?;
+            if size <= input.bytes.len() && input.bytes.as_ptr().align_offset(align_of::<T>()) == 0
+            {
+                let bytes = input.bytes(size)?;
+                // SAFETY: `bytes` is `len` numbers long and aligned for `T`, it lives for
+                // `'a`, and a `Number` is valid for any bit pattern.
+                return Ok(Cow::Borrowed(unsafe {
+                    core::slice::from_raw_parts(bytes.as_ptr().cast::<T>(), len)
+                }));
+            }
+        }
+        T::take_many(input, len).map(Cow::Owned)
+    }
 
     /// First byte of a reply: the function returned a value.
     pub const OK: u8 = 0;
@@ -318,7 +359,8 @@ pub mod rt {
 
     /// Allocate a buffer the host fills with arguments.
     pub fn alloc(len: usize) -> *mut u8 {
-        if len > MAX_MESSAGE_BYTES {
+        // The host asks for up to seven bytes more than its message, to align it.
+        if len > MAX_MESSAGE_BYTES + 7 {
             return core::ptr::null_mut();
         }
         Box::into_raw(vec![0u8; len].into_boxed_slice()).cast()
@@ -363,20 +405,21 @@ pub mod rt {
         })
     }
 
-    /// Run one WebAssembly call: take ownership of the argument buffer, call, and hand back
-    /// the reply as a pointer in the high half and a length in the low half.
+    /// Run one WebAssembly call: read the arguments, call, and hand back the reply as a
+    /// pointer in the high half and a length in the low half. The argument buffer stays the
+    /// host's, which releases it after the call.
     ///
     /// # Safety
-    /// `ptr` and `len` must be a buffer from [`alloc`] that the host has filled and will not
-    /// use again.
+    /// `ptr` must point at `len` bytes the host has filled, inside a buffer from [`alloc`]
+    /// that is not released or written during the call.
     pub unsafe fn call(
         ptr: *mut u8,
         len: usize,
         run: impl FnOnce(&mut Reader<'_>) -> Result<Vec<u8>, WireError>,
     ) -> u64 {
-        // SAFETY: the host passes a buffer from `alloc`, and ownership moves here.
-        let input = unsafe { Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len)) };
-        let reply = reply(&input, run).into_boxed_slice();
+        // SAFETY: the host passes filled bytes that stay in place for the whole call.
+        let input = unsafe { core::slice::from_raw_parts(ptr, len) };
+        let reply = reply(input, run).into_boxed_slice();
         let len = reply.len() as u64;
         let ptr = Box::into_raw(reply).cast::<u8>() as usize as u64;
         (ptr << 32) | len
@@ -463,6 +506,32 @@ mod tests {
         claimed.extend_from_slice(&[0; 12]);
         assert_eq!(
             Vec::<f64>::take(&mut Reader::new(&claimed)),
+            Err(WireError::Truncated)
+        );
+    }
+
+    #[test]
+    fn a_slice_is_borrowed_when_aligned_and_copied_when_not() {
+        use std::borrow::Cow;
+        // Eight-aligned storage, so both an aligned and an unaligned start can be chosen.
+        let mut words = [0u64; 4];
+        // SAFETY: any `u64` array is valid as bytes.
+        let room = unsafe { core::slice::from_raw_parts_mut(words.as_mut_ptr().cast::<u8>(), 32) };
+        for shift in [4usize, 5] {
+            // Count at `shift`, numbers right after: aligned only when `shift` is 4.
+            let mut message = Vec::new();
+            vec![1.5f64, -2.0].put(&mut message);
+            room[shift..shift + 20].copy_from_slice(&message);
+            let mut reader = Reader::new(&room[shift..shift + 20]);
+            let list = rt::slice::<f64>(&mut reader).unwrap();
+            assert_eq!(&*list, &[1.5, -2.0]);
+            assert_eq!(matches!(list, Cow::Borrowed(_)), shift == 4);
+            assert_eq!(reader.finish(), Ok(()));
+        }
+        let mut short = Vec::new();
+        9u32.put(&mut short);
+        assert_eq!(
+            rt::slice::<u16>(&mut Reader::new(&short)).map(|_| ()),
             Err(WireError::Truncated)
         );
     }

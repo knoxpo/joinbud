@@ -181,6 +181,19 @@ test('compute contract: exact values, checked input, typed errors, one instantia
     plain,
   );
   expect((await failure(api.calculateAverage([1, '2', 3]))).message).toContain('argument 1[1]');
+  // A `&[f64]` parameter, long enough to be written and read in place: plain, typed, and a
+  // typed view that starts off an 8-byte boundary in its own buffer.
+  const many = Array.from({ length: 5000 }, (_, i) => i / 7);
+  const mean = many.reduce((a, b) => a + b, 0) / many.length;
+  expect(await api.calculateAverage(many)).toBe(mean);
+  expect(await api.calculateAverage(Float64Array.from(many))).toBe(mean);
+  // A typed array among other large arguments, which cannot all be aligned at once.
+  expect(((await api.scaled(Float64Array.from(many), 2)) as Float64Array)[4999]).toBe(
+    many[4999] * 2,
+  );
+  const holed = many.slice();
+  holed[4000] = '4' as unknown as number;
+  expect((await failure(api.calculateAverage(holed))).message).toContain('argument 1[4000]');
   expect((await failure(api.calculateAverage(new Float32Array(2)))).code).toBe('INPUT_INVALID');
 
   // Positional fields of an enum variant are numbered, as in Rust.

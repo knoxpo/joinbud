@@ -34,7 +34,7 @@ pub fn calculate_total(input: TotalInput) -> Result<TotalOutput, String> {
 
 /// Arithmetic mean of the values, or zero for an empty list.
 #[export]
-pub fn calculate_average(values: Vec<f64>) -> f64 {
+pub fn calculate_average(values: &[f64]) -> f64 {
     if values.is_empty() {
         return 0.0;
     }
@@ -233,7 +233,7 @@ mod tests {
             unit_price_minor: i64::MAX,
         });
         assert_eq!(overflow.map(|t| t.total_minor), Err("overflow".to_owned()));
-        assert_eq!(calculate_average(vec![1.0, 3.0]), 2.0);
+        assert_eq!(calculate_average(&[1.0, 3.0]), 2.0);
     }
 
     #[test]

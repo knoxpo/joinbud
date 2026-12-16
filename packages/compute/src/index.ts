@@ -142,14 +142,62 @@ const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 class Invalid extends Error {}
 const describe = (value: unknown) => (value === null ? 'null' : typeof value);
 
+// Whether part of an array holds anything but numbers. It is called once per block, not once
+// per array, on purpose: an engine fully optimises a function that is called often, while one
+// long loop in a function called rarely ran three times slower here, in a lower tier.
+function holdsOther(values: readonly unknown[], from: number, to: number) {
+  for (let i = from; i < to; i++) if (typeof values[i] !== 'number') return true;
+  return false;
+}
+function allNumbers(values: readonly unknown[]) {
+  for (let from = 0; from < values.length; from += 4096)
+    if (holdsOther(values, from, Math.min(values.length, from + 4096))) return false;
+  return true;
+}
+
+// The small buffer of the last finished Writer, so a call does not allocate one.
+let spareBytes: Uint8Array | undefined;
+let spareView: DataView | undefined;
+
 class Writer {
-  private bytes = new Uint8Array(64);
-  private view = new DataView(this.bytes.buffer);
+  private bytes: Uint8Array;
+  private view: DataView;
   length = 0;
   // Large blocks are not copied in here: each is remembered with the place it belongs, and
-  // copied once, straight to where the message is going.
-  private readonly blocks: [at: number, bytes: Uint8Array][] = [];
+  // copied once, straight to where the message is going. A plain array of doubles is kept as
+  // it is and converted by the engine as it is copied.
+  private blocks: [at: number, source: Uint8Array | number[]][] | undefined;
   private blocked = 0;
+  /**
+   * Where the first large block of numbers starts in the message. A host that places this
+   * offset on an 8-byte boundary lets plain arrays be written, and `&[T]` parameters be read,
+   * with no copy in between.
+   */
+  align = 0;
+  private placed = false;
+  constructor() {
+    // Taken, not shared: a getter that makes another call while this one is being encoded
+    // finds none and allocates its own.
+    this.bytes = spareBytes ?? new Uint8Array(64);
+    this.view = spareView ?? new DataView(this.bytes.buffer);
+    spareBytes = spareView = undefined;
+  }
+  /** Give the buffer back once the message has been copied out. The writer is finished. */
+  release() {
+    if (this.bytes.length > 4096) return;
+    spareBytes = this.bytes;
+    spareView = this.view;
+  }
+  private block(source: Uint8Array | number[], size: number, numbers: boolean) {
+    if (this.total + size > MAX_MESSAGE_BYTES) throw new Invalid('arguments exceed 16 MiB');
+    if (numbers && !this.placed) {
+      this.placed = true;
+      this.align = this.total;
+    }
+    this.blocks ??= [];
+    this.blocks.push([this.length, source]);
+    this.blocked += size;
+  }
   /** Size of the whole message. */
   get total() {
     return this.length + this.blocked;
@@ -176,34 +224,38 @@ class Writer {
     const at = this.room(4);
     this.view.setUint32(at, value, true);
   }
-  raw(source: Uint8Array) {
-    if (source.length >= 1024) {
-      if (this.total + source.length > MAX_MESSAGE_BYTES)
-        throw new Invalid('arguments exceed 16 MiB');
-      this.blocks.push([this.length, source]);
-      this.blocked += source.length;
-      return;
-    }
+  raw(source: Uint8Array, numbers = false) {
+    if (source.length >= 1024) return this.block(source, source.length, numbers);
     const at = this.room(source.length);
     this.bytes.set(source, at);
   }
-  /** Write the message into `target`, which is {@link total} bytes long. */
-  copyTo(target: Uint8Array) {
+  /** Write the message into `target` from `to` on, where there is room for {@link total} bytes. */
+  copyTo(target: Uint8Array, to: number) {
     let from = 0;
-    let to = 0;
-    for (const [at, block] of this.blocks) {
-      target.set(this.bytes.subarray(from, at), to);
-      to += at - from;
-      from = at;
-      target.set(block, to);
-      to += block.length;
-    }
-    target.set(this.bytes.subarray(from, this.length), to);
+    if (this.blocks)
+      for (const [at, block] of this.blocks) {
+        target.set(this.bytes.subarray(from, at), to);
+        to += at - from;
+        from = at;
+        if (block instanceof Uint8Array) {
+          target.set(block, to);
+          to += block.length;
+        } else {
+          const start = target.byteOffset + to;
+          // Straight from the caller's array into place when that place is aligned.
+          if (start % 8 === 0) new Float64Array(target.buffer, start, block.length).set(block);
+          else target.set(new Uint8Array(new Float64Array(block).buffer), to);
+          to += block.length * 8;
+        }
+      }
+    // A short tail is cheaper byte by byte than through a view of it.
+    if (this.length - from > 64) target.set(this.bytes.subarray(from, this.length), to);
+    else for (let i = from; i < this.length; i++) target[to++] = this.bytes[i];
   }
   /** The message as bytes of its own, which nothing the caller holds can change. */
   owned() {
     const all = new Uint8Array(this.total);
-    this.copyTo(all);
+    this.copyTo(all, 0);
     return all;
   }
   // A list of numbers given as the matching typed array is copied whole, and a plain array
@@ -214,17 +266,16 @@ class Writer {
     const typed = TYPED[inner as keyof typeof TYPED];
     if (typed && value instanceof typed && LITTLE_ENDIAN) {
       this.count(value.length);
-      this.raw(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+      this.raw(new Uint8Array(value.buffer, value.byteOffset, value.byteLength), true);
       return true;
     }
     // With a path, a failure is being diagnosed: the slow path below names the element.
     if (inner === 'f64' && Array.isArray(value) && !path && LITTLE_ENDIAN) {
       // Checked first, because the conversion below would turn anything into a number.
-      for (let i = 0; i < value.length; i++)
-        if (typeof value[i] !== 'number') throw new Invalid('expected a number');
-      const doubles = new Float64Array(value);
-      this.count(doubles.length);
-      this.raw(new Uint8Array(doubles.buffer));
+      if (!allNumbers(value)) throw new Invalid('expected a number');
+      this.count(value.length);
+      if (value.length >= 128) this.block(value as number[], value.length * 8, true);
+      else this.raw(new Uint8Array(new Float64Array(value).buffer));
       return true;
     }
     return false;
@@ -275,8 +326,15 @@ class Writer {
       } else {
         if (value === null || typeof value !== 'object')
           throw new Invalid(`${path}: expected an object, got ${describe(value)}`);
-        for (const [name, field] of inner)
-          this.put(field, (value as Record<string, unknown>)[name], path && `${path}.${name}`);
+        // Indexed: this loop runs for every record of every call.
+        for (let i = 0; i < inner.length; i++) {
+          const name = inner[i][0];
+          this.put(
+            inner[i][1],
+            (value as Record<string, unknown>)[name],
+            path && `${path}.${name}`,
+          );
+        }
       }
       return;
     }
@@ -322,7 +380,8 @@ class Writer {
         const [low, high] = INTEGERS[shape];
         if (typeof value !== 'number' || !Number.isInteger(value) || value < low || value > high)
           throw new Invalid(`${path}: expected an integer in the ${shape} range`);
-        const size = shape.endsWith('8') ? 1 : shape.endsWith('16') ? 2 : 4;
+        const size =
+          shape === 'u8' || shape === 'i8' ? 1 : shape === 'u16' || shape === 'i16' ? 2 : 4;
         const at = this.room(size);
         if (size === 1) this.view.setUint8(at, value & 0xff);
         else if (size === 2) this.view.setUint16(at, value & 0xffff, true);
@@ -333,19 +392,24 @@ class Writer {
 }
 
 class Reader {
-  private at = 0;
   private readonly view: DataView;
-  constructor(private readonly bytes: Uint8Array) {
-    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  /** Reads `bytes` from `at` up to `end`. `view` is a view of all of `bytes`, if one exists. */
+  constructor(
+    private readonly bytes: Uint8Array,
+    private at = 0,
+    private readonly end = bytes.length,
+    view?: DataView,
+  ) {
+    this.view = view ?? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   }
   private take(count: number) {
     const at = this.at;
-    if (at + count > this.bytes.length) throw new Invalid('reply ended early');
+    if (at + count > this.end) throw new Invalid('reply ended early');
     this.at = at + count;
     return at;
   }
   get finished() {
-    return this.at === this.bytes.length;
+    return this.at === this.end;
   }
   read(shape: ComputeShape): unknown {
     if (typeof shape !== 'string') {
@@ -386,7 +450,7 @@ class Reader {
         for (const [name, field] of variant[1]) record[name] = this.read(field);
         return record;
       }
-      for (const [name, field] of inner) record[name] = this.read(field);
+      for (let i = 0; i < inner.length; i++) record[inner[i][0]] = this.read(inner[i][1]);
       return record;
     }
     switch (shape) {
@@ -612,8 +676,9 @@ export async function invoke(
 const MAX_QUEUED = 256;
 
 type Outcome =
-  // `free` is set when the reply is still in the module's memory: call it after decoding.
-  | { reply: Uint8Array; free?: () => void }
+  // The reply is all of `reply`, or `at` to `end` of the module's memory, which `view` also
+  // covers. `free` is set in that case: call it after decoding.
+  | { reply: Uint8Array; at?: number; end?: number; view?: DataView; free?: () => void }
   | { trap: string }
   | { missing: true }
   | { tooLarge: true }
@@ -623,6 +688,8 @@ interface Job {
   unqueue?: () => void;
   exportId: string;
   input: Uint8Array;
+  /** Offset in `input` that the worker places on an 8-byte boundary. */
+  align: number;
   settle(outcome: Outcome): void;
   options?: ComputeCallOptions;
 }
@@ -725,7 +792,7 @@ class Lane {
       };
       // The encoded arguments are this runtime's own copy, so handing the buffer over
       // detaches nothing the caller holds.
-      worker.postMessage({ id, exportId: job.exportId, input: job.input }, [
+      worker.postMessage({ id, exportId: job.exportId, input: job.input, align: job.align }, [
         job.input.buffer as ArrayBuffer,
       ]);
     } catch (cause) {
@@ -737,28 +804,51 @@ class Lane {
 /** Instances a call trapped in. Their state is unknown, so they are never called again. */
 const trapped = new WeakSet<Entry>();
 
+// Views of the memory last called into, made again only when that memory grows or another
+// instance is called. ponytail: keeps the last instance's memory alive until the next call.
+let seen: ArrayBufferLike | undefined;
+let seenBytes: Uint8Array;
+let seenView: DataView;
+function look(memory: WebAssembly.Memory) {
+  const buffer = memory.buffer;
+  if (buffer !== seen) {
+    seen = buffer;
+    seenBytes = new Uint8Array(buffer);
+    seenView = new DataView(buffer);
+  }
+}
+
 function direct(
   entry: Entry,
   exportId: string,
-  input: { total: number; copyTo(target: Uint8Array): void },
+  input: { total: number; align: number; copyTo(target: Uint8Array, to: number): void },
 ): Outcome {
   const target = entry[exportId];
   if (typeof target !== 'function') return { missing: true };
-  const pointer = entry.jb_alloc(input.total);
+  // Seven spare bytes, so the numbers in the message can start on an 8-byte boundary.
+  const size = input.total + 7;
+  const pointer = entry.jb_alloc(size);
   if (!pointer) return { tooLarge: true };
+  const start = pointer + ((8 - ((pointer + input.align) & 7)) & 7);
   // Encoded straight into the module's memory: the arguments are copied once.
-  input.copyTo(new Uint8Array(entry.memory.buffer, pointer, input.total));
-  // The wrapper takes the argument buffer and returns its reply as pointer and length.
+  look(entry.memory);
+  input.copyTo(seenBytes, start);
+  // The wrapper reads the arguments where they are and returns its reply as pointer and length.
   const packed = BigInt.asUintN(
     64,
-    (target as (p: number, n: number) => bigint)(pointer, input.total),
+    (target as (p: number, n: number) => bigint)(start, input.total),
   );
+  entry.jb_free(pointer, size);
   const at = Number(packed >> 32n);
   const length = Number(packed & 0xffffffffn);
-  // A view, not a copy: the result is decoded from the module's memory and then released.
-  // Nothing runs in the module in between, so its memory cannot move.
+  // The call may have grown the memory. The reply is then decoded from it, not copied, and
+  // released. Nothing runs in the module in between, so the memory cannot move.
+  look(entry.memory);
   return {
-    reply: new Uint8Array(entry.memory.buffer, at, length),
+    reply: seenBytes,
+    at,
+    end: at + length,
+    view: seenView,
     free: () => entry.jb_free(at, length),
   };
 }
@@ -826,7 +916,9 @@ async function perform(
   let outcome: Outcome;
   if (backend.transport) {
     try {
-      outcome = { reply: await backend.transport(exportId, writer.owned(), options) };
+      const input = writer.owned();
+      writer.release();
+      outcome = { reply: await backend.transport(exportId, input, options) };
     } catch (cause) {
       if (cause instanceof ComputeError) throw cause;
       throw fail('TRANSPORT_ERROR', `The compute backend failed: ${String(cause)}`);
@@ -836,8 +928,10 @@ async function perform(
     const lane = backend.lane;
     // A copy, because the worker takes ownership of the buffer it is sent.
     const input = writer.owned();
+    const { align } = writer;
+    writer.release();
     outcome = await new Promise<Outcome>((settle) => {
-      if (!lane.submit({ exportId, input, settle, options }))
+      if (!lane.submit({ exportId, input, align, settle, options }))
         settle({ trap: 'queue:The compute queue is full' });
     });
   } else {
@@ -847,7 +941,11 @@ async function perform(
       // The caller may change its arrays while the module loads, so the arguments are
       // copied now. Once the instance exists there is no wait and no such copy.
       const snapshot = writer.owned();
-      input = { total: snapshot.length, copyTo: (target) => target.set(snapshot) };
+      input = {
+        total: snapshot.length,
+        align: writer.align,
+        copyTo: (target, to) => target.set(snapshot, to),
+      };
       for (;;) {
         const attempt = instantiated(backend);
         try {
@@ -875,6 +973,7 @@ async function perform(
       if (backend.entry && (await backend.entry) === entry) backend.entry = undefined;
       outcome = { trap: String(cause) };
     }
+    writer.release();
     // Level two: the call ran to completion on this thread, but its result is not delivered.
     if (options?.signal?.aborted && 'reply' in outcome) outcome.free?.();
     cancelled();
@@ -896,33 +995,38 @@ async function perform(
     throw fail('MODULE_TRAP', `The compute function trapped: ${outcome.trap}`);
   }
   const { reply } = outcome;
-  const reader = new Reader(reply.subarray(1));
+  const from = outcome.at ?? 0;
+  const end = outcome.end ?? reply.length;
+  const status = reply[from];
+  const reader = new Reader(reply, from + 1, end, outcome.view);
   try {
     // The same limit as for arguments, so a result is refused by its size and not by how many
     // items it happens to hold.
-    if (reply.length > MAX_MESSAGE_BYTES)
+    if (end - from > MAX_MESSAGE_BYTES)
       throw fail('TRANSPORT_ERROR', 'The compute result exceeds 16 MiB');
-    if (reply[0] === 0) {
+    if (status === 0) {
       const value = reader.read(result);
       if (!reader.finished) throw new Invalid('reply has unexpected trailing bytes');
       if (outcome.free) {
-        // The call ran without a pause, so the caller has had no chance to cancel yet. Give
-        // it one turn: a call aborted right after it was made still has its result dropped.
         outcome.free();
         outcome.free = undefined;
-        await null;
-        cancelled();
+        // The call ran without a pause, so the caller has had no chance to cancel yet. Give
+        // it one turn: a call aborted right after it was made still has its result dropped.
+        if (options?.signal) {
+          await null;
+          cancelled();
+        }
       }
       return value;
     }
-    if (reply[0] === 1 && error) {
+    if (status === 1 && error) {
       const details = reader.read(error);
       throw typeof details === 'string'
         ? fail('DOMAIN_ERROR', details)
         : fail('DOMAIN_ERROR', 'The compute function returned an error', details);
     }
-    if (reply[0] === 2) throw fail('INPUT_INVALID', String(reader.read('string')));
-    if (reply[0] === 3)
+    if (status === 2) throw fail('INPUT_INVALID', String(reader.read('string')));
+    if (status === 3)
       throw fail('BACKEND_UNAVAILABLE', 'The compute backend does not serve this function');
     throw new Invalid('reply has an unknown status');
   } catch (cause) {

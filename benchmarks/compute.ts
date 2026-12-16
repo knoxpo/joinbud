@@ -6,7 +6,10 @@
  * array, the same size in and out as a `Buffer` (a typed array both ways), and CPU-bound
  * 64-bit mixing.
  * Backends: TypeScript, WebAssembly on the calling thread, WebAssembly in the worker, and a
- * native process. Cold costs are measured apart: compile, instantiate, first call, spawn.
+ * native process. Each workload runs once untimed after a backend is switched to, because a
+ * new instance grows its memory on its first large call and that would be charged to whichever
+ * workload came first. Cold costs are measured apart: compile, instantiate, first call, spawn,
+ * and that first large call.
  * So are the worker's queue (a burst of calls waiting for the one worker) and disposal
  * (stopping a running call, and the first call on the worker that replaces it).
  * Every result is checked against the TypeScript implementation.
@@ -42,7 +45,7 @@ const command = (file: string, args: string[]) =>
   execFileSync(file, args, { cwd: project, encoding: 'utf8' }).trim();
 
 const scenario = {
-  name: 'b-compute/2',
+  name: 'b-compute/3',
   rounds: process.argv.includes('--smoke') ? 3 : 30,
   warmupRounds: 2,
   backends: ['typescript', 'wasm-thread', 'wasm-worker', 'native-process'],
@@ -154,10 +157,13 @@ const show = (value: unknown) =>
   JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? `${v}n` : v));
 
 // Cold costs, each on a fresh module or process.
-const cold = { compileUs: [], instantiateUs: [], firstCallUs: [], spawnFirstCallUs: [] } as Record<
-  string,
-  number[]
->;
+const cold = {
+  compileUs: [],
+  instantiateUs: [],
+  firstCallUs: [],
+  firstMillionUs: [],
+  spawnFirstCallUs: [],
+} as Record<string, number[]>;
 const micros = (since: number) => (Bun.nanoseconds() - since) / 1000;
 for (let i = 0; i < scenario.coldSamples; i++) {
   let at = Bun.nanoseconds();
@@ -171,6 +177,10 @@ for (let i = 0; i < scenario.coldSamples; i++) {
   at = Bun.nanoseconds();
   await call('accounting#calculate_total', TOTAL, [invoice]);
   cold.firstCallUs.push(micros(at));
+  // The first call with a million numbers on that instance: its memory grows by 8 MiB.
+  at = Bun.nanoseconds();
+  await call('accounting#calculate_average', AVERAGE, [lists.get(1_000_000)]);
+  cold.firstMillionUs.push(micros(at));
   at = Bun.nanoseconds();
   const spawned = provideComputeProcess(nativePath);
   await call('accounting#calculate_total', TOTAL, [invoice]);
@@ -204,6 +214,8 @@ for (let round = 0; round < scenario.warmupRounds + scenario.rounds; round++) {
     await use(backend);
     for (const { name, repeat } of scenario.workloads) {
       const once = work(name, backend);
+      // Untimed: the instance, worker or process meets this workload's sizes here.
+      await once();
       const start = Bun.nanoseconds();
       let result: unknown;
       for (let i = 0; i < repeat; i++) result = await once();
@@ -338,7 +350,7 @@ const report = {
     memoryBytes: totalmem(),
     power,
     target:
-      'Release fixture module (opt-level s, LTO) and release native executable; one Bun process; the worker and the native process are warm in the paired rounds.',
+      'Release fixture module (opt-level s, LTO) and release native executable; one Bun process; the instance, the worker and the native process are warm in the paired rounds.',
   },
   metric:
     'Microseconds per call on the monotonic Bun.nanoseconds clock, from the call to its decoded result, so validation, encoding, transport and decoding are included. Each observation is the mean of `repeat` consecutive calls. Cold samples each use a fresh module or process.',
@@ -368,7 +380,7 @@ for (const summary of summaries) {
 }
 console.table(table);
 console.log(
-  `Cold medians: compile ${report.cold.compileUs.median.toFixed(0)} µs, instantiate ${report.cold.instantiateUs.median.toFixed(0)} µs, first call ${report.cold.firstCallUs.median.toFixed(0)} µs, spawn and first call ${report.cold.spawnFirstCallUs.median.toFixed(0)} µs`,
+  `Cold medians: compile ${report.cold.compileUs.median.toFixed(0)} µs, instantiate ${report.cold.instantiateUs.median.toFixed(0)} µs, first call ${report.cold.firstCallUs.median.toFixed(0)} µs, first call with 1,000,000 numbers ${report.cold.firstMillionUs.median.toFixed(0)} µs, spawn and first call ${report.cold.spawnFirstCallUs.median.toFixed(0)} µs`,
 );
 console.log(
   `Worker medians: ${scenario.queueBurst} calls at once ${report.lifecycle.queueMeanUs.median.toFixed(0)} µs each on average and ${report.lifecycle.queueLastUs.median.toFixed(0)} µs for the last; stopping a running call ${report.lifecycle.stopUs.median.toFixed(0)} µs; first call on the replacement ${report.lifecycle.replacedFirstCallUs.median.toFixed(0)} µs`,

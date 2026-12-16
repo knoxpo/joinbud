@@ -83,7 +83,7 @@ test('an id is live only as a whole: not inside a longer module, function or pat
   const crates = ['b', 'ab'].map((module) => ({
     root: '',
     found: {
-      abi: 1,
+      abi: 2,
       module,
       exports: ['scale', 'scale_all', 'scale::deep'].map((name) => ({ id: `${module}#${name}` })),
     },
