@@ -2,7 +2,8 @@
  * B-COMPUTE (iteration 2.7, PRD 19): what Rust compute costs and returns next to the same work
  * in TypeScript. Each round measures every workload on every backend once, in rotated order,
  * so a round is one paired observation. Workloads: a tiny call (marshalling dominates), a list
- * of 1,000, 100,000 and 1,000,000 numbers (argument size), and CPU-bound 64-bit mixing.
+ * of 1,000, 100,000 and 1,000,000 numbers (argument size), the largest again as a typed
+ * array, and CPU-bound 64-bit mixing.
  * Backends: TypeScript, WebAssembly on the calling thread, WebAssembly in the worker, and a
  * native process. Cold costs are measured apart: compile, instantiate, first call, spawn.
  * Every result is checked against the TypeScript implementation.
@@ -48,6 +49,7 @@ const scenario = {
     { name: 'average-1000', repeat: 200, note: '1,000 f64 in, one f64 out' },
     { name: 'average-100000', repeat: 5, note: '100,000 f64 in, one f64 out' },
     { name: 'average-1000000', repeat: 1, note: '1,000,000 f64 in, one f64 out' },
+    { name: 'typed-1000000', repeat: 1, note: '1,000,000 f64 in as a Float64Array' },
     { name: 'spin-2000000', repeat: 1, note: '2,000,000 rounds of 64-bit multiply and rotate' },
   ],
   coldSamples: 30,
@@ -78,7 +80,13 @@ const tsTotal = (input: { quantity: number; unitPriceMinor: bigint }) => {
 };
 const tsAverage = (values: number[]) => {
   let sum = 0;
-  for (const value of values) sum += value;
+  for (let i = 0; i < values.length; i++) sum += values[i];
+  return values.length ? sum / values.length : 0;
+};
+// A separate function, so the engine specialises each for one kind of array.
+const tsAverageTyped = (values: Float64Array) => {
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) sum += values[i];
   return values.length ? sum / values.length : 0;
 };
 const MASK = (1n << 64n) - 1n;
@@ -104,8 +112,15 @@ function work(name: string, backend: Backend): () => unknown {
     return backend === 'typescript'
       ? () => tsTotal(invoice)
       : () => call('accounting#calculate_total', TOTAL, [invoice], options);
-  if (kind === 'average') {
-    const values = lists.get(Number(size)) as number[];
+  if (kind === 'average' || kind === 'typed') {
+    const list = lists.get(Number(size)) as number[];
+    if (kind === 'typed') {
+      const typed = Float64Array.from(list);
+      return backend === 'typescript'
+        ? () => tsAverageTyped(typed)
+        : () => call('accounting#calculate_average', AVERAGE, [typed], options);
+    }
+    const values = list;
     return backend === 'typescript'
       ? () => tsAverage(values)
       : () => call('accounting#calculate_average', AVERAGE, [values], options);
