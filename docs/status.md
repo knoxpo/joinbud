@@ -123,14 +123,23 @@ Scope: the rest of PRD 20.3. Rust compute works end to end and stays experimenta
 - **2.6 Development.** The dev server compiles and serves the module, rebuilds on save, and publishes only complete generations. Bindings imported before an edit reach the new code; a call in flight on replaced code is cancelled and not replayed.
 - **2.7 Comparison.** `bun benchmarks/compute.ts` on an Apple M5 Max under Bun 1.4.5, medians. Tiny call: TypeScript 0.08 µs, WebAssembly 0.83 µs on the calling thread, 12 µs in the worker, 11 µs in a native process. 10,000 floats in: 6.2 µs against 83, 93 and 104 µs. Two million rounds of 64-bit mixing: 91 ms against 2.35, 2.37 and 2.36 ms. First call including compile and instantiate: 1.7 ms. The fixture module with every export is 26.9 kB. Compute pays off only when the work outweighs marshalling.
 
+After 2.7, the items left open were closed:
+
+- **Several crates.** Every crate links into one module per environment (A-35).
+- **Native executable.** `computeProcess: true` builds it for a server environment's live set.
+- **Bun.** `@joinbud/bun` takes `compute`; `build()` does the two passes.
+- **Pruning.** A dead service or unread computed no longer keeps bindings alive (A-30); unreachable members of a module-private service are blanked (A-31).
+- **Editor.** The language server reports Rust-side export problems, stale bindings and unexported imports, and navigates from a binding to its Rust function (LSP-20).
+- **Browser.** Thread, worker and cancellation pass in Chromium for both bundlers.
+
 Compute-disabled control: default applications contain no compute file, loader or worker, and their bundle sizes are unchanged.
 
 Open limits:
 
-- One compute crate per application. `@joinbud/bun` has no compute support.
-- Service and member pruning (A-30, A-31) is not attempted; such code is retained.
-- The language server knows nothing about Rust bridges (LSP-20).
-- The native process executable is not built by the bundler.
+- Member pruning (A-31) is proven within one module. A service injected from another module is retained whole.
+- `@joinbud/bun`: `build()` links only the live set. As a plain plugin, including Bun's development server, every eligible export is linked and compute is not hot-replaced. The worker script assumes chunks in the output root.
+- The language server's Rust diagnostics describe the saved crate. They were tested through the server's protocol, not inside VS Code or Zed. Zed sends only TypeScript files to the server.
+- The native executable is built for the machine that runs the build; there is no cross-compilation.
 - `wasm-opt` is not run. No streaming compilation; the module is fetched whole.
 - A call on the calling thread cannot be interrupted.
-- Measured on one macOS machine. CI builds and tests the WebAssembly path on Linux; Windows is untested. No browser-engine run of the worker path: the worker tests run under Bun.
+- Measured on one macOS machine. CI builds and tests the WebAssembly path on Linux; Windows is untested. The worker path runs in Chromium for Vite and Bun builds (`bun run test:compute:browser`); Firefox and Safari are untested.

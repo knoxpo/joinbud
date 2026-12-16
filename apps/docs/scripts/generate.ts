@@ -113,7 +113,13 @@ const exampleTopics: Record<string, string[]> = {
     'routing-resolvers',
     'routing-locations',
   ],
-  Compute: ['compute-errors', 'compute-resource', 'compute-server', 'compute-generations'],
+  Compute: [
+    'compute-errors',
+    'compute-resource',
+    'compute-server',
+    'compute-generations',
+    'compute-custom-build',
+  ],
   'Server rendering': [
     'streaming',
     'rsc',
@@ -189,6 +195,7 @@ const exampleTitles: Record<string, string> = {
   'compute-resource': 'A compute result as a resource',
   'compute-server': 'Compute transports and a native server process',
   'compute-generations': 'Compute generations during development',
+  'compute-custom-build': 'Compute build steps for another build tool',
   'state-http-interceptors': 'HTTP interceptors',
   'state-http-services': 'HTTP client as a service',
   'rendering-client': 'Client-rendered shop',

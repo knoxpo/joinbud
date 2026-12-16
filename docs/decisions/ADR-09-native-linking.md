@@ -46,7 +46,14 @@ None for Phase 1 beyond keeping compute crates out of the Cargo workspace.
 - **Server builds** link their own module from the server bundle's live set and carry it inside the bundle (base64 in a lazily imported chunk), so a server bundle or a single-file executable has no separate file to locate.
 - **The two passes share state through the process, not a closure.** The analysis build reads the configuration file again, which creates a second plugin instance; a closure flag would not be seen by it and the analysis would start another analysis. Each environment is analysed by building that same environment in memory.
 - **Names.** Generated bindings use generated local names and export them under the Rust-derived name, so no Rust name can collide with a local. Names JavaScript reserves, names that collide after camel-casing, and items under `#[cfg]` are refused with a diagnostic. An export counts as live only when its whole id is in the output, not when it is the start of a longer one.
-- **Process entry.** `computeEntry(root, live, build, 'process')` generates a `main` that serves the same exports over standard input and output. The bundler does not build it: an application that wants a native process generates the entry and runs `cargo` itself.
+- **Process entry.** `computeEntry(roots, live, build, 'process')` generates a `main` that serves the same exports over standard input and output.
 - **Development** links every eligible export into one module and relinks on save. See ADR-10.
 
-Open: `wasm-opt` is not run; one compute crate per application; `@joinbud/bun` has no compute support.
+## Several crates, the native executable and Bun
+
+- **Several crates, one artifact (A-35).** `compute::entry` takes every crate of the application. The generated entry crate depends on all of them and exports each live binding under its id, which already names its crate. There is one module per environment however many crates there are. The entry takes its `joinbud-compute` dependency from the first crate; crates that need different versions fail in `cargo`.
+- **Native executable.** With `computeProcess: true` the Vite plugin generates the process entry for a server environment's live set, builds it for the host and writes it to `joinbud/compute-server` in the output directory with its mode bits. The manifest records it under `process`. It supersedes the earlier statement that the bundler does not build it.
+- **Bun.** `build()` in `@joinbud/bun` runs the same pipeline: an in-memory bundle to find the live set, one link, the written bundle, and a check that both agree, removing the output directory when they do not. A browser build imports the module as a file so Bun emits it; a server build carries it inline. Bun does not bundle a worker found through `new URL(..., import.meta.url)`, so `build()` bundles the runtime's worker to `worker.js` in the output root. As a plain plugin Bun exposes no output to inspect, so every eligible export is linked.
+- The build steps both bundlers share (bindings, entry manifest, cargo, the liveness scan) are in `@joinbud/compiler`.
+
+Open: `wasm-opt` is not run; the Bun development server links every export and does not hot-replace compute.

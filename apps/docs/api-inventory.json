@@ -407,6 +407,12 @@
         "description": "Keep the runtime inspection hooks that `@joinbud/vite/hmr` turns on for editor tooling.\nDefaults to false, which removes them from the bundle as a Vite production build does.",
         "signature": "inspect?: boolean;",
         "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls. Used\nas a plain plugin (`Bun.build`, the development server) the module exports every eligible\nfunction, because a plugin cannot see Bun's output. Compiling needs `cargo` and the\n`wasm32-unknown-unknown` target.",
+        "signature": "compute?: readonly string[];",
+        "notes": []
       }
     ],
     "examples": ["/docs/examples/bun-build"]
@@ -530,6 +536,22 @@
     "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
   },
   {
+    "name": "compileComputeEntry",
+    "description": "Build the entry crate in `dir` with cargo, after any build already running.",
+    "signature": "export declare function compileComputeEntry(dir: string, target: string, kind?: 'wasm' | 'process'): Promise<{\n    bytes: NonSharedBuffer;\n    toolchain: string;\n}>;",
+    "notes": [
+      "@param dir - Directory holding the generated `Cargo.toml` and entry source.",
+      "@param target - Cargo target directory, shared between builds for caching.",
+      "@param kind - `wasm` for the WebAssembly module, `process` for the native executable.",
+      "@returns The artifact's bytes and the `rustc --version` that built it."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
     "name": "CompilerEnvironment",
     "description": "Runtime target that owns an independent revision stream for a source.",
     "signature": "export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';",
@@ -543,7 +565,7 @@
   {
     "name": "CompilerHost",
     "description": "Owns one lazy native compiler process and a single current build generation.",
-    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(root: string, live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;\n    close(): void;\n}",
+    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;\n    close(): void;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -596,9 +618,9 @@
       {
         "name": "computeEntry",
         "description": "Generate the Rust entry point that exports exactly the given bindings.",
-        "signature": "computeEntry(root: string, live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;",
+        "signature": "computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<string>;",
         "notes": [
-          "@param root - Absolute directory of the crate.",
+          "@param roots - Absolute directory of each crate linked into the one artifact.",
           "@param live - Export ids retained by the application build.",
           "@param buildGeneration - Current generation from beginBuild.",
           "@param kind - `wasm` for a WebAssembly module (the default), `process` for a native\nexecutable that serves calls over standard input and output.",
@@ -717,6 +739,21 @@
     "examples": []
   },
   {
+    "name": "computeBindings",
+    "description": "JavaScript source of the production bindings for one compute crate.",
+    "signature": "export declare function computeBindings(found: ComputeInterface, source: string | undefined): string;",
+    "notes": [
+      "@param found - The crate's interface.",
+      "@param source - A JavaScript expression that loads the compiled module, or undefined when\nthe build has none.",
+      "@returns Module source with one exported function per eligible Rust function."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
     "name": "ComputeCallOptions",
     "description": "Per-call controls.",
     "signature": "export interface ComputeCallOptions {\n    signal?: AbortSignal;\n    background?: boolean;\n    timeoutMs?: number;\n}",
@@ -747,6 +784,30 @@
     "examples": ["/docs/examples/compute-resource"]
   },
   {
+    "name": "ComputeCrate",
+    "description": "One compute crate of an application: where it is and what it offers.",
+    "signature": "export interface ComputeCrate {\n    root: string;\n    found: ComputeInterface;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "root",
+        "description": "Absolute directory of the crate.",
+        "signature": "root: string;",
+        "notes": []
+      },
+      {
+        "name": "found",
+        "description": "The contract read from its source.",
+        "signature": "found: ComputeInterface;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
     "name": "computed",
     "description": "Cache a read-only derivation with dependencies discovered on each evaluation.",
     "signature": "export declare function computed<T>(derive: () => T, options?: SignalOptions<T>): ReadonlySignal<T>;",
@@ -771,6 +832,21 @@
       "/docs/examples/state-select",
       "/docs/examples/streaming"
     ]
+  },
+  {
+    "name": "computeEntryManifest",
+    "description": "Cargo manifest of the generated entry crate. It depends on every compute crate of the\napplication and on the same joinbud-compute they use.",
+    "signature": "export declare function computeEntryManifest(crates: readonly ComputeCrate[], kind?: 'wasm' | 'process'): Promise<string>;",
+    "notes": [
+      "@param crates - The application's compute crates.",
+      "@param kind - `wasm` for a WebAssembly library, `process` for a native executable.",
+      "@returns Manifest source."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
   },
   {
     "name": "ComputeError",
@@ -1027,6 +1103,21 @@
     "examples": []
   },
   {
+    "name": "computeSignature",
+    "description": "The wire signature of one export: parameter shapes, result shape and error shape.",
+    "signature": "export declare function computeSignature(item: ComputeInterface['exports'][number], found: ComputeInterface): unknown[];",
+    "notes": [
+      "@param item - The export.",
+      "@param found - The interface it belongs to.",
+      "@returns The signature in the form `@joinbud/compute` reads."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
     "name": "ComputeSignature",
     "description": "Wire layout of one binding: its parameters, its result and its error value, if any.",
     "signature": "export type ComputeSignature = readonly [\n    params: readonly ComputeShape[],\n    result: ComputeShape,\n    error: ComputeShape | null\n];",
@@ -1155,7 +1246,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compiler-build", "/docs/examples/native-analysis"]
+    "examples": [
+      "/docs/examples/compiler-build",
+      "/docs/examples/compute-custom-build",
+      "/docs/examples/native-analysis"
+    ]
   },
   {
     "name": "createComputeProcess",
@@ -3032,7 +3127,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Bun build.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n}",
     "notes": [],
     "packageName": "@joinbud/bun",
     "interfaceTable": true,
@@ -3067,6 +3162,12 @@
         "description": "Keep the runtime inspection hooks that `@joinbud/vite/hmr` turns on for editor tooling.\nDefaults to false, which removes them from the bundle as a Vite production build does.",
         "signature": "inspect?: boolean;",
         "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls. Used\nas a plain plugin (`Bun.build`, the development server) the module exports every eligible\nfunction, because a plugin cannot see Bun's output. Compiling needs `cargo` and the\n`wasm32-unknown-unknown` target.",
+        "signature": "compute?: readonly string[];",
+        "notes": []
       }
     ],
     "examples": []
@@ -3074,7 +3175,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Vite project.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean;\n}",
     "notes": [],
     "packageName": "@joinbud/vite",
     "interfaceTable": true,
@@ -3100,8 +3201,14 @@
       },
       {
         "name": "compute",
-        "description": "The application's Rust compute crate, as a directory relative to the project root, in a\none-element list. It is importable as `virtual:joinbud/compute/<crate name>`. A production\nbuild compiles one WebAssembly module exporting only the functions that code surviving\nbundling calls; with none, the build contains no compute output at all. Compiling needs\n`cargo` and the `wasm32-unknown-unknown` target.",
+        "description": "The application's Rust compute crates, as directories relative to the project root. Each\nis importable as `virtual:joinbud/compute/<crate name>`. A production build compiles one\nWebAssembly module for all of them, exporting only the functions that code surviving\nbundling calls; with none, the build contains no compute output at all. Compiling needs\n`cargo` and the `wasm32-unknown-unknown` target.",
         "signature": "compute?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "computeProcess",
+        "description": "Also build a native executable serving the live functions of each server environment,\nwritten to `joinbud/compute-server` in its output directory (`.exe` on Windows). Hand its\npath to `provideComputeProcess` from `@joinbud/compute/process`. It is built for the\nmachine running the build.",
+        "signature": "computeProcess?: boolean;",
         "notes": []
       }
     ],
@@ -3305,6 +3412,21 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "liveComputeExports",
+    "description": "The export ids of `crates` that are still present in bundled code. Liveness is read from\nwhat the bundler kept, not from what the source imports: a binding whose id literal is\ngone was shaken out, however it was referenced.",
+    "signature": "export declare function liveComputeExports(crates: Iterable<ComputeCrate>, code: string): {\n    id: string;\n    module: string;\n}[];",
+    "notes": [
+      "@param crates - The application's compute crates.",
+      "@param code - All bundled JavaScript of one build.",
+      "@returns The surviving exports with the module each belongs to."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
   },
   {
     "name": "LoaderContext",
@@ -4064,7 +4186,7 @@
   {
     "name": "ProviderDecision",
     "description": "Why a descriptor can be marked pure or must retain its runtime semantics.",
-    "signature": "export interface ProviderDecision {\n    key: string;\n    action: 'pure-descriptor' | 'retain';\n    reason: string;\n}",
+    "signature": "export interface ProviderDecision {\n    key: string;\n    action: 'pure-descriptor' | 'prune-member' | 'retain';\n    reason: string;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -4079,7 +4201,7 @@
       {
         "name": "action",
         "description": "A proven inert descriptor allocation may be annotated for the host bundler.",
-        "signature": "action: 'pure-descriptor' | 'retain';",
+        "signature": "action: 'pure-descriptor' | 'prune-member' | 'retain';",
         "notes": []
       },
       {
@@ -7158,5 +7280,16 @@
       }
     ],
     "examples": ["/docs/examples/rendering-hydration"]
+  },
+  {
+    "name": "writeComputeContract",
+    "description": "Write what editors read for one compute crate, under `.joinbud/compute`: the TypeScript\ndeclarations of its virtual module, and a record of which crate they were generated from.",
+    "signature": "export declare function writeComputeContract(root: string, crate: ComputeCrate): Promise<void>;",
+    "notes": ["@param root - Application root.", "@param crate - The crate and its interface."],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
   }
 ]

@@ -68,7 +68,7 @@ export default {
 };
 ```
 
-Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. One crate per application is supported.
+Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. List as many crates as you need; they are linked into one module.
 
 Import the generated bindings from a virtual module named after the crate. Types are written to `.joinbud/compute/<crate>.d.ts`; include that folder in your `tsconfig.json`.
 
@@ -85,6 +85,37 @@ Every binding is asynchronous, so it cannot be the body of a `computed`. Use [`c
 - **Development.** The dev server compiles one module with every exported function and serves it. Saving a Rust file rebuilds it. A new version is published only when the whole rebuild succeeded, so a compile error leaves the previous version running. Functions you already imported keep working and reach the new code.
 - **Production.** The build runs twice. The first pass finds which bindings survive tree shaking. The module is then compiled with exactly those and emitted as a hashed asset that the bindings load on first use. `joinbud/compute-manifest.json` lists them with the module's hash. If no binding survives, the build contains no compute files at all.
 - **Server builds** get their own module, with only the functions the server bundle calls, carried inside the bundle.
+
+### With Bun
+
+`@joinbud/bun` takes the same `compute` option. Its `build()` does the same two passes and writes the same manifest. Used as a plain plugin, with `Bun.build` or Bun's development server, the plugin cannot read Bun's output, so the module exports every eligible function and there is no hot replacement: restart the server after a Rust edit.
+
+### With another build tool
+
+The steps both plugins run are exported from `@joinbud/compiler`. Read the contract and write the declarations:
+
+::example compute-custom-build#discover
+
+Serve the bindings and note each binding's signature:
+
+::example compute-custom-build#bindings
+
+After bundling, find what survived:
+
+::example compute-custom-build#live
+
+Then link one module for exactly that set and serve the bindings with a loader for it:
+
+::example compute-custom-build#link
+
+### Code that keeps a function alive
+
+A function is linked when code that survives bundling calls it. With `transforms: true` the compiler helps the bundler in two cases:
+
+- **A service nothing uses.** Creating a token, a service or a `computed` runs nothing, so the bundler may drop one that no retained code refers to, together with the bindings only its factory called.
+- **A member nothing asks for.** When a service is private to its module, is only ever passed to `inject`, and every instance is only asked for named members (`inject(Invoices).total`, a local used the same way, or a destructuring), the members nobody asks for are blanked. A getter, a spread, a computed key, `this`, or an instance that is passed on keeps the whole service.
+
+`joinbud/compiler-report.json` lists each decision with its reason.
 
 ## Errors
 
@@ -141,7 +172,11 @@ For work that should run outside the server's own process, `@joinbud/compute/pro
 
 ::example compute-server#process
 
-Building that executable is not wired into the bundler yet: generate its entry with the compiler host's `computeEntry(crate, ids, build, 'process')` and build it with `cargo`.
+`computeProcess: true` in the Vite plugin builds that executable for each server environment, with the same functions as the server's module, and writes it to `joinbud/compute-server` in the output directory (`.exe` on Windows). It is built for the machine that runs the build.
+
+## In the editor
+
+The Joinbud language server reports, in a Rust file, why a function marked `#[export]` cannot be exported. In a TypeScript file it reports when the generated bindings are older than the Rust source and when an imported name is not exported, and go to definition on a binding opens the Rust function. Rust diagnostics describe the saved file. The VS Code extension enables this for Rust files; in Zed it works in TypeScript files only. Everything else about Rust stays with rust-analyzer.
 
 ## Pitfalls
 
@@ -158,3 +193,4 @@ Building that executable is not wired into the bundler yet: generate its entry w
 - [`call`](/docs/api/compute/call), [`provideCompute`](/docs/api/compute/provideCompute), [`ComputeError`](/docs/api/compute/ComputeError), [`ComputeCallOptions`](/docs/api/compute/ComputeCallOptions)
 - [`computeResource`](/docs/api/compute/resource/computeResource), [`encodeComputeValue`](/docs/api/compute/resource/encodeComputeValue), [`decodeComputeValue`](/docs/api/compute/resource/decodeComputeValue)
 - [`provideComputeProcess`](/docs/api/compute/process/provideComputeProcess), [`createComputeProcess`](/docs/api/compute/process/createComputeProcess)
+- [`computeBindings`](/docs/api/compiler/computeBindings), [`computeSignature`](/docs/api/compiler/computeSignature), [`liveComputeExports`](/docs/api/compiler/liveComputeExports), [`computeEntryManifest`](/docs/api/compiler/computeEntryManifest), [`compileComputeEntry`](/docs/api/compiler/compileComputeEntry), [`writeComputeContract`](/docs/api/compiler/writeComputeContract)

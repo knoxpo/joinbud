@@ -172,7 +172,7 @@ Unsupported code, such as conditional state or hooks inside the returned express
 
 ## Provider analysis
 
-For a private, top-level token or service that nothing references, the compiler can mark the descriptor as pure so the bundler can drop it. Exported or referenced descriptors keep their normal semantics, and so do descriptors whose arguments have side effects. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them. Each decision has a `key`, an `action` and a `reason`:
+Creating a top-level token, service or `computed` runs nothing, so the compiler marks the call as pure and the bundler drops it when no retained code refers to it. A descriptor whose arguments have side effects is left alone. For a service that is private to its module and only reached through `inject(...)` followed by a named member, the members nothing asks for are blanked (`prune-member`); anything less certain keeps the whole service. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them. Each decision has a `key`, an `action` and a `reason`:
 
 ::example compiler-build#providers
 

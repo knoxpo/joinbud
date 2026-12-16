@@ -38,8 +38,9 @@ console.log(routes.watch); // files to watch for regeneration
 // #endregion
 
 // #region providers
-// Each private, top-level token or service gets a decision. 'pure-descriptor'
-// means nothing references it, so the bundler may drop it.
+// Each top-level token, service or computed gets a decision. 'pure-descriptor' means
+// creating it runs nothing, so the bundler may drop it when no retained code refers to it.
+// 'retain' means its arguments may have effects.
 for (const decision of shared.providers) {
   console.log(decision.key, decision.action, decision.reason);
 }
@@ -79,9 +80,11 @@ const options: JoinbudOptions = { routes: true, transforms: true };
 assert.equal(joinbud(options).name, 'joinbud');
 assert(routes.watch.includes('explicit.mts'));
 assert.match(routes.revision, /^[0-9a-f]{64}$/);
-const dead = shared.providers.find((p) => p.action === 'pure-descriptor');
-assert.equal(dead?.key, 'shared.ts#removable');
-assert(dead.reason.includes('private'));
+const decisions = Object.fromEntries(shared.providers.map((p) => [p.key, p.action]));
+assert.equal(decisions['shared.ts#removable'], 'pure-descriptor');
+assert.equal(decisions['shared.ts#observed'], 'retain');
+const dead = shared.providers.find((p) => p.key === 'shared.ts#removable');
+assert(dead?.reason.includes('inert'));
 assert(annotations.some((edit) => edit.start === edit.end));
 assert.equal(capture.value, 6);
 assert.equal(capture.isCurrent(), false);
