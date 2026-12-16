@@ -76,6 +76,57 @@ pub fn echo(sample: Sample) -> Sample {
     sample
 }
 
+/// How a price is reduced.
+#[derive(Serialize, Deserialize, ComputeType, Debug, PartialEq)]
+#[serde(rename_all_fields = "camelCase")]
+pub enum Discount {
+    /// No reduction.
+    None,
+    /// A fixed amount off, in minor units.
+    Fixed {
+        /// Amount to subtract.
+        amount_minor: i64,
+    },
+    /// A share of the price, in hundredths of a percent.
+    Percent {
+        /// 2,500 is 25%.
+        basis_points: u32,
+    },
+}
+
+/// Why a discount could not be applied.
+#[derive(ComputeType, Debug, PartialEq)]
+pub enum DiscountError {
+    /// The discount is larger than the price.
+    BelowZero {
+        /// What the price would have become.
+        result: i64,
+    },
+    /// More than 100%.
+    TooLarge,
+}
+
+/// Applies a discount to a price, returning the new price and the discount it used.
+///
+/// # Errors
+/// A [`DiscountError`] when the discount does not fit the price.
+#[export]
+pub fn discounted(price: i64, discount: Discount) -> Result<i64, DiscountError> {
+    let result = match discount {
+        Discount::None => price,
+        Discount::Fixed { amount_minor } => price - amount_minor,
+        Discount::Percent { basis_points } if basis_points > 10_000 => {
+            return Err(DiscountError::TooLarge);
+        }
+        Discount::Percent { basis_points } => price - price * i64::from(basis_points) / 10_000,
+    };
+    if result < 0 {
+        Err(DiscountError::BelowZero { result })
+    } else {
+        Ok(result)
+    }
+}
+
 /// Multiplies a 64-bit value by a factor, failing on overflow.
 ///
 /// # Errors

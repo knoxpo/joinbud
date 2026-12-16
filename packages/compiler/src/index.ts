@@ -105,10 +105,17 @@ export interface ComputeInterface {
   module: string;
   /** Functions marked `#[export]` with supported signatures, sorted by id. */
   exports: readonly ComputeExport[];
-  /** Records the exports mention, each with its fields in wire order. */
+  /**
+   * Structs and enums the exports mention. A struct has `fields` in wire order; an enum has
+   * `variants` in wire order, each with its own fields.
+   */
   types: readonly {
     name: string;
     fields: readonly { name: string; type: ComputeValueType }[];
+    variants?: readonly {
+      name: string;
+      fields: readonly { name: string; type: ComputeValueType }[];
+    }[];
   }[];
   /** TypeScript declarations for the module, documented from the Rust source. */
   declarations: string;

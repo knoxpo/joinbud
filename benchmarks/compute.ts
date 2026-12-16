@@ -1,18 +1,31 @@
 /**
- * Iteration 2.7: what Rust compute costs and returns next to the same work in TypeScript.
- * Compares one call on the calling thread, in the shared worker and in a native process, for
- * a tiny call (marshalling dominates), a call with a large argument, and CPU-bound work.
- * Needs the fixture artifacts the compute tests build. Prints medians; writes nothing.
- * Run with `bun benchmarks/compute.ts` after `bun test tests/compute-process.test.ts`.
+ * B-COMPUTE (iteration 2.7, PRD 19): what Rust compute costs and returns next to the same work
+ * in TypeScript. Each round measures every workload on every backend once, in rotated order,
+ * so a round is one paired observation. Workloads: a tiny call (marshalling dominates), a list
+ * of 1,000, 100,000 and 1,000,000 numbers (argument size), and CPU-bound 64-bit mixing.
+ * Backends: TypeScript, WebAssembly on the calling thread, WebAssembly in the worker, and a
+ * native process. Cold costs are measured apart: compile, instantiate, first call, spawn.
+ * Every result is checked against the TypeScript implementation.
+ * Needs the fixture artifacts the compute tests build: `bun test tests/compute-process.test.ts`.
+ * Writes test-results/compute.json. `--smoke` runs three rounds.
  */
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { cpus } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpus, release, totalmem } from 'node:os';
 import { resolve } from 'node:path';
-import { type ComputeSignature, call, provideCompute } from '../packages/compute/dist/index.js';
+import {
+  type ComputeCallOptions,
+  type ComputeSignature,
+  call,
+  provideCompute,
+  provideComputeTransport,
+} from '../packages/compute/dist/index.js';
 import { provideComputeProcess } from '../packages/compute/dist/process.js';
 
-const root = resolve(import.meta.dirname, '../compute/target/tests');
+const project = resolve(import.meta.dirname, '..');
+const root = resolve(project, 'compute/target/tests');
 const wasmPath = resolve(root, 'target/wasm32-unknown-unknown/release/entry.wasm');
 const nativePath = resolve(root, 'native/release/compute-server');
 if (!existsSync(wasmPath) || !existsSync(nativePath)) {
@@ -20,6 +33,26 @@ if (!existsSync(wasmPath) || !existsSync(nativePath)) {
   process.exit(1);
 }
 const wasm = readFileSync(wasmPath);
+const hash = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const command = (file: string, args: string[]) =>
+  execFileSync(file, args, { cwd: project, encoding: 'utf8' }).trim();
+
+const scenario = {
+  name: 'b-compute/1',
+  rounds: process.argv.includes('--smoke') ? 3 : 30,
+  warmupRounds: 2,
+  backends: ['typescript', 'wasm-thread', 'wasm-worker', 'native-process'],
+  // `repeat` calls are timed together and divided, so short calls are above timer resolution.
+  workloads: [
+    { name: 'total', repeat: 500, note: 'one record in, one record out, i64 multiply' },
+    { name: 'average-1000', repeat: 200, note: '1,000 f64 in, one f64 out' },
+    { name: 'average-100000', repeat: 5, note: '100,000 f64 in, one f64 out' },
+    { name: 'average-1000000', repeat: 1, note: '1,000,000 f64 in, one f64 out' },
+    { name: 'spin-2000000', repeat: 1, note: '2,000,000 rounds of 64-bit multiply and rotate' },
+  ],
+  coldSamples: 30,
+} as const;
+type Backend = (typeof scenario.backends)[number];
 
 const TOTAL: ComputeSignature = [
   [
@@ -58,90 +91,207 @@ const tsSpin = (rounds: number) => {
   return state;
 };
 
-const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1];
-async function time(rounds: number, work: () => unknown) {
-  const samples: number[] = [];
-  for (let i = 0; i < rounds; i++) {
-    const start = Bun.nanoseconds();
-    await work();
-    samples.push((Bun.nanoseconds() - start) / 1000);
-  }
-  return median(samples);
-}
-
 const invoice = { quantity: 3, unitPriceMinor: 400n };
-const values = Array.from({ length: 10_000 }, (_, i) => i / 7);
-const SPIN_ROUNDS = 2_000_000;
-const rows: Record<string, Record<string, string>> = {};
-const record = (workload: string, backend: string, micros: number) => {
-  rows[workload] ??= {};
-  rows[workload][backend] = micros < 100 ? micros.toFixed(2) : micros.toFixed(0);
-};
-
-// TypeScript
-record('total: tiny call (µs)', 'TypeScript', await time(2000, () => tsTotal(invoice)));
-record('average: 10,000 f64 in (µs)', 'TypeScript', await time(300, () => tsAverage(values)));
-record(
-  `spin: ${SPIN_ROUNDS.toLocaleString('en')} rounds (µs)`,
-  'TypeScript',
-  await time(5, () => tsSpin(SPIN_ROUNDS)),
+const lists = new Map(
+  [1000, 100_000, 1_000_000].map((n) => [n, Array.from({ length: n }, (_, i) => i / 7)]),
 );
+/** One workload on one backend: a function that performs it once and returns its result. */
+function work(name: string, backend: Backend): () => unknown {
+  const options: ComputeCallOptions | undefined =
+    backend === 'wasm-worker' ? { background: true } : undefined;
+  const [kind, size] = name.split('-');
+  if (kind === 'total')
+    return backend === 'typescript'
+      ? () => tsTotal(invoice)
+      : () => call('accounting#calculate_total', TOTAL, [invoice], options);
+  if (kind === 'average') {
+    const values = lists.get(Number(size)) as number[];
+    return backend === 'typescript'
+      ? () => tsAverage(values)
+      : () => call('accounting#calculate_average', AVERAGE, [values], options);
+  }
+  return backend === 'typescript'
+    ? () => tsSpin(Number(size))
+    : () => call('accounting#spin', SPIN, [Number(size)], options);
+}
+const show = (value: unknown) =>
+  JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? `${v}n` : v));
 
-// WebAssembly: cold start, then warm on this thread and in the worker.
-let coldStart = Bun.nanoseconds();
-provideCompute(() => wasm);
-const first = await call('accounting#calculate_total', TOTAL, [invoice]);
-const cold = (Bun.nanoseconds() - coldStart) / 1000;
-assert.deepEqual(first, tsTotal(invoice));
-assert.equal(await call('accounting#spin', SPIN, [1000]), tsSpin(1000));
-for (const [backend, options] of [
-  ['WASM, this thread', {}],
-  ['WASM, worker', { background: true }],
-] as const) {
-  await call('accounting#calculate_total', TOTAL, [invoice], options);
-  record(
-    'total: tiny call (µs)',
-    backend,
-    await time(2000, () => call('accounting#calculate_total', TOTAL, [invoice], options)),
-  );
-  record(
-    'average: 10,000 f64 in (µs)',
-    backend,
-    await time(300, () => call('accounting#calculate_average', AVERAGE, [values], options)),
-  );
-  record(
-    `spin: ${SPIN_ROUNDS.toLocaleString('en')} rounds (µs)`,
-    backend,
-    await time(5, () => call('accounting#spin', SPIN, [SPIN_ROUNDS], options)),
-  );
+// Cold costs, each on a fresh module or process.
+const cold = { compileUs: [], instantiateUs: [], firstCallUs: [], spawnFirstCallUs: [] } as Record<
+  string,
+  number[]
+>;
+const micros = (since: number) => (Bun.nanoseconds() - since) / 1000;
+for (let i = 0; i < scenario.coldSamples; i++) {
+  let at = Bun.nanoseconds();
+  const module = await WebAssembly.compile(wasm);
+  cold.compileUs.push(micros(at));
+  at = Bun.nanoseconds();
+  await WebAssembly.instantiate(module, {});
+  cold.instantiateUs.push(micros(at));
+  // What an application sees: bytes to first result, through the runtime.
+  provideCompute(() => wasm);
+  at = Bun.nanoseconds();
+  await call('accounting#calculate_total', TOTAL, [invoice]);
+  cold.firstCallUs.push(micros(at));
+  at = Bun.nanoseconds();
+  const spawned = provideComputeProcess(nativePath);
+  await call('accounting#calculate_total', TOTAL, [invoice]);
+  cold.spawnFirstCallUs.push(micros(at));
+  spawned.close();
 }
 
-// Native process.
-coldStart = Bun.nanoseconds();
+// Warm, paired rounds. Switching backend replaces the runtime's module and worker, so each
+// switch is followed by one untimed call that brings the instance, worker or process up.
 const server = provideComputeProcess(nativePath);
-await call('accounting#calculate_total', TOTAL, [invoice]);
-const coldNative = (Bun.nanoseconds() - coldStart) / 1000;
-record(
-  'total: tiny call (µs)',
-  'Native process',
-  await time(2000, () => call('accounting#calculate_total', TOTAL, [invoice])),
-);
-record(
-  'average: 10,000 f64 in (µs)',
-  'Native process',
-  await time(300, () => call('accounting#calculate_average', AVERAGE, [values])),
-);
-record(
-  `spin: ${SPIN_ROUNDS.toLocaleString('en')} rounds (µs)`,
-  'Native process',
-  await time(5, () => call('accounting#spin', SPIN, [SPIN_ROUNDS])),
-);
-server.close();
+const module = await WebAssembly.compile(wasm);
+async function use(backend: Backend) {
+  if (backend === 'native-process') provideComputeTransport(server.transport);
+  else provideCompute(() => module);
+  await work('total', backend)();
+}
 
-console.table(rows);
-console.log(
-  `First call, including compile and instantiate: WASM ${cold.toFixed(0)} µs, native process (spawn) ${coldNative.toFixed(0)} µs`,
+interface Row {
+  round: number;
+  position: number;
+  workload: string;
+  backend: Backend;
+  perCallUs: number;
+}
+const raw: Row[] = [];
+const outputs: Record<string, string> = {};
+for (let round = 0; round < scenario.warmupRounds + scenario.rounds; round++) {
+  for (let position = 0; position < scenario.backends.length; position++) {
+    // Rotate the order so no backend always runs first or right after another.
+    const backend = scenario.backends[(round + position) % scenario.backends.length];
+    await use(backend);
+    for (const { name, repeat } of scenario.workloads) {
+      const once = work(name, backend);
+      const start = Bun.nanoseconds();
+      let result: unknown;
+      for (let i = 0; i < repeat; i++) result = await once();
+      const perCallUs = micros(start) / repeat;
+      const shown = show(result);
+      outputs[name] ??= shown;
+      assert.equal(shown, outputs[name], `${name} on ${backend}`);
+      if (round >= scenario.warmupRounds)
+        raw.push({
+          round: round - scenario.warmupRounds + 1,
+          position,
+          workload: name,
+          backend,
+          perCallUs,
+        });
+    }
+  }
+}
+server.close();
+provideCompute(() => module);
+
+const quartiles = (values: number[]) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  return { q1: at(0.25), median: at(0.5), q3: at(0.75) };
+};
+const summaries = scenario.workloads.map(({ name }) => {
+  const of = (backend: Backend) =>
+    raw.filter((row) => row.workload === name && row.backend === backend);
+  const baseline = of('typescript');
+  return {
+    workload: name,
+    output: outputs[name],
+    backends: Object.fromEntries(
+      scenario.backends.map((backend) => {
+        const rows = of(backend);
+        assert.equal(rows.length, scenario.rounds);
+        return [
+          backend,
+          {
+            perCallUs: quartiles(rows.map((row) => row.perCallUs)),
+            // Paired by round: this backend's time over TypeScript's in the same round.
+            ratioToTypescript: quartiles(
+              rows.map((row, i) => row.perCallUs / baseline[i].perCallUs),
+            ),
+          },
+        ];
+      }),
+    ),
+  };
+});
+
+const inputs = [
+  'benchmarks/compute.ts',
+  'compute/fixtures/accounting/src/lib.rs',
+  'compute/joinbud-compute/src/lib.rs',
+  'packages/compute/src/index.ts',
+  'packages/compute/src/process.ts',
+  'packages/compute/src/worker.ts',
+];
+let power: string | null = null;
+if (process.platform === 'darwin') {
+  try {
+    power = command('/usr/bin/pmset', ['-g', 'batt']).split('\n')[0];
+  } catch {
+    /* Power state can be inaccessible to a background host. */
+  }
+}
+const report = {
+  schemaVersion: 1,
+  measuredAt: new Date().toISOString(),
+  scenario,
+  scenarioSha256: hash(JSON.stringify(scenario)),
+  outputSha256: hash(JSON.stringify(outputs)),
+  source: {
+    gitHead: command('git', ['rev-parse', 'HEAD']),
+    dirtyInputs: command('git', ['status', '--porcelain=v1', '--', ...inputs])
+      .split('\n')
+      .filter(Boolean),
+    sourceSha256: Object.fromEntries(
+      inputs.map((path) => [path, hash(readFileSync(resolve(project, path)))]),
+    ),
+    moduleSha256: hash(wasm),
+    moduleBytes: wasm.length,
+  },
+  environment: {
+    runtime: 'bun',
+    bun: Bun.version,
+    rustc: command('rustc', ['--version']),
+    os: process.platform,
+    osRelease: release(),
+    arch: process.arch,
+    cpu: cpus()[0]?.model,
+    memoryBytes: totalmem(),
+    power,
+    target:
+      'Release fixture module (opt-level s, LTO) and release native executable; one Bun process; the worker and the native process are warm in the paired rounds.',
+  },
+  metric:
+    'Microseconds per call on the monotonic Bun.nanoseconds clock, from the call to its decoded result, so validation, encoding, transport and decoding are included. Each observation is the mean of `repeat` consecutive calls. Cold samples each use a fresh module or process.',
+  summaries,
+  cold: Object.fromEntries(Object.entries(cold).map(([key, values]) => [key, quartiles(values)])),
+  raw,
+  coldRaw: cold,
+};
+mkdirSync(resolve(project, 'test-results'), { recursive: true });
+await Bun.write(
+  resolve(project, 'test-results/compute.json'),
+  `${JSON.stringify(report, null, 2)}\n`,
 );
-console.log(`Module ${wasm.length} bytes. ${cpus()[0]?.model}, Bun ${Bun.version}.`);
-// Let the worker go so the process exits.
-provideCompute(() => wasm);
+
+const table: Record<string, Record<string, string>> = {};
+for (const summary of summaries) {
+  table[summary.workload] = Object.fromEntries(
+    Object.entries(summary.backends).map(([backend, s]) => [
+      backend,
+      `${s.perCallUs.median < 100 ? s.perCallUs.median.toFixed(2) : s.perCallUs.median.toFixed(0)} µs (×${s.ratioToTypescript.median.toPrecision(3)})`,
+    ]),
+  );
+}
+console.table(table);
+console.log(
+  `Cold medians: compile ${report.cold.compileUs.median.toFixed(0)} µs, instantiate ${report.cold.instantiateUs.median.toFixed(0)} µs, first call ${report.cold.firstCallUs.median.toFixed(0)} µs, spawn and first call ${report.cold.spawnFirstCallUs.median.toFixed(0)} µs`,
+);
+console.log(
+  `B-COMPUTE: ${raw.length} validated observations in ${scenario.rounds} paired rounds, output ${report.outputSha256}, test-results/compute.json`,
+);

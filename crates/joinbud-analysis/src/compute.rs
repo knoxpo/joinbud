@@ -72,15 +72,30 @@ pub struct Field {
     pub docs: String,
 }
 
-/// A struct that crosses the boundary.
+/// One variant of an enum that crosses the boundary.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Record {
-    /// Struct name, the same on both sides.
+pub struct Variant {
+    /// Variant name, the value of `kind` in TypeScript.
     pub name: String,
     /// Source documentation.
     pub docs: String,
-    /// Fields in declaration order.
+    /// Named fields in declaration order; empty for a unit variant.
     pub fields: Vec<Field>,
+}
+
+/// A struct or enum that crosses the boundary.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Record {
+    /// Type name, the same on both sides.
+    pub name: String,
+    /// Source documentation.
+    pub docs: String,
+    /// Fields of a struct in declaration order; empty for an enum.
+    pub fields: Vec<Field>,
+    /// Variants of an enum in declaration order; empty for a struct. On the wire an enum is
+    /// the variant's index as one byte, then that variant's fields.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<Variant>,
 }
 
 /// A function eligible for a binding.
@@ -188,14 +203,15 @@ fn derives(attrs: &[Attribute], name: &str) -> bool {
         .any(|a| a.path().is_ident("derive") && a.meta.to_token_stream().to_string().contains(name))
 }
 
-fn camel_fields(attrs: &[Attribute]) -> bool {
+// `key` is serde's own attribute name: `rename_all` on a struct, `rename_all_fields` on an enum.
+fn camel_fields(attrs: &[Attribute], key: &str) -> bool {
     attrs.iter().any(|a| {
         a.path().is_ident("serde")
             && a.meta
                 .to_token_stream()
                 .to_string()
                 .replace(' ', "")
-                .contains("rename_all=\"camelCase\"")
+                .contains(&format!("{key}=\"camelCase\""))
     })
 }
 
@@ -429,14 +445,13 @@ fn function(module: &str, path: &[String], item: &syn::ItemFn) -> Result<Export,
     })
 }
 
-fn record(item: &syn::ItemStruct) -> Result<Record, String> {
-    let Fields::Named(named) = &item.fields else {
-        return Err("a compute type must have named fields".into());
-    };
-    if !item.generics.params.is_empty() {
-        return Err("a compute type cannot be generic".into());
-    }
-    let camel_case = camel_fields(&item.attrs);
+// Named fields of a struct or of one enum variant. Variant fields have no visibility of
+// their own, so only struct fields are required to be `pub`.
+fn named_fields(
+    named: &syn::FieldsNamed,
+    camel_case: bool,
+    public: bool,
+) -> Result<Vec<Field>, String> {
     let mut fields = Vec::new();
     for field in &named.named {
         let rust = field
@@ -444,7 +459,7 @@ fn record(item: &syn::ItemStruct) -> Result<Record, String> {
             .as_ref()
             .map(ToString::to_string)
             .unwrap_or_default();
-        if !matches!(field.vis, Visibility::Public(_)) {
+        if public && !matches!(field.vis, Visibility::Public(_)) {
             return Err(format!("field `{rust}` must be `pub`"));
         }
         conditional(&field.attrs)?;
@@ -460,11 +475,67 @@ fn record(item: &syn::ItemStruct) -> Result<Record, String> {
         });
     }
     distinct(&fields)?;
+    Ok(fields)
+}
+
+fn record(item: &syn::ItemStruct) -> Result<Record, String> {
+    let Fields::Named(named) = &item.fields else {
+        return Err("a compute type must have named fields".into());
+    };
+    if !item.generics.params.is_empty() {
+        return Err("a compute type cannot be generic".into());
+    }
+    let fields = named_fields(named, camel_fields(&item.attrs, "rename_all"), true)?;
     conditional(&item.attrs)?;
     Ok(Record {
         name: item.ident.to_string(),
         docs: docs(&item.attrs),
         fields,
+        variants: Vec::new(),
+    })
+}
+
+// An enum becomes a TypeScript union discriminated by `kind`. Unit variants and variants
+// with named fields are supported; positional fields would have no name in TypeScript.
+fn union(item: &syn::ItemEnum) -> Result<Record, String> {
+    if !item.generics.params.is_empty() {
+        return Err("a compute type cannot be generic".into());
+    }
+    if item.variants.is_empty() || item.variants.len() > 256 {
+        return Err("a compute enum needs between 1 and 256 variants".into());
+    }
+    let camel_case = camel_fields(&item.attrs, "rename_all_fields");
+    let mut variants = Vec::new();
+    for variant in &item.variants {
+        conditional(&variant.attrs)?;
+        let fields = match &variant.fields {
+            Fields::Unit => Vec::new(),
+            Fields::Named(named) => named_fields(named, camel_case, false)?,
+            Fields::Unnamed(_) => {
+                return Err(format!(
+                    "variant `{}` must be a unit variant or have named fields",
+                    variant.ident
+                ));
+            }
+        };
+        if fields.iter().any(|f| f.name == "kind") {
+            return Err(format!(
+                "variant `{}` has a field named `kind`, which names the variant in TypeScript",
+                variant.ident
+            ));
+        }
+        variants.push(Variant {
+            name: variant.ident.to_string(),
+            docs: docs(&variant.attrs),
+            fields,
+        });
+    }
+    conditional(&item.attrs)?;
+    Ok(Record {
+        name: item.ident.to_string(),
+        docs: docs(&item.attrs),
+        fields: Vec::new(),
+        variants,
     })
 }
 
@@ -483,6 +554,11 @@ fn items(module: &str, file: &str, path: &mut Vec<String>, list: &[Item], found:
                 format!("struct {}", s.ident),
                 &s.ident,
                 record(s).map(|r| found.records.push(r)),
+            ),
+            Item::Enum(e) if derives(&e.attrs, "ComputeType") => (
+                format!("enum {}", e.ident),
+                &e.ident,
+                union(e).map(|r| found.records.push(r)),
             ),
             Item::Mod(m) => {
                 // A conditionally compiled module (tests, usually) exports nothing.
@@ -641,7 +717,11 @@ pub fn discover(root: &Path) -> io::Result<Interface> {
                     "`{name}` is used by an export but does not derive ComputeType"
                 ))
             })?;
-        for field in &record.fields {
+        for field in record
+            .fields
+            .iter()
+            .chain(record.variants.iter().flat_map(|v| &v.fields))
+        {
             let before = used.len();
             mentions(&field.ty, &mut used);
             // A type that mentions itself would never finish; keep each name once.
@@ -764,6 +844,33 @@ fn ts_type(ty: &ComputeType, inner: bool) -> String {
     }
 }
 
+// A top-level list of numbers may also be passed as the matching typed array, which is
+// copied in one step instead of element by element.
+fn param_type(ty: &ComputeType) -> String {
+    let plain = ts_type(ty, false);
+    let ComputeType::List { of } = ty else {
+        return plain;
+    };
+    let array = match &**of {
+        ComputeType::Int { rust } | ComputeType::Float { rust } | ComputeType::BigInt { rust } => {
+            match rust.as_str() {
+                "u16" => "Uint16Array",
+                "u32" => "Uint32Array",
+                "i8" => "Int8Array",
+                "i16" => "Int16Array",
+                "i32" => "Int32Array",
+                "u64" => "BigUint64Array",
+                "i64" => "BigInt64Array",
+                "f32" => "Float32Array",
+                "f64" => "Float64Array",
+                _ => return plain,
+            }
+        }
+        _ => return plain,
+    };
+    format!("{plain} | {array}")
+}
+
 fn range(ty: &ComputeType) -> Option<String> {
     match ty {
         ComputeType::Int { rust } | ComputeType::BigInt { rust } => Some(format!(
@@ -817,6 +924,20 @@ pub fn declarations(interface: &Interface) -> String {
     );
     for record in &interface.types {
         comment("  ", std::slice::from_ref(&record.docs), &mut out);
+        if !record.variants.is_empty() {
+            // A union discriminated by `kind`; each variant's documentation sits on its member.
+            out.push_str(&format!("  export type {} =\n", record.name));
+            for variant in &record.variants {
+                comment("    ", std::slice::from_ref(&variant.docs), &mut out);
+                out.push_str(&format!("    | {{ kind: '{}'", variant.name));
+                for field in &variant.fields {
+                    out.push_str(&format!("; {}: {}", field.name, ts_type(&field.ty, false)));
+                }
+                out.push_str(" }\n");
+            }
+            out.push_str("    ;\n");
+            continue;
+        }
         out.push_str(&format!("  export interface {} {{\n", record.name));
         for field in &record.fields {
             let mut lines = vec![field.docs.clone()];
@@ -846,7 +967,7 @@ pub fn declarations(interface: &Interface) -> String {
         let params: Vec<String> = export
             .params
             .iter()
-            .map(|p| format!("{}: {}", p.name, ts_type(&p.ty, false)))
+            .map(|p| format!("{}: {}", p.name, param_type(&p.ty)))
             .chain(["options?: ComputeCallOptions".to_owned()])
             .collect();
         out.push_str(&format!(
@@ -923,12 +1044,22 @@ mod tests {
             [
                 "accounting#calculate_average",
                 "accounting#calculate_total",
+                "accounting#discounted",
                 "accounting#echo",
                 "accounting#explode",
                 "accounting#scale",
                 "accounting#spin"
             ]
         );
+        // An enum: variants in order, fields renamed, and its error enum found through `Result`.
+        let discount = found.types.iter().find(|t| t.name == "Discount").unwrap();
+        let variants: Vec<_> = discount.variants.iter().map(|v| v.name.as_str()).collect();
+        assert_eq!(variants, ["None", "Fixed", "Percent"]);
+        assert_eq!(discount.variants[1].fields[0].name, "amountMinor");
+        assert!(found.types.iter().any(|t| t.name == "DiscountError"));
+        let declared = declarations(&found);
+        assert!(declared.contains("    | { kind: 'Fixed'; amountMinor: bigint }\n"));
+        assert!(declared.contains("calculateAverage(values: number[] | Float64Array, options"));
         let total = &found.exports[1];
         assert_eq!(total.name, "calculateTotal");
         assert_eq!(

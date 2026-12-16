@@ -51,7 +51,8 @@ export function isComputeError(value: unknown): value is ComputeError {
 
 /**
  * Layout of one value on the wire. A scalar is named by its Rust type; `option`, `list` and
- * `record` wrap other shapes, a record listing its fields in order.
+ * `record` wrap other shapes, a record listing its fields in order. An `enum` lists its
+ * variants in order, each with its fields; a value is an object whose `kind` names the variant.
  */
 export type ComputeShape =
   | 'bool'
@@ -69,7 +70,11 @@ export type ComputeShape =
   | 'f64'
   | readonly ['option', ComputeShape]
   | readonly ['list', ComputeShape]
-  | readonly ['record', readonly (readonly [string, ComputeShape])[]];
+  | readonly ['record', readonly (readonly [string, ComputeShape])[]]
+  | readonly [
+      'enum',
+      readonly (readonly [string, readonly (readonly [string, ComputeShape])[]])[],
+    ];
 
 /** Wire layout of one binding: its parameters, its result and its error value, if any. */
 export type ComputeSignature = readonly [
@@ -108,6 +113,21 @@ const BIG = {
   i64: [-9223372036854775808n, 9223372036854775807n],
 } as const;
 
+// Typed arrays whose elements have the wire layout of a list of that type on a little-endian
+// host, which every WebAssembly host is in practice; the check keeps the others correct.
+const TYPED = {
+  u16: Uint16Array,
+  u32: Uint32Array,
+  i8: Int8Array,
+  i16: Int16Array,
+  i32: Int32Array,
+  u64: BigUint64Array,
+  i64: BigInt64Array,
+  f32: Float32Array,
+  f64: Float64Array,
+} as const;
+const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
 class Invalid extends Error {}
 const describe = (value: unknown) => (value === null ? 'null' : typeof value);
 
@@ -144,6 +164,29 @@ class Writer {
   done() {
     return this.bytes.subarray(0, this.length);
   }
+  // A list of numbers given as the matching typed array is copied whole, and a plain array
+  // of doubles is written in one reserved block. Both are several times faster than going
+  // through `put` for each element. Returns false when neither applies.
+  private numbers(inner: ComputeShape, value: unknown, path?: string): boolean {
+    if (typeof inner !== 'string') return false;
+    const typed = TYPED[inner as keyof typeof TYPED];
+    if (typed && value instanceof typed && LITTLE_ENDIAN) {
+      this.count(value.length);
+      this.raw(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+      return true;
+    }
+    // With a path, a failure is being diagnosed: the slow path below names the element.
+    if (inner === 'f64' && Array.isArray(value) && !path) {
+      this.count(value.length);
+      let at = this.room(value.length * 8);
+      for (let i = 0; i < value.length; i++, at += 8) {
+        if (typeof value[i] !== 'number') throw new Invalid('expected a number');
+        this.view.setFloat64(at, value[i], true);
+      }
+      return true;
+    }
+    return false;
+  }
   // `path` is only passed when diagnosing a failure: building it for every element of a
   // large array costs far more than the encoding itself.
   put(shape: ComputeShape, value: unknown, path?: string): void {
@@ -156,9 +199,20 @@ class Writer {
           this.put(inner, value, path);
         }
       } else if (kind === 'list') {
+        if (this.numbers(inner, value, path)) return;
         if (!Array.isArray(value)) throw new Invalid(`${path}: expected an array`);
         this.count(value.length);
         for (let i = 0; i < value.length; i++) this.put(inner, value[i], path && `${path}[${i}]`);
+      } else if (kind === 'enum') {
+        const name = (value as { kind?: unknown } | null)?.kind;
+        const tag = inner.findIndex((variant) => variant[0] === name);
+        if (tag < 0)
+          throw new Invalid(
+            `${path}: expected an object whose kind is one of ${inner.map((v) => v[0]).join(', ')}`,
+          );
+        this.byte(tag);
+        for (const [field, shape] of inner[tag][1])
+          this.put(shape, (value as Record<string, unknown>)[field], path && `${path}.${field}`);
       } else {
         if (value === null || typeof value !== 'object')
           throw new Invalid(`${path}: expected an object, got ${describe(value)}`);
@@ -251,6 +305,13 @@ class Reader {
         return items;
       }
       const record: Record<string, unknown> = {};
+      if (kind === 'enum') {
+        const variant = inner[this.bytes[this.take(1)]];
+        if (!variant) throw new Invalid('reply has an invalid enum variant');
+        record.kind = variant[0];
+        for (const [name, field] of variant[1]) record[name] = this.read(field);
+        return record;
+      }
       for (const [name, field] of inner) record[name] = this.read(field);
       return record;
     }

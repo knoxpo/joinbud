@@ -133,6 +133,37 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   // f32 is single precision: 0.1 comes back as the nearest float.
   expect(odd.single).toBe(Math.fround(0.1));
 
+  // Enums are unions discriminated by `kind`, as arguments, results and error values.
+  expect(await api.discounted(1000n, { kind: 'None' })).toBe(1000n);
+  expect(await api.discounted(1000n, { kind: 'Fixed', amountMinor: 250n })).toBe(750n);
+  expect(await api.discounted(1000n, { kind: 'Percent', basisPoints: 2500 })).toBe(750n);
+  const below = (await failure(
+    api.discounted(100n, { kind: 'Fixed', amountMinor: 250n }),
+  )) as Failure & { details: unknown };
+  expect([below.code, below.details]).toEqual(['DOMAIN_ERROR', { kind: 'BelowZero', result: -150n }]);
+  expect(
+    ((await failure(api.discounted(1n, { kind: 'Percent', basisPoints: 20000 }))) as never as {
+      details: unknown;
+    }).details,
+  ).toEqual({ kind: 'TooLarge' });
+  const unknownKind = await failure(api.discounted(1n, { kind: 'Half' }));
+  expect([unknownKind.code, unknownKind.message]).toEqual([
+    'INPUT_INVALID',
+    'argument 2: expected an object whose kind is one of None, Fixed, Percent',
+  ]);
+  expect((await failure(api.discounted(1n, { kind: 'Fixed' }))).message).toContain(
+    'argument 2.amountMinor',
+  );
+
+  // A list of numbers may be a typed array; it gives the same result as a plain array, a
+  // view into a larger buffer included, and a bad element in a plain array is still named.
+  const numbers = [1.5, -0, 2.25, 1e300];
+  const plain = await api.calculateAverage(numbers);
+  expect(await api.calculateAverage(Float64Array.from(numbers))).toBe(plain);
+  expect(await api.calculateAverage(new Float64Array([9, ...numbers, 9]).subarray(1, 5))).toBe(plain);
+  expect((await failure(api.calculateAverage([1, '2', 3]))).message).toContain('argument 1[1]');
+  expect((await failure(api.calculateAverage(new Float32Array(2)))).code).toBe('INPUT_INVALID');
+
   // A-37: invalid JavaScript input fails predictably, naming the field, without calling Rust.
   for (const [patch, text] of [
     [{ small: 256 }, 'argument 1.small: expected an integer in the u8 range'],

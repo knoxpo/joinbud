@@ -82,6 +82,7 @@ test('A-32: dynamic access keeps everything that could be called', async () => {
   expect(live((await bundle('escaped.js')).manifest)).toEqual([
     AVERAGE,
     TOTAL,
+    'accounting#discounted',
     'accounting#echo',
     'accounting#explode',
     'accounting#scale',

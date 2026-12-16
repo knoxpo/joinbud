@@ -34,6 +34,11 @@ function shape(type: ComputeValueType, found: ComputeInterface): unknown {
     default: {
       const record = found.types.find((t) => t.name === type.name);
       if (!record) throw new Error(`Compute type ${type.name} is missing from its interface`);
+      if (record.variants?.length)
+        return [
+          'enum',
+          record.variants.map((v) => [v.name, v.fields.map((f) => [f.name, shape(f.type, found)])]),
+        ];
       return ['record', record.fields.map((f) => [f.name, shape(f.type, found)])];
     }
   }
