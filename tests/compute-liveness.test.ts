@@ -23,7 +23,12 @@ async function bundle(entry: string, library = false) {
     root,
     configFile: false,
     logLevel: 'silent',
-    resolve: { alias: { '@joinbud/compute': runtime } },
+    resolve: {
+      alias: {
+        '@joinbud/compute': runtime,
+        '@joinbud/signals': resolve(import.meta.dirname, '../packages/signals/src/index.ts'),
+      },
+    },
     define: { __JB_FIXTURE_FEATURE__: 'false' },
     plugins: [joinbud({ compute: [crate] })],
     build: {
@@ -81,6 +86,10 @@ test('A-32: dynamic access keeps everything that could be called', async () => {
     'accounting#scale',
     'accounting#spin',
   ]);
+}, 300_000);
+
+test('A-32: a call made only inside an effect is kept', async () => {
+  expect(live((await bundle('effect.js')).manifest)).toEqual([AVERAGE]);
 }, 300_000);
 
 test('a lazy route keeps the exports only it calls', async () => {

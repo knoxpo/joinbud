@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { digest, prepareRequest, Transport } from './transport.ts';
 
+export * from './compute.ts';
+
 /** Runtime target that owns an independent revision stream for a source. */
 export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';
 
@@ -159,7 +161,7 @@ export interface CompilerHost {
   discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;
   /**
    * Generate the Rust entry point that exports exactly the given bindings.
-   * @param root - Absolute directory of the crate.
+   * @param roots - Absolute directory of each crate linked into the one artifact.
    * @param live - Export ids retained by the application build.
    * @param buildGeneration - Current generation from beginBuild.
    * @param kind - `wasm` for a WebAssembly module (the default), `process` for a native
@@ -167,7 +169,7 @@ export interface CompilerHost {
    * @returns Rust source for the application's link target.
    */
   computeEntry(
-    root: string,
+    roots: readonly string[],
     live: readonly string[],
     buildGeneration: string,
     kind?: 'wasm' | 'process',
@@ -361,9 +363,9 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       }
       return found;
     },
-    async computeEntry(root, live, buildGeneration, kind = 'wasm') {
+    async computeEntry(roots, live, buildGeneration, kind = 'wasm') {
       const { result, transport } = await execute('computeEntry', {
-        source: JSON.stringify({ root, live, kind }),
+        source: JSON.stringify({ roots, live, kind }),
         sourceId: '@compute-entry',
         environment: 'client',
         sourceRevision: ++computeRevision,

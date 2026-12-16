@@ -42,7 +42,7 @@ struct Source {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ComputeEntry {
-    root: String,
+    roots: Vec<String>,
     live: Vec<String>,
     kind: joinbud_analysis::compute::EntryKind,
 }
@@ -150,11 +150,15 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
             let input: Source = serde_json::from_value(request.payload.clone())
                 .map_err(|_| "computeEntry requires a request")?;
             let wanted: ComputeEntry = serde_json::from_str(&input.source)
-                .map_err(|_| "computeEntry requires a crate path and live export ids")?;
-            let found = joinbud_analysis::compute::discover(std::path::Path::new(&wanted.root))
+                .map_err(|_| "computeEntry requires crate paths and live export ids")?;
+            let found = wanted
+                .roots
+                .iter()
+                .map(|root| joinbud_analysis::compute::discover(std::path::Path::new(root)))
+                .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
             let source = joinbud_analysis::compute::entry(&found, &wanted.live, wanted.kind)?;
-            Ok(json!({"module": found.module, "source": source}))
+            Ok(json!({"source": source}))
         }
         "analyze" | "inspect" => {
             let value: Source = serde_json::from_value(request.payload.clone())

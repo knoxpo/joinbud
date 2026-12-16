@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build, createBuilder, type Plugin } from 'vite';
 import { joinbud } from '../packages/vite/src/index';
@@ -17,7 +25,7 @@ const AVERAGE = 'accounting#calculate_average';
 async function produce(
   name: string,
   entry: string,
-  extra: { ssr?: boolean; plugins?: Plugin[] } = {},
+  extra: { ssr?: boolean; plugins?: Plugin[]; crates?: string[]; process?: boolean } = {},
 ) {
   const outDir = join(dist, name);
   rmSync(outDir, { recursive: true, force: true });
@@ -26,7 +34,10 @@ async function produce(
     configFile: false,
     logLevel: 'silent',
     resolve: { alias: { '@joinbud/compute': runtime } },
-    plugins: [joinbud({ compute: [crate] }), ...(extra.plugins ?? [])],
+    plugins: [
+      joinbud({ compute: extra.crates ?? [crate], computeProcess: extra.process }),
+      ...(extra.plugins ?? []),
+    ],
     build: {
       outDir,
       emptyOutDir: true,
@@ -205,4 +216,94 @@ export default {
   const call = (globalThis as { joinbudNames?: (a: number, b: number) => Promise<unknown> })
     .joinbudNames;
   expect(await call?.(40, 2)).toBe(42);
+}, 600_000);
+
+test('A-35: two crates link into one module, and a server build can add a native process', async () => {
+  const geometry = variantCrate(
+    'geometry',
+    () => `use joinbud_compute::export;
+
+/// Area of a rectangle.
+#[export]
+pub fn area(width: u32, height: u32) -> u32 {
+    width * height
+}
+
+/// Never called by the application.
+#[export]
+pub fn perimeter(width: u32, height: u32) -> u32 {
+    2 * (width + height)
+}
+`,
+  );
+  const manifestPath = join(geometry, 'Cargo.toml');
+  writeFileSync(
+    manifestPath,
+    readFileSync(manifestPath, 'utf8').replace('name = "accounting"', 'name = "geometry"'),
+  );
+  const app = join(dist, '../two-crates');
+  rmSync(app, { recursive: true, force: true });
+  mkdirSync(app, { recursive: true });
+  writeFileSync(
+    join(app, 'app.js'),
+    `import { scale } from 'virtual:joinbud/compute/accounting';
+import { area } from 'virtual:joinbud/compute/geometry';
+globalThis.joinbudTwo = async (w, h) => scale(BigInt(await area(w, h)), 2);
+`,
+  );
+  const crates = [crate, geometry];
+  const outDir = join(app, 'dist');
+  const options = {
+    root: app,
+    configFile: false as const,
+    logLevel: 'silent' as const,
+    resolve: { alias: { '@joinbud/compute': runtime } },
+  };
+  await build({
+    ...options,
+    plugins: [joinbud({ compute: crates })],
+    build: { outDir, rollupOptions: { input: join(app, 'app.js') } },
+  });
+  const manifest = JSON.parse(readFileSync(join(outDir, 'joinbud/compute-manifest.json'), 'utf8'));
+  const ids = ['accounting#scale', 'geometry#area'];
+  expect(manifest.exports.map((e: { id: string }) => e.id)).toEqual(ids);
+  expect(Object.keys(manifest.modules).sort()).toEqual(['accounting', 'geometry']);
+  const files = readdirSync(outDir, { recursive: true }) as string[];
+  // One artifact for both crates, holding only what is called.
+  expect(files.filter((f) => f.endsWith('.wasm'))).toHaveLength(1);
+  expect(functions(readFileSync(join(outDir, manifest.artifact.file)))).toEqual([
+    ...ids,
+    'jb_alloc',
+    'jb_free',
+  ]);
+
+  // The server build of the same application, with the native executable beside it.
+  const server = join(app, 'dist-server');
+  await build({
+    ...options,
+    plugins: [joinbud({ compute: crates, computeProcess: true })],
+    build: { outDir: server, ssr: join(app, 'app.js') },
+  });
+  const native = JSON.parse(
+    readFileSync(join(server, 'joinbud/compute-manifest.json'), 'utf8'),
+  ).process;
+  const binary = join(server, native.file);
+  expect(statSync(binary).size).toBe(native.bytes);
+  if (process.platform !== 'win32') expect(statSync(binary).mode & 0o111).not.toBe(0);
+  const { provideComputeProcess } = await import('../packages/compute/src/process');
+  const running = provideComputeProcess(binary);
+  try {
+    await import(join(server, 'app.js'));
+    const two = (globalThis as { joinbudTwo?: (w: number, h: number) => Promise<bigint> })
+      .joinbudTwo;
+    expect(await two?.(3, 7)).toBe(42n);
+    // The process served it: only the live functions are there, and it ran exactly once.
+    const { call } = await import('../packages/compute/src/index');
+    const unknown = await call('geometry#perimeter', [['u32', 'u32'], 'u32', null], [1, 1]).catch(
+      (error: { code?: string }) => error.code,
+    );
+    expect(unknown).toBe('BACKEND_UNAVAILABLE');
+  } finally {
+    running.close();
+  }
 }, 600_000);

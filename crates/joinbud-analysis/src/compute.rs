@@ -630,7 +630,8 @@ pub enum EntryKind {
     Process,
 }
 
-/// Rust source of the application entry that serves exactly `live`.
+/// Rust source of the application entry that serves exactly `live`, drawn from every crate
+/// in `interfaces`: one link target for the application, however many crates it has.
 ///
 /// For WebAssembly each wrapper is exported under its binding id, so the artifact's export
 /// list can be compared with the manifest directly, and the entry also exports `jb_alloc` and
@@ -641,7 +642,7 @@ pub enum EntryKind {
 /// # Errors
 /// Fails when `live` names an id the interface does not offer: the manifest and the crate
 /// have drifted apart, and linking would silently drop a binding the application calls.
-pub fn entry(interface: &Interface, live: &[String], kind: EntryKind) -> Result<String, String> {
+pub fn entry(interfaces: &[Interface], live: &[String], kind: EntryKind) -> Result<String, String> {
     let mut ids: Vec<&String> = live.iter().collect();
     ids.sort();
     ids.dedup();
@@ -660,10 +661,10 @@ pub fn entry(interface: &Interface, live: &[String], kind: EntryKind) -> Result<
     }
     let mut arms = String::new();
     for (index, id) in ids.iter().enumerate() {
-        let export = interface
-            .exports
+        // Several crates link into the one artifact; an id names its crate before the `#`.
+        let (interface, export) = interfaces
             .iter()
-            .find(|e| &&e.id == id)
+            .find_map(|i| i.exports.iter().find(|e| &&e.id == id).map(|e| (i, e)))
             .ok_or_else(|| format!("unknown compute export `{id}`"))?;
         let names: Vec<String> = (0..export.params.len()).map(|i| format!("a{i}")).collect();
         let takes: String = names
@@ -953,18 +954,46 @@ mod tests {
     fn entry_exports_only_the_live_set() {
         let found = discover(&fixture()).unwrap();
         let wasm = EntryKind::Wasm;
-        let source = entry(&found, &["accounting#calculate_total".into()], wasm).unwrap();
+        let source = entry(
+            std::slice::from_ref(&found),
+            &["accounting#calculate_total".into()],
+            wasm,
+        )
+        .unwrap();
         assert!(source.contains("export_name = \"accounting#calculate_total\""));
         assert!(source.contains("match accounting::calculate_total(a0)"));
         assert!(source.contains("pub extern \"C\" fn jb_alloc"));
         assert!(!source.contains("calculate_average"));
-        let two = entry(&found, &["accounting#scale".into()], wasm).unwrap();
+        let two = entry(
+            std::slice::from_ref(&found),
+            &["accounting#scale".into()],
+            wasm,
+        )
+        .unwrap();
         assert!(two.contains("accounting::scale(a0, a1)"));
         // No live binding: no wrappers and no allocator either.
-        assert_eq!(entry(&found, &[], wasm).unwrap().lines().count(), 1);
-        assert!(entry(&found, &["accounting#missing".into()], wasm).is_err());
+        assert_eq!(
+            entry(std::slice::from_ref(&found), &[], wasm)
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+        assert!(
+            entry(
+                std::slice::from_ref(&found),
+                &["accounting#missing".into()],
+                wasm
+            )
+            .is_err()
+        );
         // A process entry dispatches on the id and exports nothing by name.
-        let process = entry(&found, &["accounting#scale".into()], EntryKind::Process).unwrap();
+        let process = entry(
+            std::slice::from_ref(&found),
+            &["accounting#scale".into()],
+            EntryKind::Process,
+        )
+        .unwrap();
         assert!(process.contains("\"accounting#scale\" => rt::reply(input, jb_run_0)"));
         assert!(process.contains("fn main() -> std::io::Result<()>"));
         assert!(!process.contains("jb_alloc"));
