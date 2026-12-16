@@ -72,11 +72,32 @@ export function computeResource<P, V>(options: ComputeResourceOptions<P, V>): Re
 }
 
 const TAG = '$joinbud';
+// The typed arrays a `Buffer<T>` becomes. Transferred as their little-endian bytes.
+const BUFFERS = {
+  u16: Uint16Array,
+  u32: Uint32Array,
+  i8: Int8Array,
+  i16: Int16Array,
+  i32: Int32Array,
+  u64: BigUint64Array,
+  i64: BigInt64Array,
+  f32: Float32Array,
+  f64: Float64Array,
+} as const;
+// ponytail: transferred buffers assume a little-endian host on both ends, like the fast paths
+// of the call codec. Swap bytes here if a big-endian host ever runs this.
+function base64(bytes: Uint8Array) {
+  // In pieces: spreading a large array into one call exceeds the engine's argument limit.
+  let binary = '';
+  for (let at = 0; at < bytes.length; at += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(binary);
+}
 const MAX_DEPTH = 64;
 
 /**
- * Turn a compute value into plain JSON without losing anything: a bigint, bytes, NaN, an
- * infinity or negative zero becomes a tagged record that {@link decodeComputeValue} restores.
+ * Turn a compute value into plain JSON without losing anything: a bigint, bytes, a numeric
+ * buffer, NaN, an infinity or negative zero becomes a tagged record that {@link decodeComputeValue} restores.
  * @param value - A value a compute function returned.
  * @returns JSON-safe data.
  */
@@ -86,12 +107,14 @@ export function encodeComputeValue(value: unknown): unknown {
     return Number.isFinite(value) && !Object.is(value, -0)
       ? value
       : { [TAG]: 'number', value: Object.is(value, -0) ? '-0' : String(value) };
-  if (value instanceof Uint8Array) {
-    // In pieces: spreading a large array into one call exceeds the engine's argument limit.
-    let binary = '';
-    for (let at = 0; at < value.length; at += 0x8000)
-      binary += String.fromCharCode(...value.subarray(at, at + 0x8000));
-    return { [TAG]: 'bytes', value: btoa(binary) };
+  if (value instanceof Uint8Array) return { [TAG]: 'bytes', value: base64(value) };
+  if (ArrayBuffer.isView(value)) {
+    const kind = Object.entries(BUFFERS).find(([, typed]) => value instanceof typed)?.[0];
+    if (!kind) throw new TypeError('This typed array is not a compute value');
+    return {
+      [TAG]: kind,
+      value: base64(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)),
+    };
   }
   if (Array.isArray(value)) return value.map(encodeComputeValue);
   if (value !== null && typeof value === 'object')
@@ -125,8 +148,15 @@ export function decodeComputeValue(payload: unknown): unknown {
     if (record[TAG] === 'bigint' && /^-?\d{1,20}$/.test(text)) return BigInt(text);
     if (record[TAG] === 'number' && ['NaN', 'Infinity', '-Infinity', '-0'].includes(text))
       return text === '-0' ? -0 : Number(text);
-    if (record[TAG] === 'bytes' && /^[A-Za-z0-9+/]*={0,2}$/.test(text))
-      return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    if (/^[A-Za-z0-9+/]*={0,2}$/.test(text)) {
+      if (record[TAG] === 'bytes') return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      const typed = Object.hasOwn(BUFFERS, record[TAG] as string)
+        ? BUFFERS[record[TAG] as keyof typeof BUFFERS]
+        : undefined;
+      const bytes = typed && Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      if (typed && bytes && bytes.length % typed.BYTES_PER_ELEMENT === 0)
+        return new typed(bytes.buffer);
+    }
     throw invalid();
   }
   return restore(payload, 0);

@@ -1,10 +1,11 @@
 /** Compute build steps shared by the bundler integrations: bindings, entry crate and cargo. */
 
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import type { ComputeInterface, ComputeValueType } from './index.ts';
+import type { ComputeField, ComputeInterface, ComputeValueType } from './index.ts';
 
 const run = promisify(execFile);
 
@@ -31,17 +32,25 @@ function shape(type: ComputeValueType, found: ComputeInterface): unknown {
     case 'option':
     case 'list':
       return [type.kind, shape(type.of as ComputeValueType, found)];
+    case 'buffer':
+      return ['buffer', type.rust];
     default: {
       const record = found.types.find((t) => t.name === type.name);
       if (!record) throw new Error(`Compute type ${type.name} is missing from its interface`);
       if (record.variants?.length)
         return [
           'enum',
-          record.variants.map((v) => [v.name, v.fields.map((f) => [f.name, shape(f.type, found)])]),
+          record.variants.map((v) => [v.name, v.fields.map((f) => [f.name, field(f, found)])]),
         ];
-      return ['record', record.fields.map((f) => [f.name, shape(f.type, found)])];
+      return ['record', record.fields.map((f) => [f.name, field(f, found)])];
     }
   }
+}
+
+// A parameter or field: its shape, wrapped in its length limit when it has one.
+function field(item: ComputeField, found: ComputeInterface): unknown {
+  const inner = shape(item.type, found);
+  return item.max === undefined ? inner : ['max', item.max, inner];
 }
 
 /**
@@ -55,7 +64,7 @@ export function computeSignature(
   found: ComputeInterface,
 ) {
   return [
-    item.params.map((p) => shape(p.type, found)),
+    item.params.map((p) => field(p, found)),
     shape(item.result, found),
     item.error && shape(item.error, found),
   ];
@@ -116,57 +125,40 @@ export function computeBindings(found: ComputeInterface, source: string | undefi
 export function liveComputeExports(crates: Iterable<ComputeCrate>, code: string) {
   return [...crates].flatMap(({ found }) =>
     found.exports
-      // The id as a whole: `m#scale` must not be found inside `m#scale_all`.
-      .filter((item) => new RegExp(`${item.id}(?![A-Za-z0-9_])`).test(code))
+      // The id as a whole: `m#scale` must not be found inside `m#scale_all`, `am#scale` or
+      // `m#scale::inner`.
+      .filter((item) => new RegExp(`(?<![A-Za-z0-9_])${item.id}(?![A-Za-z0-9_:])`).test(code))
       .map((item) => ({ id: item.id, module: found.module })),
   );
 }
 
-/**
- * Cargo manifest of the generated entry crate. It depends on every compute crate of the
- * application and on the same joinbud-compute they use.
- * @param crates - The application's compute crates.
- * @param kind - `wasm` for a WebAssembly library, `process` for a native executable.
- * @returns Manifest source.
- */
-export async function computeEntryManifest(
-  crates: readonly ComputeCrate[],
-  kind: 'wasm' | 'process' = 'wasm',
-) {
-  const dependencies: string[] = [];
-  let sdk: string | undefined;
-  for (const { root, found } of crates) {
-    const manifest = await readFile(resolve(root, 'Cargo.toml'), 'utf8');
-    // ponytail: reads the one-line `joinbud-compute = ...` form; a `[dependencies.joinbud-compute]`
-    // table or `.workspace = true` is refused below. Parse TOML if those are wanted.
-    const line = /^joinbud-compute\s*=\s*(.+)$/m.exec(manifest)?.[1];
-    if (!line) throw new Error(`${found.module} must depend on joinbud-compute`);
-    sdk ??= line.replace(
-      /path\s*=\s*"([^"]+)"/,
-      (_, path: string) => `path = ${JSON.stringify(resolve(root, path))}`,
-    );
-    const name = /^name\s*=\s*"([^"]+)"/m.exec(manifest)?.[1];
-    dependencies.push(`${name} = { path = ${JSON.stringify(root)} }`);
-  }
-  return [
-    '[workspace]',
-    '',
-    '[package]',
-    'name = "joinbud-compute-entry"',
-    'version = "0.0.0"',
-    'edition = "2024"',
-    '',
-    ...(kind === 'wasm' ? ['[lib]', 'crate-type = ["cdylib"]', ''] : []),
-    '[dependencies]',
-    ...dependencies,
-    `joinbud-compute = ${sdk}`,
-    '',
-    '[profile.release]',
-    ...(kind === 'wasm' ? ['opt-level = "s"', 'panic = "abort"'] : []),
-    'lto = true',
-    'strip = true',
-    '',
-  ].join('\n');
+/** How the entry crate is compiled, beyond which exports it holds. */
+export interface ComputeCompileOptions {
+  /**
+   * Run Binaryen's `wasm-opt -Os` on the WebAssembly module after linking: `true` finds
+   * `wasm-opt` on the PATH, a string is the path of the executable. Off by default, so a build
+   * does not depend on a tool the machine may not have; when asked for and missing, the build
+   * fails.
+   */
+  optimize?: boolean | string;
+  /**
+   * Native executable only: the Rust target triple to build for, such as
+   * `x86_64-unknown-linux-gnu`. The target and a linker for it must be installed. Without it
+   * the executable is built for the machine that runs the build.
+   */
+  triple?: string;
+}
+
+/** A compiled entry crate. */
+export interface ComputeArtifact {
+  /** The WebAssembly module or the native executable. */
+  bytes: Buffer;
+  /** `rustc --version` of the compiler that built it. */
+  toolchain: string;
+  /** `wasm-opt --version`, when the module was optimized. */
+  optimizer?: string;
+  /** SHA-256 of the entry crate's `Cargo.lock`: every dependency version that was linked. */
+  lockSha256: string;
 }
 
 // One cargo build at a time: every build shares a target directory and an artifact name, so
@@ -177,32 +169,49 @@ async function compileNow(
   dir: string,
   target: string,
   kind: 'wasm' | 'process',
-  live?: readonly string[],
-) {
+  live: readonly string[] | undefined,
+  { optimize, triple }: ComputeCompileOptions,
+): Promise<ComputeArtifact> {
   const options = { cwd: dir, maxBuffer: 16 << 20 };
   const wasm = kind === 'wasm';
+  const built = wasm ? 'wasm32-unknown-unknown' : triple;
   try {
     await run(
       'cargo',
-      [
-        'build',
-        '--release',
-        ...(wasm ? ['--target', 'wasm32-unknown-unknown'] : []),
-        '--target-dir',
-        target,
-      ],
+      ['build', '--release', ...(built ? ['--target', built] : []), '--target-dir', target],
       options,
     );
   } catch (error) {
     const stderr = String((error as { stderr?: unknown }).stderr ?? error);
     throw new Error(
-      `Compiling the compute module failed. It needs cargo${wasm ? ' and the wasm32 target (rustup target add wasm32-unknown-unknown)' : ''}.\n${stderr.slice(-4000)}`,
+      `Compiling the compute module failed. It needs cargo${built ? ` and the ${built} target (rustup target add ${built})` : ''}.\n${stderr.slice(-4000)}`,
     );
   }
-  const file = wasm
-    ? 'wasm32-unknown-unknown/release/joinbud_compute_entry.wasm'
-    : `release/joinbud-compute-entry${process.platform === 'win32' ? '.exe' : ''}`;
-  const bytes = await readFile(resolve(target, file));
+  const windows = triple ? triple.includes('windows') : process.platform === 'win32';
+  const file = resolve(
+    target,
+    built ?? '',
+    wasm
+      ? 'release/joinbud_compute_entry.wasm'
+      : `release/joinbud-compute-entry${windows ? '.exe' : ''}`,
+  );
+  let optimizer: string | undefined;
+  let linked = file;
+  if (wasm && optimize) {
+    const tool = optimize === true ? 'wasm-opt' : optimize;
+    try {
+      optimizer = (await run(tool, ['--version'], options)).stdout.trim();
+      // Beside cargo's output, never over it: cargo would hand the optimized file back to a
+      // later build that did not ask for it.
+      await run(tool, ['-Os', '--strip-debug', file, '-o', `${file}.opt`], options);
+      linked = `${file}.opt`;
+    } catch (error) {
+      throw new Error(
+        `Optimizing the compute module with ${tool} failed. Install Binaryen or drop the optimize option.\n${String((error as { stderr?: unknown }).stderr ?? error).slice(-4000)}`,
+      );
+    }
+  }
+  const bytes = await readFile(linked);
   if (wasm && live) {
     // PRD 14.5 step 8: read what was actually linked, instead of trusting the entry source.
     const linked = WebAssembly.Module.exports(new WebAssembly.Module(bytes))
@@ -216,7 +225,13 @@ async function compileNow(
       );
   }
   const toolchain = (await run('rustc', ['--version'], options)).stdout.trim();
-  return { bytes, toolchain };
+  const lock = await readFile(resolve(dir, 'Cargo.lock'));
+  return {
+    bytes,
+    toolchain,
+    ...(optimizer && { optimizer }),
+    lockSha256: createHash('sha256').update(lock).digest('hex'),
+  };
 }
 
 /**
@@ -226,18 +241,58 @@ async function compileNow(
  * @param kind - `wasm` for the WebAssembly module, `process` for the native executable.
  * @param live - Export ids the module must contain, no more and no fewer. Checked against
  * the linked WebAssembly module's own export list; a difference fails the build.
- * @returns The artifact's bytes and the `rustc --version` that built it.
+ * @param options - Optimizer and cross-compilation target.
+ * @returns The artifact with the toolchain and lockfile that produced it.
  */
 export function compileComputeEntry(
   dir: string,
   target: string,
   kind: 'wasm' | 'process' = 'wasm',
   live?: readonly string[],
-) {
+  options: ComputeCompileOptions = {},
+): Promise<ComputeArtifact> {
   const next = compiling.then(
-    () => compileNow(dir, target, kind, live),
-    () => compileNow(dir, target, kind, live),
+    () => compileNow(dir, target, kind, live, options),
+    () => compileNow(dir, target, kind, live, options),
   );
   compiling = next.catch(() => {});
   return next;
+}
+
+/**
+ * Write the entry crate the native compiler generated and compile it: the whole of linking
+ * one compute artifact.
+ * @param entry - Result of the compiler host's `computeEntry`.
+ * @param dir - Directory to write the entry crate into.
+ * @param target - Cargo target directory.
+ * @param kind - `wasm` or `process`, the same kind the entry was generated for.
+ * @param live - Export ids the module must contain.
+ * @param options - Optimizer and cross-compilation target.
+ * @returns The artifact, and `configSha256`: a hash of everything besides the sources and the
+ * live set that decides the output (profile, dependency specification, target, optimizer).
+ */
+export async function buildComputeEntry(
+  entry: { source: string; manifest: string },
+  dir: string,
+  target: string,
+  kind: 'wasm' | 'process' = 'wasm',
+  live?: readonly string[],
+  options: ComputeCompileOptions = {},
+) {
+  await mkdir(resolve(dir, 'src'), { recursive: true });
+  await writeFile(resolve(dir, 'Cargo.toml'), entry.manifest);
+  await writeFile(resolve(dir, kind === 'wasm' ? 'src/lib.rs' : 'src/main.rs'), entry.source);
+  const artifact = await compileComputeEntry(dir, target, kind, live, options);
+  const configSha256 = createHash('sha256')
+    .update(
+      JSON.stringify([
+        kind,
+        options.triple ?? '',
+        artifact.optimizer ?? '',
+        // Where the crates are on this machine is not configuration.
+        entry.manifest.replace(/path = "[^"]*"/g, 'path'),
+      ]),
+    )
+    .digest('hex');
+  return { ...artifact, configSha256 };
 }

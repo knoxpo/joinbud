@@ -24,6 +24,8 @@ test('transfer codec is exact and rejects anything that is not plain data', () =
     negative: -9223372036854775808n,
     odd: [Number.NaN, Number.POSITIVE_INFINITY, -0, 1.5],
     bytes: new Uint8Array([0, 127, 255]),
+    doubles: new Float64Array([1.5, -0, Number.POSITIVE_INFINITY]),
+    wide: new BigInt64Array([-9223372036854775808n, 1n]),
     nested: { text: 'ok', none: null, flag: true },
   };
   const wire = JSON.parse(JSON.stringify(encodeComputeValue(value)));
@@ -35,6 +37,8 @@ test('transfer codec is exact and rejects anything that is not plain data', () =
     { $joinbud: 'function', value: 'x' },
     { $joinbud: 'bigint', value: '1', extra: true },
     { $joinbud: 'bytes', value: '***' },
+    // Three bytes are not a whole number of doubles.
+    { $joinbud: 'f64', value: 'AAAA' },
   ])
     expect(() => decodeComputeValue(hostile)).toThrow('Invalid transferred compute value');
   let deep: unknown = 1;

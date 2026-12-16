@@ -78,15 +78,34 @@ test('PRD 14.2: a caller reached from a handler keeps exactly its export', async
   expect(code).not.toContain(AVERAGE);
 }, 300_000);
 
+test('an id is live only as a whole: not inside a longer module, function or path', async () => {
+  const { liveComputeExports } = await import('../packages/compiler/src/compute');
+  const crates = ['b', 'ab'].map((module) => ({
+    root: '',
+    found: {
+      abi: 1,
+      module,
+      exports: ['scale', 'scale_all', 'scale::deep'].map((name) => ({ id: `${module}#${name}` })),
+    },
+  })) as never;
+  const live = (code: string) => liveComputeExports(crates, code).map((e) => e.id);
+  expect(live('call("ab#scale", s)')).toEqual(['ab#scale']);
+  expect(live('call("b#scale_all", s)')).toEqual(['b#scale_all']);
+  expect(live('call("b#scale::deep", s)')).toEqual(['b#scale::deep']);
+});
+
 test('A-32: dynamic access keeps everything that could be called', async () => {
   expect(live((await bundle('escaped.js')).manifest)).toEqual([
+    'accounting#area',
     AVERAGE,
     TOTAL,
     'accounting#discounted',
     'accounting#echo',
     'accounting#explode',
     'accounting#scale',
+    'accounting#scaled',
     'accounting#spin',
+    'accounting#tally',
   ]);
 }, 300_000);
 

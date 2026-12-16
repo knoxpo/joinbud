@@ -68,17 +68,27 @@ export interface RouteGeneration {
 
 /**
  * A value type in a compute contract, as the native compiler describes it. `kind` is one of
- * `bool`, `string`, `int`, `bigInt`, `float`, `bytes`, `option`, `list` or `record`.
+ * `bool`, `string`, `int`, `bigInt`, `float`, `bytes`, `option`, `list`, `buffer` or `record`.
  */
 export interface ComputeValueType {
   /** Which kind of value this is. */
   kind: string;
-  /** Rust type name of a number, such as `u32`. */
+  /** Rust type name of a number, or of a buffer's elements, such as `u32`. */
   rust?: string;
   /** Element of a list, or the present value of an option. */
   of?: ComputeValueType;
   /** Name of a record, found in the interface's `types`. */
   name?: string;
+}
+
+/** A parameter of an export, or a field of a struct or enum variant. */
+export interface ComputeField {
+  /** Name in TypeScript. A positional field of an enum variant is its index. */
+  name: string;
+  /** Its type. */
+  type: ComputeValueType;
+  /** Longest accepted length, from `#[compute(max = N)]` in the Rust source. */
+  max?: number;
 }
 
 /** One Rust function a compute crate offers for binding. */
@@ -90,7 +100,7 @@ export interface ComputeExport {
   /** Documentation from the Rust source. */
   docs: string;
   /** Parameters in order. */
-  params: readonly { name: string; type: ComputeValueType }[];
+  params: readonly ComputeField[];
   /** Value the function returns on success. */
   result: ComputeValueType;
   /** Error value of a Rust `Result`, or null when the function cannot fail. */
@@ -111,10 +121,10 @@ export interface ComputeInterface {
    */
   types: readonly {
     name: string;
-    fields: readonly { name: string; type: ComputeValueType }[];
+    fields: readonly ComputeField[];
     variants?: readonly {
       name: string;
-      fields: readonly { name: string; type: ComputeValueType }[];
+      fields: readonly ComputeField[];
     }[];
   }[];
   /** TypeScript declarations for the module, documented from the Rust source. */
@@ -173,14 +183,15 @@ export interface CompilerHost {
    * @param buildGeneration - Current generation from beginBuild.
    * @param kind - `wasm` for a WebAssembly module (the default), `process` for a native
    * executable that serves calls over standard input and output.
-   * @returns Rust source for the application's link target.
+   * @returns The application's link target as a crate: Rust `source` and Cargo `manifest`.
+   * Hand it to `buildComputeEntry`. Reading the crates' dependencies runs `cargo metadata`.
    */
   computeEntry(
     roots: readonly string[],
     live: readonly string[],
     buildGeneration: string,
     kind?: 'wasm' | 'process',
-  ): Promise<string>;
+  ): Promise<{ source: string; manifest: string }>;
   /** Terminate the process and reject any pending work. Idempotent. */
   close(): void;
 }
@@ -378,12 +389,12 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         sourceRevision: ++computeRevision,
         buildGeneration,
       });
-      if (typeof result.source !== 'string') {
+      if (typeof result.source !== 'string' || typeof result.manifest !== 'string') {
         const error = new Error('Malformed compute entry');
         transport.stop(error);
         throw error;
       }
-      return result.source;
+      return { source: result.source, manifest: result.manifest };
     },
     close() {
       closed = true;

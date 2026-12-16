@@ -158,7 +158,10 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
             let source = joinbud_analysis::compute::entry(&found, &wanted.live, wanted.kind)?;
-            Ok(json!({"source": source}))
+            let roots: Vec<_> = wanted.roots.iter().map(std::path::Path::new).collect();
+            let manifest = joinbud_analysis::compute::entry_manifest(&roots, wanted.kind)
+                .map_err(|e| e.to_string())?;
+            Ok(json!({"source": source, "manifest": manifest}))
         }
         "analyze" | "inspect" => {
             let value: Source = serde_json::from_value(request.payload.clone())

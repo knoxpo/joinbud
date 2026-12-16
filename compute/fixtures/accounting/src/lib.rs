@@ -1,6 +1,6 @@
 //! Fixture compute module used by the liveness tests.
 
-use joinbud_compute::{ComputeType, export};
+use joinbud_compute::{Buffer, ComputeType, export};
 use serde::{Deserialize, Serialize};
 
 /// Inputs to the checked integer multiplication used by this compute example.
@@ -127,6 +127,59 @@ pub fn discounted(price: i64, discount: Discount) -> Result<i64, DiscountError> 
     }
 }
 
+/// A figure, to exercise enum variants with positional fields.
+#[derive(ComputeType, Debug, PartialEq)]
+pub enum Figure {
+    /// A circle of this radius.
+    Circle(f64),
+    /// A rectangle of this width and height.
+    Rect(f64, f64),
+    /// Nothing.
+    Empty,
+    /// Text with no area. Its field shares a name with the encoder's own buffer.
+    Label {
+        /// The text.
+        out: String,
+    },
+}
+
+/// Area of a figure.
+#[export]
+pub fn area(figure: Figure) -> f64 {
+    match figure {
+        Figure::Circle(radius) => core::f64::consts::PI * radius * radius,
+        Figure::Rect(width, height) => width * height,
+        Figure::Empty | Figure::Label { .. } => 0.0,
+    }
+}
+
+/// Every value multiplied by `factor`. Both lists are typed arrays in TypeScript.
+#[export]
+pub fn scaled(values: Buffer<f64>, factor: f64) -> Buffer<f64> {
+    values
+        .iter()
+        .map(|value| value * factor)
+        .collect::<Vec<_>>()
+        .into()
+}
+
+/// A labelled set of codes with length limits, to exercise `#[compute(max = N)]`.
+#[derive(ComputeType, Debug, PartialEq)]
+pub struct Tagged {
+    /// At most eight bytes of UTF-8.
+    #[compute(max = 8)]
+    pub tag: String,
+    /// At most three codes.
+    #[compute(max = 3)]
+    pub codes: Vec<u16>,
+}
+
+/// How many names and codes were given, within their limits.
+#[export]
+pub fn tally(#[compute(max = 4)] names: Vec<String>, tagged: Tagged) -> u32 {
+    (names.len() + tagged.codes.len() + tagged.tag.len()) as u32
+}
+
 /// Multiplies a 64-bit value by a factor, failing on overflow.
 ///
 /// # Errors
@@ -181,5 +234,23 @@ mod tests {
         });
         assert_eq!(overflow.map(|t| t.total_minor), Err("overflow".to_owned()));
         assert_eq!(calculate_average(vec![1.0, 3.0]), 2.0);
+    }
+
+    #[test]
+    fn a_field_longer_than_its_limit_is_refused_when_decoding() {
+        use joinbud_compute::{Reader, Wire, WireError};
+        let mut bytes = Vec::new();
+        "123456789".to_owned().put(&mut bytes);
+        Vec::<u16>::new().put(&mut bytes);
+        assert_eq!(
+            Tagged::take(&mut Reader::new(&bytes)),
+            Err(WireError::Invalid("`tag`: longer than 8"))
+        );
+        let mut figure = Vec::new();
+        Figure::Rect(2.0, 3.0).put(&mut figure);
+        assert_eq!(
+            Figure::take(&mut Reader::new(&figure)),
+            Ok(Figure::Rect(2.0, 3.0))
+        );
     }
 }

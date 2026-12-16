@@ -51,6 +51,12 @@ pub enum ComputeType {
         /// The element.
         of: Box<ComputeType>,
     },
+    /// `Buffer<T>` of a number wider than a byte, the matching TypeScript typed array. On the
+    /// wire it is a list; in TypeScript it is copied in and out in one step.
+    Buffer {
+        /// Rust element type name such as `f64`.
+        rust: String,
+    },
     /// A struct declared in the same crate, a TypeScript interface.
     Record {
         /// The struct's name.
@@ -70,6 +76,10 @@ pub struct Field {
     pub ty: ComputeType,
     /// Source documentation.
     pub docs: String,
+    /// Longest accepted length, from `#[compute(max = N)]`: UTF-8 bytes of a `String`, items
+    /// of a `Vec` or `Buffer`. Checked in TypeScript before the call and in Rust when decoding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<u32>,
 }
 
 /// One variant of an enum that crosses the boundary.
@@ -79,7 +89,8 @@ pub struct Variant {
     pub name: String,
     /// Source documentation.
     pub docs: String,
-    /// Named fields in declaration order; empty for a unit variant.
+    /// Fields in declaration order; empty for a unit variant. Positional fields are named by
+    /// their index, `0`, `1` and so on, as in Rust.
     pub fields: Vec<Field>,
 }
 
@@ -366,9 +377,46 @@ fn convert(ty: &Type) -> Result<ComputeType, String> {
             ComputeType::Int { rust } if rust == "u8" => ComputeType::Bytes,
             of => ComputeType::List { of: Box::new(of) },
         },
+        ("Buffer", Some(of)) => match convert(of)? {
+            ComputeType::Int { rust } if rust == "u8" => ComputeType::Bytes,
+            ComputeType::Int { rust }
+            | ComputeType::BigInt { rust }
+            | ComputeType::Float { rust } => ComputeType::Buffer { rust },
+            _ => return Err(format!("`{}` must hold numbers", text())),
+        },
         (_, None) if segment.arguments.is_none() => ComputeType::Record { name },
         _ => return Err(format!("`{}` is not a supported compute type", text())),
     })
+}
+
+// `#[compute(max = N)]` on a parameter or field.
+fn limit(attrs: &[Attribute], ty: &ComputeType) -> Result<Option<u32>, String> {
+    let Some(attr) = attrs.iter().find(|a| a.path().is_ident("compute")) else {
+        return Ok(None);
+    };
+    let mut max = None;
+    attr.parse_nested_meta(|meta| {
+        if !meta.path.is_ident("max") {
+            return Err(meta.error("the only compute option is `max`"));
+        }
+        max = Some(
+            meta.value()?
+                .parse::<syn::LitInt>()?
+                .base10_parse::<u32>()?,
+        );
+        Ok(())
+    })
+    .map_err(|e| e.to_string())?;
+    if !matches!(
+        ty,
+        ComputeType::String
+            | ComputeType::Bytes
+            | ComputeType::List { .. }
+            | ComputeType::Buffer { .. }
+    ) {
+        return Err("`max` applies to a `String`, `Vec` or `Buffer`".into());
+    }
+    Ok(max)
 }
 
 fn mentions(ty: &ComputeType, out: &mut Vec<String>) {
@@ -404,10 +452,12 @@ fn function(module: &str, path: &[String], item: &syn::ItemFn) -> Result<Export,
         };
         conditional(&arg.attrs)?;
         let rust = name.ident.to_string();
+        let ty = convert(&arg.ty)?;
         params.push(Field {
             name: ts_name(&name.ident, true, true)?,
             rust,
-            ty: convert(&arg.ty)?,
+            max: limit(&arg.attrs, &ty)?,
+            ty,
             docs: String::new(),
         });
     }
@@ -467,14 +517,33 @@ fn named_fields(
             Some(ident) => ts_name(ident, camel_case, false)?,
             None => String::new(),
         };
+        let ty = convert(&field.ty)?;
         fields.push(Field {
             name,
             rust,
-            ty: convert(&field.ty)?,
+            max: limit(&field.attrs, &ty)?,
+            ty,
             docs: docs(&field.attrs),
         });
     }
     distinct(&fields)?;
+    Ok(fields)
+}
+
+// Positional fields of an enum variant, named by index as Rust names them.
+fn positional_fields(unnamed: &syn::FieldsUnnamed) -> Result<Vec<Field>, String> {
+    let mut fields = Vec::new();
+    for (index, field) in unnamed.unnamed.iter().enumerate() {
+        conditional(&field.attrs)?;
+        let ty = convert(&field.ty)?;
+        fields.push(Field {
+            name: index.to_string(),
+            rust: index.to_string(),
+            max: limit(&field.attrs, &ty)?,
+            ty,
+            docs: docs(&field.attrs),
+        });
+    }
     Ok(fields)
 }
 
@@ -495,8 +564,8 @@ fn record(item: &syn::ItemStruct) -> Result<Record, String> {
     })
 }
 
-// An enum becomes a TypeScript union discriminated by `kind`. Unit variants and variants
-// with named fields are supported; positional fields would have no name in TypeScript.
+// An enum becomes a TypeScript union discriminated by `kind`. A variant's named fields keep
+// their names; positional fields are `0`, `1` and so on.
 fn union(item: &syn::ItemEnum) -> Result<Record, String> {
     if !item.generics.params.is_empty() {
         return Err("a compute type cannot be generic".into());
@@ -511,12 +580,7 @@ fn union(item: &syn::ItemEnum) -> Result<Record, String> {
         let fields = match &variant.fields {
             Fields::Unit => Vec::new(),
             Fields::Named(named) => named_fields(named, camel_case, false)?,
-            Fields::Unnamed(_) => {
-                return Err(format!(
-                    "variant `{}` must be a unit variant or have named fields",
-                    variant.ident
-                ));
-            }
+            Fields::Unnamed(unnamed) => positional_fields(unnamed)?,
         };
         if fields.iter().any(|f| f.name == "kind") {
             return Err(format!(
@@ -734,6 +798,40 @@ pub fn discover(root: &Path) -> io::Result<Interface> {
         }
     }
     found.records.retain(|r| used.contains(&r.name));
+    // A value's wire layout is its type's fields written out in full, so a type that contains
+    // itself has none. Refusing it also bounds how deeply any value can nest.
+    for record in &found.records {
+        let mut reach = Vec::new();
+        let mut next = 0;
+        let mut current = record;
+        loop {
+            for field in current
+                .fields
+                .iter()
+                .chain(current.variants.iter().flat_map(|v| &v.fields))
+            {
+                let before = reach.len();
+                mentions(&field.ty, &mut reach);
+                let fresh: Vec<String> = reach.drain(before..).collect();
+                for name in fresh {
+                    if !reach.contains(&name) {
+                        reach.push(name);
+                    }
+                }
+            }
+            let Some(name) = reach.get(next) else { break };
+            next += 1;
+            if *name == record.name {
+                return Err(invalid(format!(
+                    "compute type `{name}` contains itself; recursive types cannot cross the boundary"
+                )));
+            }
+            let Some(found) = found.records.iter().find(|r| r.name == *name) else {
+                break;
+            };
+            current = found;
+        }
+    }
     Ok(Interface {
         abi: COMPUTE_ABI,
         module,
@@ -792,7 +890,14 @@ pub fn entry(interfaces: &[Interface], live: &[String], kind: EntryKind) -> Resu
         let names: Vec<String> = (0..export.params.len()).map(|i| format!("a{i}")).collect();
         let takes: String = names
             .iter()
-            .map(|n| format!("        let {n} = Wire::take(input)?;\n"))
+            .zip(&export.params)
+            .map(|(n, param)| match param.max {
+                None => format!("        let {n} = Wire::take(input)?;\n"),
+                Some(max) => format!(
+                    "        let {n} = joinbud_compute::limit(Wire::take(input)?, {max}, {:?})?;\n",
+                    format!("`{}`: longer than {max}", param.name)
+                ),
+            })
             .collect();
         let call = format!(
             "{}::{}({})",
@@ -828,8 +933,122 @@ pub fn entry(interfaces: &[Interface], live: &[String], kind: EntryKind) -> Resu
     Ok(out)
 }
 
-fn ts_type(ty: &ComputeType, inner: bool) -> String {
+// How one crate depends on joinbud-compute, as `cargo metadata` reports it, written back as
+// a dependency value. Cargo has already resolved table forms, workspace inheritance and
+// relative paths, so every way of writing the dependency is read the same.
+fn sdk_spec(dependency: &serde_json::Value) -> Option<String> {
+    if let Some(path) = dependency["path"].as_str() {
+        return Some(format!("{{ path = {path:?} }}"));
+    }
+    let source = dependency["source"].as_str()?;
+    if let Some(git) = source.strip_prefix("git+") {
+        let git = git.split('#').next().unwrap_or(git);
+        let (url, query) = git.split_once('?').unwrap_or((git, ""));
+        let pin = query
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .find(|(key, _)| matches!(*key, "tag" | "rev" | "branch"))
+            .map_or_else(String::new, |(key, value)| format!(", {key} = {value:?}"));
+        return Some(format!("{{ git = {url:?}{pin} }}"));
+    }
+    dependency["req"].as_str().map(|req| format!("{req:?}"))
+}
+
+/// Cargo manifest of the generated entry crate: it depends on every compute crate in `roots`
+/// and on the joinbud-compute they use. Runs `cargo metadata`, so it needs cargo, and is only
+/// called when a compute module is about to be compiled.
+///
+/// # Errors
+/// Fails when cargo cannot describe a crate, or a crate does not depend on joinbud-compute.
+pub fn entry_manifest(roots: &[&Path], kind: EntryKind) -> io::Result<String> {
+    let mut dependencies = String::new();
+    let mut sdk = None;
+    for root in roots {
+        let root = root.canonicalize()?;
+        let output = std::process::Command::new("cargo")
+            .args([
+                "metadata",
+                "--no-deps",
+                "--format-version",
+                "1",
+                "--manifest-path",
+            ])
+            .arg(root.join("Cargo.toml"))
+            .output()
+            .map_err(|e| invalid(format!("Compute needs cargo: {e}")))?;
+        if !output.status.success() {
+            return Err(invalid(format!(
+                "cargo could not read {}: {}",
+                root.display(),
+                String::from_utf8_lossy(&output.stderr).trim()
+            )));
+        }
+        let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)
+            .map_err(|_| invalid("cargo metadata is not JSON"))?;
+        // A crate inside a workspace is listed with the other members.
+        let package = metadata["packages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|p| {
+                p["manifest_path"]
+                    .as_str()
+                    .and_then(|m| Path::new(m).parent()?.canonicalize().ok())
+                    .is_some_and(|dir| dir == root)
+            })
+            .ok_or_else(|| invalid(format!("{} is not a cargo package", root.display())))?;
+        let name = package["name"].as_str().unwrap_or_default();
+        let spec = package["dependencies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|d| d["name"] == "joinbud-compute" && d["kind"].is_null())
+            .and_then(sdk_spec)
+            .ok_or_else(|| invalid(format!("{name} must depend on joinbud-compute")))?;
+        sdk.get_or_insert(spec);
+        dependencies.push_str(&format!(
+            "{name} = {{ path = {:?} }}\n",
+            root.display().to_string()
+        ));
+    }
+    let sdk = sdk.ok_or_else(|| invalid("no compute crate was given"))?;
+    let wasm = kind == EntryKind::Wasm;
+    Ok(format!(
+        "[workspace]\n\n[package]\nname = \"joinbud-compute-entry\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n{}[dependencies]\n{dependencies}joinbud-compute = {sdk}\n\n[profile.release]\n{}lto = true\nstrip = true\n",
+        if wasm {
+            "[lib]\ncrate-type = [\"cdylib\"]\n\n"
+        } else {
+            ""
+        },
+        if wasm {
+            "opt-level = \"s\"\npanic = \"abort\"\n"
+        } else {
+            ""
+        },
+    ))
+}
+
+fn typed_array(rust: &str) -> Option<&'static str> {
+    Some(match rust {
+        "u16" => "Uint16Array",
+        "u32" => "Uint32Array",
+        "i8" => "Int8Array",
+        "i16" => "Int16Array",
+        "i32" => "Int32Array",
+        "u64" => "BigUint64Array",
+        "i64" => "BigInt64Array",
+        "f32" => "Float32Array",
+        "f64" => "Float64Array",
+        _ => return None,
+    })
+}
+
+/// The TypeScript type a compute type is declared as. `inner` is true inside another type,
+/// where a union needs brackets.
+#[must_use]
+pub fn ts_type(ty: &ComputeType, inner: bool) -> String {
     match ty {
+        ComputeType::Buffer { rust } => typed_array(rust).unwrap_or("never").into(),
         ComputeType::Bool => "boolean".into(),
         ComputeType::String => "string".into(),
         ComputeType::Int { .. } | ComputeType::Float { .. } => "number".into(),
@@ -851,24 +1070,12 @@ fn param_type(ty: &ComputeType) -> String {
     let ComputeType::List { of } = ty else {
         return plain;
     };
-    let array = match &**of {
+    match &**of {
         ComputeType::Int { rust } | ComputeType::Float { rust } | ComputeType::BigInt { rust } => {
-            match rust.as_str() {
-                "u16" => "Uint16Array",
-                "u32" => "Uint32Array",
-                "i8" => "Int8Array",
-                "i16" => "Int16Array",
-                "i32" => "Int32Array",
-                "u64" => "BigUint64Array",
-                "i64" => "BigInt64Array",
-                "f32" => "Float32Array",
-                "f64" => "Float64Array",
-                _ => return plain,
-            }
+            typed_array(rust).map_or(plain.clone(), |array| format!("{plain} | {array}"))
         }
-        _ => return plain,
-    };
-    format!("{plain} | {array}")
+        _ => plain,
+    }
 }
 
 fn range(ty: &ComputeType) -> Option<String> {
@@ -877,8 +1084,22 @@ fn range(ty: &ComputeType) -> Option<String> {
             "Rust `{rust}`: an integer in that type's range, checked before the call."
         )),
         ComputeType::Float { rust } => Some(format!("Rust `{rust}`.")),
+        ComputeType::Buffer { rust } => Some(format!(
+            "Rust `Buffer<{rust}>`: copied whole in each direction; the caller keeps its own array."
+        )),
         ComputeType::Option { of } | ComputeType::List { of } => range(of),
         _ => None,
+    }
+}
+
+// What TypeScript's type does not say about a parameter or field.
+fn notes(field: &Field) -> Option<String> {
+    let limit = field
+        .max
+        .map(|max| format!("At most {max} long, checked before the call."));
+    match (range(&field.ty), limit) {
+        (Some(a), Some(b)) => Some(format!("{a} {b}")),
+        (a, b) => a.or(b),
     }
 }
 
@@ -941,7 +1162,7 @@ pub fn declarations(interface: &Interface) -> String {
         out.push_str(&format!("  export interface {} {{\n", record.name));
         for field in &record.fields {
             let mut lines = vec![field.docs.clone()];
-            lines.extend(range(&field.ty));
+            lines.extend(notes(field));
             comment("    ", &lines, &mut out);
             out.push_str(&format!(
                 "    {}: {};\n",
@@ -954,7 +1175,7 @@ pub fn declarations(interface: &Interface) -> String {
     for export in &interface.exports {
         let mut lines = vec![export.docs.clone()];
         for param in &export.params {
-            if let Some(note) = range(&param.ty) {
+            if let Some(note) = notes(param) {
                 lines.push(format!("@param {} - {note}", param.name));
             }
         }
@@ -1035,6 +1256,46 @@ mod tests {
     }
 
     #[test]
+    fn limits_buffers_positional_fields_and_recursion() {
+        let found = discover(&fixture()).unwrap();
+        let export = |name: &str| found.exports.iter().find(|e| e.name == name).unwrap();
+        assert_eq!(export("tally").params[0].max, Some(4));
+        assert_eq!(
+            export("scaled").result,
+            ComputeType::Buffer { rust: "f64".into() }
+        );
+        let text = declarations(&found);
+        assert!(text.contains("| { kind: 'Rect'; 0: number; 1: number }"));
+        assert!(text.contains("scaled(values: Float64Array, factor: number, options?: ComputeCallOptions): Promise<Float64Array>"));
+        assert!(text.contains("At most 8 long, checked before the call."));
+        let entry = entry(&[found], &["accounting#tally".into()], EntryKind::Wasm).unwrap();
+        assert!(entry.contains("joinbud_compute::limit(Wire::take(input)?, 4, "));
+
+        let dir = std::env::temp_dir().join(format!("joinbud-limits-{}", std::process::id()));
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("Cargo.toml"), "[package]\nname = \"limits\"\n").unwrap();
+        fs::write(
+            dir.join("src/lib.rs"),
+            "#[export] pub fn wide(#[compute(max = 2)] v: u32) -> u32 { v }\n\
+             #[export] pub fn words(v: Buffer<String>) -> u32 { 0 }\n",
+        )
+        .unwrap();
+        let refused = discover(&dir).unwrap();
+        assert!(refused.exports.is_empty());
+        assert_eq!(refused.diagnostics.len(), 2);
+        fs::write(
+            dir.join("src/lib.rs"),
+            "#[derive(ComputeType)] pub struct Tree { pub children: Vec<Branch> }\n\
+             #[derive(ComputeType)] pub enum Branch { Leaf, Node(Tree) }\n\
+             #[export] pub fn depth(tree: Tree) -> u32 { 0 }\n",
+        )
+        .unwrap();
+        let error = discover(&dir).unwrap_err().to_string();
+        fs::remove_dir_all(&dir).unwrap();
+        assert!(error.contains("contains itself"), "{error}");
+    }
+
+    #[test]
     fn reads_eligible_exports_types_and_documentation() {
         let found = discover(&fixture()).unwrap();
         assert_eq!(found.module, "accounting");
@@ -1042,13 +1303,16 @@ mod tests {
         assert_eq!(
             ids,
             [
+                "accounting#area",
                 "accounting#calculate_average",
                 "accounting#calculate_total",
                 "accounting#discounted",
                 "accounting#echo",
                 "accounting#explode",
                 "accounting#scale",
-                "accounting#spin"
+                "accounting#scaled",
+                "accounting#spin",
+                "accounting#tally"
             ]
         );
         // An enum: variants in order, fields renamed, and its error enum found through `Result`.
@@ -1060,7 +1324,7 @@ mod tests {
         let declared = declarations(&found);
         assert!(declared.contains("    | { kind: 'Fixed'; amountMinor: bigint }\n"));
         assert!(declared.contains("calculateAverage(values: number[] | Float64Array, options"));
-        let total = &found.exports[1];
+        let total = &found.exports[2];
         assert_eq!(total.name, "calculateTotal");
         assert_eq!(
             total.params[0].ty,
@@ -1077,7 +1341,7 @@ mod tests {
             ComputeType::BigInt { rust: "i64".into() }
         );
         assert_eq!(
-            found.exports[0].params[0].ty,
+            found.exports[1].params[0].ty,
             ComputeType::List {
                 of: Box::new(ComputeType::Float { rust: "f64".into() })
             }

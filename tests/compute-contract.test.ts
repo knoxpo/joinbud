@@ -15,17 +15,29 @@ const runtime = resolve(import.meta.dirname, '../packages/compute/src/index.ts')
 const out = resolve(crate, '../../target/tests/contract');
 
 const CONSUMER = `// Typechecked against the generated declarations; never run.
-import { calculateTotal, echo, type Sample, scale } from 'virtual:joinbud/compute/accounting';
+import {
+  area,
+  calculateTotal,
+  echo,
+  type Figure,
+  type Sample,
+  scale,
+  scaled,
+} from 'virtual:joinbud/compute/accounting';
 
 export async function typed(sample: Sample, signal: AbortSignal) {
   const total: bigint = (await calculateTotal({ quantity: 1, unitPriceMinor: 1n })).totalMinor;
-  const scaled: bigint = await scale(total, 2, { signal });
+  const twice: bigint = await scale(total, 2, { signal });
   const back: (string | null)[] = (await echo(sample)).list;
+  const figure: Figure = { kind: 'Rect', 0: 1, 1: 2 };
+  const buffer: Float64Array = await scaled(new Float64Array([await area(figure)]), 2);
+  // @ts-expect-error a Buffer takes the typed array, not a plain array.
+  await scaled([1], 2);
   // @ts-expect-error a 64-bit field takes a bigint, not a number.
   await calculateTotal({ quantity: 1, unitPriceMinor: 1 });
   // @ts-expect-error unknown fields are rejected.
   await calculateTotal({ quantity: 1, unitPriceMinor: 1n, extra: true });
-  return [scaled, back] as const;
+  return [twice, back, buffer] as const;
 }
 `;
 
@@ -170,6 +182,53 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   );
   expect((await failure(api.calculateAverage([1, '2', 3]))).message).toContain('argument 1[1]');
   expect((await failure(api.calculateAverage(new Float32Array(2)))).code).toBe('INPUT_INVALID');
+
+  // Positional fields of an enum variant are numbered, as in Rust.
+  expect(await api.area({ kind: 'Rect', 0: 2, 1: 3 })).toBe(6);
+  expect(await api.area({ kind: 'Empty' })).toBe(0);
+  expect(await api.area({ kind: 'Label', out: 'x' })).toBe(0);
+  expect((await failure(api.area({ kind: 'Rect', 0: 2 }))).message).toBe(
+    'argument 1.1: expected a number',
+  );
+
+  // A Buffer is the matching typed array in both directions, and nothing else.
+  const doubled = await api.scaled(new Float64Array([1, 2.5, -0]), 2);
+  expect(doubled).toBeInstanceOf(Float64Array);
+  expect([...(doubled as Float64Array)]).toEqual([2, 5, -0]);
+  expect((await failure(api.scaled([1, 2], 2))).message).toBe(
+    'argument 1: expected a Float64Array',
+  );
+
+  // Length limits: checked before the call, counted as Rust counts (UTF-8 bytes of a string).
+  expect(await api.tally(['a', 'b'], { tag: 'héllo', codes: [1, 2, 3] })).toBe(2 + 3 + 6);
+  expect(
+    (await failure(api.tally(['a', 'b', 'c', 'd', 'e'], { tag: '', codes: [] }))).message,
+  ).toBe('argument 1: longer than 4');
+  expect((await failure(api.tally([], { tag: 'ééééé', codes: [] }))).message).toBe(
+    'argument 2.tag: longer than 8',
+  );
+  // A caller that skips the generated check is refused by Rust, for a parameter and a field.
+  const unchecked = [
+    [
+      ['list', 'string'],
+      [
+        'record',
+        [
+          ['tag', 'string'],
+          ['codes', ['list', 'u16']],
+        ],
+      ],
+    ],
+    'u32',
+    null,
+  ];
+  const direct = (names: string[], codes: number[]) =>
+    failure(api.call('accounting#tally', unchecked, [names, { tag: '', codes }]));
+  expect([
+    (await direct(Array(5).fill('a'), [])).code,
+    (await direct([], [1, 2, 3, 4])).message,
+  ]).toEqual(['INPUT_INVALID', 'invalid `codes`: longer than 3']);
+  expect((await direct(Array(5).fill('a'), [])).message).toBe('invalid `names`: longer than 4');
 
   // A-37: invalid JavaScript input fails predictably, naming the field, without calling Rust.
   for (const [patch, text] of [

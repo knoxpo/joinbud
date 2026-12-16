@@ -9,7 +9,7 @@
 //!
 //! Values cross the boundary as bytes, little-endian, in declaration order, with no names:
 //! `bool` is one byte (0 or 1); integers and floats are their fixed width; `String` and
-//! `Vec<T>` are a `u32` count followed by the UTF-8 bytes or the items; `Option<T>` is one
+//! `Vec<T>` are a `u32` count followed by the UTF-8 bytes or the items, and [`Buffer`] is a `Vec`; `Option<T>` is one
 //! tag byte (0 or 1) followed by the value when present; a struct is its fields in order.
 #![deny(missing_docs)]
 
@@ -151,11 +151,47 @@ impl<T: Wire> Wire for Vec<T> {
     fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
         let len = count(input)?;
         // Never trust the count for the allocation: a short message can claim any length.
-        let mut items = Vec::with_capacity(len.min(input.bytes.len()));
+        // Reserve no more memory than the message is long, whatever the element's size.
+        let mut items = Vec::with_capacity(len.min(input.bytes.len() / size_of::<T>().max(1)));
         for _ in 0..len {
             items.push(T::take(input)?);
         }
         Ok(items)
+    }
+}
+
+/// A list of numbers that TypeScript sees as the matching typed array (`Buffer<f64>` is a
+/// `Float64Array`) instead of a plain array. It is a `Vec` in every other respect, and has the
+/// same bytes on the wire. The array is copied in each direction: neither side keeps a view
+/// of the other's memory.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Buffer<T>(pub Vec<T>);
+
+impl<T> core::ops::Deref for Buffer<T> {
+    type Target = Vec<T>;
+    fn deref(&self) -> &Vec<T> {
+        &self.0
+    }
+}
+
+impl<T> core::ops::DerefMut for Buffer<T> {
+    fn deref_mut(&mut self) -> &mut Vec<T> {
+        &mut self.0
+    }
+}
+
+impl<T> From<Vec<T>> for Buffer<T> {
+    fn from(items: Vec<T>) -> Self {
+        Self(items)
+    }
+}
+
+impl<T: Wire> Wire for Buffer<T> {
+    fn put(&self, out: &mut Vec<u8>) {
+        self.0.put(out);
+    }
+    fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
+        Vec::take(input).map(Self)
     }
 }
 
@@ -175,6 +211,41 @@ impl<T: Wire> Wire for Option<T> {
             1 => Ok(Some(T::take(input)?)),
             _ => Err(WireError::Invalid("option tag")),
         }
+    }
+}
+
+/// A value with a length that `#[compute(max = N)]` can limit.
+pub trait Length {
+    /// UTF-8 bytes of a string, items of a list.
+    fn length(&self) -> usize;
+}
+impl Length for String {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
+impl<T> Length for Vec<T> {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
+impl<T> Length for Buffer<T> {
+    fn length(&self) -> usize {
+        self.0.len()
+    }
+}
+
+/// Refuse a decoded value longer than its `#[compute(max = N)]`. Generated code calls this;
+/// the limit is enforced here as well as in TypeScript, because a JavaScript caller can skip
+/// the generated check.
+///
+/// # Errors
+/// [`WireError::Invalid`] carrying `what` when the value is longer than `max`.
+pub fn limit<T: Length>(value: T, max: usize, what: &'static str) -> Result<T, WireError> {
+    if value.length() > max {
+        Err(WireError::Invalid(what))
+    } else {
+        Ok(value)
     }
 }
 

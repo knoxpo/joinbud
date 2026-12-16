@@ -53,6 +53,8 @@ export function isComputeError(value: unknown): value is ComputeError {
  * Layout of one value on the wire. A scalar is named by its Rust type; `option`, `list` and
  * `record` wrap other shapes, a record listing its fields in order. An `enum` lists its
  * variants in order, each with its fields; a value is an object whose `kind` names the variant.
+ * A `buffer` is a typed array of the named number type, and `max` limits the length of the
+ * string, bytes, list or buffer it wraps.
  */
 export type ComputeShape =
   | 'bool'
@@ -70,6 +72,18 @@ export type ComputeShape =
   | 'f64'
   | readonly ['option', ComputeShape]
   | readonly ['list', ComputeShape]
+  | readonly ['buffer', 'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64']
+  | readonly [
+      'max',
+      number,
+      // Only what begins with its length on the wire.
+      (
+        | 'string'
+        | 'bytes'
+        | readonly ['list', ComputeShape]
+        | readonly ['buffer', keyof typeof TYPED]
+      ),
+    ]
   | readonly ['record', readonly (readonly [string, ComputeShape])[]]
   | readonly ['enum', readonly (readonly [string, readonly (readonly [string, ComputeShape])[]])[]];
 
@@ -188,6 +202,23 @@ class Writer {
   // large array costs far more than the encoding itself.
   put(shape: ComputeShape, value: unknown, path?: string): void {
     if (typeof shape !== 'string') {
+      if (shape[0] === 'max') {
+        // A string, bytes, list and buffer all begin with their length, so the limit is
+        // checked against what was written: UTF-8 bytes for a string, as Rust counts them.
+        const at = this.length;
+        this.put(shape[2], value, path);
+        if (this.view.getUint32(at, true) > shape[1])
+          throw new Invalid(`${path}: longer than ${shape[1]}`);
+        return;
+      }
+      if (shape[0] === 'buffer') {
+        const typed = TYPED[shape[1]];
+        if (!(value instanceof typed)) throw new Invalid(`${path}: expected a ${typed.name}`);
+        if (this.numbers(shape[1], value)) return;
+        this.count(value.length);
+        for (const item of value) this.put(shape[1], item, path);
+        return;
+      }
       const [kind, inner] = shape;
       if (kind === 'option') {
         if (value === null || value === undefined) this.byte(0);
@@ -287,6 +318,21 @@ class Reader {
   }
   read(shape: ComputeShape): unknown {
     if (typeof shape !== 'string') {
+      if (shape[0] === 'max') return this.read(shape[2]);
+      if (shape[0] === 'buffer') {
+        const typed = TYPED[shape[1]];
+        const count = this.view.getUint32(this.take(4), true);
+        if (count > MAX_MESSAGE_BYTES) throw new Invalid('reply has an invalid length');
+        if (LITTLE_ENDIAN) {
+          const at = this.take(count * typed.BYTES_PER_ELEMENT);
+          // A copy with its own aligned buffer: the caller owns it, and nothing refers to
+          // the module's memory afterwards.
+          return new typed(this.bytes.slice(at, at + count * typed.BYTES_PER_ELEMENT).buffer);
+        }
+        const items = new typed(count);
+        for (let i = 0; i < count; i++) items[i] = this.read(shape[1]) as never;
+        return items;
+      }
       const [kind, inner] = shape;
       if (kind === 'option') {
         const tag = this.bytes[this.take(1)];
@@ -425,7 +471,14 @@ const compiled = (backend: Backend) =>
   once(backend, 'module', async () => {
     const source = await backend.load();
     if (source instanceof WebAssembly.Module) return source;
-    return WebAssembly.compile(source instanceof Response ? await source.arrayBuffer() : source);
+    if (!(source instanceof Response)) return WebAssembly.compile(source);
+    // Compile while the bytes arrive, where the host can and the server labels them.
+    if (
+      typeof WebAssembly.compileStreaming === 'function' &&
+      source.headers.get('content-type')?.startsWith('application/wasm')
+    )
+      return WebAssembly.compileStreaming(source);
+    return WebAssembly.compile(await source.arrayBuffer());
   });
 
 const instantiated = (backend: Backend) =>
@@ -777,6 +830,10 @@ async function perform(
     throw fail('MODULE_TRAP', `The compute function trapped: ${outcome.trap}`);
   }
   const { reply } = outcome;
+  // The same limit as for arguments, so a result is refused by its size and not by how many
+  // items it happens to hold.
+  if (reply.length > MAX_MESSAGE_BYTES)
+    throw fail('TRANSPORT_ERROR', 'The compute result exceeds 16 MiB');
   const reader = new Reader(reply.subarray(1));
   try {
     if (reply[0] === 0) {
