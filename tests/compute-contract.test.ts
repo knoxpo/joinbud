@@ -260,7 +260,9 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   expect(await api.scale(3n, 3)).toBe(9n);
   // Two calls that waited on the same new instance: the first traps, and the second must not
   // leave that instance in place for the calls after it.
-  await Promise.all([failure(api.explode(7)), failure(api.explode(8))]);
+  const both = await Promise.all([failure(api.explode(7)), failure(api.explode(8))]);
+  // The second never ran in the instance the first one broke: it trapped in one of its own.
+  expect(both.map((error) => error.code)).toEqual(['MODULE_TRAP', 'MODULE_TRAP']);
   expect(await api.scale(3n, 3)).toBe(9n);
   expect(await api.scale(4n, 3)).toBe(12n);
   // The fresh instance comes from the already compiled module: nothing is loaded again.

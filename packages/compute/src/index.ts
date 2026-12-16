@@ -734,6 +734,9 @@ class Lane {
   }
 }
 
+/** Instances a call trapped in. Their state is unknown, so they are never called again. */
+const trapped = new WeakSet<Entry>();
+
 function direct(
   entry: Entry,
   exportId: string,
@@ -845,21 +848,29 @@ async function perform(
       // copied now. Once the instance exists there is no wait and no such copy.
       const snapshot = writer.owned();
       input = { total: snapshot.length, copyTo: (target) => target.set(snapshot) };
-      const attempt = instantiated(backend);
-      try {
-        entry = await attempt;
-      } catch (cause) {
-        throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
+      for (;;) {
+        const attempt = instantiated(backend);
+        try {
+          entry = await attempt;
+        } catch (cause) {
+          throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
+        }
+        // Another call that waited on the same instance may have trapped in it meanwhile.
+        // Such an instance is neither used nor kept: start a fresh one.
+        if (!trapped.has(entry)) {
+          if (backend.entry === attempt) backend.ready = entry;
+          break;
+        }
+        if (backend.entry === attempt) backend.entry = undefined;
       }
-      // Kept for later calls only if it is still the current instance: another call that
-      // waited on the same one may have trapped in the meantime and discarded it.
-      if (backend.entry === attempt) backend.ready = entry;
       cancelled();
     }
     try {
       outcome = direct(entry, exportId, input);
     } catch (cause) {
-      // A trap leaves the instance in an unknown state. The next call starts a fresh one.
+      // A trap leaves the instance in an unknown state. It is marked before anything is
+      // awaited, so no call that is about to resume can pick it up; the next starts a fresh one.
+      trapped.add(entry);
       backend.ready = undefined;
       if (backend.entry && (await backend.entry) === entry) backend.entry = undefined;
       outcome = { trap: String(cause) };
