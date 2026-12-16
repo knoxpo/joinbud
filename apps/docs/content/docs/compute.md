@@ -10,14 +10,14 @@ A call crosses a boundary: arguments are validated and encoded, and the result i
 
 | Work                              | TypeScript | Rust, same thread | Rust, worker | Rust, native process |
 | --------------------------------- | ---------: | ----------------: | -----------: | -------------------: |
-| Multiply two integers             |    0.05 µs |           0.51 µs |        12 µs |                12 µs |
-| Average of 1,000 numbers          |    0.57 µs |            2.6 µs |        13 µs |                13 µs |
-| Average of 1,000,000 numbers      |     540 µs |          2,380 µs |     2,680 µs |             2,600 µs |
-| The same as a `Float64Array`      |     557 µs |            927 µs |     1,170 µs |             1,500 µs |
-| 1,000,000 numbers in and out      |   4,350 µs |          1,980 µs |     2,940 µs |             3,990 µs |
-| 2,000,000 rounds of 64-bit mixing |  86,600 µs |          2,410 µs |     2,440 µs |             2,450 µs |
+| Multiply two integers             |    0.05 µs |           0.28 µs |        13 µs |                11 µs |
+| Average of 1,000 numbers          |    0.57 µs |            1.3 µs |        15 µs |                14 µs |
+| Average of 1,000,000 numbers      |     543 µs |            986 µs |     1,330 µs |             2,120 µs |
+| The same as a `Float64Array`      |     557 µs |            744 µs |     1,180 µs |             1,880 µs |
+| 1,000,000 numbers in and out      |   4,290 µs |          1,200 µs |     1,680 µs |             3,100 µs |
+| 2,000,000 rounds of 64-bit mixing |  91,500 µs |          2,400 µs |     2,410 µs |             2,420 µs |
 
-The first four are slower in Rust because the arguments are copied across and the work is less than the copy. Pass numbers as a typed array: a plain array costs more than twice as much to send. The fifth, a `Buffer<f64>` in and out, is about twice as fast in Rust, and the last about 36 times, because TypeScript needs `bigint` for 64-bit arithmetic. The first call also pays about 0.9 ms to compile and start the module. With 64 calls sent to the worker at once, each takes 1.4 ms on average; stopping a running call takes under 0.1 ms and the next call, on a new worker, 1.9 ms. In Chrome, Firefox and WebKit a tiny call takes 1 to 4 µs on the page's thread and 17 to 40 µs in the worker ([browser timings](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute-browser.json)). These are medians of 30 paired rounds; the [raw results](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute.json) are archived. Measure your own workload before moving it.
+The first four are slower in Rust because the arguments are copied into the module once and the work is no more than that copy: adding a million numbers takes the same time in both languages, so the copy is what is left. Pass large lists as a typed array, which needs no check of each element, and take them in Rust as a slice (`&[f64]`), which is read in place. The fifth, a `Buffer<f64>` in and out, is about 3.6 times faster in Rust, and the last about 38 times, because TypeScript needs `bigint` for 64-bit arithmetic. The first call also pays about 1.1 ms to compile and start the module, and the first call with a large argument about 0.8 ms more while the module's memory grows. With 64 calls sent to the worker at once, each takes 1.1 ms on average; stopping a running call takes under 0.1 ms and the next call, on a new worker, 1.5 ms. In Chrome, Firefox and WebKit a tiny call takes 1 to 2 µs on the page's thread and 18 to 36 µs in the worker ([browser timings](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute-browser.json)). These are medians of 30 paired rounds; the [raw results](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute.json) are archived. Measure your own workload before moving it.
 
 ## Write the Rust side
 

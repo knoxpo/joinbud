@@ -89,6 +89,8 @@ export interface ComputeField {
   type: ComputeValueType;
   /** Longest accepted length, from `#[compute(max = N)]` in the Rust source. */
   max?: number;
+  /** A parameter written `&[T]` in Rust: a list on the wire, read in place. */
+  borrowed?: boolean;
 }
 
 /** One Rust function a compute crate offers for binding. */

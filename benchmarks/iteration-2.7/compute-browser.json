@@ -6,60 +6,60 @@
     "chromium vite": {
       "version": "159.0.8154.60",
       "first call ms": 2.100000023841858,
-      "tiny thread": 2.200000047683716,
-      "tiny worker": 16.59999990463257,
-      "average-100000 thread": 116.00000143051147,
-      "average-100000 worker": 187.99999952316284,
-      "spin-2000000 thread": 2559.999990463257,
-      "spin-2000000 worker": 2639.9999856948853
+      "tiny thread": 2,
+      "tiny worker": 18.40000009536743,
+      "average-100000 thread": 93.99999856948853,
+      "average-100000 worker": 170,
+      "spin-2000000 thread": 2400,
+      "spin-2000000 worker": 2439.9999856948853
     },
     "chromium bun": {
       "version": "159.0.8154.60",
-      "first call ms": 2.600000023841858,
-      "tiny thread": 1.449999988079071,
-      "tiny worker": 18.799999952316284,
-      "average-100000 thread": 125.99999904632568,
-      "average-100000 worker": 182.00000047683716,
-      "spin-2000000 thread": 2459.999990463257,
-      "spin-2000000 worker": 2459.999990463257
+      "first call ms": 3,
+      "tiny thread": 1.100000023841858,
+      "tiny worker": 18.200000047683716,
+      "average-100000 thread": 87.99999952316284,
+      "average-100000 worker": 150,
+      "spin-2000000 thread": 2379.9999952316284,
+      "spin-2000000 worker": 2440.000009536743
     },
     "firefox vite": {
       "version": "162.0",
-      "first call ms": 3,
-      "tiny thread": 4,
-      "tiny worker": 28,
-      "average-100000 thread": 100,
-      "average-100000 worker": 180,
+      "first call ms": 2,
+      "tiny thread": 2,
+      "tiny worker": 36,
+      "average-100000 thread": 80,
+      "average-100000 worker": 200,
       "spin-2000000 thread": 3000,
-      "spin-2000000 worker": 3000
+      "spin-2000000 worker": 3200
     },
     "firefox bun": {
       "version": "162.0",
-      "first call ms": 6,
-      "tiny thread": 4,
-      "tiny worker": 26,
+      "first call ms": 4,
+      "tiny thread": 2,
+      "tiny worker": 30,
       "average-100000 thread": 100,
-      "average-100000 worker": 180,
-      "spin-2000000 thread": 2800,
+      "average-100000 worker": 200,
+      "spin-2000000 thread": 3200,
       "spin-2000000 worker": 3200
     },
     "webkit vite": {
       "version": "27.2",
       "first call ms": 3,
       "tiny thread": 1.5,
-      "tiny worker": 38,
-      "average-100000 thread": 100,
+      "tiny worker": 28,
+      "average-100000 thread": 80,
       "average-100000 worker": 200,
       "spin-2000000 thread": 2400,
-      "spin-2000000 worker": 2400
+      "spin-2000000 worker": 2600
     },
     "webkit bun": {
       "version": "27.2",
       "first call ms": 4,
       "tiny thread": 1,
-      "tiny worker": 40,
+      "tiny worker": 26,
       "average-100000 thread": 100,
-      "average-100000 worker": 200,
+      "average-100000 worker": 220,
       "spin-2000000 thread": 2400,
       "spin-2000000 worker": 2400
     }

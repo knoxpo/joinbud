@@ -993,7 +993,7 @@
   {
     "name": "ComputeField",
     "description": "A parameter of an export, or a field of a struct or enum variant.",
-    "signature": "export interface ComputeField {\n    name: string;\n    type: ComputeValueType;\n    max?: number;\n}",
+    "signature": "export interface ComputeField {\n    name: string;\n    type: ComputeValueType;\n    max?: number;\n    borrowed?: boolean;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -1015,6 +1015,12 @@
         "name": "max",
         "description": "Longest accepted length, from `#[compute(max = N)]` in the Rust source.",
         "signature": "max?: number;",
+        "notes": []
+      },
+      {
+        "name": "borrowed",
+        "description": "A parameter written `&[T]` in Rust: a list on the wire, read in place.",
+        "signature": "borrowed?: boolean;",
         "notes": []
       }
     ],
