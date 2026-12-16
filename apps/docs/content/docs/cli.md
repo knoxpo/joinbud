@@ -6,22 +6,24 @@ Application commands run in the nearest directory, at or above the current one, 
 
 ## Commands
 
-| Command                                                 | Purpose                                                   |
-| ------------------------------------------------------- | --------------------------------------------------------- |
-| `joinbud create <directory> [--link \| --packages DIR]` | Create a new application                                  |
-| `joinbud dev [--bundler vite\|bun] [args]`              | Start the Vite or Bun development server                  |
-| `joinbud check [--entry FILE]`                          | Generate routes, check framework rules and run TypeScript |
-| `joinbud build [--bundler vite\|bun]`                   | Check, then build for production into `dist`              |
-| `joinbud preview [vite args]`                           | Serve the production build                                |
-| `joinbud test`                                          | Run the `test` script from `package.json`                 |
-| `joinbud bench`                                         | Run the `bench` script from `package.json`                |
-| `joinbud analyze [--json]`                              | Report production assets and compiler decisions           |
-| `joinbud package --target bun [--out DIR]`              | Stage a standalone Bun server for the production build    |
-| `joinbud doctor [--editor]`                             | Diagnose the local toolchain                              |
-| `joinbud routes generate \| check`                      | Write or verify the saved route contract                  |
-| `joinbud lsp --stdio`                                   | Run the language server                                   |
-| `joinbud --version`                                     | Print version information                                 |
-| `joinbud --help`                                        | Print a usage summary                                     |
+| Command                                                 | Purpose                                                        |
+| ------------------------------------------------------- | -------------------------------------------------------------- |
+| `joinbud create <directory> [--link \| --packages DIR]` | Create a new application                                       |
+| `joinbud dev [--bundler vite\|bun] [args]`              | Start the Vite or Bun development server                       |
+| `joinbud check [--entry FILE]`                          | Generate routes, check framework rules and run TypeScript      |
+| `joinbud build [--bundler vite\|bun]`                   | Check, then build for production into `dist`                   |
+| `joinbud preview [vite args]`                           | Serve the production build                                     |
+| `joinbud test`                                          | Run the `test` script from `package.json`                      |
+| `joinbud bench`                                         | Run the `bench` script from `package.json`                     |
+| `joinbud analyze [--json]`                              | Report production assets and compiler decisions                |
+| `joinbud package --target bun [--out DIR]`              | Stage a standalone Bun server for the production build         |
+| `joinbud doctor [--editor]`                             | Diagnose the local toolchain                                   |
+| `joinbud compute check <crate>...`                      | Report Rust functions that cannot be bound, and stale bindings |
+| `joinbud compute inspect <crate>... [--json]`           | Print the bindings a Rust compute crate offers                 |
+| `joinbud routes generate \| check`                      | Write or verify the saved route contract                       |
+| `joinbud lsp --stdio`                                   | Run the language server                                        |
+| `joinbud --version`                                     | Print version information                                      |
+| `joinbud --help`                                        | Print a usage summary                                          |
 
 ## joinbud create
 
@@ -90,9 +92,17 @@ bun server.ts
 
 The server answers `GET` and `HEAD` for the listed files, serves `index.html` for other HTML requests so client-side routes work, and listens on `127.0.0.1:3000`. Set `HOST` and `PORT` to change that. `bun` is currently the only target.
 
+## joinbud compute
+
+For applications that use [Rust compute](compute.md). Neither command compiles anything.
+
+`joinbud compute check <crate>...` reads each crate and prints one line per crate with its number of exported functions. Every item marked `#[export]` or `#[derive(ComputeType)]` that cannot cross the boundary is printed as `path:line:column: reason`, and so are generated bindings in `.joinbud/compute` that no longer match the crate. Any of these makes the command exit with status 1, so it can run in CI.
+
+`joinbud compute inspect <crate>...` prints each binding: its id, its TypeScript name and types, and its error type. `--json` prints the whole contract.
+
 ## joinbud doctor
 
-Run in an application package. `joinbud doctor` performs a handshake with the native compiler, prints the platform and compiler protocol, then runs `bun --version`, `tsc --version` and `vite --version` from the project, and checks that `tsconfig.json` exists. Any failure is reported with a non-zero exit status.
+Run in an application package. `joinbud doctor` performs a handshake with the native compiler, prints the platform and compiler protocol, then runs `bun --version`, `tsc --version` and `vite --version` from the project, and checks that `tsconfig.json` exists. Any failure is reported with a non-zero exit status. In an application that depends on `@joinbud/compute` it ends with two informational lines saying whether `cargo` and the `wasm32-unknown-unknown` target are installed; their absence is not a failure.
 
 `joinbud doctor --editor` looks for the nearest package that depends on `@joinbud/*`, checks the compiler handshake and prints JSON describing what an editor would use: the project root, the CLI and compiler paths, the protocol and analyzer versions, and the generations of the saved route contract and the last completed build. Use it when an editor extension does not start.
 

@@ -71,10 +71,7 @@ export type ComputeShape =
   | readonly ['option', ComputeShape]
   | readonly ['list', ComputeShape]
   | readonly ['record', readonly (readonly [string, ComputeShape])[]]
-  | readonly [
-      'enum',
-      readonly (readonly [string, readonly (readonly [string, ComputeShape])[]])[],
-    ];
+  | readonly ['enum', readonly (readonly [string, readonly (readonly [string, ComputeShape])[]])[]];
 
 /** Wire layout of one binding: its parameters, its result and its error value, if any. */
 export type ComputeSignature = readonly [

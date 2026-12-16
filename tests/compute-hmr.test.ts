@@ -78,7 +78,10 @@ test('runtime: stable proxies, newest generation wins, stale work is dropped and
   registerCompute('hmr', 2, () => second, signatures);
   expect(await inFlight).toBe('CANCELLED');
   // The error names the generation the call ran on.
-  expect(await pending.catch((error) => [isComputeError(error), error.generation])).toEqual([true, 1]);
+  expect(await pending.catch((error) => [isComputeError(error), error.generation])).toEqual([
+    true,
+    1,
+  ]);
   expect(performance.now() - started).toBeLessThan(1500);
   expect(mutations).toBe(1);
 
@@ -211,8 +214,9 @@ test('dev server: served module, rebuild on save, failure keeps the last good ge
     expect(final.generation).toBeLessThanOrEqual(6);
     expect(events.at(-1)).toEqual({ generation: final.generation });
     // Replaced modules are deleted: at most the current one and the one before it remain.
-    const kept = readdirSync(resolve(import.meta.dirname, 'fixtures/compute/.joinbud/compute/dev'))
-      .filter((name) => /^accounting-\d+\.wasm$/.test(name));
+    const kept = readdirSync(
+      resolve(import.meta.dirname, 'fixtures/compute/.joinbud/compute/dev'),
+    ).filter((name) => /^accounting-\d+\.wasm$/.test(name));
     expect(kept.length).toBeLessThanOrEqual(2);
     expect(kept).toContain(`accounting-${final.generation}.wasm`);
   } finally {

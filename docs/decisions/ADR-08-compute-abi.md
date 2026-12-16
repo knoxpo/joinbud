@@ -37,6 +37,13 @@ Decided in iteration 2.3, background execution:
 - **No stateful handles.** Every value crosses by copy, so there is nothing generation-bound to dispose. A trap discards the instance; the compiled module is kept and re-instantiated.
 - Validation, encoding and decoding stay on the calling thread; the worker only moves bytes.
 
+Decided after 2.7:
+
+- **Enums.** An enum that derives `ComputeType` crosses as its variant's index in one byte followed by that variant's fields. Variants are unit or have named fields. TypeScript sees a union discriminated by `kind`, whose value is the Rust variant name. The interface lists an enum among `types` with `variants` instead of `fields`; the ABI version is unchanged because existing layouts did not move.
+- **Numeric lists.** A list of numbers given as the matching typed array is copied whole on a little-endian host, and a plain array of doubles is written into one reserved block. Results stay plain arrays.
+- **`isComputeError`** recognises a failure by shape as well as class. In development an error carries the generation it ran on.
+- **The native-process queue** is bounded at 256 waiting calls, like the worker's.
+
 ## Alternatives considered
 
 - `wasm-bindgen` generated glue: rejected, see "Why not `wasm-bindgen`" above.

@@ -107,6 +107,8 @@ function fresh(dir: string) {
 const cargoManifests = [
   ...readdirSync(join(root, 'crates')).map((name) => join(root, 'crates', name, 'Cargo.toml')),
   join(root, 'editors/zed/Cargo.toml'),
+  // The compute SDK crates share one workspace version.
+  join(root, 'compute/Cargo.toml'),
 ];
 const tomlVersion = /^version = "([^"]+)"/m;
 

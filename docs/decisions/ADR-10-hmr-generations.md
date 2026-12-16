@@ -37,7 +37,8 @@ The same rule as for routes applies to Rust compute: publish only a complete gen
 
 - While serving, the Vite plugin compiles one module per crate with every eligible export (liveness is a production concern) and serves it at `/@joinbud/compute/<module>.wasm`. Server environments read the same file from `.joinbud/compute/dev/`.
 - Saving a `.rs` file or `Cargo.toml` in the crate queues a rebuild. Interface discovery and compilation both finish before anything is published; then the interface, the module, the declarations and the generation number change together and the bindings module is reloaded. Saves that arrive during a rebuild are collapsed: an overtaken rebuild does not publish.
-- A rebuild that fails publishes nothing. The previous generation keeps serving and a `joinbud:compute` event carries the error.
+- A rebuild that fails publishes nothing. The previous generation keeps serving, a `joinbud:compute` event carries the error, and the same text is sent to Vite's error overlay.
+- Publishing a generation deletes the module files of all but that one and the one before it.
 - Development bindings are stable proxies. They register their generation with the runtime (`registerCompute`) and call through it by module and export name (`invoke`), so a function imported before an edit reaches the newest module without its importers reloading.
 - The runtime accepts only a newer generation. Replacing a generation stops the work running on the old one. A call that was in flight is rejected with `CANCELLED`; it is not run again, so a call with side effects is never replayed.
 - A query made with `computeResource` and an owner is computed again on a new generation.

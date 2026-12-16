@@ -22,3 +22,24 @@ Fumadocs TypeScript 5.5.2 generates interface property metadata during the docs 
 The independent React Server Components fixture uses React and react-dom 19.3.1, react-server-dom-webpack 19.3.1 and @vitejs/plugin-rsc 0.5.41 with Vite 8.4.2. The fixture builds the server component, SSR and browser environments and requests Flight data over HTTP. Bun Web Streams and the Node 24.22.3 pipeable renderer are exercised separately. [React Flight package](https://registry.npmjs.org/react-server-dom-webpack/19.3.1) · [Vite RSC host package](https://registry.npmjs.org/@vitejs/plugin-rsc/0.5.41)
 
 The architecture guide includes fourteen diagrams recovered from the v1.1 PRD, the editor diagram from the v1.4 design conversation and three illustrations of the documented routing contract. Mermaid 12.4.1 renders all eighteen to static SVGs. The guide generator verifies source and image hashes and uses Bun's build-time Markdown renderer. The documentation browser receives static markup and images. [Mermaid package metadata](https://registry.npmjs.org/mermaid/12.4.1) · [Bun Markdown](https://bun.com/docs/runtime/markdown)
+
+## Rust compute support record (Phase 2)
+
+Compute is optional and experimental. "Tested" means an automated test in this repository runs it; anything else is expected to work and unverified.
+
+| Target                              | State    | Evidence                                                                |
+| ----------------------------------- | -------- | ----------------------------------------------------------------------- |
+| Build on macOS arm64                | Tested   | Local runs of every compute test                                        |
+| Build on Linux x64 (Ubuntu 24.04)   | Tested   | The Foundation CI job, including the Chromium run                       |
+| Build on Windows                    | Untested | No run                                                                  |
+| WebAssembly in Chromium, Vite build | Tested   | `bun run test:compute:browser`: thread, worker, cancellation, hydration |
+| WebAssembly in Chromium, Bun build  | Tested   | The same script                                                         |
+| WebAssembly in Firefox and Safari   | Untested | No run                                                                  |
+| WebAssembly on a Bun server         | Tested   | `tests/compute-resource.test.ts`, `tests/compute-process.test.ts`       |
+| WebAssembly on a Node server        | Tested   | `tests/compute-process.test.ts` runs the built server bundle under Node |
+| Bun single-file executable          | Tested   | The same test                                                           |
+| Native process, host platform       | Tested   | `tests/compute-process.test.ts` on macOS arm64 and Linux x64            |
+| Native process, cross-compiled      | No       | The executable is built for the machine that runs the build             |
+| Native process on Windows           | Untested | No run; the stray-output test is skipped there                          |
+
+Toolchain: the Rust version in `compute/rust-toolchain.toml` with the `wasm32-unknown-unknown` target; `wasm-opt` is not used.

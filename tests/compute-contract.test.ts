@@ -140,11 +140,16 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   const below = (await failure(
     api.discounted(100n, { kind: 'Fixed', amountMinor: 250n }),
   )) as Failure & { details: unknown };
-  expect([below.code, below.details]).toEqual(['DOMAIN_ERROR', { kind: 'BelowZero', result: -150n }]);
+  expect([below.code, below.details]).toEqual([
+    'DOMAIN_ERROR',
+    { kind: 'BelowZero', result: -150n },
+  ]);
   expect(
-    ((await failure(api.discounted(1n, { kind: 'Percent', basisPoints: 20000 }))) as never as {
-      details: unknown;
-    }).details,
+    (
+      (await failure(api.discounted(1n, { kind: 'Percent', basisPoints: 20000 }))) as never as {
+        details: unknown;
+      }
+    ).details,
   ).toEqual({ kind: 'TooLarge' });
   const unknownKind = await failure(api.discounted(1n, { kind: 'Half' }));
   expect([unknownKind.code, unknownKind.message]).toEqual([
@@ -160,7 +165,9 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   const numbers = [1.5, -0, 2.25, 1e300];
   const plain = await api.calculateAverage(numbers);
   expect(await api.calculateAverage(Float64Array.from(numbers))).toBe(plain);
-  expect(await api.calculateAverage(new Float64Array([9, ...numbers, 9]).subarray(1, 5))).toBe(plain);
+  expect(await api.calculateAverage(new Float64Array([9, ...numbers, 9]).subarray(1, 5))).toBe(
+    plain,
+  );
   expect((await failure(api.calculateAverage([1, '2', 3]))).message).toContain('argument 1[1]');
   expect((await failure(api.calculateAverage(new Float32Array(2)))).code).toBe('INPUT_INVALID');
 

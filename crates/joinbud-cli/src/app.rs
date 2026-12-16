@@ -865,36 +865,41 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
                 return Err(err("Missing application tsconfig.json"));
             }
             row("tsconfig.json", "found");
-            // Rust compute is optional: its tools are reported, never required.
-            let (cargo, target) = super::doctor::compute();
-            let note = |label: &str, value: &str| {
-                if paint.on() {
-                    println!(
-                        "  {} {}  {}",
-                        paint.dim("-"),
-                        paint.bold(&format!("{label:<16}")),
-                        value
-                    );
-                } else {
-                    println!("{label} {value}");
-                }
-            };
-            note(
-                "Compute: cargo",
-                cargo
-                    .as_deref()
-                    .unwrap_or("not found (needed only for Rust compute)"),
-            );
-            note(
-                "Compute: wasm32",
-                match target {
-                    Some(true) => "wasm32-unknown-unknown installed",
-                    Some(false) => {
-                        "not installed (rustup target add wasm32-unknown-unknown; needed only for Rust compute)"
+            // Rust compute is optional: its tools are looked for only in an application that
+            // uses it, so an application without compute never runs cargo or rustup (A-96).
+            if std::fs::read_to_string("package.json")
+                .is_ok_and(|manifest| manifest.contains("\"@joinbud/compute\""))
+            {
+                let (cargo, target) = super::doctor::compute();
+                let note = |label: &str, value: &str| {
+                    if paint.on() {
+                        println!(
+                            "  {} {}  {}",
+                            paint.dim("-"),
+                            paint.bold(&format!("{label:<16}")),
+                            value
+                        );
+                    } else {
+                        println!("{label} {value}");
                     }
-                    None => "unknown (rustup not found)",
-                },
-            );
+                };
+                note(
+                    "Compute: cargo",
+                    cargo
+                        .as_deref()
+                        .unwrap_or("not found (needed only for Rust compute)"),
+                );
+                note(
+                    "Compute: wasm32",
+                    match target {
+                        Some(true) => "wasm32-unknown-unknown installed",
+                        Some(false) => {
+                            "not installed (rustup target add wasm32-unknown-unknown; needed only for Rust compute)"
+                        }
+                        None => "unknown (rustup not found)",
+                    },
+                );
+            }
             if paint.on() {
                 println!();
             }

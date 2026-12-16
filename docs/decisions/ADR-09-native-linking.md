@@ -27,6 +27,8 @@ Decided in iteration 2.2, the production pipeline of PRD 14.5:
 
 In 2.2 server builds recorded their live set but compiled no module; they do since 2.4, see below. No WASM optimizer is run: `wasm-opt` is not a dependency. Cargo's own cache under `.joinbud/compute/target` is the build cache.
 
+- **Read the artifact back.** After `cargo` finishes, the build lists the module's function exports and compares them with the live set. A difference fails the build. This checks the linked file itself, where the live-set comparison in step 4 only compares two scans of JavaScript.
+
 ## Alternatives considered
 
 - One artifact per crate: more files to load and no shared Rust code between crates. Rejected for production; development uses it because relinking one crate is faster.

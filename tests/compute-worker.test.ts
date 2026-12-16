@@ -145,7 +145,9 @@ test('repeated work releases its memory, and a caller keeps its own buffers', as
     await round(300, background);
     Bun.gc(true);
     const grown = (process.memoryUsage().rss - before) / (1 << 20);
-    console.info(`300 calls ${background ? 'in the worker' : 'on this thread'}: ${grown.toFixed(1)} MiB`);
+    console.info(
+      `300 calls ${background ? 'in the worker' : 'on this thread'}: ${grown.toFixed(1)} MiB`,
+    );
     expect(grown).toBeLessThan(64);
   }
   // Arguments are copied: a buffer passed to the worker is not detached.

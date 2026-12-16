@@ -538,11 +538,12 @@
   {
     "name": "compileComputeEntry",
     "description": "Build the entry crate in `dir` with cargo, after any build already running.",
-    "signature": "export declare function compileComputeEntry(dir: string, target: string, kind?: 'wasm' | 'process'): Promise<{\n    bytes: NonSharedBuffer;\n    toolchain: string;\n}>;",
+    "signature": "export declare function compileComputeEntry(dir: string, target: string, kind?: 'wasm' | 'process', live?: readonly string[]): Promise<{\n    bytes: NonSharedBuffer;\n    toolchain: string;\n}>;",
     "notes": [
       "@param dir - Directory holding the generated `Cargo.toml` and entry source.",
       "@param target - Cargo target directory, shared between builds for caching.",
       "@param kind - `wasm` for the WebAssembly module, `process` for the native executable.",
+      "@param live - Export ids the module must contain, no more and no fewer. Checked against\nthe linked WebAssembly module's own export list; a difference fails the build.",
       "@returns The artifact's bytes and the `rustc --version` that built it."
     ],
     "packageName": "@joinbud/compiler",
@@ -851,17 +852,13 @@
   {
     "name": "ComputeError",
     "description": "The rejection of a failed compute call. Branch on `code`, never on the message.",
-    "signature": "export declare class ComputeError extends Error {\n    readonly code: ComputeErrorCode;\n    readonly exportId: string;\n    readonly details?: unknown;\n    constructor(code: ComputeErrorCode, exportId: string, message: string, details?: unknown);\n}",
+    "signature": "export declare class ComputeError extends Error {\n    readonly code: ComputeErrorCode;\n    readonly exportId: string;\n    readonly details?: unknown;\n    generation?: number;\n    constructor(code: ComputeErrorCode, exportId: string, message: string, details?: unknown);\n}",
     "notes": [],
     "packageName": "@joinbud/compute",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": [
-      "/docs/examples/compute-errors",
-      "/docs/examples/compute-generations",
-      "/docs/examples/compute-server"
-    ]
+    "examples": ["/docs/examples/compute-generations", "/docs/examples/compute-server"]
   },
   {
     "name": "ComputeErrorCode",
@@ -925,7 +922,7 @@
   {
     "name": "ComputeInterface",
     "description": "The compute contract read from one Rust crate.",
-    "signature": "export interface ComputeInterface {\n    abi: number;\n    module: string;\n    exports: readonly ComputeExport[];\n    types: readonly {\n        name: string;\n        fields: readonly {\n            name: string;\n            type: ComputeValueType;\n        }[];\n    }[];\n    declarations: string;\n    diagnostics: readonly {\n        file: string;\n        item: string;\n        message: string;\n    }[];\n}",
+    "signature": "export interface ComputeInterface {\n    abi: number;\n    module: string;\n    exports: readonly ComputeExport[];\n    types: readonly {\n        name: string;\n        fields: readonly {\n            name: string;\n            type: ComputeValueType;\n        }[];\n        variants?: readonly {\n            name: string;\n            fields: readonly {\n                name: string;\n                type: ComputeValueType;\n            }[];\n        }[];\n    }[];\n    declarations: string;\n    diagnostics: readonly {\n        file: string;\n        item: string;\n        message: string;\n    }[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -951,8 +948,8 @@
       },
       {
         "name": "types",
-        "description": "Records the exports mention, each with its fields in wire order.",
-        "signature": "types: readonly {\n    name: string;\n    fields: readonly {\n        name: string;\n        type: ComputeValueType;\n    }[];\n}[];",
+        "description": "Structs and enums the exports mention. A struct has `fields` in wire order; an enum has\n`variants` in wire order, each with its own fields.",
+        "signature": "types: readonly {\n    name: string;\n    fields: readonly {\n        name: string;\n        type: ComputeValueType;\n    }[];\n    variants?: readonly {\n        name: string;\n        fields: readonly {\n            name: string;\n            type: ComputeValueType;\n        }[];\n    }[];\n}[];",
         "notes": []
       },
       {
@@ -1093,8 +1090,8 @@
   },
   {
     "name": "ComputeShape",
-    "description": "Layout of one value on the wire. A scalar is named by its Rust type; `option`, `list` and\n`record` wrap other shapes, a record listing its fields in order.",
-    "signature": "export type ComputeShape = 'bool' | 'string' | 'bytes' | 'u8' | 'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64' | readonly [\n    'option',\n    ComputeShape\n] | readonly [\n    'list',\n    ComputeShape\n] | readonly [\n    'record',\n    readonly (readonly [\n        string,\n        ComputeShape\n    ])[]\n];",
+    "description": "Layout of one value on the wire. A scalar is named by its Rust type; `option`, `list` and\n`record` wrap other shapes, a record listing its fields in order. An `enum` lists its\nvariants in order, each with its fields; a value is an object whose `kind` names the variant.",
+    "signature": "export type ComputeShape = 'bool' | 'string' | 'bytes' | 'u8' | 'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64' | readonly [\n    'option',\n    ComputeShape\n] | readonly [\n    'list',\n    ComputeShape\n] | readonly [\n    'record',\n    readonly (readonly [\n        string,\n        ComputeShape\n    ])[]\n] | readonly [\n    'enum',\n    readonly (readonly [\n        string,\n        readonly (readonly [\n            string,\n            ComputeShape\n        ])[]\n    ])[]\n];",
     "notes": [],
     "packageName": "@joinbud/compute",
     "interfaceTable": false,
@@ -3081,6 +3078,17 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/compute-generations"]
+  },
+  {
+    "name": "isComputeError",
+    "description": "Tell a compute failure from any other caught value. Checks the shape as well as the class,\nso it also recognises an error from another copy of this package.",
+    "signature": "export declare function isComputeError(value: unknown): value is ComputeError;",
+    "notes": ["@param value - Anything caught.", "@returns Whether it is a {@link ComputeError}."],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors"]
   },
   {
     "name": "joinbud",

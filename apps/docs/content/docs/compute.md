@@ -10,15 +10,17 @@ A call crosses a boundary: arguments are validated and encoded, and the result i
 
 | Work                              | TypeScript | Rust, same thread | Rust, worker | Rust, native process |
 | --------------------------------- | ---------: | ----------------: | -----------: | -------------------: |
-| Multiply two integers             |    0.08 µs |           0.83 µs |        12 µs |                11 µs |
-| Average of 10,000 numbers         |     6.2 µs |             83 µs |        93 µs |               104 µs |
-| 2,000,000 rounds of 64-bit mixing |  91,000 µs |          2,350 µs |     2,370 µs |             2,360 µs |
+| Multiply two integers             |    0.05 µs |           0.52 µs |        13 µs |                11 µs |
+| Average of 1,000 numbers          |    0.58 µs |            3.2 µs |        15 µs |                15 µs |
+| Average of 1,000,000 numbers      |     538 µs |          3,600 µs |     4,190 µs |             4,520 µs |
+| The same as a `Float64Array`      |     559 µs |          2,220 µs |     2,390 µs |             4,040 µs |
+| 2,000,000 rounds of 64-bit mixing |  88,600 µs |          2,390 µs |     2,420 µs |             2,410 µs |
 
-The first two are slower in Rust because marshalling dominates. The third is about 39 times faster, because TypeScript needs `bigint` for 64-bit arithmetic. These are medians from a short run on one machine, not an archived benchmark. Measure your own workload before moving it.
+The first four are slower in Rust because copying the arguments across costs more than the work. The last is about 37 times faster, because TypeScript needs `bigint` for 64-bit arithmetic. The first call also pays about 0.8 ms to compile and start the module. These are medians of 30 paired rounds; the [raw results](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute.json) are archived. Measure your own workload before moving it.
 
 ## Write the Rust side
 
-A compute crate is an ordinary Rust library that depends on `joinbud-compute`. Mark functions with `#[export]` and the structs they take or return with `#[derive(ComputeType)]`:
+A compute crate is an ordinary Rust library that depends on `joinbud-compute`. The crate is not on crates.io yet; depend on it from the Joinbud repository, on one line: `joinbud-compute = { git = "https://github.com/knoxpo/joinbud", tag = "..." }`, with the tag of the Joinbud version you use. Mark functions with `#[export]` and the structs and enums they take or return with `#[derive(ComputeType)]`:
 
 ```rust
 use joinbud_compute::{ComputeType, export};
@@ -52,9 +54,14 @@ The attribute makes a function eligible. It does not put it in your application:
 | `Vec<u8>`                         | `Uint8Array`                                   |
 | `Vec<T>`, `Option<T>`             | `T[]`, `T \| null`                             |
 | struct with named public fields   | interface                                      |
+| enum                              | union of `{ kind: 'Variant', ...fields }`      |
 | `Result<T, E>`                    | resolves with `T`, rejects with `DOMAIN_ERROR` |
 
-`usize`, references, generics, methods, enums and `async` functions are not supported; the build warns for each annotated item it skips. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
+`usize`, references, generics, methods and `async` functions are not supported; the build warns for each annotated item it skips, and `joinbud compute check <crate>` lists them without building. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
+
+An enum's variants are unit variants or have named fields. In TypeScript the variant is named by `kind`, with the Rust variant name: `Discount::Fixed { amount_minor }` is `{ kind: 'Fixed', amount_minor: 250n }`. Use `#[serde(rename_all_fields = "camelCase")]` on the enum for camel-case field names. An enum as the error of a `Result` arrives as `error.details`, so application code can branch on its `kind`.
+
+A parameter that is a list of numbers also accepts the matching typed array (`Vec<f64>` takes a `Float64Array`, `Vec<i32>` an `Int32Array`, and so on), which is copied in one step. Results are plain arrays.
 
 ## Enable it
 
@@ -82,8 +89,8 @@ Every binding is asynchronous, so it cannot be the body of a `computed`. Use [`c
 
 ## What the build does
 
-- **Development.** The dev server compiles one module per crate with every exported function and serves it. Saving a Rust file rebuilds it. A new version is published only when the whole rebuild succeeded, so a compile error leaves the previous version running. Functions you already imported keep working and reach the new code.
-- **Production.** The build runs twice. The first pass finds which bindings survive tree shaking. The module is then compiled with exactly those and emitted as a hashed asset that the bindings load on first use. `joinbud/compute-manifest.json` lists them with the module's hash. If no binding survives, the build contains no compute files at all.
+- **Development.** The dev server compiles one module per crate with every exported function and serves it. Saving a Rust file rebuilds it. A new version is published only when the whole rebuild succeeded, so a compile error leaves the previous version running and shows in the browser's error overlay. Functions you already imported keep working and reach the new code.
+- **Production.** The build runs twice. The first pass finds which bindings survive tree shaking. The module is then compiled with exactly those and emitted as a hashed asset that the bindings load on first use. `joinbud/compute-manifest.json` lists them with the module's hash. After linking, the build reads the module's own export list and fails if it is not exactly the functions the bundle calls. If no binding survives, the build contains no compute files at all.
 - **Server builds** get their own module, with only the functions the server bundle calls, carried inside the bundle.
 
 ### With Bun

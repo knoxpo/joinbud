@@ -21,10 +21,6 @@ jobs:
         run: bun run build
       - name: Format, lint, typecheck, unit tests, benchmark archive, examples and docs (PRD 22.3)
         run: bun run quality
-        env:
-          # The compute tests compile the fixture for wasm32 under compute/, whose toolchain
-          # file declares that target. Fail, do not skip, if it cannot be used.
-          JOINBUD_REQUIRE_COMPUTE_TARGET: "1"
       - name: Inspect phase boundary
         run: bun run verify:phase
       - name: Generate and recheck route contracts

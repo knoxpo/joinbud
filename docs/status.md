@@ -125,7 +125,7 @@ Scope: the rest of PRD 20.3. Rust compute works end to end and stays experimenta
 - **2.4 Resources and servers.** `computeResource` binds a call to signals with the resource lifecycle. A server build gets its own module inside the bundle. Results transfer to the browser with `bigint`, bytes and non-finite numbers intact.
 - **2.5 Native process.** `@joinbud/compute/process` runs a native executable over standard input and output, with restart on exit.
 - **2.6 Development.** The dev server compiles and serves the module, rebuilds on save, and publishes only complete generations. Bindings imported before an edit reach the new code; a call in flight on replaced code is cancelled and not replayed.
-- **2.7 Comparison.** `bun benchmarks/compute.ts` on an Apple M5 Max under Bun 1.4.5, medians. Tiny call: TypeScript 0.08 µs, WebAssembly 0.83 µs on the calling thread, 12 µs in the worker, 11 µs in a native process. 10,000 floats in: 6.2 µs against 83, 93 and 104 µs. Two million rounds of 64-bit mixing: 91 ms against 2.35, 2.37 and 2.36 ms. First call including compile and instantiate: 1.7 ms. The fixture module with every export is 26.9 kB. Compute pays off only when the work outweighs marshalling.
+- **2.7 Comparison.** B-COMPUTE, 30 paired rounds on an Apple M5 Max under Bun 1.4.5, [archived](../benchmarks/iteration-2.7/compute.json). Medians per call: a tiny call is 0.05 µs in TypeScript, 0.52 µs in WebAssembly on the calling thread, 13 µs in the worker and 11 µs in a native process. One million floats in: 538 µs against 3,600 µs, or 2,220 µs as a `Float64Array`. Two million rounds of 64-bit mixing: 88.6 ms against 2.39 ms, about 37 times faster. First call including compile and instantiate: 0.8 ms. Compute pays off only when the work outweighs marshalling.
 
 After 2.7, the items left open were closed:
 
@@ -140,17 +140,26 @@ Compute-disabled control: default applications contain no compute file, loader o
 
 Re-checked on December 16 at `4fad2e7`: `bun run quality`, `cargo test --workspace --locked`, `test:compute`, `analyze`, `verify:phase`, `routes:check`, `docs:check`, `test:compute:browser`, `test:lsp`, `test:cli`, `test:ssr` and `bench:sizes` all returned zero on macOS, and the Ubuntu job passed on the pull request. `benchmarks/compute.ts` reproduced the 2.7 figures within 10% with the same ratios. Bundle sizes for applications without compute: 5,035, 7,634 and 8,801 gzip bytes, unchanged from 0.1.1.
 
-Open against the PRD (not built):
+Closed after that check, on December 16:
 
-- **Benchmark protocol (PRD 19, A-43).** The compute comparison prints medians and archives nothing: no raw samples, checksums or 30 paired observations, one list size instead of the three B-COMPUTE sizes, no cost breakdown, no browser timing. Its figures are a smoke result.
-- **Release record (2.7).** No independent review of target claims, no accepted head or benchmark tag, no compute rows in the compatibility matrix.
-- **CLI (PRD 18.1).** No `joinbud compute check`, `build` or `inspect`; `joinbud doctor` does not check for `cargo` or the WebAssembly target; `joinbud analyze` has no compute report.
-- **SDK distribution.** `joinbud-compute` is not published to crates.io and the release script does not version it; an outside application needs a path or git dependency.
-- **Types.** No enums as discriminated unions; only `Vec<u8>` maps to a typed array; no per-field size limits beyond the 16 MiB message cap.
-- **Errors.** No `isComputeError` type guard, no generation in the error, no domain-error codes beyond the message string.
-- **Development.** Nothing in the browser listens for the `joinbud:compute` failure event, so a failed rebuild shows in the terminal only. Old generation files under `.joinbud/compute/dev` are not deleted.
-- **Tests that stop short.** Memory release under repeated work is not measured. Server and browser parity runs in one Bun process, not through a real server render and hydration. Hot replacement is driven by a real Vite server but without a browser page. No compute case in the packaged-consumer run. Build verification compares two scans of the bundle and does not read the linked module's export list.
-- **Local runs.** Without the `wasm32-unknown-unknown` target most compute tests return early and pass; only CI forces them.
+- **Benchmark protocol (PRD 19, A-43).** B-COMPUTE has 30 paired rounds, three list sizes, cold costs, raw observations and a checksum; `benchmarks/records.ts` verifies the archive.
+- **CLI (PRD 18.1).** `joinbud compute check` and `joinbud compute inspect`; `joinbud doctor` reports `cargo` and the WebAssembly target in an application that uses compute.
+- **Types.** Enums cross as unions discriminated by `kind`, also as the error of a `Result`. A list of numbers accepts the matching typed array.
+- **Errors.** `isComputeError`; development errors carry their generation.
+- **Build.** After linking, the module's export list is read and must equal the live set (PRD 14.5 step 8).
+- **Development.** A failed rebuild shows in Vite's overlay. Replaced module files are deleted.
+- **Tests.** A server bundle computes a result and Chromium shows it without loading WebAssembly, with the same error code and message on both sides. Three hundred calls with 800 kB of arguments do not grow memory, on the thread and in the worker. The native-process queue is bounded at 256. A built server bundle runs from a copy outside the repository with an empty environment. A missing WebAssembly target now fails the compute tests instead of skipping them; set `JOINBUD_SKIP_COMPUTE_TARGET=1` to skip.
+- **Release script.** The compute crates' version is checked with the others.
+
+Still open against the PRD:
+
+- **SDK distribution.** `joinbud-compute` is not on crates.io. An application depends on it from the repository by git tag. Publishing needs a release instruction.
+- **Release record (2.7).** No independent review of target claims and no accepted head or benchmark tag; both belong to the review of this pull request.
+- **Benchmark coverage.** No browser timings, no separate queue-time or disposal figures, no paired run of a compute-disabled application beyond the size and asset checks.
+- **Types.** Results that are lists of numbers are plain arrays, not typed arrays. Enum variants with positional fields are refused. No per-field size limits beyond the 16 MiB message cap.
+- **Manifest.** No lockfile or configuration hash; `joinbud analyze` has no compute report.
+- **Hot replacement** is tested against a real Vite server without a browser page.
+- **`joinbud compute build`** does not exist; `joinbud build` runs the bundler, which builds compute.
 
 Open limits:
 
