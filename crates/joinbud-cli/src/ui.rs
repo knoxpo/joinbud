@@ -164,6 +164,10 @@ pub(crate) fn help() -> String {
                     "compute inspect <crate-dir>... [--json]",
                     "List Rust compute exports as TypeScript sees them",
                 ),
+                (
+                    "compute build <crate-dir>... [--out <file>]",
+                    "Link every Rust export into one .wasm (joinbud build links only those in use)",
+                ),
             ],
         ),
         (
@@ -265,6 +269,7 @@ mod tests {
             "routes inspect",
             "compute check <crate-dir>...",
             "compute inspect <crate-dir>... [--json]",
+            "compute build <crate-dir>... [--out <file>]",
             "lsp --stdio",
         ] {
             assert!(text.contains(command), "help is missing {command}");

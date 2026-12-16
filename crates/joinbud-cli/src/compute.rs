@@ -3,7 +3,7 @@
 //! annotated item is not exported, where a binding is written, and whether the generated
 //! bindings still match the Rust source.
 use crate::documents::Encoding;
-use joinbud_analysis::compute::{self, ComputeType, Origin};
+use joinbud_analysis::compute::{self, EntryKind, Origin};
 use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -231,21 +231,6 @@ pub(crate) fn check(
     Ok(ok)
 }
 
-// The TypeScript spelling the generated declarations use for a compute type.
-fn ts_type(ty: &ComputeType, inner: bool) -> String {
-    match ty {
-        ComputeType::Bool => "boolean".into(),
-        ComputeType::String => "string".into(),
-        ComputeType::Int { .. } | ComputeType::Float { .. } => "number".into(),
-        ComputeType::BigInt { .. } => "bigint".into(),
-        ComputeType::Bytes => "Uint8Array".into(),
-        ComputeType::List { of } => format!("{}[]", ts_type(of, true)),
-        ComputeType::Record { name } => name.clone(),
-        ComputeType::Option { of } if inner => format!("({} | null)", ts_type(of, true)),
-        ComputeType::Option { of } => format!("{} | null", ts_type(of, true)),
-    }
-}
-
 /// `joinbud compute inspect <crate-dir>... [--json]`: each crate's module and exports as
 /// TypeScript sees them, or with `json` the interfaces themselves as one JSON array.
 ///
@@ -279,7 +264,7 @@ pub(crate) fn inspect(
             let params: Vec<String> = export
                 .params
                 .iter()
-                .map(|p| format!("{}: {}", p.name, ts_type(&p.ty, false)))
+                .map(|p| format!("{}: {}", p.name, compute::ts_type(&p.ty, false)))
                 .collect();
             writeln!(
                 out,
@@ -287,13 +272,85 @@ pub(crate) fn inspect(
                 export.id,
                 export.name,
                 params.join(", "),
-                ts_type(&export.result, false),
+                compute::ts_type(&export.result, false),
                 export
                     .error
                     .as_ref()
-                    .map_or_else(|| "none".into(), |e| ts_type(e, false))
+                    .map_or_else(|| "none".into(), |e| compute::ts_type(e, false))
             )?;
         }
+    }
+    Ok(())
+}
+
+/// `joinbud compute build <crate-dir>... [--out <file>]`: every eligible export of the named
+/// crates linked into one WebAssembly module, for hosting it yourself with `provideCompute`
+/// or for tests. `joinbud build` links only the exports the application calls. Writes the
+/// module to `file` (default `.joinbud/compute/build/compute.wasm` in `app`) and prints its
+/// path, size and export ids on `out`.
+///
+/// # Errors
+/// Fails when a crate cannot be read, when no crate has an export, or when cargo cannot
+/// compile the module.
+pub(crate) fn build(
+    app: &Path,
+    dirs: &[&str],
+    file: Option<&str>,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let roots: Vec<PathBuf> = dirs.iter().map(|dir| app.join(dir)).collect();
+    let mut found = Vec::new();
+    for (dir, root) in dirs.iter().zip(&roots) {
+        found.push(compute::discover(root).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("{dir}: cannot read the compute crate: {error}"),
+            )
+        })?);
+    }
+    let ids: Vec<String> = found
+        .iter()
+        .flat_map(|i| i.exports.iter().map(|e| e.id.clone()))
+        .collect();
+    if ids.is_empty() {
+        return Err(io::Error::other(format!(
+            "{}: no item is exported to TypeScript. Run joinbud compute check to see why.",
+            dirs.join(", ")
+        )));
+    }
+    let entry = app.join(".joinbud/compute/build");
+    let target = app.join(".joinbud/compute/target");
+    std::fs::create_dir_all(entry.join("src"))?;
+    let roots: Vec<&Path> = roots.iter().map(PathBuf::as_path).collect();
+    std::fs::write(
+        entry.join("Cargo.toml"),
+        compute::entry_manifest(&roots, EntryKind::Wasm)?,
+    )?;
+    std::fs::write(
+        entry.join("src/lib.rs"),
+        compute::entry(&found, &ids, EntryKind::Wasm).map_err(io::Error::other)?,
+    )?;
+    let built = std::process::Command::new("cargo")
+        .args(["build", "--release", "--target", "wasm32-unknown-unknown"])
+        .arg("--target-dir")
+        .arg(&target)
+        .current_dir(&entry)
+        // Cargo reports on stderr; nothing of its own may reach the listing on stdout.
+        .stdout(std::process::Stdio::null())
+        .status();
+    if !built.is_ok_and(|status| status.success()) {
+        return Err(io::Error::other(
+            "Compiling the compute module failed. It needs cargo and the wasm32 target (rustup target add wasm32-unknown-unknown).",
+        ));
+    }
+    let file = file.map_or_else(|| entry.join("compute.wasm"), |file| app.join(file));
+    let bytes = std::fs::copy(
+        target.join("wasm32-unknown-unknown/release/joinbud_compute_entry.wasm"),
+        &file,
+    )?;
+    writeln!(out, "{}  {bytes} bytes", file.display())?;
+    for id in ids {
+        writeln!(out, "{id}")?;
     }
     Ok(())
 }
@@ -319,8 +376,14 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             let dirs: Vec<&str> = rest.iter().copied().filter(|a| *a != "--json").collect();
             inspect(&app, &dirs, json, &mut io::stdout().lock())
         }
+        ["build", dirs @ .., "--out", file] if !dirs.is_empty() && !dirs.contains(&"--out") => {
+            build(&app, dirs, Some(file), &mut io::stdout().lock())
+        }
+        ["build", dirs @ ..] if !dirs.is_empty() && !dirs.iter().any(|a| a.starts_with("--")) => {
+            build(&app, dirs, None, &mut io::stdout().lock())
+        }
         _ => Err(io::Error::other(
-            "usage: joinbud compute check <crate-dir>... | joinbud compute inspect <crate-dir>... [--json]",
+            "usage: joinbud compute check <crate-dir>... | joinbud compute inspect <crate-dir>... [--json] | joinbud compute build <crate-dir>... [--out <file>]",
         )),
     }
 }
@@ -408,6 +471,60 @@ mod tests {
             lines.starts_with(".joinbud/compute/native.d.ts: stale"),
             "{lines}"
         );
+        let _ = std::fs::remove_dir_all(&app);
+    }
+
+    #[test]
+    fn build_links_every_export_into_one_wasm_module() {
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compute/fixtures/accounting");
+        let app =
+            std::env::temp_dir().join(format!("joinbud-compute-build-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&app);
+        std::fs::create_dir_all(app.join("empty/src")).unwrap();
+        std::fs::write(
+            app.join("empty/Cargo.toml"),
+            "[package]\nname = \"empty\"\n",
+        )
+        .unwrap();
+        std::fs::write(app.join("empty/src/lib.rs"), "pub fn private() {}\n").unwrap();
+        // Nothing to link is refused before cargo is asked for anything.
+        let refused = build(&app, &["empty"], None, &mut Vec::new()).unwrap_err();
+        assert!(
+            refused
+                .to_string()
+                .starts_with("empty: no item is exported")
+        );
+        assert!(!app.join(".joinbud").exists());
+
+        std::fs::create_dir_all(app.join("out")).unwrap();
+        let mut out = Vec::new();
+        build(
+            &app,
+            &[fixture.to_str().unwrap()],
+            Some("out/all.wasm"),
+            &mut out,
+        )
+        .unwrap();
+        let wasm = std::fs::read(app.join("out/all.wasm")).unwrap();
+        assert!(wasm.starts_with(b"\0asm"));
+        let text = String::from_utf8(out).unwrap();
+        let mut lines = text.lines();
+        assert_eq!(
+            lines.next().unwrap(),
+            format!(
+                "{}  {} bytes",
+                app.join("out/all.wasm").display(),
+                wasm.len()
+            )
+        );
+        let ids: Vec<String> = compute::discover(&fixture)
+            .unwrap()
+            .exports
+            .into_iter()
+            .map(|e| e.id)
+            .collect();
+        assert_eq!(lines.collect::<Vec<_>>(), ids);
         let _ = std::fs::remove_dir_all(&app);
     }
 }
