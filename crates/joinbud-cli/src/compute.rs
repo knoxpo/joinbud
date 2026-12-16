@@ -3,8 +3,9 @@
 //! annotated item is not exported, where a binding is written, and whether the generated
 //! bindings still match the Rust source.
 use crate::documents::Encoding;
-use joinbud_analysis::compute::{self, Origin};
+use joinbud_analysis::compute::{self, ComputeType, Origin};
 use serde_json::{Value, json};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use url::Url;
 
@@ -181,4 +182,232 @@ pub(crate) fn definition(
     Some(
         json!({"uri":Url::from_file_path(&target).ok()?.as_str(),"range":range(&source,&export.origin,encoding)}),
     )
+}
+
+/// `joinbud compute check <crate-dir>...`: whether every annotated item of each crate can be
+/// bound, and whether bindings already generated in `app` still match the Rust source.
+/// Each problem is one `path:line:column: message` line on `err`; each readable crate gets a
+/// summary line on `out`. Returns whether everything is in order.
+pub(crate) fn check(
+    app: &Path,
+    dirs: &[&str],
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<bool> {
+    let mut ok = true;
+    for dir in dirs {
+        let found = match compute::discover(&app.join(dir)) {
+            Ok(found) => found,
+            Err(error) => {
+                writeln!(err, "{dir}: cannot read the compute crate: {error}")?;
+                ok = false;
+                continue;
+            }
+        };
+        for d in &found.diagnostics {
+            // Columns are stored from 0; compilers and editors print them from 1.
+            writeln!(
+                err,
+                "{}:{}:{}: {} is not exported to TypeScript: {}",
+                Path::new(dir).join(&d.file).display(),
+                d.origin.line,
+                d.origin.column + 1,
+                d.item,
+                d.message
+            )?;
+        }
+        let generated = format!(".joinbud/compute/{}.d.ts", found.module);
+        let stale = app.join(&generated).exists()
+            && read(&app.join(&generated)).as_deref() != Some(&compute::declarations(&found));
+        if stale {
+            writeln!(
+                err,
+                "{generated}: stale: older than the Rust source in {dir}. Run the build or the development server to regenerate it."
+            )?;
+        }
+        ok &= found.diagnostics.is_empty() && !stale;
+        writeln!(out, "{}: {} exports", found.module, found.exports.len())?;
+    }
+    Ok(ok)
+}
+
+// The TypeScript spelling the generated declarations use for a compute type.
+fn ts_type(ty: &ComputeType, inner: bool) -> String {
+    match ty {
+        ComputeType::Bool => "boolean".into(),
+        ComputeType::String => "string".into(),
+        ComputeType::Int { .. } | ComputeType::Float { .. } => "number".into(),
+        ComputeType::BigInt { .. } => "bigint".into(),
+        ComputeType::Bytes => "Uint8Array".into(),
+        ComputeType::List { of } => format!("{}[]", ts_type(of, true)),
+        ComputeType::Record { name } => name.clone(),
+        ComputeType::Option { of } if inner => format!("({} | null)", ts_type(of, true)),
+        ComputeType::Option { of } => format!("{} | null", ts_type(of, true)),
+    }
+}
+
+/// `joinbud compute inspect <crate-dir>... [--json]`: each crate's module and exports as
+/// TypeScript sees them, or with `json` the interfaces themselves as one JSON array.
+///
+/// # Errors
+/// Fails when a crate cannot be read. Rejected items are not an error here: `check` reports them.
+pub(crate) fn inspect(
+    app: &Path,
+    dirs: &[&str],
+    json: bool,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let mut found = Vec::new();
+    for dir in dirs {
+        found.push(compute::discover(&app.join(dir)).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("{dir}: cannot read the compute crate: {error}"),
+            )
+        })?);
+    }
+    if json {
+        return writeln!(out, "{}", serde_json::to_string_pretty(&found)?);
+    }
+    for interface in &found {
+        writeln!(
+            out,
+            "{} (virtual:joinbud/compute/{})",
+            interface.module, interface.module
+        )?;
+        for export in &interface.exports {
+            let params: Vec<String> = export
+                .params
+                .iter()
+                .map(|p| format!("{}: {}", p.name, ts_type(&p.ty, false)))
+                .collect();
+            writeln!(
+                out,
+                "  {}  {}({}) -> {}  error: {}",
+                export.id,
+                export.name,
+                params.join(", "),
+                ts_type(&export.result, false),
+                export
+                    .error
+                    .as_ref()
+                    .map_or_else(|| "none".into(), |e| ts_type(e, false))
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The `compute` commands, on the standard streams and relative to the current directory.
+pub(crate) fn run(args: &[&str]) -> io::Result<()> {
+    let app = std::env::current_dir()?;
+    let json = args.contains(&"--json");
+    match args {
+        ["check", dirs @ ..] if !dirs.is_empty() && !json => {
+            if check(
+                &app,
+                dirs,
+                &mut io::stdout().lock(),
+                &mut io::stderr().lock(),
+            )? {
+                Ok(())
+            } else {
+                Err(io::Error::other("compute check failed"))
+            }
+        }
+        ["inspect", rest @ ..] if rest.iter().any(|a| *a != "--json") => {
+            let dirs: Vec<&str> = rest.iter().copied().filter(|a| *a != "--json").collect();
+            inspect(&app, &dirs, json, &mut io::stdout().lock())
+        }
+        _ => Err(io::Error::other(
+            "usage: joinbud compute check <crate-dir>... | joinbud compute inspect <crate-dir>... [--json]",
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_and_inspect_report_exports_rejections_and_stale_bindings() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let fixture = ["compute/fixtures/accounting"];
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert!(check(&repo, &fixture, &mut out, &mut err).unwrap());
+        let summary = String::from_utf8(out).unwrap();
+        assert!(summary.starts_with("accounting: "), "{summary}");
+        assert!(summary.trim_end().ends_with(" exports"), "{summary}");
+        assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
+
+        let mut out = Vec::new();
+        inspect(&repo, &fixture, false, &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.starts_with("accounting (virtual:joinbud/compute/accounting)\n"));
+        assert!(
+            text.contains("calculateTotal(input: TotalInput) -> TotalOutput  error: string"),
+            "{text}"
+        );
+        assert!(
+            text.contains("calculateAverage(values: number[]) -> number  error: none"),
+            "{text}"
+        );
+        let mut out = Vec::new();
+        inspect(&repo, &fixture, true, &mut out).unwrap();
+        let json: Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(json[0]["module"], "accounting");
+        assert_eq!(
+            serde_json::from_value::<compute::Interface>(json[0].clone()).unwrap(),
+            compute::discover(&repo.join(fixture[0])).unwrap()
+        );
+
+        let app =
+            std::env::temp_dir().join(format!("joinbud-compute-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&app);
+        std::fs::create_dir_all(app.join("native/src")).unwrap();
+        std::fs::create_dir_all(app.join(".joinbud/compute")).unwrap();
+        let write = |file: &str, text: &str| std::fs::write(app.join(file), text).unwrap();
+        write("native/Cargo.toml", "[package]\nname = \"native\"\n");
+        write(
+            "native/src/lib.rs",
+            "#[export]\npub fn fine(n: u8) -> u8 { n }\n\n#[export]\npub fn generic<T>(t: T) -> u32 { 0 }\n",
+        );
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert!(!check(&app, &["native", "absent"], &mut out, &mut err).unwrap());
+        assert_eq!(String::from_utf8(out).unwrap(), "native: 1 exports\n");
+        let lines = String::from_utf8(err).unwrap();
+        let file = Path::new("native").join("src/lib.rs");
+        assert!(
+            lines.starts_with(&format!(
+                "{}:5:8: fn generic is not exported",
+                file.display()
+            )),
+            "{lines}"
+        );
+        assert!(
+            lines.contains("\nabsent: cannot read the compute crate"),
+            "{lines}"
+        );
+        // Rejections do not fail inspect; a crate that cannot be read does.
+        inspect(&app, &["native"], false, &mut Vec::new()).unwrap();
+        assert!(inspect(&app, &["absent"], true, &mut Vec::new()).is_err());
+
+        // A crate with nothing rejected still fails once its generated declarations differ.
+        write(
+            "native/src/lib.rs",
+            "#[export]\npub fn fine(n: u8) -> u8 { n }\n",
+        );
+        let current = compute::declarations(&compute::discover(&app.join("native")).unwrap());
+        write(".joinbud/compute/native.d.ts", &current);
+        assert!(check(&app, &["native"], &mut Vec::new(), &mut Vec::new()).unwrap());
+        write(".joinbud/compute/native.d.ts", "// from an earlier build\n");
+        let mut err = Vec::new();
+        assert!(!check(&app, &["native"], &mut Vec::new(), &mut err).unwrap());
+        let lines = String::from_utf8(err).unwrap();
+        assert!(
+            lines.starts_with(".joinbud/compute/native.d.ts: stale"),
+            "{lines}"
+        );
+        let _ = std::fs::remove_dir_all(&app);
+    }
 }

@@ -156,6 +156,14 @@ pub(crate) fn help() -> String {
                     "Write or verify .joinbud/routes.ts",
                 ),
                 ("routes inspect [--json]", "List routes and their outlets"),
+                (
+                    "compute check <crate-dir>...",
+                    "Verify Rust compute exports and generated bindings",
+                ),
+                (
+                    "compute inspect <crate-dir>... [--json]",
+                    "List Rust compute exports as TypeScript sees them",
+                ),
             ],
         ),
         (
@@ -182,7 +190,7 @@ pub(crate) fn help() -> String {
             &[
                 (
                     "doctor [--editor]",
-                    "Check Bun, TypeScript, Vite and the compiler",
+                    "Check Bun, TypeScript, Vite, the compiler and compute tools",
                 ),
                 ("lsp --stdio", "Run the language server for editors"),
                 ("--version", "Print version and build details"),
@@ -255,6 +263,8 @@ mod tests {
             "package --target bun",
             "doctor [--editor]",
             "routes inspect",
+            "compute check <crate-dir>...",
+            "compute inspect <crate-dir>... [--json]",
             "lsp --stdio",
         ] {
             assert!(text.contains(command), "help is missing {command}");

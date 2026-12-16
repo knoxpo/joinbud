@@ -40,6 +40,7 @@ fn run() -> ExitCode {
         ["check", "--entry", entry] => app::check(Some(std::path::Path::new(entry))),
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
         ["doctor", "--editor"] => doctor::run(),
+        ["compute", rest @ ..] => compute::run(rest),
         ["--version"] => {
             println!(
                 "joinbud {} (analyzer {}, {} {})",

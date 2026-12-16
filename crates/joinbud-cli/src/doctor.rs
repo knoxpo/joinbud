@@ -90,6 +90,31 @@ pub(crate) fn handshake(binary: &Path) -> io::Result<()> {
     result
 }
 
+/// What Rust compute needs from this machine: the `cargo` version and whether the
+/// `wasm32-unknown-unknown` target is installed. `None` where a tool is missing or does not
+/// answer. Compute is optional, so this informs and never fails doctor.
+pub(crate) fn compute() -> (Option<String>, Option<bool>) {
+    let ask = |program: &str, args: &[&str]| {
+        let output = Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    };
+    (
+        ask("cargo", &["--version"]),
+        ask("rustup", &["target", "list", "--installed"]).map(|targets| {
+            targets
+                .lines()
+                .any(|t| t.trim() == "wasm32-unknown-unknown")
+        }),
+    )
+}
+
 pub(crate) fn run() -> io::Result<()> {
     let cli = env::current_exe()?;
     let root = project(&env::current_dir()?).ok_or_else(|| io::Error::other(
