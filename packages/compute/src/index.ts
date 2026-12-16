@@ -146,9 +146,17 @@ class Writer {
   private bytes = new Uint8Array(64);
   private view = new DataView(this.bytes.buffer);
   length = 0;
+  // Large blocks are not copied in here: each is remembered with the place it belongs, and
+  // copied once, straight to where the message is going.
+  private readonly blocks: [at: number, bytes: Uint8Array][] = [];
+  private blocked = 0;
+  /** Size of the whole message. */
+  get total() {
+    return this.length + this.blocked;
+  }
   private room(count: number) {
     const needed = this.length + count;
-    if (needed > MAX_MESSAGE_BYTES) throw new Invalid('arguments exceed 16 MiB');
+    if (needed + this.blocked > MAX_MESSAGE_BYTES) throw new Invalid('arguments exceed 16 MiB');
     if (needed > this.bytes.length) {
       const grown = new Uint8Array(Math.max(needed, this.bytes.length * 2));
       grown.set(this.bytes);
@@ -169,14 +177,37 @@ class Writer {
     this.view.setUint32(at, value, true);
   }
   raw(source: Uint8Array) {
+    if (source.length >= 1024) {
+      if (this.total + source.length > MAX_MESSAGE_BYTES)
+        throw new Invalid('arguments exceed 16 MiB');
+      this.blocks.push([this.length, source]);
+      this.blocked += source.length;
+      return;
+    }
     const at = this.room(source.length);
     this.bytes.set(source, at);
   }
-  done() {
-    return this.bytes.subarray(0, this.length);
+  /** Write the message into `target`, which is {@link total} bytes long. */
+  copyTo(target: Uint8Array) {
+    let from = 0;
+    let to = 0;
+    for (const [at, block] of this.blocks) {
+      target.set(this.bytes.subarray(from, at), to);
+      to += at - from;
+      from = at;
+      target.set(block, to);
+      to += block.length;
+    }
+    target.set(this.bytes.subarray(from, this.length), to);
+  }
+  /** The message as bytes of its own, which nothing the caller holds can change. */
+  owned() {
+    const all = new Uint8Array(this.total);
+    this.copyTo(all);
+    return all;
   }
   // A list of numbers given as the matching typed array is copied whole, and a plain array
-  // of doubles is written in one reserved block. Both are several times faster than going
+  // of doubles is converted to one by the engine. Both are several times faster than going
   // through `put` for each element. Returns false when neither applies.
   private numbers(inner: ComputeShape, value: unknown, path?: string): boolean {
     if (typeof inner !== 'string') return false;
@@ -187,13 +218,13 @@ class Writer {
       return true;
     }
     // With a path, a failure is being diagnosed: the slow path below names the element.
-    if (inner === 'f64' && Array.isArray(value) && !path) {
-      this.count(value.length);
-      let at = this.room(value.length * 8);
-      for (let i = 0; i < value.length; i++, at += 8) {
+    if (inner === 'f64' && Array.isArray(value) && !path && LITTLE_ENDIAN) {
+      // Checked first, because the conversion below would turn anything into a number.
+      for (let i = 0; i < value.length; i++)
         if (typeof value[i] !== 'number') throw new Invalid('expected a number');
-        this.view.setFloat64(at, value[i], true);
-      }
+      const doubles = new Float64Array(value);
+      this.count(doubles.length);
+      this.raw(new Uint8Array(doubles.buffer));
       return true;
     }
     return false;
@@ -419,6 +450,8 @@ interface Backend {
   // COMPUTE-03: one compiled module, shared; one instance per thread that runs it.
   module?: Promise<WebAssembly.Module>;
   entry?: Promise<Entry>;
+  /** The instance once it exists, so a later call reaches it without waiting a turn. */
+  ready?: Entry;
   lane?: Lane;
 }
 let provided: Backend | undefined;
@@ -579,7 +612,8 @@ export async function invoke(
 const MAX_QUEUED = 256;
 
 type Outcome =
-  | { reply: Uint8Array }
+  // `free` is set when the reply is still in the module's memory: call it after decoding.
+  | { reply: Uint8Array; free?: () => void }
   | { trap: string }
   | { missing: true }
   | { tooLarge: true }
@@ -700,22 +734,30 @@ class Lane {
   }
 }
 
-function direct(entry: Entry, exportId: string, input: Uint8Array): Outcome {
+function direct(
+  entry: Entry,
+  exportId: string,
+  input: { total: number; copyTo(target: Uint8Array): void },
+): Outcome {
   const target = entry[exportId];
   if (typeof target !== 'function') return { missing: true };
-  const pointer = entry.jb_alloc(input.length);
+  const pointer = entry.jb_alloc(input.total);
   if (!pointer) return { tooLarge: true };
-  new Uint8Array(entry.memory.buffer, pointer, input.length).set(input);
+  // Encoded straight into the module's memory: the arguments are copied once.
+  input.copyTo(new Uint8Array(entry.memory.buffer, pointer, input.total));
   // The wrapper takes the argument buffer and returns its reply as pointer and length.
   const packed = BigInt.asUintN(
     64,
-    (target as (p: number, n: number) => bigint)(pointer, input.length),
+    (target as (p: number, n: number) => bigint)(pointer, input.total),
   );
   const at = Number(packed >> 32n);
   const length = Number(packed & 0xffffffffn);
-  const reply = new Uint8Array(entry.memory.buffer, at, length).slice();
-  entry.jb_free(at, length);
-  return { reply };
+  // A view, not a copy: the result is decoded from the module's memory and then released.
+  // Nothing runs in the module in between, so its memory cannot move.
+  return {
+    reply: new Uint8Array(entry.memory.buffer, at, length),
+    free: () => entry.jb_free(at, length),
+  };
 }
 
 /**
@@ -781,7 +823,7 @@ async function perform(
   let outcome: Outcome;
   if (backend.transport) {
     try {
-      outcome = { reply: await backend.transport(exportId, writer.done().slice(), options) };
+      outcome = { reply: await backend.transport(exportId, writer.owned(), options) };
     } catch (cause) {
       if (cause instanceof ComputeError) throw cause;
       throw fail('TRANSPORT_ERROR', `The compute backend failed: ${String(cause)}`);
@@ -790,27 +832,37 @@ async function perform(
     backend.lane ??= new Lane(backend);
     const lane = backend.lane;
     // A copy, because the worker takes ownership of the buffer it is sent.
-    const input = writer.done().slice();
+    const input = writer.owned();
     outcome = await new Promise<Outcome>((settle) => {
       if (!lane.submit({ exportId, input, settle, options }))
         settle({ trap: 'queue:The compute queue is full' });
     });
   } else {
-    let entry: Entry;
-    try {
-      entry = await instantiated(backend);
-    } catch (cause) {
-      throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
+    let entry = backend.ready;
+    let input: Parameters<typeof direct>[2] = writer;
+    if (!entry) {
+      // The caller may change its arrays while the module loads, so the arguments are
+      // copied now. Once the instance exists there is no wait and no such copy.
+      const snapshot = writer.owned();
+      input = { total: snapshot.length, copyTo: (target) => target.set(snapshot) };
+      try {
+        entry = await instantiated(backend);
+      } catch (cause) {
+        throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
+      }
+      backend.ready = entry;
+      cancelled();
     }
-    cancelled();
     try {
-      outcome = direct(entry, exportId, writer.done());
+      outcome = direct(entry, exportId, input);
     } catch (cause) {
       // A trap leaves the instance in an unknown state. The next call starts a fresh one.
+      backend.ready = undefined;
       if (backend.entry && (await backend.entry) === entry) backend.entry = undefined;
       outcome = { trap: String(cause) };
     }
     // Level two: the call ran to completion on this thread, but its result is not delivered.
+    if (options?.signal?.aborted && 'reply' in outcome) outcome.free?.();
     cancelled();
   }
   if ('halted' in outcome)
@@ -830,15 +882,23 @@ async function perform(
     throw fail('MODULE_TRAP', `The compute function trapped: ${outcome.trap}`);
   }
   const { reply } = outcome;
-  // The same limit as for arguments, so a result is refused by its size and not by how many
-  // items it happens to hold.
-  if (reply.length > MAX_MESSAGE_BYTES)
-    throw fail('TRANSPORT_ERROR', 'The compute result exceeds 16 MiB');
   const reader = new Reader(reply.subarray(1));
   try {
+    // The same limit as for arguments, so a result is refused by its size and not by how many
+    // items it happens to hold.
+    if (reply.length > MAX_MESSAGE_BYTES)
+      throw fail('TRANSPORT_ERROR', 'The compute result exceeds 16 MiB');
     if (reply[0] === 0) {
       const value = reader.read(result);
       if (!reader.finished) throw new Invalid('reply has unexpected trailing bytes');
+      if (outcome.free) {
+        // The call ran without a pause, so the caller has had no chance to cancel yet. Give
+        // it one turn: a call aborted right after it was made still has its result dropped.
+        outcome.free();
+        outcome.free = undefined;
+        await null;
+        cancelled();
+      }
       return value;
     }
     if (reply[0] === 1 && error) {
@@ -854,5 +914,7 @@ async function perform(
   } catch (cause) {
     if (cause instanceof ComputeError) throw cause;
     throw fail('TRANSPORT_ERROR', `The reply could not be decoded: ${(cause as Error).message}`);
+  } finally {
+    outcome.free?.();
   }
 }

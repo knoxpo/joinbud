@@ -85,6 +85,27 @@ pub trait Wire: Sized {
     /// # Errors
     /// A [`WireError`] when the bytes are not a valid value of this type.
     fn take(input: &mut Reader<'_>) -> Result<Self, WireError>;
+    /// Append every item of a list, without its count. Numbers override this to write the
+    /// whole list in one pass.
+    fn put_many(items: &[Self], out: &mut Vec<u8>) {
+        for item in items {
+            item.put(out);
+        }
+    }
+    /// Read `len` items of a list whose count was already read. Numbers override this to read
+    /// the whole list in one pass.
+    ///
+    /// # Errors
+    /// A [`WireError`] when an item is not valid or the input ends first.
+    fn take_many(input: &mut Reader<'_>, len: usize) -> Result<Vec<Self>, WireError> {
+        // Never trust the count for the allocation: a short message can claim any length.
+        // Reserve no more memory than the message is long, whatever the element's size.
+        let mut items = Vec::with_capacity(len.min(input.bytes.len() / size_of::<Self>().max(1)));
+        for _ in 0..len {
+            items.push(Self::take(input)?);
+        }
+        Ok(items)
+    }
 }
 
 macro_rules! number {
@@ -96,6 +117,47 @@ macro_rules! number {
             fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
                 let bytes = input.bytes(size_of::<$ty>())?;
                 Ok(<$ty>::from_le_bytes(bytes.try_into().map_err(|_| WireError::Truncated)?))
+            }
+            // A list of numbers is its items' bytes end to end. On a little-endian target,
+            // which every WebAssembly target is, those are the list's own bytes in memory, so
+            // the whole list is one copy.
+            fn put_many(items: &[Self], out: &mut Vec<u8>) {
+                #[cfg(target_endian = "little")]
+                // SAFETY: a number has no padding, so the slice's memory is `size_of_val`
+                // initialised bytes, and `u8` has no alignment requirement.
+                out.extend_from_slice(unsafe {
+                    core::slice::from_raw_parts(items.as_ptr().cast::<u8>(), size_of_val(items))
+                });
+                #[cfg(not(target_endian = "little"))]
+                for item in items {
+                    item.put(out);
+                }
+            }
+            fn take_many(input: &mut Reader<'_>, len: usize) -> Result<Vec<Self>, WireError> {
+                // The bytes are checked to be there before anything is allocated.
+                let size = len.checked_mul(size_of::<$ty>()).ok_or(WireError::Truncated)?;
+                let bytes = input.bytes(size)?;
+                #[cfg(target_endian = "little")]
+                {
+                    let mut items = Vec::<$ty>::with_capacity(len);
+                    // SAFETY: the vector owns room for `len` numbers, which is `size` bytes;
+                    // `bytes` is `size` bytes long and cannot overlap a fresh allocation; and
+                    // every bit pattern is a valid number.
+                    unsafe {
+                        core::ptr::copy_nonoverlapping(
+                            bytes.as_ptr(),
+                            items.as_mut_ptr().cast::<u8>(),
+                            size,
+                        );
+                        items.set_len(len);
+                    }
+                    Ok(items)
+                }
+                #[cfg(not(target_endian = "little"))]
+                Ok(bytes
+                    .chunks_exact(size_of::<$ty>())
+                    .map(|chunk| <$ty>::from_le_bytes(chunk.try_into().unwrap_or_default()))
+                    .collect())
             }
         }
     )*};
@@ -144,19 +206,11 @@ impl Wire for String {
 impl<T: Wire> Wire for Vec<T> {
     fn put(&self, out: &mut Vec<u8>) {
         put_count(self.len(), out);
-        for item in self {
-            item.put(out);
-        }
+        T::put_many(self, out);
     }
     fn take(input: &mut Reader<'_>) -> Result<Self, WireError> {
         let len = count(input)?;
-        // Never trust the count for the allocation: a short message can claim any length.
-        // Reserve no more memory than the message is long, whatever the element's size.
-        let mut items = Vec::with_capacity(len.min(input.bytes.len() / size_of::<T>().max(1)));
-        for _ in 0..len {
-            items.push(T::take(input)?);
-        }
-        Ok(items)
+        T::take_many(input, len)
     }
 }
 
@@ -382,6 +436,35 @@ mod tests {
         let mut reader = Reader::new(&bytes);
         assert_eq!(T::take(&mut reader), Ok(value));
         assert_eq!(reader.finish(), Ok(()));
+    }
+
+    #[test]
+    fn number_lists_are_copied_whole_and_agree_with_the_item_codec() {
+        round(vec![1.5f64, -0.0, f64::MAX]);
+        round(vec![i16::MIN, -1, i16::MAX]);
+        round(Buffer(vec![u64::MAX, 0, 7]));
+        round(Vec::<u32>::new());
+        // The block form has the bytes of the items written one at a time.
+        let items = [0x0102_0304u32, 0xA0B0_C0D0];
+        let (mut whole, mut each) = (Vec::new(), Vec::new());
+        u32::put_many(&items, &mut whole);
+        items.iter().for_each(|item| item.put(&mut each));
+        assert_eq!(whole, each);
+        // A count larger than the bytes that follow is refused before any allocation.
+        let mut short = Vec::new();
+        u32::MAX.put(&mut short);
+        short.extend_from_slice(&[0; 12]);
+        assert_eq!(
+            Vec::<f64>::take(&mut Reader::new(&short)),
+            Err(WireError::Invalid("length exceeds the message limit"))
+        );
+        let mut claimed = Vec::new();
+        1000u32.put(&mut claimed);
+        claimed.extend_from_slice(&[0; 12]);
+        assert_eq!(
+            Vec::<f64>::take(&mut Reader::new(&claimed)),
+            Err(WireError::Truncated)
+        );
     }
 
     #[test]
