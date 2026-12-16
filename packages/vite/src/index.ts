@@ -4,12 +4,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
+  buildComputeEntry,
   type CompilerOptions,
+  type ComputeCompileOptions,
   type ComputeCrate,
   type ComputeInterface,
-  compileComputeEntry,
   computeBindings,
-  computeEntryManifest,
   computeSignature,
   createCompilerHost,
   liveComputeExports,
@@ -65,10 +65,17 @@ export interface JoinbudOptions {
   /**
    * Also build a native executable serving the live functions of each server environment,
    * written to `joinbud/compute-server` in its output directory (`.exe` on Windows). Hand its
-   * path to `provideComputeProcess` from `@joinbud/compute/process`. It is built for the
-   * machine running the build.
+   * path to `provideComputeProcess` from `@joinbud/compute/process`. `true` builds it for the
+   * machine running the build; `{ target }` names a Rust target triple to build for instead,
+   * which needs that target and a linker for it installed.
    */
-  computeProcess?: boolean;
+  computeProcess?: boolean | { target: string };
+  /**
+   * Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on
+   * the PATH, a string is the path of the executable. The manifest records its version. Off by
+   * default; when asked for and missing, the build fails.
+   */
+  computeOptimize?: ComputeCompileOptions['optimize'];
 }
 
 const computePrefix = 'virtual:joinbud/compute/';
@@ -94,14 +101,21 @@ interface Artifact {
   sha256: string;
   bytes: number;
   toolchain: string;
+  optimizer?: string;
+  lockSha256: string;
+  configSha256: string;
 }
 
 interface NativeProcess {
   bytes: Buffer;
   sha256: string;
   toolchain: string;
+  lockSha256: string;
+  configSha256: string;
 }
-const processFile = `joinbud/compute-server${process.platform === 'win32' ? '.exe' : ''}`;
+// Named for the machine the executable runs on, which a cross build makes differ from this one.
+const processFile = ({ computeProcess }: JoinbudOptions) =>
+  `joinbud/compute-server${(typeof computeProcess === 'object' ? computeProcess.target.includes('windows') : process.platform === 'win32') ? '.exe' : ''}`;
 
 interface DevModule {
   root: string;
@@ -204,17 +218,9 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
   async function devCompile(mod: DevModule, found: ComputeInterface, generation: number) {
     // A directory per crate, so two crates rebuilding at once do not share an entry.
     const dir = resolve(root, '.joinbud/compute/dev', found.module);
-    await mkdir(resolve(dir, 'src'), { recursive: true });
-    await writeFile(
-      resolve(dir, 'Cargo.toml'),
-      await computeEntryManifest([{ root: mod.root, found }]),
-    );
     const all = found.exports.map((e) => e.id);
-    await writeFile(
-      resolve(dir, 'src/lib.rs'),
+    const { bytes: wasm } = await buildComputeEntry(
       await devCompiler().computeEntry([mod.root], all, devBuild),
-    );
-    const { bytes: wasm } = await compileComputeEntry(
       dir,
       resolve(root, '.joinbud/compute/target'),
       'wasm',
@@ -407,17 +413,24 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         const roots = crates.map((c) => c.root);
         const build = s.build;
         const target = resolve(root, '.joinbud/compute/target');
-        const prepare = async (dir: string, kind: 'wasm' | 'process') => {
-          await mkdir(resolve(dir, 'src'), { recursive: true });
-          await writeFile(resolve(dir, 'Cargo.toml'), await computeEntryManifest(crates, kind));
-          await writeFile(
-            resolve(dir, kind === 'wasm' ? 'src/lib.rs' : 'src/main.rs'),
+        const prepare = async (dir: string, kind: 'wasm' | 'process') =>
+          buildComputeEntry(
             await s.schedule(() => s.host.computeEntry(roots, live, build, kind)),
+            dir,
+            target,
+            kind,
+            live,
+            {
+              optimize: options.computeOptimize,
+              triple:
+                typeof options.computeProcess === 'object'
+                  ? options.computeProcess.target
+                  : undefined,
+            },
           );
-          return compileComputeEntry(dir, target, kind, live);
-        };
         const dir = resolve(root, '.joinbud/compute', name);
-        const { bytes: wasm, toolchain } = await prepare(dir, 'wasm');
+        const linked = await prepare(dir, 'wasm');
+        const { bytes: wasm } = linked;
         const server = this.environment.config.consumer !== 'client';
         s.artifact = {
           ...(server
@@ -425,7 +438,10 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
             : { ref: this.emitFile({ type: 'asset', name: 'compute.wasm', source: wasm }) }),
           sha256: createHash('sha256').update(wasm).digest('hex'),
           bytes: wasm.length,
-          toolchain,
+          toolchain: linked.toolchain,
+          optimizer: linked.optimizer,
+          lockSha256: linked.lockSha256,
+          configSha256: linked.configSha256,
         };
         if (server && options.computeProcess) {
           const native = await prepare(`${dir}-process`, 'process');
@@ -579,13 +595,21 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                     bytes: artifact.bytes,
                     profile: 'release, opt-level=s, lto, panic=abort, strip',
                     toolchain: artifact.toolchain,
+                    ...(artifact.optimizer && { optimizer: artifact.optimizer }),
+                    lockSha256: artifact.lockSha256,
+                    configSha256: artifact.configSha256,
                   },
                   ...(s.process && {
                     process: {
-                      file: processFile,
+                      file: processFile(options),
+                      ...(typeof options.computeProcess === 'object' && {
+                        target: options.computeProcess.target,
+                      }),
                       sha256: s.process.sha256,
                       bytes: s.process.bytes.length,
                       toolchain: s.process.toolchain,
+                      lockSha256: s.process.lockSha256,
+                      configSha256: s.process.configSha256,
                     },
                   }),
                   modules: Object.fromEntries(
@@ -636,7 +660,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
           const file = resolve(
             root,
             output.dir ?? this.environment.config.build.outDir,
-            processFile,
+            processFile(options),
           );
           await mkdir(resolve(file, '..'), { recursive: true });
           await writeFile(file, native.bytes, { mode: 0o755 });
@@ -707,7 +731,10 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       const changed = (file: string) => {
         for (const mod of dev.values()) {
           const inside = relative(mod.root, file);
-          if (inside.startsWith('..') || inside.split(sep).includes('target')) continue;
+          const parts = inside.split(sep);
+          // Build output and the entry crates this plugin writes are not the crate's source.
+          if (inside.startsWith('..') || parts.includes('target') || parts.includes('.joinbud'))
+            continue;
           if (file.endsWith('.rs') || file.endsWith('Cargo.toml')) void republish(mod);
         }
       };

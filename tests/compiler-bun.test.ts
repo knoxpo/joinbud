@@ -181,6 +181,20 @@ function neverCalled() {
       .joinbudBun;
     expect(await call?.(21n, 2)).toBe(42n);
 
+    // The plugin on its own in Bun.build links the live set too, not every eligible export.
+    const plain = await Bun.build({
+      entrypoints: [join(root, 'app.ts')],
+      outdir: join(root, 'dist-plain'),
+      plugins: [joinbud({ root, compute: [crate] })],
+    });
+    const linked = plain.outputs.filter((o) => o.path.endsWith('.wasm'));
+    expect(linked).toHaveLength(1);
+    expect(
+      WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(linked[0].path)))
+        .map((e) => e.name)
+        .filter((name) => name.includes('#')),
+    ).toEqual(['accounting#scale']);
+
     // No live binding: no compute output at all.
     writeFileSync(
       join(root, 'app.ts'),

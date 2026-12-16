@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -12,8 +13,8 @@ import {
 import { join, resolve } from 'node:path';
 import { build, createBuilder, type Plugin } from 'vite';
 import {
+  buildComputeEntry,
   compileComputeEntry,
-  computeEntryManifest,
   createCompilerHost,
 } from '../packages/compiler/src/index';
 import { joinbud } from '../packages/vite/src/index';
@@ -75,6 +76,9 @@ test('a production build compiles one module for the live set and the built app 
   expect(createHash('sha256').update(wasm).digest('hex')).toBe(sha256);
   expect(wasm.length).toBe(bytes);
   expect(toolchain).toStartWith('rustc ');
+  // PRD 14.5 step 4: the lockfile that was linked and the build configuration are recorded.
+  expect(manifest.artifact.lockSha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(manifest.artifact.configSha256).toMatch(/^[0-9a-f]{64}$/);
   // A-35: one artifact. `scale` was imported but only an uncalled function used it.
   expect(functions(wasm)).toEqual([TOTAL, 'jb_alloc', 'jb_free']);
   // The bundle refers to that exact file, so both belong to one build.
@@ -111,6 +115,40 @@ test('DCE-05: with no live binding the output directory has no compute files', a
   expect(manifest).toBeUndefined();
   // No module, no manifest, and no compute worker script either.
   expect(files.filter((f) => /wasm|compute|worker/.test(f))).toEqual([]);
+}, 300_000);
+
+test('A-40 paired: an application whose compute import is dead is byte-identical to one without compute', async () => {
+  // The strongest form of a compute-disabled comparison: if the shipped bytes are the same,
+  // so is everything measured from them.
+  const app = join(dist, 'paired');
+  rmSync(app, { recursive: true, force: true });
+  mkdirSync(app, { recursive: true });
+  const body = "const greet = (name) => 'Hello ' + name;\ndocument.title = greet(location.hash);\n";
+  writeFileSync(
+    join(app, 'with.js'),
+    `import { calculateTotal } from 'virtual:joinbud/compute/accounting';\nfunction unused(quantity) {\n  return calculateTotal({ quantity, unitPriceMinor: 1n });\n}\n${body}`,
+  );
+  writeFileSync(join(app, 'without.js'), body);
+  const bundle = async (entry: string, plugins: Plugin[]) => {
+    const result = await build({
+      root: app,
+      configFile: false,
+      logLevel: 'silent',
+      resolve: { alias: { '@joinbud/compute': runtime } },
+      plugins,
+      build: { write: false, rollupOptions: { input: join(app, entry) } },
+    });
+    const output = (Array.isArray(result) ? result : [result]).flatMap((o) =>
+      'output' in o ? o.output : [],
+    );
+    return output.map((file) => (file.type === 'chunk' ? file.code : file.fileName));
+  };
+  const [withCompute, without] = [
+    await bundle('with.js', [joinbud({ compute: [crate] })]),
+    await bundle('without.js', []),
+  ];
+  expect(withCompute).toEqual(without);
+  expect(withCompute).toHaveLength(1);
 }, 300_000);
 
 test('DCE-04: browser and server builds of one source carry only their own bindings', async () => {
@@ -313,21 +351,103 @@ globalThis.joinbudTwo = async (w, h) => scale(BigInt(await area(w, h)), 2);
   }
 }, 600_000);
 
-test('PRD 14.5 step 8: the linked module is read back and must export exactly the live set', async () => {
-  if (!(await compileEntry('contract', 'all'))) return;
-  const dir = resolve(crate, '../../target/tests/verify');
-  mkdirSync(join(dir, 'src'), { recursive: true });
+test('a crate that takes joinbud-compute from git by revision builds, as an application outside this repository would', async () => {
+  // A `file:` URL of a Windows path is spelled differently; the dependency form is the same.
+  if (process.platform === 'win32' || !(await compileEntry('contract', 'all'))) return;
+  const repo = resolve(import.meta.dirname, '..');
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
+  const app = resolve(crate, '../../target/tests/git-dependency');
+  rmSync(app, { recursive: true, force: true });
+  mkdirSync(join(app, 'src'), { recursive: true });
+  // The table form of a dependency, which only cargo itself reads reliably.
+  writeFileSync(
+    join(app, 'Cargo.toml'),
+    `[workspace]\n\n[package]\nname = "outside"\nversion = "0.0.0"\nedition = "2024"\n\n[dependencies.joinbud-compute]\ngit = "file://${repo}"\nrev = "${head}"\n`,
+  );
+  writeFileSync(
+    join(app, 'src/lib.rs'),
+    'use joinbud_compute::export;\n\n/// Twice the value.\n#[export]\npub fn twice(value: u32) -> u32 {\n    value * 2\n}\n',
+  );
+  // A CI checkout is shallow, which only the git command line clones from.
+  process.env.CARGO_NET_GIT_FETCH_WITH_CLI = 'true';
   const host = createCompilerHost();
   try {
-    const build = host.beginBuild();
-    const found = await host.discoverCompute(crate, build);
-    writeFileSync(join(dir, 'Cargo.toml'), await computeEntryManifest([{ root: crate, found }]));
-    writeFileSync(join(dir, 'src/lib.rs'), await host.computeEntry([crate], [TOTAL], build));
+    const entry = await host.computeEntry([app], ['outside#twice'], host.beginBuild());
+    expect(entry.manifest).toContain(
+      `joinbud-compute = { git = "file://${repo}", rev = "${head}" }`,
+    );
+    const { bytes } = await buildComputeEntry(
+      entry,
+      join(app, 'entry'),
+      join(app, 'target'),
+      'wasm',
+      ['outside#twice'],
+    );
+    const { instance } = await WebAssembly.instantiate(bytes, {});
+    expect(Object.keys(instance.exports)).toContain('outside#twice');
   } finally {
     host.close();
   }
+}, 600_000);
+
+test('PRD 14.5 step 8: the linked module is read back and must export exactly the live set', async () => {
+  if (!(await compileEntry('contract', 'all'))) return;
+  const dir = resolve(crate, '../../target/tests/verify');
+  const host = createCompilerHost();
   const target = resolve(crate, '../../target/tests/verify-target');
-  expect((await compileComputeEntry(dir, target, 'wasm', [TOTAL])).bytes.length).toBeGreaterThan(0);
+  try {
+    const entry = await host.computeEntry([crate], [TOTAL], host.beginBuild());
+    // The manifest comes from `cargo metadata`, so the fixture's dependency on the SDK is
+    // read however it is written.
+    expect(entry.manifest).toMatch(/joinbud-compute = \{ path = ".*joinbud-compute" \}/);
+    const built = await buildComputeEntry(entry, dir, target, 'wasm', [TOTAL]);
+    expect(built.bytes.length).toBeGreaterThan(0);
+    expect(built.lockSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(built.configSha256).toMatch(/^[0-9a-f]{64}$/);
+  } finally {
+    host.close();
+  }
+  // An optimizer runs on the linked module before it is checked, and is recorded. A stand-in
+  // executable shows the wiring; Binaryen itself is not installed here.
+  if (process.platform !== 'win32') {
+    const tool = join(dir, 'stand-in-opt');
+    writeFileSync(
+      tool,
+      '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "stand-in 1"; exit 0; fi\ncp "$3" "$5"\necho "$@" > "$3.ran"\n',
+      { mode: 0o755 },
+    );
+    const host = createCompilerHost();
+    try {
+      const entry = await host.computeEntry([crate], [TOTAL], host.beginBuild());
+      const plain = await buildComputeEntry(entry, dir, target, 'wasm', [TOTAL]);
+      const tuned = await buildComputeEntry(entry, dir, target, 'wasm', [TOTAL], {
+        optimize: tool,
+      });
+      expect(tuned.optimizer).toBe('stand-in 1');
+      expect(tuned.configSha256).not.toBe(plain.configSha256);
+      const wasm = join(target, 'wasm32-unknown-unknown/release/joinbud_compute_entry.wasm');
+      expect(readFileSync(`${wasm}.ran`, 'utf8').trim()).toBe(
+        `-Os --strip-debug ${wasm} -o ${wasm}.opt`,
+      );
+      await expect(
+        buildComputeEntry(entry, dir, target, 'wasm', [TOTAL], { optimize: join(dir, 'missing') }),
+      ).rejects.toThrow(/Optimizing the compute module/);
+      // A native executable for a named target: this machine's own triple, so it can be run.
+      const triple = /host: (\S+)/.exec(execFileSync('rustc', ['-vV'], { encoding: 'utf8' }))?.[1];
+      const native = await buildComputeEntry(
+        await host.computeEntry([crate], [TOTAL], host.beginBuild(), 'process'),
+        `${dir}-process`,
+        target,
+        'process',
+        undefined,
+        { triple },
+      );
+      expect(native.bytes.length).toBeGreaterThan(0);
+      expect(existsSync(join(target, triple ?? '', 'release/joinbud-compute-entry'))).toBe(true);
+    } finally {
+      host.close();
+    }
+  }
   // The entry was generated for one function; a caller that expects two is told.
   await expect(compileComputeEntry(dir, target, 'wasm', [TOTAL, AVERAGE])).rejects.toThrow(
     /exports \(accounting#calculate_total\) but the application calls/,

@@ -1,13 +1,13 @@
 /** The compute build steps the bundler plugins run, for a build tool that is neither Vite nor Bun. */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
+  buildComputeEntry,
   type ComputeCrate,
   compileComputeEntry,
   computeBindings,
-  computeEntryManifest,
   computeSignature,
   createCompilerHost,
   liveComputeExports,
@@ -52,22 +52,25 @@ const live = liveComputeExports([crate], bundled).map((e) => e.id);
 // #region link
 // Link one module for exactly the live set. This step needs cargo and the wasm32 target.
 async function link(dir: string) {
-  writeFileSync(join(dir, 'Cargo.toml'), await computeEntryManifest([crate]));
-  writeFileSync(join(dir, 'src/lib.rs'), await host.computeEntry([crate.root], live, build));
-  const { bytes, toolchain } = await compileComputeEntry(
+  // The entry is a crate: Rust source that exports the live set, and its Cargo manifest.
+  const entry = await host.computeEntry([crate.root], live, build);
+  const { bytes, toolchain } = await buildComputeEntry(
+    entry,
     dir,
     join(dir, 'target'),
     'wasm',
     // Fails unless the linked module exports exactly these.
     live,
   );
+  // The entry crate stays on disk, so the compile step can be run again by itself.
+  await compileComputeEntry(dir, join(dir, 'target'), 'wasm', live);
   // Serve the bindings again, now with a loader for the module you just wrote.
   const final = computeBindings(crate.found, `() => fetch('/compute.wasm')`);
   return { bytes, toolchain, final };
 }
 // #endregion
 
-const manifest = await computeEntryManifest([crate]);
+const { manifest } = await host.computeEntry([crate.root], live, build);
 host.close();
 assert.match(analysed, /export \{ f\d+ as scale \};/);
 assert.deepEqual(signature, [['i64', 'u32'], 'i64', 'string']);

@@ -30,7 +30,7 @@ export async function compileEntry(
     const build = host.beginBuild();
     const ids =
       live === 'all' ? (await host.discoverCompute(from, build)).exports.map((e) => e.id) : live;
-    writeFileSync(join(dir, 'src/lib.rs'), await host.computeEntry([from], ids, build));
+    writeFileSync(join(dir, 'src/lib.rs'), (await host.computeEntry([from], ids, build)).source);
   } finally {
     host.close();
   }
@@ -86,7 +86,7 @@ export async function compileProcess() {
     const ids = (await host.discoverCompute(crate, build)).exports.map((e) => e.id);
     writeFileSync(
       join(dir, 'src/main.rs'),
-      await host.computeEntry([crate], ids, build, 'process'),
+      (await host.computeEntry([crate], ids, build, 'process')).source,
     );
   } finally {
     host.close();
