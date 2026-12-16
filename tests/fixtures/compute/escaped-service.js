@@ -5,12 +5,12 @@ import { inject, service } from '@joinbud/di';
 
 const Invoices = service(
   () => ({
-    total: (quantity: number) => calculateTotal({ quantity, unitPriceMinor: 100n }),
-    average: (values: number[]) => calculateAverage(values),
+    total: (quantity) => calculateTotal({ quantity, unitPriceMinor: 100n }),
+    average: (values) => calculateAverage(values),
   }),
   { name: 'invoices', providedIn: 'root' },
 );
 
 globalThis.addEventListener('click', () => {
-  (globalThis as { joinbudInvoices?: unknown }).joinbudInvoices = inject(Invoices);
+  globalThis.joinbudInvoices = inject(Invoices);
 });

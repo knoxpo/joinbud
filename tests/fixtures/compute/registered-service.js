@@ -3,9 +3,9 @@
 import { calculateAverage } from 'virtual:joinbud/compute/accounting';
 import { service } from '@joinbud/di';
 
-const Reports = service(() => ({ average: (values: number[]) => calculateAverage(values) }), {
+const Reports = service(() => ({ average: (values) => calculateAverage(values) }), {
   name: 'reports',
   providedIn: 'root',
 });
 
-(globalThis as { joinbudProviders?: unknown[] }).joinbudProviders = [Reports];
+globalThis.joinbudProviders = [Reports];

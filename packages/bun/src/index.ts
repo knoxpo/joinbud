@@ -13,6 +13,7 @@ import {
   createCompilerHost,
   liveComputeExports,
   type ProviderDecision,
+  writeComputeContract,
 } from '@joinbud/compiler';
 import type { BuildConfig, BuildOutput, BunPlugin, PluginBuilder } from 'bun';
 import { applyEdits, selectRoutePolicies, setInspectFlag } from './transform.ts';
@@ -132,11 +133,7 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           if (crates.has(found.module))
             throw new Error(`Two compute crates are named ${found.module}`);
           crates.set(found.module, { root: crateRoot, found });
-          await mkdir(resolve(root, '.joinbud/compute'), { recursive: true });
-          await writeFile(
-            resolve(root, '.joinbud/compute', `${found.module}.d.ts`),
-            found.declarations,
-          );
+          await writeComputeContract(root, { root: crateRoot, found });
         }
         const all = [...crates.values()];
         if (pass) pass.crates = all;

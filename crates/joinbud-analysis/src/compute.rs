@@ -100,6 +100,33 @@ pub struct Export {
     pub result: ComputeType,
     /// Error value of a `Result`, when the function returns one.
     pub error: Option<ComputeType>,
+    /// Where the function is written.
+    #[serde(default)]
+    pub origin: Origin,
+}
+
+/// Where an item's name is written in its crate.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Origin {
+    /// Source file, relative to the crate.
+    pub file: String,
+    /// Line of the name, counted from 1.
+    pub line: u32,
+    /// Column of the name in characters, counted from 0.
+    pub column: u32,
+    /// Length of the name in characters.
+    pub length: u32,
+}
+impl Origin {
+    fn of(file: &str, ident: &syn::Ident) -> Self {
+        let start = ident.span().start();
+        Self {
+            file: file.into(),
+            line: u32::try_from(start.line).unwrap_or(0),
+            column: u32::try_from(start.column).unwrap_or(0),
+            length: u32::try_from(ident.to_string().chars().count()).unwrap_or(0),
+        }
+    }
 }
 
 /// Why an annotated item cannot be bound.
@@ -111,6 +138,9 @@ pub struct Diagnostic {
     pub item: String,
     /// What is unsupported.
     pub message: String,
+    /// Where the item is named.
+    #[serde(default)]
+    pub origin: Origin,
 }
 
 /// Everything a compute crate offers.
@@ -167,6 +197,12 @@ fn camel_fields(attrs: &[Attribute]) -> bool {
                 .replace(' ', "")
                 .contains("rename_all=\"camelCase\"")
     })
+}
+
+/// The TypeScript name a Rust function name becomes.
+#[must_use]
+pub fn camel_name(name: &str) -> String {
+    camel(name)
 }
 
 fn camel(name: &str) -> String {
@@ -389,6 +425,7 @@ fn function(module: &str, path: &[String], item: &syn::ItemFn) -> Result<Export,
         params,
         result,
         error,
+        origin: Origin::default(),
     })
 }
 
@@ -433,13 +470,18 @@ fn record(item: &syn::ItemStruct) -> Result<Record, String> {
 
 fn items(module: &str, file: &str, path: &mut Vec<String>, list: &[Item], found: &mut Found) {
     for item in list {
-        let (label, outcome) = match item {
+        let (label, ident, outcome) = match item {
             Item::Fn(f) if has(&f.attrs, "export") => (
                 format!("fn {}", f.sig.ident),
-                function(module, path, f).map(|e| found.exports.push(e)),
+                &f.sig.ident,
+                function(module, path, f).map(|mut e| {
+                    e.origin = Origin::of(file, &f.sig.ident);
+                    found.exports.push(e)
+                }),
             ),
             Item::Struct(s) if derives(&s.attrs, "ComputeType") => (
                 format!("struct {}", s.ident),
+                &s.ident,
                 record(s).map(|r| found.records.push(r)),
             ),
             Item::Mod(m) => {
@@ -460,6 +502,7 @@ fn items(module: &str, file: &str, path: &mut Vec<String>, list: &[Item], found:
                 file: file.into(),
                 item: label,
                 message,
+                origin: Origin::of(file, ident),
             });
         }
     }
@@ -1024,4 +1067,100 @@ mod tests {
             }
         }
     }
+}
+
+/// One `import ... from 'virtual:joinbud/compute/<module>'` in a TypeScript file.
+#[derive(Debug, PartialEq)]
+pub struct BindingImport {
+    /// The compute module named by the import.
+    pub module: String,
+    /// Byte range of the module specifier, quotes included.
+    pub source: (usize, usize),
+    /// Each imported binding: its TypeScript name and the byte range of its specifier.
+    pub names: Vec<(String, (usize, usize))>,
+}
+
+/// The compute bindings a TypeScript file imports, and which of them, if any, the byte
+/// `offset` touches: at its import or at any reference to it. Namespace imports are listed
+/// without names.
+#[must_use]
+pub fn binding_imports(
+    path: &Path,
+    text: &str,
+    offset: Option<usize>,
+) -> (Vec<BindingImport>, Option<(String, String)>) {
+    use oxc_ast::ast::{ImportDeclarationSpecifier, Statement};
+    const PREFIX: &str = "virtual:joinbud/compute/";
+    let mut imports = Vec::new();
+    let mut at = None;
+    let Ok(kind) = oxc_span::SourceType::from_path(path) else {
+        return (imports, at);
+    };
+    // Cheap exit for the files that import no compute module, which is nearly all of them.
+    if !text.contains(PREFIX) {
+        return (imports, at);
+    }
+    let alloc = oxc_allocator::Allocator::default();
+    let parsed = oxc_parser::Source::from_str(crate::bounded(text), kind, &alloc).parse();
+    let semantic = oxc_semantic::SemanticBuilder::new()
+        .build(&parsed.program)
+        .semantic;
+    let inside = |span: oxc_span::Span| {
+        offset.is_some_and(|o| (span.start as usize..=span.end as usize).contains(&o))
+    };
+    // The symbol the offset refers to, when it sits on an identifier.
+    struct At<'s> {
+        offset: usize,
+        scoping: &'s oxc_semantic::Scoping,
+        symbol: Option<oxc_semantic::SymbolId>,
+    }
+    impl<'a> oxc_ast_visit::Visit<'a> for At<'_> {
+        fn visit_identifier_reference(&mut self, id: &oxc_ast::ast::IdentifierReference<'a>) {
+            if (id.span.start as usize..=id.span.end as usize).contains(&self.offset) {
+                self.symbol = id
+                    .reference_id
+                    .get()
+                    .and_then(|r| self.scoping.get_reference(r).symbol_id());
+            }
+        }
+    }
+    let mut referred = At {
+        offset: offset.unwrap_or(usize::MAX),
+        scoping: semantic.scoping(),
+        symbol: None,
+    };
+    oxc_ast_visit::Visit::visit_program(&mut referred, &parsed.program);
+    for stmt in &parsed.program.body {
+        let Statement::ImportDeclaration(import) = stmt else {
+            continue;
+        };
+        let Some(module) = import
+            .source
+            .value
+            .as_str()
+            .and_then(|s| s.strip_prefix(PREFIX))
+        else {
+            continue;
+        };
+        let mut names = Vec::new();
+        for spec in import.specifiers.iter().flatten() {
+            let ImportDeclarationSpecifier::ImportSpecifier(spec) = spec else {
+                continue;
+            };
+            let name = spec.imported.name().to_string();
+            let symbol = spec.local.symbol_id.get();
+            let touched = inside(spec.span) || (symbol.is_some() && symbol == referred.symbol);
+            if touched {
+                at = Some((module.to_string(), name.clone()));
+            }
+            names.push((name, (spec.span.start as usize, spec.span.end as usize)));
+        }
+        let source = import.source.span;
+        imports.push(BindingImport {
+            module: module.into(),
+            source: (source.start as usize, source.end as usize),
+            names,
+        });
+    }
+    (imports, at)
 }

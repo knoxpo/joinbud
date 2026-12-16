@@ -15,6 +15,7 @@ import {
   liveComputeExports,
   type ProviderDecision,
   type SourceEdit,
+  writeComputeContract,
 } from '@joinbud/compiler';
 import MagicString from 'magic-string';
 import { createBuilder, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
@@ -245,10 +246,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         mod.found = found;
         mod.generation = generation;
         mod.wasm = Promise.resolve(wasm);
-        await writeFile(
-          resolve(root, '.joinbud/compute', `${found.module}.d.ts`),
-          found.declarations,
-        );
+        await writeComputeContract(root, { root: mod.root, found });
         for (const environment of Object.values(server?.environments ?? {})) {
           const module = environment.moduleGraph.getModuleById(`\0${computePrefix}${found.module}`);
           if (module) await environment.reloadModule(module);
@@ -376,9 +374,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
           throw new Error(`Two compute crates are named ${found.module}`);
         s.compute.set(found.module, { root: crateRoot, found });
         // Types for the virtual module, next to the generated route contract.
-        const types = resolve(root, '.joinbud/compute');
-        await mkdir(types, { recursive: true });
-        await writeFile(resolve(types, `${found.module}.d.ts`), found.declarations);
+        await writeComputeContract(root, { root: crateRoot, found });
         if (resolved?.command === 'serve' && !dev.has(found.module)) {
           dev.set(found.module, { root: crateRoot, crate, found, generation: 1, edits: 0 });
           devServer?.watcher.add(crateRoot);

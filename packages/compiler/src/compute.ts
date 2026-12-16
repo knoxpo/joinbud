@@ -1,8 +1,8 @@
 /** Compute build steps shared by the bundler integrations: bindings, entry crate and cargo. */
 
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { ComputeInterface, ComputeValueType } from './index.ts';
 
@@ -54,6 +54,22 @@ export function computeSignature(
     shape(item.result, found),
     item.error && shape(item.error, found),
   ];
+}
+
+/**
+ * Write what editors read for one compute crate, under `.joinbud/compute`: the TypeScript
+ * declarations of its virtual module, and a record of which crate they were generated from.
+ * @param root - Application root.
+ * @param crate - The crate and its interface.
+ */
+export async function writeComputeContract(root: string, crate: ComputeCrate) {
+  const dir = resolve(root, '.joinbud/compute');
+  await mkdir(dir, { recursive: true });
+  await writeFile(resolve(dir, `${crate.found.module}.d.ts`), crate.found.declarations);
+  await writeFile(
+    resolve(dir, `${crate.found.module}.json`),
+    `${JSON.stringify({ crate: relative(root, crate.root).split(sep).join('/') })}\n`,
+  );
 }
 
 /**

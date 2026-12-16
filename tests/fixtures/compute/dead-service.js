@@ -4,7 +4,7 @@ import { calculateAverage, calculateTotal } from 'virtual:joinbud/compute/accoun
 import { inject, service } from '@joinbud/di';
 import { computed } from '@joinbud/signals';
 
-const Reports = service(() => ({ average: (values: number[]) => calculateAverage(values) }), {
+const Reports = service(() => ({ average: (values) => calculateAverage(values) }), {
   name: 'reports',
   providedIn: 'root',
 });

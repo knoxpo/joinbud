@@ -94,18 +94,18 @@ test('A-32: a call made only inside an effect is kept', async () => {
 }, 300_000);
 
 test('A-30: a dead service and an unread computed keep nothing; a registered service is retained', async () => {
-  const dead = await bundle('dead-service.ts', false, true);
+  const dead = await bundle('dead-service.js', false, true);
   expect(dead.manifest).toBeUndefined();
   expect(dead.code).not.toContain('accounting#');
   // Without the compiler's proof the bundler has to keep both descriptors.
-  expect(live((await bundle('dead-service.ts')).manifest)).toEqual([AVERAGE, TOTAL]);
-  expect(live((await bundle('registered-service.ts', false, true)).manifest)).toEqual([AVERAGE]);
+  expect(live((await bundle('dead-service.js')).manifest)).toEqual([AVERAGE, TOTAL]);
+  expect(live((await bundle('registered-service.js', false, true)).manifest)).toEqual([AVERAGE]);
 }, 300_000);
 
 test('A-31: an unreachable member of a live service is pruned; an escaped instance keeps all', async () => {
-  const pruned = await bundle('live-service.ts', false, true);
+  const pruned = await bundle('live-service.js', false, true);
   expect(live(pruned.manifest)).toEqual([TOTAL]);
-  expect(live((await bundle('escaped-service.ts', false, true)).manifest)).toEqual([
+  expect(live((await bundle('escaped-service.js', false, true)).manifest)).toEqual([
     AVERAGE,
     TOTAL,
   ]);

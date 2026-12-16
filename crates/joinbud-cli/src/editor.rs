@@ -68,8 +68,28 @@ impl Work {
             return stale;
         }
         if let Some(request) = &self.route {
+            let (text, workspace, encoding) =
+                (&self.doc.text, &request.workspace, request.encoding);
+            // LSP-20: a compute binding leads to its Rust function before anything else is asked.
+            if request.method == "textDocument/definition"
+                && let Ok(position) = documents::Position::deserialize(&request.params["position"])
+                && let Ok(offset) = position.offset(text, encoding)
+                && let Some(location) =
+                    crate::compute::definition(&self.path, text, offset, workspace, encoding)
+            {
+                return answer(&self.id, location);
+            }
             return match request.result(&self.path, self.generation, &|| self.stale().is_some()) {
-                Ok(value) => answer(&self.id, value),
+                Ok(mut value) => {
+                    if request.method == "textDocument/diagnostic"
+                        && let Some(items) = value["items"].as_array_mut()
+                    {
+                        items.extend(crate::compute::diagnostics(
+                            &self.path, text, workspace, encoding,
+                        ));
+                    }
+                    answer(&self.id, value)
+                }
                 Err((code, why)) => error(&self.id, code, &why),
             };
         }
@@ -469,5 +489,102 @@ mod tests {
         state.notify("textDocument/didChange",&json!({"textDocument":{"uri":uri,"version":2},"contentChanges":[{"text":"// replacement"}]})).unwrap();
         assert_eq!(old.run()["error"]["code"], -32801);
         assert!(old.doc.facts.get().is_none());
+    }
+
+    #[test]
+    fn compute_bridges_report_rust_reasons_contract_status_and_origins() {
+        let root = std::env::temp_dir().join(format!("joinbud-lsp-compute-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("native/src")).unwrap();
+        std::fs::create_dir_all(root.join(".joinbud/compute")).unwrap();
+        let root = root.canonicalize().unwrap();
+        let write = |file: &str, text: &str| std::fs::write(root.join(file), text).unwrap();
+        write("package.json", "{}");
+        write(
+            "native/Cargo.toml",
+            "[package]\nname = \"native\"\n\n[dependencies]\njoinbud-compute = \"0.1\"\n",
+        );
+        write(
+            "native/src/lib.rs",
+            "use joinbud_compute::export;\n\n#[export]\npub fn scale_all(a: u32) -> u32 { a }\n\n#[export]\npub fn size(n: usize) -> u32 { 0 }\n",
+        );
+        write(".joinbud/compute/native.json", "{\"crate\":\"native\"}\n");
+        write(".joinbud/compute/native.d.ts", "// from an earlier build\n");
+        write(
+            "app.ts",
+            "import { scaleAll, size } from 'virtual:joinbud/compute/native';\nscaleAll(1);\n",
+        );
+
+        let (jobs, work) = mpsc::sync_channel(1);
+        let uri = |file: &str| {
+            url::Url::from_file_path(root.join(file))
+                .unwrap()
+                .to_string()
+        };
+        let mut state = Session {
+            can_edit: false,
+            entry: None,
+            phase: Phase::Running,
+            encoding: Encoding::Utf16,
+            projects: vec![Project::new(uri("")).unwrap()],
+            jobs,
+            pending: Pending::default(),
+        };
+        let mut ask = |id: i32, method: &str, params: Value| {
+            assert!(state.request(&json!(id), method, &params).is_none());
+            work.recv().unwrap().run()["result"].clone()
+        };
+        let codes = |result: &Value| -> Vec<String> {
+            result["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| i["code"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let document = |file: &str| json!({"textDocument":{"uri":uri(file)}});
+
+        // TypeScript side: the bindings are stale, and one imported name is not exported.
+        let ts = ask(1, "textDocument/diagnostic", document("app.ts"));
+        assert_eq!(codes(&ts), ["JB-COMPUTE-002", "JB-COMPUTE-003"]);
+        assert!(
+            ts["items"][1]["message"]
+                .as_str()
+                .unwrap()
+                .contains("usize")
+        );
+        assert_eq!(
+            ts["items"][1]["range"]["start"],
+            json!({"line":0,"character":19})
+        );
+
+        // A use of the binding leads to the Rust function's name.
+        let target = ask(
+            2,
+            "textDocument/definition",
+            json!({"textDocument":{"uri":uri("app.ts")},"position":{"line":1,"character":3}}),
+        );
+        assert_eq!(target["uri"], uri("native/src/lib.rs"));
+        assert_eq!(
+            target["range"],
+            json!({"start":{"line":3,"character":7},"end":{"line":3,"character":16}})
+        );
+
+        // Rust side: the rejected item says why, at its name.
+        let rs = ask(3, "textDocument/diagnostic", document("native/src/lib.rs"));
+        assert_eq!(codes(&rs), ["JB-COMPUTE-001"]);
+        assert_eq!(
+            rs["items"][0]["range"]["start"],
+            json!({"line":6,"character":7})
+        );
+
+        // Once the bindings match the source, only the bad import is left.
+        let fresh = joinbud_analysis::compute::declarations(
+            &joinbud_analysis::compute::discover(&root.join("native")).unwrap(),
+        );
+        write(".joinbud/compute/native.d.ts", &fresh);
+        let ts = ask(4, "textDocument/diagnostic", document("app.ts"));
+        assert_eq!(codes(&ts), ["JB-COMPUTE-003"]);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

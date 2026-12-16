@@ -59,7 +59,7 @@ async function sync() {
       {
         workspaceFolder: folder,
         initializationOptions: { joinbud: { analyzerVersion: 1 } },
-        documentSelector: ['typescript', 'typescriptreact'].map((language) => ({
+        documentSelector: ['typescript', 'typescriptreact', 'rust'].map((language) => ({
           scheme: 'file',
           language,
           pattern: new vscode.RelativePattern(folder, '**/*'),

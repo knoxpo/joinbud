@@ -1,6 +1,7 @@
 //! Native entry points for Joinbud contributor and editor tooling.
 #![deny(missing_docs, rustdoc::broken_intra_doc_links)]
 mod app;
+mod compute;
 mod doctor;
 mod documents;
 mod editor;
