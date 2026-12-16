@@ -308,6 +308,29 @@ function vscodeSession(refactor: boolean) {
 }
 
 export const archivedChecks: Record<string, (archived: Json) => void> = {
+  'benchmarks/iteration-2.7/compute.json': (a) => {
+    assert.equal(a.scenarioSha256, sha(JSON.stringify(a.scenario)));
+    assert.deepEqual(a.source.dirtyInputs, []);
+    sameGitInputs(a.source.gitHead, a.source.sourceSha256, 6);
+    const { rounds, workloads, backends } = a.scenario;
+    // PRD 19: at least 30 paired observations, every workload on every backend in each round.
+    assert(rounds >= 30);
+    assert.equal(a.raw.length, rounds * workloads.length * backends.length);
+    for (let round = 1; round <= rounds; round++)
+      for (const { name } of workloads)
+        assert.deepEqual(
+          a.raw
+            .filter((row: Json) => row.round === round && row.workload === name)
+            .map((row: Json) => row.backend)
+            .sort(),
+          backends.toSorted(),
+        );
+    assert(a.raw.every((row: Json) => row.perCallUs > 0));
+    // Every backend returned the same value for a workload; the report records it once.
+    const outputs = Object.fromEntries(a.summaries.map((s: Json) => [s.workload, s.output]));
+    assert.equal(a.outputSha256, sha(JSON.stringify(outputs)));
+    assert.equal(outputs['spin-2000000'], '"11975828925399500738n"');
+  },
   'benchmarks/iteration-1.0/react-baseline.json': (a) => {
     assert.deepEqual(a.scenario, literal('scripts/browser.ts', 'scenario'), 'current scenario');
     assert.equal(a.inputSha256, sha(JSON.stringify(a.scenario)));

@@ -1,0 +1,5597 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-16T06:40:11.904Z",
+  "scenario": {
+    "name": "b-compute/1",
+    "rounds": 30,
+    "warmupRounds": 2,
+    "backends": [
+      "typescript",
+      "wasm-thread",
+      "wasm-worker",
+      "native-process"
+    ],
+    "workloads": [
+      {
+        "name": "total",
+        "repeat": 500,
+        "note": "one record in, one record out, i64 multiply"
+      },
+      {
+        "name": "average-1000",
+        "repeat": 200,
+        "note": "1,000 f64 in, one f64 out"
+      },
+      {
+        "name": "average-100000",
+        "repeat": 5,
+        "note": "100,000 f64 in, one f64 out"
+      },
+      {
+        "name": "average-1000000",
+        "repeat": 1,
+        "note": "1,000,000 f64 in, one f64 out"
+      },
+      {
+        "name": "typed-1000000",
+        "repeat": 1,
+        "note": "1,000,000 f64 in as a Float64Array"
+      },
+      {
+        "name": "spin-2000000",
+        "repeat": 1,
+        "note": "2,000,000 rounds of 64-bit multiply and rotate"
+      }
+    ],
+    "coldSamples": 30
+  },
+  "scenarioSha256": "3601d65a10b3069751eb0ccd048856955c53e877f56afe96c588f11906d3084d",
+  "outputSha256": "d5000690f215aa2d3e77dd90266fcadc631003d039d840edd090d9bcfe6cb897",
+  "source": {
+    "gitHead": "396c2bf4531c3da6a556de94d9898cc9e9541238",
+    "dirtyInputs": [],
+    "sourceSha256": {
+      "benchmarks/compute.ts": "eae29cdc57453fb1cccdac223d0a3b769dab8c65a45055d732dfaedc42cf1218",
+      "compute/fixtures/accounting/src/lib.rs": "f361ba56f193363dad7cbe44999bc30801fe683afb4174385f75883f3af96d1d",
+      "compute/joinbud-compute/src/lib.rs": "62309fcd1adcf8483e3242aac3f861d873393bc367364169f2c9cfabbc233c46",
+      "packages/compute/src/index.ts": "46444ca6b4c0b0be9a805cb70f5a0425aa6350a85ff09670f60d898bb3d0ae07",
+      "packages/compute/src/process.ts": "fc9484aca569480e3eae8ef03c033fd5fc04a7d2385ce29906b83f9a563aa80d",
+      "packages/compute/src/worker.ts": "f9dffb56c03b15ec209f36dc5cb2167d3e63a7a2109b5513c74f9e892a71b37c"
+    },
+    "moduleSha256": "94109758c6af9d91e45779b92ac7a4338962da009a148045888bb3614566a5b6",
+    "moduleBytes": 27963
+  },
+  "environment": {
+    "runtime": "bun",
+    "bun": "1.4.5",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "os": "darwin",
+    "osRelease": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M5 Max",
+    "memoryBytes": 38654705664,
+    "power": "Now drawing from 'AC Power'",
+    "target": "Release fixture module (opt-level s, LTO) and release native executable; one Bun process; the worker and the native process are warm in the paired rounds."
+  },
+  "metric": "Microseconds per call on the monotonic Bun.nanoseconds clock, from the call to its decoded result, so validation, encoding, transport and decoding are included. Each observation is the mean of `repeat` consecutive calls. Cold samples each use a fresh module or process.",
+  "summaries": [
+    {
+      "workload": "total",
+      "output": "{\"totalMinor\":\"1200n\"}",
+      "backends": {
+        "typescript": {
+          "perCallUs": {
+            "q1": 0.048415999999999994,
+            "median": 0.053166,
+            "q3": 0.054916
+          },
+          "ratioToTypescript": {
+            "q1": 1,
+            "median": 1,
+            "q3": 1
+          }
+        },
+        "wasm-thread": {
+          "perCallUs": {
+            "q1": 0.481916,
+            "median": 0.5155,
+            "q3": 0.54
+          },
+          "ratioToTypescript": {
+            "q1": 9.429648057364453,
+            "median": 10.008353027463125,
+            "q3": 10.610489049892967
+          }
+        },
+        "wasm-worker": {
+          "perCallUs": {
+            "q1": 12.4305,
+            "median": 12.618832000000001,
+            "q3": 12.890834
+          },
+          "ratioToTypescript": {
+            "q1": 230.82666276432283,
+            "median": 245.51425125628143,
+            "q3": 264.47872340425533
+          }
+        },
+        "native-process": {
+          "perCallUs": {
+            "q1": 10.589334000000001,
+            "median": 11.149082,
+            "q3": 12.05875
+          },
+          "ratioToTypescript": {
+            "q1": 193.96803652968035,
+            "median": 216.9815879396985,
+            "q3": 227.14289788933257
+          }
+        }
+      }
+    },
+    {
+      "workload": "average-1000",
+      "output": "71.35714285714286",
+      "backends": {
+        "typescript": {
+          "perCallUs": {
+            "q1": 0.5735399999999999,
+            "median": 0.57521,
+            "q3": 0.578955
+          },
+          "ratioToTypescript": {
+            "q1": 1,
+            "median": 1,
+            "q3": 1
+          }
+        },
+        "wasm-thread": {
+          "perCallUs": {
+            "q1": 2.6239550000000005,
+            "median": 3.146665,
+            "q3": 3.23896
+          },
+          "ratioToTypescript": {
+            "q1": 4.561868995633187,
+            "median": 5.377885529402531,
+            "q3": 5.589538536508958
+          }
+        },
+        "wasm-worker": {
+          "perCallUs": {
+            "q1": 14.717084999999999,
+            "median": 15.235205,
+            "q3": 16.62521
+          },
+          "ratioToTypescript": {
+            "q1": 25.354396673208434,
+            "median": 26.34883540171516,
+            "q3": 29.03966812227074
+          }
+        },
+        "native-process": {
+          "perCallUs": {
+            "q1": 14.68,
+            "median": 15.144794999999998,
+            "q3": 16.375415
+          },
+          "ratioToTypescript": {
+            "q1": 25.49744978165939,
+            "median": 26.159541401273884,
+            "q3": 27.84825327510917
+          }
+        }
+      }
+    },
+    {
+      "workload": "average-100000",
+      "output": "7142.785714285715",
+      "backends": {
+        "typescript": {
+          "perCallUs": {
+            "q1": 53.80839999999999,
+            "median": 53.9082,
+            "q3": 54.21660000000001
+          },
+          "ratioToTypescript": {
+            "q1": 1,
+            "median": 1,
+            "q3": 1
+          }
+        },
+        "wasm-thread": {
+          "perCallUs": {
+            "q1": 297.9334,
+            "median": 329.1332,
+            "q3": 349.7584
+          },
+          "ratioToTypescript": {
+            "q1": 5.4790930441031565,
+            "median": 6.09771838018638,
+            "q3": 6.446097551018893
+          }
+        },
+        "wasm-worker": {
+          "perCallUs": {
+            "q1": 388.8666,
+            "median": 427.9416,
+            "q3": 482.975
+          },
+          "ratioToTypescript": {
+            "q1": 7.272976118106817,
+            "median": 7.940755365380261,
+            "q3": 8.973060845332094
+          }
+        },
+        "native-process": {
+          "perCallUs": {
+            "q1": 392.725,
+            "median": 465.8416,
+            "q3": 493.68320000000006
+          },
+          "ratioToTypescript": {
+            "q1": 7.114344767694311,
+            "median": 8.592231899455149,
+            "q3": 9.187372731503025
+          }
+        }
+      }
+    },
+    {
+      "workload": "average-1000000",
+      "output": "71428.5",
+      "backends": {
+        "typescript": {
+          "perCallUs": {
+            "q1": 537.708,
+            "median": 538.459,
+            "q3": 541.25
+          },
+          "ratioToTypescript": {
+            "q1": 1,
+            "median": 1,
+            "q3": 1
+          }
+        },
+        "wasm-thread": {
+          "perCallUs": {
+            "q1": 3299.167,
+            "median": 3597.833,
+            "q3": 3970.833
+          },
+          "ratioToTypescript": {
+            "q1": 6.116917543048653,
+            "median": 6.605981397550142,
+            "q3": 7.384738556986321
+          }
+        },
+        "wasm-worker": {
+          "perCallUs": {
+            "q1": 3620.75,
+            "median": 4192.333,
+            "q3": 4425.75
+          },
+          "ratioToTypescript": {
+            "q1": 6.7357527411811535,
+            "median": 7.52547406899703,
+            "q3": 8.025159312587089
+          }
+        },
+        "native-process": {
+          "perCallUs": {
+            "q1": 4213.25,
+            "median": 4517.042,
+            "q3": 4772.416
+          },
+          "ratioToTypescript": {
+            "q1": 7.518854748603352,
+            "median": 8.382355833913246,
+            "q3": 8.76955337680493
+          }
+        }
+      }
+    },
+    {
+      "workload": "typed-1000000",
+      "output": "71428.5",
+      "backends": {
+        "typescript": {
+          "perCallUs": {
+            "q1": 550.625,
+            "median": 558.625,
+            "q3": 568.375
+          },
+          "ratioToTypescript": {
+            "q1": 1,
+            "median": 1,
+            "q3": 1
+          }
+        },
+        "wasm-thread": {
+          "perCallUs": {
+            "q1": 1806.542,
+            "median": 2214.542,
+            "q3": 2434.417
+          },
+          "ratioToTypescript": {
+            "q1": 3.2582066482823797,
+            "median": 3.9758384201077197,
+            "q3": 4.421188649262202
+          }
+        },
+        "wasm-worker": {
+          "perCallUs": {
+            "q1": 1875,
+            "median": 2394.375,
+            "q3": 2762.542
+          },
+          "ratioToTypescript": {
+            "q1": 3.1545426677876716,
+            "median": 4.252886323268206,
+            "q3": 5.010794290440185
+          }
+        },
+        "native-process": {
+          "perCallUs": {
+            "q1": 3660.875,
+            "median": 4041.25,
+            "q3": 4533.791
+          },
+          "ratioToTypescript": {
+            "q1": 6.6292849035187285,
+            "median": 7.388592908413443,
+            "q3": 8.171781314130888
+          }
+        }
+      }
+    },
+    {
+      "workload": "spin-2000000",
+      "output": "\"11975828925399500738n\"",
+      "backends": {
+        "typescript": {
+          "perCallUs": {
+            "q1": 87530.75,
+            "median": 88642.541,
+            "q3": 88981.583
+          },
+          "ratioToTypescript": {
+            "q1": 1,
+            "median": 1,
+            "q3": 1
+          }
+        },
+        "wasm-thread": {
+          "perCallUs": {
+            "q1": 2378.75,
+            "median": 2385.292,
+            "q3": 2401.292
+          },
+          "ratioToTypescript": {
+            "q1": 0.02682523288586779,
+            "median": 0.02709274445343798,
+            "q3": 0.027453675017896677
+          }
+        },
+        "wasm-worker": {
+          "perCallUs": {
+            "q1": 2400.292,
+            "median": 2416.916,
+            "q3": 2516.834
+          },
+          "ratioToTypescript": {
+            "q1": 0.027075443948842332,
+            "median": 0.02754468043191059,
+            "q3": 0.028284886772580793
+          }
+        },
+        "native-process": {
+          "perCallUs": {
+            "q1": 2394.458,
+            "median": 2405.125,
+            "q3": 2424.292
+          },
+          "ratioToTypescript": {
+            "q1": 0.026950932096196593,
+            "median": 0.02735181636167861,
+            "q3": 0.02768563459840349
+          }
+        }
+      }
+    }
+  ],
+  "cold": {
+    "compileUs": {
+      "q1": 162.917,
+      "median": 175.625,
+      "q3": 187.833
+    },
+    "instantiateUs": {
+      "q1": 54.916,
+      "median": 58.125,
+      "q3": 72.833
+    },
+    "firstCallUs": {
+      "q1": 254.541,
+      "median": 795.125,
+      "q3": 927.167
+    },
+    "spawnFirstCallUs": {
+      "q1": 1410.833,
+      "median": 1478.209,
+      "q3": 1525.5
+    }
+  },
+  "raw": [
+    {
+      "round": 1,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.620415999999999
+    },
+    {
+      "round": 1,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 16.196665
+    },
+    {
+      "round": 1,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 426.9916
+    },
+    {
+      "round": 1,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3682.25
+    },
+    {
+      "round": 1,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2278.833
+    },
+    {
+      "round": 1,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2416.916
+    },
+    {
+      "round": 1,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.4215
+    },
+    {
+      "round": 1,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 15.311665
+    },
+    {
+      "round": 1,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 374.4334
+    },
+    {
+      "round": 1,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4975.834
+    },
+    {
+      "round": 1,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3978.417
+    },
+    {
+      "round": 1,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2402.583
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.053834
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.5775
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.84160000000001
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.792
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 555.917
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 87745.291
+    },
+    {
+      "round": 1,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.6605
+    },
+    {
+      "round": 1,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.578335
+    },
+    {
+      "round": 1,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 263.6668
+    },
+    {
+      "round": 1,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2899.333
+    },
+    {
+      "round": 1,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2620.083
+    },
+    {
+      "round": 1,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2461.625
+    },
+    {
+      "round": 2,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.113
+    },
+    {
+      "round": 2,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 15.943125
+    },
+    {
+      "round": 2,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 409.60839999999996
+    },
+    {
+      "round": 2,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 3594.5
+    },
+    {
+      "round": 2,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 5050.875
+    },
+    {
+      "round": 2,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2461.541
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.057165999999999995
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.5725
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 57.575
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 553.792
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 546.791
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88981.583
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.68225
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.7222899999999997
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 215.70839999999998
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3387.5
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1731.25
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2422.583
+    },
+    {
+      "round": 2,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.714334000000001
+    },
+    {
+      "round": 2,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 16.62521
+    },
+    {
+      "round": 2,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 418.7416
+    },
+    {
+      "round": 2,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3256.5
+    },
+    {
+      "round": 2,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2625.917
+    },
+    {
+      "round": 2,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2516.834
+    },
+    {
+      "round": 3,
+      "position": 0,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.054084
+    },
+    {
+      "round": 3,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.57521
+    },
+    {
+      "round": 3,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 54.03339999999999
+    },
+    {
+      "round": 3,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 539.459
+    },
+    {
+      "round": 3,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 558.625
+    },
+    {
+      "round": 3,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 89888.208
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.596666
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.7866649999999997
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 327.1168
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3309.583
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1407.416
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2385.292
+    },
+    {
+      "round": 3,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.838
+    },
+    {
+      "round": 3,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 17.69625
+    },
+    {
+      "round": 3,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 404.825
+    },
+    {
+      "round": 3,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3104.792
+    },
+    {
+      "round": 3,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1938.666
+    },
+    {
+      "round": 3,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2412
+    },
+    {
+      "round": 3,
+      "position": 3,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 12.1055
+    },
+    {
+      "round": 3,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.318125
+    },
+    {
+      "round": 3,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 368.5916
+    },
+    {
+      "round": 3,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 3602.542
+    },
+    {
+      "round": 3,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4580.125
+    },
+    {
+      "round": 3,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2396.083
+    },
+    {
+      "round": 4,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.60625
+    },
+    {
+      "round": 4,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.6122949999999996
+    },
+    {
+      "round": 4,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 212.21660000000003
+    },
+    {
+      "round": 4,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2571.042
+    },
+    {
+      "round": 4,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1459.833
+    },
+    {
+      "round": 4,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2385.125
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.694584
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.76896
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 342.8834
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 6348.875
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1742.791
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2407
+    },
+    {
+      "round": 4,
+      "position": 2,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 11.152332
+    },
+    {
+      "round": 4,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.018335
+    },
+    {
+      "round": 4,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 366.4916
+    },
+    {
+      "round": 4,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4489.584
+    },
+    {
+      "round": 4,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3583.5
+    },
+    {
+      "round": 4,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2412.75
+    },
+    {
+      "round": 4,
+      "position": 3,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.053582
+    },
+    {
+      "round": 4,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.57604
+    },
+    {
+      "round": 4,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 54.7918
+    },
+    {
+      "round": 4,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 550.541
+    },
+    {
+      "round": 4,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 572.25
+    },
+    {
+      "round": 4,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 89297.959
+    },
+    {
+      "round": 5,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.511918
+    },
+    {
+      "round": 5,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.571045
+    },
+    {
+      "round": 5,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 375.35
+    },
+    {
+      "round": 5,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3782.25
+    },
+    {
+      "round": 5,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2805.208
+    },
+    {
+      "round": 5,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2401.792
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.813584
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.682915000000001
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 422.75
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 3997.459
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3331.875
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2405.125
+    },
+    {
+      "round": 5,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.053416
+    },
+    {
+      "round": 5,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.57646
+    },
+    {
+      "round": 5,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.7832
+    },
+    {
+      "round": 5,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 536.75
+    },
+    {
+      "round": 5,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 559.833
+    },
+    {
+      "round": 5,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 90032.875
+    },
+    {
+      "round": 5,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.54
+    },
+    {
+      "round": 5,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.67125
+    },
+    {
+      "round": 5,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 253.45
+    },
+    {
+      "round": 5,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3406.542
+    },
+    {
+      "round": 5,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2336.5
+    },
+    {
+      "round": 5,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2434.375
+    },
+    {
+      "round": 6,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 11.230834000000002
+    },
+    {
+      "round": 6,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 13.8525
+    },
+    {
+      "round": 6,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 465.8416
+    },
+    {
+      "round": 6,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4608.666
+    },
+    {
+      "round": 6,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4044.917
+    },
+    {
+      "round": 6,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2425.416
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.0655
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.578955
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 54.21660000000001
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.417
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 560.625
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88858.125
+    },
+    {
+      "round": 6,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.526418
+    },
+    {
+      "round": 6,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.6239550000000005
+    },
+    {
+      "round": 6,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 270.5168
+    },
+    {
+      "round": 6,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3123.333
+    },
+    {
+      "round": 6,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2705.666
+    },
+    {
+      "round": 6,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2394.833
+    },
+    {
+      "round": 6,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.585
+    },
+    {
+      "round": 6,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 15.25479
+    },
+    {
+      "round": 6,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 353.7416
+    },
+    {
+      "round": 6,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3746.792
+    },
+    {
+      "round": 6,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1768.041
+    },
+    {
+      "round": 6,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2449.916
+    },
+    {
+      "round": 7,
+      "position": 0,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.054668
+    },
+    {
+      "round": 7,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.574165
+    },
+    {
+      "round": 7,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.8918
+    },
+    {
+      "round": 7,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 601.625
+    },
+    {
+      "round": 7,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 573.75
+    },
+    {
+      "round": 7,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88642.541
+    },
+    {
+      "round": 7,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.5155
+    },
+    {
+      "round": 7,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.95375
+    },
+    {
+      "round": 7,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 310.9916
+    },
+    {
+      "round": 7,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3265.958
+    },
+    {
+      "round": 7,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2730.375
+    },
+    {
+      "round": 7,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2394.291
+    },
+    {
+      "round": 7,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.618832000000001
+    },
+    {
+      "round": 7,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 17.427084999999998
+    },
+    {
+      "round": 7,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 427.9416
+    },
+    {
+      "round": 7,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4167.333
+    },
+    {
+      "round": 7,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1917.292
+    },
+    {
+      "round": 7,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2401.625
+    },
+    {
+      "round": 7,
+      "position": 3,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 11.301915999999999
+    },
+    {
+      "round": 7,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 20.463125
+    },
+    {
+      "round": 7,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 372.65
+    },
+    {
+      "round": 7,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4295.666
+    },
+    {
+      "round": 7,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3629.375
+    },
+    {
+      "round": 7,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2454.125
+    },
+    {
+      "round": 8,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.5840839999999999
+    },
+    {
+      "round": 8,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.547705
+    },
+    {
+      "round": 8,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 331.14160000000004
+    },
+    {
+      "round": 8,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3299.167
+    },
+    {
+      "round": 8,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1758.75
+    },
+    {
+      "round": 8,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2379.416
+    },
+    {
+      "round": 8,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.35925
+    },
+    {
+      "round": 8,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 13.835415000000001
+    },
+    {
+      "round": 8,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 388.8666
+    },
+    {
+      "round": 8,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3153.375
+    },
+    {
+      "round": 8,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2127.959
+    },
+    {
+      "round": 8,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2564.084
+    },
+    {
+      "round": 8,
+      "position": 2,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 12.097582000000001
+    },
+    {
+      "round": 8,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.4625
+    },
+    {
+      "round": 8,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 467.7832
+    },
+    {
+      "round": 8,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 3601.667
+    },
+    {
+      "round": 8,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3522.333
+    },
+    {
+      "round": 8,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2410.25
+    },
+    {
+      "round": 8,
+      "position": 3,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.054916
+    },
+    {
+      "round": 8,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.569375
+    },
+    {
+      "round": 8,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.3418
+    },
+    {
+      "round": 8,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.084
+    },
+    {
+      "round": 8,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 566.5
+    },
+    {
+      "round": 8,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 86414.042
+    },
+    {
+      "round": 9,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 13.43375
+    },
+    {
+      "round": 9,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.390415
+    },
+    {
+      "round": 9,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 356.1334
+    },
+    {
+      "round": 9,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3089.792
+    },
+    {
+      "round": 9,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2762.542
+    },
+    {
+      "round": 9,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2406.292
+    },
+    {
+      "round": 9,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 11.725416
+    },
+    {
+      "round": 9,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 17.023335
+    },
+    {
+      "round": 9,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 391.4334
+    },
+    {
+      "round": 9,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4033.583
+    },
+    {
+      "round": 9,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4112.5
+    },
+    {
+      "round": 9,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2413.75
+    },
+    {
+      "round": 9,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.081916
+    },
+    {
+      "round": 9,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.59083
+    },
+    {
+      "round": 9,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.975
+    },
+    {
+      "round": 9,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 539.583
+    },
+    {
+      "round": 9,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 551.875
+    },
+    {
+      "round": 9,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 87479.583
+    },
+    {
+      "round": 9,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.5490839999999999
+    },
+    {
+      "round": 9,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.61
+    },
+    {
+      "round": 9,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 258.475
+    },
+    {
+      "round": 9,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3344.5
+    },
+    {
+      "round": 9,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2714.584
+    },
+    {
+      "round": 9,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2376.542
+    },
+    {
+      "round": 10,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 11.02475
+    },
+    {
+      "round": 10,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.49479
+    },
+    {
+      "round": 10,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 392.725
+    },
+    {
+      "round": 10,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 3962.958
+    },
+    {
+      "round": 10,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4440.416
+    },
+    {
+      "round": 10,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2422.666
+    },
+    {
+      "round": 10,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.135416
+    },
+    {
+      "round": 10,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.63646
+    },
+    {
+      "round": 10,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 55.358399999999996
+    },
+    {
+      "round": 10,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.458
+    },
+    {
+      "round": 10,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 557.833
+    },
+    {
+      "round": 10,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88386.542
+    },
+    {
+      "round": 10,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.501668
+    },
+    {
+      "round": 10,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.6235399999999998
+    },
+    {
+      "round": 10,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 325.3416
+    },
+    {
+      "round": 10,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2799.291
+    },
+    {
+      "round": 10,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1845.042
+    },
+    {
+      "round": 10,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2394.916
+    },
+    {
+      "round": 10,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.446916
+    },
+    {
+      "round": 10,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 22.0125
+    },
+    {
+      "round": 10,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 360.0666
+    },
+    {
+      "round": 10,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3416.5
+    },
+    {
+      "round": 10,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1759.708
+    },
+    {
+      "round": 10,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2397.084
+    },
+    {
+      "round": 11,
+      "position": 0,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.06891599999999999
+    },
+    {
+      "round": 11,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.5725
+    },
+    {
+      "round": 11,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.9082
+    },
+    {
+      "round": 11,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 541.25
+    },
+    {
+      "round": 11,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 550.125
+    },
+    {
+      "round": 11,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 89060.458
+    },
+    {
+      "round": 11,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.4975
+    },
+    {
+      "round": 11,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.6116699999999997
+    },
+    {
+      "round": 11,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 378.8332
+    },
+    {
+      "round": 11,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3261.417
+    },
+    {
+      "round": 11,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3014.584
+    },
+    {
+      "round": 11,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2378.75
+    },
+    {
+      "round": 11,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 13.851334000000001
+    },
+    {
+      "round": 11,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.361044999999999
+    },
+    {
+      "round": 11,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 412.8834
+    },
+    {
+      "round": 11,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3182.333
+    },
+    {
+      "round": 11,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3093.208
+    },
+    {
+      "round": 11,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2399.125
+    },
+    {
+      "round": 11,
+      "position": 3,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 12.05875
+    },
+    {
+      "round": 11,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.597290000000001
+    },
+    {
+      "round": 11,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 366.3084
+    },
+    {
+      "round": 11,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4226.958
+    },
+    {
+      "round": 11,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3624.5
+    },
+    {
+      "round": 11,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2389.542
+    },
+    {
+      "round": 12,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.519168
+    },
+    {
+      "round": 12,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 2.5820800000000004
+    },
+    {
+      "round": 12,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 324.0916
+    },
+    {
+      "round": 12,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2889.375
+    },
+    {
+      "round": 12,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2327.917
+    },
+    {
+      "round": 12,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2378.541
+    },
+    {
+      "round": 12,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.837667999999999
+    },
+    {
+      "round": 12,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 16.77729
+    },
+    {
+      "round": 12,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 375.775
+    },
+    {
+      "round": 12,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3088.375
+    },
+    {
+      "round": 12,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3582.375
+    },
+    {
+      "round": 12,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2503.291
+    },
+    {
+      "round": 12,
+      "position": 2,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.678166
+    },
+    {
+      "round": 12,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.835
+    },
+    {
+      "round": 12,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 373.2082
+    },
+    {
+      "round": 12,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4037.625
+    },
+    {
+      "round": 12,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4001.584
+    },
+    {
+      "round": 12,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2403.958
+    },
+    {
+      "round": 12,
+      "position": 3,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.0465
+    },
+    {
+      "round": 12,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.570625
+    },
+    {
+      "round": 12,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.84160000000001
+    },
+    {
+      "round": 12,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537
+    },
+    {
+      "round": 12,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 551.833
+    },
+    {
+      "round": 12,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88533.958
+    },
+    {
+      "round": 13,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.5895
+    },
+    {
+      "round": 13,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 17.364375
+    },
+    {
+      "round": 13,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 482.975
+    },
+    {
+      "round": 13,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4465.25
+    },
+    {
+      "round": 13,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1875
+    },
+    {
+      "round": 13,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2400.292
+    },
+    {
+      "round": 13,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 12.0195
+    },
+    {
+      "round": 13,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 15.3675
+    },
+    {
+      "round": 13,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 556.2332
+    },
+    {
+      "round": 13,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4674.291
+    },
+    {
+      "round": 13,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4033.75
+    },
+    {
+      "round": 13,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2390
+    },
+    {
+      "round": 13,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.074832
+    },
+    {
+      "round": 13,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.59375
+    },
+    {
+      "round": 13,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.825
+    },
+    {
+      "round": 13,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.417
+    },
+    {
+      "round": 13,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 565.208
+    },
+    {
+      "round": 13,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88921.541
+    },
+    {
+      "round": 13,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.519332
+    },
+    {
+      "round": 13,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.23729
+    },
+    {
+      "round": 13,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 372.1332
+    },
+    {
+      "round": 13,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3456.791
+    },
+    {
+      "round": 13,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1394.958
+    },
+    {
+      "round": 13,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2389.834
+    },
+    {
+      "round": 14,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 13.024668
+    },
+    {
+      "round": 14,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 15.451875
+    },
+    {
+      "round": 14,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 493.5916
+    },
+    {
+      "round": 14,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 5678.167
+    },
+    {
+      "round": 14,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4533.791
+    },
+    {
+      "round": 14,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2423.167
+    },
+    {
+      "round": 14,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.047584
+    },
+    {
+      "round": 14,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.576875
+    },
+    {
+      "round": 14,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.725
+    },
+    {
+      "round": 14,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.708
+    },
+    {
+      "round": 14,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 535.167
+    },
+    {
+      "round": 14,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88865.125
+    },
+    {
+      "round": 14,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.473
+    },
+    {
+      "round": 14,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.269585
+    },
+    {
+      "round": 14,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 302.35
+    },
+    {
+      "round": 14,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3970.833
+    },
+    {
+      "round": 14,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1628.709
+    },
+    {
+      "round": 14,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2391.416
+    },
+    {
+      "round": 14,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.892418
+    },
+    {
+      "round": 14,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 15.003125
+    },
+    {
+      "round": 14,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 438.625
+    },
+    {
+      "round": 14,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4314.416
+    },
+    {
+      "round": 14,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2733.25
+    },
+    {
+      "round": 14,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2433.167
+    },
+    {
+      "round": 15,
+      "position": 0,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.048832
+    },
+    {
+      "round": 15,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.686875
+    },
+    {
+      "round": 15,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 54.108399999999996
+    },
+    {
+      "round": 15,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.542
+    },
+    {
+      "round": 15,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 573.875
+    },
+    {
+      "round": 15,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 89769.417
+    },
+    {
+      "round": 15,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.479666
+    },
+    {
+      "round": 15,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.55521
+    },
+    {
+      "round": 15,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 386.4416
+    },
+    {
+      "round": 15,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3876.083
+    },
+    {
+      "round": 15,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2686.083
+    },
+    {
+      "round": 15,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2383.458
+    },
+    {
+      "round": 15,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.890834
+    },
+    {
+      "round": 15,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 15.794165
+    },
+    {
+      "round": 15,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 517.5666
+    },
+    {
+      "round": 15,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3620.75
+    },
+    {
+      "round": 15,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1557.709
+    },
+    {
+      "round": 15,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2454.584
+    },
+    {
+      "round": 15,
+      "position": 3,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.767166
+    },
+    {
+      "round": 15,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 17.968335
+    },
+    {
+      "round": 15,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 454.39160000000004
+    },
+    {
+      "round": 15,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4446.583
+    },
+    {
+      "round": 15,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3955.417
+    },
+    {
+      "round": 15,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2392.334
+    },
+    {
+      "round": 16,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.514582
+    },
+    {
+      "round": 16,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.1952100000000003
+    },
+    {
+      "round": 16,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 452.4666
+    },
+    {
+      "round": 16,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3607.417
+    },
+    {
+      "round": 16,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1524.417
+    },
+    {
+      "round": 16,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2379.708
+    },
+    {
+      "round": 16,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 13.439084000000001
+    },
+    {
+      "round": 16,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 15.235205
+    },
+    {
+      "round": 16,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 439.9084
+    },
+    {
+      "round": 16,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3826.833
+    },
+    {
+      "round": 16,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1571.459
+    },
+    {
+      "round": 16,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2399.583
+    },
+    {
+      "round": 16,
+      "position": 2,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 13.495334000000001
+    },
+    {
+      "round": 16,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 20.725205000000003
+    },
+    {
+      "round": 16,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 489.725
+    },
+    {
+      "round": 16,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4398.084
+    },
+    {
+      "round": 16,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 5025
+    },
+    {
+      "round": 16,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2405.041
+    },
+    {
+      "round": 16,
+      "position": 3,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.049582
+    },
+    {
+      "round": 16,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.573545
+    },
+    {
+      "round": 16,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.8082
+    },
+    {
+      "round": 16,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.042
+    },
+    {
+      "round": 16,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 568.375
+    },
+    {
+      "round": 16,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 86484.125
+    },
+    {
+      "round": 17,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.214334000000001
+    },
+    {
+      "round": 17,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.88396
+    },
+    {
+      "round": 17,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 485.0084
+    },
+    {
+      "round": 17,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4425.75
+    },
+    {
+      "round": 17,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2551.667
+    },
+    {
+      "round": 17,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2648.416
+    },
+    {
+      "round": 17,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.794834000000002
+    },
+    {
+      "round": 17,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.75771
+    },
+    {
+      "round": 17,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 462.65
+    },
+    {
+      "round": 17,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 5557.084
+    },
+    {
+      "round": 17,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3494
+    },
+    {
+      "round": 17,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2390.667
+    },
+    {
+      "round": 17,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.04975
+    },
+    {
+      "round": 17,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.573335
+    },
+    {
+      "round": 17,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.9166
+    },
+    {
+      "round": 17,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.875
+    },
+    {
+      "round": 17,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 560.667
+    },
+    {
+      "round": 17,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 86645.959
+    },
+    {
+      "round": 17,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.521
+    },
+    {
+      "round": 17,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.08333
+    },
+    {
+      "round": 17,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 340.28319999999997
+    },
+    {
+      "round": 17,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3597.833
+    },
+    {
+      "round": 17,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2462.541
+    },
+    {
+      "round": 17,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2378.75
+    },
+    {
+      "round": 18,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.33325
+    },
+    {
+      "round": 18,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 17.554375
+    },
+    {
+      "round": 18,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 591.5584
+    },
+    {
+      "round": 18,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4602.75
+    },
+    {
+      "round": 18,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4031.542
+    },
+    {
+      "round": 18,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2399.667
+    },
+    {
+      "round": 18,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.048584
+    },
+    {
+      "round": 18,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.578335
+    },
+    {
+      "round": 18,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.81660000000001
+    },
+    {
+      "round": 18,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 545.875
+    },
+    {
+      "round": 18,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 573.458
+    },
+    {
+      "round": 18,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88888.958
+    },
+    {
+      "round": 18,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.5155
+    },
+    {
+      "round": 18,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.146665
+    },
+    {
+      "round": 18,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 329.1332
+    },
+    {
+      "round": 18,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3503.959
+    },
+    {
+      "round": 18,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2357.708
+    },
+    {
+      "round": 18,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2376.75
+    },
+    {
+      "round": 18,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.369082
+    },
+    {
+      "round": 18,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.663335
+    },
+    {
+      "round": 18,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 397.3084
+    },
+    {
+      "round": 18,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4596.125
+    },
+    {
+      "round": 18,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2550.833
+    },
+    {
+      "round": 18,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2406.708
+    },
+    {
+      "round": 19,
+      "position": 0,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.048082
+    },
+    {
+      "round": 19,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.58021
+    },
+    {
+      "round": 19,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.8
+    },
+    {
+      "round": 19,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.875
+    },
+    {
+      "round": 19,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 550.625
+    },
+    {
+      "round": 19,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 89304.042
+    },
+    {
+      "round": 19,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.481916
+    },
+    {
+      "round": 19,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.698125
+    },
+    {
+      "round": 19,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 333.6832
+    },
+    {
+      "round": 19,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 4082.375
+    },
+    {
+      "round": 19,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2434.417
+    },
+    {
+      "round": 19,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2372.834
+    },
+    {
+      "round": 19,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.494084
+    },
+    {
+      "round": 19,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 17.438335
+    },
+    {
+      "round": 19,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 466.65
+    },
+    {
+      "round": 19,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4263.291
+    },
+    {
+      "round": 19,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3525.709
+    },
+    {
+      "round": 19,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2629.125
+    },
+    {
+      "round": 19,
+      "position": 3,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 15.943166
+    },
+    {
+      "round": 19,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 22.505835
+    },
+    {
+      "round": 19,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 486.35839999999996
+    },
+    {
+      "round": 19,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 5895.875
+    },
+    {
+      "round": 19,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3650.25
+    },
+    {
+      "round": 19,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2398.167
+    },
+    {
+      "round": 20,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.509916
+    },
+    {
+      "round": 20,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.2441649999999997
+    },
+    {
+      "round": 20,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 297.9334
+    },
+    {
+      "round": 20,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 4544.666
+    },
+    {
+      "round": 20,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2019.083
+    },
+    {
+      "round": 20,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2686.792
+    },
+    {
+      "round": 20,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 22.984582
+    },
+    {
+      "round": 20,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 25.696044999999998
+    },
+    {
+      "round": 20,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 600.4332
+    },
+    {
+      "round": 20,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4529.708
+    },
+    {
+      "round": 20,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1914.625
+    },
+    {
+      "round": 20,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2551.292
+    },
+    {
+      "round": 20,
+      "position": 2,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 18.819668
+    },
+    {
+      "round": 20,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 27.294375
+    },
+    {
+      "round": 20,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 590.0834
+    },
+    {
+      "round": 20,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 5172.417
+    },
+    {
+      "round": 20,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4807.875
+    },
+    {
+      "round": 20,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2642.5
+    },
+    {
+      "round": 20,
+      "position": 3,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.054916
+    },
+    {
+      "round": 20,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.6425
+    },
+    {
+      "round": 20,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 54.9418
+    },
+    {
+      "round": 20,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 603.041
+    },
+    {
+      "round": 20,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 606.959
+    },
+    {
+      "round": 20,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88238.542
+    },
+    {
+      "round": 21,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.659168
+    },
+    {
+      "round": 21,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.589375
+    },
+    {
+      "round": 21,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 489.3918
+    },
+    {
+      "round": 21,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4117.375
+    },
+    {
+      "round": 21,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3237.917
+    },
+    {
+      "round": 21,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2396.958
+    },
+    {
+      "round": 21,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.61975
+    },
+    {
+      "round": 21,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 15.083544999999999
+    },
+    {
+      "round": 21,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 487.88320000000004
+    },
+    {
+      "round": 21,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4213.25
+    },
+    {
+      "round": 21,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4715.083
+    },
+    {
+      "round": 21,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2394.458
+    },
+    {
+      "round": 21,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.05475
+    },
+    {
+      "round": 21,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.5725
+    },
+    {
+      "round": 21,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 54.233399999999996
+    },
+    {
+      "round": 21,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 547.125
+    },
+    {
+      "round": 21,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 583.958
+    },
+    {
+      "round": 21,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 89516.166
+    },
+    {
+      "round": 21,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.49458199999999997
+    },
+    {
+      "round": 21,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.27375
+    },
+    {
+      "round": 21,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 330.7
+    },
+    {
+      "round": 21,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 4100.167
+    },
+    {
+      "round": 21,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2322.333
+    },
+    {
+      "round": 21,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2401.292
+    },
+    {
+      "round": 22,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.462667999999999
+    },
+    {
+      "round": 22,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 16.136455
+    },
+    {
+      "round": 22,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 493.68320000000006
+    },
+    {
+      "round": 22,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4606.208
+    },
+    {
+      "round": 22,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4843
+    },
+    {
+      "round": 22,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2391.75
+    },
+    {
+      "round": 22,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.046082
+    },
+    {
+      "round": 22,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.57479
+    },
+    {
+      "round": 22,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 56.25
+    },
+    {
+      "round": 22,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.417
+    },
+    {
+      "round": 22,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 563
+    },
+    {
+      "round": 22,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 87654.583
+    },
+    {
+      "round": 22,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.4815
+    },
+    {
+      "round": 22,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.182295
+    },
+    {
+      "round": 22,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 417.775
+    },
+    {
+      "round": 22,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3515.667
+    },
+    {
+      "round": 22,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2003.792
+    },
+    {
+      "round": 22,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2388.792
+    },
+    {
+      "round": 22,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.523168
+    },
+    {
+      "round": 22,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.849375
+    },
+    {
+      "round": 22,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 420.63320000000004
+    },
+    {
+      "round": 22,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4220.417
+    },
+    {
+      "round": 22,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2394.375
+    },
+    {
+      "round": 22,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2457.166
+    },
+    {
+      "round": 23,
+      "position": 0,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.053166
+    },
+    {
+      "round": 23,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.5735399999999999
+    },
+    {
+      "round": 23,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 54.016600000000004
+    },
+    {
+      "round": 23,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 537.209
+    },
+    {
+      "round": 23,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 556.875
+    },
+    {
+      "round": 23,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88671.208
+    },
+    {
+      "round": 23,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.526668
+    },
+    {
+      "round": 23,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.50708
+    },
+    {
+      "round": 23,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 459.7332
+    },
+    {
+      "round": 23,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 4052.292
+    },
+    {
+      "round": 23,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1862.292
+    },
+    {
+      "round": 23,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2377.125
+    },
+    {
+      "round": 23,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.39475
+    },
+    {
+      "round": 23,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 15.674375
+    },
+    {
+      "round": 23,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 515.55
+    },
+    {
+      "round": 23,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 5390.584
+    },
+    {
+      "round": 23,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1546.625
+    },
+    {
+      "round": 23,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2396
+    },
+    {
+      "round": 23,
+      "position": 3,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.535
+    },
+    {
+      "round": 23,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.768335
+    },
+    {
+      "round": 23,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 515.45
+    },
+    {
+      "round": 23,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4711.083
+    },
+    {
+      "round": 23,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3796.167
+    },
+    {
+      "round": 23,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2449.416
+    },
+    {
+      "round": 24,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.82525
+    },
+    {
+      "round": 24,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.211665
+    },
+    {
+      "round": 24,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 295.825
+    },
+    {
+      "round": 24,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3873.792
+    },
+    {
+      "round": 24,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2337.083
+    },
+    {
+      "round": 24,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2381.542
+    },
+    {
+      "round": 24,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.210584
+    },
+    {
+      "round": 24,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 16.289375
+    },
+    {
+      "round": 24,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 421.06679999999994
+    },
+    {
+      "round": 24,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4589.208
+    },
+    {
+      "round": 24,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2046.833
+    },
+    {
+      "round": 24,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2394.375
+    },
+    {
+      "round": 24,
+      "position": 2,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.589334000000001
+    },
+    {
+      "round": 24,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.711875
+    },
+    {
+      "round": 24,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 672.6168
+    },
+    {
+      "round": 24,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4583.416
+    },
+    {
+      "round": 24,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3984.5
+    },
+    {
+      "round": 24,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2439.333
+    },
+    {
+      "round": 24,
+      "position": 3,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.048415999999999994
+    },
+    {
+      "round": 24,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.574585
+    },
+    {
+      "round": 24,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.991600000000005
+    },
+    {
+      "round": 24,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 539.167
+    },
+    {
+      "round": 24,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 528.542
+    },
+    {
+      "round": 24,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 87065.666
+    },
+    {
+      "round": 25,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.284084
+    },
+    {
+      "round": 25,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.827085
+    },
+    {
+      "round": 25,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 471.8084
+    },
+    {
+      "round": 25,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4192.333
+    },
+    {
+      "round": 25,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2918.208
+    },
+    {
+      "round": 25,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2412.125
+    },
+    {
+      "round": 25,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.60925
+    },
+    {
+      "round": 25,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 16.375415
+    },
+    {
+      "round": 25,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 463.0666
+    },
+    {
+      "round": 25,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4378.667
+    },
+    {
+      "round": 25,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4338
+    },
+    {
+      "round": 25,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2389.208
+    },
+    {
+      "round": 25,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.052168
+    },
+    {
+      "round": 25,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.59125
+    },
+    {
+      "round": 25,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 55.7668
+    },
+    {
+      "round": 25,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 553.583
+    },
+    {
+      "round": 25,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 568.916
+    },
+    {
+      "round": 25,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88650.292
+    },
+    {
+      "round": 25,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.497084
+    },
+    {
+      "round": 25,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.1445800000000004
+    },
+    {
+      "round": 25,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 349.7584
+    },
+    {
+      "round": 25,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3656.959
+    },
+    {
+      "round": 25,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2029.792
+    },
+    {
+      "round": 25,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2449.5
+    },
+    {
+      "round": 26,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.045166
+    },
+    {
+      "round": 26,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.229585
+    },
+    {
+      "round": 26,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 699.275
+    },
+    {
+      "round": 26,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4517.042
+    },
+    {
+      "round": 26,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4475.75
+    },
+    {
+      "round": 26,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2411.083
+    },
+    {
+      "round": 26,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.047834
+    },
+    {
+      "round": 26,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.575205
+    },
+    {
+      "round": 26,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.608399999999996
+    },
+    {
+      "round": 26,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.875
+    },
+    {
+      "round": 26,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 547.708
+    },
+    {
+      "round": 26,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 86802.833
+    },
+    {
+      "round": 26,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.468418
+    },
+    {
+      "round": 26,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.23896
+    },
+    {
+      "round": 26,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 332.45
+    },
+    {
+      "round": 26,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3811.083
+    },
+    {
+      "round": 26,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2367.334
+    },
+    {
+      "round": 26,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2377.958
+    },
+    {
+      "round": 26,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.022666
+    },
+    {
+      "round": 26,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.717084999999999
+    },
+    {
+      "round": 26,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 384.7416
+    },
+    {
+      "round": 26,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4609.167
+    },
+    {
+      "round": 26,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2462.5
+    },
+    {
+      "round": 26,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2586.792
+    },
+    {
+      "round": 27,
+      "position": 0,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.047
+    },
+    {
+      "round": 27,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.575415
+    },
+    {
+      "round": 27,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.80839999999999
+    },
+    {
+      "round": 27,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.459
+    },
+    {
+      "round": 27,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 546.958
+    },
+    {
+      "round": 27,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 88444.792
+    },
+    {
+      "round": 27,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.473834
+    },
+    {
+      "round": 27,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.6104149999999997
+    },
+    {
+      "round": 27,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 360.625
+    },
+    {
+      "round": 27,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 4022.417
+    },
+    {
+      "round": 27,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1842.417
+    },
+    {
+      "round": 27,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2379.334
+    },
+    {
+      "round": 27,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.4305
+    },
+    {
+      "round": 27,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 15.024375
+    },
+    {
+      "round": 27,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 501.8416
+    },
+    {
+      "round": 27,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4200.875
+    },
+    {
+      "round": 27,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3507.666
+    },
+    {
+      "round": 27,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2581.916
+    },
+    {
+      "round": 27,
+      "position": 3,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 10.524584
+    },
+    {
+      "round": 27,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.91979
+    },
+    {
+      "round": 27,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 451.01660000000004
+    },
+    {
+      "round": 27,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4998.625
+    },
+    {
+      "round": 27,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4041.25
+    },
+    {
+      "round": 27,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2395
+    },
+    {
+      "round": 28,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.49125
+    },
+    {
+      "round": 28,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.223125
+    },
+    {
+      "round": 28,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 313.0666
+    },
+    {
+      "round": 28,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 4207.208
+    },
+    {
+      "round": 28,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2214.542
+    },
+    {
+      "round": 28,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2379.917
+    },
+    {
+      "round": 28,
+      "position": 1,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 13.580084000000001
+    },
+    {
+      "round": 28,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 14.51625
+    },
+    {
+      "round": 28,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 507.075
+    },
+    {
+      "round": 28,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 3854.25
+    },
+    {
+      "round": 28,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2322.708
+    },
+    {
+      "round": 28,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2448.667
+    },
+    {
+      "round": 28,
+      "position": 2,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 11.149082
+    },
+    {
+      "round": 28,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 14.68
+    },
+    {
+      "round": 28,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 425.0584
+    },
+    {
+      "round": 28,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4772.416
+    },
+    {
+      "round": 28,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 3660.875
+    },
+    {
+      "round": 28,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2452.625
+    },
+    {
+      "round": 28,
+      "position": 3,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.049084
+    },
+    {
+      "round": 28,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.574165
+    },
+    {
+      "round": 28,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.8
+    },
+    {
+      "round": 28,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.292
+    },
+    {
+      "round": 28,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 557
+    },
+    {
+      "round": 28,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 87843.334
+    },
+    {
+      "round": 29,
+      "position": 0,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 12.495916
+    },
+    {
+      "round": 29,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 16.47646
+    },
+    {
+      "round": 29,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 453.675
+    },
+    {
+      "round": 29,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4319.542
+    },
+    {
+      "round": 29,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 1640.75
+    },
+    {
+      "round": 29,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2713.708
+    },
+    {
+      "round": 29,
+      "position": 1,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 16.2455
+    },
+    {
+      "round": 29,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 15.144794999999998
+    },
+    {
+      "round": 29,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 484.6166
+    },
+    {
+      "round": 29,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 4223.125
+    },
+    {
+      "round": 29,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 4465.291
+    },
+    {
+      "round": 29,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2394.125
+    },
+    {
+      "round": 29,
+      "position": 2,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.049334
+    },
+    {
+      "round": 29,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.57229
+    },
+    {
+      "round": 29,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.8918
+    },
+    {
+      "round": 29,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.25
+    },
+    {
+      "round": 29,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 545.084
+    },
+    {
+      "round": 29,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 87530.75
+    },
+    {
+      "round": 29,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.4785
+    },
+    {
+      "round": 29,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.123125
+    },
+    {
+      "round": 29,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 347.3918
+    },
+    {
+      "round": 29,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 4074.375
+    },
+    {
+      "round": 29,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1813.708
+    },
+    {
+      "round": 29,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2554.458
+    },
+    {
+      "round": 30,
+      "position": 0,
+      "workload": "total",
+      "backend": "native-process",
+      "perCallUs": 11.45575
+    },
+    {
+      "round": 30,
+      "position": 0,
+      "workload": "average-1000",
+      "backend": "native-process",
+      "perCallUs": 15.238335
+    },
+    {
+      "round": 30,
+      "position": 0,
+      "workload": "average-100000",
+      "backend": "native-process",
+      "perCallUs": 501.7832
+    },
+    {
+      "round": 30,
+      "position": 0,
+      "workload": "average-1000000",
+      "backend": "native-process",
+      "perCallUs": 5033.167
+    },
+    {
+      "round": 30,
+      "position": 0,
+      "workload": "typed-1000000",
+      "backend": "native-process",
+      "perCallUs": 5479.375
+    },
+    {
+      "round": 30,
+      "position": 0,
+      "workload": "spin-2000000",
+      "backend": "native-process",
+      "perCallUs": 2424.292
+    },
+    {
+      "round": 30,
+      "position": 1,
+      "workload": "total",
+      "backend": "typescript",
+      "perCallUs": 0.048084
+    },
+    {
+      "round": 30,
+      "position": 1,
+      "workload": "average-1000",
+      "backend": "typescript",
+      "perCallUs": 0.57396
+    },
+    {
+      "round": 30,
+      "position": 1,
+      "workload": "average-100000",
+      "backend": "typescript",
+      "perCallUs": 53.85
+    },
+    {
+      "round": 30,
+      "position": 1,
+      "workload": "average-1000000",
+      "backend": "typescript",
+      "perCallUs": 538.459
+    },
+    {
+      "round": 30,
+      "position": 1,
+      "workload": "typed-1000000",
+      "backend": "typescript",
+      "perCallUs": 554.459
+    },
+    {
+      "round": 30,
+      "position": 1,
+      "workload": "spin-2000000",
+      "backend": "typescript",
+      "perCallUs": 87001.167
+    },
+    {
+      "round": 30,
+      "position": 2,
+      "workload": "total",
+      "backend": "wasm-thread",
+      "perCallUs": 0.479666
+    },
+    {
+      "round": 30,
+      "position": 2,
+      "workload": "average-1000",
+      "backend": "wasm-thread",
+      "perCallUs": 3.191045
+    },
+    {
+      "round": 30,
+      "position": 2,
+      "workload": "average-100000",
+      "backend": "wasm-thread",
+      "perCallUs": 305.90819999999997
+    },
+    {
+      "round": 30,
+      "position": 2,
+      "workload": "average-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 3745.125
+    },
+    {
+      "round": 30,
+      "position": 2,
+      "workload": "typed-1000000",
+      "backend": "wasm-thread",
+      "perCallUs": 1806.542
+    },
+    {
+      "round": 30,
+      "position": 2,
+      "workload": "spin-2000000",
+      "backend": "wasm-thread",
+      "perCallUs": 2420.792
+    },
+    {
+      "round": 30,
+      "position": 3,
+      "workload": "total",
+      "backend": "wasm-worker",
+      "perCallUs": 19.664668000000002
+    },
+    {
+      "round": 30,
+      "position": 3,
+      "workload": "average-1000",
+      "backend": "wasm-worker",
+      "perCallUs": 15.209584999999999
+    },
+    {
+      "round": 30,
+      "position": 3,
+      "workload": "average-100000",
+      "backend": "wasm-worker",
+      "perCallUs": 453.5084
+    },
+    {
+      "round": 30,
+      "position": 3,
+      "workload": "average-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 4214.5
+    },
+    {
+      "round": 30,
+      "position": 3,
+      "workload": "typed-1000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2703.542
+    },
+    {
+      "round": 30,
+      "position": 3,
+      "workload": "spin-2000000",
+      "backend": "wasm-worker",
+      "perCallUs": 2398.709
+    }
+  ],
+  "coldRaw": {
+    "compileUs": [
+      404,
+      438.417,
+      201.167,
+      205.125,
+      186.084,
+      169.791,
+      172.25,
+      187.833,
+      171.792,
+      169.375,
+      149.541,
+      169.958,
+      175.625,
+      222.5,
+      154.125,
+      163.167,
+      178.958,
+      175.833,
+      157.083,
+      181.167,
+      162.917,
+      149.042,
+      237.333,
+      162.834,
+      168.125,
+      160.708,
+      175.666,
+      185.708,
+      150.875,
+      193.25
+    ],
+    "instantiateUs": [
+      143.916,
+      72.833,
+      790.459,
+      57.708,
+      75.667,
+      58.125,
+      51.125,
+      71.083,
+      711.709,
+      56.917,
+      68.458,
+      56,
+      55.416,
+      66.917,
+      56.958,
+      50.792,
+      66.916,
+      730.416,
+      54.875,
+      64.459,
+      49.334,
+      52.208,
+      81.542,
+      54.916,
+      50.375,
+      689.708,
+      57.458,
+      68.75,
+      47.5,
+      55.875
+    ],
+    "firstCallUs": [
+      1915.208,
+      391.666,
+      331.083,
+      912.875,
+      254.166,
+      927.917,
+      991.958,
+      257.75,
+      273.042,
+      1050.166,
+      254.541,
+      878.709,
+      927.167,
+      213.125,
+      850.708,
+      880.75,
+      240.667,
+      265.25,
+      952.625,
+      223.458,
+      906.541,
+      795.125,
+      217.917,
+      946.083,
+      246.958,
+      278.916,
+      827.625,
+      213.583,
+      949.333,
+      294.75
+    ],
+    "spawnFirstCallUs": [
+      3176.125,
+      1576.875,
+      1460.791,
+      1618.167,
+      1527.5,
+      1481.042,
+      1493.333,
+      1478.209,
+      1512.042,
+      1583.25,
+      1427.792,
+      1399.833,
+      1581.458,
+      1341.958,
+      1550.083,
+      1490.417,
+      1386.583,
+      1517.333,
+      1525.5,
+      1425.333,
+      1388.917,
+      1365.333,
+      1440.375,
+      1396.458,
+      1470.083,
+      1410.833,
+      1434.375,
+      1478.416,
+      1460.167,
+      1326.542
+    ]
+  }
+}
