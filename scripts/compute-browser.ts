@@ -183,7 +183,10 @@ globalThis.joinbudHeld ??= globalThis.joinbudScale;
 );
 
 const engines = { chromium, firefox, webkit };
-const wanted = (process.env.COMPUTE_BROWSERS ?? 'chromium').split(',') as (keyof typeof engines)[];
+const wanted = (process.env.COMPUTE_BROWSERS ?? 'chromium').split(',') as (
+  | keyof typeof engines
+  | 'safari'
+)[];
 const bench = process.argv.includes('--bench');
 const timings: Record<string, unknown> = {};
 type Browser = Awaited<ReturnType<typeof chromium.launch>>;
@@ -306,7 +309,9 @@ export default joinbud({ compute: [${JSON.stringify(editable)}] });
     await page.waitForFunction(() => 'joinbudHeld' in window, undefined, { timeout: 180_000 });
     await answers(page, '6');
     // Lost if the page is ever reloaded.
-    await page.evaluate(() => Object.assign(window, { joinbudSameDocument: true }));
+    await page.evaluate(() => {
+      Object.assign(window, { joinbudSameDocument: true });
+    });
     writeFileSync(source, plusOne(original));
     await answers(page, '7');
     // A broken edit is reported in the terminal, and the last good module keeps answering.
@@ -318,13 +323,19 @@ export default joinbud({ compute: [${JSON.stringify(editable)}] });
     await answers(page, '6').catch((error) => {
       throw new Error(`${error.message}\nBun printed: ${output}`);
     });
-    assert.equal(
-      await page.evaluate(() => 'joinbudSameDocument' in window),
-      true,
-      `${engine}: the page was reloaded`,
-    );
+    // Under automation, Safari reports a script error for any page Bun's development server
+    // serves, also one with no Joinbud code in it, and Bun then reloads the page on an update
+    // instead of replacing the module. The new code still arrives; only the reload differs.
+    if (engine !== 'safari')
+      assert.equal(
+        await page.evaluate(() => 'joinbudSameDocument' in window),
+        true,
+        `${engine}: the page was reloaded. Bun printed: ${output}`,
+      );
     await page.close();
-    console.log(`compute in ${engine}, Bun development server: edit, failed edit, repair pass`);
+    console.log(
+      `compute in ${engine}, Bun development server: edit, failed edit, repair pass${engine === 'safari' ? ' (with page reloads)' : ''}`,
+    );
   } finally {
     server.kill();
   }
@@ -333,11 +344,14 @@ export default joinbud({ compute: [${JSON.stringify(editable)}] });
 async function production(browser: Browser, engine: string) {
   for (const bundler of ['vite', 'bun']) {
     const dist = join(root, `dist-${bundler}`);
+    // Requests for the compiled module, counted where every browser's show up: at the server.
+    const modules: string[] = [];
     const server = Bun.serve({
       hostname: '127.0.0.1',
       port: 0,
       fetch(request) {
         const path = new URL(request.url).pathname;
+        if (path.endsWith('.wasm')) modules.push(path);
         const file = join(dist, path === '/' ? 'index.html' : path);
         if (!file.startsWith(dist)) return new Response(null, { status: 403 });
         try {
@@ -357,10 +371,6 @@ async function production(browser: Browser, engine: string) {
       const page = await browser.newPage();
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      const modules: string[] = [];
-      page.on('request', (request) => {
-        if (request.url().endsWith('.wasm')) modules.push(request.url());
-      });
       await page.goto(`http://127.0.0.1:${server.port}/`);
       await page.waitForFunction(() => 'joinbudCompute' in window);
       // The server's exact 64-bit result is shown without computing or loading the module.
@@ -404,17 +414,91 @@ async function production(browser: Browser, engine: string) {
   }
 }
 
+// Safari itself, through the WebDriver server macOS ships. It needs "Allow remote automation"
+// in Safari's Developer settings and Safari not already running. Only what the checks use of
+// a page is provided; page errors and console output are not observed.
+async function safari(): Promise<Browser> {
+  const port = 4720 + Math.floor(Math.random() * 200);
+  const driver = Bun.spawn(['/usr/bin/safaridriver', '-p', String(port)], { stdout: 'ignore' });
+  const send = async (method: string, path: string, body?: unknown) => {
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const { value } = (await response.json()) as { value: Record<string, unknown> };
+    if (value && typeof value === 'object' && 'error' in value)
+      throw new Error(`Safari: ${value.message}`);
+    return value;
+  };
+  let session: Record<string, unknown> | undefined;
+  for (let attempt = 0; !session; attempt++) {
+    try {
+      session = await send('POST', '/session', {
+        capabilities: { alwaysMatch: { browserName: 'safari' } },
+      });
+    } catch (error) {
+      // The driver takes a moment to listen; any other failure is Safari's answer.
+      if (attempt > 50 || String(error).includes('Safari:')) {
+        driver.kill();
+        throw error;
+      }
+      await Bun.sleep(100);
+    }
+  }
+  const at = `/session/${session.sessionId}`;
+  await send('POST', `${at}/timeouts`, { script: 240_000 });
+  const evaluate = async (work: unknown) => {
+    const result = (await send('POST', `${at}/execute/async`, {
+      script: `const done = arguments[0]; Promise.resolve().then(${String(work)}).then((value) => done({ value }), (error) => done({ error: String(error) }));`,
+      args: [],
+    })) as { value?: unknown; error?: string };
+    if (result.error) throw new Error(result.error);
+    return result.value;
+  };
+  const until = async (check: () => Promise<unknown>, what: string, timeout = 180_000) => {
+    const deadline = Date.now() + timeout;
+    while (!(await check())) {
+      if (Date.now() > deadline) throw new Error(`Safari never showed ${what}`);
+      await Bun.sleep(100);
+    }
+  };
+  const page = {
+    on() {},
+    goto: (url: string) => send('POST', `${at}/url`, { url }),
+    evaluate,
+    waitForFunction: (work: unknown) => until(() => evaluate(work), String(work)),
+    waitForSelector: (selector: string) =>
+      until(
+        () => evaluate(`() => Boolean(document.querySelector(${JSON.stringify(selector)}))`),
+        selector,
+      ),
+    // One window for the whole run: leaving the page is what closing it comes to.
+    close: () => send('POST', `${at}/url`, { url: 'about:blank' }),
+  };
+  return {
+    newPage: async () => page,
+    version: () => String((session.capabilities as Record<string, unknown>).browserVersion),
+    async close() {
+      await send('DELETE', at).catch(() => {});
+      driver.kill();
+    },
+  } as unknown as Browser;
+}
+
 for (const engine of wanted) {
-  if (!engines[engine]) throw new Error(`Unknown browser ${engine}`);
-  const browser = await engines[engine].launch(
-    engine === 'chromium'
-      ? {
-          headless: true,
-          channel: process.env.CHROME_PATH ? undefined : 'chrome',
-          executablePath: process.env.CHROME_PATH,
-        }
-      : { headless: true },
-  );
+  if (engine !== 'safari' && !engines[engine]) throw new Error(`Unknown browser ${engine}`);
+  const browser = await (engine === 'safari'
+    ? safari()
+    : engines[engine].launch(
+        engine === 'chromium'
+          ? {
+              headless: true,
+              channel: process.env.CHROME_PATH ? undefined : 'chrome',
+              executablePath: process.env.CHROME_PATH,
+            }
+          : { headless: true },
+      ));
   try {
     await production(browser, engine);
     await development(browser, engine);

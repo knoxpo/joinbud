@@ -194,7 +194,7 @@ Open limits:
 - A second save of the same Rust file within about 50 ms of the first can be missed by Vite's file watcher until the next save.
 - `@joinbud/bun`: the worker script assumes chunks in the output root. Under Bun's development server a build error shows in the terminal, not in the page.
 - `joinbud compute build` does not run the optimizer and does not read the module's export list back.
-- Browsers: Chromium, Firefox and WebKit builds pass. Safari itself is untested: its automation is switched off on the development machine and needs the owner to allow it.
+- Browsers: Chromium, Firefox and WebKit builds pass, and so does Safari 27.0 itself, driven through `safaridriver` with `COMPUTE_BROWSERS=safari bun run test:compute:browser` (local only; it needs "Allow remote automation" switched on and Safari not running). In Safari under automation, any page served by Bun's development server reports a script error, also a page with no Joinbud code, and Bun then reloads the page on an update instead of replacing the module. The new code arrives either way. The Vite development server replaces it in place in Safari. Page errors and console output are not observed in the Safari run.
 - The foreign target is built, not run. No Linux or Windows cross build was tried.
 - Windows is exercised by the `compute-windows` CI job. The git-dependency, optimizer and target-triple tests are skipped there.
 - Rust diagnostics in the editor describe the saved crate.

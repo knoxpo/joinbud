@@ -27,25 +27,25 @@ The architecture guide includes fourteen diagrams recovered from the v1.1 PRD, t
 
 Compute is optional and experimental. "Tested" means an automated test in this repository runs it; anything else is expected to work and unverified. "Pending" means a CI job was added and its result is not known yet; it is not a claim of support.
 
-| Target                                      | State    | Evidence                                                                                                                   |
-| ------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Build on macOS arm64                        | Tested   | Local runs of every compute test                                                                                           |
-| Build on Linux x64 (Ubuntu 24.04)           | Tested   | The Foundation CI job, including the Chromium run                                                                          |
-| Build on Windows                            | Pending  | Exercised by the `compute-windows` CI job (windows-2025) added in this change; result pending. Not claimed                 |
-| Vite production build                       | Tested   | `tests/compute-build.test.ts`                                                                                              |
-| Vite development server                     | Tested   | `tests/compute-hmr.test.ts`; `bun run test:compute:browser` drives a page through an edit, a broken edit and a repair      |
-| Bun `build()`                               | Tested   | `tests/compiler-bun.test.ts`; live set only                                                                                |
-| Bun plain plugin in `Bun.build`             | Tested   | The same test; live set only                                                                                               |
-| Bun development server                      | Limited  | Links every eligible export; compute is not hot-replaced                                                                   |
-| WebAssembly in Chromium, Vite and Bun build | Tested   | `bun run test:compute:browser`: thread, worker, cancellation, hydration. Local run in Chrome 159; Chromium in CI           |
-| WebAssembly in Firefox, Vite and Bun build  | Tested   | The same script with `COMPUTE_BROWSERS=firefox`. Local run in Playwright's Firefox 162; a CI step was added in this change |
-| WebAssembly in WebKit, Vite and Bun build   | Tested   | The same script with `COMPUTE_BROWSERS=webkit`. Local run in Playwright's WebKit 27.2; a CI step was added in this change  |
-| WebAssembly in Safari                       | Untested | No run: Safari's remote automation is off on the development machine. The WebKit build above is not Safari itself          |
-| WebAssembly on a Bun server                 | Tested   | `tests/compute-resource.test.ts`, `tests/compute-process.test.ts`                                                          |
-| WebAssembly on a Node server                | Tested   | `tests/compute-process.test.ts` runs the built server bundle under Node                                                    |
-| Bun single-file executable                  | Tested   | The same test                                                                                                              |
-| Native process, host platform               | Tested   | `tests/compute-process.test.ts` on macOS arm64 and Linux x64                                                               |
-| Native process, cross-compiled              | Built    | `tests/compute-build.test.ts` builds `x86_64-apple-darwin` on Apple silicon and checks the file's CPU type; it is not run  |
-| Native process on Windows                   | Tested   | The `compute-windows` CI job. The stray-output test is skipped there                                                       |
+| Target                                      | State   | Evidence                                                                                                                   |
+| ------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Build on macOS arm64                        | Tested  | Local runs of every compute test                                                                                           |
+| Build on Linux x64 (Ubuntu 24.04)           | Tested  | The Foundation CI job, including the Chromium run                                                                          |
+| Build on Windows                            | Pending | Exercised by the `compute-windows` CI job (windows-2025) added in this change; result pending. Not claimed                 |
+| Vite production build                       | Tested  | `tests/compute-build.test.ts`                                                                                              |
+| Vite development server                     | Tested  | `tests/compute-hmr.test.ts`; `bun run test:compute:browser` drives a page through an edit, a broken edit and a repair      |
+| Bun `build()`                               | Tested  | `tests/compiler-bun.test.ts`; live set only                                                                                |
+| Bun plain plugin in `Bun.build`             | Tested  | The same test; live set only                                                                                               |
+| Bun development server                      | Limited | Links every eligible export; compute is not hot-replaced                                                                   |
+| WebAssembly in Chromium, Vite and Bun build | Tested  | `bun run test:compute:browser`: thread, worker, cancellation, hydration. Local run in Chrome 159; Chromium in CI           |
+| WebAssembly in Firefox, Vite and Bun build  | Tested  | The same script with `COMPUTE_BROWSERS=firefox`. Local run in Playwright's Firefox 162; a CI step was added in this change |
+| WebAssembly in WebKit, Vite and Bun build   | Tested  | The same script with `COMPUTE_BROWSERS=webkit`. Local run in Playwright's WebKit 27.2; a CI step was added in this change  |
+| WebAssembly in Safari                       | Tested  | The same script with `COMPUTE_BROWSERS=safari`, through `safaridriver`. Local run in Safari 27.0; not in CI                |
+| WebAssembly on a Bun server                 | Tested  | `tests/compute-resource.test.ts`, `tests/compute-process.test.ts`                                                          |
+| WebAssembly on a Node server                | Tested  | `tests/compute-process.test.ts` runs the built server bundle under Node                                                    |
+| Bun single-file executable                  | Tested  | The same test                                                                                                              |
+| Native process, host platform               | Tested  | `tests/compute-process.test.ts` on macOS arm64 and Linux x64                                                               |
+| Native process, cross-compiled              | Built   | `tests/compute-build.test.ts` builds `x86_64-apple-darwin` on Apple silicon and checks the file's CPU type; it is not run  |
+| Native process on Windows                   | Tested  | The `compute-windows` CI job. The stray-output test is skipped there                                                       |
 
 Toolchain: the Rust version in `compute/rust-toolchain.toml` with the `wasm32-unknown-unknown` target. `wasm-opt` (Binaryen) is optional, through `computeOptimize`; tested with Binaryen 134 where it is installed. A cross-compiled native executable needs its Rust target and a linker for it.
