@@ -53,6 +53,14 @@ async function verify() {
   // Section overviews are card lists, not code.
   for (const url of ['/docs/api', '/docs/examples'])
     assert.ok(published.pages.find((p) => p.url === url)?.cards?.length, `Missing overview ${url}`);
+  // Agents read llms.txt instead of the JavaScript site: every page is listed and every link resolves.
+  const llms = await readFile(join(dist, 'llms.txt'), 'utf8');
+  const base = (process.env.DOCS_URL || process.env.DOCS_BASE || '').replace(/\/$/, '');
+  const listed = [...llms.matchAll(/\]\(([^)]+\.md)\)/g)].map((match) => match[1]);
+  assert.equal(listed.length, published.pages.length);
+  for (const link of listed)
+    assert.ok(await Bun.file(join(dist, link.slice(base.length))).exists(), `Broken ${link}`);
+  assert.ok((await readFile(join(dist, 'llms-full.txt'), 'utf8')).includes('# Quick start'));
   const index = restoreSearch(published.search);
   assert.ok(index.search('signal').some((id) => published.pages[Number(id)].title === 'signal'));
   assert.equal(index.search('thereisnosuchsymbol').length, 0);

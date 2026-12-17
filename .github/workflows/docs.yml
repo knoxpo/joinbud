@@ -37,6 +37,8 @@ jobs:
       - name: Generate, check and build the documentation
         env:
           DOCS_BASE: ${{ steps.pages.outputs.base_path && format('{0}/', steps.pages.outputs.base_path) || '/' }}
+          # Absolute links in llms.txt and the per-page Markdown.
+          DOCS_URL: ${{ steps.pages.outputs.base_url }}
         run: bun run docs:build
       - name: Exercise the documentation in Chrome
         if: github.event_name == 'pull_request'
