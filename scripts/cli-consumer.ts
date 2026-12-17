@@ -125,6 +125,11 @@ async function verify() {
   rmSync(first, { recursive: true });
   run([cli, 'create', app], scratch, /existing directories/);
   const original = JSON.parse(read('package.json'));
+  // A new project carries the agent guide, stamped with the CLI's release.
+  assert.match(
+    read('AGENTS.md'),
+    /^# Agent guide\n\n[^\n]+\n\nWritten for Joinbud \d+\.\d+\.\d+\S*\.\n/,
+  );
   const vendor = join(app, '.joinbud/packages');
   for (const name of ['forms', 'devtools', 'resource']) {
     run(

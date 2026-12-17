@@ -322,6 +322,12 @@ fn write_template(dest: &Path, manifest: &Value) -> io::Result<()> {
         fs::create_dir_all(path.parent().unwrap_or(dest))?;
         fs::write(path, text)?;
     }
+    // The documentation's agent guide, stamped with the release this CLI belongs to.
+    fs::write(
+        dest.join("AGENTS.md"),
+        include_str!("../templates/app/AGENTS.md")
+            .replace("{{version}}", env!("CARGO_PKG_VERSION")),
+    )?;
     write_json(&dest.join("package.json"), manifest)
 }
 fn dependency_section(pkg: &str) -> &'static str {

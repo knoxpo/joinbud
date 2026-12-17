@@ -6,7 +6,7 @@
       "sections": [
         {
           "title": "Getting started",
-          "pages": ["index", "installation", "quick-start", "compared"]
+          "pages": ["index", "installation", "quick-start", "agents", "compared"]
         },
         {
           "title": "Concepts",

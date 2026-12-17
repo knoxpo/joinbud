@@ -32,7 +32,7 @@ Application commands run in the nearest directory, at or above the current one, 
 joinbud create my-app
 ```
 
-Creates `my-app` with a counter application, a route file, a test, a benchmark script and Vite and TypeScript configuration. See the [quick start](quick-start.md#project-layout) for the layout. The directory name must contain only letters, digits, dashes and underscores, and must not exist yet: `create` never modifies an existing directory. The project is written to a temporary sibling directory first and moved into place only when it is complete.
+Creates `my-app` with a counter application, a route file, a test, a benchmark script and Vite and TypeScript configuration. It also writes `AGENTS.md`, the [agent guide](agents.md) for coding agents that work in the project. See the [quick start](quick-start.md#project-layout) for the layout. The directory name must contain only letters, digits, dashes and underscores, and must not exist yet: `create` never modifies an existing directory. The project is written to a temporary sibling directory first and moved into place only when it is complete.
 
 By default, the `@joinbud/*` dependencies use a `^` range matching the CLI version. Two flags change where packages come from:
 

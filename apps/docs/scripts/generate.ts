@@ -486,7 +486,12 @@ await writeFile(
   join(output, 'reference.json'),
   JSON.stringify({ pages, search, tree, ...(await releases()) }),
 );
-await writeLlms(pages, guideMarkdown, output);
+await writeLlms(
+  pages,
+  guideMarkdown,
+  output,
+  process.argv.includes('--check') ? 'check' : process.argv.includes('--live') ? 'skip' : 'write',
+);
 const snapshotPath = join(docsDir, 'api-inventory.json');
 const snapshot = inventorySnapshot(entries, exampleUrl);
 if (process.argv.includes('--check')) {
