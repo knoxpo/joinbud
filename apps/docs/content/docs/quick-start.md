@@ -31,6 +31,7 @@ The new project depends on `@joinbud/signals`, `@joinbud/di`, `@joinbud/react` a
 
 ```text
 my-app/
+├── AGENTS.md             # how coding agents should write Joinbud code
 ├── index.html            # Vite entry document
 ├── joinbud.routes.json   # route generation config: {"entry":"src/routes.ts"}
 ├── package.json          # test and bench scripts, pinned dependencies
