@@ -453,8 +453,8 @@ test('PRD 14.5 step 8: the linked module is read back and must export exactly th
         });
         expect(real.optimizer).toMatch(/^wasm-opt version \d+/);
         expect(real.bytes.length).toBeLessThan(plain.bytes.length);
-        expect(functions(real.bytes)).toEqual([TOTAL, 'jb_alloc', 'jb_free']);
-        await WebAssembly.instantiate(real.bytes, {});
+        expect(functions(new Uint8Array(real.bytes))).toEqual([TOTAL, 'jb_alloc', 'jb_free']);
+        await WebAssembly.instantiate(new Uint8Array(real.bytes), {});
       }
       // A foreign target, where one is installed: Intel macOS from Apple silicon. The file
       // is a 64-bit Mach-O for x86_64, which this machine did not build for itself.

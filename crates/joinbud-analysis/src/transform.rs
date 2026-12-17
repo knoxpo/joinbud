@@ -37,6 +37,13 @@ struct Transform<'s> {
     hooks: BTreeMap<&'static str, String>,
     errors: Vec<Problem>,
     recognized: BTreeSet<u32>,
+    /// Exported services of this module that a whole-program proof closed, with the members
+    /// other modules take from them.
+    closed: BTreeMap<String, Vec<String>>,
+    /// What this module does with each binding it imports by name, for that proof.
+    uses: Vec<Value>,
+    /// Exported services whose members could be pruned if the program proves closed.
+    services: Vec<String>,
 }
 impl Transform<'_> {
     fn bound(&self, expr: &Expression<'_>) -> Option<(&str, &str)> {
@@ -363,6 +370,19 @@ impl<'a> Visit<'a> for RenderCalls<'_, '_> {
 /// # Errors
 /// Fails on invalid source or unsupported marked component syntax. No partial edits are returned.
 pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
+    transform_closed(file, source, BTreeMap::new())
+}
+
+/// [`transform`], given the exported services of this module that the build proved closed:
+/// every module that imports one only injects it and reads the named members listed.
+///
+/// # Errors
+/// As [`transform`].
+pub fn transform_closed(
+    file: &Path,
+    source: &str,
+    closed: BTreeMap<String, Vec<String>>,
+) -> Result<Value, String> {
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),
@@ -379,7 +399,7 @@ pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
     }
     let program = &parsed.program;
     let sem = SemanticBuilder::new_compiler().build(program).semantic;
-    let mut out = inspect(file, program, sem.scoping());
+    let mut out = inspect(file, program, sem.scoping(), closed);
     if !out.errors.is_empty() {
         return Err(out
             .errors
@@ -408,15 +428,20 @@ pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
             &format!("\nimport {{ {spec} }} from '@joinbud/react';\n{state}"),
         );
     }
-    Ok(json!({"edits":out.edits,"providers":out.providers}))
+    Ok(json!({"edits":out.edits,"providers":out.providers,"uses":out.uses,"services":out.services}))
 }
 
 /// Run the same rules on an already parsed, symbol-resolved editor snapshot.
 pub(crate) fn diagnostics(file: &Path, program: &Program<'_>, scope: &Scoping) -> Vec<Problem> {
-    inspect(file, program, scope).errors
+    inspect(file, program, scope, BTreeMap::new()).errors
 }
 
-fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transform<'s> {
+fn inspect<'s>(
+    file: &Path,
+    program: &Program<'_>,
+    scope: &'s Scoping,
+    closed: BTreeMap<String, Vec<String>>,
+) -> Transform<'s> {
     let mut out = Transform {
         scope,
         imports: HashMap::new(),
@@ -429,6 +454,9 @@ fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transf
         hooks: BTreeMap::new(),
         errors: vec![],
         recognized: BTreeSet::new(),
+        closed,
+        uses: vec![],
+        services: vec![],
     };
     for stmt in &program.body {
         if let Statement::ImportDeclaration(i) = stmt
@@ -646,9 +674,48 @@ impl Transform<'_> {
     /// the object keeps its shape; only the initializer goes.
     fn prune_members(&mut self, program: &Program<'_>, file: &Path) {
         let mut found = Vec::new();
+        // Named imports: what this module does with each is reported, so the build can prove
+        // a service exported elsewhere closed.
+        let mut imported = Vec::new();
         for stmt in &program.body {
-            let Statement::VariableDeclaration(v) = stmt else {
-                continue;
+            let (v, exported) = match stmt {
+                Statement::VariableDeclaration(v) => (v, false),
+                Statement::ExportDeclaration(e) => match &e.declaration {
+                    Declaration::VariableDeclaration(v) => (v, true),
+                    _ => continue,
+                },
+                Statement::ExportFromDeclaration(e) => {
+                    // `export { S } from './m'` hands S on to anyone.
+                    for spec in &e.specifiers {
+                        self.uses.push(json!({"source":e.source.value.as_str(),"name":spec.local.name().to_string(),"escape":true}));
+                    }
+                    continue;
+                }
+                Statement::ExportAllDeclaration(e) => {
+                    self.uses
+                        .push(json!({"source":e.source.value.as_str(),"name":"*","escape":true}));
+                    continue;
+                }
+                Statement::ImportDeclaration(i) if !i.import_kind.is_type() => {
+                    for spec in i.specifiers.iter().flatten() {
+                        let source = i.source.value.as_str().unwrap_or_default().to_string();
+                        match spec {
+                            ImportDeclarationSpecifier::ImportSpecifier(s)
+                                if !s.import_kind.is_type() =>
+                            {
+                                if let Some(sym) = s.local.symbol_id.get() {
+                                    imported.push((sym, source, s.imported.name().to_string()));
+                                }
+                            }
+                            ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => self
+                                .uses
+                                .push(json!({"source":source,"name":"*","escape":true})),
+                            _ => {}
+                        }
+                    }
+                    continue;
+                }
+                _ => continue,
             };
             for d in &v.declarations {
                 if let (
@@ -659,14 +726,25 @@ impl Transform<'_> {
                     && let Some(sym) = id.symbol_id.get()
                     && let Some(factory) = call.arguments.first().and_then(|a| a.as_expression())
                 {
+                    if exported {
+                        self.services.push(id.name.to_string());
+                        // Exported: anyone may hold it, unless the build proved otherwise.
+                        if !self.closed.contains_key(id.name.as_str()) {
+                            continue;
+                        }
+                    }
                     found.push((sym, id.name.to_string(), factory_object(factory)));
                 }
             }
         }
-        if found.is_empty() {
+        if found.is_empty() && imported.is_empty() {
             return;
         }
-        let services: HashSet<SymbolId> = found.iter().map(|f| f.0).collect();
+        let services: HashSet<SymbolId> = found
+            .iter()
+            .map(|f| f.0)
+            .chain(imported.iter().map(|i| i.0))
+            .collect();
         let mut uses = ServiceUse {
             transform: self,
             services: &services,
@@ -683,18 +761,39 @@ impl Transform<'_> {
             accessed,
             ..
         } = uses;
-        for (sym, name, object) in found {
-            let name_key = format!("{}#{}", file.display(), name);
-            let key = &name_key;
+        // For one descriptor: how often it is referenced, how often injected, how often only
+        // a member is taken, whether every held instance is only asked for members, and which.
+        let scope = self.scope;
+        let usage = |sym: SymbolId| {
             let (calls, taken) = injects.get(&sym).copied().unwrap_or_default();
-            let references = self.scope.get_resolved_reference_ids(sym).len();
+            let references = scope.get_resolved_reference_ids(sym).len();
             let mut used = members.get(&sym).cloned().unwrap_or_default();
             let mut held = true;
             for (local, _) in aliases.iter().filter(|(_, service)| **service == sym) {
                 let (count, names) = accessed.get(local).cloned().unwrap_or_default();
-                held &= count == self.scope.get_resolved_reference_ids(*local).len();
+                held &= count == scope.get_resolved_reference_ids(*local).len();
                 used.extend(names);
             }
+            (references, calls, taken, held, used)
+        };
+        for (sym, source, name) in imported {
+            let (references, calls, taken, held, used) = usage(sym);
+            if references == 0 {
+                continue;
+            }
+            let escape = self.retained || calls != references || taken != calls || !held;
+            self.uses.push(if escape {
+                json!({"source":source,"name":name,"escape":true})
+            } else {
+                json!({"source":source,"name":name,"members":used})
+            });
+        }
+        for (sym, name, object) in found {
+            let name_key = format!("{}#{}", file.display(), name);
+            let key = &name_key;
+            let (references, calls, taken, held, mut used) = usage(sym);
+            let elsewhere = self.closed.get(name.as_str()).cloned();
+            used.extend(elsewhere.iter().flatten().cloned());
             let mut this = Mentions::default();
             if let Some(object) = object {
                 this.visit_object_expression(object);
@@ -712,7 +811,7 @@ impl Transform<'_> {
             };
             let reason = if self.retained {
                 Some("dynamic lexical lookup")
-            } else if references == 0 {
+            } else if references == 0 && elsewhere.is_none() {
                 // Nothing injects it; the descriptor decision above already covers it.
                 continue;
             } else if calls != references {
@@ -760,7 +859,7 @@ impl Transform<'_> {
                 }
                 let member = format!("{key}.{}", id.name, key = name_key);
                 if inert {
-                    self.providers.push(json!({"key":member,"action":"prune-member","reason":"no reachable access in a closed module"}));
+                    self.providers.push(json!({"key":member,"action":"prune-member","reason":if elsewhere.is_some(){"no reachable access in a closed program"}else{"no reachable access in a closed module"}}));
                     self.edit(span, &format!("{}: void 0", id.name));
                 } else {
                     self.providers.push(json!({"key":member,"action":"retain","reason":"the initializer may have effects"}));

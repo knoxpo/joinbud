@@ -12,6 +12,7 @@ import {
   computeBindings,
   computeSignature,
   createCompilerHost,
+  type ImportUse,
   liveComputeExports,
   type ProviderDecision,
   type SourceEdit,
@@ -85,12 +86,16 @@ const computeModule = 'virtual:joinbud/compute-module';
 // so the two passes cannot talk through a closure. They share this process-wide record
 // instead: which roots are being analysed, and the live set found per root and environment.
 interface Analysis {
+  /** After an analysis pass: by module id, the exported services proven closed and the members read elsewhere. */
+  closed: Map<string, Map<string, Record<string, string[]>>>;
+  /** The same, while it is being applied to the passes that follow. */
+  apply: Map<string, Map<string, Record<string, string[]>>>;
   active: Set<string>;
   live: Map<string, string[]>;
 }
 const ANALYSIS = Symbol.for('joinbud.compute.analysis');
 const shared = globalThis as { [ANALYSIS]?: Analysis };
-shared[ANALYSIS] ??= { active: new Set(), live: new Map() };
+shared[ANALYSIS] ??= { active: new Set(), live: new Map(), closed: new Map(), apply: new Map() };
 const analysis = shared[ANALYSIS];
 
 interface Artifact {
@@ -323,6 +328,9 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       expected: undefined as string[] | undefined,
       revisions: new Map<string, number>(),
       report: new Map<string, readonly ProviderDecision[]>(),
+      // By module id: what it does with its named imports, and the services it exports.
+      uses: new Map<string, readonly ImportUse[]>(),
+      services: new Map<string, readonly string[]>(),
     };
   }
   function state(name: string) {
@@ -366,18 +374,32 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       let live: string[] | undefined;
       if (twoPass) {
         const inline = resolved?.inlineConfig ?? {};
-        analysis.active.add(root);
-        try {
-          // The same environment as this build, whichever it is, built in memory.
-          const builder = await createBuilder({
-            ...inline,
-            logLevel: 'silent',
-            build: { ...inline.build, write: false, watch: null },
-          });
-          const environment = builder.environments[name];
-          if (environment) await builder.build(environment);
-        } finally {
-          analysis.active.delete(root);
+        analysis.apply.delete(key);
+        const analyse = async () => {
+          analysis.active.add(root);
+          try {
+            // The same environment as this build, whichever it is, built in memory.
+            const builder = await createBuilder({
+              ...inline,
+              logLevel: 'silent',
+              build: { ...inline.build, write: false, watch: null },
+            });
+            const environment = builder.environments[name];
+            if (environment) await builder.build(environment);
+          } finally {
+            analysis.active.delete(root);
+          }
+        };
+        await analyse();
+        // A-31 across modules: the first pass saw every module and who imports what. Where
+        // that closes a service, its unreachable members are pruned, which can free compute
+        // bindings, so the live set is taken from a second pass with the pruning applied.
+        const closed = analysis.closed.get(key);
+        analysis.closed.delete(key);
+        if (closed?.size) {
+          analysis.apply.set(key, closed);
+          await analyse();
+          analysis.closed.delete(key);
         }
         live = analysis.live.get(key);
         analysis.live.delete(key);
@@ -388,6 +410,8 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       s.build = s.host.beginBuild();
       s.revisions.clear();
       s.report.clear();
+      s.uses.clear();
+      s.services.clear();
       s.compute.clear();
       s.artifact = undefined;
       s.process = undefined;
@@ -545,15 +569,45 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 : 'client',
           sourceRevision: revision,
           buildGeneration: build,
+          closed: analysis.apply.get(`${root}\0${this.environment.name}`)?.get(id),
         }),
       );
       s.report.set(sourceId, r.providers);
+      s.uses.set(id, r.uses);
+      if (r.services.length) s.services.set(id, r.services);
       return apply(code, r.edits, id);
     },
     generateBundle: {
       order: 'post',
-      handler(_output, bundle) {
+      async handler(_output, bundle) {
         const s = state(this.environment.name);
+        if (analysis.active.has(root) && s.services.size) {
+          // A service is closed when every module that can name it was compiled here and
+          // only injects it and reads named members. Anything unknown retains it whole.
+          const closed = new Map<string, Record<string, string[]>>();
+          for (const [id, names] of s.services) {
+            const info = this.getModuleInfo(id);
+            if (!info || info.isEntry || info.dynamicImporters.length) continue;
+            const members = new Map<string, Set<string>>(names.map((n) => [n, new Set()]));
+            for (const importer of info.importers) {
+              const uses = s.uses.get(importer);
+              // Not compiled by this plugin: it may do anything with what it imports.
+              if (!uses) {
+                members.clear();
+                break;
+              }
+              for (const use of uses) {
+                if ((await this.resolve(use.source, importer))?.id !== id) continue;
+                if (use.name === '*') members.clear();
+                else if (use.escape || !use.members) members.delete(use.name);
+                else for (const m of use.members) members.get(use.name)?.add(m);
+              }
+            }
+            if (members.size)
+              closed.set(id, Object.fromEntries([...members].map(([n, m]) => [n, [...m].sort()])));
+          }
+          analysis.closed.set(`${root}\0${this.environment.name}`, closed);
+        }
         if (s.compute.size) {
           const code = Object.values(bundle)
             .map((file) => (file.type === 'chunk' ? file.code : ''))

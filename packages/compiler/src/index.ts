@@ -19,6 +19,22 @@ export interface CompilerInput {
   buildGeneration: string;
   /** Complete source text encoded as UTF-8 across the native boundary. */
   source: string;
+  /**
+   * Transform only: exported services of this module that the build proved closed, each with
+   * the members other modules read from it. Unlisted members nothing reaches are pruned.
+   */
+  closed?: Readonly<Record<string, readonly string[]>>;
+}
+/** What a module does with one binding it imports by name. */
+export interface ImportUse {
+  /** The import specifier as written. */
+  source: string;
+  /** The imported name, or `*` for a namespace import or `export *`. */
+  name: string;
+  /** The members read from injected instances, when that is all the module does with it. */
+  members?: readonly string[];
+  /** True when the binding is used in any other way. */
+  escape?: boolean;
 }
 
 /** Measurements returned by the iteration 1.0 native analyzer. */
@@ -57,6 +73,10 @@ export interface CompilerTransform {
   edits: readonly SourceEdit[];
   /** Static descriptor decisions; final bundle inclusion belongs to the host bundler. */
   providers: readonly ProviderDecision[];
+  /** Uses of named imports, for the whole-program proof behind member pruning. */
+  uses: readonly ImportUse[];
+  /** Exported services declared here whose members that proof could prune. */
+  services: readonly string[];
 }
 /** Successful publication of a saved route generation. */
 export interface RouteGeneration {
@@ -229,7 +249,14 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
   let computeRevision = 0;
   async function execute(
     method: 'analyze' | 'generateRoutes' | 'transform' | 'computeDiscover' | 'computeEntry',
-    { sourceId, environment, sourceRevision, buildGeneration, source }: CompilerInput,
+    {
+      sourceId,
+      environment,
+      sourceRevision,
+      buildGeneration,
+      source,
+      closed: proven,
+    }: CompilerInput,
   ) {
     if (closed) throw new Error('Compiler host is closed');
     if (!generation || generation !== buildGeneration) throw new Error('Obsolete build generation');
@@ -263,7 +290,7 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       sessionId,
       method,
       { sourceId, environment, sourceRevision, buildGeneration, contentHash, optionsHash },
-      { source },
+      proven && method === 'transform' ? { source, closed: proven } : { source },
     );
     if (!active) {
       const transport = new Transport(binary, timeoutMs, sessionId, () => {
@@ -310,7 +337,7 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
     },
     async transform(input) {
       const { result, transport } = await execute('transform', input);
-      const { edits, providers, cached } = result;
+      const { edits, providers, cached, uses, services } = result;
       if (
         typeof cached !== 'boolean' ||
         !Array.isArray(edits) ||
@@ -336,7 +363,13 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         transport.stop(error);
         throw error;
       }
-      return { edits, providers, cached };
+      return {
+        edits,
+        providers,
+        cached,
+        uses: Array.isArray(uses) ? uses : [],
+        services: Array.isArray(services) ? services : [],
+      };
     },
     async generateRoutes(root, buildGeneration) {
       const { result, transport } = await execute('generateRoutes', {

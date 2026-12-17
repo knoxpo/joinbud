@@ -131,6 +131,18 @@ test('A-31: an unreachable member of a live service is pruned; an escaped instan
   ]);
 }, 300_000);
 
+test('A-31 across modules: a service every importer only injects is pruned; any other use keeps all', async () => {
+  const pruned = await bundle('cross-service.js', false, true);
+  expect(live(pruned.manifest)).toEqual([TOTAL]);
+  for (const entry of ['escaped', 'lazy', 'barrel'])
+    expect([
+      entry,
+      live((await bundle(`cross-service-${entry}.js`, false, true)).manifest),
+    ]).toEqual([entry, [AVERAGE, TOTAL]]);
+  // Without the compiler nothing is proven.
+  expect(live((await bundle('cross-service.js')).manifest)).toEqual([AVERAGE, TOTAL]);
+}, 600_000);
+
 test('a lazy route keeps the exports only it calls', async () => {
   expect(live((await bundle('lazy.js')).manifest)).toEqual([AVERAGE]);
 }, 300_000);

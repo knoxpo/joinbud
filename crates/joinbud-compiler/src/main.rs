@@ -37,6 +37,9 @@ struct Request {
 #[serde(deny_unknown_fields)]
 struct Source {
     source: String,
+    /// Transform only: exported services the build proved closed, with members used elsewhere.
+    #[serde(default)]
+    closed: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -101,6 +104,7 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                     &h.source_id,
                     &h.options_hash,
                     &input.source,
+                    &input.closed,
                     ANALYZER_VERSION,
                 ))
                 .map_err(|e| e.to_string())?,
@@ -111,9 +115,10 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                 out["cached"] = true.into();
                 return Ok(out);
             }
-            let mut out = joinbud_analysis::transform::transform(
+            let mut out = joinbud_analysis::transform::transform_closed(
                 std::path::Path::new(&h.source_id),
                 &input.source,
+                input.closed,
             )?;
             out["cached"] = false.into();
             let bytes = serde_json::to_vec(&out).map_err(|e| e.to_string())?.len();
