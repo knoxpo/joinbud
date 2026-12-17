@@ -150,7 +150,24 @@ for (const enabled of order) {
       stderr: 'inherit',
     },
   );
+  // A host that never reports would otherwise hold the job until the runner gives up.
+  const stuck = setTimeout(() => {
+    console.error('VS Code did not finish in 5 minutes. Its logs:');
+    Bun.spawnSync(
+      [
+        'sh',
+        '-c',
+        `find "${profile}/logs" -name '*.log' -size +0 -exec sh -c 'echo "--- $1"; tail -n 40 "$1"' _ {} \\;`,
+      ],
+      { stdout: 'inherit', stderr: 'inherit' },
+    );
+    // The command-line launcher is not the editor; the editor is found by its profile.
+    Bun.spawnSync(['pkill', '-f', profile]);
+    child.kill();
+    process.exit(1);
+  }, 5 * 60_000);
   const code = await child.exited;
+  clearTimeout(stuck);
   if (code !== 0 && !existsSync(resultPath)) process.exit(code);
   const report = await Bun.file(resultPath).json();
   if (report.failure) throw Error(report.failure);

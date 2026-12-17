@@ -95,11 +95,12 @@ jobs:
         run: cargo test --locked --manifest-path compute/Cargo.toml
       - name: Compute contract, build, worker, process, resource and hot replacement
         run: bun test tests/compute-contract.test.ts tests/compute-build.test.ts tests/compute-worker.test.ts tests/compute-process.test.ts tests/compute-resource.test.ts tests/compute-hmr.test.ts
-  # What only a Mac can check: Safari itself, Binaryen from Homebrew, a build for another
-  # CPU and for Linux, and the language server inside VS Code.
+  # What only a Mac can check: Safari itself, Binaryen's own macOS build, a build for Linux,
+  # and the language server inside VS Code.
   # The Intel pool, as in the release workflow: Apple-silicon runners are often out of capacity.
   compute-macos:
     runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -111,8 +112,16 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Add the WASM target and static Linux as a foreign target
         run: rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
+      # Homebrew has no bottles for Intel macOS and builds Binaryen from source for half an hour.
       - name: Install Binaryen
-        run: brew install binaryen
+        run: |
+          file=binaryen-version_134.a-x86_64-macos.tar.gz
+          curl -fsSL -o "$RUNNER_TEMP/$file" "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/$file"
+          echo "d79456af91d338282f04bce729445c84da569442b91fb1f0eab2c94175ed99ac  $RUNNER_TEMP/$file" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/binaryen"
+          tar -xzf "$RUNNER_TEMP/$file" --strip-components=1 -C "$RUNNER_TEMP/binaryen"
+          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/binaryen/bin/wasm-opt" --version
       - name: Build the native compiler, the CLI and the packages
         run: cargo build --locked -p joinbud-compiler -p joinbud-cli && bun run build:packages
       - name: Compute builds with Binaryen and foreign targets; Bun builds
@@ -125,3 +134,11 @@ jobs:
           code="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
           "$code" --extensions-dir .tools/editors/vscode-extensions --install-extension biomejs.biome
           VSCODE_CLI="$code" bun run test:editor:vscode
+      - name: Keep the screen when a step fails
+        if: failure()
+        run: screencapture -x "$RUNNER_TEMP/screen.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: compute-macos-screen
+          path: ${{ runner.temp }}/screen.png
