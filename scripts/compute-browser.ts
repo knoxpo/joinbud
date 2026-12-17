@@ -198,7 +198,10 @@ async function answers(page: Awaited<ReturnType<Browser['newPage']>>, value: str
   const deadline = Date.now() + 180_000;
   let last = '';
   while (last !== value) {
-    last = await page.evaluate(() => window.joinbudHeld().catch((e) => `rejected: ${e}`));
+    // A page that is reloading (Safari under Bun's development server) cannot answer yet.
+    last = await page
+      .evaluate(() => window.joinbudHeld().catch((e) => `rejected: ${e}`))
+      .catch((e) => `no answer: ${e}`);
     if (last === value) return;
     if (Date.now() > deadline)
       throw new Error(
@@ -428,7 +431,7 @@ async function safari(): Promise<Browser> {
     });
     const { value } = (await response.json()) as { value: Record<string, unknown> };
     if (value && typeof value === 'object' && 'error' in value)
-      throw new Error(`Safari: ${value.message}`);
+      throw new Error(`Safari: ${value.error} ${value.message ?? ''}`);
     return value;
   };
   let session: Record<string, unknown> | undefined;
