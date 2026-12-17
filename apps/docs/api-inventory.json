@@ -494,6 +494,23 @@
     "examples": ["/docs/examples/compute-errors", "/docs/examples/compute-server"]
   },
   {
+    "name": "callSync",
+    "description": "Call one compute function without a promise, on this thread. Generated bindings call this\nfrom their `<name>Sync` form. The module must be loaded first, see {@link loadCompute}; the\ncall cannot be cancelled, timed out or moved to the worker.",
+    "signature": "export declare function callSync(exportId: string, signature: ComputeSignature, args: readonly unknown[], source?: () => ComputeSource | Promise<ComputeSource>): unknown;",
+    "notes": [
+      "@param exportId - Identity of the binding, `<module>#<rust path>`.",
+      "@param signature - Wire layout of its parameters, result and error value.",
+      "@param args - Arguments in parameter order.",
+      "@param source - Loader of the module this binding was built with. `provideCompute` wins.",
+      "@returns The decoded result. Throws a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors"]
+  },
+  {
     "name": "captureSignalReads",
     "description": "Evaluate against a private dependency set without attaching subscriptions during rendering.",
     "signature": "export declare function captureSignalReads<T>(read: () => T): ReadCapture<T>;",
@@ -666,7 +683,7 @@
   {
     "name": "CompilerInput",
     "description": "A source snapshot belonging to one active build.",
-    "signature": "export interface CompilerInput {\n    sourceId: string;\n    environment: CompilerEnvironment;\n    sourceRevision: number;\n    buildGeneration: string;\n    source: string;\n}",
+    "signature": "export interface CompilerInput {\n    sourceId: string;\n    environment: CompilerEnvironment;\n    sourceRevision: number;\n    buildGeneration: string;\n    source: string;\n    closed?: Readonly<Record<string, readonly string[]>>;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -700,6 +717,12 @@
         "name": "source",
         "description": "Complete source text encoded as UTF-8 across the native boundary.",
         "signature": "source: string;",
+        "notes": []
+      },
+      {
+        "name": "closed",
+        "description": "Transform only: exported services of this module that the build proved closed, each with\nthe members other modules read from it. Unlisted members nothing reaches are pruned.",
+        "signature": "closed?: Readonly<Record<string, readonly string[]>>;",
         "notes": []
       }
     ],
@@ -738,7 +761,7 @@
   {
     "name": "CompilerTransform",
     "description": "Binding-aware native edits and descriptor decisions for one source revision.",
-    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n}",
+    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n    uses: readonly ImportUse[];\n    services: readonly string[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -760,6 +783,18 @@
         "name": "providers",
         "description": "Static descriptor decisions; final bundle inclusion belongs to the host bundler.",
         "signature": "providers: readonly ProviderDecision[];",
+        "notes": []
+      },
+      {
+        "name": "uses",
+        "description": "Uses of named imports, for the whole-program proof behind member pruning.",
+        "signature": "uses: readonly ImportUse[];",
+        "notes": []
+      },
+      {
+        "name": "services",
+        "description": "Exported services declared here whose members that proof could prune.",
+        "signature": "services: readonly string[];",
         "notes": []
       }
     ],
@@ -833,13 +868,13 @@
       },
       {
         "name": "background",
-        "description": "Run in the shared compute worker so this thread stays responsive.",
+        "description": "Run in the shared compute worker so this thread stays responsive. When left out, a call\nwith a `signal` or a `timeoutMs` runs there too, because running WebAssembly can only be\nstopped from another thread. `false` keeps the call on this thread, where it cannot be\nstopped: a cancelled call finishes and its result is dropped, and `timeoutMs` is ignored.",
         "signature": "background?: boolean;",
         "notes": []
       },
       {
         "name": "timeoutMs",
-        "description": "Background calls only: stop the call and reject with `TIMEOUT` after this many milliseconds.",
+        "description": "Stop the call and reject with `TIMEOUT` after this many milliseconds.",
         "signature": "timeoutMs?: number;",
         "notes": []
       }
@@ -919,6 +954,22 @@
       "/docs/examples/state-select",
       "/docs/examples/streaming"
     ]
+  },
+  {
+    "name": "computeDevBindings",
+    "description": "JavaScript source of the development bindings for one compute crate. They are stable\nproxies: they register this generation with the runtime and call through it by name, so a\nfunction imported before an edit reaches the newest module. The module accepts its own hot\nupdate, so replacing it does not reload the page.",
+    "signature": "export declare function computeDevBindings(found: ComputeInterface, generation: number, source: string): string;",
+    "notes": [
+      "@param found - The crate's interface.",
+      "@param generation - Increases with each successful rebuild.",
+      "@param source - A JavaScript expression that loads this generation's compiled module.",
+      "@returns Module source with one exported function per eligible Rust function."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
   },
   {
     "name": "ComputeError",
@@ -2894,6 +2945,42 @@
     "examples": ["/docs/examples/rendering-hydration"]
   },
   {
+    "name": "ImportUse",
+    "description": "What a module does with one binding it imports by name.",
+    "signature": "export interface ImportUse {\n    source: string;\n    name: string;\n    members?: readonly string[];\n    escape?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "source",
+        "description": "The import specifier as written.",
+        "signature": "source: string;",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "The imported name, or `*` for a namespace import or `export *`.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "members",
+        "description": "The members read from injected instances, when that is all the module does with it.",
+        "signature": "members?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "escape",
+        "description": "True when the binding is used in any other way.",
+        "signature": "escape?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "inject",
     "description": "Resolve a required dependency in the active synchronous injection context.",
     "signature": "export declare function inject<T>(key: Token<T>, options?: LookupOptions & {\n    optional?: false;\n}): T;",
@@ -3179,6 +3266,22 @@
       "@param args - Arguments in parameter order, checked against the newest signature.",
       "@param options - Per-call controls.",
       "@returns The decoded result. Rejects with a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
+  },
+  {
+    "name": "invokeSync",
+    "description": "{@link callSync} for a registered module: through its newest generation, once that\ngeneration is loaded on this thread. Development bindings call this.",
+    "signature": "export declare function invokeSync(module: string, exportId: string, args: readonly unknown[]): unknown;",
+    "notes": [
+      "@param module - Module name given to {@link registerCompute}.",
+      "@param exportId - Identity of the binding.",
+      "@param args - Arguments in parameter order.",
+      "@returns The decoded result. Throws a {@link ComputeError}."
     ],
     "packageName": "@joinbud/compute",
     "interfaceTable": false,
@@ -3556,6 +3659,20 @@
     "examples": ["/docs/examples/compute-custom-build"]
   },
   {
+    "name": "loadCompute",
+    "description": "Load the compute module on this thread, so {@link callSync} can be used. Generated bindings\nexport this as `ready`.",
+    "signature": "export declare function loadCompute(source?: () => ComputeSource | Promise<ComputeSource>): Promise<void>;",
+    "notes": [
+      "@param source - Loader of the module the bindings were built with. `provideCompute` wins.",
+      "@returns Resolves once the module is instantiated. Rejects with a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors"]
+  },
+  {
     "name": "LoaderContext",
     "description": "Input and cancellation boundary for one idempotent read.",
     "signature": "export interface LoaderContext<P> {\n    params: P;\n    abortSignal: AbortSignal;\n    attempt: number;\n}",
@@ -3584,6 +3701,20 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "loadRegistered",
+    "description": "Load the newest generation of a registered module on this thread, for {@link invokeSync}.\nA later generation has to be loaded again.",
+    "signature": "export declare function loadRegistered(module: string): Promise<void>;",
+    "notes": [
+      "@param module - Module name given to {@link registerCompute}.",
+      "@returns Resolves once it is instantiated."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
   },
   {
     "name": "LocationAdapter",

@@ -4,6 +4,8 @@ import {
   ComputeError,
   type ComputeSignature,
   invoke,
+  invokeSync,
+  loadRegistered,
   onComputeGeneration,
   registerCompute,
 } from '@joinbud/compute';
@@ -37,6 +39,19 @@ registerCompute('accounting', 2, load, { 'accounting#scale': v1 });
 registerCompute('accounting', 1, load, { 'accounting#scale': v1 });
 // #endregion
 
+// #region sync
+// The synchronous form of a development binding goes through the registry too. It needs the
+// newest generation loaded on this thread, which the binding module's `ready()` does by
+// calling `loadRegistered`. Nothing serves the module in this example, so loading fails.
+let syncBeforeLoad = 'none';
+try {
+  invokeSync('accounting', 'accounting#scale', [2n, 3]);
+} catch (error) {
+  syncBeforeLoad = error instanceof ComputeError ? error.code : 'unexpected';
+}
+const loadWithoutServer = await codeOf(loadRegistered('accounting'));
+// #endregion
+
 // #region contract
 // Generation 3 changes the Rust signature. The old caller's arguments are checked against the
 // new contract, so it gets a clear error instead of sending the wrong bytes.
@@ -52,6 +67,8 @@ stop();
 // #endregion
 
 assert.equal(beforeAnyBuild, 'BACKEND_UNAVAILABLE');
+assert.equal(syncBeforeLoad, 'BACKEND_UNAVAILABLE');
+assert.equal(loadWithoutServer, 'TRANSPORT_ERROR');
 assert.deepEqual(published, [1, 2, 3, 4]);
 assert.equal(afterSignatureChange, 'INPUT_INVALID');
 assert.equal(afterRemoval, 'BACKEND_UNAVAILABLE');

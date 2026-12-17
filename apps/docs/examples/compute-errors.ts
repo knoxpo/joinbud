@@ -1,6 +1,13 @@
 /** Tell apart the ways a compute call can fail, using the runtime directly with no compiled module. */
 import assert from 'node:assert/strict';
-import { type ComputeSignature, call, isComputeError, provideCompute } from '@joinbud/compute';
+import {
+  type ComputeSignature,
+  call,
+  callSync,
+  isComputeError,
+  loadCompute,
+  provideCompute,
+} from '@joinbud/compute';
 
 // #region signature
 // A binding's wire layout: parameters, result, and the error value of a Rust `Result`.
@@ -50,6 +57,26 @@ stop.abort();
 const cancelled = await codeOf(call('accounting#scale', scale, [21n, 2], { signal: stop.signal }));
 // #endregion
 
+// #region sync
+// The synchronous form (`scaleSync` in generated bindings) throws instead of rejecting.
+// Arguments are checked first. Then the module must already be loaded on this thread, which
+// `loadCompute` does; generated bindings export it as `ready()`.
+function syncCodeOf(work: () => unknown) {
+  try {
+    work();
+    return 'none';
+  } catch (error) {
+    return isComputeError(error) ? error.code : 'unexpected';
+  }
+}
+const syncInvalid = syncCodeOf(() => callSync('accounting#scale', scale, [21, 2]));
+const syncNotLoaded = syncCodeOf(() => callSync('accounting#scale', scale, [21n, 2]));
+// Loading reports a failure the same way a first call does.
+const loadFailed = await codeOf(loadCompute());
+// #endregion
+
+assert.deepEqual([syncInvalid, syncNotLoaded], ['INPUT_INVALID', 'BACKEND_UNAVAILABLE']);
+assert.equal(loadFailed, 'TRANSPORT_ERROR');
 assert.deepEqual(
   [notBigint, negative, fraction],
   ['INPUT_INVALID', 'INPUT_INVALID', 'INPUT_INVALID'],
@@ -57,4 +84,4 @@ assert.deepEqual(
 assert.equal(noModule, 'BACKEND_UNAVAILABLE');
 assert.deepEqual([firstLoad, secondLoad], ['TRANSPORT_ERROR', 'TRANSPORT_ERROR']);
 assert.equal(cancelled, 'CANCELLED');
-assert.equal(attempts, 2);
+assert.equal(attempts, 3);

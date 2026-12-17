@@ -174,15 +174,28 @@ Still open against the PRD:
 - **Release record (2.7).** The independent review is recorded in `docs/reviews/phase-2-compute-review.md`; its eight findings are fixed. There is no accepted head and no benchmark tag `bench/p2-rust-compute`; both need the owner's instruction.
 - **Benchmark coverage.** The browser timings are loop averages from page clocks, with no raw observations. The paired compute-disabled check compares bundle bytes, not timings.
 
+After that, the open limits were worked through:
+
+- **Member pruning across modules (A-31).** A service exported for other modules is pruned too, when the build can prove it closed: every module that imports it was compiled by the plugin and only injects it and reads named members. An entry module, a dynamic import of the declaring module, a re-export, a namespace import or an importer the compiler did not see retains it whole. It needs the two-pass compute build of `@joinbud/vite`; a third in-memory pass runs when something was closed, so the linked module matches the final bundle.
+- **Bun's development server.** `@joinbud/bun` rebuilds a crate when a Rust file is saved and the page takes the new module without a reload; a failed build is printed and the last good one keeps answering. Checked in Chrome, Firefox and WebKit by `bun run test:compute:browser`. Finding the cause showed that Bun evaluates the runtime module again on a later update, so the runtime now keeps its development registry in one place shared by every copy.
+- **Stopping a call.** A call with a `signal` or `timeoutMs` runs in the worker unless `background: false` is passed, because running WebAssembly can only be stopped from another thread. Where no worker can be started such a call runs on the calling thread.
+- **Binaryen.** `computeOptimize` was run with Binaryen 134. It rejected the module until the build named the WebAssembly features Rust's baseline uses; that is fixed, and the build test runs `wasm-opt` wherever it is installed.
+- **Cross target.** `x86_64-apple-darwin` was built from Apple silicon by the build test, which checks the file is a Mach-O for that CPU. It is not run.
+- **Editors.** `bun run test:editor:vscode` reads `JB-COMPUTE-001` in a Rust file and `JB-COMPUTE-002` and `-003` in its importer inside VS Code 1.150. The Zed extension now lists Rust, and `bun scripts/zed-test.ts --rust` checks that Zed sends the Rust file to Joinbud and gets `JB-COMPUTE-001` back.
+- **Call cost.** Every binding has a `Sync` form, used after `ready()`, that returns without a promise; a plain call on a loaded module takes the same path inside the promise form. A crate can keep data in a `static` between calls, which the fixture and the benchmark row `kept-1000000` show (583 µs against 551 µs in TypeScript). Scenario `b-compute/4`, archived at `263264f`.
+- **CI.** Both jobs install the `wasm32-unknown-unknown` target; the Windows job passes.
+
 Open limits:
 
-- Member pruning (A-31) is proven within one module. A service injected from another module is retained whole.
-- A call on the calling thread cannot be interrupted. This is a platform limit.
-- `@joinbud/bun`: under Bun's development server every eligible export is linked and compute is not hot-replaced. The worker script assumes chunks in the output root.
-- `computeOptimize` is tested with a stand-in executable. Real Binaryen was not run on the development machine.
-- `computeProcess: { target }` is tested only with the host's own triple. Cross-compilation to a foreign target was not exercised.
+- A `Sync` call and a call kept on the calling thread with `background: false` cannot be interrupted. This is a platform limit.
+- Cross-module member pruning is in `@joinbud/vite` production builds with compute enabled. `@joinbud/bun` and builds without compute prune within one module only.
+- Data a crate keeps in a `static` belongs to one instance. The calling thread and the worker each have their own, and a trap, a hot replacement or a new worker starts empty.
+- A tiny call costs about five times the same work in TypeScript. What is left is the WebAssembly boundary, the encoding and a 64-bit return value.
+- A second save of the same Rust file within about 50 ms of the first can be missed by Vite's file watcher until the next save.
+- `@joinbud/bun`: the worker script assumes chunks in the output root. Under Bun's development server a build error shows in the terminal, not in the page.
 - `joinbud compute build` does not run the optimizer and does not read the module's export list back.
-- Browsers: Chromium, Firefox and WebKit builds pass. Safari itself is untested.
-- Windows is exercised by a CI job added in this change; result pending. Windows support is not claimed. The git-dependency, optimizer and target-triple tests are skipped on Windows.
-- The language server's Rust diagnostics describe the saved crate. They were tested through the server's protocol, not inside VS Code or Zed. Zed sends only TypeScript files to the server.
+- Browsers: Chromium, Firefox and WebKit builds pass. Safari itself is untested: its automation is switched off on the development machine and needs the owner to allow it.
+- The foreign target is built, not run. No Linux or Windows cross build was tried.
+- Windows is exercised by the `compute-windows` CI job. The git-dependency, optimizer and target-triple tests are skipped there.
+- Rust diagnostics in the editor describe the saved crate.
 - Measured on one macOS machine. CI builds and tests the WebAssembly path on Linux.

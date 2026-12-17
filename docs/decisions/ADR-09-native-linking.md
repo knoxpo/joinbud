@@ -76,4 +76,6 @@ Evidence:
 - `bun test tests/compiler-bun.test.ts`: the plain plugin's module exports only the live binding.
 - `cargo test -p joinbud-cli`: `compute build` and the `analyze` compute report.
 
-Open: the optimizer wiring is tested with a stand-in executable, and real Binaryen was not run on the development machine. The target option is tested only with the host's own triple. The git, optimizer and triple tests are skipped on Windows. The Bun development server links every export and does not hot-replace compute.
+The optimizer is run with a stand-in executable everywhere and with Binaryen itself where `wasm-opt` is installed (134 on the development machine); the build names the WebAssembly features Rust's baseline uses, without which Binaryen rejects the module. The target option is tested with the host's own triple and, on Apple silicon, with `x86_64-apple-darwin`, whose output is checked but not run. The Bun development server links every export of a crate, like the Vite one, and hot-replaces it.
+
+Open: the git, optimizer and triple tests are skipped on Windows. No Linux or Windows cross build was tried.

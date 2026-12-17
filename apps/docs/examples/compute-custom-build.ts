@@ -8,6 +8,7 @@ import {
   type ComputeCrate,
   compileComputeEntry,
   computeBindings,
+  computeDevBindings,
   computeSignature,
   createCompilerHost,
   liveComputeExports,
@@ -36,6 +37,10 @@ await writeComputeContract(app, crate);
 // The module your tool serves for `virtual:joinbud/compute/accounting`. The second argument
 // is a JavaScript expression that loads the compiled module; leave it out while analysing.
 const analysed = computeBindings(crate.found, undefined);
+
+// While serving for development, use these instead: stable functions that reach whichever
+// generation was registered last, so a rebuilt module replaces the old one in place.
+const serving = computeDevBindings(crate.found, 1, `() => fetch('/compute.wasm?g=1')`);
 
 // Each binding carries its wire signature: parameters, result, error.
 const scale = crate.found.exports.find((e) => e.name === 'scale');
@@ -73,6 +78,7 @@ async function link(dir: string) {
 const { manifest } = await host.computeEntry([crate.root], live, build);
 host.close();
 assert.match(analysed, /export \{ f\d+ as scale \};/);
+assert.match(serving, /registerCompute\("accounting", 1, /);
 assert.deepEqual(signature, [['i64', 'u32'], 'i64', 'string']);
 assert.deepEqual(live, ['accounting#scale']);
 assert.match(manifest, /crate-type = \["cdylib"\]/);

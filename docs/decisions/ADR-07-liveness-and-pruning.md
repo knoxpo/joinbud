@@ -27,13 +27,14 @@ D-10 asks for dead TS functions, services and branches to be removable, with mem
 - **Members.** The proof is closed over one module (PRD 14.6). It holds when the service is declared at the top level and not exported, every reference to it is the first argument of `inject` from `@joinbud/di`, every such call is the object of a static member access, the initializer of a local that is itself only used that way, or a destructuring with plain keys and no rest, the factory is nothing but one object literal with named fields and methods, and no member mentions `this`.
 - A proven-unused member keeps its key and loses its initializer (`name: void 0`), so the object's shape does not change. Only functions and literals are removed; any other initializer is kept because evaluating it may have effects.
 - When the proof fails the whole object is retained and the compiler report records one `retain` decision under `<file>#<service>.*` with the reason. Pruned members are recorded as `prune-member`.
-- Not covered: a service used from another module, which needs a whole-program proof. Such a service is retained.
+- **Across modules.** An exported service is closed by the build, not by the compiler, which sees one file at a time. The transform reports what each module does with every named import (the members read from injected instances, or that the binding is used some other way) and which services it exports. After the analysis pass of a compute build, `@joinbud/vite` closes a service when the declaring module is not an entry and is never imported dynamically, every importer has such a report, and none of them re-exports it, imports the module as a namespace or uses the binding outside `inject`. The members read anywhere are then passed back to the transform of the declaring module, which blanks the rest. Because that can free compute bindings, a second analysis pass runs with the pruning applied and the live set is taken from it.
+- Not covered: `@joinbud/bun`, builds without compute (there is no analysis pass to learn the importers from) and the development server. There an exported service is retained whole.
 
 ## Alternatives considered
 
 - Compiler-side deletion: duplicates bundler work and risks removing live code the compiler cannot see.
 - Name-based recognition (any function called `service`): rejected by LSP-03/binding rules.
-- Whole-program member pruning: needs a proof across modules that the compiler, which sees one file at a time, cannot make. Deferred.
+- Whole-program member pruning inside the compiler: it sees one file at a time. The bundler's module graph supplies the importers instead.
 
 ## Consequences
 

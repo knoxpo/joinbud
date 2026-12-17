@@ -8,16 +8,17 @@ Reach for it when a calculation is CPU-bound, needs exact 64-bit arithmetic, or 
 
 A call crosses a boundary: arguments are validated and encoded, and the result is decoded. For small or data-heavy calls that cost is larger than the work. Measured on one machine (Apple M5 Max, Bun 1.4.5), against the same function in TypeScript:
 
-| Work                              | TypeScript | Rust, same thread | Rust, worker | Rust, native process |
-| --------------------------------- | ---------: | ----------------: | -----------: | -------------------: |
-| Multiply two integers             |    0.05 µs |           0.28 µs |        13 µs |                11 µs |
-| Average of 1,000 numbers          |    0.57 µs |            1.3 µs |        15 µs |                14 µs |
-| Average of 1,000,000 numbers      |     543 µs |            986 µs |     1,330 µs |             2,120 µs |
-| The same as a `Float64Array`      |     557 µs |            744 µs |     1,180 µs |             1,880 µs |
-| 1,000,000 numbers in and out      |   4,290 µs |          1,200 µs |     1,680 µs |             3,100 µs |
-| 2,000,000 rounds of 64-bit mixing |  91,500 µs |          2,400 µs |     2,410 µs |             2,420 µs |
+| Work                              | TypeScript | Rust, `Sync` form | Rust, same thread | Rust, worker | Rust, native process |
+| --------------------------------- | ---------: | ----------------: | ----------------: | -----------: | -------------------: |
+| Multiply two integers             |    0.05 µs |           0.27 µs |           0.30 µs |        10 µs |                11 µs |
+| Average of 1,000 numbers          |    0.56 µs |            1.2 µs |            1.2 µs |        11 µs |                11 µs |
+| Average of 1,000,000 numbers      |     529 µs |            953 µs |            956 µs |     1,280 µs |             1,760 µs |
+| The same as a `Float64Array`      |     546 µs |            718 µs |            718 µs |     1,080 µs |             1,400 µs |
+| The same, kept inside the module  |     551 µs |            583 µs |            582 µs |       598 µs |               512 µs |
+| 1,000,000 numbers in and out      |   3,730 µs |            963 µs |            965 µs |     1,530 µs |             2,690 µs |
+| 2,000,000 rounds of 64-bit mixing |  84,800 µs |          2,340 µs |          2,340 µs |     2,350 µs |             2,350 µs |
 
-The first four are slower in Rust because the arguments are copied into the module once and the work is no more than that copy: adding a million numbers takes the same time in both languages, so the copy is what is left. Pass large lists as a typed array, which needs no check of each element, and take them in Rust as a slice (`&[f64]`), which is read in place. The fifth, a `Buffer<f64>` in and out, is about 3.6 times faster in Rust, and the last about 38 times, because TypeScript needs `bigint` for 64-bit arithmetic. The first call also pays about 1.1 ms to compile and start the module, and the first call with a large argument about 0.8 ms more while the module's memory grows. With 64 calls sent to the worker at once, each takes 1.1 ms on average; stopping a running call takes under 0.1 ms and the next call, on a new worker, 1.5 ms. In Chrome, Firefox and WebKit a tiny call takes 1 to 2 µs on the page's thread and 18 to 36 µs in the worker ([browser timings](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute-browser.json)). These are medians of 30 paired rounds; the [raw results](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute.json) are archived. Measure your own workload before moving it.
+The first four are slower in Rust because the arguments are copied into the module once and the work is no more than that copy: adding a million numbers takes the same time in both languages, so the copy is what is left. Pass large lists as a typed array, which needs no check of each element, and take them in Rust as a slice (`&[f64]`), which is read in place. The fifth row shows it: with the numbers already kept inside the module by an earlier call, nothing is copied and the time is within 6% of TypeScript. A `Buffer<f64>` in and out is about 3.9 times faster in Rust, and the last row about 36 times, because TypeScript needs `bigint` for 64-bit arithmetic. The `Sync` form saves the promise; timed alone in a tight loop a tiny call takes about 0.14 µs with it and 0.19 µs without, and the table's figures are higher because each workload there runs between others. The first call also pays about 1 ms to compile and start the module, and the first call with a large argument about 0.8 ms more while the module's memory grows. With 64 calls sent to the worker at once, each takes 0.9 ms on average; stopping a running call takes under 0.1 ms and the next call, on a new worker, 1.5 ms. In Chrome, Firefox and WebKit a tiny call takes 1 to 2 µs on the page's thread and 18 to 36 µs in the worker ([browser timings](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute-browser.json)). These are medians of 30 paired rounds; the [raw results](https://github.com/knoxpo/joinbud/blob/main/benchmarks/iteration-2.7/compute.json) are archived. Measure your own workload before moving it.
 
 ## Write the Rust side
 
@@ -110,7 +111,20 @@ import { calculateTotal } from 'virtual:joinbud/compute/accounting';
 const total = await calculateTotal({ quantity: 2, unitPriceMinor: 500n });
 ```
 
-Every binding is asynchronous, so it cannot be the body of a `computed`. Use [`computeResource`](#as-a-resource) to bind one to signals.
+A binding returns a promise, so it cannot be the body of a `computed`. Use [`computeResource`](#as-a-resource) to bind one to signals.
+
+### Without a promise
+
+Every binding also has a `Sync` form that returns its value directly. Load the module once with `ready()`, then call it:
+
+```ts
+import { calculateTotalSync, ready } from 'virtual:joinbud/compute/accounting';
+
+await ready();
+const total = calculateTotalSync({ quantity: 2, unitPriceMinor: 500n });
+```
+
+A `Sync` call runs on the calling thread and throws a `ComputeError` where the promise form would reject. It takes no options: it cannot be cancelled, timed out or moved to the worker. Called before `ready()` has resolved, or after a panic replaced the instance, it throws `BACKEND_UNAVAILABLE`; await `ready()` again. A tiny call costs about half of what the promise form costs. It is not available through a native process. A Rust function may not be named `ready`, and two functions may not be named `x` and `x_sync`.
 
 ## What the build does
 
@@ -119,13 +133,13 @@ Every binding is asynchronous, so it cannot be the body of a `computed`. Use [`c
 - **Server builds** get their own module, with only the functions the server bundle calls, carried inside the bundle.
 - **Loading.** A browser fetches the module on the first call. When the server sends it as `application/wasm`, it is compiled while it downloads (`WebAssembly.compileStreaming`); with any other content type it is downloaded first and then compiled.
 
-`computeOptimize: true` runs Binaryen's `wasm-opt -Os --strip-debug` on the linked module before its export list is checked, and the manifest records the optimizer's version. `true` finds `wasm-opt` on the `PATH`; a string is the path of the executable. It is off by default, and a build that asks for it without having it fails. `@joinbud/vite` and `@joinbud/bun` both take the option; the Vite development server does not run it. The option is tested with a stand-in executable; it has not been run against Binaryen itself here, so check the result of your first optimized build.
+`computeOptimize: true` runs Binaryen's `wasm-opt -Os --strip-debug` on the linked module before its export list is checked, and the manifest records the optimizer's version. `true` finds `wasm-opt` on the `PATH`; a string is the path of the executable. It is off by default, and a build that asks for it without having it fails. `@joinbud/vite` and `@joinbud/bun` both take the option; the Vite development server does not run it. The build passes Binaryen the WebAssembly features Rust's baseline uses (bulk memory, non-trapping float conversion, sign extension, mutable globals). Tested with Binaryen 134 where it is installed.
 
 `joinbud analyze` prints the manifest of the last build under **Compute**. To link every exported function of one or more crates into a single module without a bundler, for [`provideCompute`](/docs/api/compute/provideCompute) or a test, run `joinbud compute build <crate>... [--out <file>]`. See the [CLI page](cli.md#joinbud-compute).
 
 ### With Bun
 
-`@joinbud/bun` takes the same `compute` and `computeOptimize` options. Its `build()` does the same two passes and writes the same manifest. Used as a plain plugin in `Bun.build`, it also links only the functions the bundle calls: it bundles once in memory first, and the build fails if the final bundle calls a different set. A plain plugin writes no compute manifest. Under Bun's development server the module exports every eligible function and there is no hot replacement: restart the server after a Rust edit.
+`@joinbud/bun` takes the same `compute` and `computeOptimize` options. Its `build()` does the same two passes and writes the same manifest. Used as a plain plugin in `Bun.build`, it also links only the functions the bundle calls: it bundles once in memory first, and the build fails if the final bundle calls a different set. A plain plugin writes no compute manifest. Under Bun's development server (`bun index.html`) it behaves like the Vite one: one module per crate with every exported function, rebuilt when a Rust file is saved and replaced in the page without a reload. A build error is printed in the terminal and the previous version keeps running.
 
 ### With another build tool
 
@@ -164,7 +178,7 @@ A failed call rejects with a `ComputeError`. Recognise one with `isComputeError(
 | `DOMAIN_ERROR`        | The Rust function returned `Err`. A `String` error is the message                                                                     |
 | `MODULE_TRAP`         | The Rust function panicked. The next call starts a fresh instance                                                                     |
 | `CANCELLED`           | The call was cancelled, or a newer module replaced it in development                                                                  |
-| `TIMEOUT`             | A background or native-process call exceeded `timeoutMs`                                                                              |
+| `TIMEOUT`             | The call exceeded `timeoutMs` and was stopped                                                                                         |
 | `TRANSPORT_ERROR`     | The module could not be loaded, or a reply could not be read                                                                          |
 | `BACKEND_UNAVAILABLE` | No module is available, it does not have this function, 256 background calls are already waiting, or the native process keeps exiting |
 
@@ -172,7 +186,7 @@ A failed call rejects with a `ComputeError`. Recognise one with `isComputeError(
 
 ## Background work
 
-A call runs on the thread that makes it. For anything long, pass `{ background: true }` to run it in a shared worker so the page stays responsive:
+A plain call runs on the thread that makes it. For anything long, pass `{ background: true }` to run it in a shared worker so the page stays responsive:
 
 ```ts
 const controller = new AbortController();
@@ -188,6 +202,8 @@ Background calls run one at a time, in order. Cancelling does different things d
 - **Waiting in the queue:** it never starts.
 - **Running in the worker:** the worker is stopped, which really interrupts the work. The next call starts a new worker.
 - **Running on the calling thread:** it cannot be interrupted. It finishes and its result is dropped.
+
+Running WebAssembly can only be stopped from another thread. So a call that carries a `signal` or a `timeoutMs` and does not set `background` runs in the worker too, where both work. Pass `background: false` to keep such a call on the calling thread; a cancelled call then finishes and its result is dropped, and `timeoutMs` is ignored. If no worker can be started, a call moved there by default runs on the calling thread instead. `computeResource` passes your `background` setting, so its runs follow the same rule.
 
 Arguments are copied, so a `Uint8Array` you pass is still yours afterwards.
 
@@ -209,17 +225,17 @@ For work that should run outside the server's own process, `@joinbud/compute/pro
 
 ::example compute-server#process
 
-`computeProcess: true` in the Vite plugin builds that executable for each server environment, with the same functions as the server's module, and writes it to `joinbud/compute-server` in the output directory (`.exe` on Windows). `true` builds it for the machine that runs the build. `computeProcess: { target: 'x86_64-unknown-linux-gnu' }` builds it for that Rust target instead, which needs the target (`rustup target add`) and a linker for it installed; the manifest records the target. This has been tested only with the build machine's own target.
+`computeProcess: true` in the Vite plugin builds that executable for each server environment, with the same functions as the server's module, and writes it to `joinbud/compute-server` in the output directory (`.exe` on Windows). `true` builds it for the machine that runs the build. `computeProcess: { target: 'x86_64-unknown-linux-gnu' }` builds it for that Rust target instead, which needs the target (`rustup target add`) and a linker for it installed; the manifest records the target. Tested with the build machine's own target and, on Apple silicon, with `x86_64-apple-darwin`.
 
 ## In the editor
 
-The Joinbud language server reports, in a Rust file, why a function marked `#[export]` cannot be exported. In a TypeScript file it reports when the generated bindings are older than the Rust source and when an imported name is not exported, and go to definition on a binding opens the Rust function. Rust diagnostics describe the saved file. The VS Code extension enables this for Rust files; in Zed it works in TypeScript files only. Everything else about Rust stays with rust-analyzer.
+The Joinbud language server reports, in a Rust file, why a function marked `#[export]` cannot be exported. In a TypeScript file it reports when the generated bindings are older than the Rust source and when an imported name is not exported, and go to definition on a binding opens the Rust function. Rust diagnostics describe the saved file. The VS Code and Zed extensions both send Rust files to it. Everything else about Rust stays with rust-analyzer.
 
 ## Pitfalls
 
 - **Passing a `number` where Rust takes `i64` or `u64`.** Those are `bigint` in TypeScript. The call rejects with `INPUT_INVALID` and names the field.
 - **Expecting a long call to keep the page responsive.** Without `background: true` it blocks the thread, promise or not.
-- **Keeping state in Rust.** Every call is independent and a panic replaces the instance. Keep state in TypeScript and pass it in.
+- **Keeping state in Rust.** A `static` in your crate does keep data between calls, and that saves copying it in each time: with a million numbers kept inside the module, a mean takes about the same time as in TypeScript. But the data lives in one instance. The calling thread and the worker each have their own, and a panic, a hot replacement or a new worker starts empty. Keep the source of truth in TypeScript and be ready to store it again.
 - **Reading an error message to decide what to do.** Use `code`.
 - **Printing from Rust in a native process.** Standard output carries the replies. A `println!` stops the process and the call rejects with `MODULE_TRAP`; log with `eprintln!`.
 - **Names JavaScript reserves.** A function or parameter called `delete` or `options`, two names that become the same in camel case, and anything under `#[cfg]` are reported by the build and not exported.
