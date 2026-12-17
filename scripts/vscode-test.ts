@@ -166,8 +166,26 @@ for (const enabled of order) {
     child.kill();
     process.exit(1);
   }, 5 * 60_000);
-  const code = await child.exited;
+  // The editor sometimes stays open after the tests have reported and the extension host has
+  // gone (seen on the macOS runner). The report is the result; a host still open 20 seconds
+  // after writing it is closed here.
+  let reported = 0;
+  let closed = false;
+  const linger = setInterval(() => {
+    if (!reported && existsSync(resultPath)) reported = Date.now();
+    if (reported && !closed && Date.now() - reported > 20_000) {
+      closed = true;
+      console.log('VS Code reported and stayed open; closing it.');
+      Bun.spawnSync(['pkill', '-f', profile]);
+      child.kill();
+    }
+  }, 1000);
+  const exit = await child.exited;
   clearTimeout(stuck);
+  clearInterval(linger);
+  // Give the language server a moment to follow the editor it was closed with.
+  if (closed) await Bun.sleep(2000);
+  const code = closed ? 0 : exit;
   if (code !== 0 && !existsSync(resultPath)) process.exit(code);
   const report = await Bun.file(resultPath).json();
   if (report.failure) throw Error(report.failure);
