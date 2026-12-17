@@ -18,6 +18,7 @@ import {
   SearchDialogList,
   SearchDialogOverlay,
 } from 'fumadocs-ui/components/dialog/search';
+import { buttonVariants } from 'fumadocs-ui/components/ui/button';
 import type { SharedProps } from 'fumadocs-ui/contexts/search';
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
 import {
@@ -28,7 +29,7 @@ import {
   EditOnGitHub,
 } from 'fumadocs-ui/layouts/notebook/page';
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
-import { type CSSProperties, type MouseEvent, StrictMode, useMemo } from 'react';
+import { type CSSProperties, type MouseEvent, StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   createBrowserRouter,
@@ -43,7 +44,7 @@ import {
 import logo from '../../../assets/logo.svg';
 import { Home } from './home';
 import { withIcons } from './icons';
-import type { ReferencePage, SyntaxToken } from './model';
+import { markdownPath, type ReferencePage, type SyntaxToken } from './model';
 import { restoreSearch } from './search';
 import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
 import './style.css';
@@ -449,12 +450,60 @@ function ApiBody({ page, pages }: { page: ReferencePage; pages: ReferencePage[] 
   );
 }
 
+/**
+ * Hand the page to an assistant: copy or open its Markdown twin, or start a chat that reads it.
+ * The site is static, so answers come from the reader's own assistant, not a hosted one.
+ */
+function AskAi({ page }: { page: ReferencePage }) {
+  const [copied, setCopied] = useState(false);
+  const site = new URL(base, location.origin).href;
+  const markdown = `${site}${markdownPath(page.url).slice(1)}`;
+  const question = encodeURIComponent(
+    `Read ${markdown} so I can ask questions about it. The index of the whole Joinbud documentation is ${site}llms.txt.`,
+  );
+  const button = buttonVariants({ color: 'secondary', size: 'sm' });
+  const copy = async () => {
+    // A promised item keeps the write inside the click, which Safari requires.
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/plain': fetch(markdown).then(async (response) => {
+          if (!response.ok) throw new Error(`No Markdown for ${page.url}`);
+          return new Blob([await response.text()], { type: 'text/plain' });
+        }),
+      }),
+    ]);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  const external = { target: '_blank', rel: 'noreferrer', className: button };
+  return (
+    <div className="not-prose flex flex-wrap gap-2" data-ask-ai>
+      <button type="button" className={button} onClick={copy}>
+        {copied ? 'Copied' : 'Copy as Markdown'}
+      </button>
+      <a href={markdown} {...external}>
+        View as Markdown
+      </a>
+      <a href={`https://claude.ai/new?q=${question}`} {...external}>
+        Ask Claude
+      </a>
+      <a href={`https://chatgpt.com/?hints=search&q=${question}`} {...external}>
+        Ask ChatGPT
+      </a>
+      <a href={`${site}llms.txt`} {...external}>
+        llms.txt
+      </a>
+    </div>
+  );
+}
+
 function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] }) {
   const onClick = useInternalLinks();
   return (
     <DocsPage toc={toc(page)} breadcrumb={{ includeSeparator: true }}>
       <DocsTitle>{page.title}</DocsTitle>
       {!page.html && <DocsDescription>{page.description}</DocsDescription>}
+      <AskAi page={page} />
       <DocsBody onClick={onClick}>
         {page.html ? (
           <GuideBody segments={guideSegments(page.html)} />

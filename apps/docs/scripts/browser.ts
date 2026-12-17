@@ -105,6 +105,18 @@ try {
     await page.getByRole('heading', { name: 'Installation', level: 1 }).waitFor();
     await page.getByRole('tab', { name: 'pnpm' }).first().click();
     await page.getByText('pnpm add -g @joinbud/cli').waitFor();
+    // Every page hands itself to an assistant: its Markdown is copied, and the chat links name it.
+    await page.getByRole('button', { name: 'Copy as Markdown' }).click();
+    await page.getByRole('button', { name: 'Copied' }).waitFor();
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^# Installation\n/);
+    const ask = await page.getByRole('link', { name: 'Ask Claude' }).getAttribute('href');
+    assert.ok(
+      decodeURIComponent(ask ?? '').includes(
+        `http://127.0.0.1:${address.port}/docs/installation.md`,
+      ),
+    );
+    const llms = await page.request.get(`http://127.0.0.1:${address.port}/llms.txt`);
+    assert.match(await llms.text(), /^# Joinbud\n/);
     await page.getByRole('link', { name: 'VS Code', exact: true }).first().click();
     await page.getByRole('heading', { name: 'VS Code', level: 1 }).waitFor();
     await page.goto(`http://127.0.0.1:${address.port}/docs/installation`);
