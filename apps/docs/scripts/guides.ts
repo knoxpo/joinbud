@@ -321,6 +321,9 @@ function tableOfContents(html: string): TocEntry[] {
   }));
 }
 
+/** Each guide as published Markdown, keyed by its repository path, for `llms.txt`. */
+export const guideMarkdown = new Map<string, string>();
+
 /** Authored guides, contributor docs and the changelog as Fumadocs loader files. */
 export async function guideFiles(): Promise<GuideFile[]> {
   const { list, modules, folders } = await sources();
@@ -394,6 +397,12 @@ export async function guideFiles(): Promise<GuideFile[]> {
     // Embed checked example sources so guides cannot drift from the code CI runs.
     body = await embedExamples(body, path);
     body = await publishLinks(body, path, links);
+    guideMarkdown.set(
+      relative(root, path),
+      `# ${title}\n${body}`
+        .replace(/^::jb-(?:tabs|end-tabs)[^\n]*\n+/gm, '')
+        .replace(/^::jb-tab (.+)$/gm, '**$1**'),
+    );
     const html = scrollableTables(
       codeTabs(
         themedFigures(

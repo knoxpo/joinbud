@@ -5,8 +5,9 @@ import { loader, type StaticSource } from 'fumadocs-core/source';
 import type { ReferencePage } from '../src/model';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
-import { type GuideFile, guideFiles } from './guides';
+import { type GuideFile, guideFiles, guideMarkdown } from './guides';
 import { disposeHighlighter, highlightTokens } from './highlight';
+import { writeLlms } from './llms';
 import {
   contextualExamples,
   createProgram,
@@ -469,6 +470,7 @@ await writeFile(
   join(output, 'reference.json'),
   JSON.stringify({ pages, search, tree, ...(await releases()) }),
 );
+await writeLlms(pages, guideMarkdown, output);
 const snapshotPath = join(docsDir, 'api-inventory.json');
 const snapshot = inventorySnapshot(entries, exampleUrl);
 if (process.argv.includes('--check')) {

@@ -73,3 +73,6 @@ export interface TocEntry {
   /** Heading level, 2 for `##`. */
   depth: number;
 }
+
+/** Path of a page's Markdown twin, written beside its route for agents and "Copy as Markdown". */
+export const markdownPath = (url: string) => (url === '/docs' ? '/docs/index.md' : `${url}.md`);
