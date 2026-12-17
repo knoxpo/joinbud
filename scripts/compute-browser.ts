@@ -244,6 +244,9 @@ async function development(browser: Browser, engine: string) {
     );
     assert.equal(await page.evaluate(() => window.joinbudHeld()), '7', engine);
     // Repaired: the newest code answers again, with no page reload in between.
+    // The file watcher drops a second change to one file within 50 ms of the first, and on
+    // Linux the failed edit is reported faster than that. No editor saves twice that fast.
+    await Bun.sleep(200);
     writeFileSync(source, original);
     await answers(page, '6');
     await page.close();
