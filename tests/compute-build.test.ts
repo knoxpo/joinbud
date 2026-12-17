@@ -93,7 +93,8 @@ test('a production build compiles one module for the live set and the built app 
   // Run the built application. It fetches its module by URL; serve that from the output.
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: URL | string) => {
-    const path = new URL(String(input)).pathname;
+    // On Windows the page URL is file:///D:/…, so a root-relative URL keeps the drive letter.
+    const path = new URL(String(input)).pathname.replace(/^\/[A-Za-z]:/, '');
     return new Response(readFileSync(join(outDir, path)));
   }) as typeof fetch;
   try {

@@ -188,11 +188,19 @@ const bench = process.argv.includes('--bench');
 const timings: Record<string, unknown> = {};
 type Browser = Awaited<ReturnType<typeof chromium.launch>>;
 
+// What the development server sent the page, reported when a wait times out.
+const sent: string[] = [];
 // Wait until the binding the page holds answers with `value`: a rebuild takes a few seconds.
 async function answers(page: Awaited<ReturnType<Browser['newPage']>>, value: string) {
   const deadline = Date.now() + 180_000;
-  while ((await page.evaluate(() => window.joinbudHeld())) !== value) {
-    if (Date.now() > deadline) throw new Error(`The page never answered ${value}`);
+  let last = '';
+  while (last !== value) {
+    last = await page.evaluate(() => window.joinbudHeld().catch((e) => `rejected: ${e}`));
+    if (last === value) return;
+    if (Date.now() > deadline)
+      throw new Error(
+        `The page never answered ${value}; last answer ${last}; sent ${sent.join(' | ')}`,
+      );
     await Bun.sleep(300);
   }
 }
@@ -209,8 +217,15 @@ async function development(browser: Browser, engine: string) {
     plugins: [joinbud({ compute: [editable] })],
   });
   await dev.listen();
+  const send = dev.ws.send.bind(dev.ws) as (...args: unknown[]) => void;
+  dev.ws.send = ((...args: unknown[]) => {
+    sent.push(`${Date.now() % 1e6} ${JSON.stringify(args).slice(0, 300)}`);
+    send(...args);
+  }) as typeof dev.ws.send;
   try {
     const page = await browser.newPage();
+    page.on('console', (m) => sent.push(`${Date.now() % 1e6} console ${m.text().slice(0, 300)}`));
+    page.on('framenavigated', () => sent.push(`${Date.now() % 1e6} navigated`));
     await page.goto(dev.resolvedUrls?.local[0] ?? '');
     await page.waitForFunction(() => 'joinbudHeld' in window);
     assert.equal(await page.evaluate(() => window.joinbudHeld()), '6', engine);
