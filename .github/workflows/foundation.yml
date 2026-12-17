@@ -131,6 +131,9 @@ jobs:
       - name: Rust compute diagnostics inside VS Code
         run: |
           brew install --cask visual-studio-code
+          # Nobody is at the runner to answer the "downloaded from the Internet" prompt of a first
+          # launch. The download stays signed and notarized; only the prompt is skipped.
+          xattr -dr com.apple.quarantine "/Applications/Visual Studio Code.app"
           code="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
           "$code" --extensions-dir .tools/editors/vscode-extensions --install-extension biomejs.biome
           VSCODE_CLI="$code" bun run test:editor:vscode
