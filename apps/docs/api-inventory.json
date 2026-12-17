@@ -352,6 +352,25 @@
     "examples": ["/docs/examples/bun-build"]
   },
   {
+    "name": "buildComputeEntry",
+    "description": "Write the entry crate the native compiler generated and compile it: the whole of linking\none compute artifact.",
+    "signature": "export declare function buildComputeEntry(entry: {\n    source: string;\n    manifest: string;\n}, dir: string, target: string, kind?: 'wasm' | 'process', live?: readonly string[], options?: ComputeCompileOptions): Promise<{\n    bytes: Buffer;\n    toolchain: string;\n    optimizer?: string;\n    lockSha256: string;\n    configSha256: string;\n}>;",
+    "notes": [
+      "@param entry - Result of the compiler host's `computeEntry`.",
+      "@param dir - Directory to write the entry crate into.",
+      "@param target - Cargo target directory.",
+      "@param kind - `wasm` or `process`, the same kind the entry was generated for.",
+      "@param live - Export ids the module must contain.",
+      "@param options - Optimizer and cross-compilation target.",
+      "@returns The artifact, and `configSha256`: a hash of everything besides the sources and the\nlive set that decides the output (profile, dependency specification, target, optimizer)."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
     "name": "BuildOptions",
     "description": "Options for {@link build}: the Joinbud plugin options plus the Bun build settings to use.",
     "signature": "export interface BuildOptions extends JoinbudOptions {\n    entrypoints?: string[];\n    outdir?: string;\n    config?: Omit<BuildConfig, 'entrypoints' | 'outdir'>;\n}",
@@ -407,6 +426,18 @@
         "description": "Keep the runtime inspection hooks that `@joinbud/vite/hmr` turns on for editor tooling.\nDefaults to false, which removes them from the bundle as a Vite production build does.",
         "signature": "inspect?: boolean;",
         "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls, and so\ndoes the plugin on its own in `Bun.build`, by bundling once in memory first. Under Bun's\ndevelopment server the module exports every eligible function. Compiling needs `cargo`\nand the `wasm32-unknown-unknown` target.",
+        "signature": "compute?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "computeOptimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
+        "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
+        "notes": []
       }
     ],
     "examples": ["/docs/examples/bun-build"]
@@ -443,6 +474,41 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "call",
+    "description": "Call one compute function. Generated bindings call this; application code imports the\nbindings from `virtual:joinbud/compute/<crate>` instead.",
+    "signature": "export declare function call(exportId: string, signature: ComputeSignature, args: readonly unknown[], options?: ComputeCallOptions, source?: () => ComputeSource | Promise<ComputeSource>): Promise<unknown>;",
+    "notes": [
+      "@param exportId - Identity of the binding, `<module>#<rust path>`.",
+      "@param signature - Wire layout of its parameters, result and error value.",
+      "@param args - Arguments in parameter order. They are validated before anything is loaded.",
+      "@param options - Per-call controls.",
+      "@param source - Loader of the module this binding was built with. `provideCompute` wins.",
+      "@returns The decoded result. Rejects with a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors", "/docs/examples/compute-server"]
+  },
+  {
+    "name": "callSync",
+    "description": "Call one compute function without a promise, on this thread. Generated bindings call this\nfrom their `<name>Sync` form. The module must be loaded first, see {@link loadCompute}; the\ncall cannot be cancelled, timed out or moved to the worker.",
+    "signature": "export declare function callSync(exportId: string, signature: ComputeSignature, args: readonly unknown[], source?: () => ComputeSource | Promise<ComputeSource>): unknown;",
+    "notes": [
+      "@param exportId - Identity of the binding, `<module>#<rust path>`.",
+      "@param signature - Wire layout of its parameters, result and error value.",
+      "@param args - Arguments in parameter order.",
+      "@param source - Loader of the module this binding was built with. `provideCompute` wins.",
+      "@returns The decoded result. Throws a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors"]
   },
   {
     "name": "captureSignalReads",
@@ -512,6 +578,24 @@
     "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
   },
   {
+    "name": "compileComputeEntry",
+    "description": "Build the entry crate in `dir` with cargo, after any build already running.",
+    "signature": "export declare function compileComputeEntry(dir: string, target: string, kind?: 'wasm' | 'process', live?: readonly string[], options?: ComputeCompileOptions): Promise<ComputeArtifact>;",
+    "notes": [
+      "@param dir - Directory holding the generated `Cargo.toml` and entry source.",
+      "@param target - Cargo target directory, shared between builds for caching.",
+      "@param kind - `wasm` for the WebAssembly module, `process` for the native executable.",
+      "@param live - Export ids the module must contain, no more and no fewer. Checked against\nthe linked WebAssembly module's own export list; a difference fails the build.",
+      "@param options - Optimizer and cross-compilation target.",
+      "@returns The artifact with the toolchain and lockfile that produced it."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
     "name": "CompilerEnvironment",
     "description": "Runtime target that owns an independent revision stream for a source.",
     "signature": "export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';",
@@ -525,7 +609,7 @@
   {
     "name": "CompilerHost",
     "description": "Owns one lazy native compiler process and a single current build generation.",
-    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    close(): void;\n}",
+    "signature": "export interface CompilerHost {\n    beginBuild(): string;\n    analyze(input: CompilerInput): Promise<SourceMetrics>;\n    transform(input: CompilerInput): Promise<CompilerTransform>;\n    generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;\n    discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;\n    computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<{\n        source: string;\n        manifest: string;\n    }>;\n    close(): void;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -566,6 +650,28 @@
         ]
       },
       {
+        "name": "discoverCompute",
+        "description": "Read the compute contract of a Rust crate from its source. Nothing is compiled.",
+        "signature": "discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;",
+        "notes": [
+          "@param root - Absolute directory of the crate.",
+          "@param buildGeneration - Current generation from beginBuild.",
+          "@returns Eligible exports and the reasons other annotated items were rejected."
+        ]
+      },
+      {
+        "name": "computeEntry",
+        "description": "Generate the Rust entry point that exports exactly the given bindings.",
+        "signature": "computeEntry(roots: readonly string[], live: readonly string[], buildGeneration: string, kind?: 'wasm' | 'process'): Promise<{\n    source: string;\n    manifest: string;\n}>;",
+        "notes": [
+          "@param roots - Absolute directory of each crate linked into the one artifact.",
+          "@param live - Export ids retained by the application build.",
+          "@param buildGeneration - Current generation from beginBuild.",
+          "@param kind - `wasm` for a WebAssembly module (the default), `process` for a native\nexecutable that serves calls over standard input and output.",
+          "@returns The application's link target as a crate: Rust `source` and Cargo `manifest`.\nHand it to `buildComputeEntry`. Reading the crates' dependencies runs `cargo metadata`."
+        ]
+      },
+      {
         "name": "close",
         "description": "Terminate the process and reject any pending work. Idempotent.",
         "signature": "close(): void;",
@@ -577,7 +683,7 @@
   {
     "name": "CompilerInput",
     "description": "A source snapshot belonging to one active build.",
-    "signature": "export interface CompilerInput {\n    sourceId: string;\n    environment: CompilerEnvironment;\n    sourceRevision: number;\n    buildGeneration: string;\n    source: string;\n}",
+    "signature": "export interface CompilerInput {\n    sourceId: string;\n    environment: CompilerEnvironment;\n    sourceRevision: number;\n    buildGeneration: string;\n    source: string;\n    closed?: Readonly<Record<string, readonly string[]>>;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -611,6 +717,12 @@
         "name": "source",
         "description": "Complete source text encoded as UTF-8 across the native boundary.",
         "signature": "source: string;",
+        "notes": []
+      },
+      {
+        "name": "closed",
+        "description": "Transform only: exported services of this module that the build proved closed, each with\nthe members other modules read from it. Unlisted members nothing reaches are pruned.",
+        "signature": "closed?: Readonly<Record<string, readonly string[]>>;",
         "notes": []
       }
     ],
@@ -649,7 +761,7 @@
   {
     "name": "CompilerTransform",
     "description": "Binding-aware native edits and descriptor decisions for one source revision.",
-    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n}",
+    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n    uses: readonly ImportUse[];\n    services: readonly string[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -672,9 +784,150 @@
         "description": "Static descriptor decisions; final bundle inclusion belongs to the host bundler.",
         "signature": "providers: readonly ProviderDecision[];",
         "notes": []
+      },
+      {
+        "name": "uses",
+        "description": "Uses of named imports, for the whole-program proof behind member pruning.",
+        "signature": "uses: readonly ImportUse[];",
+        "notes": []
+      },
+      {
+        "name": "services",
+        "description": "Exported services declared here whose members that proof could prune.",
+        "signature": "services: readonly string[];",
+        "notes": []
       }
     ],
     "examples": []
+  },
+  {
+    "name": "ComputeArtifact",
+    "description": "A compiled entry crate.",
+    "signature": "export interface ComputeArtifact {\n    bytes: Buffer;\n    toolchain: string;\n    optimizer?: string;\n    lockSha256: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "bytes",
+        "description": "The WebAssembly module or the native executable.",
+        "signature": "bytes: Buffer;",
+        "notes": []
+      },
+      {
+        "name": "toolchain",
+        "description": "`rustc --version` of the compiler that built it.",
+        "signature": "toolchain: string;",
+        "notes": []
+      },
+      {
+        "name": "optimizer",
+        "description": "`wasm-opt --version`, when the module was optimized.",
+        "signature": "optimizer?: string;",
+        "notes": []
+      },
+      {
+        "name": "lockSha256",
+        "description": "SHA-256 of the entry crate's `Cargo.lock`: every dependency version that was linked.",
+        "signature": "lockSha256: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "computeBindings",
+    "description": "JavaScript source of the production bindings for one compute crate.",
+    "signature": "export declare function computeBindings(found: ComputeInterface, source: string | undefined): string;",
+    "notes": [
+      "@param found - The crate's interface.",
+      "@param source - A JavaScript expression that loads the compiled module, or undefined when\nthe build has none.",
+      "@returns Module source with one exported function per eligible Rust function."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
+    "name": "ComputeCallOptions",
+    "description": "Per-call controls.",
+    "signature": "export interface ComputeCallOptions {\n    signal?: AbortSignal;\n    background?: boolean;\n    timeoutMs?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "signal",
+        "description": "Cancels the call. A queued call never starts; a running background call is stopped; a call\nrunning on this thread finishes but its result is dropped.",
+        "signature": "signal?: AbortSignal;",
+        "notes": []
+      },
+      {
+        "name": "background",
+        "description": "Run in the shared compute worker so this thread stays responsive. When left out, a call\nwith a `signal` or a `timeoutMs` runs there too, because running WebAssembly can only be\nstopped from another thread. `false` keeps the call on this thread, where it cannot be\nstopped: a cancelled call finishes and its result is dropped, and `timeoutMs` is ignored.",
+        "signature": "background?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "timeoutMs",
+        "description": "Stop the call and reject with `TIMEOUT` after this many milliseconds.",
+        "signature": "timeoutMs?: number;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/compute-resource"]
+  },
+  {
+    "name": "ComputeCompileOptions",
+    "description": "How the entry crate is compiled, beyond which exports it holds.",
+    "signature": "export interface ComputeCompileOptions {\n    optimize?: boolean | string;\n    triple?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "optimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the WebAssembly module after linking: `true` finds\n`wasm-opt` on the PATH, a string is the path of the executable. Off by default, so a build\ndoes not depend on a tool the machine may not have; when asked for and missing, the build\nfails.",
+        "signature": "optimize?: boolean | string;",
+        "notes": []
+      },
+      {
+        "name": "triple",
+        "description": "Native executable only: the Rust target triple to build for, such as\n`x86_64-unknown-linux-gnu`. The target and a linker for it must be installed. Without it\nthe executable is built for the machine that runs the build.",
+        "signature": "triple?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeCrate",
+    "description": "One compute crate of an application: where it is and what it offers.",
+    "signature": "export interface ComputeCrate {\n    root: string;\n    found: ComputeInterface;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "root",
+        "description": "Absolute directory of the crate.",
+        "signature": "root: string;",
+        "notes": []
+      },
+      {
+        "name": "found",
+        "description": "The contract read from its source.",
+        "signature": "found: ComputeInterface;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/compute-custom-build"]
   },
   {
     "name": "computed",
@@ -701,6 +954,396 @@
       "/docs/examples/state-select",
       "/docs/examples/streaming"
     ]
+  },
+  {
+    "name": "computeDevBindings",
+    "description": "JavaScript source of the development bindings for one compute crate. They are stable\nproxies: they register this generation with the runtime and call through it by name, so a\nfunction imported before an edit reaches the newest module. The module accepts its own hot\nupdate, so replacing it does not reload the page.",
+    "signature": "export declare function computeDevBindings(found: ComputeInterface, generation: number, source: string): string;",
+    "notes": [
+      "@param found - The crate's interface.",
+      "@param generation - Increases with each successful rebuild.",
+      "@param source - A JavaScript expression that loads this generation's compiled module.",
+      "@returns Module source with one exported function per eligible Rust function."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
+    "name": "ComputeError",
+    "description": "The rejection of a failed compute call. Branch on `code`, never on the message.",
+    "signature": "export declare class ComputeError extends Error {\n    readonly code: ComputeErrorCode;\n    readonly exportId: string;\n    readonly details?: unknown;\n    generation?: number;\n    constructor(code: ComputeErrorCode, exportId: string, message: string, details?: unknown);\n}",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations", "/docs/examples/compute-server"]
+  },
+  {
+    "name": "ComputeErrorCode",
+    "description": "Stable failure categories for a compute call.",
+    "signature": "export type ComputeErrorCode = 'INPUT_INVALID' | 'DOMAIN_ERROR' | 'CANCELLED' | 'TIMEOUT' | 'BACKEND_UNAVAILABLE' | 'TRANSPORT_ERROR' | 'MODULE_TRAP';",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ComputeExport",
+    "description": "One Rust function a compute crate offers for binding.",
+    "signature": "export interface ComputeExport {\n    id: string;\n    name: string;\n    docs: string;\n    params: readonly ComputeField[];\n    result: ComputeValueType;\n    error: ComputeValueType | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Stable identity, `<module>#<rust path>`. It names the binding in every artifact.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "Name of the generated TypeScript function.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "docs",
+        "description": "Documentation from the Rust source.",
+        "signature": "docs: string;",
+        "notes": []
+      },
+      {
+        "name": "params",
+        "description": "Parameters in order.",
+        "signature": "params: readonly ComputeField[];",
+        "notes": []
+      },
+      {
+        "name": "result",
+        "description": "Value the function returns on success.",
+        "signature": "result: ComputeValueType;",
+        "notes": []
+      },
+      {
+        "name": "error",
+        "description": "Error value of a Rust `Result`, or null when the function cannot fail.",
+        "signature": "error: ComputeValueType | null;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeField",
+    "description": "A parameter of an export, or a field of a struct or enum variant.",
+    "signature": "export interface ComputeField {\n    name: string;\n    type: ComputeValueType;\n    max?: number;\n    borrowed?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Name in TypeScript. A positional field of an enum variant is its index.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "type",
+        "description": "Its type.",
+        "signature": "type: ComputeValueType;",
+        "notes": []
+      },
+      {
+        "name": "max",
+        "description": "Longest accepted length, from `#[compute(max = N)]` in the Rust source.",
+        "signature": "max?: number;",
+        "notes": []
+      },
+      {
+        "name": "borrowed",
+        "description": "A parameter written `&[T]` in Rust: a list on the wire, read in place.",
+        "signature": "borrowed?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeInterface",
+    "description": "The compute contract read from one Rust crate.",
+    "signature": "export interface ComputeInterface {\n    abi: number;\n    module: string;\n    exports: readonly ComputeExport[];\n    types: readonly {\n        name: string;\n        fields: readonly ComputeField[];\n        variants?: readonly {\n            name: string;\n            fields: readonly ComputeField[];\n        }[];\n    }[];\n    declarations: string;\n    diagnostics: readonly {\n        file: string;\n        item: string;\n        message: string;\n    }[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "abi",
+        "description": "Version of this description and of the wrapper calling convention.",
+        "signature": "abi: number;",
+        "notes": []
+      },
+      {
+        "name": "module",
+        "description": "Logical module name, as in `virtual:joinbud/compute/<module>`.",
+        "signature": "module: string;",
+        "notes": []
+      },
+      {
+        "name": "exports",
+        "description": "Functions marked `#[export]` with supported signatures, sorted by id.",
+        "signature": "exports: readonly ComputeExport[];",
+        "notes": []
+      },
+      {
+        "name": "types",
+        "description": "Structs and enums the exports mention. A struct has `fields` in wire order; an enum has\n`variants` in wire order, each with its own fields.",
+        "signature": "types: readonly {\n    name: string;\n    fields: readonly ComputeField[];\n    variants?: readonly {\n        name: string;\n        fields: readonly ComputeField[];\n    }[];\n}[];",
+        "notes": []
+      },
+      {
+        "name": "declarations",
+        "description": "TypeScript declarations for the module, documented from the Rust source.",
+        "signature": "declarations: string;",
+        "notes": []
+      },
+      {
+        "name": "diagnostics",
+        "description": "Annotated items that cannot be bound, each with the reason.",
+        "signature": "diagnostics: readonly {\n    file: string;\n    item: string;\n    message: string;\n}[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeProcess",
+    "description": "A native compute process and its lifecycle.",
+    "signature": "export interface ComputeProcess {\n    transport: ComputeTransport;\n    restarts(): number;\n    close(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "transport",
+        "description": "Sends one call to the process. Pass it to `provideComputeTransport`.",
+        "signature": "transport: ComputeTransport;",
+        "notes": []
+      },
+      {
+        "name": "restarts",
+        "description": "How many times the process was started again after it exited unexpectedly.",
+        "signature": "restarts(): number;",
+        "notes": []
+      },
+      {
+        "name": "close",
+        "description": "Stops the process. Calls still waiting are rejected with `CANCELLED`.",
+        "signature": "close(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeProcessOptions",
+    "description": "Limits for a native compute process.",
+    "signature": "export interface ComputeProcessOptions {\n    maxRestarts?: number;\n    restartWindowMs?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "maxRestarts",
+        "description": "How many times the process may be restarted after a crash within `restartWindowMs`. Default 5.",
+        "signature": "maxRestarts?: number;",
+        "notes": []
+      },
+      {
+        "name": "restartWindowMs",
+        "description": "Window for `maxRestarts`, in milliseconds. Default 60,000.",
+        "signature": "restartWindowMs?: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "computeResource",
+    "description": "Bind a compute function to the resource lifecycle. A compute call is asynchronous, so it\ncannot be the body of a `computed`; this gives it status, the last value, cancellation of\nsuperseded runs and server-to-browser transfer instead.",
+    "signature": "export declare function computeResource<P, V>(options: ComputeResourceOptions<P, V>): Resource<V>;",
+    "notes": [
+      "@typeParam P - Argument the function takes.",
+      "@typeParam V - Value it resolves with.",
+      "@param options - Parameters, the function, and optional owner, policy and transfer.",
+      "@returns A resource whose value is the latest result."
+    ],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-resource"]
+  },
+  {
+    "name": "ComputeResourceOptions",
+    "description": "A compute result as a resource: recomputed when its parameters change.",
+    "signature": "export interface ComputeResourceOptions<P, V> {\n    params: () => P;\n    compute: (params: P, options?: ComputeCallOptions) => Promise<V>;\n    owner?: ReactiveScope;\n    policy?: ResourcePolicy<P, V>;\n    background?: boolean;\n    transfer?: Omit<ResourceTransferPolicy<P, V>, 'encode' | 'decode'> & Partial<Pick<ResourceTransferPolicy<P, V>, 'encode' | 'decode'>>;\n}",
+    "notes": [
+      "@typeParam P - Argument the function takes.",
+      "@typeParam V - Value it resolves with."
+    ],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "params",
+        "description": "Synchronous read of the arguments. Signals read here decide when to compute again.",
+        "signature": "params: () => P;",
+        "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "A generated compute binding, or any function with its shape.",
+        "signature": "compute: (params: P, options?: ComputeCallOptions) => Promise<V>;",
+        "notes": []
+      },
+      {
+        "name": "owner",
+        "description": "Owner that activates and releases the resource.",
+        "signature": "owner?: ReactiveScope;",
+        "notes": []
+      },
+      {
+        "name": "policy",
+        "description": "Timing, retry and cache settings, as for any resource.",
+        "signature": "policy?: ResourcePolicy<P, V>;",
+        "notes": []
+      },
+      {
+        "name": "background",
+        "description": "Run each computation in the shared compute worker.",
+        "signature": "background?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "transfer",
+        "description": "Send the server's result to the browser so it is not computed again there. The value is\nencoded with {@link encodeComputeValue} unless `encode` and `decode` are given.",
+        "signature": "transfer?: Omit<ResourceTransferPolicy<P, V>, 'encode' | 'decode'> & Partial<Pick<ResourceTransferPolicy<P, V>, 'encode' | 'decode'>>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ComputeShape",
+    "description": "Layout of one value on the wire. A scalar is named by its Rust type; `option`, `list` and\n`record` wrap other shapes, a record listing its fields in order. An `enum` lists its\nvariants in order, each with its fields; a value is an object whose `kind` names the variant.\nA `buffer` is a typed array of the named number type, and `max` limits the length of the\nstring, bytes, list or buffer it wraps.",
+    "signature": "export type ComputeShape = 'bool' | 'string' | 'bytes' | 'u8' | 'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64' | readonly [\n    'option',\n    ComputeShape\n] | readonly [\n    'list',\n    ComputeShape\n] | readonly [\n    'buffer',\n    'u16' | 'u32' | 'i8' | 'i16' | 'i32' | 'u64' | 'i64' | 'f32' | 'f64'\n] | readonly [\n    'max',\n    number,\n    ('string' | 'bytes' | readonly [\n        'list',\n        ComputeShape\n    ] | readonly [\n        'buffer',\n        keyof typeof TYPED\n    ])\n] | readonly [\n    'record',\n    readonly (readonly [\n        string,\n        ComputeShape\n    ])[]\n] | readonly [\n    'enum',\n    readonly (readonly [\n        string,\n        readonly (readonly [\n            string,\n            ComputeShape\n        ])[]\n    ])[]\n];",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "computeSignature",
+    "description": "The wire signature of one export: parameter shapes, result shape and error shape.",
+    "signature": "export declare function computeSignature(item: ComputeInterface['exports'][number], found: ComputeInterface): unknown[];",
+    "notes": [
+      "@param item - The export.",
+      "@param found - The interface it belongs to.",
+      "@returns The signature in the form `@joinbud/compute` reads."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
+    "name": "ComputeSignature",
+    "description": "Wire layout of one binding: its parameters, its result and its error value, if any.",
+    "signature": "export type ComputeSignature = readonly [\n    params: readonly ComputeShape[],\n    result: ComputeShape,\n    error: ComputeShape | null\n];",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": [
+      "/docs/examples/compute-errors",
+      "/docs/examples/compute-generations",
+      "/docs/examples/compute-server"
+    ]
+  },
+  {
+    "name": "ComputeSource",
+    "description": "Where the compiled compute module comes from.",
+    "signature": "export type ComputeSource = BufferSource | WebAssembly.Module | Response;",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ComputeTransport",
+    "description": "Carries one call to a backend that is not a WebAssembly module in this process, such as a\nnative server process: argument bytes in, reply bytes out.",
+    "signature": "export type ComputeTransport = (exportId: string, input: Uint8Array, options?: ComputeCallOptions) => Promise<Uint8Array>;",
+    "notes": [],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ComputeValueType",
+    "description": "A value type in a compute contract, as the native compiler describes it. `kind` is one of\n`bool`, `string`, `int`, `bigInt`, `float`, `bytes`, `option`, `list`, `buffer` or `record`.",
+    "signature": "export interface ComputeValueType {\n    kind: string;\n    rust?: string;\n    of?: ComputeValueType;\n    name?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Which kind of value this is.",
+        "signature": "kind: string;",
+        "notes": []
+      },
+      {
+        "name": "rust",
+        "description": "Rust type name of a number, or of a buffer's elements, such as `u32`.",
+        "signature": "rust?: string;",
+        "notes": []
+      },
+      {
+        "name": "of",
+        "description": "Element of a list, or the present value of an option.",
+        "signature": "of?: ComputeValueType;",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "Name of a record, found in the interface's `types`.",
+        "signature": "name?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "ConfirmLeaveOptions",
@@ -758,7 +1401,26 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compiler-build", "/docs/examples/native-analysis"]
+    "examples": [
+      "/docs/examples/compiler-build",
+      "/docs/examples/compute-custom-build",
+      "/docs/examples/native-analysis"
+    ]
+  },
+  {
+    "name": "createComputeProcess",
+    "description": "Run compute functions in a native executable built from a process entry, one call at a\ntime over its standard input and output. The process starts on the first call. If it exits,\nthe call it was running is rejected with `MODULE_TRAP` and the next call starts a new one,\nuntil it has crashed more often than the limits allow; then calls are refused with\n`BACKEND_UNAVAILABLE`. Aborting a running call stops the process.",
+    "signature": "export declare function createComputeProcess(binary: string, options?: ComputeProcessOptions): ComputeProcess;",
+    "notes": [
+      "@param binary - Path to the executable.",
+      "@param options - Restart limits.",
+      "@returns The transport and controls for the process."
+    ],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-server"]
   },
   {
     "name": "createHotRegistry",
@@ -928,6 +1590,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/compute-resource",
       "/docs/examples/observable",
       "/docs/examples/reactivity",
       "/docs/examples/signals-effects",
@@ -1038,6 +1701,20 @@
     "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
+    "name": "decodeComputeValue",
+    "description": "Restore a value encoded by {@link encodeComputeValue}. The input is treated as untrusted:\nanything that is not plain data, an unknown tag or excessive nesting is rejected.",
+    "signature": "export declare function decodeComputeValue(payload: unknown): unknown;",
+    "notes": [
+      "@param payload - Parsed JSON from a transfer.",
+      "@returns The original compute value."
+    ],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-resource"]
+  },
+  {
     "name": "default",
     "description": "The Joinbud plugin for Bun's development server, with routes and transforms enabled. List it in\n`bunfig.toml` under `[serve.static] plugins`; it uses the compiler the `joinbud` CLI selects.",
     "signature": "_default: Bun.BunPlugin",
@@ -1130,6 +1807,17 @@
       "/docs/examples/signals-react-effect",
       "/docs/examples/signals-scopes"
     ]
+  },
+  {
+    "name": "encodeComputeValue",
+    "description": "Turn a compute value into plain JSON without losing anything: a bigint, bytes, a numeric\nbuffer, NaN, an infinity or negative zero becomes a tagged record that {@link decodeComputeValue} restores.",
+    "signature": "export declare function encodeComputeValue(value: unknown): unknown;",
+    "notes": ["@param value - A value a compute function returned.", "@returns JSON-safe data."],
+    "packageName": "@joinbud/compute/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-resource"]
   },
   {
     "name": "EntryContext",
@@ -2257,6 +2945,42 @@
     "examples": ["/docs/examples/rendering-hydration"]
   },
   {
+    "name": "ImportUse",
+    "description": "What a module does with one binding it imports by name.",
+    "signature": "export interface ImportUse {\n    source: string;\n    name: string;\n    members?: readonly string[];\n    escape?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "source",
+        "description": "The import specifier as written.",
+        "signature": "source: string;",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "The imported name, or `*` for a namespace import or `export *`.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "members",
+        "description": "The members read from injected instances, when that is all the module does with it.",
+        "signature": "members?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "escape",
+        "description": "True when the binding is used in any other way.",
+        "signature": "escape?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "inject",
     "description": "Resolve a required dependency in the active synchronous injection context.",
     "signature": "export declare function inject<T>(key: Token<T>, options?: LookupOptions & {\n    optional?: false;\n}): T;",
@@ -2533,6 +3257,50 @@
     "examples": ["/docs/examples/hot-replacement"]
   },
   {
+    "name": "invoke",
+    "description": "Call a binding of a registered module through its newest generation. Development bindings\ncall this. A call that was in flight when a newer generation arrived is rejected with\n`CANCELLED` and is not run again: a result from replaced code is never delivered, and a\ncall with side effects is never replayed.",
+    "signature": "export declare function invoke(module: string, exportId: string, args: readonly unknown[], options?: ComputeCallOptions): Promise<unknown>;",
+    "notes": [
+      "@param module - Module name given to {@link registerCompute}.",
+      "@param exportId - Identity of the binding.",
+      "@param args - Arguments in parameter order, checked against the newest signature.",
+      "@param options - Per-call controls.",
+      "@returns The decoded result. Rejects with a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
+  },
+  {
+    "name": "invokeSync",
+    "description": "{@link callSync} for a registered module: through its newest generation, once that\ngeneration is loaded on this thread. Development bindings call this.",
+    "signature": "export declare function invokeSync(module: string, exportId: string, args: readonly unknown[]): unknown;",
+    "notes": [
+      "@param module - Module name given to {@link registerCompute}.",
+      "@param exportId - Identity of the binding.",
+      "@param args - Arguments in parameter order.",
+      "@returns The decoded result. Throws a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
+  },
+  {
+    "name": "isComputeError",
+    "description": "Tell a compute failure from any other caught value. Checks the shape as well as the class,\nso it also recognises an error from another copy of this package.",
+    "signature": "export declare function isComputeError(value: unknown): value is ComputeError;",
+    "notes": ["@param value - Anything caught.", "@returns Whether it is a {@link ComputeError}."],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors"]
+  },
+  {
     "name": "joinbud",
     "description": "Run the Rust compiler on application sources while Bun bundles them, with the same route\ngeneration, transforms and build receipt as `@joinbud/vite`.\n\nWorks with `Bun.build`, `bun build` and Bun's development server. A browser target compiles for\nthe `client` environment; `bun` and `node` targets compile for `ssr`.",
     "signature": "export declare function joinbud(options?: JoinbudOptions): BunPlugin;",
@@ -2577,7 +3345,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Bun build.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
     "notes": [],
     "packageName": "@joinbud/bun",
     "interfaceTable": true,
@@ -2612,6 +3380,18 @@
         "description": "Keep the runtime inspection hooks that `@joinbud/vite/hmr` turns on for editor tooling.\nDefaults to false, which removes them from the bundle as a Vite production build does.",
         "signature": "inspect?: boolean;",
         "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "The application's Rust compute crates, as directories relative to `root`. Each is\nimportable as `virtual:joinbud/compute/<crate name>`. {@link build} compiles one\nWebAssembly module exporting only the functions that code surviving bundling calls, and so\ndoes the plugin on its own in `Bun.build`, by bundling once in memory first. Under Bun's\ndevelopment server the module exports every eligible function. Compiling needs `cargo`\nand the `wasm32-unknown-unknown` target.",
+        "signature": "compute?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "computeOptimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
+        "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
+        "notes": []
       }
     ],
     "examples": []
@@ -2619,7 +3399,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Vite project.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean | {\n        target: string;\n    };\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
     "notes": [],
     "packageName": "@joinbud/vite",
     "interfaceTable": true,
@@ -2641,6 +3421,24 @@
         "name": "transforms",
         "description": "Lower opted-in components and emit a provider decisions report for the production bundle.",
         "signature": "transforms?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "compute",
+        "description": "The application's Rust compute crates, as directories relative to the project root. Each\nis importable as `virtual:joinbud/compute/<crate name>`. A production build compiles one\nWebAssembly module for all of them, exporting only the functions that code surviving\nbundling calls; with none, the build contains no compute output at all. Compiling needs\n`cargo` and the `wasm32-unknown-unknown` target.",
+        "signature": "compute?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "computeProcess",
+        "description": "Also build a native executable serving the live functions of each server environment,\nwritten to `joinbud/compute-server` in its output directory (`.exe` on Windows). Hand its\npath to `provideComputeProcess` from `@joinbud/compute/process`. `true` builds it for the\nmachine running the build; `{ target }` names a Rust target triple to build for instead,\nwhich needs that target and a linker for it installed.",
+        "signature": "computeProcess?: boolean | {\n    target: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "computeOptimize",
+        "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. The manifest records its version. Off by\ndefault; when asked for and missing, the build fails.",
+        "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
         "notes": []
       }
     ],
@@ -2846,6 +3644,35 @@
     "examples": []
   },
   {
+    "name": "liveComputeExports",
+    "description": "The export ids of `crates` that are still present in bundled code. Liveness is read from\nwhat the bundler kept, not from what the source imports: a binding whose id literal is\ngone was shaken out, however it was referenced.",
+    "signature": "export declare function liveComputeExports(crates: Iterable<ComputeCrate>, code: string): {\n    id: string;\n    module: string;\n}[];",
+    "notes": [
+      "@param crates - The application's compute crates.",
+      "@param code - All bundled JavaScript of one build.",
+      "@returns The surviving exports with the module each belongs to."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
+  },
+  {
+    "name": "loadCompute",
+    "description": "Load the compute module on this thread, so {@link callSync} can be used. Generated bindings\nexport this as `ready`.",
+    "signature": "export declare function loadCompute(source?: () => ComputeSource | Promise<ComputeSource>): Promise<void>;",
+    "notes": [
+      "@param source - Loader of the module the bindings were built with. `provideCompute` wins.",
+      "@returns Resolves once the module is instantiated. Rejects with a {@link ComputeError}."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors"]
+  },
+  {
     "name": "LoaderContext",
     "description": "Input and cancellation boundary for one idempotent read.",
     "signature": "export interface LoaderContext<P> {\n    params: P;\n    abortSignal: AbortSignal;\n    attempt: number;\n}",
@@ -2874,6 +3701,20 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "loadRegistered",
+    "description": "Load the newest generation of a registered module on this thread, for {@link invokeSync}.\nA later generation has to be loaded again.",
+    "signature": "export declare function loadRegistered(module: string): Promise<void>;",
+    "notes": [
+      "@param module - Module name given to {@link registerCompute}.",
+      "@returns Resolves once it is instantiated."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
   },
   {
     "name": "LocationAdapter",
@@ -3384,6 +4225,20 @@
     ]
   },
   {
+    "name": "onComputeGeneration",
+    "description": "Hear about each newly published compute generation, for example to compute a query again.",
+    "signature": "export declare function onComputeGeneration(listener: (module: string, generation: number) => void): () => void;",
+    "notes": [
+      "@param listener - Called with the module name and its new generation.",
+      "@returns Stops listening."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
+  },
+  {
     "name": "onDispose",
     "description": "Register final cleanup for an owned factory instance.",
     "signature": "export declare function onDispose(cleanup: () => void): () => void;",
@@ -3535,6 +4390,47 @@
     "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
+    "name": "provideCompute",
+    "description": "Say where the compiled compute module comes from, instead of the module a build generated.\nNothing is fetched or instantiated until the first call, and concurrent first calls share\none instantiation. Calling this again replaces the module for later calls. Use it on a\nserver, in tests, or to host the module yourself.",
+    "signature": "export declare function provideCompute(load: () => ComputeSource | Promise<ComputeSource>): void;",
+    "notes": [
+      "@param load - Returns the WebAssembly bytes, a compiled module, or a fetch response."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-errors"]
+  },
+  {
+    "name": "provideComputeProcess",
+    "description": "Start using a native compute process for every compute call in this server process.",
+    "signature": "export declare function provideComputeProcess(binary: string, options?: ComputeProcessOptions): ComputeProcess;",
+    "notes": [
+      "@param binary - Path to the executable.",
+      "@param options - Restart limits.",
+      "@returns Controls for the process; call `close()` on shutdown."
+    ],
+    "packageName": "@joinbud/compute/process",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-server"]
+  },
+  {
+    "name": "provideComputeTransport",
+    "description": "Route every compute call through a transport instead of a WebAssembly module in this\nprocess. `@joinbud/compute/process` uses it for a native server process.",
+    "signature": "export declare function provideComputeTransport(send: ComputeTransport): void;",
+    "notes": [
+      "@param send - Delivers one call and resolves with the reply bytes. A rejection that is not\na {@link ComputeError} is reported as `TRANSPORT_ERROR`."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-server"]
+  },
+  {
     "name": "Provider",
     "description": "A provider registration accepted by root and child injectors.",
     "signature": "export type Provider = ProviderDefinition | ProviderOverride;",
@@ -3548,7 +4444,7 @@
   {
     "name": "ProviderDecision",
     "description": "Why a descriptor can be marked pure or must retain its runtime semantics.",
-    "signature": "export interface ProviderDecision {\n    key: string;\n    action: 'pure-descriptor' | 'retain';\n    reason: string;\n}",
+    "signature": "export interface ProviderDecision {\n    key: string;\n    action: 'pure-descriptor' | 'prune-member' | 'retain';\n    reason: string;\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -3563,7 +4459,7 @@
       {
         "name": "action",
         "description": "A proven inert descriptor allocation may be annotated for the host bundler.",
-        "signature": "action: 'pure-descriptor' | 'retain';",
+        "signature": "action: 'pure-descriptor' | 'prune-member' | 'retain';",
         "notes": []
       },
       {
@@ -4045,6 +4941,22 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
+  },
+  {
+    "name": "registerCompute",
+    "description": "Publish one generation of a compute module during development. Bindings are stable\nproxies: functions imported before an edit keep working and reach the newest generation.\nA generation that is not newer than the current one is ignored, so a slow rebuild cannot\nreplace a later one. Replacing a module stops the work running on the old one.",
+    "signature": "export declare function registerCompute(module: string, generation: number, source: () => ComputeSource | Promise<ComputeSource>, signatures: Readonly<Record<string, ComputeSignature>>): void;",
+    "notes": [
+      "@param module - Module name, as in `virtual:joinbud/compute/<module>`.",
+      "@param generation - Increases with each successful rebuild.",
+      "@param source - Loader of that generation's compiled module.",
+      "@param signatures - Wire layout of every binding, by export id."
+    ],
+    "packageName": "@joinbud/compute",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-generations"]
   },
   {
     "name": "renderRequestStream",
@@ -5684,6 +6596,7 @@
     "examples": [
       "/docs/examples/cart-joinbud",
       "/docs/examples/compiler-build",
+      "/docs/examples/compute-resource",
       "/docs/examples/counter",
       "/docs/examples/di-hierarchy",
       "/docs/examples/di-lifecycle",
@@ -6625,5 +7538,16 @@
       }
     ],
     "examples": ["/docs/examples/rendering-hydration"]
+  },
+  {
+    "name": "writeComputeContract",
+    "description": "Write what editors read for one compute crate, under `.joinbud/compute`: the TypeScript\ndeclarations of its virtual module, and a record of which crate they were generated from.",
+    "signature": "export declare function writeComputeContract(root: string, crate: ComputeCrate): Promise<void>;",
+    "notes": ["@param root - Application root.", "@param crate - The crate and its interface."],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compute-custom-build"]
   }
 ]

@@ -4,8 +4,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -136,3 +138,128 @@ test('edits splice at UTF-8 byte offsets and the inspection flag becomes a const
     ),
   ).toBe('if (false === true) x(); false;');
 });
+
+test('A-31 across modules in a Bun build: a service every importer only injects is pruned; any other use keeps all', async () => {
+  const { crate } = await import('./compute-build');
+  const root = scratch('bun-cross-');
+  try {
+    mkdirSync(join(root, 'node_modules/@joinbud'), { recursive: true });
+    for (const name of ['compute', 'di', 'signals'])
+      symlinkSync(join(repo, 'packages', name), join(root, 'node_modules/@joinbud', name), 'dir');
+    const fixtures = join(repo, 'tests/fixtures/compute');
+    for (const file of readdirSync(fixtures))
+      if (/^(cross|shared)-service/.test(file))
+        writeFileSync(join(root, file), readFileSync(join(fixtures, file)));
+    const live = async (entry: string, transforms: boolean) => {
+      await build({ root, entrypoints: [entry], compute: [crate], transforms });
+      return json(join(root, 'dist/joinbud/compute-manifest.json'))
+        .exports.map((e: { id: string }) => e.id)
+        .sort();
+    };
+    const TOTAL = 'accounting#calculate_total';
+    const AVERAGE = 'accounting#calculate_average';
+    expect(await live('cross-service.js', true)).toEqual([TOTAL]);
+    for (const entry of ['escaped', 'lazy', 'barrel'])
+      expect([entry, await live(`cross-service-${entry}.js`, true)]).toEqual([
+        entry,
+        [AVERAGE, TOTAL],
+      ]);
+    // Without the compiler nothing is proven.
+    expect(await live('cross-service.js', false)).toEqual([AVERAGE, TOTAL]);
+
+    // The plugin on its own in `Bun.build` proves and prunes the same way.
+    const alone = async (entry: string) => {
+      const out = join(root, 'plain');
+      rmSync(out, { recursive: true, force: true });
+      const result = await Bun.build({
+        entrypoints: [join(root, entry)],
+        outdir: out,
+        target: 'browser',
+        minify: true,
+        plugins: [joinbud({ root, compute: [crate], transforms: true })],
+      });
+      const wasm = result.outputs.find((o) => o.path.endsWith('.wasm'));
+      return WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(wasm?.path ?? '')))
+        .filter((e) => e.kind === 'function' && e.name.includes('#'))
+        .map((e) => e.name)
+        .sort();
+    };
+    expect(await alone('cross-service.js')).toEqual([TOTAL]);
+    expect(await alone('cross-service-escaped.js')).toEqual([AVERAGE, TOTAL]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 600_000);
+
+test('Bun builds compute: one module for the live set, in the browser bundle and on the server', async () => {
+  const { crate } = await import('./compute-build');
+  const root = scratch('bun-compute-');
+  try {
+    writeFileSync(
+      join(root, 'app.ts'),
+      `import { calculateAverage, scale } from 'virtual:joinbud/compute/accounting';
+function neverCalled() {
+  return calculateAverage([1]);
+}
+(globalThis as { joinbudBun?: unknown }).joinbudBun = (a: bigint, b: number) => scale(a, b);
+`,
+    );
+    // The application has the runtime installed, as a real one would.
+    mkdirSync(join(root, 'node_modules/@joinbud'), { recursive: true });
+    symlinkSync(join(repo, 'packages/compute'), join(root, 'node_modules/@joinbud/compute'), 'dir');
+    const options = { root, entrypoints: ['app.ts'], compute: [crate] };
+    const client = await build(options);
+    const manifest = json(join(root, 'dist/joinbud/compute-manifest.json'));
+    expect(manifest.exports.map((e: { id: string }) => e.id)).toEqual(['accounting#scale']);
+    const wasm = client.outputs.filter((o) => o.path.endsWith('.wasm'));
+    expect(wasm).toHaveLength(1);
+    expect(join(root, 'dist', manifest.artifact.file)).toBe(wasm[0].path);
+    const functions = WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(wasm[0].path)))
+      .filter((e) => e.kind === 'function')
+      .map((e) => e.name)
+      .sort();
+    expect(functions).toEqual(['accounting#scale', 'jb_alloc', 'jb_free']);
+    // Bun does not bundle the runtime's worker by itself; the build adds it.
+    expect(existsSync(join(root, 'dist/worker.js'))).toBe(true);
+
+    // The server build carries its module inside the bundle and really calls it.
+    const server = await build({
+      ...options,
+      outdir: 'dist-server',
+      config: { target: 'bun' },
+    });
+    expect(server.outputs.some((o) => o.path.endsWith('.wasm'))).toBe(false);
+    await import(join(root, 'dist-server/app.js'));
+    const call = (globalThis as { joinbudBun?: (a: bigint, b: number) => Promise<bigint> })
+      .joinbudBun;
+    expect(await call?.(21n, 2)).toBe(42n);
+
+    // The plugin on its own in Bun.build links the live set too, not every eligible export.
+    const plain = await Bun.build({
+      entrypoints: [join(root, 'app.ts')],
+      outdir: join(root, 'dist-plain'),
+      plugins: [joinbud({ root, compute: [crate] })],
+    });
+    const linked = plain.outputs.filter((o) => o.path.endsWith('.wasm'));
+    expect(linked).toHaveLength(1);
+    expect(
+      WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(linked[0].path)))
+        .map((e) => e.name)
+        .filter((name) => name.includes('#')),
+    ).toEqual(['accounting#scale']);
+
+    // No live binding: no compute output at all.
+    writeFileSync(
+      join(root, 'app.ts'),
+      "import { scale } from 'virtual:joinbud/compute/accounting';\nconst unused = () => scale(1n, 1);\nconsole.log('no compute');\n",
+    );
+    const none = await build(options);
+    expect(none.outputs.some((o) => o.path.endsWith('.wasm'))).toBe(false);
+    expect(existsSync(join(root, 'dist/joinbud/compute-manifest.json'))).toBe(false);
+    const code = readFileSync(join(root, 'dist/app.js'), 'utf8');
+    expect(code).not.toContain('accounting#');
+    expect(code).not.toContain('WebAssembly');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 600_000);

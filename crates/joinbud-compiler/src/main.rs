@@ -37,6 +37,17 @@ struct Request {
 #[serde(deny_unknown_fields)]
 struct Source {
     source: String,
+    /// Transform only: exported services the build proved closed, with members used elsewhere.
+    #[serde(default)]
+    closed: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ComputeEntry {
+    roots: Vec<String>,
+    live: Vec<String>,
+    kind: joinbud_analysis::compute::EntryKind,
 }
 
 fn digest_valid(value: &str) -> bool {
@@ -93,6 +104,7 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                     &h.source_id,
                     &h.options_hash,
                     &input.source,
+                    &input.closed,
                     ANALYZER_VERSION,
                 ))
                 .map_err(|e| e.to_string())?,
@@ -103,9 +115,10 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                 out["cached"] = true.into();
                 return Ok(out);
             }
-            let mut out = joinbud_analysis::transform::transform(
+            let mut out = joinbud_analysis::transform::transform_closed(
                 std::path::Path::new(&h.source_id),
                 &input.source,
+                input.closed,
             )?;
             out["cached"] = false.into();
             let bytes = serde_json::to_vec(&out).map_err(|e| e.to_string())?.len();
@@ -126,6 +139,34 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
             let g = joinbud_compiler::generate::routes(std::path::Path::new(&root.source), false)
                 .map_err(|e| e.to_string())?;
             Ok(json!({"revision":g.revision, "watch":g.watch}))
+        }
+        "computeDiscover" => {
+            let root: Source = serde_json::from_value(request.payload.clone())
+                .map_err(|_| "computeDiscover requires a crate path")?;
+            let found = joinbud_analysis::compute::discover(std::path::Path::new(&root.source))
+                .map_err(|e| e.to_string())?;
+            let declarations = joinbud_analysis::compute::declarations(&found);
+            let mut value = serde_json::to_value(found).map_err(|e| e.to_string())?;
+            value["declarations"] = declarations.into();
+            Ok(value)
+        }
+        "computeEntry" => {
+            // The payload carries one string, so the crate path and the live ids travel as JSON.
+            let input: Source = serde_json::from_value(request.payload.clone())
+                .map_err(|_| "computeEntry requires a request")?;
+            let wanted: ComputeEntry = serde_json::from_str(&input.source)
+                .map_err(|_| "computeEntry requires crate paths and live export ids")?;
+            let found = wanted
+                .roots
+                .iter()
+                .map(|root| joinbud_analysis::compute::discover(std::path::Path::new(root)))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
+            let source = joinbud_analysis::compute::entry(&found, &wanted.live, wanted.kind)?;
+            let roots: Vec<_> = wanted.roots.iter().map(std::path::Path::new).collect();
+            let manifest = joinbud_analysis::compute::entry_manifest(&roots, wanted.kind)
+                .map_err(|e| e.to_string())?;
+            Ok(json!({"source": source, "manifest": manifest}))
         }
         "analyze" | "inspect" => {
             let value: Source = serde_json::from_value(request.payload.clone())
@@ -152,7 +193,7 @@ fn serve(mut reader: impl Read, mut writer: impl Write) -> io::Result<()> {
         match outcome {
             Ok(result) => response["result"] = result,
             Err(message) => {
-                response["error"] = json!({"code": if request.header.method=="generateRoutes" {"JB_ROUTE_GENERATE"}else if request.header.method=="transform"{"JB_TRANSFORM"}else{"JB_PROTOCOL"}, "message": message})
+                response["error"] = json!({"code": if request.header.method=="generateRoutes" {"JB_ROUTE_GENERATE"}else if request.header.method=="transform"{"JB_TRANSFORM"}else if request.header.method.starts_with("compute"){"JB_COMPUTE"}else{"JB_PROTOCOL"}, "message": message})
             }
         }
         write_frame(&mut writer, &serde_json::to_vec(&response)?)?;

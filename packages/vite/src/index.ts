@@ -1,16 +1,25 @@
 /** Build-time integration with Vite's environment-specific plugin hooks. */
 
-import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
+  buildComputeEntry,
   type CompilerOptions,
+  type ComputeCompileOptions,
+  type ComputeCrate,
+  type ComputeInterface,
+  computeBindings,
+  computeDevBindings,
   createCompilerHost,
+  type ImportUse,
+  liveComputeExports,
   type ProviderDecision,
   type SourceEdit,
+  writeComputeContract,
 } from '@joinbud/compiler';
 import MagicString from 'magic-string';
-import type { Plugin } from 'vite';
+import { createBuilder, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
 
 // Inject only into the generated browser module in serve mode. Keep the running
 // document alive until its owner explicitly resets it, including on syntax errors.
@@ -46,7 +55,96 @@ export interface JoinbudOptions {
   routes?: boolean;
   /** Lower opted-in components and emit a provider decisions report for the production bundle. */
   transforms?: boolean;
+  /**
+   * The application's Rust compute crates, as directories relative to the project root. Each
+   * is importable as `virtual:joinbud/compute/<crate name>`. A production build compiles one
+   * WebAssembly module for all of them, exporting only the functions that code surviving
+   * bundling calls; with none, the build contains no compute output at all. Compiling needs
+   * `cargo` and the `wasm32-unknown-unknown` target.
+   */
+  compute?: readonly string[];
+  /**
+   * Also build a native executable serving the live functions of each server environment,
+   * written to `joinbud/compute-server` in its output directory (`.exe` on Windows). Hand its
+   * path to `provideComputeProcess` from `@joinbud/compute/process`. `true` builds it for the
+   * machine running the build; `{ target }` names a Rust target triple to build for instead,
+   * which needs that target and a linker for it installed.
+   */
+  computeProcess?: boolean | { target: string };
+  /**
+   * Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on
+   * the PATH, a string is the path of the executable. The manifest records its version. Off by
+   * default; when asked for and missing, the build fails.
+   */
+  computeOptimize?: ComputeCompileOptions['optimize'];
 }
+
+const computePrefix = 'virtual:joinbud/compute/';
+const computeModule = 'virtual:joinbud/compute-module';
+
+// The analysis build re-reads the configuration file, which creates a new plugin instance,
+// so the two passes cannot talk through a closure. They share this process-wide record
+// instead: which roots are being analysed, and the live set found per root and environment.
+interface Analysis {
+  /** After an analysis pass: by module id, the exported services proven closed and the members read elsewhere. */
+  closed: Map<string, Map<string, Record<string, string[]>>>;
+  /** The same, while it is being applied to the passes that follow. */
+  apply: Map<string, Map<string, Record<string, string[]>>>;
+  active: Set<string>;
+  live: Map<string, string[]>;
+}
+const ANALYSIS = Symbol.for('joinbud.compute.analysis');
+const shared = globalThis as { [ANALYSIS]?: Analysis };
+shared[ANALYSIS] ??= { active: new Set(), live: new Map(), closed: new Map(), apply: new Map() };
+const analysis = shared[ANALYSIS];
+
+interface Artifact {
+  /** Browser builds: the emitted asset. */
+  ref?: string;
+  /** Server builds: the module's bytes, carried in a lazily imported chunk. */
+  inline?: string;
+  sha256: string;
+  bytes: number;
+  toolchain: string;
+  optimizer?: string;
+  lockSha256: string;
+  configSha256: string;
+}
+
+interface NativeProcess {
+  bytes: Buffer;
+  sha256: string;
+  toolchain: string;
+  lockSha256: string;
+  configSha256: string;
+}
+// Named for the machine the executable runs on, which a cross build makes differ from this one.
+const processFile = ({ computeProcess }: JoinbudOptions) =>
+  `joinbud/compute-server${(typeof computeProcess === 'object' ? computeProcess.target.includes('windows') : process.platform === 'win32') ? '.exe' : ''}`;
+
+interface DevModule {
+  root: string;
+  crate: string;
+  found: ComputeInterface;
+  /** Increases with each successful rebuild; the first build is generation 1. */
+  generation: number;
+  /** Counts saves, so a rebuild that was overtaken does not publish. */
+  edits: number;
+  wasm?: Promise<Buffer>;
+}
+
+// Liveness is not computed while serving: the module exports every eligible function.
+function devBindings(mod: DevModule, server: boolean, file: string) {
+  const { found, generation } = mod;
+  return computeDevBindings(
+    found,
+    generation,
+    server
+      ? `() => import('node:fs/promises').then((fs) => fs.readFile(${JSON.stringify(file)}))`
+      : `() => fetch(${JSON.stringify(`/@joinbud/compute/${found.module}.wasm?g=${generation}`)})`,
+  );
+}
+
 function apply(source: string, edits: readonly SourceEdit[], id: string) {
   if (!edits.length) return null;
   const targets = new Set(edits.flatMap((e) => [e.start, e.end]));
@@ -84,6 +182,102 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
   let pendingEdit = 0;
   let routeError: string | undefined;
   let root = '';
+  let resolved: ResolvedConfig | undefined;
+  // PRD 14.5: a production build with compute runs twice. The analysis pass bundles with
+  // the same configuration and records which bindings survive; the final pass compiles the
+  // module for exactly that set and must arrive at the same set.
+  // Development: one module per crate, rebuilt on save and published as a new generation
+  // only when the whole rebuild succeeded (A-39). The last good generation stays in use
+  // while a rebuild is running and after one fails.
+  const dev = new Map<string, DevModule>();
+  let devServer: ViteDevServer | undefined;
+  let devHost: ReturnType<typeof createCompilerHost> | undefined;
+  let devBuild = '';
+  let devQueue: Promise<void> = Promise.resolve();
+  const devFile = (mod: DevModule, generation = mod.generation) =>
+    resolve(root, '.joinbud/compute/dev', `${mod.found.module}-${generation}.wasm`);
+  function devCompiler() {
+    if (!devHost) {
+      devHost = createCompilerHost(options.compiler);
+      devBuild = devHost.beginBuild();
+    }
+    return devHost;
+  }
+  async function devCompile(mod: DevModule, found: ComputeInterface, generation: number) {
+    // A directory per crate, so two crates rebuilding at once do not share an entry.
+    const dir = resolve(root, '.joinbud/compute/dev', found.module);
+    const all = found.exports.map((e) => e.id);
+    const { bytes: wasm } = await buildComputeEntry(
+      await devCompiler().computeEntry([mod.root], all, devBuild),
+      dir,
+      resolve(root, '.joinbud/compute/target'),
+      'wasm',
+      all,
+    );
+    await writeFile(devFile(mod, generation), wasm);
+    return wasm;
+  }
+  function devArtifact(mod: DevModule) {
+    if (!mod.wasm) {
+      const attempt = devCompile(mod, mod.found, mod.generation);
+      mod.wasm = attempt;
+      attempt.catch(() => {
+        if (mod.wasm === attempt) mod.wasm = undefined;
+      });
+    }
+    return mod.wasm;
+  }
+  function republish(mod: DevModule) {
+    const edit = ++mod.edits;
+    devQueue = devQueue.then(async () => {
+      // A newer save is already queued: go straight to it.
+      if (edit !== mod.edits) return;
+      const server = devServer;
+      try {
+        const found = await devCompiler().discoverCompute(mod.root, devBuild);
+        const generation = mod.generation + 1;
+        const wasm = await devCompile(mod, found, generation);
+        if (edit !== mod.edits) return;
+        // Publish the complete generation at once: interface, module and types together.
+        mod.found = found;
+        mod.generation = generation;
+        mod.wasm = Promise.resolve(wasm);
+        await writeComputeContract(root, { root: mod.root, found });
+        for (const environment of Object.values(server?.environments ?? {})) {
+          const module = environment.moduleGraph.getModuleById(`\0${computePrefix}${found.module}`);
+          if (module) await environment.reloadModule(module);
+        }
+        server?.ws.send({ type: 'custom', event: 'joinbud:compute', data: { generation } });
+        // Keep this generation and the one before it, which a request may still be reading.
+        const stale = new RegExp(`^${found.module}-(\\d+)\\.wasm$`);
+        const folder = resolve(root, '.joinbud/compute/dev');
+        for (const name of await readdir(folder)) {
+          const match = stale.exec(name);
+          if (match && Number(match[1]) !== generation && Number(match[1]) !== generation - 1)
+            await rm(resolve(folder, name), { force: true });
+        }
+      } catch (error) {
+        if (edit !== mod.edits) return;
+        // Vite's own overlay, so a Rust error is seen in the browser and not only in the
+        // terminal. The next successful update clears it.
+        server?.ws.send({
+          type: 'error',
+          err: {
+            message: `Rust compute did not build; the previous version is still running.\n${String(error).slice(0, 4000)}`,
+            stack: '',
+            plugin: '@joinbud/vite',
+            id: mod.root,
+          },
+        });
+        server?.ws.send({
+          type: 'custom',
+          event: 'joinbud:compute',
+          data: { generation: mod.generation, error: String(error).slice(0, 4000) },
+        });
+      }
+    });
+    return devQueue;
+  }
   function open() {
     const host = createCompilerHost(options.compiler);
     const maximum = options.compiler?.maxPending ?? 32;
@@ -111,8 +305,15 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       schedule,
       routeGeneration: null as string | null,
       build: host.beginBuild(),
+      compute: new Map<string, ComputeCrate>(),
+      artifact: undefined as Artifact | undefined,
+      process: undefined as NativeProcess | undefined,
+      expected: undefined as string[] | undefined,
       revisions: new Map<string, number>(),
       report: new Map<string, readonly ProviderDecision[]>(),
+      // By module id: what it does with its named imports, and the services it exports.
+      uses: new Map<string, readonly ImportUse[]>(),
+      services: new Map<string, readonly string[]>(),
     };
   }
   function state(name: string) {
@@ -143,14 +344,152 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
     enforce: 'pre',
     configResolved(config) {
       root = config.root;
+      resolved = config;
     },
     async buildStart() {
-      if (!(options.routes || options.transforms)) return;
-      const s = state(this.environment.name);
+      if (!(options.routes || options.transforms || options.compute?.length)) return;
+      const name = this.environment.name;
+      const key = `${root}\0${name}`;
+      const twoPass =
+        Boolean(options.compute?.length) &&
+        resolved?.command === 'build' &&
+        !analysis.active.has(root);
+      let live: string[] | undefined;
+      if (twoPass) {
+        const inline = resolved?.inlineConfig ?? {};
+        analysis.apply.delete(key);
+        const analyse = async () => {
+          analysis.active.add(root);
+          try {
+            // The same environment as this build, whichever it is, built in memory.
+            const builder = await createBuilder({
+              ...inline,
+              logLevel: 'silent',
+              build: { ...inline.build, write: false, watch: null },
+            });
+            const environment = builder.environments[name];
+            if (environment) await builder.build(environment);
+          } finally {
+            analysis.active.delete(root);
+          }
+        };
+        await analyse();
+        // A-31 across modules: the first pass saw every module and who imports what. Where
+        // that closes a service, its unreachable members are pruned, which can free compute
+        // bindings, so the live set is taken from a second pass with the pruning applied.
+        const closed = analysis.closed.get(key);
+        analysis.closed.delete(key);
+        if (closed?.size) {
+          analysis.apply.set(key, closed);
+          await analyse();
+          analysis.closed.delete(key);
+        }
+        live = analysis.live.get(key);
+        analysis.live.delete(key);
+        if (!live) throw new Error(`The analysis build produced no ${name} environment`);
+      }
+      const s = state(name);
+      s.expected = live;
       s.build = s.host.beginBuild();
       s.revisions.clear();
       s.report.clear();
+      s.uses.clear();
+      s.services.clear();
+      s.compute.clear();
+      s.artifact = undefined;
+      s.process = undefined;
+      for (const crate of options.compute ?? []) {
+        const crateRoot = resolve(root, crate);
+        const build = s.build;
+        const found = await s.schedule(() => s.host.discoverCompute(crateRoot, build));
+        for (const d of found.diagnostics)
+          this.warn(`${crate}/${d.file}: ${d.item} is not exported to TypeScript: ${d.message}`);
+        if (s.compute.has(found.module))
+          throw new Error(`Two compute crates are named ${found.module}`);
+        s.compute.set(found.module, { root: crateRoot, found });
+        // Types for the virtual module, next to the generated route contract.
+        await writeComputeContract(root, { root: crateRoot, found });
+        if (resolved?.command === 'serve' && !dev.has(found.module)) {
+          dev.set(found.module, { root: crateRoot, crate, found, generation: 1, edits: 0 });
+          devServer?.watcher.add(crateRoot);
+        }
+      }
+      // A-35: every crate links into one module per environment, for exactly the live set.
+      if (live?.length) {
+        const crates = [...s.compute.values()];
+        const roots = crates.map((c) => c.root);
+        const build = s.build;
+        const target = resolve(root, '.joinbud/compute/target');
+        const prepare = async (dir: string, kind: 'wasm' | 'process') =>
+          buildComputeEntry(
+            await s.schedule(() => s.host.computeEntry(roots, live, build, kind)),
+            dir,
+            target,
+            kind,
+            live,
+            {
+              optimize: options.computeOptimize,
+              triple:
+                typeof options.computeProcess === 'object'
+                  ? options.computeProcess.target
+                  : undefined,
+            },
+          );
+        const dir = resolve(root, '.joinbud/compute', name);
+        const linked = await prepare(dir, 'wasm');
+        const { bytes: wasm } = linked;
+        const server = this.environment.config.consumer !== 'client';
+        s.artifact = {
+          ...(server
+            ? { inline: wasm.toString('base64') }
+            : { ref: this.emitFile({ type: 'asset', name: 'compute.wasm', source: wasm }) }),
+          sha256: createHash('sha256').update(wasm).digest('hex'),
+          bytes: wasm.length,
+          toolchain: linked.toolchain,
+          optimizer: linked.optimizer,
+          lockSha256: linked.lockSha256,
+          configSha256: linked.configSha256,
+        };
+        if (server && options.computeProcess) {
+          const native = await prepare(`${dir}-process`, 'process');
+          s.process = {
+            ...native,
+            sha256: createHash('sha256').update(native.bytes).digest('hex'),
+          };
+        }
+      }
       if (options.routes) await generate(this.environment.name, (p) => this.addWatchFile(p));
+    },
+    resolveId(id) {
+      if (id === computeModule || id.startsWith(computePrefix)) return `\0${id}`;
+    },
+    load(id) {
+      if (id === `\0${computeModule}`) {
+        const inline = state(this.environment.name).artifact?.inline;
+        return `export default Uint8Array.from(atob(${JSON.stringify(inline ?? '')}), (c) => c.charCodeAt(0));`;
+      }
+      if (!id.startsWith(`\0${computePrefix}`)) return;
+      const name = id.slice(computePrefix.length + 1);
+      const served = dev.get(name);
+      if (served) {
+        const server = this.environment.config.consumer !== 'client';
+        // A server reads the module from disk, so it must exist before the bindings load.
+        if (server)
+          return devArtifact(served).then(() => devBindings(served, true, devFile(served)));
+        return devBindings(served, false, '');
+      }
+      const crate = state(this.environment.name).compute.get(name);
+      if (!crate)
+        throw new Error(
+          `Unknown compute module "${name}". List its crate in the joinbud plugin's compute option.`,
+        );
+      const artifact = state(this.environment.name).artifact;
+      // A server has no URL to fetch from and may be packed into one file, so its module rides
+      // in a chunk of its own, imported on the first call.
+      const source = artifact?.ref
+        ? `() => fetch(new URL(import.meta.ROLLUP_FILE_URL_${artifact.ref}, import.meta.url))`
+        : artifact && `() => import(${JSON.stringify(computeModule)}).then((m) => m.default)`;
+      return computeBindings(crate.found, source);
     },
     async transform(code, id) {
       if (options.routes && id === resolve(root, '.joinbud/routes.ts')) {
@@ -213,14 +552,120 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 : 'client',
           sourceRevision: revision,
           buildGeneration: build,
+          closed: analysis.apply.get(`${root}\0${this.environment.name}`)?.get(id),
         }),
       );
       s.report.set(sourceId, r.providers);
+      s.uses.set(id, r.uses);
+      if (r.services.length) s.services.set(id, r.services);
       return apply(code, r.edits, id);
     },
     generateBundle: {
       order: 'post',
-      handler() {
+      async handler(_output, bundle) {
+        const s = state(this.environment.name);
+        if (analysis.active.has(root) && s.services.size) {
+          // A service is closed when every module that can name it was compiled here and
+          // only injects it and reads named members. Anything unknown retains it whole.
+          const closed = new Map<string, Record<string, string[]>>();
+          for (const [id, names] of s.services) {
+            const info = this.getModuleInfo(id);
+            if (!info || info.isEntry || info.dynamicImporters.length) continue;
+            const members = new Map<string, Set<string>>(names.map((n) => [n, new Set()]));
+            for (const importer of info.importers) {
+              const uses = s.uses.get(importer);
+              // Not compiled by this plugin: it may do anything with what it imports.
+              if (!uses) {
+                members.clear();
+                break;
+              }
+              for (const use of uses) {
+                if ((await this.resolve(use.source, importer))?.id !== id) continue;
+                if (use.name === '*') members.clear();
+                else if (use.escape || !use.members) members.delete(use.name);
+                else for (const m of use.members) members.get(use.name)?.add(m);
+              }
+            }
+            if (members.size)
+              closed.set(id, Object.fromEntries([...members].map(([n, m]) => [n, [...m].sort()])));
+          }
+          analysis.closed.set(`${root}\0${this.environment.name}`, closed);
+        }
+        if (s.compute.size) {
+          const code = Object.values(bundle)
+            .map((file) => (file.type === 'chunk' ? file.code : ''))
+            .join('\n');
+          const reason = this.environment.config.build.lib
+            ? 'public-library-export'
+            : 'retained-code';
+          const exports = liveComputeExports(s.compute.values(), code).map((e) => ({
+            ...e,
+            reason,
+          }));
+          const ids = exports.map((e) => e.id).sort();
+          if (analysis.active.has(root)) {
+            analysis.live.set(`${root}\0${this.environment.name}`, ids);
+            return;
+          }
+          const expected = s.expected;
+          // A-36: the module was linked for the analysis pass's set. If the final bundle
+          // disagrees, the artifact is wrong for it; fail instead of shipping a mismatch.
+          if (expected && expected.join() !== ids.join())
+            throw new Error(
+              `The compute live set changed between the analysis build (${expected.join(', ') || 'none'}) and the final build (${ids.join(', ') || 'none'}). Nothing was published.`,
+            );
+          const artifact = s.artifact;
+          // No live binding means no compute output of any kind, manifest included.
+          if (exports.length)
+            this.emitFile({
+              type: 'asset',
+              fileName: 'joinbud/compute-manifest.json',
+              source: `${JSON.stringify(
+                {
+                  abi: Math.max(...[...s.compute.values()].map((c) => c.found.abi)),
+                  environment: this.environment.name,
+                  generation: s.build,
+                  target: 'wasm32-unknown-unknown',
+                  artifact: artifact && {
+                    file: artifact.ref ? this.getFileName(artifact.ref) : null,
+                    sha256: artifact.sha256,
+                    bytes: artifact.bytes,
+                    profile: 'release, opt-level=s, lto, panic=abort, strip',
+                    toolchain: artifact.toolchain,
+                    ...(artifact.optimizer && { optimizer: artifact.optimizer }),
+                    lockSha256: artifact.lockSha256,
+                    configSha256: artifact.configSha256,
+                  },
+                  ...(s.process && {
+                    process: {
+                      file: processFile(options),
+                      ...(typeof options.computeProcess === 'object' && {
+                        target: options.computeProcess.target,
+                      }),
+                      sha256: s.process.sha256,
+                      bytes: s.process.bytes.length,
+                      toolchain: s.process.toolchain,
+                      lockSha256: s.process.lockSha256,
+                      configSha256: s.process.configSha256,
+                    },
+                  }),
+                  modules: Object.fromEntries(
+                    [...s.compute].map(([name, { found }]) => [
+                      name,
+                      {
+                        interfaceSha256: createHash('sha256')
+                          .update(JSON.stringify(found))
+                          .digest('hex'),
+                      },
+                    ]),
+                  ),
+                  exports,
+                },
+                null,
+                2,
+              )}\n`,
+            });
+        }
         if (options.transforms || options.routes) {
           const providers = [...state(this.environment.name).report.values()]
             .flat()
@@ -246,6 +691,17 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       order: 'post',
       sequential: true,
       async handler(output) {
+        const native = state(this.environment.name).process;
+        if (native) {
+          // Written here, not emitted as an asset: an executable needs its mode bits.
+          const file = resolve(
+            root,
+            output.dir ?? this.environment.config.build.outDir,
+            processFile(options),
+          );
+          await mkdir(resolve(file, '..'), { recursive: true });
+          await writeFile(file, native.bytes, { mode: 0o755 });
+        }
         if (!options.routes && !options.transforms) return;
         const name = this.environment.name;
         if (!/^[a-zA-Z0-9_-]+$/.test(name))
@@ -283,9 +739,43 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       },
     },
     configureServer(server) {
+      devServer = server;
       server.httpServer?.once('close', () => {
         for (const name of [...envs.keys()]) close(name);
+        devHost?.close();
       });
+      // The browser fetches the current generation of a compute module from here.
+      server.middlewares.use((request, response, next) => {
+        const name = /^\/@joinbud\/compute\/([A-Za-z0-9_]+)\.wasm(?:\?|$)/.exec(
+          request.url ?? '',
+        )?.[1];
+        const mod = name ? dev.get(name) : undefined;
+        if (!mod) return next();
+        devArtifact(mod).then(
+          (wasm) => {
+            response.setHeader('content-type', 'application/wasm');
+            response.setHeader('cache-control', 'no-store');
+            response.end(wasm);
+          },
+          () => {
+            // The compiler output went to the developer's console and the page's event;
+            // it is not repeated to whoever asked for this URL.
+            response.statusCode = 500;
+            response.end('The compute module did not compile');
+          },
+        );
+      });
+      const changed = (file: string) => {
+        for (const mod of dev.values()) {
+          const inside = relative(mod.root, file);
+          const parts = inside.split(sep);
+          // Build output and the entry crates this plugin writes are not the crate's source.
+          if (inside.startsWith('..') || parts.includes('target') || parts.includes('.joinbud'))
+            continue;
+          if (file.endsWith('.rs') || file.endsWith('Cargo.toml')) void republish(mod);
+        }
+      };
+      for (const event of ['change', 'add', 'unlink'] as const) server.watcher.on(event, changed);
     },
     async hotUpdate(ctx) {
       if (!options.routes) return;

@@ -32,7 +32,7 @@ function record(value: unknown): value is Record<string, unknown> {
 /** Encode once before admission. Escapes and the complete UTF-8 envelope count toward the limit. */
 export function prepareRequest(
   sessionId: string,
-  method: 'hello' | 'analyze' | 'generateRoutes' | 'transform',
+  method: 'hello' | 'analyze' | 'generateRoutes' | 'transform' | 'computeDiscover' | 'computeEntry',
   identity: Identity,
   payload: Record<string, unknown>,
 ) {
@@ -123,7 +123,7 @@ export class Transport {
           if (
             record(reply.error) &&
             typeof reply.error.message === 'string' &&
-            ['JB_PROTOCOL', 'JB_ROUTE_GENERATE', 'JB_TRANSFORM'].includes(
+            ['JB_PROTOCOL', 'JB_ROUTE_GENERATE', 'JB_TRANSFORM', 'JB_COMPUTE'].includes(
               String(reply.error.code),
             ) &&
             !('result' in reply)

@@ -31,7 +31,7 @@ fn package_root(file: &Path, workspace: &Path) -> Option<PathBuf> {
         .find(|p| p.join("package.json").is_file())
         .map(Path::to_owned)
 }
-fn pos(text: &str, byte: usize, encoding: Encoding) -> Value {
+pub(crate) fn pos(text: &str, byte: usize, encoding: Encoding) -> Value {
     let mut line = 0;
     let mut character = 0;
     let mut chars = text[..byte].chars().peekable();

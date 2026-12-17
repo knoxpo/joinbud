@@ -628,12 +628,21 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
     } else {
         None
     };
+    let compute = compute_report(&dist)?;
+    // A Vite build stamps its manifest; one left behind by an earlier build is not this build's.
+    if let Some(stamp) = compute.as_ref().and_then(|c| c["generation"].as_str())
+        && super::generations::read(root).build.as_deref() != Some(stamp)
+    {
+        return Err(err(
+            "Compute manifest does not match the completed build receipt",
+        ));
+    }
     let tool_bytes = json!({"joinbud":fs::metadata(env::current_exe()?)?.len(),"joinbud-compiler":fs::metadata(compiler()?)?.len()});
     if json_output {
         println!(
             "{}",
             serde_json::to_string_pretty(
-                &json!({"assets":assets,"buildReport":emitted,"nativeToolBytes":tool_bytes,"sourceGraph":graph,"evidence":"Asset sizes and compiler report describe the completed production build. Source graph describes files currently on disk."})
+                &json!({"assets":assets,"buildReport":emitted,"compute":compute,"nativeToolBytes":tool_bytes,"sourceGraph":graph,"evidence":"Asset sizes and compiler report describe the completed production build. Source graph describes files currently on disk."})
             )?
         );
     } else {
@@ -660,6 +669,10 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
                 );
             }
         }
+        if let Some(report) = compute {
+            println!("\n{}", paint.bold("Compute"));
+            print!("{}", compute_text(&report));
+        }
         let decisions = graph["providerDecisions"].as_array().unwrap();
         if !decisions.is_empty() {
             println!("\n{}", paint.bold("Provider decisions in source"));
@@ -674,6 +687,49 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
         }
     }
     Ok(())
+}
+/// The compute manifest of the completed build, when the application has Rust compute.
+/// Only a file is read: an application without compute never runs cargo or rustup (A-96).
+fn compute_report(dist: &Path) -> io::Result<Option<Value>> {
+    let file = dist.join("joinbud/compute-manifest.json");
+    if !file.try_exists()? {
+        return Ok(None);
+    }
+    let real = file.canonicalize()?;
+    if !real.starts_with(dist) {
+        return Err(err("Compute manifest outside the build"));
+    }
+    read_json(&real).map(Some)
+}
+/// The lines under `Compute` in `joinbud analyze`: target, artifacts, then each export and
+/// why it is in the build. A field the manifest lacks prints nothing.
+fn compute_text(report: &Value) -> String {
+    let mut lines = String::new();
+    if let Some(target) = report["target"].as_str() {
+        lines += &format!("  target {target}\n");
+    }
+    for artifact in [&report["artifact"], &report["process"]] {
+        let fields: Vec<String> = [
+            artifact["file"].as_str().map(str::to_owned),
+            artifact["bytes"].as_u64().map(ui::size),
+            artifact["sha256"]
+                .as_str()
+                .map(|hash| format!("sha256 {}", hash.get(..12).unwrap_or(hash))),
+            artifact["toolchain"].as_str().map(str::to_owned),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !fields.is_empty() {
+            lines += &format!("  {}\n", fields.join("  "));
+        }
+    }
+    for export in report["exports"].as_array().into_iter().flatten() {
+        if let Some(id) = export["id"].as_str() {
+            lines += &format!("  {id}  {}\n", export["reason"].as_str().unwrap_or(""));
+        }
+    }
+    lines
 }
 /// Vite-style asset list: path, size right-aligned, then why the file is in the build.
 fn print_assets(assets: &Value) {
@@ -871,6 +927,41 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
                 return Err(err("Missing application tsconfig.json"));
             }
             row("tsconfig.json", "found");
+            // Rust compute is optional: its tools are looked for only in an application that
+            // uses it, so an application without compute never runs cargo or rustup (A-96).
+            if std::fs::read_to_string("package.json")
+                .is_ok_and(|manifest| manifest.contains("\"@joinbud/compute\""))
+            {
+                let (cargo, target) = super::doctor::compute();
+                let note = |label: &str, value: &str| {
+                    if paint.on() {
+                        println!(
+                            "  {} {}  {}",
+                            paint.dim("-"),
+                            paint.bold(&format!("{label:<16}")),
+                            value
+                        );
+                    } else {
+                        println!("{label} {value}");
+                    }
+                };
+                note(
+                    "Compute: cargo",
+                    cargo
+                        .as_deref()
+                        .unwrap_or("not found (needed only for Rust compute)"),
+                );
+                note(
+                    "Compute: wasm32",
+                    match target {
+                        Some(true) => "wasm32-unknown-unknown installed",
+                        Some(false) => {
+                            "not installed (rustup target add wasm32-unknown-unknown; needed only for Rust compute)"
+                        }
+                        None => "unknown (rustup not found)",
+                    },
+                );
+            }
             if paint.on() {
                 println!();
             }
@@ -881,5 +972,31 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         _ => Err(err(
             "Unrecognized command or arguments. Run joinbud --help.",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn analyze_reports_the_compute_manifest_only_when_the_build_has_one() {
+        let dist = env::temp_dir().join(format!("joinbud-analyze-compute-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dist);
+        fs::create_dir_all(dist.join("joinbud")).unwrap();
+        let dist = dist.canonicalize().unwrap();
+        assert_eq!(compute_report(&dist).unwrap(), None);
+        let manifest = json!({"target":"wasm",
+            "artifact":{"file":"joinbud/compute.wasm","sha256":"0123456789abcdef","bytes":1500,"toolchain":"rustc 1.0.0"},
+            "exports":[{"id":"accounting#total","module":"accounting","reason":"called by src/main.tsx"},{"module":"x"}]});
+        write_json(&dist.join("joinbud/compute-manifest.json"), &manifest).unwrap();
+        let report = compute_report(&dist).unwrap().unwrap();
+        assert_eq!(report, manifest);
+        assert_eq!(
+            compute_text(&report),
+            "  target wasm\n  joinbud/compute.wasm  1.50 kB  sha256 0123456789ab  rustc 1.0.0\n  accounting#total  called by src/main.tsx\n"
+        );
+        assert_eq!(compute_text(&json!({})), "");
+        let _ = fs::remove_dir_all(&dist);
     }
 }

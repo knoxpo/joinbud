@@ -17,10 +17,10 @@ Each record states context, the decision as implemented (with file paths), alter
 | [04](ADR-04-form-model.md)                           | Form model, statuses and reset identity                               | Accepted                                |
 | [05](ADR-05-snapshot-and-streaming.md)               | Snapshot codec, streaming boundaries, request context                 | Accepted                                |
 | [06](ADR-06-native-compiler-protocol.md)             | Native compiler protocol and process lifecycle                        | Accepted                                |
-| [07](ADR-07-liveness-and-pruning.md)                 | Liveness extraction and safe pruning subset                           | Accepted (descriptor subset)            |
-| [08](ADR-08-compute-abi.md)                          | Compute ABI                                                           | Proposed (Phase 2)                      |
-| [09](ADR-09-native-linking.md)                       | Consolidated native linking                                           | Proposed (Phase 2)                      |
-| [10](ADR-10-hmr-generations.md)                      | HMR generations and state migration                                   | Accepted (compute deferred)             |
+| [07](ADR-07-liveness-and-pruning.md)                 | Liveness extraction and safe pruning subset                           | Accepted                                |
+| [08](ADR-08-compute-abi.md)                          | Compute ABI                                                           | Accepted                                |
+| [09](ADR-09-native-linking.md)                       | Consolidated native linking                                           | Accepted                                |
+| [10](ADR-10-hmr-generations.md)                      | HMR generations and state migration                                   | Accepted                                |
 | [11](ADR-11-go-target.md)                            | Go target and runtime                                                 | Proposed (Phase 3)                      |
 | [12](ADR-12-quality-and-docs-tooling.md)             | Formatting, lint, TSDoc and docs tooling                              | Accepted                                |
 | [13](ADR-13-url-tree-grammar.md)                     | Routing URL-tree grammar                                              | Accepted (format freeze pending review) |

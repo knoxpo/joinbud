@@ -37,6 +37,13 @@ struct Transform<'s> {
     hooks: BTreeMap<&'static str, String>,
     errors: Vec<Problem>,
     recognized: BTreeSet<u32>,
+    /// Exported services of this module that a whole-program proof closed, with the members
+    /// other modules take from them.
+    closed: BTreeMap<String, Vec<String>>,
+    /// What this module does with each binding it imports by name, for that proof.
+    uses: Vec<Value>,
+    /// Exported services whose members could be pruned if the program proves closed.
+    services: Vec<String>,
 }
 impl Transform<'_> {
     fn bound(&self, expr: &Expression<'_>) -> Option<(&str, &str)> {
@@ -94,16 +101,32 @@ impl Transform<'_> {
         self.hooks.insert(name, n.clone());
         n
     }
-    fn provider(&mut self, d: &VariableDeclarator<'_>, exported: bool, file: &Path) {
+    fn provider(&mut self, d: &VariableDeclarator<'_>, file: &Path) {
         let (BindingPattern::BindingIdentifier(id), Some(Expression::CallExpression(call))) =
             (&d.id, d.init.as_ref().map(Expression::get_inner_expression))
         else {
             return;
         };
-        let Some(("@joinbud/di", api @ ("token" | "service"))) = self.bound(&call.callee) else {
-            return;
+        let api = match self.bound(&call.callee) {
+            Some(("@joinbud/di", api @ ("token" | "service"))) => api,
+            Some(("@joinbud/signals", "computed")) => "computed",
+            _ => return,
         };
         let safe = match api {
+            // Nothing runs until a computed is read, so creating one is inert when its only
+            // argument is the function itself.
+            "computed" => {
+                call.arguments.len() == 1
+                    && matches!(
+                        call.arguments[0]
+                            .as_expression()
+                            .map(Expression::get_inner_expression),
+                        Some(
+                            Expression::ArrowFunctionExpression(_)
+                                | Expression::FunctionExpression(_)
+                        )
+                    )
+            }
             "token" => {
                 call.arguments.len() == 1
                     && matches!(
@@ -127,22 +150,17 @@ impl Transform<'_> {
                     && matches!(call.arguments[1].as_expression().map(Expression::get_inner_expression),Some(Expression::ObjectExpression(o)) if o.properties.iter().all(|p|matches!(p,ObjectPropertyKind::ObjectProperty(f) if matches!(&f.key,PropertyKey::StaticIdentifier(k) if matches!(k.name.as_str(),"name"|"providedIn")) && matches!(f.value.get_inner_expression(),Expression::StringLiteral(_)|Expression::NullLiteral(_)))))
             }
         };
-        let references = id
-            .symbol_id
-            .get()
-            .map_or(1, |s| self.scope.get_resolved_reference_ids(s).len());
-        let reason = if exported {
-            "exported descriptor"
-        } else if self.retained {
+        // The annotation says only that the call itself does nothing observable, which holds
+        // whoever refers to the result. The bundler drops the descriptor when no retained code
+        // does (A-30), together with whatever only its factory reached.
+        let reason = if self.retained {
             "dynamic lexical lookup"
-        } else if references > 0 {
-            "referenced descriptor; runtime ownership, overrides and escapes retained"
         } else if !safe {
             "observable or unproven argument evaluation"
         } else {
-            "unused private descriptor with inert arguments"
+            "inert descriptor; removed when no retained code refers to it"
         };
-        let prune = !exported && !self.retained && references == 0 && safe;
+        let prune = !self.retained && safe;
         self.providers.push(json!({"key":format!("{}#{}",file.display(),id.name),"action":if prune{"pure-descriptor"}else{"retain"},"reason":reason}));
         if prune {
             self.edit(
@@ -352,6 +370,19 @@ impl<'a> Visit<'a> for RenderCalls<'_, '_> {
 /// # Errors
 /// Fails on invalid source or unsupported marked component syntax. No partial edits are returned.
 pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
+    transform_closed(file, source, BTreeMap::new())
+}
+
+/// [`transform`], given the exported services of this module that the build proved closed:
+/// every module that imports one only injects it and reads the named members listed.
+///
+/// # Errors
+/// As [`transform`].
+pub fn transform_closed(
+    file: &Path,
+    source: &str,
+    closed: BTreeMap<String, Vec<String>>,
+) -> Result<Value, String> {
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),
@@ -368,7 +399,7 @@ pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
     }
     let program = &parsed.program;
     let sem = SemanticBuilder::new_compiler().build(program).semantic;
-    let mut out = inspect(file, program, sem.scoping());
+    let mut out = inspect(file, program, sem.scoping(), closed);
     if !out.errors.is_empty() {
         return Err(out
             .errors
@@ -397,15 +428,20 @@ pub fn transform(file: &Path, source: &str) -> Result<Value, String> {
             &format!("\nimport {{ {spec} }} from '@joinbud/react';\n{state}"),
         );
     }
-    Ok(json!({"edits":out.edits,"providers":out.providers}))
+    Ok(json!({"edits":out.edits,"providers":out.providers,"uses":out.uses,"services":out.services}))
 }
 
 /// Run the same rules on an already parsed, symbol-resolved editor snapshot.
 pub(crate) fn diagnostics(file: &Path, program: &Program<'_>, scope: &Scoping) -> Vec<Problem> {
-    inspect(file, program, scope).errors
+    inspect(file, program, scope, BTreeMap::new()).errors
 }
 
-fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transform<'s> {
+fn inspect<'s>(
+    file: &Path,
+    program: &Program<'_>,
+    scope: &'s Scoping,
+    closed: BTreeMap<String, Vec<String>>,
+) -> Transform<'s> {
     let mut out = Transform {
         scope,
         imports: HashMap::new(),
@@ -418,6 +454,9 @@ fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transf
         hooks: BTreeMap::new(),
         errors: vec![],
         recognized: BTreeSet::new(),
+        closed,
+        uses: vec![],
+        services: vec![],
     };
     for stmt in &program.body {
         if let Statement::ImportDeclaration(i) = stmt
@@ -446,7 +485,7 @@ fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transf
                 Declaration::FunctionDeclaration(f) => out.component(f),
                 Declaration::VariableDeclaration(v) => {
                     for d in &v.declarations {
-                        out.provider(d, true, file)
+                        out.provider(d, file)
                     }
                 }
                 _ => {}
@@ -454,7 +493,7 @@ fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transf
             Statement::FunctionDeclaration(f) => out.component(f),
             Statement::VariableDeclaration(v) => {
                 for d in &v.declarations {
-                    out.provider(d, false, file)
+                    out.provider(d, file)
                 }
             }
             Statement::ExportDefaultDeclaration(e) => {
@@ -465,6 +504,7 @@ fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transf
             _ => {}
         }
     }
+    out.prune_members(program, file);
     let mut marked = Marked::default();
     marked.visit_program(program);
     for start in marked.0.difference(&out.recognized) {
@@ -496,6 +536,337 @@ fn inspect<'s>(file: &Path, program: &Program<'_>, scope: &'s Scoping) -> Transf
         out.errors.extend(checker.findings);
     }
     out
+}
+
+/// The object a service factory returns, when the factory is nothing but that object: an
+/// arrow with an expression body, or a single `return`. Anything more could hold the object
+/// under a name.
+fn factory_object<'b, 'a>(factory: &'b Expression<'a>) -> Option<&'b ObjectExpression<'a>> {
+    let body = match factory.get_inner_expression() {
+        Expression::ArrowFunctionExpression(f) => match &f.body {
+            ArrowFunctionBody::FunctionBody(body) => body,
+            concise => return object_literal(concise.as_expression()?),
+        },
+        Expression::FunctionExpression(f) => f.body.as_ref()?,
+        _ => return None,
+    };
+    let [Statement::ReturnStatement(only)] = body.statements.as_slice() else {
+        return None;
+    };
+    object_literal(only.argument.as_ref()?)
+}
+
+fn object_literal<'b, 'a>(value: &'b Expression<'a>) -> Option<&'b ObjectExpression<'a>> {
+    match value.get_inner_expression() {
+        Expression::ObjectExpression(o) => Some(o),
+        _ => None,
+    }
+}
+
+#[derive(Default)]
+struct Mentions {
+    this: bool,
+}
+impl<'a> Visit<'a> for Mentions {
+    fn visit_this_expression(&mut self, _: &ThisExpression) {
+        self.this = true;
+    }
+}
+
+/// Every way this module reaches the instances of its private services (PRD 14.6).
+struct ServiceUse<'a, 's> {
+    transform: &'a Transform<'s>,
+    services: &'a HashSet<SymbolId>,
+    /// `inject(S)` calls seen, and how many of them sit where only a member is taken.
+    injects: HashMap<SymbolId, (usize, usize)>,
+    members: HashMap<SymbolId, BTreeSet<String>>,
+    /// `const s = inject(S)`: the local and the service it holds.
+    aliases: HashMap<SymbolId, SymbolId>,
+    /// Per identifier symbol: how often it is the object of a static member access, and of what.
+    accessed: HashMap<SymbolId, (usize, BTreeSet<String>)>,
+}
+impl ServiceUse<'_, '_> {
+    fn injected(&self, call: &CallExpression<'_>) -> Option<SymbolId> {
+        let Some(("@joinbud/di", "inject")) = self.transform.bound(&call.callee) else {
+            return None;
+        };
+        let Expression::Identifier(id) = call
+            .arguments
+            .first()?
+            .as_expression()?
+            .get_inner_expression()
+        else {
+            return None;
+        };
+        let sym = self
+            .transform
+            .scope
+            .get_reference(id.reference_id.get()?)
+            .symbol_id()?;
+        self.services.contains(&sym).then_some(sym)
+    }
+    fn instance(&self, expr: &Expression<'_>) -> Option<SymbolId> {
+        match expr.get_inner_expression() {
+            Expression::CallExpression(call) => self.injected(call),
+            _ => None,
+        }
+    }
+}
+impl<'a> Visit<'a> for ServiceUse<'_, '_> {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        if let Some(service) = self.injected(call) {
+            self.injects.entry(service).or_default().0 += 1;
+        }
+        walk::walk_call_expression(self, call)
+    }
+    fn visit_static_member_expression(&mut self, member: &StaticMemberExpression<'a>) {
+        let name = member.property.name.to_string();
+        if let Some(service) = self.instance(&member.object) {
+            self.injects.entry(service).or_default().1 += 1;
+            self.members.entry(service).or_default().insert(name);
+        } else if let Expression::Identifier(id) = member.object.get_inner_expression()
+            && let Some(sym) = id
+                .reference_id
+                .get()
+                .and_then(|r| self.transform.scope.get_reference(r).symbol_id())
+        {
+            let seen = self.accessed.entry(sym).or_default();
+            seen.0 += 1;
+            seen.1.insert(name);
+        }
+        walk::walk_static_member_expression(self, member)
+    }
+    fn visit_variable_declarator(&mut self, d: &VariableDeclarator<'a>) {
+        if let Some(service) = d.init.as_ref().and_then(|init| self.instance(init)) {
+            match &d.id {
+                BindingPattern::BindingIdentifier(local) => {
+                    if let Some(sym) = local.symbol_id.get() {
+                        self.aliases.insert(sym, service);
+                        self.injects.entry(service).or_default().1 += 1;
+                    }
+                }
+                BindingPattern::ObjectPattern(pattern) if pattern.rest.is_none() => {
+                    let keys: Option<Vec<String>> = pattern
+                        .properties
+                        .iter()
+                        .map(|p| match &p.key {
+                            PropertyKey::StaticIdentifier(k) => Some(k.name.to_string()),
+                            _ => None,
+                        })
+                        .collect();
+                    if let Some(keys) = keys {
+                        self.members.entry(service).or_default().extend(keys);
+                        self.injects.entry(service).or_default().1 += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        walk::walk_variable_declarator(self, d)
+    }
+}
+
+impl Transform<'_> {
+    /// A-31: blank the members of a private service that nothing can reach. The proof is
+    /// closed over one module: the descriptor is not exported, every reference to it is the
+    /// argument of `inject`, and every instance obtained that way is only ever asked for a
+    /// named member. Anything else retains the whole object and says why. The key stays, so
+    /// the object keeps its shape; only the initializer goes.
+    fn prune_members(&mut self, program: &Program<'_>, file: &Path) {
+        let mut found = Vec::new();
+        // Named imports: what this module does with each is reported, so the build can prove
+        // a service exported elsewhere closed.
+        let mut imported = Vec::new();
+        for stmt in &program.body {
+            let (v, exported) = match stmt {
+                Statement::VariableDeclaration(v) => (v, false),
+                Statement::ExportDeclaration(e) => match &e.declaration {
+                    Declaration::VariableDeclaration(v) => (v, true),
+                    _ => continue,
+                },
+                Statement::ExportFromDeclaration(e) => {
+                    // `export { S } from './m'` hands S on to anyone.
+                    for spec in &e.specifiers {
+                        self.uses.push(json!({"source":e.source.value.as_str(),"name":spec.local.name().to_string(),"escape":true}));
+                    }
+                    continue;
+                }
+                Statement::ExportAllDeclaration(e) => {
+                    self.uses
+                        .push(json!({"source":e.source.value.as_str(),"name":"*","escape":true}));
+                    continue;
+                }
+                Statement::ImportDeclaration(i) if !i.import_kind.is_type() => {
+                    for spec in i.specifiers.iter().flatten() {
+                        let source = i.source.value.as_str().unwrap_or_default().to_string();
+                        match spec {
+                            ImportDeclarationSpecifier::ImportSpecifier(s)
+                                if !s.import_kind.is_type() =>
+                            {
+                                if let Some(sym) = s.local.symbol_id.get() {
+                                    imported.push((sym, source, s.imported.name().to_string()));
+                                }
+                            }
+                            ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => self
+                                .uses
+                                .push(json!({"source":source,"name":"*","escape":true})),
+                            _ => {}
+                        }
+                    }
+                    continue;
+                }
+                _ => continue,
+            };
+            for d in &v.declarations {
+                if let (
+                    BindingPattern::BindingIdentifier(id),
+                    Some(Expression::CallExpression(call)),
+                ) = (&d.id, d.init.as_ref().map(Expression::get_inner_expression))
+                    && let Some(("@joinbud/di", "service")) = self.bound(&call.callee)
+                    && let Some(sym) = id.symbol_id.get()
+                    && let Some(factory) = call.arguments.first().and_then(|a| a.as_expression())
+                {
+                    if exported {
+                        self.services.push(id.name.to_string());
+                        // Exported: anyone may hold it, unless the build proved otherwise.
+                        if !self.closed.contains_key(id.name.as_str()) {
+                            continue;
+                        }
+                    }
+                    found.push((sym, id.name.to_string(), factory_object(factory)));
+                }
+            }
+        }
+        if found.is_empty() && imported.is_empty() {
+            return;
+        }
+        let services: HashSet<SymbolId> = found
+            .iter()
+            .map(|f| f.0)
+            .chain(imported.iter().map(|i| i.0))
+            .collect();
+        let mut uses = ServiceUse {
+            transform: self,
+            services: &services,
+            injects: HashMap::new(),
+            members: HashMap::new(),
+            aliases: HashMap::new(),
+            accessed: HashMap::new(),
+        };
+        uses.visit_program(program);
+        let ServiceUse {
+            injects,
+            members,
+            aliases,
+            accessed,
+            ..
+        } = uses;
+        // For one descriptor: how often it is referenced, how often injected, how often only
+        // a member is taken, whether every held instance is only asked for members, and which.
+        let scope = self.scope;
+        let usage = |sym: SymbolId| {
+            let (calls, taken) = injects.get(&sym).copied().unwrap_or_default();
+            let references = scope.get_resolved_reference_ids(sym).len();
+            let mut used = members.get(&sym).cloned().unwrap_or_default();
+            let mut held = true;
+            for (local, _) in aliases.iter().filter(|(_, service)| **service == sym) {
+                let (count, names) = accessed.get(local).cloned().unwrap_or_default();
+                held &= count == scope.get_resolved_reference_ids(*local).len();
+                used.extend(names);
+            }
+            (references, calls, taken, held, used)
+        };
+        for (sym, source, name) in imported {
+            let (references, calls, taken, held, used) = usage(sym);
+            if references == 0 {
+                continue;
+            }
+            let escape = self.retained || calls != references || taken != calls || !held;
+            self.uses.push(if escape {
+                json!({"source":source,"name":name,"escape":true})
+            } else {
+                json!({"source":source,"name":name,"members":used})
+            });
+        }
+        for (sym, name, object) in found {
+            let name_key = format!("{}#{}", file.display(), name);
+            let key = &name_key;
+            let (references, calls, taken, held, mut used) = usage(sym);
+            let elsewhere = self.closed.get(name.as_str()).cloned();
+            used.extend(elsewhere.iter().flatten().cloned());
+            let mut this = Mentions::default();
+            if let Some(object) = object {
+                this.visit_object_expression(object);
+            }
+            // A named field or a named method. Getters, setters, spreads and computed keys are not.
+            let plain = |p: &ObjectPropertyKind<'_>| match p {
+                ObjectPropertyKind::ObjectProperty(f) => {
+                    matches!(f.key, PropertyKey::StaticIdentifier(_))
+                }
+                ObjectPropertyKind::MethodProperty(m) => {
+                    m.kind == ObjectMethodKind::Method
+                        && matches!(m.key, PropertyKey::StaticIdentifier(_))
+                }
+                ObjectPropertyKind::SpreadProperty(_) => false,
+            };
+            let reason = if self.retained {
+                Some("dynamic lexical lookup")
+            } else if references == 0 && elsewhere.is_none() {
+                // Nothing injects it; the descriptor decision above already covers it.
+                continue;
+            } else if calls != references {
+                Some("the descriptor is referenced outside inject")
+            } else if taken != calls || !held {
+                Some("an instance escapes or is used as a whole")
+            } else {
+                match object {
+                    None => Some("the factory is not a single object literal"),
+                    Some(o) if !o.properties.iter().all(plain) => {
+                        Some("getters, spreads or computed keys make the shape observable")
+                    }
+                    Some(_) if this.this => Some("members reach each other through this"),
+                    Some(_) => None,
+                }
+            };
+            if let Some(reason) = reason {
+                self.providers
+                    .push(json!({"key":format!("{key}.*"),"action":"retain","reason":reason}));
+                continue;
+            }
+            for property in object.into_iter().flat_map(|o| &o.properties) {
+                let (span, key, inert) = match property {
+                    ObjectPropertyKind::ObjectProperty(f) => (
+                        f.span,
+                        &f.key,
+                        matches!(
+                            f.value.get_inner_expression(),
+                            Expression::ArrowFunctionExpression(_)
+                                | Expression::FunctionExpression(_)
+                                | Expression::StringLiteral(_)
+                                | Expression::NumericLiteral(_)
+                                | Expression::BooleanLiteral(_)
+                                | Expression::NullLiteral(_)
+                        ),
+                    ),
+                    ObjectPropertyKind::MethodProperty(m) => (m.span, &m.key, true),
+                    ObjectPropertyKind::SpreadProperty(_) => continue,
+                };
+                let PropertyKey::StaticIdentifier(id) = key else {
+                    continue;
+                };
+                if used.contains(id.name.as_str()) {
+                    continue;
+                }
+                let member = format!("{key}.{}", id.name, key = name_key);
+                if inert {
+                    self.providers.push(json!({"key":member,"action":"prune-member","reason":if elsewhere.is_some(){"no reachable access in a closed program"}else{"no reachable access in a closed module"}}));
+                    self.edit(span, &format!("{}: void 0", id.name));
+                } else {
+                    self.providers.push(json!({"key":member,"action":"retain","reason":"the initializer may have effects"}));
+                }
+            }
+        }
+    }
 }
 
 struct DiCalls<'a, 's> {

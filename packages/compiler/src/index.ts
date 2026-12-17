@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { digest, prepareRequest, Transport } from './transport.ts';
 
+export * from './compute.ts';
+
 /** Runtime target that owns an independent revision stream for a source. */
 export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';
 
@@ -17,6 +19,22 @@ export interface CompilerInput {
   buildGeneration: string;
   /** Complete source text encoded as UTF-8 across the native boundary. */
   source: string;
+  /**
+   * Transform only: exported services of this module that the build proved closed, each with
+   * the members other modules read from it. Unlisted members nothing reaches are pruned.
+   */
+  closed?: Readonly<Record<string, readonly string[]>>;
+}
+/** What a module does with one binding it imports by name. */
+export interface ImportUse {
+  /** The import specifier as written. */
+  source: string;
+  /** The imported name, or `*` for a namespace import or `export *`. */
+  name: string;
+  /** The members read from injected instances, when that is all the module does with it. */
+  members?: readonly string[];
+  /** True when the binding is used in any other way. */
+  escape?: boolean;
 }
 
 /** Measurements returned by the iteration 1.0 native analyzer. */
@@ -43,7 +61,7 @@ export interface ProviderDecision {
   /** Package-relative module and local declaration name. */
   key: string;
   /** A proven inert descriptor allocation may be annotated for the host bundler. */
-  action: 'pure-descriptor' | 'retain';
+  action: 'pure-descriptor' | 'prune-member' | 'retain';
   /** Proven usage or observable condition behind this decision. */
   reason: string;
 }
@@ -55,6 +73,10 @@ export interface CompilerTransform {
   edits: readonly SourceEdit[];
   /** Static descriptor decisions; final bundle inclusion belongs to the host bundler. */
   providers: readonly ProviderDecision[];
+  /** Uses of named imports, for the whole-program proof behind member pruning. */
+  uses: readonly ImportUse[];
+  /** Exported services declared here whose members that proof could prune. */
+  services: readonly string[];
 }
 /** Successful publication of a saved route generation. */
 export interface RouteGeneration {
@@ -62,6 +84,75 @@ export interface RouteGeneration {
   revision: string;
   /** Package-relative files and directories to watch for regeneration. */
   watch: readonly string[];
+}
+
+/**
+ * A value type in a compute contract, as the native compiler describes it. `kind` is one of
+ * `bool`, `string`, `int`, `bigInt`, `float`, `bytes`, `option`, `list`, `buffer` or `record`.
+ */
+export interface ComputeValueType {
+  /** Which kind of value this is. */
+  kind: string;
+  /** Rust type name of a number, or of a buffer's elements, such as `u32`. */
+  rust?: string;
+  /** Element of a list, or the present value of an option. */
+  of?: ComputeValueType;
+  /** Name of a record, found in the interface's `types`. */
+  name?: string;
+}
+
+/** A parameter of an export, or a field of a struct or enum variant. */
+export interface ComputeField {
+  /** Name in TypeScript. A positional field of an enum variant is its index. */
+  name: string;
+  /** Its type. */
+  type: ComputeValueType;
+  /** Longest accepted length, from `#[compute(max = N)]` in the Rust source. */
+  max?: number;
+  /** A parameter written `&[T]` in Rust: a list on the wire, read in place. */
+  borrowed?: boolean;
+}
+
+/** One Rust function a compute crate offers for binding. */
+export interface ComputeExport {
+  /** Stable identity, `<module>#<rust path>`. It names the binding in every artifact. */
+  id: string;
+  /** Name of the generated TypeScript function. */
+  name: string;
+  /** Documentation from the Rust source. */
+  docs: string;
+  /** Parameters in order. */
+  params: readonly ComputeField[];
+  /** Value the function returns on success. */
+  result: ComputeValueType;
+  /** Error value of a Rust `Result`, or null when the function cannot fail. */
+  error: ComputeValueType | null;
+}
+
+/** The compute contract read from one Rust crate. */
+export interface ComputeInterface {
+  /** Version of this description and of the wrapper calling convention. */
+  abi: number;
+  /** Logical module name, as in `virtual:joinbud/compute/<module>`. */
+  module: string;
+  /** Functions marked `#[export]` with supported signatures, sorted by id. */
+  exports: readonly ComputeExport[];
+  /**
+   * Structs and enums the exports mention. A struct has `fields` in wire order; an enum has
+   * `variants` in wire order, each with its own fields.
+   */
+  types: readonly {
+    name: string;
+    fields: readonly ComputeField[];
+    variants?: readonly {
+      name: string;
+      fields: readonly ComputeField[];
+    }[];
+  }[];
+  /** TypeScript declarations for the module, documented from the Rust source. */
+  declarations: string;
+  /** Annotated items that cannot be bound, each with the reason. */
+  diagnostics: readonly { file: string; item: string; message: string }[];
 }
 
 /** Native compiler process and resource limits for a single host. */
@@ -100,6 +191,29 @@ export interface CompilerHost {
    * @returns The saved contract revision and inputs.
    */
   generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;
+  /**
+   * Read the compute contract of a Rust crate from its source. Nothing is compiled.
+   * @param root - Absolute directory of the crate.
+   * @param buildGeneration - Current generation from beginBuild.
+   * @returns Eligible exports and the reasons other annotated items were rejected.
+   */
+  discoverCompute(root: string, buildGeneration: string): Promise<ComputeInterface>;
+  /**
+   * Generate the Rust entry point that exports exactly the given bindings.
+   * @param roots - Absolute directory of each crate linked into the one artifact.
+   * @param live - Export ids retained by the application build.
+   * @param buildGeneration - Current generation from beginBuild.
+   * @param kind - `wasm` for a WebAssembly module (the default), `process` for a native
+   * executable that serves calls over standard input and output.
+   * @returns The application's link target as a crate: Rust `source` and Cargo `manifest`.
+   * Hand it to `buildComputeEntry`. Reading the crates' dependencies runs `cargo metadata`.
+   */
+  computeEntry(
+    roots: readonly string[],
+    live: readonly string[],
+    buildGeneration: string,
+    kind?: 'wasm' | 'process',
+  ): Promise<{ source: string; manifest: string }>;
   /** Terminate the process and reject any pending work. Idempotent. */
   close(): void;
 }
@@ -131,9 +245,18 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
   let closed = false;
   let pending = 0;
   const revisions = new Map<string, { revision: number; hash: string }>();
+  // Compute requests are not tied to one source file, so each takes the next revision.
+  let computeRevision = 0;
   async function execute(
-    method: 'analyze' | 'generateRoutes' | 'transform',
-    { sourceId, environment, sourceRevision, buildGeneration, source }: CompilerInput,
+    method: 'analyze' | 'generateRoutes' | 'transform' | 'computeDiscover' | 'computeEntry',
+    {
+      sourceId,
+      environment,
+      sourceRevision,
+      buildGeneration,
+      source,
+      closed: proven,
+    }: CompilerInput,
   ) {
     if (closed) throw new Error('Compiler host is closed');
     if (!generation || generation !== buildGeneration) throw new Error('Obsolete build generation');
@@ -167,7 +290,7 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
       sessionId,
       method,
       { sourceId, environment, sourceRevision, buildGeneration, contentHash, optionsHash },
-      { source },
+      proven && method === 'transform' ? { source, closed: proven } : { source },
     );
     if (!active) {
       const transport = new Transport(binary, timeoutMs, sessionId, () => {
@@ -214,7 +337,7 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
     },
     async transform(input) {
       const { result, transport } = await execute('transform', input);
-      const { edits, providers, cached } = result;
+      const { edits, providers, cached, uses, services } = result;
       if (
         typeof cached !== 'boolean' ||
         !Array.isArray(edits) ||
@@ -233,14 +356,20 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
             p &&
             typeof p.key === 'string' &&
             typeof p.reason === 'string' &&
-            ['pure-descriptor', 'retain'].includes(p.action),
+            ['pure-descriptor', 'prune-member', 'retain'].includes(p.action),
         )
       ) {
         const error = new Error('Malformed native transform');
         transport.stop(error);
         throw error;
       }
-      return { edits, providers, cached };
+      return {
+        edits,
+        providers,
+        cached,
+        uses: Array.isArray(uses) ? uses : [],
+        services: Array.isArray(services) ? services : [],
+      };
     },
     async generateRoutes(root, buildGeneration) {
       const { result, transport } = await execute('generateRoutes', {
@@ -262,6 +391,45 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         throw error;
       }
       return { revision, watch };
+    },
+    async discoverCompute(root, buildGeneration) {
+      const { result, transport } = await execute('computeDiscover', {
+        source: root,
+        sourceId: '@compute',
+        environment: 'client',
+        sourceRevision: ++computeRevision,
+        buildGeneration,
+      });
+      const found = result as unknown as ComputeInterface;
+      if (
+        typeof found.abi !== 'number' ||
+        typeof found.module !== 'string' ||
+        !Array.isArray(found.exports) ||
+        !found.exports.every((e) => typeof e.id === 'string' && typeof e.name === 'string') ||
+        !Array.isArray(found.diagnostics) ||
+        !Array.isArray(found.types) ||
+        typeof found.declarations !== 'string'
+      ) {
+        const error = new Error('Malformed compute interface');
+        transport.stop(error);
+        throw error;
+      }
+      return found;
+    },
+    async computeEntry(roots, live, buildGeneration, kind = 'wasm') {
+      const { result, transport } = await execute('computeEntry', {
+        source: JSON.stringify({ roots, live, kind }),
+        sourceId: '@compute-entry',
+        environment: 'client',
+        sourceRevision: ++computeRevision,
+        buildGeneration,
+      });
+      if (typeof result.source !== 'string' || typeof result.manifest !== 'string') {
+        const error = new Error('Malformed compute entry');
+        transport.stop(error);
+        throw error;
+      }
+      return { source: result.source, manifest: result.manifest };
     },
     close() {
       closed = true;

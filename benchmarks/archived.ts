@@ -308,6 +308,46 @@ function vscodeSession(refactor: boolean) {
 }
 
 export const archivedChecks: Record<string, (archived: Json) => void> = {
+  'benchmarks/iteration-2.7/compute.json': (a) => {
+    assert.equal(a.scenarioSha256, sha(JSON.stringify(a.scenario)));
+    assert.deepEqual(a.source.dirtyInputs, []);
+    sameGitInputs(a.source.gitHead, a.source.sourceSha256, 6);
+    const { rounds, workloads, backends } = a.scenario;
+    // PRD 19: at least 30 paired observations, every workload on every backend in each round.
+    assert(rounds >= 30);
+    assert.equal(a.raw.length, rounds * workloads.length * backends.length);
+    for (let round = 1; round <= rounds; round++)
+      for (const { name } of workloads)
+        assert.deepEqual(
+          a.raw
+            .filter((row: Json) => row.round === round && row.workload === name)
+            .map((row: Json) => row.backend)
+            .sort(),
+          backends.toSorted(),
+        );
+    assert(a.raw.every((row: Json) => row.perCallUs > 0));
+    // Every backend returned the same value for a workload; the report records it once.
+    const outputs = Object.fromEntries(a.summaries.map((s: Json) => [s.workload, s.output]));
+    assert.equal(a.outputSha256, sha(JSON.stringify(outputs)));
+    assert.equal(outputs['spin-2000000'], '"11975828925399500738n"');
+    // The worker's queue and disposal: every sample present and positive.
+    for (const values of Object.values(a.lifecycleRaw) as number[][]) {
+      assert.equal(values.length, a.scenario.lifecycleSamples);
+      assert(values.every((value) => value > 0));
+    }
+  },
+  // Loop averages from page clocks: no raw rows to recompute, so only the shape is checked.
+  'benchmarks/iteration-2.7/compute-browser.json': (a) => {
+    assert.equal(a.scenario, 'b-compute-browser/1');
+    const runs = ['chromium', 'firefox', 'webkit'].flatMap((e) => [`${e} vite`, `${e} bun`]);
+    assert.deepEqual(Object.keys(a.results).sort(), runs.sort());
+    for (const run of Object.values(a.results) as Json[]) {
+      assert.equal(typeof run.version, 'string');
+      const { version: _, ...timings } = run;
+      assert.equal(Object.keys(timings).length, 7);
+      assert(Object.values(timings).every((value) => (value as number) > 0));
+    }
+  },
   'benchmarks/iteration-1.0/react-baseline.json': (a) => {
     assert.deepEqual(a.scenario, literal('scripts/browser.ts', 'scenario'), 'current scenario');
     assert.equal(a.inputSha256, sha(JSON.stringify(a.scenario)));

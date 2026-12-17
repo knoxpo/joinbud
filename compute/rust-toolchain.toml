@@ -1,0 +1,6 @@
+# Only compute crates need a WASM target. The root workspace never does (PH-01).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

@@ -127,6 +127,7 @@ mod tests {
     }
 }
 
+pub mod compute;
 pub mod route_project;
 pub mod routes;
 pub mod transform;

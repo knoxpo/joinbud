@@ -1,0 +1,10 @@
+[package]
+name = "accounting"
+description = "Fixture compute crate: the invoice example from the specification."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+joinbud-compute = { path = "../../joinbud-compute" }
+serde = { version = "1", features = ["derive"] }

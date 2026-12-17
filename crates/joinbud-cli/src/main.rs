@@ -1,6 +1,7 @@
 //! Native entry points for Joinbud contributor and editor tooling.
 #![deny(missing_docs, rustdoc::broken_intra_doc_links)]
 mod app;
+mod compute;
 mod doctor;
 mod documents;
 mod editor;
@@ -39,6 +40,7 @@ fn run() -> ExitCode {
         ["check", "--entry", entry] => app::check(Some(std::path::Path::new(entry))),
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
         ["doctor", "--editor"] => doctor::run(),
+        ["compute", rest @ ..] => compute::run(rest),
         ["--version"] => {
             println!(
                 "joinbud {} (analyzer {}, {} {})",

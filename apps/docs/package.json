@@ -16,6 +16,7 @@
     "@joinbud/devtools": "workspace:*",
     "@joinbud/di": "workspace:*",
     "@joinbud/forms": "workspace:*",
+    "@joinbud/compute": "workspace:*",
     "@joinbud/http": "workspace:*",
     "@joinbud/interop": "workspace:*",
     "@joinbud/react": "workspace:*",

@@ -1,6 +1,6 @@
 # Joinbud for VS Code
 
-Native Joinbud diagnostics, completion, navigation and route-ID refactors for TypeScript and TSX workspaces.
+Native Joinbud diagnostics, completion, navigation and route-ID refactors for TypeScript and TSX workspaces, and for Rust compute crates once a TypeScript file has started the server.
 
 The extension starts the `joinbud` language server for workspace folders whose `package.json` depends on an `@joinbud/*` package. It runs alongside the built-in TypeScript server and Biome.
 

@@ -39,11 +39,14 @@ export default defineConfig({
 });
 ```
 
-| Option       | Effect                                                                                                                             |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `routes`     | Generate the saved route contract configured by `joinbud.routes.json` before bundling, and regenerate it when route sources change |
-| `transforms` | Compile components marked with `'use joinbud'` and write a provider analysis report for production builds                          |
-| `compiler`   | Native compiler settings: `binary` (path to `joinbud-compiler`), `timeoutMs` per operation and `maxPending` concurrent analyses    |
+| Option            | Effect                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`          | Generate the saved route contract configured by `joinbud.routes.json` before bundling, and regenerate it when route sources change                                                                      |
+| `transforms`      | Compile components marked with `'use joinbud'` and write a provider analysis report for production builds                                                                                               |
+| `compiler`        | Native compiler settings: `binary` (path to `joinbud-compiler`), `timeoutMs` per operation and `maxPending` concurrent analyses                                                                         |
+| `compute`         | Rust crates whose exported functions become importable bindings. See [Rust compute](/docs/compute)                                                                                                      |
+| `computeProcess`  | Also build a native executable for the functions a server build calls. `true` builds for this machine; `{ target: '<rust triple>' }` for another target, which needs that target and a linker installed |
+| `computeOptimize` | Run Binaryen's `wasm-opt -Os --strip-debug` on the linked compute module: `true` finds `wasm-opt` on the `PATH`, a string is its path. Off by default; the build fails when it is asked for and missing |
 
 The `joinbud` CLI sets `JOINBUD_COMPILER` for every Bun process it starts, and the configuration above, which `joinbud create` writes for you, passes it to the plugin, so builds always use the compiler that matches your CLI. A feature you enable fails explicitly if the native compiler is unavailable. When `binary` is not set, the plugin reads `JOINBUD_COMPILER` itself, so running Vite or Bun directly works as long as that variable names the compiler.
 
@@ -101,11 +104,11 @@ await build({
 
 It takes the plugin options plus `root`, `entrypoints` (default `['index.html']`), `outdir` (default `dist`) and `config`, which is passed to `Bun.build`. When the build fails, it throws an `AggregateError` with Bun's messages. The output directory is emptied before each build, so `build` refuses an `outdir` that contains one of the entry points.
 
-For full control, add the plugin to your own `Bun.build` call. A `browser` target compiles for the client; `bun` and `node` targets compile for the server, which selects the server policy module:
+For full control, add the plugin to your own `Bun.build` call. With `compute`, the plugin bundles once in memory first to find which Rust functions the bundle calls, and links only those. A `browser` target compiles for the client; `bun` and `node` targets compile for the server, which selects the server policy module:
 
 ::example bun-build#plugin
 
-The plugin takes the same `routes`, `transforms` and `compiler` options as the Vite plugin, plus `root` (default: the working directory) and `inspect`, which keeps the development inspection hooks in the bundle (default `false`).
+The plugin takes the same `routes`, `transforms`, `compiler`, `compute` and `computeOptimize` options as the Vite plugin, plus `root` (default: the working directory) and `inspect`, which keeps the development inspection hooks in the bundle (default `false`).
 
 ## Route generation
 
@@ -172,7 +175,7 @@ Unsupported code, such as conditional state or hooks inside the returned express
 
 ## Provider analysis
 
-For a private, top-level token or service that nothing references, the compiler can mark the descriptor as pure so the bundler can drop it. Exported or referenced descriptors keep their normal semantics, and so do descriptors whose arguments have side effects. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them. Each decision has a `key`, an `action` and a `reason`:
+Creating a top-level token, service or `computed` runs nothing, so the compiler marks the call as pure and the bundler drops it when no retained code refers to it. A descriptor whose arguments have side effects is left alone. For a service that is private to its module and only reached through `inject(...)` followed by a named member, the members nothing asks for are blanked (`prune-member`); anything less certain keeps the whole service. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them. Each decision has a `key`, an `action` and a `reason`:
 
 ::example compiler-build#providers
 
@@ -206,9 +209,11 @@ A registry from `createHotRegistry` in `@joinbud/devtools` applies each new vers
 
 ::example native-analysis#analyze
 
+For [Rust compute](/docs/compute), `discoverCompute(root, buildGeneration)` reads a crate's contract and `computeEntry(roots, live, buildGeneration, kind)` returns the crate to link as `{ source, manifest }`: Rust source that exports the live set, and its Cargo manifest. The manifest is generated from `cargo metadata`, so this request needs `cargo`. Pass the result to `buildComputeEntry(entry, dir, target, kind, live, options)`, which writes the crate and compiles it; `options` takes `optimize` and, for a native executable, `triple`. The [compute guide](/docs/compute#with-another-build-tool) shows the whole sequence.
+
 ## API reference
 
 - [`joinbud`](/docs/api/vite/joinbud), [`JoinbudOptions`](/docs/api/vite/JoinbudOptions), [`joinbudHotDescriptors`](/docs/api/vite/hmr/joinbudHotDescriptors)
 - [`joinbud` for Bun](/docs/api/bun/joinbud), [`build`](/docs/api/bun/build), [`JoinbudOptions` for Bun](/docs/api/bun/JoinbudOptions), [`BuildOptions`](/docs/api/bun/BuildOptions)
-- [`createCompilerHost`](/docs/api/compiler/createCompilerHost), [`CompilerHost`](/docs/api/compiler/CompilerHost), [`CompilerOptions`](/docs/api/compiler/CompilerOptions)
+- [`createCompilerHost`](/docs/api/compiler/createCompilerHost), [`CompilerHost`](/docs/api/compiler/CompilerHost), [`CompilerOptions`](/docs/api/compiler/CompilerOptions), [`buildComputeEntry`](/docs/api/compiler/buildComputeEntry), [`ComputeCompileOptions`](/docs/api/compiler/ComputeCompileOptions)
 - [`createHotRegistry`](/docs/api/devtools/createHotRegistry), [`HotRegistry`](/docs/api/devtools/HotRegistry), [`inspectRuntime`](/docs/api/devtools/inspectRuntime)

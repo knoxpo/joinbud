@@ -63,11 +63,89 @@ export {plan};`;
     expect(Object.fromEntries(r.providers.map((p) => [p.key, p.action]))).toEqual({
       'di.ts#removed': 'pure-descriptor',
       'di.ts#sideEffect': 'retain',
-      'di.ts#shared': 'retain',
-      'di.ts#target': 'retain',
+      // Creating a descriptor does nothing, whoever refers to it; the bundler decides.
+      'di.ts#shared': 'pure-descriptor',
+      'di.ts#target': 'pure-descriptor',
     });
-    expect(r.edits).toHaveLength(1);
+    expect(r.edits).toHaveLength(3);
     expect(source.slice(r.edits[0].start, r.edits[0].start + 14)).toBe("key('private')");
+  } finally {
+    host.close();
+  }
+});
+
+test('A-31: unreachable members of a private service are blanked; every counterexample is retained', async () => {
+  const host = createCompilerHost();
+  try {
+    const run = async (body: string) => {
+      const source = `import {inject,service} from '@joinbud/di';\n${body}`;
+      const r = await host.transform({
+        source,
+        sourceRevision: 1,
+        environment: 'client',
+        buildGeneration: host.beginBuild(),
+        sourceId: 's.ts',
+      });
+      let out = source;
+      for (const e of [...r.edits].sort((a, b) => b.start - a.start))
+        out = out.slice(0, e.start) + e.text + out.slice(e.end);
+      const members = r.providers.filter((p) => p.key.includes('#S.'));
+      return { out, members: Object.fromEntries(members.map((p) => [p.key, p.action])) };
+    };
+    const S =
+      "const S=service(()=>({total:(n:number)=>n*2,average(v:number[]){return v.length},label:'x',made:Date.now()}),{name:'s',providedIn:'root'});";
+
+    // Proven: direct access, a local used only for members, and a destructuring.
+    const proven = await run(
+      `${S}\nexport const a=()=>inject(S).total(1);\nexport function b(){const s=inject(S);return s.label}`,
+    );
+    expect(proven.members).toEqual({
+      's.ts#S.average': 'prune-member',
+      // Not inert: calling Date.now() is kept even though nothing reads the member.
+      's.ts#S.made': 'retain',
+    });
+    expect(proven.out).toContain('average: void 0');
+    expect(proven.out).toContain('total:(n:number)=>n*2');
+    expect(proven.out).toContain('made:Date.now()');
+    expect(
+      (await run(`${S}\nexport const a=()=>{const {average}=inject(S);return average}`)).out,
+    ).toContain('total: void 0');
+
+    // Counterexamples: each keeps the whole object and names the reason.
+    for (const [body, reason] of [
+      [`${S}\nexport const a=()=>inject(S);`, 'escapes'],
+      [`${S}\nexport const a=()=>{const s=inject(S);return Object.keys(s)}`, 'escapes'],
+      [`${S}\nexport const a=(k:string)=>(inject(S) as any)[k];`, 'escapes'],
+      [`${S}\nexport const a=()=>{const {...rest}=inject(S);return rest}`, 'escapes'],
+      [`${S}\nexport {S};\nexport const a=()=>inject(S).total(1);`, 'outside inject'],
+      [`${S}\nexport const a=()=>[S,inject(S).total(1)];`, 'outside inject'],
+      [
+        "const S=service(()=>({get total(){return 1},other:()=>2}),{name:'s'});\nexport const a=()=>inject(S).total;",
+        'getters',
+      ],
+      [
+        "const base={};const S=service(()=>({...base,other:()=>2}),{name:'s'});\nexport const a=()=>inject(S).other;",
+        'getters',
+      ],
+      [
+        "const S=service(()=>({total(){return this.other()},other:()=>2}),{name:'s'});\nexport const a=()=>inject(S).total();",
+        'through this',
+      ],
+      [
+        "const S=service(()=>{const o={total:()=>1,other:()=>2};return o},{name:'s'});\nexport const a=()=>inject(S).total();",
+        'single object literal',
+      ],
+    ] as const) {
+      const r = await host.transform({
+        source: `import {inject,service} from '@joinbud/di';\n${body}`,
+        sourceRevision: 1,
+        environment: 'client',
+        buildGeneration: host.beginBuild(),
+        sourceId: 's.ts',
+      });
+      expect(r.edits.filter((e) => e.text.includes('void 0'))).toEqual([]);
+      expect(r.providers.find((p) => p.key === 's.ts#S.*')?.reason).toContain(reason);
+    }
   } finally {
     host.close();
   }

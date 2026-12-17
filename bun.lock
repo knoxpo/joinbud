@@ -58,6 +58,7 @@
       "dependencies": {
         "@joinbud/bun": "workspace:*",
         "@joinbud/compiler": "workspace:*",
+        "@joinbud/compute": "workspace:*",
         "@joinbud/devtools": "workspace:*",
         "@joinbud/di": "workspace:*",
         "@joinbud/forms": "workspace:*",
@@ -186,6 +187,14 @@
     "packages/compiler": {
       "name": "@joinbud/compiler",
       "version": "0.1.1",
+    },
+    "packages/compute": {
+      "name": "@joinbud/compute",
+      "version": "0.1.1",
+      "dependencies": {
+        "@joinbud/resource": "workspace:*",
+        "@joinbud/signals": "workspace:*",
+      },
     },
     "packages/devtools": {
       "name": "@joinbud/devtools",
@@ -458,6 +467,8 @@
     "@joinbud/bun": ["@joinbud/bun@workspace:packages/bun"],
 
     "@joinbud/compiler": ["@joinbud/compiler@workspace:packages/compiler"],
+
+    "@joinbud/compute": ["@joinbud/compute@workspace:packages/compute"],
 
     "@joinbud/devtools": ["@joinbud/devtools@workspace:packages/devtools"],
 

@@ -73,6 +73,23 @@ writeFileSync(
     'biome.lsp.bin': resolve(root, 'node_modules/.bin/biome'),
   }),
 );
+// A compute crate with one function that cannot be bound, and a module that imports it.
+mkdirSync(resolve(fixture, 'native/src'), { recursive: true });
+mkdirSync(resolve(fixture, '.joinbud/compute'), { recursive: true });
+writeFileSync(
+  resolve(fixture, 'native/Cargo.toml'),
+  '[package]\nname = "native"\n\n[dependencies]\njoinbud-compute = "0.1"\n',
+);
+writeFileSync(
+  resolve(fixture, 'native/src/lib.rs'),
+  'use joinbud_compute::export;\n\n#[export]\npub fn scale_all(a: u32) -> u32 { a }\n\n#[export]\npub fn size(n: usize) -> u32 { 0 }\n',
+);
+writeFileSync(resolve(fixture, '.joinbud/compute/native.json'), '{"crate":"native"}\n');
+writeFileSync(resolve(fixture, '.joinbud/compute/native.d.ts'), '// from an earlier build\n');
+writeFileSync(
+  resolve(fixture, 'compute.ts'),
+  "import { scaleAll, size } from 'virtual:joinbud/compute/native';\nscaleAll(1);\n",
+);
 const benchmark = process.argv.includes('--benchmark');
 const workspace = resolve(root, 'test-results/editor.code-workspace');
 if (!benchmark) {
@@ -133,7 +150,42 @@ for (const enabled of order) {
       stderr: 'inherit',
     },
   );
-  const code = await child.exited;
+  // A host that never reports would otherwise hold the job until the runner gives up.
+  const stuck = setTimeout(() => {
+    console.error('VS Code did not finish in 5 minutes. Its logs:');
+    Bun.spawnSync(
+      [
+        'sh',
+        '-c',
+        `find "${profile}/logs" -name '*.log' -size +0 -exec sh -c 'echo "--- $1"; tail -n 40 "$1"' _ {} \\;`,
+      ],
+      { stdout: 'inherit', stderr: 'inherit' },
+    );
+    // The command-line launcher is not the editor; the editor is found by its profile.
+    Bun.spawnSync(['pkill', '-f', profile]);
+    child.kill();
+    process.exit(1);
+  }, 5 * 60_000);
+  // The editor sometimes stays open after the tests have reported and the extension host has
+  // gone (seen on the macOS runner). The report is the result; a host still open 20 seconds
+  // after writing it is closed here.
+  let reported = 0;
+  let closed = false;
+  const linger = setInterval(() => {
+    if (!reported && existsSync(resultPath)) reported = Date.now();
+    if (reported && !closed && Date.now() - reported > 20_000) {
+      closed = true;
+      console.log('VS Code reported and stayed open; closing it.');
+      Bun.spawnSync(['pkill', '-f', profile]);
+      child.kill();
+    }
+  }, 1000);
+  const exit = await child.exited;
+  clearTimeout(stuck);
+  clearInterval(linger);
+  // Give the language server a moment to follow the editor it was closed with.
+  if (closed) await Bun.sleep(2000);
+  const code = closed ? 0 : exit;
   if (code !== 0 && !existsSync(resultPath)) process.exit(code);
   const report = await Bun.file(resultPath).json();
   if (report.failure) throw Error(report.failure);
@@ -160,6 +212,8 @@ if (!benchmark) {
     throw Error(
       `TS semantic tokens differ with Joinbud enabled: ${joinbud.semanticTokens} vs ${baseline.semanticTokens}`,
     );
+  if (!joinbud.computeDiagnostics)
+    throw Error('Rust compute diagnostics were not verified in the real host');
   if (!joinbud.routeRefactorAndNavigation || !joinbud.mixedWorkspaceAndRestart)
     throw Error('Joinbud route features and restart were not verified in the real host');
 }
