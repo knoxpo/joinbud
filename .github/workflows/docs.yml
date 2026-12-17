@@ -63,3 +63,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+      # Agents follow these links without a browser: each must answer 200 over https, with no
+      # redirect, and none may be written as http://.
+      - name: Check every link in llms.txt and llms-api.txt
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          site="https://${SITE#*://}"
+          site="${site%/}"
+          status=0
+          for index in llms.txt llms-api.txt; do
+            curl -fsS --retry 6 --retry-delay 10 --retry-all-errors "$site/$index" -o "$index"
+            if grep -n 'http://' "$index"; then
+              echo "::error::$index has an http:// link"
+              status=1
+            fi
+            grep -oE '\]\([^) ]+\)' "$index" | sed -E 's/^\]\(//; s/\)$//' >> links
+          done
+          if grep -vn '^https://' links; then
+            echo "::error::a link is not an absolute https:// address"
+            status=1
+          fi
+          sort -u links | grep '^https://' > urls
+          test -s urls
+          xargs -P 16 -n 1 sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" "$0"); [ "$code" = 200 ] || { echo "::error::$code $0"; exit 1; }' < urls || status=1
+          echo "Checked $(wc -l < urls) links."
+          exit $status

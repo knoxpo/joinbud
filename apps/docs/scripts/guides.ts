@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { ReferencePage, TocEntry } from '../src/model';
+import { describeDiagram } from './diagram-text';
 import { content, figures, hash } from './figures';
 import { highlightHtml } from './highlight';
 import { docsDir, root } from './program';
@@ -331,6 +332,9 @@ export async function guideFiles(): Promise<GuideFile[]> {
   const index: Record<string, string> = JSON.parse(
     await readFile(join(content, 'figures/index.json'), 'utf8'),
   );
+  const { version } = JSON.parse(
+    await readFile(join(root, 'packages/signals/package.json'), 'utf8'),
+  ) as { version: string };
   const output = join(docsDir, '.source/figures');
   await mkdir(output, { recursive: true });
   const files: GuideFile[] = [
@@ -377,7 +381,10 @@ export async function guideFiles(): Promise<GuideFile[]> {
     const [heading, ...rest] = markdown.trim().split('\n');
     if (!heading.startsWith('# ')) throw new Error(`Expected Markdown title in ${path}`);
     const title = heading.slice(2);
-    let body = rest.join('\n');
+    // `::version` stamps a page with the release it describes.
+    let body = rest.join('\n').replace(/^::version$/m, `Written for Joinbud ${version}.`);
+    /** Each drawing's file and the text that replaces its image for readers without images. */
+    const drawings: Array<[file: string, text: string]> = [];
     for (const [block, source] of body.matchAll(figures)) {
       const id = `figure-${hash(source).slice(0, 12)}`;
       const file = `${id}.svg`,
@@ -392,6 +399,7 @@ export async function guideFiles(): Promise<GuideFile[]> {
         throw new Error(`Stale architecture figure ${id}.dark.svg`);
       await copyFile(asset, join(output, file));
       await copyFile(dark, join(output, `${id}.dark.svg`));
+      drawings.push([file, describeDiagram(source)]);
       body = body.replace(block, `![${caption}](/figures/${file})`);
     }
     // Embed checked example sources so guides cannot drift from the code CI runs.
@@ -399,7 +407,13 @@ export async function guideFiles(): Promise<GuideFile[]> {
     body = await publishLinks(body, path, links);
     guideMarkdown.set(
       relative(root, path),
-      `# ${title}\n${body}`
+      drawings
+        .reduce(
+          // The caption repeats the sentence above the drawing, so only the description is kept.
+          (text, [file, description]) =>
+            text.replace(new RegExp(`!\\[.*\\]\\(/figures/${file}\\)`), () => description),
+          `# ${title}\n${body}`,
+        )
         .replace(/^::jb-(?:tabs|end-tabs)[^\n]*\n+/gm, '')
         .replace(/^::jb-tab (.+)$/gm, '**$1**'),
     );
