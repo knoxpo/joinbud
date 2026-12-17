@@ -1078,11 +1078,22 @@ function performSync(
       'The compute module is not loaded on this thread yet: await ready() first',
     );
   }
+  return loaded(exportId, signature, writer, backend, entry);
+}
+
+// One call into an instance that already exists, start to finish without a pause.
+function loaded(
+  exportId: string,
+  signature: ComputeSignature,
+  writer: Writer,
+  backend: Backend,
+  entry: Entry,
+): unknown {
   let outcome: Outcome;
   try {
     outcome = direct(entry, exportId, writer);
   } catch (cause) {
-    // As in an asynchronous call: the instance is never used again.
+    // A trap leaves the instance in an unknown state: it is never used again.
     trapped.add(entry);
     backend.ready = undefined;
     backend.entry = undefined;
@@ -1144,6 +1155,10 @@ async function perform(
   const current = backendOf(source, allowProvided);
   if (!current) throw fail('BACKEND_UNAVAILABLE', 'No compute module has been provided');
   const backend = current;
+  // The usual call: loaded, on this thread, nothing to watch. It costs what the synchronous
+  // form costs, plus the promise.
+  if (options === undefined && backend.ready && !backend.transport)
+    return loaded(exportId, signature, writer, backend, backend.ready);
   // A call that can be stopped runs where it can be stopped: one with a signal or a deadline
   // goes to the worker unless the caller chose this thread or no worker can be had.
   const auto =
