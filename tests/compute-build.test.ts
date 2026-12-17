@@ -475,6 +475,55 @@ test('PRD 14.5 step 8: the linked module is read back and must export exactly th
         // Magic 0xfeedfacf, then CPU type 0x01000007 (x86_64), both little-endian.
         expect([...cross.bytes.subarray(0, 8)]).toEqual([0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1]);
       }
+      // Another operating system or C library, where the target is installed: static Linux
+      // (musl) for x86_64. From macOS it is linked with the linker that ships with Rust; on
+      // x86_64 Linux, where the host is the glibc target, the result is also run.
+      const linux = 'x86_64-unknown-linux-musl';
+      if (triple !== linux && installed.includes(linux)) {
+        if (process.platform === 'darwin')
+          process.env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER = 'rust-lld';
+        const elf = await buildComputeEntry(
+          await host.computeEntry([crate], [TOTAL], host.beginBuild(), 'process'),
+          `${dir}-process`,
+          target,
+          'process',
+          undefined,
+          { triple: linux },
+        );
+        // ELF, 64-bit, little-endian; machine 62 is x86_64.
+        expect([...elf.bytes.subarray(0, 6)]).toEqual([0x7f, 0x45, 0x4c, 0x46, 2, 1]);
+        expect(elf.bytes.readUInt16LE(18)).toBe(62);
+        if (process.platform === 'linux' && process.arch === 'x64') {
+          const { provideComputeProcess } = await import('../packages/compute/src/process');
+          const { call } = await import('../packages/compute/src/index');
+          const running = provideComputeProcess(
+            join(target, linux, 'release/joinbud-compute-entry'),
+          );
+          try {
+            expect(
+              await call(
+                TOTAL,
+                [
+                  [
+                    [
+                      'record',
+                      [
+                        ['quantity', 'u32'],
+                        ['unitPriceMinor', 'i64'],
+                      ],
+                    ],
+                  ],
+                  ['record', [['totalMinor', 'i64']]],
+                  'string',
+                ],
+                [{ quantity: 3, unitPriceMinor: 400n }],
+              ),
+            ).toEqual({ totalMinor: 1200n });
+          } finally {
+            await running.close();
+          }
+        }
+      }
     } finally {
       host.close();
     }
