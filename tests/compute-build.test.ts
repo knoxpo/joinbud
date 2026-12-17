@@ -428,7 +428,7 @@ test('PRD 14.5 step 8: the linked module is read back and must export exactly th
       expect(tuned.configSha256).not.toBe(plain.configSha256);
       const wasm = join(target, 'wasm32-unknown-unknown/release/joinbud_compute_entry.wasm');
       expect(readFileSync(`${wasm}.ran`, 'utf8').trim()).toBe(
-        `-Os --strip-debug ${wasm} -o ${wasm}.opt`,
+        `-Os --strip-debug ${wasm} -o ${wasm}.opt --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals`,
       );
       await expect(
         buildComputeEntry(entry, dir, target, 'wasm', [TOTAL], { optimize: join(dir, 'missing') }),
@@ -445,6 +445,36 @@ test('PRD 14.5 step 8: the linked module is read back and must export exactly th
       );
       expect(native.bytes.length).toBeGreaterThan(0);
       expect(existsSync(join(target, triple ?? '', 'release/joinbud-compute-entry'))).toBe(true);
+      // Binaryen itself, where it is installed: a smaller module that still exports exactly
+      // the live set and still instantiates.
+      if (Bun.which('wasm-opt')) {
+        const real = await buildComputeEntry(entry, dir, target, 'wasm', [TOTAL], {
+          optimize: true,
+        });
+        expect(real.optimizer).toMatch(/^wasm-opt version \d+/);
+        expect(real.bytes.length).toBeLessThan(plain.bytes.length);
+        expect(functions(real.bytes)).toEqual([TOTAL, 'jb_alloc', 'jb_free']);
+        await WebAssembly.instantiate(real.bytes, {});
+      }
+      // A foreign target, where one is installed: Intel macOS from Apple silicon. The file
+      // is a 64-bit Mach-O for x86_64, which this machine did not build for itself.
+      const foreign = 'x86_64-apple-darwin';
+      const installed = execFileSync('rustup', ['target', 'list', '--installed'], {
+        encoding: 'utf8',
+      });
+      if (triple === 'aarch64-apple-darwin' && installed.includes(foreign)) {
+        const cross = await buildComputeEntry(
+          await host.computeEntry([crate], [TOTAL], host.beginBuild(), 'process'),
+          `${dir}-process`,
+          target,
+          'process',
+          undefined,
+          { triple: foreign },
+        );
+        expect(cross.configSha256).not.toBe(native.configSha256);
+        // Magic 0xfeedfacf, then CPU type 0x01000007 (x86_64), both little-endian.
+        expect([...cross.bytes.subarray(0, 8)]).toEqual([0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1]);
+      }
     } finally {
       host.close();
     }

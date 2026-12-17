@@ -203,7 +203,20 @@ async function compileNow(
       optimizer = (await run(tool, ['--version'], options)).stdout.trim();
       // Beside cargo's output, never over it: cargo would hand the optimized file back to a
       // later build that did not ask for it.
-      await run(tool, ['-Os', '--strip-debug', file, '-o', `${file}.opt`], options);
+      // Rust's wasm32 baseline uses these; Binaryen rejects the module unless told.
+      const features = ['bulk-memory', 'nontrapping-float-to-int', 'sign-ext', 'mutable-globals'];
+      await run(
+        tool,
+        [
+          '-Os',
+          '--strip-debug',
+          file,
+          '-o',
+          `${file}.opt`,
+          ...features.map((f) => `--enable-${f}`),
+        ],
+        options,
+      );
       linked = `${file}.opt`;
     } catch (error) {
       throw new Error(
