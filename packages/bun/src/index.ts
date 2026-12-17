@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { watch } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { relative, resolve, sep } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import {
   buildComputeEntry,
   type CompilerHost,
@@ -13,6 +13,7 @@ import {
   computeBindings,
   computeDevBindings,
   createCompilerHost,
+  type ImportUse,
   liveComputeExports,
   type ProviderDecision,
   writeComputeContract,
@@ -69,6 +70,57 @@ interface Pass {
     lockSha256: string;
     configSha256: string;
   };
+  /** Collected while bundling, by absolute path: uses of named imports, exported services. */
+  uses?: Map<string, readonly ImportUse[]>;
+  services?: Map<string, readonly string[]>;
+  /** Exported services proven closed, with the members other modules read (A-31). */
+  closed?: Map<string, Record<string, string[]>>;
+}
+
+interface Metafile {
+  inputs: Record<string, { imports: { path: string; kind: string; entryPoint?: string }[] }>;
+}
+
+// A-31 across modules, for `build`. A service is closed when its module is not an entry and
+// is only ever imported statically, by modules this plugin compiled, each of which only
+// injects the service and reads named members. Bun's metafile says who imports what.
+function closedServices(meta: Metafile, pass: Pass, root: string, entries: readonly string[]) {
+  const closed = new Map<string, Record<string, string[]>>();
+  // Input paths are relative to the directory Bun bundled from.
+  const base = Object.keys(meta.inputs).some((key) => pass.uses?.has(resolve(root, key)))
+    ? root
+    : process.cwd();
+  for (const [file, names] of pass.services ?? []) {
+    if (entries.includes(file)) continue;
+    const members = new Map<string, Set<string>>(names.map((n) => [n, new Set()]));
+    for (const [key, input] of Object.entries(meta.inputs)) {
+      for (const edge of input.imports) {
+        if (resolve(base, edge.entryPoint ?? edge.path) !== file) continue;
+        const importer = resolve(base, key);
+        const uses = pass.uses?.get(importer);
+        // Loaded on demand, or by a module the compiler never saw: anything may happen to it.
+        if (edge.kind !== 'import-statement' || !uses) {
+          members.clear();
+          continue;
+        }
+        for (const use of uses) {
+          let target: string | undefined;
+          try {
+            target = Bun.resolveSync(use.source, dirname(importer));
+          } catch {
+            // Not a file: a package or virtual module, which cannot be this one.
+          }
+          if (target !== file) continue;
+          if (use.name === '*') members.clear();
+          else if (use.escape || !use.members) members.delete(use.name);
+          else for (const m of use.members) members.get(use.name)?.add(m);
+        }
+      }
+    }
+    if (members.size)
+      closed.set(file, Object.fromEntries([...members].map(([n, m]) => [n, [...m].sort()])));
+  }
+  return closed;
 }
 
 // The compute exports whose ids are still in the bundled code.
@@ -381,9 +433,12 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
             environment,
             sourceRevision: revision,
             buildGeneration: build,
+            closed: pass?.closed?.get(path),
           }),
         );
         report.set(sourceId, result.providers);
+        pass?.uses?.set(path, result.uses);
+        if (result.services.length) pass?.services?.set(path, result.services);
         return {
           contents: setInspectFlag(applyEdits(code, result.edits), inspect),
           loader: args.loader,
@@ -484,11 +539,27 @@ export async function build(options: BuildOptions = {}): Promise<BuildOutput> {
   // module for exactly those, and require the written bundle to agree.
   let pass: Pass | undefined;
   if (options.compute?.length) {
-    const analysis: Pass = {};
-    const probe = await Bun.build(settings(analysis, false));
+    let analysis: Pass = { uses: new Map(), services: new Map() };
+    let probe = await Bun.build({ ...settings(analysis, false), metafile: true } as BuildConfig);
     if (!probe.success) throw new AggregateError(probe.logs, 'Bun build failed');
+    const meta = (probe as { metafile?: Metafile }).metafile;
+    const closed = meta
+      ? closedServices(
+          meta,
+          analysis,
+          root,
+          entrypoints.map((entry) => resolve(root, entry)),
+        )
+      : new Map<string, Record<string, string[]>>();
+    if (closed.size) {
+      // Pruning members can free compute bindings, so the live set is taken from a second
+      // analysis pass with the pruning applied.
+      analysis = { closed };
+      probe = await Bun.build(settings(analysis, false));
+      if (!probe.success) throw new AggregateError(probe.logs, 'Bun build failed');
+    }
     const live = (await scan(probe, analysis.crates ?? [])).map((e) => e.id).sort();
-    pass = { live };
+    pass = { live, closed };
   }
   await rm(outdir, { recursive: true, force: true });
   const result = await Bun.build(settings(pass, true));

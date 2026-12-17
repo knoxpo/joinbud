@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -137,6 +138,38 @@ test('edits splice at UTF-8 byte offsets and the inspection flag becomes a const
     ),
   ).toBe('if (false === true) x(); false;');
 });
+
+test('A-31 across modules in a Bun build: a service every importer only injects is pruned; any other use keeps all', async () => {
+  const { crate } = await import('./compute-build');
+  const root = scratch('bun-cross-');
+  try {
+    mkdirSync(join(root, 'node_modules/@joinbud'), { recursive: true });
+    for (const name of ['compute', 'di', 'signals'])
+      symlinkSync(join(repo, 'packages', name), join(root, 'node_modules/@joinbud', name), 'dir');
+    const fixtures = join(repo, 'tests/fixtures/compute');
+    for (const file of readdirSync(fixtures))
+      if (/^(cross|shared)-service/.test(file))
+        writeFileSync(join(root, file), readFileSync(join(fixtures, file)));
+    const live = async (entry: string, transforms: boolean) => {
+      await build({ root, entrypoints: [entry], compute: [crate], transforms });
+      return json(join(root, 'dist/joinbud/compute-manifest.json'))
+        .exports.map((e: { id: string }) => e.id)
+        .sort();
+    };
+    const TOTAL = 'accounting#calculate_total';
+    const AVERAGE = 'accounting#calculate_average';
+    expect(await live('cross-service.js', true)).toEqual([TOTAL]);
+    for (const entry of ['escaped', 'lazy', 'barrel'])
+      expect([entry, await live(`cross-service-${entry}.js`, true)]).toEqual([
+        entry,
+        [AVERAGE, TOTAL],
+      ]);
+    // Without the compiler nothing is proven.
+    expect(await live('cross-service.js', false)).toEqual([AVERAGE, TOTAL]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 600_000);
 
 test('Bun builds compute: one module for the live set, in the browser bundle and on the server', async () => {
   const { crate } = await import('./compute-build');

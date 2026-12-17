@@ -176,7 +176,7 @@ Still open against the PRD:
 
 After that, the open limits were worked through:
 
-- **Member pruning across modules (A-31).** A service exported for other modules is pruned too, when the build can prove it closed: every module that imports it was compiled by the plugin and only injects it and reads named members. An entry module, a dynamic import of the declaring module, a re-export, a namespace import or an importer the compiler did not see retains it whole. It needs the two-pass compute build of `@joinbud/vite`; a third in-memory pass runs when something was closed, so the linked module matches the final bundle.
+- **Member pruning across modules (A-31).** A service exported for other modules is pruned too, when the build can prove it closed: every module that imports it was compiled by the plugin and only injects it and reads named members. An entry module, a dynamic import of the declaring module, a re-export, a namespace import or an importer the compiler did not see retains it whole. It needs a two-pass compute build, of `@joinbud/vite` or of `build()` in `@joinbud/bun`; a further in-memory pass runs when something was closed, so the linked module matches the final bundle.
 - **Bun's development server.** `@joinbud/bun` rebuilds a crate when a Rust file is saved and the page takes the new module without a reload; a failed build is printed and the last good one keeps answering. Checked in Chrome, Firefox and WebKit by `bun run test:compute:browser`. Finding the cause showed that Bun evaluates the runtime module again on a later update, so the runtime now keeps its development registry in one place shared by every copy.
 - **Stopping a call.** A call with a `signal` or `timeoutMs` runs in the worker unless `background: false` is passed, because running WebAssembly can only be stopped from another thread. Where no worker can be started such a call runs on the calling thread.
 - **Binaryen.** `computeOptimize` was run with Binaryen 134. It rejected the module until the build named the WebAssembly features Rust's baseline uses; that is fixed, and the build test runs `wasm-opt` wherever it is installed.
@@ -188,7 +188,7 @@ After that, the open limits were worked through:
 Open limits:
 
 - A `Sync` call and a call kept on the calling thread with `background: false` cannot be interrupted. This is a platform limit.
-- Cross-module member pruning is in `@joinbud/vite` production builds with compute enabled. `@joinbud/bun` and builds without compute prune within one module only.
+- Cross-module member pruning runs in production builds with compute enabled: `@joinbud/vite`, and `build()` of `@joinbud/bun`, which reads who imports what from Bun's metafile. `@joinbud/bun` used as a plain plugin, and builds without compute, prune within one module only.
 - Data a crate keeps in a `static` belongs to one instance. The calling thread and the worker each have their own, and a trap, a hot replacement or a new worker starts empty.
 - A tiny call costs about five times the same work in TypeScript. What is left is the WebAssembly boundary, the encoding and a 64-bit return value.
 - A second save of the same Rust file within about 50 ms of the first can be missed by Vite's file watcher until the next save.
