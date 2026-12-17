@@ -166,6 +166,26 @@ test('A-31 across modules in a Bun build: a service every importer only injects 
       ]);
     // Without the compiler nothing is proven.
     expect(await live('cross-service.js', false)).toEqual([AVERAGE, TOTAL]);
+
+    // The plugin on its own in `Bun.build` proves and prunes the same way.
+    const alone = async (entry: string) => {
+      const out = join(root, 'plain');
+      rmSync(out, { recursive: true, force: true });
+      const result = await Bun.build({
+        entrypoints: [join(root, entry)],
+        outdir: out,
+        target: 'browser',
+        minify: true,
+        plugins: [joinbud({ root, compute: [crate], transforms: true })],
+      });
+      const wasm = result.outputs.find((o) => o.path.endsWith('.wasm'));
+      return WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(wasm?.path ?? '')))
+        .filter((e) => e.kind === 'function' && e.name.includes('#'))
+        .map((e) => e.name)
+        .sort();
+    };
+    expect(await alone('cross-service.js')).toEqual([TOTAL]);
+    expect(await alone('cross-service-escaped.js')).toEqual([AVERAGE, TOTAL]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

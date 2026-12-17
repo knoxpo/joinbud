@@ -169,6 +169,8 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
       let inline = '';
       // The live set this plugin found for itself, when no `build` call steers it.
       let alone: readonly string[] | undefined;
+      // And the services it proved closed for itself.
+      let own: Pass | undefined;
       // Bun's development server names no entry points. There each crate is one module with
       // every export, rebuilt when a Rust file is saved. Its bindings are a real file in
       // `.joinbud/compute/dev`: rewriting that file is what makes Bun hot-replace them.
@@ -306,16 +308,35 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
             }
         }
         if (!pass && all.length && config?.entrypoints?.length) {
-          const analysis: Pass = {};
-          const probe = await Bun.build({
-            ...config,
-            outdir: undefined,
-            throw: false,
-            plugins: [
-              create(options, analysis),
-              ...(config.plugins ?? []).filter((p) => p.name !== 'joinbud'),
-            ],
-          });
+          own = undefined;
+          const analyse = (analysis: Pass, metafile: boolean) =>
+            Bun.build({
+              ...config,
+              outdir: undefined,
+              throw: false,
+              ...(metafile && { metafile }),
+              plugins: [
+                create(options, analysis),
+                ...(config.plugins ?? []).filter((p) => p.name !== 'joinbud'),
+              ],
+            } as BuildConfig);
+          const first: Pass = { uses: new Map(), services: new Map() };
+          let probe = await analyse(first, true);
+          const meta = (probe as { metafile?: Metafile }).metafile;
+          // A-31 across modules, as in `build`: prune, then take the live set again.
+          const closed =
+            probe.success && meta
+              ? closedServices(
+                  meta,
+                  first,
+                  root,
+                  config.entrypoints.map((entry) => resolve(entry)),
+                )
+              : undefined;
+          if (closed?.size) {
+            own = { closed };
+            probe = await analyse({ closed }, false);
+          }
           // A bundle that does not build is reported by the real build, which follows.
           live = probe.success ? (await scan(probe, all)).map((e) => e.id).sort() : [];
           alone = live;
@@ -433,7 +454,7 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
             environment,
             sourceRevision: revision,
             buildGeneration: build,
-            closed: pass?.closed?.get(path),
+            closed: (pass ?? own)?.closed?.get(path),
           }),
         );
         report.set(sourceId, result.providers);
