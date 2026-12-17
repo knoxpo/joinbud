@@ -183,19 +183,19 @@ After that, the open limits were worked through:
 - **Cross target.** `x86_64-apple-darwin` was built from Apple silicon by the build test, which checks the file is a Mach-O for that CPU. It is not run.
 - **Editors.** `bun run test:editor:vscode` reads `JB-COMPUTE-001` in a Rust file and `JB-COMPUTE-002` and `-003` in its importer inside VS Code 1.150. The Zed extension now lists Rust, and `bun scripts/zed-test.ts --rust` checks that Zed sends the Rust file to Joinbud and gets `JB-COMPUTE-001` back.
 - **Call cost.** Every binding has a `Sync` form, used after `ready()`, that returns without a promise; a plain call on a loaded module takes the same path inside the promise form. A crate can keep data in a `static` between calls, which the fixture and the benchmark row `kept-1000000` show (583 µs against 551 µs in TypeScript). Scenario `b-compute/4`, archived at `263264f`.
-- **CI.** Both jobs install the `wasm32-unknown-unknown` target; the Windows job passes.
+- **CI.** Both jobs install the `wasm32-unknown-unknown` target; the Windows job passes. A `compute-macos` job runs what only a Mac can: the compute check in Safari, the build tests with Binaryen from Homebrew and the foreign targets, and the VS Code host test with the Rust diagnostics.
+- **CLI.** `joinbud compute build` reads the linked module's export list back and takes `--optimize`.
 
 Open limits:
 
 - A `Sync` call and a call kept on the calling thread with `background: false` cannot be interrupted. This is a platform limit.
-- Cross-module member pruning runs in production builds with compute enabled: `@joinbud/vite`, and `build()` of `@joinbud/bun`, which reads who imports what from Bun's metafile. `@joinbud/bun` used as a plain plugin, and builds without compute, prune within one module only.
+- Cross-module member pruning runs in production builds with compute enabled: `@joinbud/vite`, `build()` of `@joinbud/bun`, and `@joinbud/bun` as a plain plugin in `Bun.build`. Builds without compute prune within one module only, because there is no analysis pass to learn the importers from.
 - Data a crate keeps in a `static` belongs to one instance. The calling thread and the worker each have their own, and a trap, a hot replacement or a new worker starts empty.
 - A tiny call costs about five times the same work in TypeScript. What is left is the WebAssembly boundary, the encoding and a 64-bit return value.
 - A second save of the same Rust file within about 50 ms of the first can be missed by Vite's file watcher until the next save.
 - `@joinbud/bun`: the worker script assumes chunks in the output root. Under Bun's development server a build error shows in the terminal, not in the page.
-- `joinbud compute build` does not run the optimizer and does not read the module's export list back.
 - Browsers: Chromium, Firefox and WebKit builds pass, and so does Safari 27.0 itself, driven through `safaridriver` with `COMPUTE_BROWSERS=safari bun run test:compute:browser` (local only; it needs "Allow remote automation" switched on and Safari not running). In Safari under automation, any page served by Bun's development server reports a script error, also a page with no Joinbud code, and Bun then reloads the page on an update instead of replacing the module. The new code arrives either way. The Vite development server replaces it in place in Safari. Page errors and console output are not observed in the Safari run.
-- The foreign target is built, not run. No Linux or Windows cross build was tried.
+- Foreign targets: `x86_64-apple-darwin` and static Linux (`x86_64-unknown-linux-musl`) are built from Apple silicon and checked by their file headers. On x86_64 Linux, CI builds the static Linux executable, which is not the host's own target, and runs it. No Windows cross build was tried.
 - Windows is exercised by the `compute-windows` CI job. The git-dependency, optimizer and target-triple tests are skipped there.
 - Rust diagnostics in the editor describe the saved crate.
 - Measured on one macOS machine. CI builds and tests the WebAssembly path on Linux.

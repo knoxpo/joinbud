@@ -29,7 +29,8 @@ D-10 asks for dead TS functions, services and branches to be removable, with mem
 - When the proof fails the whole object is retained and the compiler report records one `retain` decision under `<file>#<service>.*` with the reason. Pruned members are recorded as `prune-member`.
 - **Across modules.** An exported service is closed by the build, not by the compiler, which sees one file at a time. The transform reports what each module does with every named import (the members read from injected instances, or that the binding is used some other way) and which services it exports. After the analysis pass of a compute build, `@joinbud/vite` closes a service when the declaring module is not an entry and is never imported dynamically, every importer has such a report, and none of them re-exports it, imports the module as a namespace or uses the binding outside `inject`. The members read anywhere are then passed back to the transform of the declaring module, which blanks the rest. Because that can free compute bindings, a second analysis pass runs with the pruning applied and the live set is taken from it.
 - `build()` of `@joinbud/bun` makes the same proof from the metafile of its analysis pass: an input is an importer when one of its import records resolves to the declaring module, a record that is not a static `import` statement retains the service, and so does an importer the plugin did not compile.
-- Not covered: `@joinbud/bun` as a plain plugin, builds without compute (there is no analysis pass to learn the importers from) and the development servers. There an exported service is retained whole.
+- `@joinbud/bun` as a plain plugin in `Bun.build` does the same in the in-memory bundle it already makes to find the live set.
+- Not covered: builds without compute (there is no analysis pass to learn the importers from) and the development servers. There an exported service is retained whole.
 
 ## Alternatives considered
 

@@ -6,25 +6,25 @@ Application commands run in the nearest directory, at or above the current one, 
 
 ## Commands
 
-| Command                                                 | Purpose                                                        |
-| ------------------------------------------------------- | -------------------------------------------------------------- |
-| `joinbud create <directory> [--link \| --packages DIR]` | Create a new application                                       |
-| `joinbud dev [--bundler vite\|bun] [args]`              | Start the Vite or Bun development server                       |
-| `joinbud check [--entry FILE]`                          | Generate routes, check framework rules and run TypeScript      |
-| `joinbud build [--bundler vite\|bun]`                   | Check, then build for production into `dist`                   |
-| `joinbud preview [vite args]`                           | Serve the production build                                     |
-| `joinbud test`                                          | Run the `test` script from `package.json`                      |
-| `joinbud bench`                                         | Run the `bench` script from `package.json`                     |
-| `joinbud analyze [--json]`                              | Report production assets and compiler decisions                |
-| `joinbud package --target bun [--out DIR]`              | Stage a standalone Bun server for the production build         |
-| `joinbud doctor [--editor]`                             | Diagnose the local toolchain                                   |
-| `joinbud compute check <crate>...`                      | Report Rust functions that cannot be bound, and stale bindings |
-| `joinbud compute inspect <crate>... [--json]`           | Print the bindings a Rust compute crate offers                 |
-| `joinbud compute build <crate>... [--out <file>]`       | Link every Rust export into one `.wasm`                        |
-| `joinbud routes generate \| check`                      | Write or verify the saved route contract                       |
-| `joinbud lsp --stdio`                                   | Run the language server                                        |
-| `joinbud --version`                                     | Print version information                                      |
-| `joinbud --help`                                        | Print a usage summary                                          |
+| Command                                                        | Purpose                                                        |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| `joinbud create <directory> [--link \| --packages DIR]`        | Create a new application                                       |
+| `joinbud dev [--bundler vite\|bun] [args]`                     | Start the Vite or Bun development server                       |
+| `joinbud check [--entry FILE]`                                 | Generate routes, check framework rules and run TypeScript      |
+| `joinbud build [--bundler vite\|bun]`                          | Check, then build for production into `dist`                   |
+| `joinbud preview [vite args]`                                  | Serve the production build                                     |
+| `joinbud test`                                                 | Run the `test` script from `package.json`                      |
+| `joinbud bench`                                                | Run the `bench` script from `package.json`                     |
+| `joinbud analyze [--json]`                                     | Report production assets and compiler decisions                |
+| `joinbud package --target bun [--out DIR]`                     | Stage a standalone Bun server for the production build         |
+| `joinbud doctor [--editor]`                                    | Diagnose the local toolchain                                   |
+| `joinbud compute check <crate>...`                             | Report Rust functions that cannot be bound, and stale bindings |
+| `joinbud compute inspect <crate>... [--json]`                  | Print the bindings a Rust compute crate offers                 |
+| `joinbud compute build <crate>... [--out <file>] [--optimize]` | Link every Rust export into one `.wasm`                        |
+| `joinbud routes generate \| check`                             | Write or verify the saved route contract                       |
+| `joinbud lsp --stdio`                                          | Run the language server                                        |
+| `joinbud --version`                                            | Print version information                                      |
+| `joinbud --help`                                               | Print a usage summary                                          |
 
 ## joinbud create
 
@@ -103,7 +103,7 @@ For applications that use [Rust compute](compute.md). `check` and `inspect` comp
 
 `joinbud compute inspect <crate>...` prints each binding: its id, its TypeScript name and types, and its error type. `--json` prints the whole contract.
 
-`joinbud compute build <crate>... [--out <file>]` links every exported function of the named crates into one WebAssembly module and prints the file's path and size, then one export id per line. The default file is `.joinbud/compute/build/compute.wasm`; `--out` is relative to the current directory and its folder must exist. Use the module with `provideCompute` when you host it yourself, or in tests. It differs from `joinbud build`, which links only the functions the bundled application calls: this command does no liveness analysis, does not run `wasm-opt` and writes no manifest. It needs `cargo` and the `wasm32-unknown-unknown` target, and fails when no crate has an exported function.
+`joinbud compute build <crate>... [--out <file>] [--optimize[=<wasm-opt>]]` links every exported function of the named crates into one WebAssembly module and prints the file's path and size, then one export id per line. It reads the module's own export list back and fails unless it is exactly those ids. `--optimize` runs Binaryen's `wasm-opt` on the module first, from the `PATH` or from the path given after `=`, and fails when it is missing. The default file is `.joinbud/compute/build/compute.wasm`; `--out` is relative to the current directory and its folder must exist. Use the module with `provideCompute` when you host it yourself, or in tests. It differs from `joinbud build`, which links only the functions the bundled application calls: this command does no liveness analysis, does not run `wasm-opt` and writes no manifest. It needs `cargo` and the `wasm32-unknown-unknown` target, and fails when no crate has an exported function.
 
 ## joinbud doctor
 

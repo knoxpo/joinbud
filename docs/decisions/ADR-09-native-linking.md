@@ -78,4 +78,6 @@ Evidence:
 
 The optimizer is run with a stand-in executable everywhere and with Binaryen itself where `wasm-opt` is installed (134 on the development machine); the build names the WebAssembly features Rust's baseline uses, without which Binaryen rejects the module. The target option is tested with the host's own triple and, on Apple silicon, with `x86_64-apple-darwin`, whose output is checked but not run. The Bun development server links every export of a crate, like the Vite one, and hot-replaces it.
 
-Open: the git, optimizer and triple tests are skipped on Windows. No Linux or Windows cross build was tried.
+A static Linux executable (`x86_64-unknown-linux-musl`) is cross-built too: from macOS with the linker that ships with Rust, and on x86_64 Linux in CI, where it is run. `joinbud compute build` reads the export list back and takes `--optimize`.
+
+Open: the git, optimizer and triple tests are skipped on Windows. No Windows cross build was tried.
