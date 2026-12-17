@@ -283,19 +283,66 @@ pub(crate) fn inspect(
     Ok(())
 }
 
-/// `joinbud compute build <crate-dir>... [--out <file>]`: every eligible export of the named
-/// crates linked into one WebAssembly module, for hosting it yourself with `provideCompute`
-/// or for tests. `joinbud build` links only the exports the application calls. Writes the
-/// module to `file` (default `.joinbud/compute/build/compute.wasm` in `app`) and prints its
-/// path, size and export ids on `out`.
+/// The names of the functions a WebAssembly module exports, read from its export section.
+/// `None` when the bytes are not a module this reader understands.
+fn exported_functions(wasm: &[u8]) -> Option<Vec<String>> {
+    fn leb(bytes: &[u8], at: &mut usize) -> Option<usize> {
+        let (mut value, mut shift) = (0usize, 0u32);
+        loop {
+            let byte = *bytes.get(*at)?;
+            *at += 1;
+            value |= usize::from(byte & 0x7f).checked_shl(shift)?;
+            if byte & 0x80 == 0 {
+                return Some(value);
+            }
+            shift += 7;
+        }
+    }
+    if wasm.get(..8)? != b"\0asm\x01\0\0\0" {
+        return None;
+    }
+    let mut at = 8;
+    let mut names = Vec::new();
+    while at < wasm.len() {
+        let id = wasm[at];
+        at += 1;
+        let size = leb(wasm, &mut at)?;
+        let end = at.checked_add(size)?;
+        if id == 7 {
+            for _ in 0..leb(wasm, &mut at)? {
+                let length = leb(wasm, &mut at)?;
+                let name = wasm.get(at..at.checked_add(length)?)?;
+                at += length;
+                let kind = *wasm.get(at)?;
+                at += 1;
+                leb(wasm, &mut at)?;
+                if kind == 0 {
+                    names.push(String::from_utf8(name.to_vec()).ok()?);
+                }
+            }
+        }
+        at = end;
+    }
+    Some(names)
+}
+
+/// `joinbud compute build <crate-dir>... [--out <file>] [--optimize[=<wasm-opt>]]`: every
+/// eligible export of the named crates linked into one WebAssembly module, for hosting it
+/// yourself with `provideCompute` or for tests. `joinbud build` links only the exports the
+/// application calls. Writes the module to `file` (default
+/// `.joinbud/compute/build/compute.wasm` in `app`) and prints its path, size and export ids
+/// on `out`. `optimize` names Binaryen's `wasm-opt`, which then runs on the linked module.
+/// The module's own export list is read back and must be exactly the ids printed.
 ///
 /// # Errors
-/// Fails when a crate cannot be read, when no crate has an export, or when cargo cannot
-/// compile the module.
+/// Fails when a crate cannot be read, when no crate has an export, when cargo cannot compile
+/// the module, when the optimizer is asked for and fails, or when the module does not export
+/// exactly the eligible functions.
 pub(crate) fn build(
     app: &Path,
     dirs: &[&str],
     file: Option<&str>,
+    optimize: Option<&str>,
     out: &mut impl Write,
 ) -> io::Result<()> {
     let roots: Vec<PathBuf> = dirs.iter().map(|dir| app.join(dir)).collect();
@@ -343,11 +390,49 @@ pub(crate) fn build(
             "Compiling the compute module failed. It needs cargo and the wasm32 target (rustup target add wasm32-unknown-unknown).",
         ));
     }
+    let mut linked = target.join("wasm32-unknown-unknown/release/joinbud_compute_entry.wasm");
+    if let Some(tool) = optimize {
+        // Beside cargo's output, never over it. The features are the ones Rust's wasm32
+        // baseline uses; Binaryen rejects the module unless told.
+        let tuned = linked.with_extension("wasm.opt");
+        let ran = std::process::Command::new(tool)
+            .args(["-Os", "--strip-debug"])
+            .arg(&linked)
+            .arg("-o")
+            .arg(&tuned)
+            .args([
+                "--enable-bulk-memory",
+                "--enable-nontrapping-float-to-int",
+                "--enable-sign-ext",
+                "--enable-mutable-globals",
+            ])
+            .stdout(std::process::Stdio::null())
+            .status();
+        if !ran.is_ok_and(|status| status.success()) {
+            return Err(io::Error::other(format!(
+                "Optimizing the compute module with {tool} failed. Install Binaryen or drop --optimize."
+            )));
+        }
+        linked = tuned;
+    }
+    // PRD 14.5 step 8: what was linked is what was asked for.
+    let mut exported: Vec<String> = exported_functions(&std::fs::read(&linked)?)
+        .ok_or_else(|| io::Error::other("The linked compute module could not be read back"))?
+        .into_iter()
+        .filter(|name| name != "jb_alloc" && name != "jb_free")
+        .collect();
+    exported.sort_unstable();
+    let mut expected = ids.clone();
+    expected.sort_unstable();
+    if exported != expected {
+        return Err(io::Error::other(format!(
+            "The linked compute module exports ({}) but the crates declare ({})",
+            exported.join(", "),
+            expected.join(", ")
+        )));
+    }
     let file = file.map_or_else(|| entry.join("compute.wasm"), |file| app.join(file));
-    let bytes = std::fs::copy(
-        target.join("wasm32-unknown-unknown/release/joinbud_compute_entry.wasm"),
-        &file,
-    )?;
+    let bytes = std::fs::copy(&linked, &file)?;
     writeln!(out, "{}  {bytes} bytes", file.display())?;
     for id in ids {
         writeln!(out, "{id}")?;
@@ -376,14 +461,34 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             let dirs: Vec<&str> = rest.iter().copied().filter(|a| *a != "--json").collect();
             inspect(&app, &dirs, json, &mut io::stdout().lock())
         }
-        ["build", dirs @ .., "--out", file] if !dirs.is_empty() && !dirs.contains(&"--out") => {
-            build(&app, dirs, Some(file), &mut io::stdout().lock())
-        }
-        ["build", dirs @ ..] if !dirs.is_empty() && !dirs.iter().any(|a| a.starts_with("--")) => {
-            build(&app, dirs, None, &mut io::stdout().lock())
+        ["build", rest @ ..] => {
+            let usage = || {
+                io::Error::other(
+                    "usage: joinbud compute build <crate-dir>... [--out <file>] [--optimize[=<wasm-opt>]]",
+                )
+            };
+            let (mut dirs, mut file, mut optimize) = (Vec::new(), None, None);
+            let mut rest = rest.iter().copied();
+            while let Some(arg) = rest.next() {
+                if arg == "--out" {
+                    file = Some(rest.next().ok_or_else(usage)?);
+                } else if arg == "--optimize" {
+                    optimize = Some("wasm-opt");
+                } else if let Some(tool) = arg.strip_prefix("--optimize=") {
+                    optimize = Some(tool);
+                } else if arg.starts_with("--") {
+                    return Err(usage());
+                } else {
+                    dirs.push(arg);
+                }
+            }
+            if dirs.is_empty() {
+                return Err(usage());
+            }
+            build(&app, &dirs, file, optimize, &mut io::stdout().lock())
         }
         _ => Err(io::Error::other(
-            "usage: joinbud compute check <crate-dir>... | joinbud compute inspect <crate-dir>... [--json] | joinbud compute build <crate-dir>... [--out <file>]",
+            "usage: joinbud compute check <crate-dir>... | joinbud compute inspect <crate-dir>... [--json] | joinbud compute build <crate-dir>... [--out <file>] [--optimize[=<wasm-opt>]]",
         )),
     }
 }
@@ -489,7 +594,7 @@ mod tests {
         .unwrap();
         std::fs::write(app.join("empty/src/lib.rs"), "pub fn private() {}\n").unwrap();
         // Nothing to link is refused before cargo is asked for anything.
-        let refused = build(&app, &["empty"], None, &mut Vec::new()).unwrap_err();
+        let refused = build(&app, &["empty"], None, None, &mut Vec::new()).unwrap_err();
         assert!(
             refused
                 .to_string()
@@ -503,6 +608,7 @@ mod tests {
             &app,
             &[fixture.to_str().unwrap()],
             Some("out/all.wasm"),
+            None,
             &mut out,
         )
         .unwrap();
@@ -525,6 +631,48 @@ mod tests {
             .map(|e| e.id)
             .collect();
         assert_eq!(lines.collect::<Vec<_>>(), ids);
+        // The module was read back: its functions are the ids and the two memory helpers.
+        let mut functions = exported_functions(&wasm).unwrap();
+        functions.retain(|name| name != "jb_alloc" && name != "jb_free");
+        functions.sort_unstable();
+        assert_eq!(functions, ids);
+        assert_eq!(exported_functions(b"not a module"), None);
+
+        // An optimizer that is asked for and missing fails the build.
+        let missing = build(
+            &app,
+            &[fixture.to_str().unwrap()],
+            None,
+            Some("joinbud-no-such-optimizer"),
+            &mut Vec::new(),
+        )
+        .unwrap_err();
+        assert!(
+            missing
+                .to_string()
+                .starts_with("Optimizing the compute module")
+        );
+        // Binaryen itself, where it is installed: a smaller module with the same exports.
+        if std::process::Command::new("wasm-opt")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            build(
+                &app,
+                &[fixture.to_str().unwrap()],
+                Some("out/small.wasm"),
+                Some("wasm-opt"),
+                &mut Vec::new(),
+            )
+            .unwrap();
+            let small = std::fs::read(app.join("out/small.wasm")).unwrap();
+            assert!(small.len() < wasm.len());
+            let mut functions = exported_functions(&small).unwrap();
+            functions.retain(|name| name != "jb_alloc" && name != "jb_free");
+            functions.sort_unstable();
+            assert_eq!(functions, ids);
+        }
         let _ = std::fs::remove_dir_all(&app);
     }
 }
