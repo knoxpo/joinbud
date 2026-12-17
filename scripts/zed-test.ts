@@ -11,15 +11,19 @@ const startup = process.argv.includes('--startup');
 const hover = process.argv.includes('--hover');
 const navigate = process.argv.includes('--navigate');
 const control = process.argv.includes('--control');
+// The Rust file of a compute crate: Zed hands it to Joinbud, which marks what cannot be bound.
+const rust = process.argv.includes('--rust');
 const interactive = measure || process.argv.includes('--interactive');
 assert(!control || measure || startup || hover);
 assert(!startup || !interactive);
 assert(!mixed || (!startup && !interactive));
 assert(!navigate || !(refactor || mixed || hover || control || startup || interactive));
+assert(!rust || !(refactor || mixed || hover || control || startup || interactive || navigate));
 const servers = control ? ['biome', 'vtsls'] : ['joinbud', 'biome', 'vtsls'];
 const mode = control ? 'control' : 'enabled';
 const profile = join(root, '.tools/editors/zed-profile'),
   workspace = join(root, 'test-results/zed-workspace');
+const rustFile = join(workspace, 'native/src/lib.rs');
 const fixture = join(workspace, 'joinbud-zed-verification.ts'),
   settings = join(profile, 'config/settings.json');
 const result = join(root, 'test-results/zed-host'),
@@ -138,6 +142,36 @@ async function run() {
   config.toolbar = { ...config.toolbar, code_actions: refactor };
   config.languages.TypeScript.formatter = { language_server: { name: 'biome' } };
   config.languages.TypeScript.language_servers = servers;
+  if (rust) {
+    // Joinbud alone, so the check does not wait for rust-analyzer to be downloaded.
+    config.languages.Rust = { language_servers: ['joinbud', '!rust-analyzer'] };
+    mkdirSync(join(workspace, 'native/src'), { recursive: true });
+    replace(
+      join(workspace, 'native/Cargo.toml'),
+      '[package]\nname = "native"\n\n[dependencies]\njoinbud-compute = "0.1"\n',
+    );
+    replace(
+      rustFile,
+      'use joinbud_compute::export;\n\n#[export]\npub fn scale_all(a: u32) -> u32 { a }\n\n#[export]\npub fn size(n: usize) -> u32 { 0 }\n',
+    );
+    // The profile holds an installed copy of the extension; give it this checkout's manifest,
+    // which is what says the server takes Rust files.
+    const manifest = readFileSync(join(root, 'editors/zed/extension.toml'), 'utf8');
+    const languages = JSON.parse(/languages = (\[.*\])/.exec(manifest)?.[1] ?? '[]');
+    assert(languages.includes('Rust'), 'The Zed extension does not list Rust');
+    const index = join(profile, 'extensions/index.json');
+    const listed = JSON.parse(readFileSync(index, 'utf8'));
+    listed.extensions['joinbud-lsp'].manifest.language_servers.joinbud.languages = languages;
+    replace(index, JSON.stringify(listed));
+    const installed = join(profile, 'extensions/installed/joinbud-lsp/extension.toml');
+    replace(
+      installed,
+      readFileSync(installed, 'utf8').replace(
+        /languages = \[.*\]/,
+        `languages = ${JSON.stringify(languages)}`,
+      ),
+    );
+  }
   const biome = config.lsp.biome.binary.path;
   config.lsp = {
     joinbud: wire('joinbud', native, ['lsp', '--stdio']),
@@ -212,7 +246,7 @@ async function run() {
       zed,
       '--user-data-dir',
       profile,
-      ...(mixed ? [plain, workspace, plainFile] : [workspace]),
+      ...(mixed ? [plain, workspace, plainFile] : rust ? [workspace, rustFile] : [workspace]),
       // --navigate opens inside the route ID reference, after `inv`.
       navigate ? `${fixture}:4:27` : refactor ? `${fixture}:4:28` : `${fixture}:8:6`,
     ],
@@ -224,7 +258,11 @@ async function run() {
         XDG_CONFIG_HOME: join(root, '.tools/editors/zed-config'),
         PATH: [dirname(native), dirname(node), process.env.PATH].join(delimiter),
         JOINBUD_ZED_TRACE: trace,
-        JOINBUD_PLAIN_FILE: mixed ? pathToFileURL(plainFile).href : undefined,
+        JOINBUD_PLAIN_FILE: mixed
+          ? pathToFileURL(plainFile).href
+          : rust
+            ? pathToFileURL(rustFile).href
+            : undefined,
         JOINBUD_PLAIN_ROOT: mixed ? pathToFileURL(plain).href : undefined,
         JOINBUD_ZED_START: String(started),
         JOINBUD_ZED_ROOT: pathToFileURL(workspace).href,
@@ -373,6 +411,20 @@ async function run() {
       console.log('Unrelated root reported only ordinary TS diagnostics.');
       assert(observed('joinbud', 'roots', (e) => e.plain === true));
       assert(observed('joinbud', 'roots', (e) => e.plain === false));
+    }
+    if (rust) {
+      await until(
+        () =>
+          observed('joinbud', 'plain:diagnostics', (e) => !!e.rules?.includes('JB-COMPUTE-001')),
+        'Joinbud marking the Rust function that cannot be bound',
+        25000,
+      );
+      writeFileSync(
+        join(result, 'rust.json'),
+        `${JSON.stringify({ host, platform: process.platform, arch: process.arch, verifiedAt: new Date().toISOString(), events: events() }, null, 2)}\n`,
+      );
+      console.log('Zed sent the Rust file to Joinbud and received JB-COMPUTE-001 for it.');
+      return;
     }
     if (hover) {
       await until(

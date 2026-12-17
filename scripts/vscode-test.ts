@@ -73,6 +73,23 @@ writeFileSync(
     'biome.lsp.bin': resolve(root, 'node_modules/.bin/biome'),
   }),
 );
+// A compute crate with one function that cannot be bound, and a module that imports it.
+mkdirSync(resolve(fixture, 'native/src'), { recursive: true });
+mkdirSync(resolve(fixture, '.joinbud/compute'), { recursive: true });
+writeFileSync(
+  resolve(fixture, 'native/Cargo.toml'),
+  '[package]\nname = "native"\n\n[dependencies]\njoinbud-compute = "0.1"\n',
+);
+writeFileSync(
+  resolve(fixture, 'native/src/lib.rs'),
+  'use joinbud_compute::export;\n\n#[export]\npub fn scale_all(a: u32) -> u32 { a }\n\n#[export]\npub fn size(n: usize) -> u32 { 0 }\n',
+);
+writeFileSync(resolve(fixture, '.joinbud/compute/native.json'), '{"crate":"native"}\n');
+writeFileSync(resolve(fixture, '.joinbud/compute/native.d.ts'), '// from an earlier build\n');
+writeFileSync(
+  resolve(fixture, 'compute.ts'),
+  "import { scaleAll, size } from 'virtual:joinbud/compute/native';\nscaleAll(1);\n",
+);
 const benchmark = process.argv.includes('--benchmark');
 const workspace = resolve(root, 'test-results/editor.code-workspace');
 if (!benchmark) {
@@ -160,6 +177,8 @@ if (!benchmark) {
     throw Error(
       `TS semantic tokens differ with Joinbud enabled: ${joinbud.semanticTokens} vs ${baseline.semanticTokens}`,
     );
+  if (!joinbud.computeDiagnostics)
+    throw Error('Rust compute diagnostics were not verified in the real host');
   if (!joinbud.routeRefactorAndNavigation || !joinbud.mixedWorkspaceAndRestart)
     throw Error('Joinbud route features and restart were not verified in the real host');
 }

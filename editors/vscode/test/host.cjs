@@ -189,7 +189,31 @@ async function verify() {
     assert.equal(await api.documentStatus(plain), undefined);
     if (prior) assert.throws(() => process.kill(prior.pid, 0), { code: 'ESRCH' });
   }
+  // Rust compute, inside the editor: the item that cannot be bound is marked in the Rust file
+  // at its name, and the TypeScript import of it says why.
+  let compute = false;
+  if (api) {
+    const rust = vscode.Uri.joinPath(root, 'native/src/lib.rs');
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(rust));
+    const code = (d) => String(d.code?.value ?? d.code);
+    const inRust = await until(
+      () => vscode.languages.getDiagnostics(rust).find((d) => code(d) === 'JB-COMPUTE-001'),
+      'the Rust file to show JB-COMPUTE-001',
+    );
+    assert.equal(inRust.range.start.line, 6);
+    assert.equal(inRust.range.start.character, 7);
+    assert.match(inRust.message, /fn size is not exported to TypeScript: .*usize/);
+    const importer = vscode.Uri.joinPath(root, 'compute.ts');
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(importer));
+    const inTs = await until(() => {
+      const found = vscode.languages.getDiagnostics(importer).map(code);
+      return found.includes('JB-COMPUTE-002') && found.includes('JB-COMPUTE-003');
+    }, 'the importing module to show JB-COMPUTE-002 and JB-COMPUTE-003');
+    compute = Boolean(inTs);
+    console.log('Verified Rust compute diagnostics in the Rust file and in its importer');
+  }
   const result = {
+    computeDiagnostics: compute,
     routeRefactorAndNavigation: !!api && mixed,
     mixedWorkspaceAndRestart: !!api && mixed,
     semanticTokens,
