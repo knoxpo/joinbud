@@ -258,6 +258,78 @@ async function development(browser: Browser, engine: string) {
   }
 }
 
+// Bun's development server, started as an application would: `bun index.html`, with the
+// plugin named in bunfig.toml. A Rust edit reaches the function the page already holds.
+async function bunDevelopment(browser: Browser, engine: string) {
+  const editable = variantCrate(`browser-bun-${engine}`);
+  const source = join(editable, 'src/lib.rs');
+  const original = readFileSync(source, 'utf8');
+  const app = join(root, `bun-dev-${engine}`);
+  mkdirSync(join(app, 'node_modules/@joinbud'), { recursive: true });
+  symlinkSync(resolve('packages/compute'), join(app, 'node_modules/@joinbud/compute'), 'dir');
+  for (const file of ['index.html', 'main.js'])
+    writeFileSync(join(app, file), readFileSync(join(devRoot, file)));
+  writeFileSync(
+    join(app, 'plugin.ts'),
+    `import { joinbud } from ${JSON.stringify(resolve('packages/bun/src/index.ts'))};
+export default joinbud({ compute: [${JSON.stringify(editable)}] });
+`,
+  );
+  writeFileSync(join(app, 'bunfig.toml'), '[serve.static]\nplugins = ["./plugin.ts"]\n');
+  const server = Bun.spawn([process.execPath, 'index.html', '--port', '0'], {
+    cwd: app,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  let output = '';
+  const collect = async (stream: ReadableStream<Uint8Array>) => {
+    for await (const chunk of stream) output += new TextDecoder().decode(chunk);
+  };
+  void collect(server.stdout);
+  void collect(server.stderr);
+  const said = async (pattern: RegExp) => {
+    const deadline = Date.now() + 180_000;
+    for (;;) {
+      const match = pattern.exec(output);
+      if (match) return match;
+      if (Date.now() > deadline) throw new Error(`Bun never printed ${pattern}: ${output}`);
+      await Bun.sleep(100);
+    }
+  };
+  try {
+    const url = (await said(/https?:\/\/localhost:\d+\/?/))[0];
+    const page = await browser.newPage();
+    sent.length = 0;
+    page.on('pageerror', (e) => sent.push(`pageerror ${String(e).slice(0, 400)}`));
+    page.on('console', (m) => sent.push(`console ${m.text().slice(0, 300)}`));
+    await page.goto(url);
+    await page.waitForFunction(() => 'joinbudHeld' in window, undefined, { timeout: 180_000 });
+    await answers(page, '6');
+    // Lost if the page is ever reloaded.
+    await page.evaluate(() => Object.assign(window, { joinbudSameDocument: true }));
+    writeFileSync(source, plusOne(original));
+    await answers(page, '7');
+    // A broken edit is reported in the terminal, and the last good module keeps answering.
+    writeFileSync(source, `${plusOne(original)}\nfn broken( {`);
+    await said(/Rust compute did not build; the previous version is still running/);
+    assert.equal(await page.evaluate(() => window.joinbudHeld()), '7', engine);
+    await Bun.sleep(200);
+    writeFileSync(source, original);
+    await answers(page, '6').catch((error) => {
+      throw new Error(`${error.message}\nBun printed: ${output}`);
+    });
+    assert.equal(
+      await page.evaluate(() => 'joinbudSameDocument' in window),
+      true,
+      `${engine}: the page was reloaded`,
+    );
+    await page.close();
+    console.log(`compute in ${engine}, Bun development server: edit, failed edit, repair pass`);
+  } finally {
+    server.kill();
+  }
+}
+
 async function production(browser: Browser, engine: string) {
   for (const bundler of ['vite', 'bun']) {
     const dist = join(root, `dist-${bundler}`);
@@ -346,6 +418,7 @@ for (const engine of wanted) {
   try {
     await production(browser, engine);
     await development(browser, engine);
+    await bunDevelopment(browser, engine);
   } finally {
     await browser.close();
   }

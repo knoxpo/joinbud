@@ -1,6 +1,7 @@
 /** Bun bundler integration: the Joinbud compiler, route generation and build receipts. */
 
 import { createHash, randomUUID } from 'node:crypto';
+import { watch } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
@@ -10,6 +11,7 @@ import {
   type ComputeCompileOptions,
   type ComputeCrate,
   computeBindings,
+  computeDevBindings,
   createCompilerHost,
   liveComputeExports,
   type ProviderDecision,
@@ -115,6 +117,81 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
       let inline = '';
       // The live set this plugin found for itself, when no `build` call steers it.
       let alone: readonly string[] | undefined;
+      // Bun's development server names no entry points. There each crate is one module with
+      // every export, rebuilt when a Rust file is saved. Its bindings are a real file in
+      // `.joinbud/compute/dev`: rewriting that file is what makes Bun hot-replace them.
+      const serving = !pass && !config?.entrypoints?.length;
+      const devDir = resolve(root, '.joinbud/compute/dev');
+      const dev = new Map<string, { generation: number; edits: number }>();
+      let devQueue: Promise<unknown> = Promise.resolve();
+      // Its own compiler session: the build's session closes when each bundle ends, and a
+      // save can arrive between bundles.
+      let devHost: CompilerHost | undefined;
+      let devBuild = '';
+      function devCompiler() {
+        if (!devHost) {
+          devHost = createCompilerHost(options.compiler);
+          devBuild = devHost.beginBuild();
+        }
+        return devHost;
+      }
+      async function devPublish(crate: ComputeCrate, generation: number) {
+        const { found } = crate;
+        const all = found.exports.map((e) => e.id);
+        const { bytes } = await buildComputeEntry(
+          await devCompiler().computeEntry([crate.root], all, devBuild),
+          resolve(devDir, found.module),
+          resolve(root, '.joinbud/compute/target'),
+          'wasm',
+          all,
+        );
+        await mkdir(devDir, { recursive: true });
+        const file = resolve(devDir, `${found.module}-${generation}.wasm`);
+        await writeFile(file, bytes);
+        await writeComputeContract(root, crate);
+        const source =
+          environment === 'client'
+            ? `() => import(${JSON.stringify(file)}, { with: { type: 'file' } }).then((m) => fetch(m.default))`
+            : `() => import('node:fs/promises').then((fs) => fs.readFile(${JSON.stringify(file)}))`;
+        await writeFile(
+          resolve(devDir, `${found.module}.js`),
+          computeDevBindings(found, generation, source),
+        );
+        // This generation and the one before it, which a page may still be loading.
+        for (const old of [generation - 2, generation - 3])
+          await rm(resolve(devDir, `${found.module}-${old}.wasm`), { force: true });
+      }
+      function devWatch(crate: ComputeCrate) {
+        const state = { generation: 1, edits: 0 };
+        dev.set(crate.found.module, state);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const watcher = watch(crate.root, { recursive: true }, (_event, name) => {
+          const parts = String(name ?? '').split(sep);
+          if (parts.includes('target') || parts.includes('.joinbud')) return;
+          if (!/\.rs$|Cargo\.toml$/.test(String(name))) return;
+          // An editor may write a file in several steps; one rebuild for the burst.
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            const edit = ++state.edits;
+            devQueue = devQueue.then(async () => {
+              // A newer save is already queued: go straight to it.
+              if (edit !== state.edits) return;
+              try {
+                const found = await devCompiler().discoverCompute(crate.root, devBuild);
+                await devPublish({ root: crate.root, found }, state.generation + 1);
+                state.generation++;
+              } catch (error) {
+                // The last good generation keeps answering.
+                console.error(
+                  `Rust compute did not build; the previous version is still running.\n${String(error).slice(0, 4000)}`,
+                );
+              }
+            });
+          }, 50);
+        });
+        // The development server keeps the process alive, not this.
+        watcher.unref();
+      }
 
       // A wide import graph can reach the plugin all at once; respect the native admission limit.
       async function schedule<T>(work: () => Promise<T>): Promise<T> {
@@ -167,6 +244,15 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         // eligible export is linked, as in any development build.
         let live = pass ? pass.live : all.flatMap((c) => c.found.exports.map((e) => e.id));
         alone = undefined;
+        if (serving) {
+          // Built once; after that the watcher publishes new generations.
+          live = [];
+          for (const crate of all)
+            if (!dev.has(crate.found.module)) {
+              await devPublish(crate, 1);
+              devWatch(crate);
+            }
+        }
         if (!pass && all.length && config?.entrypoints?.length) {
           const analysis: Pass = {};
           const probe = await Bun.build({
@@ -254,6 +340,11 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           throw new Error(
             `Unknown compute module "${name}". List its crate in the joinbud plugin's compute option.`,
           );
+        if (serving)
+          return {
+            contents: `export * from ${JSON.stringify(resolve(devDir, `${name}.js`))};`,
+            loader: 'js',
+          };
         return { contents: computeBindings(crate.found, computeSource), loader: 'js' };
       });
 

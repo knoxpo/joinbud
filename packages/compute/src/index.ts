@@ -520,7 +520,18 @@ interface Backend {
 }
 let provided: Backend | undefined;
 // Built applications pass each binding the loader of their own compiled module.
-const generated = new WeakMap<Loader, Backend>();
+// Development state is shared by every copy of this module in the page. A bundler's hot
+// update may evaluate the runtime again; functions the application already holds belong to
+// the first copy and must still see generations registered through a later one.
+interface Shared {
+  generated: WeakMap<Loader, Backend>;
+  registry: Map<string, Registration>;
+  watchers: Set<(module: string, generation: number) => void>;
+}
+const SHARED = Symbol.for('joinbud.compute.development');
+const scope = globalThis as { [SHARED]?: Shared };
+scope[SHARED] ??= { generated: new WeakMap(), registry: new Map(), watchers: new Set() };
+const { generated, registry, watchers } = scope[SHARED];
 
 /**
  * Say where the compiled compute module comes from, instead of the module a build generated.
@@ -589,8 +600,6 @@ interface Registration {
   source: Loader;
   signatures: Readonly<Record<string, ComputeSignature>>;
 }
-const registry = new Map<string, Registration>();
-const watchers = new Set<(module: string, generation: number) => void>();
 
 /**
  * Publish one generation of a compute module during development. Bindings are stable

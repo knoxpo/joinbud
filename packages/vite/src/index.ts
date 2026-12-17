@@ -10,7 +10,7 @@ import {
   type ComputeCrate,
   type ComputeInterface,
   computeBindings,
-  computeSignature,
+  computeDevBindings,
   createCompilerHost,
   type ImportUse,
   liveComputeExports,
@@ -133,33 +133,16 @@ interface DevModule {
   wasm?: Promise<Buffer>;
 }
 
-// Development bindings are stable proxies. They register this generation with the runtime
-// and call through it by name, so functions imported before an edit reach the newest module.
 // Liveness is not computed while serving: the module exports every eligible function.
 function devBindings(mod: DevModule, server: boolean, file: string) {
   const { found, generation } = mod;
-  const name = JSON.stringify(found.module);
-  const source = server
-    ? `() => import('node:fs/promises').then((fs) => fs.readFile(${JSON.stringify(file)}))`
-    : `() => fetch(${JSON.stringify(`/@joinbud/compute/${found.module}.wasm?g=${generation}`)})`;
-  const signatures = Object.fromEntries(
-    found.exports.map((e) => [e.id, computeSignature(e, found)]),
+  return computeDevBindings(
+    found,
+    generation,
+    server
+      ? `() => import('node:fs/promises').then((fs) => fs.readFile(${JSON.stringify(file)}))`
+      : `() => fetch(${JSON.stringify(`/@joinbud/compute/${found.module}.wasm?g=${generation}`)})`,
   );
-  const lines = [
-    "import { invoke, registerCompute } from '@joinbud/compute';",
-    `registerCompute(${name}, ${generation}, ${source}, ${JSON.stringify(signatures)});`,
-  ];
-  found.exports.forEach((item, index) => {
-    const params = item.params.map((_, at) => `a${at}`);
-    lines.push(
-      `function f${index}(${[...params, 'options'].join(', ')}) {`,
-      `  return invoke(${name}, ${JSON.stringify(item.id)}, [${params.join(', ')}], options);`,
-      '}',
-      `export { f${index} as ${item.name} };`,
-    );
-  });
-  lines.push('if (import.meta.hot) import.meta.hot.accept();');
-  return `${lines.join('\n')}\n`;
 }
 
 function apply(source: string, edits: readonly SourceEdit[], id: string) {

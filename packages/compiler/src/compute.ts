@@ -115,6 +115,38 @@ export function computeBindings(found: ComputeInterface, source: string | undefi
 }
 
 /**
+ * JavaScript source of the development bindings for one compute crate. They are stable
+ * proxies: they register this generation with the runtime and call through it by name, so a
+ * function imported before an edit reaches the newest module. The module accepts its own hot
+ * update, so replacing it does not reload the page.
+ * @param found - The crate's interface.
+ * @param generation - Increases with each successful rebuild.
+ * @param source - A JavaScript expression that loads this generation's compiled module.
+ * @returns Module source with one exported function per eligible Rust function.
+ */
+export function computeDevBindings(found: ComputeInterface, generation: number, source: string) {
+  const name = JSON.stringify(found.module);
+  const signatures = Object.fromEntries(
+    found.exports.map((e) => [e.id, computeSignature(e, found)]),
+  );
+  const lines = [
+    "import { invoke, registerCompute } from '@joinbud/compute';",
+    `registerCompute(${name}, ${generation}, ${source}, ${JSON.stringify(signatures)});`,
+  ];
+  found.exports.forEach((item, index) => {
+    const params = item.params.map((_, at) => `a${at}`);
+    lines.push(
+      `function f${index}(${[...params, 'options'].join(', ')}) {`,
+      `  return invoke(${name}, ${JSON.stringify(item.id)}, [${params.join(', ')}], options);`,
+      '}',
+      `export { f${index} as ${item.name} };`,
+    );
+  });
+  lines.push('if (import.meta.hot) import.meta.hot.accept();');
+  return `${lines.join('\n')}\n`;
+}
+
+/**
  * The export ids of `crates` that are still present in bundled code. Liveness is read from
  * what the bundler kept, not from what the source imports: a binding whose id literal is
  * gone was shaken out, however it was referenced.
