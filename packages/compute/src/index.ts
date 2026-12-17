@@ -101,9 +101,14 @@ export interface ComputeCallOptions {
    * running on this thread finishes but its result is dropped.
    */
   signal?: AbortSignal;
-  /** Run in the shared compute worker so this thread stays responsive. */
+  /**
+   * Run in the shared compute worker so this thread stays responsive. When left out, a call
+   * with a `signal` or a `timeoutMs` runs there too, because running WebAssembly can only be
+   * stopped from another thread. `false` keeps the call on this thread, where it cannot be
+   * stopped: a cancelled call finishes and its result is dropped, and `timeoutMs` is ignored.
+   */
   background?: boolean;
-  /** Background calls only: stop the call and reject with `TIMEOUT` after this many milliseconds. */
+  /** Stop the call and reject with `TIMEOUT` after this many milliseconds. */
   timeoutMs?: number;
 }
 
@@ -517,6 +522,8 @@ interface Backend {
   /** The instance once it exists, so a later call reaches it without waiting a turn. */
   ready?: Entry;
   lane?: Lane;
+  /** Whether this backend's worker has answered (`true`) or could not be started (`false`). */
+  worker?: boolean;
 }
 let provided: Backend | undefined;
 // Built applications pass each binding the loader of their own compiled module.
@@ -784,7 +791,13 @@ class Lane {
       const module = await compiled(this.backend);
       if (this.running?.id !== id) return;
       if (!this.worker) {
-        const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+        let worker: Worker;
+        try {
+          worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+        } catch (cause) {
+          finish({ trap: `worker:${String(cause)}` });
+          return;
+        }
         worker.postMessage({ module });
         this.worker = worker;
       }
@@ -797,7 +810,8 @@ class Lane {
       };
       worker.onerror = (event) => {
         this.stop();
-        finish({ trap: String(event.message ?? event) });
+        // The worker itself failed: a trap in the module is caught there and sent as a message.
+        finish({ trap: `worker:${String(event.message ?? event)}` });
       };
       // The encoded arguments are this runtime's own copy, so handing the buffer over
       // detaches nothing the caller holds.
@@ -922,30 +936,19 @@ async function perform(
   }
   if (!current) throw fail('BACKEND_UNAVAILABLE', 'No compute module has been provided');
   const backend = current;
-  let outcome: Outcome;
-  if (backend.transport) {
-    try {
-      const input = writer.owned();
-      writer.release();
-      outcome = { reply: await backend.transport(exportId, input, options) };
-    } catch (cause) {
-      if (cause instanceof ComputeError) throw cause;
-      throw fail('TRANSPORT_ERROR', `The compute backend failed: ${String(cause)}`);
-    }
-  } else if (options?.background) {
-    backend.lane ??= new Lane(backend);
-    const lane = backend.lane;
-    // A copy, because the worker takes ownership of the buffer it is sent.
-    const input = writer.owned();
-    const { align } = writer;
-    writer.release();
-    outcome = await new Promise<Outcome>((settle) => {
-      if (!lane.submit({ exportId, input, align, settle, options }))
-        settle({ trap: 'queue:The compute queue is full' });
-    });
-  } else {
+  // A call that can be stopped runs where it can be stopped: one with a signal or a deadline
+  // goes to the worker unless the caller chose this thread or no worker can be had.
+  const auto =
+    (options?.signal !== undefined || options?.timeoutMs !== undefined) &&
+    typeof Worker === 'function' &&
+    backend.worker !== false;
+  // On this thread. `copy` is the encoded arguments when the writer no longer holds them.
+  const here = async (copy?: Uint8Array): Promise<Outcome> => {
+    let result: Outcome;
     let entry = backend.ready;
-    let input: Parameters<typeof direct>[2] = writer;
+    let input: Parameters<typeof direct>[2] = copy
+      ? { total: copy.length, align: writer.align, copyTo: (target, to) => target.set(copy, to) }
+      : writer;
     if (!entry) {
       // The caller may change its arrays while the module loads, so the arguments are
       // copied now. Once the instance exists there is no wait and no such copy.
@@ -973,19 +976,53 @@ async function perform(
       cancelled();
     }
     try {
-      outcome = direct(entry, exportId, input);
+      result = direct(entry, exportId, input);
     } catch (cause) {
       // A trap leaves the instance in an unknown state. It is marked before anything is
       // awaited, so no call that is about to resume can pick it up; the next starts a fresh one.
       trapped.add(entry);
       backend.ready = undefined;
       if (backend.entry && (await backend.entry) === entry) backend.entry = undefined;
-      outcome = { trap: String(cause) };
+      result = { trap: String(cause) };
+    }
+    if (!copy) writer.release();
+    // Level two: the call ran to completion on this thread, but its result is not delivered.
+    if (options?.signal?.aborted && 'reply' in result) result.free?.();
+    cancelled();
+    return result;
+  };
+  let outcome: Outcome;
+  if (backend.transport) {
+    try {
+      const input = writer.owned();
+      writer.release();
+      outcome = { reply: await backend.transport(exportId, input, options) };
+    } catch (cause) {
+      if (cause instanceof ComputeError) throw cause;
+      throw fail('TRANSPORT_ERROR', `The compute backend failed: ${String(cause)}`);
+    }
+  } else if (options?.background ?? auto) {
+    backend.lane ??= new Lane(backend);
+    const lane = backend.lane;
+    // A copy, because the worker takes ownership of the buffer it is sent.
+    const input = writer.owned();
+    const { align } = writer;
+    // Until the worker has answered once, a call that was moved there by default keeps its
+    // arguments, so it can still run on this thread if the worker cannot be started.
+    const spare = auto && backend.worker === undefined ? input.slice() : undefined;
+    outcome = await new Promise<Outcome>((settle) => {
+      if (!lane.submit({ exportId, input, align, settle, options }))
+        settle({ trap: 'queue:The compute queue is full' });
+    });
+    const failed = 'trap' in outcome && outcome.trap.startsWith('worker:');
+    if (!failed) backend.worker = true;
+    else if (spare) {
+      backend.worker = false;
+      outcome = await here(spare);
     }
     writer.release();
-    // Level two: the call ran to completion on this thread, but its result is not delivered.
-    if (options?.signal?.aborted && 'reply' in outcome) outcome.free?.();
-    cancelled();
+  } else {
+    outcome = await here();
   }
   if ('halted' in outcome)
     throw outcome.halted === 'TIMEOUT'
@@ -1001,6 +1038,8 @@ async function perform(
         `The compute module could not be loaded: ${outcome.trap.slice(5)}`,
       );
     if (outcome.trap.startsWith('queue:')) throw fail('BACKEND_UNAVAILABLE', outcome.trap.slice(6));
+    if (outcome.trap.startsWith('worker:'))
+      throw fail('TRANSPORT_ERROR', `The compute worker failed: ${outcome.trap.slice(7)}`);
     throw fail('MODULE_TRAP', `The compute function trapped: ${outcome.trap}`);
   }
   const { reply } = outcome;

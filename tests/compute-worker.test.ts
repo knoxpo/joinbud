@@ -97,9 +97,23 @@ test('background compute: responsive thread, one instance, queue and cancellatio
     await code(call('accounting#spin', SPIN, [4_000_000_000], { background: true, timeoutMs: 20 })),
   ).toBe('TIMEOUT');
 
-  // Level two: on this thread the call cannot be interrupted, only its result dropped.
+  // A call that can be stopped goes to the worker without being told to: with only a
+  // signal it is interrupted, with only a deadline it times out.
+  const plain = new AbortController();
+  const began = performance.now();
+  const halted = code(call('accounting#spin', SPIN, [4_000_000_000], { signal: plain.signal }));
+  setTimeout(() => plain.abort(), 20);
+  expect(await halted).toBe('CANCELLED');
+  expect(performance.now() - began).toBeLessThan(blocking * 2);
+  expect(await code(call('accounting#spin', SPIN, [4_000_000_000], { timeoutMs: 20 }))).toBe(
+    'TIMEOUT',
+  );
+
+  // Level two: kept on this thread, the call cannot be interrupted, only its result dropped.
   const late = new AbortController();
-  const dropped = code(call('accounting#scale', SCALE, [1n, 1], { signal: late.signal }));
+  const dropped = code(
+    call('accounting#scale', SCALE, [1n, 1], { signal: late.signal, background: false }),
+  );
   late.abort();
   expect(await dropped).toBe('CANCELLED');
 
@@ -123,6 +137,31 @@ test('background compute: responsive thread, one instance, queue and cancellatio
   await new Promise((resolve) => setTimeout(resolve, 30));
   provideCompute(() => wasm);
   expect(await orphan).toBe('CANCELLED');
+
+  // Where no worker can be started, a call moved there by default runs on this thread
+  // instead, and later ones go straight to it.
+  const RealWorker = globalThis.Worker;
+  let attempts = 0;
+  globalThis.Worker = class {
+    constructor() {
+      attempts++;
+      throw new Error('no workers here');
+    }
+  } as unknown as typeof Worker;
+  try {
+    provideCompute(() => wasm);
+    const quiet = new AbortController();
+    expect(await call('accounting#scale', SCALE, [5n, 5], { signal: quiet.signal })).toBe(25n);
+    expect(await call('accounting#scale', SCALE, [6n, 5], { signal: quiet.signal })).toBe(30n);
+    expect(attempts).toBe(1);
+    // Asked for by name, the failure is reported.
+    expect(await code(call('accounting#scale', SCALE, [1n, 1], { background: true }))).toBe(
+      'TRANSPORT_ERROR',
+    );
+  } finally {
+    globalThis.Worker = RealWorker;
+    provideCompute(() => wasm);
+  }
 }, 300_000);
 
 test('repeated work releases its memory, and a caller keeps its own buffers', async () => {
