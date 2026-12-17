@@ -775,7 +775,13 @@ pub fn discover(root: &Path) -> io::Result<Interface> {
             )));
         }
     }
-    let mut names: Vec<&str> = found.exports.iter().map(|e| e.name.as_str()).collect();
+    // Each export also has a `<name>Sync` form, and the module exports `ready`.
+    let mut names: Vec<String> = found
+        .exports
+        .iter()
+        .flat_map(|e| [e.name.clone(), format!("{}Sync", e.name)])
+        .chain(["ready".to_owned()])
+        .collect();
     names.sort_unstable();
     if let Some(pair) = names.windows(2).find(|pair| pair[0] == pair[1]) {
         return Err(invalid(format!(
@@ -1175,9 +1181,9 @@ pub fn declarations(interface: &Interface) -> String {
         "  /** Per-call controls. */\n  export interface ComputeCallOptions {\n    \
          /** Cancels the call. A queued call never starts; a running background call is stopped; a call running on this thread finishes but its result is dropped. */\n    \
          signal?: AbortSignal;\n    \
-         /** Run in the shared compute worker so this thread stays responsive. */\n    \
+         /** Run in the shared compute worker so this thread stays responsive. A call with a `signal` or a `timeoutMs` runs there unless this is `false`. */\n    \
          background?: boolean;\n    \
-         /** Background calls only: stop the call and reject with `TIMEOUT` after this many milliseconds. */\n    \
+         /** Stop the call and reject with `TIMEOUT` after this many milliseconds. */\n    \
          timeoutMs?: number;\n  }\n",
     );
     for record in &interface.types {
@@ -1234,7 +1240,16 @@ pub fn declarations(interface: &Interface) -> String {
             params.join(", "),
             ts_type(&export.result, false)
         ));
+        out.push_str(&format!(
+            "  /** `{name}` without a promise, on this thread. Await `ready()` once first. It cannot be cancelled or moved to the worker, and throws a `ComputeError`. */\n  export function {name}Sync({}): {};\n",
+            params[..params.len() - 1].join(", "),
+            ts_type(&export.result, false),
+            name = export.name,
+        ));
     }
+    out.push_str(
+        "  /** Load the module on this thread, so the `Sync` forms can be called. */\n  export function ready(): Promise<void>;\n",
+    );
     out.push_str("}\n");
     out
 }
@@ -1346,6 +1361,8 @@ mod tests {
                 "accounting#discounted",
                 "accounting#echo",
                 "accounting#explode",
+                "accounting#keep_values",
+                "accounting#kept_average",
                 "accounting#scale",
                 "accounting#scaled",
                 "accounting#spin",

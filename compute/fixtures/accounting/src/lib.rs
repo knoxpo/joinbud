@@ -41,6 +41,24 @@ pub fn calculate_average(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }
 
+// Data kept inside the module between calls. It lives in one instance: the calling thread and
+// the worker each have their own, and a replaced instance starts empty.
+static KEPT: std::sync::Mutex<Vec<f64>> = std::sync::Mutex::new(Vec::new());
+
+/// Keep these values inside the module for later calls, replacing any kept before.
+#[export]
+pub fn keep_values(values: &[f64]) -> u32 {
+    let mut kept = KEPT.lock().unwrap();
+    *kept = values.to_vec();
+    kept.len() as u32
+}
+
+/// Arithmetic mean of the kept values, or zero when none are kept. Nothing is copied in.
+#[export]
+pub fn kept_average() -> f64 {
+    calculate_average(&KEPT.lock().unwrap())
+}
+
 /// One value of every supported kind, for the contract tests.
 #[derive(ComputeType, Debug, PartialEq)]
 pub struct Sample {

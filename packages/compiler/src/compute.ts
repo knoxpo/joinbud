@@ -94,7 +94,7 @@ export async function writeComputeContract(root: string, crate: ComputeCrate) {
  * @returns Module source with one exported function per eligible Rust function.
  */
 export function computeBindings(found: ComputeInterface, source: string | undefined) {
-  const lines = ["import { call } from '@joinbud/compute';"];
+  const lines = ["import { call, callSync, loadCompute } from '@joinbud/compute';"];
   // Unused unless a binding below survives, so a build with no live binding drops it too.
   if (source) lines.push(`const source = ${source};`);
   found.exports.forEach((item, index) => {
@@ -109,8 +109,17 @@ export function computeBindings(found: ComputeInterface, source: string | undefi
       `  return call(${JSON.stringify(item.id)}, ${signature}, [${params.join(', ')}], options${source ? ', source' : ''});`,
       '}',
       `export { f${index} as ${item.name} };`,
+      // The same call without a promise, for a module already loaded with `ready`.
+      `function s${index}(${params.join(', ')}) {`,
+      `  return callSync(${JSON.stringify(item.id)}, ${signature}, [${params.join(', ')}]${source ? ', source' : ''});`,
+      '}',
+      `export { s${index} as ${item.name}Sync };`,
     );
   });
+  lines.push(
+    `function ready() { return loadCompute(${source ? 'source' : ''}); }`,
+    'export { ready };',
+  );
   return `${lines.join('\n')}\n`;
 }
 
@@ -130,7 +139,7 @@ export function computeDevBindings(found: ComputeInterface, generation: number, 
     found.exports.map((e) => [e.id, computeSignature(e, found)]),
   );
   const lines = [
-    "import { invoke, registerCompute } from '@joinbud/compute';",
+    "import { invoke, invokeSync, loadRegistered, registerCompute } from '@joinbud/compute';",
     `registerCompute(${name}, ${generation}, ${source}, ${JSON.stringify(signatures)});`,
   ];
   found.exports.forEach((item, index) => {
@@ -140,9 +149,17 @@ export function computeDevBindings(found: ComputeInterface, generation: number, 
       `  return invoke(${name}, ${JSON.stringify(item.id)}, [${params.join(', ')}], options);`,
       '}',
       `export { f${index} as ${item.name} };`,
+      `function s${index}(${params.join(', ')}) {`,
+      `  return invokeSync(${name}, ${JSON.stringify(item.id)}, [${params.join(', ')}]);`,
+      '}',
+      `export { s${index} as ${item.name}Sync };`,
     );
   });
-  lines.push('if (import.meta.hot) import.meta.hot.accept();');
+  lines.push(
+    `function ready() { return loadRegistered(${name}); }`,
+    'export { ready };',
+    'if (import.meta.hot) import.meta.hot.accept();',
+  );
   return `${lines.join('\n')}\n`;
 }
 

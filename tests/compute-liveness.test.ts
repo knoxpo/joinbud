@@ -102,6 +102,8 @@ test('A-32: dynamic access keeps everything that could be called', async () => {
     'accounting#discounted',
     'accounting#echo',
     'accounting#explode',
+    'accounting#keep_values',
+    'accounting#kept_average',
     'accounting#scale',
     'accounting#scaled',
     'accounting#spin',
@@ -142,6 +144,10 @@ test('A-31 across modules: a service every importer only injects is pruned; any 
   // Without the compiler nothing is proven.
   expect(live((await bundle('cross-service.js')).manifest)).toEqual([AVERAGE, TOTAL]);
 }, 600_000);
+
+test('the synchronous form alone keeps its export live, and only that one', async () => {
+  expect(live((await bundle('sync-only.js')).manifest)).toEqual([TOTAL]);
+}, 300_000);
 
 test('a lazy route keeps the exports only it calls', async () => {
   expect(live((await bundle('lazy.js')).manifest)).toEqual([AVERAGE]);

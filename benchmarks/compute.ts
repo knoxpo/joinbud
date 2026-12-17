@@ -5,8 +5,9 @@
  * of 1,000, 100,000 and 1,000,000 numbers (argument size), the largest again as a typed
  * array, the same size in and out as a `Buffer` (a typed array both ways), and CPU-bound
  * 64-bit mixing.
- * Backends: TypeScript, WebAssembly on the calling thread, WebAssembly in the worker, and a
- * native process. Each workload runs once untimed after a backend is switched to, because a
+ * Then the mean of a million numbers already kept inside the module, where nothing crosses.
+ * Backends: TypeScript, WebAssembly on the calling thread through the synchronous form and
+ * through the usual promise, WebAssembly in the worker, and a native process. Each workload runs once untimed after a backend is switched to, because a
  * new instance grows its memory on its first large call and that would be charged to whichever
  * workload came first. Cold costs are measured apart: compile, instantiate, first call, spawn,
  * and that first large call.
@@ -25,7 +26,9 @@ import { resolve } from 'node:path';
 import {
   type ComputeCallOptions,
   type ComputeSignature,
-  call,
+  call as callAsync,
+  callSync,
+  loadCompute,
   provideCompute,
   provideComputeTransport,
 } from '../packages/compute/dist/index.js';
@@ -45,10 +48,10 @@ const command = (file: string, args: string[]) =>
   execFileSync(file, args, { cwd: project, encoding: 'utf8' }).trim();
 
 const scenario = {
-  name: 'b-compute/3',
+  name: 'b-compute/4',
   rounds: process.argv.includes('--smoke') ? 3 : 30,
   warmupRounds: 2,
-  backends: ['typescript', 'wasm-thread', 'wasm-worker', 'native-process'],
+  backends: ['typescript', 'wasm-sync', 'wasm-thread', 'wasm-worker', 'native-process'],
   // `repeat` calls are timed together and divided, so short calls are above timer resolution.
   workloads: [
     { name: 'total', repeat: 500, note: 'one record in, one record out, i64 multiply' },
@@ -60,6 +63,11 @@ const scenario = {
       name: 'buffer-1000000',
       repeat: 1,
       note: '1,000,000 f64 in and 1,000,000 out as Float64Array',
+    },
+    {
+      name: 'kept-1000000',
+      repeat: 1,
+      note: 'mean of 1,000,000 f64 stored in the module by an earlier call; nothing crosses',
     },
     { name: 'spin-2000000', repeat: 1, note: '2,000,000 rounds of 64-bit multiply and rotate' },
   ],
@@ -85,6 +93,8 @@ const TOTAL: ComputeSignature = [
 ];
 const AVERAGE: ComputeSignature = [[['list', 'f64']], 'f64', null];
 const SPIN: ComputeSignature = [['u32'], 'u64', null];
+const KEEP: ComputeSignature = [[['list', 'f64']], 'u32', null];
+const KEPT: ComputeSignature = [[], 'f64', null];
 const SCALED: ComputeSignature = [[['buffer', 'f64'], 'f64'], ['buffer', 'f64'], null];
 // A million results are checked by their length and ends, not printed.
 const ends = (values: Float64Array) => [values.length, values[1], values[values.length - 1]];
@@ -124,7 +134,21 @@ const lists = new Map(
 function work(name: string, backend: Backend): () => unknown {
   const options: ComputeCallOptions | undefined =
     backend === 'wasm-worker' ? { background: true } : undefined;
+  // The synchronous form on the calling thread; every other backend returns a promise.
+  const call = (id: string, signature: ComputeSignature, args: unknown[], o = options) =>
+    backend === 'wasm-sync' ? callSync(id, signature, args) : callAsync(id, signature, args, o);
   const [kind, size] = name.split('-');
+  if (kind === 'kept') {
+    const typed = Float64Array.from(lists.get(Number(size)) as number[]);
+    if (backend === 'typescript') return () => tsAverageTyped(typed);
+    // Stored on first use, which the untimed run makes: each backend has its own instance.
+    let stored = false;
+    return async () => {
+      if (!stored) await call('accounting#keep_values', KEEP, [typed]);
+      stored = true;
+      return call('accounting#kept_average', KEPT, []);
+    };
+  }
   if (kind === 'total')
     return backend === 'typescript'
       ? () => tsTotal(invoice)
@@ -175,15 +199,15 @@ for (let i = 0; i < scenario.coldSamples; i++) {
   // What an application sees: bytes to first result, through the runtime.
   provideCompute(() => wasm);
   at = Bun.nanoseconds();
-  await call('accounting#calculate_total', TOTAL, [invoice]);
+  await callAsync('accounting#calculate_total', TOTAL, [invoice]);
   cold.firstCallUs.push(micros(at));
   // The first call with a million numbers on that instance: its memory grows by 8 MiB.
   at = Bun.nanoseconds();
-  await call('accounting#calculate_average', AVERAGE, [lists.get(1_000_000)]);
+  await callAsync('accounting#calculate_average', AVERAGE, [lists.get(1_000_000)]);
   cold.firstMillionUs.push(micros(at));
   at = Bun.nanoseconds();
   const spawned = provideComputeProcess(nativePath);
-  await call('accounting#calculate_total', TOTAL, [invoice]);
+  await callAsync('accounting#calculate_total', TOTAL, [invoice]);
   cold.spawnFirstCallUs.push(micros(at));
   spawned.close();
 }
@@ -195,6 +219,7 @@ const module = await WebAssembly.compile(wasm);
 async function use(backend: Backend) {
   if (backend === 'native-process') provideComputeTransport(server.transport);
   else provideCompute(() => module);
+  if (backend === 'wasm-sync') await loadCompute();
   await work('total', backend)();
 }
 
@@ -239,7 +264,7 @@ provideCompute(() => module);
 
 // The worker's queue and its disposal, each sample on the warm worker the rounds left.
 const background = { background: true };
-const tiny = () => call('accounting#calculate_total', TOTAL, [invoice], background);
+const tiny = () => callAsync('accounting#calculate_total', TOTAL, [invoice], background);
 const lifecycle = {
   queueMeanUs: [],
   queueLastUs: [],
@@ -258,7 +283,7 @@ for (let i = 0; i < scenario.lifecycleSamples; i++) {
   // Stop a call that would run for seconds: abort to rejection, then the first call on the
   // worker and instance that replace the stopped ones.
   const running = new AbortController();
-  const stopped = call('accounting#spin', SPIN, [4_000_000_000], {
+  const stopped = callAsync('accounting#spin', SPIN, [4_000_000_000], {
     background: true,
     signal: running.signal,
   }).then(

@@ -688,6 +688,42 @@ export async function invoke(
   return value;
 }
 
+/**
+ * {@link callSync} for a registered module: through its newest generation, once that
+ * generation is loaded on this thread. Development bindings call this.
+ * @param module - Module name given to {@link registerCompute}.
+ * @param exportId - Identity of the binding.
+ * @param args - Arguments in parameter order.
+ * @returns The decoded result. Throws a {@link ComputeError}.
+ */
+export function invokeSync(module: string, exportId: string, args: readonly unknown[]): unknown {
+  const current = registry.get(module);
+  const signature = current?.signatures[exportId];
+  if (!current || !signature)
+    throw new ComputeError(
+      'BACKEND_UNAVAILABLE',
+      exportId,
+      current
+        ? 'The current compute module no longer has this function'
+        : 'No compute module has been registered',
+    );
+  return performSync(exportId, signature, args, backendOf(current.source, false));
+}
+
+/**
+ * Load the newest generation of a registered module on this thread, for {@link invokeSync}.
+ * A later generation has to be loaded again.
+ * @param module - Module name given to {@link registerCompute}.
+ * @returns Resolves once it is instantiated.
+ */
+export async function loadRegistered(module: string): Promise<void> {
+  const current = registry.get(module);
+  if (!current)
+    throw new ComputeError('BACKEND_UNAVAILABLE', 'ready', 'No compute module has been registered');
+  const backend = backendOf(current.source, false) as Backend;
+  if (!backend.ready) await enter(backend, 'ready');
+}
+
 /** Most background calls that may wait for the worker at once. */
 const MAX_QUEUED = 256;
 
@@ -876,6 +912,199 @@ function direct(
   };
 }
 
+// Arguments, checked and encoded. Anything wrong is `INPUT_INVALID`, naming the argument.
+function encode(exportId: string, params: readonly ComputeShape[], args: readonly unknown[]) {
+  const fail = (code: ComputeErrorCode, message: string) =>
+    new ComputeError(code, exportId, message);
+  const writer = new Writer();
+  try {
+    for (let index = 0; index < params.length; index++) writer.put(params[index], args[index]);
+  } catch {
+    // Encode again with paths, to say which argument and field was wrong.
+    try {
+      const diagnose = new Writer();
+      params.forEach((shape, index) => {
+        diagnose.put(shape, args[index], `argument ${index + 1}`);
+      });
+    } catch (cause) {
+      throw fail('INPUT_INVALID', (cause as Error).message);
+    }
+    throw fail('INPUT_INVALID', 'The arguments could not be encoded');
+  }
+  return writer;
+}
+
+// This thread's instance of a backend's module, made on first use.
+async function enter(backend: Backend, exportId: string): Promise<Entry> {
+  let entry: Entry;
+  for (;;) {
+    const attempt = instantiated(backend);
+    try {
+      entry = await attempt;
+    } catch (cause) {
+      throw new ComputeError(
+        'TRANSPORT_ERROR',
+        exportId,
+        `The compute module could not be loaded: ${String(cause)}`,
+      );
+    }
+    // Another call that waited on the same instance may have trapped in it meanwhile.
+    // Such an instance is neither used nor kept: start a fresh one.
+    if (!trapped.has(entry)) {
+      if (backend.entry === attempt) backend.ready = entry;
+      return entry;
+    }
+    if (backend.entry === attempt) backend.entry = undefined;
+  }
+}
+
+// What a call came to: its decoded value, or the error it stands for.
+function settle(
+  exportId: string,
+  [, result, error]: ComputeSignature,
+  outcome: Outcome,
+  timeoutMs?: number,
+): unknown {
+  const fail = (code: ComputeErrorCode, message: string, details?: unknown) =>
+    new ComputeError(code, exportId, message, details);
+  if ('halted' in outcome)
+    throw outcome.halted === 'TIMEOUT'
+      ? fail('TIMEOUT', `The compute call exceeded ${timeoutMs} ms and was stopped`)
+      : fail('CANCELLED', 'The compute call was cancelled');
+  if ('missing' in outcome)
+    throw fail('BACKEND_UNAVAILABLE', 'The compute module does not export this function');
+  if ('tooLarge' in outcome) throw fail('INPUT_INVALID', 'arguments exceed the module limit');
+  if ('trap' in outcome) {
+    if (outcome.trap.startsWith('load:'))
+      throw fail(
+        'TRANSPORT_ERROR',
+        `The compute module could not be loaded: ${outcome.trap.slice(5)}`,
+      );
+    if (outcome.trap.startsWith('queue:')) throw fail('BACKEND_UNAVAILABLE', outcome.trap.slice(6));
+    if (outcome.trap.startsWith('worker:'))
+      throw fail('TRANSPORT_ERROR', `The compute worker failed: ${outcome.trap.slice(7)}`);
+    throw fail('MODULE_TRAP', `The compute function trapped: ${outcome.trap}`);
+  }
+  const { reply } = outcome;
+  const from = outcome.at ?? 0;
+  const end = outcome.end ?? reply.length;
+  const status = reply[from];
+  const reader = new Reader(reply, from + 1, end, outcome.view);
+  try {
+    // The same limit as for arguments, so a result is refused by its size and not by how many
+    // items it happens to hold.
+    if (end - from > MAX_MESSAGE_BYTES)
+      throw fail('TRANSPORT_ERROR', 'The compute result exceeds 16 MiB');
+    if (status === 0) {
+      const value = reader.read(result);
+      if (!reader.finished) throw new Invalid('reply has unexpected trailing bytes');
+      if (outcome.free) {
+        outcome.free();
+        outcome.free = undefined;
+      }
+      return value;
+    }
+    if (status === 1 && error) {
+      const details = reader.read(error);
+      throw typeof details === 'string'
+        ? fail('DOMAIN_ERROR', details)
+        : fail('DOMAIN_ERROR', 'The compute function returned an error', details);
+    }
+    if (status === 2) throw fail('INPUT_INVALID', String(reader.read('string')));
+    if (status === 3)
+      throw fail('BACKEND_UNAVAILABLE', 'The compute backend does not serve this function');
+    throw new Invalid('reply has an unknown status');
+  } catch (cause) {
+    if (cause instanceof ComputeError) throw cause;
+    throw fail('TRANSPORT_ERROR', `The reply could not be decoded: ${(cause as Error).message}`);
+  } finally {
+    outcome.free?.();
+  }
+}
+
+/**
+ * Load the compute module on this thread, so {@link callSync} can be used. Generated bindings
+ * export this as `ready`.
+ * @param source - Loader of the module the bindings were built with. `provideCompute` wins.
+ * @returns Resolves once the module is instantiated. Rejects with a {@link ComputeError}.
+ */
+export async function loadCompute(
+  source?: () => ComputeSource | Promise<ComputeSource>,
+): Promise<void> {
+  const backend = backendOf(source, true);
+  if (!backend || backend.transport)
+    throw new ComputeError(
+      'BACKEND_UNAVAILABLE',
+      'ready',
+      backend
+        ? 'This compute backend only answers asynchronously'
+        : 'No compute module has been provided',
+    );
+  if (!backend.ready) await enter(backend, 'ready');
+}
+
+/**
+ * Call one compute function without a promise, on this thread. Generated bindings call this
+ * from their `<name>Sync` form. The module must be loaded first, see {@link loadCompute}; the
+ * call cannot be cancelled, timed out or moved to the worker.
+ * @param exportId - Identity of the binding, `<module>#<rust path>`.
+ * @param signature - Wire layout of its parameters, result and error value.
+ * @param args - Arguments in parameter order.
+ * @param source - Loader of the module this binding was built with. `provideCompute` wins.
+ * @returns The decoded result. Throws a {@link ComputeError}.
+ */
+export function callSync(
+  exportId: string,
+  signature: ComputeSignature,
+  args: readonly unknown[],
+  source?: () => ComputeSource | Promise<ComputeSource>,
+): unknown {
+  return performSync(exportId, signature, args, backendOf(source, true));
+}
+
+function performSync(
+  exportId: string,
+  signature: ComputeSignature,
+  args: readonly unknown[],
+  backend: Backend | undefined,
+): unknown {
+  const writer = encode(exportId, signature[0], args);
+  const entry = backend?.ready;
+  if (!backend || !entry) {
+    writer.release();
+    throw new ComputeError(
+      'BACKEND_UNAVAILABLE',
+      exportId,
+      'The compute module is not loaded on this thread yet: await ready() first',
+    );
+  }
+  let outcome: Outcome;
+  try {
+    outcome = direct(entry, exportId, writer);
+  } catch (cause) {
+    // As in an asynchronous call: the instance is never used again.
+    trapped.add(entry);
+    backend.ready = undefined;
+    backend.entry = undefined;
+    outcome = { trap: String(cause) };
+  }
+  writer.release();
+  return settle(exportId, signature, outcome);
+}
+
+// The backend a binding uses: the provided one when allowed, else its own loader's.
+function backendOf(source: Loader | undefined, allowProvided: boolean) {
+  let current = allowProvided ? provided : undefined;
+  if (!current && source) {
+    current = generated.get(source);
+    if (!current) {
+      current = { load: source };
+      generated.set(source, current);
+    }
+  }
+  return current;
+}
+
 /**
  * Call one compute function. Generated bindings call this; application code imports the
  * bindings from `virtual:joinbud/compute/<crate>` instead.
@@ -904,36 +1133,15 @@ async function perform(
   source: Loader | undefined,
   allowProvided: boolean,
 ): Promise<unknown> {
-  const [params, result, error] = signature;
+  const [params] = signature;
   const fail = (code: ComputeErrorCode, message: string, details?: unknown) =>
     new ComputeError(code, exportId, message, details);
   const cancelled = () => {
     if (options?.signal?.aborted) throw fail('CANCELLED', 'The compute call was cancelled');
   };
-  const writer = new Writer();
-  try {
-    for (let index = 0; index < params.length; index++) writer.put(params[index], args[index]);
-  } catch {
-    // Encode again with paths, to say which argument and field was wrong.
-    try {
-      const diagnose = new Writer();
-      params.forEach((shape, index) => {
-        diagnose.put(shape, args[index], `argument ${index + 1}`);
-      });
-    } catch (cause) {
-      throw fail('INPUT_INVALID', (cause as Error).message);
-    }
-    throw fail('INPUT_INVALID', 'The arguments could not be encoded');
-  }
+  const writer = encode(exportId, params, args);
   cancelled();
-  let current = allowProvided ? provided : undefined;
-  if (!current && source) {
-    current = generated.get(source);
-    if (!current) {
-      current = { load: source };
-      generated.set(source, current);
-    }
-  }
+  const current = backendOf(source, allowProvided);
   if (!current) throw fail('BACKEND_UNAVAILABLE', 'No compute module has been provided');
   const backend = current;
   // A call that can be stopped runs where it can be stopped: one with a signal or a deadline
@@ -958,21 +1166,7 @@ async function perform(
         align: writer.align,
         copyTo: (target, to) => target.set(snapshot, to),
       };
-      for (;;) {
-        const attempt = instantiated(backend);
-        try {
-          entry = await attempt;
-        } catch (cause) {
-          throw fail('TRANSPORT_ERROR', `The compute module could not be loaded: ${String(cause)}`);
-        }
-        // Another call that waited on the same instance may have trapped in it meanwhile.
-        // Such an instance is neither used nor kept: start a fresh one.
-        if (!trapped.has(entry)) {
-          if (backend.entry === attempt) backend.ready = entry;
-          break;
-        }
-        if (backend.entry === attempt) backend.entry = undefined;
-      }
+      entry = await enter(backend, exportId);
       cancelled();
     }
     try {
@@ -1024,63 +1218,13 @@ async function perform(
   } else {
     outcome = await here();
   }
-  if ('halted' in outcome)
-    throw outcome.halted === 'TIMEOUT'
-      ? fail('TIMEOUT', `The compute call exceeded ${options?.timeoutMs} ms and was stopped`)
-      : fail('CANCELLED', 'The compute call was cancelled');
-  if ('missing' in outcome)
-    throw fail('BACKEND_UNAVAILABLE', 'The compute module does not export this function');
-  if ('tooLarge' in outcome) throw fail('INPUT_INVALID', 'arguments exceed the module limit');
-  if ('trap' in outcome) {
-    if (outcome.trap.startsWith('load:'))
-      throw fail(
-        'TRANSPORT_ERROR',
-        `The compute module could not be loaded: ${outcome.trap.slice(5)}`,
-      );
-    if (outcome.trap.startsWith('queue:')) throw fail('BACKEND_UNAVAILABLE', outcome.trap.slice(6));
-    if (outcome.trap.startsWith('worker:'))
-      throw fail('TRANSPORT_ERROR', `The compute worker failed: ${outcome.trap.slice(7)}`);
-    throw fail('MODULE_TRAP', `The compute function trapped: ${outcome.trap}`);
+  const inPlace = 'free' in outcome && outcome.free !== undefined;
+  const value = settle(exportId, signature, outcome, options?.timeoutMs);
+  // The call ran without a pause, so the caller has had no chance to cancel yet. Give it one
+  // turn: a call aborted right after it was made still has its result dropped.
+  if (inPlace && options?.signal) {
+    await null;
+    cancelled();
   }
-  const { reply } = outcome;
-  const from = outcome.at ?? 0;
-  const end = outcome.end ?? reply.length;
-  const status = reply[from];
-  const reader = new Reader(reply, from + 1, end, outcome.view);
-  try {
-    // The same limit as for arguments, so a result is refused by its size and not by how many
-    // items it happens to hold.
-    if (end - from > MAX_MESSAGE_BYTES)
-      throw fail('TRANSPORT_ERROR', 'The compute result exceeds 16 MiB');
-    if (status === 0) {
-      const value = reader.read(result);
-      if (!reader.finished) throw new Invalid('reply has unexpected trailing bytes');
-      if (outcome.free) {
-        outcome.free();
-        outcome.free = undefined;
-        // The call ran without a pause, so the caller has had no chance to cancel yet. Give
-        // it one turn: a call aborted right after it was made still has its result dropped.
-        if (options?.signal) {
-          await null;
-          cancelled();
-        }
-      }
-      return value;
-    }
-    if (status === 1 && error) {
-      const details = reader.read(error);
-      throw typeof details === 'string'
-        ? fail('DOMAIN_ERROR', details)
-        : fail('DOMAIN_ERROR', 'The compute function returned an error', details);
-    }
-    if (status === 2) throw fail('INPUT_INVALID', String(reader.read('string')));
-    if (status === 3)
-      throw fail('BACKEND_UNAVAILABLE', 'The compute backend does not serve this function');
-    throw new Invalid('reply has an unknown status');
-  } catch (cause) {
-    if (cause instanceof ComputeError) throw cause;
-    throw fail('TRANSPORT_ERROR', `The reply could not be decoded: ${(cause as Error).message}`);
-  } finally {
-    outcome.free?.();
-  }
+  return value;
 }

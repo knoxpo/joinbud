@@ -46,7 +46,8 @@ interface Failure {
   message: string;
   exportId: string;
 }
-type Bindings = Record<string, (...args: unknown[]) => Promise<unknown>> & {
+// biome-ignore lint/suspicious/noExplicitAny: asynchronous and synchronous forms share one map
+type Bindings = Record<string, (...args: unknown[]) => any> & {
   provideCompute(load: () => unknown): void;
   ComputeError: new (...args: never[]) => Error;
 };
@@ -285,6 +286,32 @@ test('compute contract: exact values, checked input, typed errors, one instantia
   const stop = new AbortController();
   stop.abort();
   expect((await failure(api.scale(1n, 1, { signal: stop.signal }))).code).toBe('CANCELLED');
+
+  // The synchronous forms: the same values and errors, with no promise, once the module is
+  // loaded on this thread.
+  const thrown = (work: () => unknown) => {
+    try {
+      work();
+    } catch (error) {
+      return error as { code: string; message: string; details?: unknown };
+    }
+    throw new Error('did not throw');
+  };
+  api.provideCompute(() => wasm);
+  expect(thrown(() => api.scaleSync(2n, 3)).code).toBe('BACKEND_UNAVAILABLE');
+  await api.ready();
+  expect(api.scaleSync(2n, 3)).toBe(6n);
+  expect(api.calculateTotalSync({ quantity: 2, unitPriceMinor: 500n })).toEqual({
+    totalMinor: 1000n,
+  });
+  expect(api.calculateAverageSync(new Float64Array([1, 2, 6]))).toBe(3);
+  expect(thrown(() => api.scaleSync(1, 2)).code).toBe('INPUT_INVALID');
+  expect(thrown(() => api.scaleSync(4611686018427387903n, 4)).code).toBe('DOMAIN_ERROR');
+  // A trap discards the instance; the module has to be made ready again.
+  expect(thrown(() => api.explodeSync(7)).code).toBe('MODULE_TRAP');
+  expect(thrown(() => api.scaleSync(2n, 3)).code).toBe('BACKEND_UNAVAILABLE');
+  await api.ready();
+  expect(api.scaleSync(5n, 3)).toBe(15n);
 }, 300_000);
 
 test('generated declarations typecheck a consumer and reject wrong argument types', () => {
