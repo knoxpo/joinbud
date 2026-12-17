@@ -97,8 +97,9 @@ jobs:
         run: bun test tests/compute-contract.test.ts tests/compute-build.test.ts tests/compute-worker.test.ts tests/compute-process.test.ts tests/compute-resource.test.ts tests/compute-hmr.test.ts
   # What only a Mac can check: Safari itself, Binaryen from Homebrew, a build for another
   # CPU and for Linux, and the language server inside VS Code.
+  # The Intel pool, as in the release workflow: Apple-silicon runners are often out of capacity.
   compute-macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -108,8 +109,8 @@ jobs:
           bun-version: 1.4.5
       - name: Install locked JS dependencies
         run: bun install --frozen-lockfile --ignore-scripts
-      - name: Add the WASM target and two foreign targets
-        run: rustup target add wasm32-unknown-unknown x86_64-apple-darwin aarch64-apple-darwin x86_64-unknown-linux-musl
+      - name: Add the WASM target and static Linux as a foreign target
+        run: rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
       - name: Install Binaryen
         run: brew install binaryen
       - name: Build the native compiler, the CLI and the packages
