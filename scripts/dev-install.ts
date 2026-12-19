@@ -25,6 +25,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+import { frameworkPackageNames } from './framework-packages';
 import { nativeEnvironment } from './native-env';
 
 const root = resolve(import.meta.dir, '..');
@@ -41,9 +42,7 @@ const option = (name: string) => {
   return at === -1 ? undefined : args[at + 1];
 };
 const suffix = process.platform === 'win32' ? '.exe' : '';
-const packages = readdirSync(join(root, 'packages')).filter((name) =>
-  existsSync(join(root, 'packages', name, 'package.json')),
-);
+const packages = frameworkPackageNames(join(root, 'packages'));
 
 interface State {
   root: string;

@@ -1,6 +1,7 @@
 import type { ReadonlySignal } from '@joinbud/signals';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { Shape, ValueOf } from './shapes.js';
+import type { FieldUI } from './presentation.js';
+import type { OptionDataOf, Shape, ValueOf } from './shapes.js';
 
 /** Node status in descending precedence for enabled subtrees. */
 export type FormStatus = 'disabled' | 'pending' | 'invalid' | 'unvalidated' | 'valid';
@@ -23,6 +24,15 @@ export interface FormIssue {
   path: readonly PropertyKey[];
   /** Model revision the issue describes. */
   revision: number;
+}
+
+/** An editor's transient input issue. It does not change the committed field value. */
+export interface FieldDraft {
+  /** Set or clear the blocking input message while this editor is attached.
+   * @param message - Pass no message to clear the current issue. */
+  setIssue(message?: string): void;
+  /** Detach the editor and clear its input issue. */
+  dispose(): void;
 }
 /** Validation and submission outcomes.
  * @typeParam O - Validated output passed to a successful submit callback. */
@@ -50,10 +60,13 @@ export interface ValidationOptions {
   timeoutMs?: number;
 }
 /** Controls state shared by every live form node.
- * @typeParam T - Editable value represented by this node. */
-export interface FormNode<T> {
+ * @typeParam T - Editable value represented by this node.
+ * @typeParam TData - App data attached to field choices. */
+export interface FormNode<T, TData = unknown> {
   /** Stable logical identity; safe to use as a React key. */
   readonly id: string;
+  /** Optional presentation metadata from this field's descriptor. */
+  readonly ui?: FieldUI<TData>;
   /** Whether this exact generation has been detached. */
   isDisposed(): boolean;
   /** Complete immutable value snapshot, including disabled descendants. */
@@ -115,6 +128,19 @@ export interface ArrayControls<S extends Shape<unknown>> {
   /** Get a live element by position.
    * @param index - Existing position. */
   at(index: number): NodeFor<S>;
+  /** Add a fresh subtree at the end.
+   * @param value - Complete element value.
+   * @param options - Mutation origin. */
+  add(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;
+  /** Add a fresh subtree at the beginning.
+   * @param value - Complete element value.
+   * @param options - Mutation origin. */
+  addFirst(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;
+  /** Add a fresh subtree at an insertion boundary, from zero through the array length.
+   * @param index - Insertion position.
+   * @param value - Complete element value.
+   * @param options - Mutation origin. */
+  addAt(index: number, value: ValueOf<S>, options?: EditOptions): NodeFor<S>;
   /** Append a fresh subtree.
    * @param value - Complete element value.
    * @param options - Mutation origin. */
@@ -132,6 +158,12 @@ export interface ArrayControls<S extends Shape<unknown>> {
    * @param index - Existing position.
    * @param options - Mutation origin. */
   removeAt(index: number, options?: EditOptions): void;
+  /** Release the first subtree when the array contains an item.
+   * @param options - Mutation origin. */
+  removeFirst(options?: EditOptions): void;
+  /** Release the last subtree when the array contains an item.
+   * @param options - Mutation origin. */
+  removeLast(options?: EditOptions): void;
   /** Release a subtree by identity.
    * @param id - Existing child ID.
    * @param options - Mutation origin. */
@@ -141,6 +173,11 @@ export interface ArrayControls<S extends Shape<unknown>> {
    * @param to - Final position.
    * @param options - Mutation origin. */
   move(from: number, to: number, options?: EditOptions): void;
+  /** Move an existing subtree to its final position, retaining its identity.
+   * @param from - Current position.
+   * @param to - Final position.
+   * @param options - Mutation origin. */
+  reorder(from: number, to: number, options?: EditOptions): void;
   /** Exchange two existing subtrees.
    * @param a - First position.
    * @param b - Second position.
@@ -175,7 +212,7 @@ type Patch<S extends Shape<unknown>> = S extends { kind: 'group'; members: infer
 type Fields<C> = { readonly [K in keyof C]: C[K] extends Shape<unknown> ? NodeFor<C[K]> : never };
 /** Node capabilities determined by the explicit descriptor, including atomic arrays.
  * @typeParam S - Descriptor used to construct the node. */
-export type NodeFor<S extends Shape<unknown>> = FormNode<ValueOf<S>> &
+export type NodeFor<S extends Shape<unknown>> = FormNode<ValueOf<S>, OptionDataOf<S>> &
   (S extends { kind: 'group'; members: infer C }
     ? {
         /** Independently addressable child handles, including reserved model keys. */

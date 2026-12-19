@@ -407,7 +407,11 @@ export const archivedChecks: Record<string, (archived: Json) => void> = {
         for (const f of build.files) assert(f.gzip > 0 && f.gzip < f.bytes && hex.test(f.sha256));
       }
       assert.deepEqual(r.external.packages, []);
-      assert.deepEqual(r.bundled.packages, r.included.toSorted());
+      // A subpath such as @joinbud/react/router is measured as its package, as in size/run.ts.
+      assert.deepEqual(
+        r.bundled.packages,
+        r.included.map((p: string) => p.split('/').slice(0, 2).join('/')).toSorted(),
+      );
       assert.equal(r.increment, r.bundled.gzip - r.external.gzip);
       assert.equal(
         r.withinBudget,

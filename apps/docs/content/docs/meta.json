@@ -28,6 +28,11 @@
       "sections": [{ "title": "Command line", "pages": ["cli"] }]
     },
     {
+      "title": "Native",
+      "description": "React apps in a native GPUI window",
+      "sections": [{ "title": "Desktop", "pages": ["native"] }]
+    },
+    {
       "title": "Plugins",
       "description": "Vite, Bun, the compiler and editor extensions",
       "sections": [

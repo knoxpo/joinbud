@@ -1,0 +1,27 @@
+{
+  "name": "joinbud-native-sdk-orders",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "joinbud-native build src/App.tsx",
+    "analyze": "joinbud-native analyze src/App.tsx",
+    "start": "joinbud-native run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@joinbud/di": "^0.1.1",
+    "@joinbud/forms": "^0.1.1",
+    "@joinbud/native": "0.2.10",
+    "@joinbud/native-joinbud": "0.2.0",
+    "@joinbud/native-react": "0.2.0",
+    "@joinbud/react": "^0.1.1",
+    "@joinbud/router": "^0.1.1",
+    "@joinbud/signals": "^0.1.1",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  }
+}

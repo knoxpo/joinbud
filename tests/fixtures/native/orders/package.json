@@ -1,0 +1,21 @@
+{
+  "name": "joinbud-native-orders",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "joinbud-native build src/App.tsx --native src/subtotal.ts",
+    "start": "joinbud-native run",
+    "dev": "joinbud-native dev src/App.tsx --native src/subtotal.ts",
+    "analyze": "joinbud-native analyze src/App.tsx --native src/subtotal.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "decimal.js": "10.6.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  }
+}

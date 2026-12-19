@@ -1,8 +1,8 @@
 {
-  "head": "b0cb88e83408f4478df5fc7995a8a3f4082fb9cd",
+  "head": "67ec61d0d39d4b35791c120e668320e27ea6dd60",
   "bun": "1.4.5",
   "vite": "8.4.2",
-  "method": "Identical production fixture built twice using Vite/Rolldown, minified ES2023 ESM. React/DOM and unmeasured Joinbud packages are external. Subtract the external build from the integrated build after gzip level 9 per chunk. No source maps or external library bytes.",
+  "method": "Identical production fixture built twice using Vite/Rolldown, minified ES2023 ESM. React/DOM and unmeasured Joinbud packages are external for the incremental checks. Forms entry audits include their runtime dependencies. No source maps.",
   "results": [
     {
       "name": "Explicit React ownership",
@@ -13,6 +13,7 @@
         "@joinbud/signals"
       ],
       "budgetKiB": 15,
+      "absent": {},
       "external": {
         "packages": [],
         "files": [
@@ -35,20 +36,20 @@
         "files": [
           {
             "name": "entry.js",
-            "bytes": 14628,
-            "gzip": 5371,
-            "sha256": "d351ccd8f70b6e6cf6a14958d8d91e9ead6a1fef64e46301dcb485c0240e81e6"
+            "bytes": 16853,
+            "gzip": 5997,
+            "sha256": "72ddc19da2789f3d80c20210f8468e23041c40b7a7602db60db864690922bcab"
           }
         ],
-        "bytes": 14628,
-        "gzip": 5371
+        "bytes": 16853,
+        "gzip": 5997
       },
-      "increment": 4409,
+      "increment": 5035,
       "withinBudget": true
     },
     {
       "name": "Optional recursive forms",
-      "entry": "apps/invoice/src/Editor.tsx",
+      "entry": "apps/invoice/src/forms-binding-size.ts",
       "included": [
         "@joinbud/forms"
       ],
@@ -58,13 +59,13 @@
         "files": [
           {
             "name": "entry.js",
-            "bytes": 3757,
-            "gzip": 1573,
-            "sha256": "a9a79573ea311f0fb4106a94113e3b811f1542a36aa5f0054d7f07c613c9a7c1"
+            "bytes": 235,
+            "gzip": 171,
+            "sha256": "ef74cb4603d91ca0a1a62d8f8ecb38a80c89ad6d0c2f3b3bb24a5764ff29acd5"
           }
         ],
-        "bytes": 3757,
-        "gzip": 1573
+        "bytes": 235,
+        "gzip": 171
       },
       "bundled": {
         "packages": [
@@ -73,77 +74,114 @@
         "files": [
           {
             "name": "entry.js",
-            "bytes": 23125,
-            "gzip": 8336,
-            "sha256": "88d33a80061b3f0c5bf74e86a834d020c2f7023ab4bfd70e5765390ae1915dec"
+            "bytes": 21312,
+            "gzip": 7604,
+            "sha256": "b2b5ab94921c6ec8831f5dd13364ec245317236c0af070906d72620b0df967ba"
           }
         ],
-        "bytes": 23125,
-        "gzip": 8336
+        "bytes": 21312,
+        "gzip": 7604
       },
-      "increment": 6763,
+      "increment": 7433,
       "withinBudget": true
     },
     {
       "name": "Invoice router and React outlets",
       "entry": "apps/invoice/src/client.tsx",
       "included": [
-        "@joinbud/router"
+        "@joinbud/router",
+        "@joinbud/react/router"
       ],
+      "present": {},
+      "budgetKiB": 12,
       "external": {
         "packages": [],
         "files": [
           {
             "name": "entry.js",
-            "bytes": 3774,
-            "gzip": 1795,
-            "sha256": "da866435612924d376b68c1cdcd3857b9d470f15701994de5daf6db31931c124"
+            "bytes": 3822,
+            "gzip": 1810,
+            "sha256": "a2488e638b18ed618eada8aef4249904d13ae5ddc73a779d5c28b869fd60552f"
           },
           {
             "name": "Editor.js",
-            "bytes": 2896,
-            "gzip": 1191,
-            "sha256": "76e19c152e8aa52bfb20dc0df819cabc77d60dcc4e03243873aeb1f798036dbc"
+            "bytes": 5205,
+            "gzip": 1630,
+            "sha256": "8db762aa7824a5016a0ae8768e1c7d440540bb6ddd402b23d1a65fc205089d4a"
           },
           {
             "name": "model.js",
-            "bytes": 907,
-            "gzip": 527,
-            "sha256": "55e4c30026b9e20766a1f0884011095e302a65bce76b43e2de14decc90cf859e"
+            "bytes": 1820,
+            "gzip": 846,
+            "sha256": "a710e82adceb061bfa693406d02e2166468346307812e24ae32e4a9c253f348d"
           }
         ],
-        "bytes": 7577,
-        "gzip": 3513
+        "bytes": 10847,
+        "gzip": 4286
       },
       "bundled": {
         "packages": [
+          "@joinbud/react",
           "@joinbud/router"
         ],
         "files": [
           {
             "name": "entry.js",
-            "bytes": 23088,
-            "gzip": 8580,
-            "sha256": "571487e7405ed9f0b7abadf2c347802a5d4c089bc2d635e7b87559d36839ca51"
+            "bytes": 29591,
+            "gzip": 10608,
+            "sha256": "0d8f3dc38b7c7d54195030965b31db72da91857a7841a9e709fbce96a6787c5f"
           },
           {
             "name": "Editor.js",
-            "bytes": 2896,
-            "gzip": 1191,
-            "sha256": "76e19c152e8aa52bfb20dc0df819cabc77d60dcc4e03243873aeb1f798036dbc"
+            "bytes": 5205,
+            "gzip": 1630,
+            "sha256": "8db762aa7824a5016a0ae8768e1c7d440540bb6ddd402b23d1a65fc205089d4a"
           },
           {
             "name": "model.js",
-            "bytes": 907,
-            "gzip": 527,
-            "sha256": "55e4c30026b9e20766a1f0884011095e302a65bce76b43e2de14decc90cf859e"
+            "bytes": 1820,
+            "gzip": 846,
+            "sha256": "a710e82adceb061bfa693406d02e2166468346307812e24ae32e4a9c253f348d"
           }
         ],
-        "bytes": 26891,
-        "gzip": 10298
+        "bytes": 36616,
+        "gzip": 13084
       },
-      "increment": 6785,
-      "withinBudget": null
+      "increment": 8798,
+      "withinBudget": true
+    }
+  ],
+  "formBaselineGzip": 9141,
+  "formBundles": [
+    {
+      "kind": "core",
+      "gzip": 9159,
+      "initialGzip": 9159,
+      "css": [],
+      "uiModules": 0
+    },
+    {
+      "kind": "binding",
+      "gzip": 10244,
+      "initialGzip": 10244,
+      "css": [],
+      "uiModules": 0
+    },
+    {
+      "kind": "ui",
+      "gzip": 30063,
+      "initialGzip": 19237,
+      "css": [
+        "assets/Editor-BPZFOvn-.css"
+      ],
+      "uiModules": 17
+    },
+    {
+      "kind": "ui-text",
+      "gzip": 29838,
+      "initialGzip": 15364,
+      "css": [],
+      "uiModules": 16
     }
   ]
 }

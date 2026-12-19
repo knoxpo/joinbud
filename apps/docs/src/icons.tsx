@@ -1,5 +1,6 @@
 import type * as PageTree from 'fumadocs-core/page-tree';
 import {
+  AppWindow,
   ArrowLeftRight,
   Atom,
   BookOpen,
@@ -54,6 +55,7 @@ const concepts: Record<string, Icon> = {
   http: [Globe, '#3b82f6'],
   interop: [ArrowLeftRight, '#f43f5e'],
   devtools: [Bug, '#ef4444'],
+  native: [AppWindow, '#0d9488'],
   compared: [Scale, '#64748b'],
   'compared-with-react': [Scale, '#64748b'],
 };
@@ -76,6 +78,7 @@ const pages: Record<string, LucideIcon> = {
 const sections: Record<string, Icon> = {
   Framework: [Layers, '#10b981'],
   CLI: [SquareTerminal, '#f59e0b'],
+  Native: [AppWindow, '#0d9488'],
   Plugins: [Puzzle, '#8b5cf6'],
   Changelog: [History, '#0ea5e9'],
   Reference: [Braces, '#3b82f6'],

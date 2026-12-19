@@ -31,7 +31,7 @@ const scenarios: Scenario[] = [
   },
   {
     name: 'Optional recursive forms',
-    entry: 'apps/invoice/src/Editor.tsx',
+    entry: 'apps/invoice/src/forms-binding-size.ts',
     included: ['@joinbud/forms'],
     budgetKiB: 20,
   },
@@ -120,12 +120,81 @@ for (const scenario of scenarios) {
     `${scenario.name}: ${increment} incremental gzip bytes${scenario.budgetKiB ? ` / ${scenario.budgetKiB} KiB` : ''}`,
   );
 }
+
+const formBaselineGzip = 9141;
+// React and react-dom are part of these audit bundles, so the figure is not an increment.
+const formUITextBudget = 16_250;
+const formBundles = [];
+for (const [kind, entry] of [
+  ['core', 'apps/invoice/src/forms-size.ts'],
+  ['binding', 'apps/invoice/src/forms-binding-size.ts'],
+  ['ui', 'apps/invoice/src/Editor.tsx'],
+  ['ui-text', 'apps/invoice/src/forms-ui-text-size.tsx'],
+] as const) {
+  const result = await build({
+    configFile: false,
+    root,
+    logLevel: 'error',
+    build: {
+      target: 'es2023',
+      write: false,
+      minify: 'oxc',
+      sourcemap: false,
+      rolldownOptions: { input: resolve(root, entry) },
+    },
+  });
+  assert('output' in result);
+  const chunks = result.output.filter((asset) => asset.type === 'chunk');
+  const modules = chunks.flatMap((chunk) =>
+    Object.keys(chunk.modules).map((id) => id.replaceAll('\\', '/')),
+  );
+  const ui = modules.filter((id) => /\/packages\/forms\/dist\/ui\//.test(id));
+  const css = result.output.filter((asset) => asset.fileName.endsWith('.css'));
+  const usesUI = kind === 'ui' || kind === 'ui-text';
+  assert.equal(ui.length > 0, usesUI, `Unexpected Forms UI modules in ${kind}`);
+  assert.equal(css.length > 0, kind === 'ui', `Unexpected CSS assets in ${kind}`);
+  if (kind === 'core') {
+    assert(!modules.some((id) => /\/packages\/react\/|(?:^|\/)react(?:-dom)?(?:[@/]|$)/.test(id)));
+  }
+  const gzip = chunks.reduce((sum, chunk) => sum + gzipSync(chunk.code, { level: 9 }).length, 0);
+  // Code loaded with the page: the entry chunk and every chunk it imports statically. Widgets
+  // that load on first use are in the remaining chunks.
+  const initial = new Set(chunks.filter((chunk) => chunk.isEntry));
+  for (const chunk of initial)
+    for (const name of chunk.imports) {
+      const imported = chunks.find((candidate) => candidate.fileName === name);
+      if (imported) initial.add(imported);
+    }
+  const initialGzip = [...initial].reduce(
+    (sum, chunk) => sum + gzipSync(chunk.code, { level: 9 }).length,
+    0,
+  );
+  if (kind === 'ui-text') {
+    const eager = [...initial].flatMap((chunk) => Object.keys(chunk.modules));
+    const deferred = /\/forms\/dist\/ui\/widgets\/(?:input\/date|rich-text|matrix|choice\/select)/;
+    assert(!eager.some((id) => deferred.test(id.replaceAll('\\', '/'))), 'Deferred widget loaded');
+    assert(
+      initialGzip <= formUITextBudget,
+      `Text-only Form UI loads ${initialGzip} gzip bytes; the budget is ${formUITextBudget}`,
+    );
+    console.log(`Form UI, text fields only: ${initialGzip} gzip bytes / ${formUITextBudget}`);
+  }
+  formBundles.push({
+    kind,
+    gzip,
+    initialGzip,
+    css: css.map((asset) => asset.fileName),
+    uiModules: ui.length,
+  });
+  if (kind === 'core')
+    console.log(`Forms core: ${gzip} gzip bytes (${gzip - formBaselineGzip} vs pre-UI fixture)`);
+}
 const git = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root });
 assert.equal(git.exitCode, 0);
 await mkdir(resolve(root, 'test-results'), { recursive: true });
 await writeFile(
   resolve(root, 'test-results/size.json'),
-  `${JSON.stringify({ head: git.stdout.toString().trim(), bun: Bun.version, vite: viteVersion, method: 'Identical production fixture built twice using Vite/Rolldown, minified ES2023 ESM. React/DOM and unmeasured Joinbud packages are external. Subtract the external build from the integrated build after gzip level 9 per chunk. No source maps or external library bytes.', results }, null, 2)}\n`,
+  `${JSON.stringify({ head: git.stdout.toString().trim(), bun: Bun.version, vite: viteVersion, method: 'Identical production fixture built twice using Vite/Rolldown, minified ES2023 ESM. React/DOM and unmeasured Joinbud packages are external for the incremental checks. Forms entry audits include their runtime dependencies. No source maps.', results, formBaselineGzip, formBundles }, null, 2)}\n`,
 );
 if (results.some((r) => r.withinBudget === false))
   throw new Error(

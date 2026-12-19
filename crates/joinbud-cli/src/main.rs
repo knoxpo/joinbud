@@ -5,6 +5,7 @@ mod compute;
 mod doctor;
 mod documents;
 mod editor;
+mod forms;
 mod generations;
 mod routes;
 mod ui;
@@ -41,6 +42,7 @@ fn run() -> ExitCode {
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
         ["doctor", "--editor"] => doctor::run(),
         ["compute", rest @ ..] => compute::run(rest),
+        ["forms", rest @ ..] => forms::run(rest),
         ["--version"] => {
             println!(
                 "joinbud {} (analyzer {}, {} {})",

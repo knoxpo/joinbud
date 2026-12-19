@@ -50,6 +50,133 @@ function write(name: string, text: string) {
 function fixture(name: string) {
   return readFileSync(join(root, 'tests/fixtures/hmr', `${name}.fixture`), 'utf8');
 }
+function generateFormUI() {
+  const dir = 'src/form-ui';
+  const widgets = join(dir, 'widgets');
+  const registry = join(dir, 'registry.generated.ts');
+  run([cli, 'forms', 'init']);
+  assert.match(read(join(dir, 'index.ts')), /@joinbud\/forms\/ui\/styles\.css/);
+  const theme = join(dir, 'styles.css');
+  const localTheme = `${read(theme)}\n/* Application-owned theme */\n`;
+  write(theme, localTheme);
+  run([cli, 'forms', 'init']);
+  assert.equal(read(theme), localTheme);
+
+  run([cli, 'forms', 'add', 'select']);
+  run([cli, 'forms', 'add', 'select', '--as', 'catalog-select']);
+  run([cli, 'forms', 'add', 'custom', '--as', 'form-note']);
+  run([cli, 'forms', 'add', 'currency']);
+  run([cli, 'forms', 'add', 'rich-text']);
+  run([cli, 'forms', 'add', 'matrix']);
+  run([cli, 'forms', 'add', 'date']);
+  run([cli, 'forms', 'add', 'file']);
+  assert.match(read(registry), /'select': W\d/);
+  assert.match(read(registry), /'catalog-select': \{ kind: 'select'/);
+  assert.match(read(registry), /'form-note': \{ kind: 'custom'/);
+  assert.match(read(join(widgets, 'select/index.ts')), /import '\.\/choice\/choice\.css'/);
+  assert.match(read(join(widgets, 'select/choice/native-select.tsx')), /@joinbud\/forms\/ui/);
+  assert.match(
+    read(join(widgets, 'catalog-select/choice/content.tsx')),
+    /joinbud-choice-catalog-select/,
+  );
+  assert.match(read(join(widgets, 'currency/input/decimal.ts')), /export function currencyFormat/);
+  assert.match(
+    read(join(widgets, 'rich-text/rich-text/markdown.ts')),
+    /export function parseMarkdown/,
+  );
+  assert.match(read(join(widgets, 'matrix/choice/request.ts')), /export function/);
+  assert.match(read(join(widgets, 'date/index.ts')), /DateWidget as Widget/);
+  assert.match(read(join(widgets, 'date/index.ts')), /import '\.\/choice\/choice\.css'/);
+  assert.match(read(join(widgets, 'date/choice/content.tsx')), /joinbud-choice-date/);
+  assert.match(read(join(widgets, 'date/input/style.css')), /joinbud-input-date/);
+  assert.match(read(join(widgets, 'file/index.ts')), /FileWidget as Widget/);
+  assert.match(read(join(widgets, 'form-note/index.tsx')), /CustomWidgetProps<Value>/);
+
+  const select = join(widgets, 'select/choice/select.tsx');
+  const localSelect = `${read(select)}\n// Application-owned widget edit\n`;
+  write(select, localSelect);
+  const selectStyle = join(widgets, 'select/choice/choice.css');
+  const localSelectStyle = `${read(selectStyle)}\n[data-joinbud-choice="joinbud-choice-select"] .jb-choice-trigger { --cli-choice-style: local; }\n`;
+  write(selectStyle, localSelectStyle);
+  const installed = read(registry);
+  run([cli, 'forms', 'add', 'select']);
+  assert.equal(read(select), localSelect);
+  assert.equal(read(selectStyle), localSelectStyle);
+  assert.equal(read(registry), installed);
+
+  const collision = join(widgets, 'owned-select');
+  mkdirSync(join(app, collision));
+  const owned = join(collision, 'index.ts');
+  write(owned, 'export const owned = true;\n');
+  run([cli, 'forms', 'add', 'select', '--as', 'owned-select'], app, /Widget path already exists/);
+  assert.equal(read(owned), 'export const owned = true;\n');
+  assert.equal(read(registry), installed);
+
+  write(
+    'src/generated-form.tsx',
+    `
+import { field, form, group } from '@joinbud/forms';
+import { handleSubmit, useField } from '@joinbud/forms/react';
+import { BoundField, Field } from './form-ui/index.js';
+import type { Value as Note } from './form-ui/widgets/form-note/index.js';
+
+const destinations = [
+  { value: 'east', label: 'Eastern depot' },
+  { value: 'west', label: 'Western depot' },
+];
+const model = form({
+  structure: group({
+    destination: field<string>({ ui: {
+      kind: 'select',
+      label: 'Destination',
+      vlookup: true,
+      options: {
+        async load({ query }) {
+          return destinations.filter(({ label }) => label.toLowerCase().includes(query.toLowerCase()));
+        },
+        async resolveSelected(ids) {
+          return ids.map((value) => ({ value, label: value === 'saved' ? 'Saved destination' : value }));
+        },
+      },
+    } }),
+    zone: field<string>({ ui: {
+      kind: 'select', variant: 'catalog-select', label: 'Zone', options: destinations,
+    } }),
+    note: field<Note>({ ui: { kind: 'custom', variant: 'form-note', label: 'Note' } }),
+    amount: field<string | null>({ ui: {
+      kind: 'currency', label: 'Amount', currency: 'EUR', locale: 'de-DE',
+    } }),
+    due: field<string>({ ui: { kind: 'date', label: 'Due date', dateFormat: 'MM.DD.YYYY' } }),
+    instructions: field<string>({ ui: { kind: 'richText', label: 'Instructions' } }),
+  }),
+  initialValue: () => ({
+    destination: 'saved', zone: 'east', note: { text: 'App-owned widget' },
+    amount: '1234.500', due: '2026-12-20', instructions: 'Pack securely',
+  }),
+});
+
+export function GeneratedForm() {
+  const destination = useField(model.fields.destination);
+  const amount = useField(model.fields.amount);
+  const due = useField(model.fields.due);
+  return (
+    <form onSubmit={handleSubmit(model, () => {})}>
+      <BoundField binding={destination} />
+      <Field node={model.fields.zone} />
+      <Field node={model.fields.note} />
+      <BoundField binding={amount} />
+      <BoundField binding={due} />
+      <Field node={model.fields.instructions} />
+      <output data-generated-destination>{destination.value}</output>
+      <output data-generated-amount>{amount.value}</output>
+      <output data-generated-due>{due.value}</output>
+    </form>
+  );
+}
+`,
+  );
+}
+
 function freePort() {
   const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
   const port = probe.port;
@@ -154,6 +281,7 @@ async function verify() {
     const resolved = realpathSync(join(app, 'node_modules', name, 'dist/index.js'));
     assert(resolved.startsWith(`${join(app, 'node_modules')}/`), resolved);
   }
+  generateFormUI();
   const savedRoutes = read('src/routes.ts');
   const savedCounter = read('src/counter.ts');
   write('src/counter.ts', `${savedCounter}\nexport const invalid:number="broken";\n`);
@@ -190,7 +318,12 @@ async function verify() {
     ['src/panel.tsx', 'panel'],
   ])
     write(filename, fixture(source));
-  write('src/entry.tsx', savedMain);
+  assert.match(savedMain, /<\/main>/);
+  write(
+    'src/entry.tsx',
+    "import { GeneratedForm } from './generated-form.js';\n" +
+      savedMain.replace('</main>', '<GeneratedForm /></main>'),
+  );
   write(
     'src/main.tsx',
     "if(import.meta.hot){void import('./dev');}else{void import('./entry');}\n",
@@ -249,7 +382,69 @@ async function verify() {
     await serving(
       [cli, 'preview', '--host', '127.0.0.1', '--port', String(preview), '--strictPort'],
       preview,
-      production,
+      async (origin) => {
+        await production(origin);
+        const destination = page.getByRole('button', { name: 'Destination', exact: true });
+        await destination.getByText('Saved destination', { exact: true }).waitFor();
+        assert.equal(
+          await destination.evaluate((control) =>
+            getComputedStyle(control).getPropertyValue('--cli-choice-style').trim(),
+          ),
+          'local',
+        );
+        await destination.click();
+        const results = page.getByRole('listbox');
+        const eastern = results.getByRole('option', { name: 'Eastern depot', exact: true });
+        await eastern.waitFor();
+        await page.getByRole('searchbox', { name: 'Search choices' }).fill('Western');
+        await eastern.waitFor({ state: 'detached' });
+        await results.getByRole('option', { name: 'Western depot', exact: true }).click();
+        await destination.getByText('Western depot', { exact: true }).waitFor();
+        assert.equal(await page.locator('[data-generated-destination]').textContent(), 'west');
+        assert.equal(
+          await page.getByRole('textbox', { name: 'Note', exact: true }).inputValue(),
+          'App-owned widget',
+        );
+        const amount = page.getByRole('textbox', { name: 'Amount', exact: true });
+        assert.match(await amount.inputValue(), /1\.234,500/);
+        await amount.fill('-123456789012345678901234,50000');
+        assert.equal(
+          await page.locator('[data-generated-amount]').textContent(),
+          '-123456789012345678901234.50000',
+        );
+        const due = page.getByRole('textbox', { name: 'Due date', exact: true });
+        assert.equal(await due.inputValue(), '12.20.2026');
+        await page.getByRole('button', { name: 'Open calendar' }).click();
+        const calendar = page.getByRole('dialog', { name: 'Choose date' });
+        assert.equal(
+          await calendar.evaluate((node) => getComputedStyle(node).position),
+          'absolute',
+        );
+        await calendar.getByRole('button', { name: 'Year', exact: true }).click();
+        const yearSearch = calendar.getByRole('searchbox', { name: 'Search years' });
+        await yearSearch.fill('2037');
+        await yearSearch.press('Enter');
+        await calendar.getByRole('button', { name: 'Month', exact: true }).click();
+        await calendar.getByRole('option', { name: 'May', exact: true }).click();
+        await calendar.locator('[data-joinbud-date-day="2037-05-21"]').click();
+        assert.equal(await due.inputValue(), '05.21.2037');
+        assert.equal(await page.locator('[data-generated-due]').textContent(), '2037-05-21');
+        await due.fill('11242037');
+        assert.equal(await due.inputValue(), '11.24.2037');
+        assert.equal(await page.locator('[data-generated-due]').textContent(), '2037-11-24');
+        const instructions = page.getByRole('textbox', { name: 'Instructions', exact: true });
+        await instructions.focus();
+        await instructions.evaluate((node) => {
+          const selected = node.ownerDocument.getSelection();
+          const range = node.ownerDocument.createRange();
+          range.selectNodeContents(node);
+          selected?.removeAllRanges();
+          selected?.addRange(range);
+        });
+        await page.getByRole('button', { name: 'Bulleted list', exact: true }).click();
+        await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+        assert.equal(await instructions.inputValue(), '- Pack securely');
+      },
     );
     const target = join(scratch, 'server');
     symlinkSync(join(app, 'package.json'), join(app, 'dist/unsupported-link'));

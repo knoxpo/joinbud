@@ -1,0 +1,31 @@
+{
+  "name": "joinbud-typed-orders",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "analyze": "joinbud-native analyze src/App.tsx",
+    "analyze:server-leak": "joinbud-native analyze src/ServerLeak.tsx --json",
+    "build": "joinbud-native build src/App.tsx",
+    "start": "JOINBUD_NATIVE_WINDOW=orders-desk joinbud-native run",
+    "typecheck": "tsc -p tsconfig.desktop.json",
+    "typecheck:server": "tsc -p tsconfig.server.json",
+    "build:server": "joinbud-native-server build src/server.entry.ts",
+    "start:server": "joinbud-native-server run --listen 127.0.0.1:0",
+    "test:server": "node verify-server.mjs"
+  },
+  "dependencies": {
+    "@joinbud/native": "0.2.10",
+    "@joinbud/native-api": "0.3.0",
+    "@joinbud/native-react": "0.2.0",
+    "@joinbud/native-server": "0.3.0",
+    "decimal.js": "10.6.0",
+    "react": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  }
+}

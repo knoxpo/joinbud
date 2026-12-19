@@ -1,0 +1,5 @@
+@import "tailwindcss";
+
+@theme {
+  --color-preview: #253655;
+}

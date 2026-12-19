@@ -82,6 +82,7 @@ const exampleTopics: Record<string, string[]> = {
     'forms-shapes',
     'forms-lifecycle',
     'forms-inputs',
+    'forms-ui',
   ],
   Resources: [
     'resources',
@@ -132,6 +133,7 @@ const exampleTopics: Record<string, string[]> = {
     'rendering-routes',
   ],
   Compiler: ['compiler-build', 'bun-build', 'native-analysis', 'hot-replacement'],
+  Native: ['native-mount', 'native-joinbud', 'native-api', 'native-compat', 'native-vite'],
 };
 const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? exampleFileSlug(path);
 const exampleUrl = (path: string) => `/docs/examples/${exampleSlug(path)}`;
@@ -205,6 +207,11 @@ const exampleTitles: Record<string, string> = {
   'rendering-document': 'Streaming a document',
   'rendering-hydration': 'Transfer and hydration',
   'rendering-routes': 'Server-rendered routes',
+  'native-mount': 'Mounting React for a native window',
+  'native-joinbud': 'Routes, services and forms in a native window',
+  'native-api': 'Typed API routes and clients',
+  'native-compat': 'Import checks and compatibility reports',
+  'native-vite': 'Native desktop entry in a Vite project',
 };
 const titleOf = (slug: string) =>
   exampleTitles[slug] ?? slug[0].toUpperCase() + slug.slice(1).replaceAll('-', ' ');
@@ -361,6 +368,7 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/react/router': 'Router provider, outlets, links and the current route in React.',
   '@joinbud/forms': 'Typed form trees with validation and submission state.',
   '@joinbud/forms/react': 'Bind form fields to inputs, selects and checkboxes.',
+  '@joinbud/forms/ui': 'Render styled widgets, repeatable rows and app-owned form presets.',
   '@joinbud/resource': 'Async data as signals, with caching and actions.',
   '@joinbud/http': 'A small fetch client with interceptors.',
   '@joinbud/router': 'Typed routes, URL parsing, navigation and route data.',
@@ -381,6 +389,12 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/bun': 'The Bun bundler plugin and production build.',
   '@joinbud/bun/serve': "The plugin for Bun's development server.",
   '@joinbud/devtools': 'Runtime inspection and hot service replacement.',
+  '@joinbud/native-api': 'Typed API routes, handlers and clients for local and HTTP calls.',
+  '@joinbud/native-compat': 'Import checks and conformance evidence for native builds.',
+  '@joinbud/native-joinbud': 'Routing, services and form bindings for native React components.',
+  '@joinbud/native-react': 'The React renderer that commits native host snapshots.',
+  '@joinbud/native-types': 'Types of native host elements, commits and events.',
+  '@joinbud/native-vite': 'The Vite plugin and command runner for a native desktop entry.',
 };
 const packageCards = [...packages.keys()].map((name) => {
   const exports = entries.filter((entry) => entry.packageName === name);

@@ -1,0 +1,68 @@
+# Native
+
+JoinBud Native builds a React application into a desktop window drawn by GPUI. There is no browser, WebView or Electron in the result. It is a separate preview track: an ordinary React project can use it without installing any other JoinBud package.
+
+The packages are not on npm yet. They are built and packed from the repository, and every version on these pages is the one the repository tests.
+
+## How an app runs
+
+A native build has two processes. The GPUI host is a Rust program that owns the window, layout, painting and input. A Node.js worker runs your React components and your npm dependencies. The two exchange one JSON message per line over the worker's standard input and output.
+
+```mermaid
+flowchart LR
+  Source["React entry, CSS, npm packages"] --> CLI["joinbud-native build"]
+  CLI --> Worker["worker.cjs: React in Node.js"]
+  CLI --> Styles["styles.json: compiled Tailwind"]
+  CLI --> Host["GPUI host binary"]
+  Worker -->|commit: element tree| Host
+  Host -->|click, input, select| Worker
+  Styles --> Host
+  Host --> Window["Native window"]
+```
+
+React renders through a custom renderer, so state, hooks, keys and effects behave as they do in React DOM. After each render the worker sends the whole element tree as a commit. The host draws it and sends back clicks, text input and row selections. See [the host protocol](protocol.md) for the messages.
+
+## Packages
+
+| Package                   | Use it for                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| `@joinbud/native`         | The `joinbud-native` command: analyze, build, run, dev and a language server |
+| `@joinbud/native-react`   | The React renderer and the JSX types for native elements                     |
+| `@joinbud/native-types`   | Types of elements, events and commits                                        |
+| `@joinbud/native-compat`  | Which npm packages and Node APIs are verified, and import diagnostics        |
+| `@joinbud/native-api`     | Typed routes and handlers, called in-process or over HTTP                    |
+| `@joinbud/native-server`  | An optional HTTP server for those handlers                                   |
+| `@joinbud/native-vite`    | Optional: choose the desktop entry in an existing Vite config                |
+| `@joinbud/native-joinbud` | Optional: JoinBud signals, services, routing and forms in a native app       |
+
+Only `@joinbud/native-joinbud` depends on the JoinBud framework. The other seven do not import signals, dependency injection, forms or the router.
+
+## Build profiles
+
+| Profile         | Selected by            | User interface | Your code                                                                      |
+| --------------- | ---------------------- | -------------- | ------------------------------------------------------------------------------ |
+| `compatibility` | no `--native` option   | GPUI           | All JavaScript runs in the Node.js worker                                      |
+| `hybrid`        | `--native <module.ts>` | GPUI           | One selected TypeScript function is compiled to Rust; the rest runs in Node.js |
+
+The build manifest records the profile. A build never switches profile on its own. See [Rust modules](rust-modules.md) for what the Rust path accepts.
+
+## Supported platforms
+
+| Platform            | Graphics         | Notes                                           |
+| ------------------- | ---------------- | ----------------------------------------------- |
+| macOS arm64         | Metal            | Needs an Xcode toolchain                        |
+| Linux x64 and arm64 | Vulkan or OpenGL | X11 only; run from a session with `DISPLAY` set |
+| Windows x64         | Direct3D 11      | Runs under emulation on Windows on Arm          |
+
+## Known limits
+
+This is a preview. These limits are current behavior, not plans:
+
+- **Editing code restarts the window.** `joinbud-native dev` updates a stylesheet-only change in the running window. Any change to a component rebuilds and relaunches, and React state is lost.
+- **A small element set.** Five HTML-like tags and five native widgets. There is no DOM, and DOM-based component libraries do not run. See [elements](elements.md).
+- **A Tailwind subset.** No variants such as `hover:` or `md:`, and no `@source`. See [styling](styling.md).
+- **Editor support is diagnostics only.** The language server reports errors; it has no hover or completion.
+- **Debug host builds.** The CLI has no release-profile option yet.
+- **A stopped worker is not restarted.** If the Node.js worker exits, the window keeps its last content and shows an error.
+- **Compatibility evidence covers one target.** Packages are marked `supported` only on macOS arm64 with Node 24.17.0. Elsewhere they are reported as `analyzable`.
+- **Installers are not notarized.** The macOS package is ad hoc signed and the Debian package is unsigned.

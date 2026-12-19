@@ -1,0 +1,21 @@
+{
+  "name": "joinbud-native-vite-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web-baseline": "vite build --config vite.web.config.ts",
+    "build": "vite build",
+    "native:analyze": "joinbud-native-vite analyze --json",
+    "native:build": "joinbud-native-vite build",
+    "native:start": "joinbud-native-vite run",
+    "native:reject": "joinbud-native-vite analyze --config vite.rejected.config.ts --json",
+    "native:reject-marker": "joinbud-native-vite analyze --config vite.marker.config.ts --json"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}

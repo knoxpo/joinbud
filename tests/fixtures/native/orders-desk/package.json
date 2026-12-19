@@ -1,0 +1,21 @@
+{
+  "name": "joinbud-native-orders-desk",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "joinbud-native build src/App.tsx --native src/subtotal.ts",
+    "start": "JOINBUD_NATIVE_WINDOW=orders-desk joinbud-native run",
+    "analyze": "joinbud-native analyze src/App.tsx --native src/subtotal.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@joinbud/native": "0.2.10",
+    "@joinbud/native-react": "0.2.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "jsx": "react-jsx",
+    "jsxImportSource": "@joinbud/native-react",
+    "strict": true,
+    "noEmit": true,
+    "types": ["react"],
+    "paths": {
+      "@joinbud/native-react": ["../../../../packages/native-react/dist/index.d.ts"],
+      "@joinbud/native-types": ["../../../../packages/native-types/dist/index.d.ts"],
+      "@joinbud/native-react/jsx-runtime": [
+        "../../../../packages/native-react/dist/jsx-runtime.d.ts"
+      ]
+    }
+  },
+  "files": ["typing.tsx"]
+}

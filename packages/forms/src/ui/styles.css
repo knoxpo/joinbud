@@ -1,0 +1,161 @@
+.joinbud-field {
+  --joinbud-field-border: var(--joinbud-control-border, #cbd5e1);
+  --joinbud-field-radius: var(--joinbud-control-radius, 0.5rem);
+  --joinbud-field-text: var(--joinbud-control-text, #182230);
+  --joinbud-field-background: var(--joinbud-control-background, #fff);
+  --joinbud-field-focus: var(--joinbud-control-focus, #2463a0);
+  --joinbud-field-accent: var(--joinbud-control-accent, #174d75);
+  --joinbud-field-placeholder: var(--joinbud-control-placeholder, #71717a);
+  color: var(--joinbud-control-text, #182230);
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.joinbud-field[hidden],
+.joinbud-field-array[hidden],
+.joinbud-array-item[hidden] {
+  display: none;
+}
+
+.joinbud-field > label,
+.joinbud-array-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.joinbud-field-description,
+.joinbud-field-errors {
+  font-size: 0.875em;
+  line-height: 1.45;
+}
+
+.joinbud-field-description {
+  color: var(--joinbud-control-description, #475569);
+}
+
+.joinbud-field-errors {
+  color: var(--joinbud-control-error, #a32328);
+}
+
+.joinbud-field-array,
+.joinbud-array-item {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.joinbud-array-item {
+  background: var(--joinbud-row-background, var(--joinbud-control-background, #fff));
+  border: 1px solid var(--joinbud-control-border, #cbd5e1);
+  border-radius: var(--joinbud-control-radius, 0.5rem);
+  margin: 0;
+  min-width: 0;
+  padding: 0.875rem;
+  position: relative;
+}
+
+.joinbud-button {
+  align-items: center;
+  background: var(--joinbud-control-background, #fff);
+  border: 1px solid var(--joinbud-control-border, #cbd5e1);
+  border-radius: var(--joinbud-control-radius, 0.5rem);
+  color: var(--joinbud-control-text, #182230);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.375rem;
+  justify-content: center;
+  line-height: 1.25;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.875rem;
+  text-align: center;
+}
+
+.joinbud-button:where(:not(:disabled):hover) {
+  background: var(--joinbud-control-hover, #edf2f7);
+}
+
+.joinbud-button[data-joinbud-variant="primary"] {
+  background: var(--joinbud-control-accent, #174d75);
+  border-color: transparent;
+  color: var(--joinbud-control-on-accent, #fff);
+}
+
+.joinbud-button[data-joinbud-variant="primary"]:where(:not(:disabled):hover) {
+  background: var(--joinbud-control-accent-hover, #103a5a);
+}
+
+.joinbud-button[data-joinbud-variant="ghost"],
+.joinbud-button[data-joinbud-variant="danger"] {
+  background: transparent;
+  border-color: transparent;
+}
+
+.joinbud-button[data-joinbud-variant="danger"] {
+  color: var(--joinbud-control-error, #a32328);
+}
+
+.joinbud-button[data-joinbud-variant="danger"]:where(:not(:disabled):hover) {
+  background: var(--joinbud-control-error-background, #fef2f2);
+}
+
+.joinbud-button:focus-visible {
+  outline: 2px solid var(--joinbud-control-focus, #2463a0);
+  outline-offset: 2px;
+}
+
+.joinbud-button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+
+[data-joinbud-drag-handle] {
+  cursor: grab;
+  padding-inline: 0.625rem;
+  touch-action: none;
+  user-select: none;
+}
+
+[data-joinbud-drag-handle]:active {
+  cursor: grabbing;
+}
+
+[data-joinbud-drag-handle]:disabled {
+  cursor: default;
+}
+
+.joinbud-drag-grip {
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1.25px);
+  background-size: 5px 5px;
+  display: inline-block;
+  height: 15px;
+  width: 10px;
+}
+
+.joinbud-array-item[data-joinbud-dragging="true"] {
+  opacity: 0.65;
+}
+
+.joinbud-array-item[data-joinbud-drop-position] {
+  border-color: var(--joinbud-control-focus, #2463a0);
+}
+
+.joinbud-array-item[data-joinbud-drop-position]::after {
+  background: var(--joinbud-control-focus, #2463a0);
+  border-radius: 999px;
+  content: "";
+  height: 3px;
+  inset-inline: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.joinbud-array-item[data-joinbud-drop-position="before"]::after {
+  top: -0.375rem;
+}
+
+.joinbud-array-item[data-joinbud-drop-position="after"]::after {
+  bottom: -0.375rem;
+}

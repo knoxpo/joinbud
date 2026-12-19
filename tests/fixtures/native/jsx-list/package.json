@@ -1,0 +1,14 @@
+{
+  "name": "joinbud-native-jsx-list",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "analyze": "joinbud-native analyze src/App.jsx",
+    "build": "joinbud-native build src/App.jsx",
+    "start": "joinbud-native run"
+  },
+  "dependencies": {
+    "react": "19.3.1"
+  }
+}

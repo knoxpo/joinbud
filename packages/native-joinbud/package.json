@@ -1,0 +1,33 @@
+{
+  "name": "@joinbud/native-joinbud",
+  "version": "0.2.0",
+  "description": "Optional JoinBud signals, dependency injection, routing and forms for native React apps",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
+  },
+  "peerDependencies": {
+    "@joinbud/forms": "^0.1.1",
+    "@joinbud/react": "^0.1.1",
+    "@joinbud/router": "^0.1.1",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ]
+}

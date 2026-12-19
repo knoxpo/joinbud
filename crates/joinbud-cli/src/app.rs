@@ -135,7 +135,7 @@ fn tsc(root: &Path) -> io::Result<()> {
             .status()?,
     )
 }
-fn app_root() -> io::Result<PathBuf> {
+pub(crate) fn app_root() -> io::Result<PathBuf> {
     env::current_dir()?
         .ancestors()
         .find(|p| p.join("package.json").is_file())
@@ -216,7 +216,7 @@ fn created(dest: &Path, plain: String) {
 }
 // Reserve the final destination only after staging succeeds. Staging directories
 // belong exclusively to this process and never overlap a pre-existing app.
-fn produce_directory(
+pub(crate) fn produce_directory(
     dest: &Path,
     populate: impl FnOnce(&Path) -> io::Result<()>,
 ) -> io::Result<()> {

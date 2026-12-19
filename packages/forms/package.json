@@ -15,7 +15,9 @@
     "react"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -24,10 +26,38 @@
     "./react": {
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    },
+    "./ui/styles.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles.css"
+    },
+    "./ui/styles/base.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/base.css"
+    },
+    "./ui/styles/input.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/input.css"
+    },
+    "./ui/styles/choice.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/choice.css"
+    },
+    "./ui/styles/matrix.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/matrix.css"
+    },
+    "./ui/styles/rich-text.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/rich-text.css"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && bun build-css.ts",
     "prepack": "bun run build"
   },
   "dependencies": {

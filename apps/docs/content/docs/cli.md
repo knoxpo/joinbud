@@ -22,6 +22,8 @@ Application commands run in the nearest directory, at or above the current one, 
 | `joinbud compute inspect <crate>... [--json]`                  | Print the bindings a Rust compute crate offers                 |
 | `joinbud compute build <crate>... [--out <file>] [--optimize]` | Link every Rust export into one `.wasm`                        |
 | `joinbud routes generate \| check`                             | Write or verify the saved route contract                       |
+| `joinbud forms init`                                           | Create a shared Form UI entry and project stylesheet           |
+| `joinbud forms add <kind> [--as NAME]`                         | Copy editable widget implementation and styles into the app    |
 | `joinbud lsp --stdio`                                          | Run the language server                                        |
 | `joinbud --version`                                            | Print version information                                      |
 | `joinbud --help`                                               | Print a usage summary                                          |
@@ -42,6 +44,21 @@ By default, the `@joinbud/*` dependencies use a `^` range matching the CLI versi
 | `--link`         | Depend on `link:@joinbud/<name>`, the packages registered by a [development install](installation.md#development-builds) |
 
 Inside a development install, `create` links packages automatically.
+
+## joinbud forms
+
+Run these commands in a React application with `@joinbud/forms` installed.
+
+```sh
+joinbud forms init
+joinbud forms add select
+joinbud forms add select --as customer-picker
+joinbud forms add custom --as date-range
+```
+
+The commands put widget source and styles under `src/form-ui/widgets` and manage registrations in `src/form-ui/registry.generated.ts`. Import from `src/form-ui/index.ts` to use the shared preset. An unnamed widget overrides its kind across the preset. A named widget is selected by its descriptor's `variant` setting. The custom starter includes a local value type and renderer to adapt.
+
+The copied code belongs to the application. Repeating a generation command preserves edits to its files. See [Form UI](forms/form-ui.md) for bindings and array rows.
 
 ## joinbud dev
 

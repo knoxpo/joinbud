@@ -13,6 +13,7 @@
     "state",
     "validation",
     "submitting",
-    "react-bindings"
+    "react-bindings",
+    "form-ui"
   ]
 }
