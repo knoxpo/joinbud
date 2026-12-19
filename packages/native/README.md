@@ -1,6 +1,6 @@
 # JoinBud Native standalone preview
 
-JoinBud Native builds a standalone React application for GPUI on macOS arm64, Linux x64 and arm64 with X11, and Windows x64. The Stage 3 release includes eight versioned packages.
+JoinBud Native builds a standalone React application for GPUI on macOS, Linux x64 and arm64 with X11, and Windows x64 and arm64. The Stage 3 release includes eight versioned packages.
 
 | Package                   | Contract                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------- |
@@ -21,25 +21,25 @@ The packages are authored in `src/`. From the repository root, `bun run build:na
 
 Use Bun 1.4.5, Node 24.17.0, and Rust 1.100.1. Bun installs the packages, Node runs the CLI and the application worker, and Cargo builds the GPUI host.
 
-- On macOS arm64, select an Xcode toolchain. GPUI compiles Metal shaders at runtime.
+- On macOS arm64 or x64, select an Xcode toolchain and use Node for your target architecture. For x64, install the Rust target with `rustup target add x86_64-apple-darwin --toolchain 1.100.1`. GPUI compiles Metal shaders at runtime.
 - On Linux x64 or arm64, use an X11 display, a Vulkan or OpenGL driver, a C toolchain, `pkg-config`, Fontconfig, and XKB with X11 support. On Debian these include `build-essential`, `libfontconfig1-dev`, `libxkbcommon-dev`, and `libxkbcommon-x11-dev`. For software rendering on Debian, `libvulkan1` and `mesa-vulkan-drivers` provide Vulkan, and `libegl-mesa0` and `libgl1-mesa-dri` provide OpenGL. Run from an X11 session with `DISPLAY` set.
-- On Windows, use the x64 builds of Bun and Node and the `x86_64-pc-windows-msvc` Rust toolchain. Install Visual Studio Build Tools with the **Desktop development with C++** workload, the x64 MSVC tools, and a Windows SDK. GPUI uses Direct3D 11. On Windows on Arm, the x64 tools and application use Windows emulation.
+- On Windows, use Bun, Node, and the Visual Studio Build Tools **Desktop development with C++** workload for the target architecture. Use `x86_64-pc-windows-msvc` for x64 and `aarch64-pc-windows-msvc` for native arm64. Install the Windows SDK and use its `fxc.exe` for the build host architecture. GPUI uses Direct3D 11.
 
-In the emulated Debian x64 software-rendering test, Mesa llvmpipe showed a blank window with Vulkan and X11 Composite enabled. Software OpenGL passed in that setup. To select it for the same test setup, run `VK_DRIVER_FILES=/dev/null LIBGL_ALWAYS_SOFTWARE=1 bun run start`.
+In the Debian x64 and arm64 software-rendering tests with X11 Composite enabled, Mesa llvmpipe showed a blank window with Vulkan. Software OpenGL passed in those setups. To select it in the same test setup, run `VK_DRIVER_FILES=/dev/null LIBGL_ALWAYS_SOFTWARE=1 bun run start`.
 
 From the repository root, install the workspace and build the eight Stage 3 tarballs.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
-bun run pack:native:stage3 --destination dist/native/stage3-0.2.6
+bun run pack:native:stage3 --destination dist/native/stage3-0.2.10
 ```
 
-The tarballs and `SHA256SUMS` are in `dist/native/stage3-0.2.6/`. The pack task builds the package distributions and copies the two repository license files into temporary staging directories.
+The tarballs and `SHA256SUMS` are in `dist/native/stage3-0.2.10/`. The pack task builds the package distributions and copies the two repository license files into temporary staging directories.
 
 To try the standalone app from outside the repository, copy the fixture and configure the four standalone preview tarballs as local dependencies. The overrides resolve their unpublished internal dependencies from the same tarball set. The example uses Bash. On Windows, use Git Bash with the x64 tools on `PATH`.
 
 ```sh
-artifacts="$PWD/dist/native/stage3-0.2.6"
+artifacts="$PWD/dist/native/stage3-0.2.10"
 preview_dir="$(mktemp -d)"
 cp -R tests/fixtures/native/orders-desk/. "$preview_dir/"
 cd "$preview_dir"
@@ -47,7 +47,7 @@ cd "$preview_dir"
 bun -e '
   const dir = process.argv.at(-1);
   const versions = {
-    native: "0.2.6",
+    native: "0.2.10",
     "native-react": "0.2.0",
     "native-types": "0.2.0",
     "native-compat": "0.2.0",
@@ -72,41 +72,84 @@ bun run start
 
 For a JavaScript example, copy `tests/fixtures/native/jsx-list` instead. Click one row to increment its count, then reverse the list to check that the count stays with the row.
 
-## macOS arm64 Orders Desk installer
+## macOS Orders Desk installers
 
-The 0.2.5 installer packages the GPUI host, Node 24.17.0, the React worker, the compiled styles, and the Rust subtotal executable. The app installs into `~/Applications` for the current user. Open **JoinBud Orders Desk** from that folder. The installed app uses its bundled runtime.
+The installers package the GPUI host, Node 24.17.0, the React worker, the compiled styles, and the Rust subtotal executable. The app installs into `~/Applications` for the current user. Open **JoinBud Orders Desk** from that folder. The installed app uses its bundled runtime.
 
-To rebuild the 0.2.5 installer, use the matching fixture and release tarballs. Verify the official `node-v24.17.0-darwin-arm64.tar.xz` against the Node release checksum, then extract it and use the SHA-256 of its `bin/node` as `node_sha256`.
+To build the 0.2.10 Intel installer, use x64 Bun 1.4.5 and the matching fixture and release tarballs. Verify the official `node-v24.17.0-darwin-x64.tar.xz` against the Node release checksum, then extract it and use the SHA-256 of its `bin/node` as `node_sha256`. The build can also run on Apple silicon with x64 Bun and Node under Rosetta and the Rust x86_64 target installed. Run the clean-install window checks on a Metal-capable Intel Mac.
 
 ```sh
 bun run pack:native:macos \
-  --artifacts dist/native/stage3-0.2.5 \
+  --artifacts dist/native/stage3-0.2.10 \
   --node-dist "$node_dist" \
   --node-sha256 "$node_sha256" \
-  --destination dist/native/macos-arm64-0.2.5
+  --destination dist/native/macos-x64-0.2.10
 ```
 
-The preview app is ad hoc signed. The local installer is unsigned. On the build Mac, install it with `installer -pkg <package-path> -target CurrentUserHomeDirectory`.
+To produce an arm64 installer, use arm64 Bun and the official `node-v24.17.0-darwin-arm64.tar.xz` distribution and choose an arm64 output directory. The preview app is ad hoc signed and the installer is unsigned. On the target Mac, install it with `installer -pkg <package-path> -target CurrentUserHomeDirectory`.
 
-## Linux x64 Orders Desk installer
+## Linux Orders Desk installers
 
-The 0.2.6 Debian package bundles the GPUI host, Node 24.17.0, the React worker, the compiled styles, and the Rust subtotal executable. Install on Debian 12 amd64 from an X11 session. Open **JoinBud Orders Desk** from the application menu or run `joinbud-orders-desk`.
+The Debian packages bundle the GPUI host, Node 24.17.0, the React worker, the compiled styles, and the Rust subtotal executable. In a Debian 12 X11 session, install the file that matches your architecture. Open **JoinBud Orders Desk** from the application menu or run `joinbud-orders-desk`.
+
+For Debian arm64, install version 0.2.7.
+
+```sh
+sudo apt install ./JoinBud-Orders-Desk-0.2.7-linux-arm64.deb
+```
+
+For Debian amd64, install version 0.2.6.
 
 ```sh
 sudo apt install ./JoinBud-Orders-Desk-0.2.6-linux-x64.deb
 ```
 
-Build on Debian amd64 with Bun 1.4.5, Rust 1.100.1, the GPUI build dependencies above, and `dpkg-dev`. Verify the official `node-v24.17.0-linux-x64.tar.xz` against the Node release checksum, then extract it and use the SHA-256 of its `bin/node` as `node_sha256`.
+Build on the matching Debian architecture with Bun 1.4.5, Rust 1.100.1, `dpkg-dev`, the GPUI build dependencies above, and the matching fixture and release tarballs. Verify the official Node 24.17.0 `linux-arm64` or `linux-x64` archive against its release checksum. Extract it into `node_dist` and use the SHA-256 of its `bin/node` as `node_sha256`. The following command builds the 0.2.7 arm64 package.
 
 ```sh
 bun run pack:native:linux \
-  --artifacts dist/native/stage3-0.2.6 \
+  --artifacts dist/native/stage3-0.2.7 \
   --node-dist "$node_dist" \
   --node-sha256 "$node_sha256" \
-  --destination dist/native/linux-x64-0.2.6
+  --destination dist/native/linux-arm64-0.2.7
 ```
 
-The package is unsigned and ships with a SHA-256 checksum. For the composited Mesa llvmpipe environment described above, run `VK_DRIVER_FILES=/dev/null LIBGL_ALWAYS_SOFTWARE=1 joinbud-orders-desk` to select software OpenGL.
+Both packages are unsigned and ship with SHA-256 checksums. For the composited Mesa llvmpipe environment described above, run `VK_DRIVER_FILES=/dev/null LIBGL_ALWAYS_SOFTWARE=1 joinbud-orders-desk` to select software OpenGL.
+
+## Windows x64 Orders Desk installer
+
+Run `JoinBud-Orders-Desk-0.2.8-windows-x64.exe` to install the preview for the current user. Open **JoinBud Orders Desk** from the Start menu or run `JoinBud Orders Desk.exe` from `%LOCALAPPDATA%\Programs\JoinBud Orders Desk`. The installer bundles the x64 GPUI host, Node 24.17.0, the React worker, compiled styles, and the Rust subtotal executable. Uninstall from Windows Settings under **Apps > Installed apps**.
+
+Use the matching 0.2.8 fixture and tarballs, the x64 Bun 1.4.5 and Rust 1.100.1 MSVC toolchain, the x64 Windows SDK tools, and NSIS 3.12 to rebuild the installer. Verify the official `node-v24.17.0-win-x64.zip` against its release checksum and extract it to `$nodeDist`. Set `$nodeSha256` to the SHA-256 of its `node.exe` and `$makensis` to the path to the NSIS compiler. Run the following PowerShell command from the repository root.
+
+```powershell
+bun run pack:native:windows `
+  --artifacts dist/native/stage3-0.2.8 `
+  --node-dist $nodeDist `
+  --node-sha256 $nodeSha256 `
+  --makensis $makensis `
+  --destination dist/native/windows-x64-0.2.8
+```
+
+The preview installer is unsigned and ships with a SHA-256 checksum. NSIS uses a 32-bit setup program for the x64 application payload.
+
+## Windows arm64 Orders Desk installer
+
+Open `JoinBud-Orders-Desk-0.2.9-windows-arm64.msi` with Windows Installer on Windows 11 on Arm. It installs for the current user and bundles arm64 Node 24.17.0, the GPUI host, the React worker, compiled styles, and the Rust subtotal executable. Open **JoinBud Orders Desk (ARM64)** from the Start menu. Windows Settings lists it under **Apps > Installed apps**.
+
+Build with arm64 Bun 1.4.5, the `1.100.1-aarch64-pc-windows-msvc` Rust toolchain, the arm64 MSVC and Windows SDK tools, and WiX 5.0.2 on arm64 .NET. Verify the official `node-v24.17.0-win-arm64.zip` against its release checksum, then extract it to `$nodeDist` and set `$nodeSha256` to the SHA-256 of its `node.exe`. Extract the WiX package and set `$wix` to its `tools\net6.0\any\wix.dll` and `$dotnet` to the native `dotnet.exe`. Run the following PowerShell command from the repository root.
+
+```powershell
+bun run pack:native:windows `
+  --artifacts dist/native/stage3-0.2.9 `
+  --node-dist $nodeDist `
+  --node-sha256 $nodeSha256 `
+  --wix $wix `
+  --dotnet $dotnet `
+  --destination dist/native/windows-arm64-0.2.9
+```
+
+The preview MSI is unsigned and ships with a SHA-256 checksum.
 
 ## CLI and editor diagnostics
 
@@ -149,7 +192,7 @@ cargo clippy --locked --manifest-path packages/native/host/Cargo.toml -- -D warn
 
 The verification script installs the exact tarballs into fresh external JSX and TSX projects. It audits the package and Cargo graphs, checks JSX types, builds both profiles, and verifies worker events, keyed updates, and the compiled subtotal. The Stage 2 GitHub workflow runs the packed consumer checks on macOS arm64 and attaches the tarballs to the run.
 
-To check the Stage 3 typed API and its GPUI worker from a fresh consumer, run `bun scripts/native-stage3.mjs --artifacts dist/native/stage3-0.2.6 --verify=desktop`. The native window interactions are exercised separately with the Orders Desk fixture.
+To check the Stage 3 typed API and its GPUI worker from a fresh consumer, run `bun scripts/native-stage3.mjs --artifacts dist/native/stage3-0.2.10 --verify=desktop`. The native window interactions are exercised separately with the Orders Desk fixture.
 
 The compatibility fixture records the exact packages and Node features exercised by the built worker. The external Vite fixture compares the web output before and after adding the native adapter and tests rejection of a server-only import. A separate external JoinBud fixture exercises a guarded route, service scope, a shared signal, and form validation.
 

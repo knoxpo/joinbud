@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="JoinBud Orders Desk (ARM64)" Manufacturer="JoinBud Contributors"
+      Version="$(var.Version)" Language="1033" InstallerVersion="500" Scope="perUser"
+      UpgradeCode="{0E1B1858-25F4-4139-86F8-CAC3F9524DCE}">
+    <MajorUpgrade Schedule="afterInstallInitialize"
+        DowngradeErrorMessage="A newer version of JoinBud Orders Desk (ARM64) is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="JoinBud Orders Desk (ARM64)">
+          <Directory Id="Licenses" Name="licenses" />
+          <Directory Id="Resources" Name="resources">
+            <Directory Id="Runtime" Name="runtime" />
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="OrdersDeskShortcut" Guid="*" Bitness="always64">
+        <Shortcut Id="OrdersDeskStartMenu" Name="JoinBud Orders Desk (ARM64)"
+            Target="[#OrdersDeskLauncher]" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\JoinBud\Orders Desk\ARM64" Name="StartMenu"
+            Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="OrdersDesk" Title="JoinBud Orders Desk (ARM64)" Level="1">
+      <ComponentGroupRef Id="OrdersDeskPayload" />
+      <ComponentRef Id="OrdersDeskShortcut" />
+    </Feature>
+  </Package>
+</Wix>

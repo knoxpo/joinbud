@@ -67,6 +67,7 @@
     "pack:native:stage3": "bun scripts/native-stage3.mjs",
     "pack:native:macos": "bun scripts/native-macos-installer.mjs",
     "pack:native:linux": "bun scripts/native-linux-installer.mjs",
+    "pack:native:windows": "bun scripts/native-windows-installer.mjs",
     "verify:native:stage3": "bun scripts/native-stage3.mjs --verify=all"
   },
   "devDependencies": {

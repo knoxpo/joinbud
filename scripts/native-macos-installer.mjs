@@ -52,7 +52,10 @@ if (values.help) {
   process.exit(0);
 }
 
-assert.equal(`${process.platform}/${process.arch}`, 'darwin/arm64', 'Build on macOS arm64');
+const architecture = process.arch;
+const machoArchitecture = { arm64: 'arm64', x64: 'x86_64' }[architecture];
+assert(process.platform === 'darwin' && machoArchitecture, 'Build with macOS arm64 or x64 Bun');
+const platform = `darwin-${architecture}`;
 assert.equal(Bun.version, '1.4.5');
 assert(
   values.artifacts && values['node-dist'] && values.destination,
@@ -109,8 +112,8 @@ async function readRelease() {
 function checkMachO(path) {
   assert.equal(
     query('/usr/bin/lipo', ['-archs', path]),
-    'arm64',
-    `${basename(path)} must be arm64`,
+    machoArchitecture,
+    `${basename(path)} must be ${machoArchitecture}`,
   );
   const libraries = query('/usr/bin/otool', ['-L', path]);
   for (const line of libraries.split('\n').slice(1)) {
@@ -121,7 +124,11 @@ function checkMachO(path) {
     );
   }
   const loadCommands = query('/usr/bin/otool', ['-l', path]);
-  const version = /^\s*minos\s+(\d+\.\d+(?:\.\d+)?)\s*$/m.exec(loadCommands)?.[1];
+  const version =
+    /^\s*minos\s+(\d+\.\d+(?:\.\d+)?)\s*$/m.exec(loadCommands)?.[1] ??
+    /^\s*cmd LC_VERSION_MIN_MACOSX\s*\n\s*cmdsize \d+\s*\n\s*version (\d+\.\d+(?:\.\d+)?)\s*$/m.exec(
+      loadCommands,
+    )?.[1];
   assert(version, `No Mach-O deployment target for ${basename(path)}`);
   return version;
 }
@@ -198,7 +205,7 @@ async function buildPackage(payload, scratch, output, version, minimumVersion) {
     `<?xml version="1.0" encoding="UTF-8"?>
 <installer-gui-script minSpecVersion="2">
   <title>${displayName} ${version}</title>
-  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+  <options customize="never" require-scripts="false" hostArchitectures="${machoArchitecture}"/>
   <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
   <allowed-os-versions><os-version min="${minimumVersion}"/></allowed-os-versions>
   <choices-outline><line choice="orders-desk"/></choices-outline>
@@ -262,7 +269,7 @@ try {
   delete process.env.NODE_PATH;
   assert.equal(
     query(buildRuntime, ['-p', '[process.versions.node,process.platform,process.arch].join(" ")']),
-    `${runtimeVersion} darwin arm64`,
+    `${runtimeVersion} darwin ${architecture}`,
   );
   const { installFixture, packedNativeEnv } = await import('./native-stage2.mjs');
   const env = {
@@ -288,7 +295,7 @@ try {
   assert.match(generation, /^build-[A-Za-z0-9]+$/);
   const compiled = join(buildRoot, generation);
   const manifest = await json(join(compiled, 'manifest.json'));
-  assert.equal(manifest.platform, 'darwin-arm64');
+  assert.equal(manifest.platform, platform);
   assert.equal(manifest.runtime.version, runtimeVersion);
   assert.equal(manifest.renderer.name, 'gpui');
   assert.equal(manifest.rust.host, 'joinbud-native-host');
@@ -344,7 +351,7 @@ try {
 
   const deliverables = join(scratch, 'deliverables');
   await mkdir(deliverables);
-  const pkg = `JoinBud-Orders-Desk-${version}-macos-arm64.pkg`;
+  const pkg = `JoinBud-Orders-Desk-${version}-macos-${architecture}.pkg`;
   const output = join(deliverables, pkg);
   await buildPackage(payload, scratch, output, version, minimumVersion);
   const packageSha256 = await sha256(output);
@@ -375,7 +382,7 @@ try {
     writeFile(join(deliverables, 'installer-build.json'), `${JSON.stringify(receipt, null, 2)}\n`),
   ]);
   await rename(deliverables, destination);
-  console.log(`macOS arm64 installer: ${join(destination, pkg)}`);
+  console.log(`macOS ${architecture} installer: ${join(destination, pkg)}`);
 } finally {
   await rm(clean, { recursive: true, force: true });
   if (scratch) await rm(scratch, { recursive: true, force: true });

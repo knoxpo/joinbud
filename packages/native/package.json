@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/native",
-  "version": "0.2.6",
+  "version": "0.2.10",
   "description": "JoinBud Native standalone React-to-GPUI tooling",
   "license": "MIT OR Apache-2.0",
   "type": "module",

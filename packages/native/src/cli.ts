@@ -29,7 +29,15 @@ import {
 const root = realpathSync(process.cwd());
 const out = join(root, '.joinbud', 'native');
 const host = fileURLToPath(new URL('../host/', import.meta.url));
-const toolchain = '1.100.1';
+const toolchain =
+  process.platform === 'win32' && process.arch === 'arm64'
+    ? '1.100.1-aarch64-pc-windows-msvc'
+    : '1.100.1';
+// The Intel Node runtime can build on either Mac architecture using the installed Rust toolchain.
+const rustTarget =
+  process.platform === 'darwin' && process.arch === 'x64' ? 'x86_64-apple-darwin' : undefined;
+const cargoTargetArgs = rustTarget ? ['--target', rustTarget] : [];
+const cargoDebugDir = rustTarget ? join(rustTarget, 'debug') : 'debug';
 const executableSuffix = process.platform === 'win32' ? '.exe' : '';
 const hostBinary = `joinbud-native-host${executableSuffix}`;
 const calculationName = 'joinbud-calculation';
@@ -139,6 +147,7 @@ path = "generated.rs"
         [
           'build',
           '--offline',
+          ...cargoTargetArgs,
           '--manifest-path',
           join(generation, 'Cargo.toml'),
           '--target-dir',
@@ -149,23 +158,29 @@ path = "generated.rs"
         cargoEnv,
       );
       await copyFile(
-        join(calculatorTarget, 'debug', calculationBinary),
+        join(calculatorTarget, cargoDebugDir, calculationBinary),
         join(generation, calculationBinary),
         constants.COPYFILE_FICLONE,
       );
       await rm(calculatorTarget, { recursive: true });
     }
-    command(cargo, ['build', '--locked', '--target-dir', hostTarget], host, false, cargoEnv);
+    command(
+      cargo,
+      ['build', '--locked', ...cargoTargetArgs, '--target-dir', hostTarget],
+      host,
+      false,
+      cargoEnv,
+    );
     const cargoTree = command(
       cargo,
-      ['tree', '--locked', '--edges', 'normal,build'],
+      ['tree', '--locked', ...cargoTargetArgs, '--edges', 'normal,build'],
       host,
       true,
       cargoEnv,
     );
     await Promise.all([
       copyFile(
-        join(hostTarget, 'debug', hostBinary),
+        join(hostTarget, cargoDebugDir, hostBinary),
         join(generation, hostBinary),
         constants.COPYFILE_FICLONE,
       ),
@@ -288,9 +303,18 @@ async function main(args: string[]) {
     return;
   }
   const target = `${process.platform}/${process.arch}`;
-  if (!['darwin/arm64', 'linux/x64', 'linux/arm64', 'win32/x64'].includes(target)) {
+  if (
+    ![
+      'darwin/arm64',
+      'darwin/x64',
+      'linux/x64',
+      'linux/arm64',
+      'win32/x64',
+      'win32/arm64',
+    ].includes(target)
+  ) {
     throw new Error(
-      'JoinBud Native desktop builds target macOS arm64, Linux x64/arm64 (X11), and Windows x64',
+      'JoinBud Native desktop builds target macOS x64/arm64, Linux x64/arm64 (X11), and Windows x64/arm64',
     );
   }
   const initial = await buildProject(project, prepared);

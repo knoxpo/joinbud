@@ -96,10 +96,15 @@ if (import.meta.main) {
     const { verifyStage3ApiFixture } = await import('../tests/native/stage3-api-fixture.mjs');
     if (mode === 'desktop' || mode === 'all') {
       assert(
-        ['darwin/arm64', 'linux/x64', 'linux/arm64', 'win32/x64'].includes(
-          `${process.platform}/${process.arch}`,
-        ),
-        'Stage 3 desktop builds target macOS arm64, Linux x64/arm64 (X11), and Windows x64',
+        [
+          'darwin/arm64',
+          'darwin/x64',
+          'linux/x64',
+          'linux/arm64',
+          'win32/x64',
+          'win32/arm64',
+        ].includes(`${process.platform}/${process.arch}`),
+        'Stage 3 desktop builds target macOS x64/arm64, Linux x64/arm64 (X11), and Windows x64/arm64',
       );
       await withStage3Fixture({ artifacts, mode: 'desktop' }, verifyStage3ApiFixture);
     }

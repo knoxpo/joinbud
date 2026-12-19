@@ -50,7 +50,13 @@ if (values.help) {
   process.exit(0);
 }
 
-assert.equal(`${process.platform}/${process.arch}`, 'linux/x64', 'Build on Debian 12 amd64');
+const architecture = {
+  x64: { debian: 'amd64', elfMachine: 'Advanced Micro Devices X86-64' },
+  arm64: { debian: 'arm64', elfMachine: 'AArch64' },
+}[process.arch];
+assert(process.platform === 'linux' && architecture, 'Build on Debian 12 amd64 or arm64');
+const target = `linux-${process.arch}`;
+const distributionName = `Debian 12 ${architecture.debian}`;
 assert.equal(Bun.version, '1.4.5');
 assert(
   values.artifacts && values['node-dist'] && values.destination,
@@ -103,8 +109,13 @@ async function stageExecutable(from, to) {
   const headers = query('/usr/bin/readelf', ['--file-header', from], {
     env: { ...process.env, LC_ALL: 'C' },
   });
-  assert.match(headers, /Class:\s+ELF64/);
-  assert.match(headers, /Machine:\s+Advanced Micro Devices X86-64/);
+  assert.match(headers, /^[ \t]*Class:[ \t]+ELF64$/m, `${from} must use ELF64`);
+  assert.match(headers, /^[ \t]*Data:[ \t]+.*little endian$/m, `${from} must be little-endian`);
+  assert.equal(
+    /^[ \t]*Machine:[ \t]+(.+)$/m.exec(headers)?.[1],
+    architecture.elfMachine,
+    `${from} must target ${target}`,
+  );
   await copyFile(from, to);
   await chmod(to, 0o755);
 }
@@ -139,7 +150,7 @@ async function dependencies(scratch, executables) {
   await mkdir(join(scratch, 'debian'));
   await writeFile(
     join(scratch, 'debian/control'),
-    `Source: ${packageName}\n\nPackage: ${packageName}\nArchitecture: amd64\nDescription: JoinBud Orders Desk\n`,
+    `Source: ${packageName}\n\nPackage: ${packageName}\nArchitecture: ${architecture.debian}\nDescription: JoinBud Orders Desk\n`,
   );
   const shlibs = query(
     '/usr/bin/dpkg-shlibdeps',
@@ -176,10 +187,14 @@ assert.equal(
   version,
   'Archive version must match the fixture',
 );
-assert.equal(query('/usr/bin/dpkg', ['--print-architecture']), 'amd64');
+assert.equal(
+  query('/usr/bin/dpkg', ['--print-architecture']),
+  architecture.debian,
+  `dpkg architecture must match the running build process (${target})`,
+);
 const distribution = await readFile('/etc/os-release', 'utf8');
-assert.match(distribution, /^ID=debian$/m, 'Build on Debian 12 amd64');
-assert.match(distribution, /^VERSION_ID="?12"?$/m, 'Build on Debian 12 amd64');
+assert.match(distribution, /^ID=debian$/m, `Build on ${distributionName}`);
+assert.match(distribution, /^VERSION_ID="?12"?$/m, `Build on ${distributionName}`);
 process.umask(0o022);
 
 const sourceNode = join(nodeDist, 'bin', 'node');
@@ -199,7 +214,7 @@ try {
   delete process.env.NODE_PATH;
   assert.equal(
     query(buildNode, ['-p', '[process.versions.node,process.platform,process.arch].join(" ")']),
-    `${runtimeVersion} linux x64`,
+    `${runtimeVersion} linux ${process.arch}`,
   );
   const { installFixture, packedNativeEnv } = await import('./native-stage2.mjs');
   const packedEnv = packedNativeEnv();
@@ -226,7 +241,7 @@ try {
   assert.match(generation, /^build-[A-Za-z0-9]+$/);
   const compiled = join(buildRoot, generation);
   const manifest = await json(join(compiled, 'manifest.json'));
-  assert.equal(manifest.platform, 'linux-x64');
+  assert.equal(manifest.platform, target);
   assert.equal(manifest.runtime.version, runtimeVersion);
   assert.equal(manifest.renderer.name, 'gpui');
   assert.equal(manifest.rust.host, 'joinbud-native-host');
@@ -272,7 +287,7 @@ try {
   await Promise.all([
     writeFile(
       control,
-      `Package: ${packageName}\nVersion: ${version}\nSection: x11\nPriority: optional\nArchitecture: amd64\nMaintainer: JoinBud Contributors\nInstalled-Size: ${installedSize}\nDepends: ${depends}\nRecommends: ${recommends}\nDescription: JoinBud Orders Desk\n A native GPUI Orders Desk for X11 with the Node.js runtime, React worker,\n and Rust subtotal calculator bundled.\n`,
+      `Package: ${packageName}\nVersion: ${version}\nSection: x11\nPriority: optional\nArchitecture: ${architecture.debian}\nMaintainer: JoinBud Contributors\nInstalled-Size: ${installedSize}\nDepends: ${depends}\nRecommends: ${recommends}\nDescription: JoinBud Orders Desk\n A native GPUI Orders Desk for X11 with the Node.js runtime, React worker,\n and Rust subtotal calculator bundled.\n`,
     ),
     writeFile(
       desktop,
@@ -291,18 +306,18 @@ try {
 
   const deliverables = join(scratch, 'deliverables');
   await mkdir(deliverables);
-  const name = `JoinBud-Orders-Desk-${version}-linux-x64.deb`;
+  const name = `JoinBud-Orders-Desk-${version}-${target}.deb`;
   const output = join(deliverables, name);
   execFileSync('/usr/bin/dpkg-deb', ['--root-owner-group', '--build', payload, output], {
     stdio: 'inherit',
   });
-  assert.equal(query('/usr/bin/dpkg-deb', ['-f', output, 'Architecture']), 'amd64');
+  assert.equal(query('/usr/bin/dpkg-deb', ['-f', output, 'Architecture']), architecture.debian);
   assert.equal(query('/usr/bin/dpkg-deb', ['-f', output, 'Version']), version);
   const digest = await sha256(output);
   const receipt = {
     version,
     platform: manifest.platform,
-    distribution: 'Debian 12 amd64',
+    distribution: distributionName,
     displayServer: 'X11',
     packageName,
     desktopId,
@@ -327,7 +342,7 @@ try {
     writeFile(join(deliverables, 'installer-build.json'), `${JSON.stringify(receipt, null, 2)}\n`),
   ]);
   await rename(deliverables, destination);
-  console.log(`Linux x64 installer: ${join(destination, name)}`);
+  console.log(`Linux ${process.arch} installer: ${join(destination, name)}`);
 } finally {
   await rm(consumer, { recursive: true, force: true });
   if (scratch) await rm(scratch, { recursive: true, force: true });

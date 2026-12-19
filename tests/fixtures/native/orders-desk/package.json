@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@joinbud/native": "0.2.6",
+    "@joinbud/native": "0.2.10",
     "@joinbud/native-react": "0.2.0",
     "react": "19.3.1"
   },

@@ -15,7 +15,7 @@
     "test:server": "node verify-server.mjs"
   },
   "dependencies": {
-    "@joinbud/native": "0.2.6",
+    "@joinbud/native": "0.2.10",
     "@joinbud/native-api": "0.3.0",
     "@joinbud/native-react": "0.2.0",
     "@joinbud/native-server": "0.3.0",

@@ -12,7 +12,7 @@
   "dependencies": {
     "@joinbud/di": "^0.1.1",
     "@joinbud/forms": "^0.1.1",
-    "@joinbud/native": "0.2.6",
+    "@joinbud/native": "0.2.10",
     "@joinbud/native-joinbud": "0.2.0",
     "@joinbud/native-react": "0.2.0",
     "@joinbud/react": "^0.1.1",
