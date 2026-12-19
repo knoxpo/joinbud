@@ -87,6 +87,7 @@ jobs:
           fi
           sort -u links | grep '^https://' > urls
           test -s urls
-          xargs -P 16 -n 1 sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" "$0"); [ "$code" = 200 ] || { echo "::error::$code $0"; exit 1; }' < urls || status=1
+          # A page can answer 503 for a moment right after a deployment, so ask up to three times.
+          xargs -P 16 -n 1 sh -c 'for wait in 0 5 15; do sleep "$wait"; code=$(curl -s -o /dev/null -w "%{http_code}" "$0"); [ "$code" = 200 ] && exit 0; done; echo "::error::$code $0"; exit 1' < urls || status=1
           echo "Checked $(wc -l < urls) links."
           exit $status
