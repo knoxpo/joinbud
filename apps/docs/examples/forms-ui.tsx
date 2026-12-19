@@ -3,11 +3,13 @@ import { array, field, form, group, type ValueOf } from '@joinbud/forms';
 import { handleSubmit, useField } from '@joinbud/forms/react';
 import {
   BoundField,
+  Field as BuiltInField,
   Button,
   createFormUI,
   DefaultSelect,
   FieldArray,
   FieldArrayItem,
+  preloadFormWidgets,
 } from '@joinbud/forms/ui';
 import { renderToString } from 'react-dom/server';
 
@@ -100,10 +102,29 @@ lines.reorder(2, 0);
 lines.removeLast();
 // #endregion
 
+// #region preload
+// The built-in date, select, multi-select, radio, rich text and matrix widgets load the first
+// time a field of their kind renders, and show a disabled placeholder until then. Load them
+// ahead of time to skip the placeholder, and always before a synchronous server render.
+await preloadFormWidgets(['date', 'select']);
+// #endregion
+
 try {
   if (lines.at(0) !== travel || !renderToString(<InvoiceForm />).includes('Travel')) {
     throw new Error('Invoice renderer lost the moved line');
   }
+  const notes = form({
+    structure: field<string>({ ui: { kind: 'richText', label: 'Notes' } }),
+    initialValue: () => 'Net 30',
+  });
+  const pending = renderToString(<BuiltInField node={notes} />);
+  await preloadFormWidgets(['richText']);
+  const ready = renderToString(<BuiltInField node={notes} />);
+  notes.dispose();
+  if (!pending.includes('data-joinbud-widget="pending"') || !pending.includes('Notes'))
+    throw new Error('A widget that has not loaded should render its label and a placeholder');
+  if (ready.includes('data-joinbud-widget="pending"') || !ready.includes('Net 30'))
+    throw new Error('A preloaded widget should render at once');
 } finally {
   invoice.dispose();
 }

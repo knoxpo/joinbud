@@ -2813,11 +2813,15 @@
   {
     "name": "DefaultSelect",
     "description": "Built-in select renderer that a project can wrap with its own styling.",
-    "signature": "DefaultSelect: typeof Select",
-    "notes": [],
+    "signature": "export declare function DefaultSelect<TData>(props: SelectWidgetProps<TData>): import(\"react\").JSX.Element;",
+    "notes": [
+      "@typeParam TData - Optional data carried by each choice.",
+      "@param props - Value, options and control attributes supplied by the field.",
+      "@returns A native select, or the searchable list for rich, tree and lookup choices."
+    ],
     "packageName": "@joinbud/forms/ui",
     "interfaceTable": false,
-    "runtimeEntry": false,
+    "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
   },
@@ -3102,7 +3106,7 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
   },
   {
     "name": "FieldArray",
@@ -5514,6 +5518,17 @@
     "examples": []
   },
   {
+    "name": "LazyWidgetKind",
+    "description": "A built-in widget kind that loads on first use.",
+    "signature": "export type LazyWidgetKind = keyof typeof loaders;",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "LEAVE_CONFIRMATION",
     "description": "Runtime identity for the application's leave-confirmation UI; the interface alone is not a DI key.",
     "signature": "LEAVE_CONFIRMATION: Token<LeaveConfirmation>",
@@ -7823,6 +7838,20 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/streaming"]
+  },
+  {
+    "name": "preloadFormWidgets",
+    "description": "Load built-in widgets before they are needed, so their fields render without a placeholder.\nAwait it before a synchronous server render that includes these kinds.",
+    "signature": "export declare function preloadFormWidgets(kinds?: readonly LazyWidgetKind[]): Promise<void>;",
+    "notes": [
+      "@param kinds - Widget kinds to load. Defaults to every kind that loads on first use.",
+      "@returns A promise that settles when the widgets are ready."
+    ],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/forms-ui"]
   },
   {
     "name": "PreparedDocument",

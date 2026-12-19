@@ -352,6 +352,10 @@ function RichChoice<TData>({
   );
 }
 
+/** Built-in select renderer that a project can wrap with its own styling.
+ * @typeParam TData - Optional data carried by each choice.
+ * @param props - Value, options and control attributes supplied by the field.
+ * @returns A native select, or the searchable list for rich, tree and lookup choices. */
 export function DefaultSelect<TData>(props: SelectWidgetProps<TData>) {
   if (props.layout === 'native' && !props.tree && !props.search) return <NativeSelect {...props} />;
   return (

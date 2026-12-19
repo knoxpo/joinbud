@@ -30,6 +30,18 @@ Choice slots can add app components before and after an option's text in the lis
 
 Use `createFormUI` once in a shared app module to set default widgets and named variants. A placement can supply its own `widget` to override either. The CLI can copy the complete implementations into the app. See [CLI reference](../cli.md#joinbud-forms).
 
+## Widgets that load on first use
+
+The text, textarea, telephone, file, checkbox, switch, number and currency widgets are part of the code loaded with the page. The larger built-in widgets (date, select, multi-select, radio, rich text and matrix) load the first time a field of their kind renders. A form with only text fields never downloads the calendar or the markdown editor.
+
+While a widget loads, its field shows the label, description and errors with a disabled placeholder in the control's place. To skip the placeholder, load the kinds a screen needs before it renders, for example from a route resolver:
+
+::example forms-ui#preload
+
+A synchronous server render such as `renderToString` cannot wait for a widget, so it emits the placeholder for any kind that has not loaded. Await `preloadFormWidgets()` once at server start to render every built-in widget on the server. A streaming render waits for the widget by itself.
+
+A kind you replace through `createFormUI` never loads its built-in widget.
+
 ## Headless usage
 
 The core `@joinbud/forms` entry includes the signal model. `@joinbud/forms/react` includes the React bindings. These entries have no dependency on the optional UI or its stylesheet.

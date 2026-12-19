@@ -1,7 +1,7 @@
 import '@joinbud/forms/ui/styles.css';
 import { field, form, group } from '@joinbud/forms';
 import { handleSubmit } from '@joinbud/forms/react';
-import { Field } from '@joinbud/forms/ui';
+import { Field, preloadFormWidgets } from '@joinbud/forms/ui';
 import { useSignalValue } from '@joinbud/react';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -56,4 +56,6 @@ function DateFixture() {
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing fixture root');
+// The test reads the date control at once; load it so no step meets a placeholder.
+await preloadFormWidgets(['date']);
 createRoot(root).render(<DateFixture />);

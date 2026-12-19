@@ -1,14 +1,16 @@
-import { type JSXElementConstructor, useEffect, useId, useRef, useState } from 'react';
+import {
+  type JSXElementConstructor,
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import type { FieldUI, FieldUIFor, FormNode } from '../index.js';
 import { type FieldBinding, useField } from '../react.js';
 import type { ChoiceSlots, FormUIOptions, FormWidgets, ValueWidgetProps } from './types.js';
-import {
-  DefaultMultiSelect,
-  DefaultRadio,
-  DefaultSelect as Select,
-} from './widgets/choice/choice.js';
 import { useChoiceOptions } from './widgets/choice/options.js';
-import { DateWidget } from './widgets/input/date.js';
 import {
   CheckboxWidget,
   CurrencyWidget,
@@ -19,8 +21,6 @@ import {
   TextareaWidget,
   TextWidget,
 } from './widgets/input/index.js';
-import { DefaultMatrix } from './widgets/matrix/matrix.js';
-import { RichTextWidget } from './widgets/rich-text/index.js';
 
 export type {
   ArrayButtonProps,
@@ -33,27 +33,73 @@ export type { ButtonProps } from './button.js';
 export { Button } from './button.js';
 export * from './types.js';
 
-/** Built-in select renderer that a project can wrap with its own styling. */
-export const DefaultSelect = Select;
+export { DefaultSelect } from './widgets/choice/select.js';
 
-const defaults: FormWidgets = {
+type Widget = JSXElementConstructor<never>;
+
+// The larger built-in widgets load the first time a field of their kind renders, so a form pays
+// only for the kinds it shows. A kind the project replaces never loads its built-in widget.
+const loaders = {
+  date: () => import('./widgets/input/date.js').then((module) => module.DateWidget),
+  richText: () => import('./widgets/rich-text/index.js').then((module) => module.RichTextWidget),
+  select: () => import('./widgets/choice/select.js').then((module) => module.DefaultSelect),
+  multiSelect: () =>
+    import('./widgets/choice/select.js').then((module) => module.DefaultMultiSelect),
+  radio: () => import('./widgets/choice/radio.js').then((module) => module.DefaultRadio),
+  matrix: () => import('./widgets/matrix/matrix.js').then((module) => module.DefaultMatrix),
+} satisfies Partial<Record<keyof FormWidgets, () => Promise<unknown>>>;
+
+/** A built-in widget kind that loads on first use. */
+export type LazyWidgetKind = keyof typeof loaders;
+
+// Once loaded, a widget renders directly: no placeholder, also in a synchronous server render.
+const loaded = new Map<LazyWidgetKind, Widget>();
+const pending = new Map<LazyWidgetKind, Promise<Widget>>();
+function load(kind: LazyWidgetKind): Promise<Widget> {
+  let request = pending.get(kind);
+  if (!request) {
+    request = (loaders[kind]() as Promise<Widget>).then((widget) => {
+      loaded.set(kind, widget);
+      return widget;
+    });
+    pending.set(kind, request);
+  }
+  return request;
+}
+const deferred = Object.fromEntries(
+  (Object.keys(loaders) as LazyWidgetKind[]).map((kind) => [
+    kind,
+    lazy(() => load(kind).then((widget) => ({ default: widget as JSXElementConstructor<object> }))),
+  ]),
+) as unknown as Record<LazyWidgetKind, Widget>;
+
+/** Load built-in widgets before they are needed, so their fields render without a placeholder.
+ * Await it before a synchronous server render that includes these kinds.
+ * @param kinds - Widget kinds to load. Defaults to every kind that loads on first use.
+ * @returns A promise that settles when the widgets are ready. */
+export async function preloadFormWidgets(
+  kinds: readonly LazyWidgetKind[] = Object.keys(loaders) as LazyWidgetKind[],
+): Promise<void> {
+  await Promise.all(kinds.map(load));
+}
+
+const eager: Partial<FormWidgets> = {
   text: TextWidget,
   textarea: TextareaWidget,
   tel: TelWidget,
-  date: DateWidget,
   file: FileWidget,
   checkbox: CheckboxWidget,
   switch: SwitchWidget,
-  richText: RichTextWidget,
   number: NumberWidget,
   currency: CurrencyWidget,
-  select: DefaultSelect,
-  multiSelect: DefaultMultiSelect,
-  radio: DefaultRadio,
-  matrix: DefaultMatrix,
 };
 
-type Widget = JSXElementConstructor<never>;
+function builtInWidget(kind: keyof FormWidgets): Widget | undefined {
+  return kind in loaders
+    ? (loaded.get(kind as LazyWidgetKind) ?? deferred[kind as LazyWidgetKind])
+    : (eager[kind] as Widget | undefined);
+}
+
 type RegisterDraft = NonNullable<FieldBinding<unknown>['registerDraft']>;
 
 interface Placement<T, TData> {
@@ -222,7 +268,7 @@ export function createFormUI(options: FormUIOptions = {}): FieldComponents {
     const Widget =
       widget ??
       (variant?.kind === kind ? variant.widget : undefined) ??
-      (kind === 'custom' ? undefined : (widgets?.[kind] ?? defaults[kind]));
+      (kind === 'custom' ? undefined : (widgets?.[kind] ?? builtInWidget(kind)));
     if (!Widget)
       throw new Error(`No Joinbud widget is registered for "${current.variant ?? kind}".`);
 
@@ -279,7 +325,25 @@ export function createFormUI(options: FormUIOptions = {}): FieldComponents {
             {current.label}
           </label>
         )}
-        {child}
+        {Widget === deferred[kind as LazyWidgetKind] ? (
+          // Holds the control's place and its label target while the built-in widget loads.
+          <Suspense
+            fallback={
+              <input
+                id={base.control.id}
+                className="joinbud-field-pending"
+                data-joinbud-widget="pending"
+                data-joinbud-input="joinbud-input"
+                aria-busy="true"
+                disabled
+              />
+            }
+          >
+            {child}
+          </Suspense>
+        ) : (
+          child
+        )}
         {current.description && (
           <div className="joinbud-field-description" id={descriptionId}>
             {current.description}

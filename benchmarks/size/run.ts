@@ -122,11 +122,14 @@ for (const scenario of scenarios) {
 }
 
 const formBaselineGzip = 9141;
+// React and react-dom are part of these audit bundles, so the figure is not an increment.
+const formUITextBudget = 17_500;
 const formBundles = [];
 for (const [kind, entry] of [
   ['core', 'apps/invoice/src/forms-size.ts'],
   ['binding', 'apps/invoice/src/forms-binding-size.ts'],
   ['ui', 'apps/invoice/src/Editor.tsx'],
+  ['ui-text', 'apps/invoice/src/forms-ui-text-size.tsx'],
 ] as const) {
   const result = await build({
     configFile: false,
@@ -147,13 +150,42 @@ for (const [kind, entry] of [
   );
   const ui = modules.filter((id) => /\/packages\/forms\/dist\/ui\//.test(id));
   const css = result.output.filter((asset) => asset.fileName.endsWith('.css'));
-  assert.equal(ui.length > 0, kind === 'ui', `Unexpected Forms UI modules in ${kind}`);
+  const usesUI = kind === 'ui' || kind === 'ui-text';
+  assert.equal(ui.length > 0, usesUI, `Unexpected Forms UI modules in ${kind}`);
   assert.equal(css.length > 0, kind === 'ui', `Unexpected CSS assets in ${kind}`);
   if (kind === 'core') {
     assert(!modules.some((id) => /\/packages\/react\/|(?:^|\/)react(?:-dom)?(?:[@/]|$)/.test(id)));
   }
   const gzip = chunks.reduce((sum, chunk) => sum + gzipSync(chunk.code, { level: 9 }).length, 0);
-  formBundles.push({ kind, gzip, css: css.map((asset) => asset.fileName), uiModules: ui.length });
+  // Code loaded with the page: the entry chunk and every chunk it imports statically. Widgets
+  // that load on first use are in the remaining chunks.
+  const initial = new Set(chunks.filter((chunk) => chunk.isEntry));
+  for (const chunk of initial)
+    for (const name of chunk.imports) {
+      const imported = chunks.find((candidate) => candidate.fileName === name);
+      if (imported) initial.add(imported);
+    }
+  const initialGzip = [...initial].reduce(
+    (sum, chunk) => sum + gzipSync(chunk.code, { level: 9 }).length,
+    0,
+  );
+  if (kind === 'ui-text') {
+    const eager = [...initial].flatMap((chunk) => Object.keys(chunk.modules));
+    const deferred = /\/forms\/dist\/ui\/widgets\/(?:input\/date|rich-text|matrix|choice\/select)/;
+    assert(!eager.some((id) => deferred.test(id.replaceAll('\\', '/'))), 'Deferred widget loaded');
+    assert(
+      initialGzip <= formUITextBudget,
+      `Text-only Form UI loads ${initialGzip} gzip bytes; the budget is ${formUITextBudget}`,
+    );
+    console.log(`Form UI, text fields only: ${initialGzip} gzip bytes / ${formUITextBudget}`);
+  }
+  formBundles.push({
+    kind,
+    gzip,
+    initialGzip,
+    css: css.map((asset) => asset.fileName),
+    uiModules: ui.length,
+  });
   if (kind === 'core')
     console.log(`Forms core: ${gzip} gzip bytes (${gzip - formBaselineGzip} vs pre-UI fixture)`);
 }
