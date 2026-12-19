@@ -24,7 +24,13 @@ macro_rules! files {
 }
 
 type Files = &'static [(&'static str, &'static str)];
-const INPUT: Files = files!("input/index.tsx", "input/decimal.ts", "input/style.css");
+const INPUT: Files = files!("input/index.tsx", "input/style.css");
+const NUMBER: Files = files!(
+    "input/number.tsx",
+    "input/index.tsx",
+    "input/decimal.ts",
+    "input/style.css"
+);
 const DATE: Files = files!("input/date.tsx", "input/calendar.ts", "input/style.css");
 const RICH: Files = files!(
     "rich-text/index.tsx",
@@ -58,14 +64,14 @@ struct Source {
 
 fn source(kind: &str) -> Option<Source> {
     let (kind, module, symbol, files): (_, _, _, &'static [Files]) = match kind {
-        "text" | "textarea" | "tel" | "number" | "currency" | "checkbox" | "switch" | "file" => {
+        "number" => ("number", "input/number.js", "NumberWidget", &[NUMBER]),
+        "currency" => ("currency", "input/number.js", "CurrencyWidget", &[NUMBER]),
+        "text" | "textarea" | "tel" | "checkbox" | "switch" | "file" => {
             let (kind, symbol) = match kind {
                 "text" => ("text", "TextWidget"),
                 "textarea" => ("textarea", "TextareaWidget"),
                 "tel" => ("tel", "TelWidget"),
                 "file" => ("file", "FileWidget"),
-                "number" => ("number", "NumberWidget"),
-                "currency" => ("currency", "CurrencyWidget"),
                 "checkbox" => ("checkbox", "CheckboxWidget"),
                 _ => ("switch", "SwitchWidget"),
             };

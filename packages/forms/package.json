@@ -34,6 +34,26 @@
     "./ui/styles.css": {
       "types": "./dist/ui/styles.d.ts",
       "default": "./dist/ui/styles.css"
+    },
+    "./ui/styles/base.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/base.css"
+    },
+    "./ui/styles/input.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/input.css"
+    },
+    "./ui/styles/choice.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/choice.css"
+    },
+    "./ui/styles/matrix.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/matrix.css"
+    },
+    "./ui/styles/rich-text.css": {
+      "types": "./dist/ui/styles.d.ts",
+      "default": "./dist/ui/styles/rich-text.css"
     }
   },
   "scripts": {

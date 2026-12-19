@@ -32,7 +32,7 @@ Use `createFormUI` once in a shared app module to set default widgets and named 
 
 ## Widgets that load on first use
 
-The text, textarea, telephone, file, checkbox, switch, number and currency widgets are part of the code loaded with the page. The larger built-in widgets (date, select, multi-select, radio, rich text and matrix) load the first time a field of their kind renders. A form with only text fields never downloads the calendar or the markdown editor.
+The text, textarea, telephone, file, checkbox and switch widgets are part of the code loaded with the page. The other built-in widgets (number, currency, date, select, multi-select, radio, rich text and matrix) load the first time a field of their kind renders. A form with only text fields never downloads the calendar or the markdown editor.
 
 While a widget loads, its field shows the label, description and errors with a disabled placeholder in the control's place. To skip the placeholder, load the kinds a screen needs before it renders, for example from a route resolver:
 
@@ -41,6 +41,23 @@ While a widget loads, its field shows the label, description and errors with a d
 A synchronous server render such as `renderToString` cannot wait for a widget, so it emits the placeholder for any kind that has not loaded. Await `preloadFormWidgets()` once at server start to render every built-in widget on the server. A streaming render waits for the widget by itself.
 
 A kind you replace through `createFormUI` never loads its built-in widget.
+
+## Loading only the styles you use
+
+`@joinbud/forms/ui/styles.css` contains the styles of every built-in widget. To load less, import the parts a screen renders. Always include `base.css`:
+
+| Stylesheet                               | Needed for                                                                   |
+| ---------------------------------------- | ---------------------------------------------------------------------------- |
+| `@joinbud/forms/ui/styles/base.css`      | Field layout, labels, errors, buttons and repeatable rows                    |
+| `@joinbud/forms/ui/styles/input.css`     | Text, textarea, telephone, number, currency, checkbox, switch, file and date |
+| `@joinbud/forms/ui/styles/choice.css`    | Select, multi-select and radio, and the month and year menus of a date field |
+| `@joinbud/forms/ui/styles/matrix.css`    | Matrix                                                                       |
+| `@joinbud/forms/ui/styles/rich-text.css` | Rich text                                                                    |
+
+```ts
+import '@joinbud/forms/ui/styles/base.css';
+import '@joinbud/forms/ui/styles/input.css';
+```
 
 ## Headless usage
 

@@ -123,7 +123,7 @@ for (const scenario of scenarios) {
 
 const formBaselineGzip = 9141;
 // React and react-dom are part of these audit bundles, so the figure is not an increment.
-const formUITextBudget = 17_500;
+const formUITextBudget = 16_250;
 const formBundles = [];
 for (const [kind, entry] of [
   ['core', 'apps/invoice/src/forms-size.ts'],

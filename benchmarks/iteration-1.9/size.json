@@ -1,5 +1,5 @@
 {
-  "head": "39392a31fa913ba493122693cc3d3b4709b18c54",
+  "head": "67ec61d0d39d4b35791c120e668320e27ea6dd60",
   "bun": "1.4.5",
   "vite": "8.4.2",
   "method": "Identical production fixture built twice using Vite/Rolldown, minified ES2023 ESM. React/DOM and unmeasured Joinbud packages are external for the incremental checks. Forms entry audits include their runtime dependencies. No source maps.",
@@ -169,19 +169,19 @@
     },
     {
       "kind": "ui",
-      "gzip": 29770,
-      "initialGzip": 20466,
+      "gzip": 30063,
+      "initialGzip": 19237,
       "css": [
         "assets/Editor-BPZFOvn-.css"
       ],
-      "uiModules": 16
+      "uiModules": 17
     },
     {
       "kind": "ui-text",
-      "gzip": 29493,
-      "initialGzip": 16548,
+      "gzip": 29838,
+      "initialGzip": 15364,
       "css": [],
-      "uiModules": 15
+      "uiModules": 16
     }
   ]
 }

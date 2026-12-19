@@ -103,10 +103,10 @@ lines.removeLast();
 // #endregion
 
 // #region preload
-// The built-in date, select, multi-select, radio, rich text and matrix widgets load the first
-// time a field of their kind renders, and show a disabled placeholder until then. Load them
+// Every built-in widget except the plain text, checkbox, switch and file inputs loads the first
+// time a field of its kind renders, and shows a disabled placeholder until then. Load them
 // ahead of time to skip the placeholder, and always before a synchronous server render.
-await preloadFormWidgets(['date', 'select']);
+await preloadFormWidgets(['number', 'select']);
 // #endregion
 
 try {

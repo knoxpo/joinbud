@@ -13,9 +13,7 @@ import type { ChoiceSlots, FormUIOptions, FormWidgets, ValueWidgetProps } from '
 import { useChoiceOptions } from './widgets/choice/options.js';
 import {
   CheckboxWidget,
-  CurrencyWidget,
   FileWidget,
-  NumberWidget,
   SwitchWidget,
   TelWidget,
   TextareaWidget,
@@ -37,9 +35,11 @@ export { DefaultSelect } from './widgets/choice/select.js';
 
 type Widget = JSXElementConstructor<never>;
 
-// The larger built-in widgets load the first time a field of their kind renders, so a form pays
+// Built-in widgets beyond the plain inputs load the first time a field of their kind renders, so a form pays
 // only for the kinds it shows. A kind the project replaces never loads its built-in widget.
 const loaders = {
+  number: () => import('./widgets/input/number.js').then((module) => module.NumberWidget),
+  currency: () => import('./widgets/input/number.js').then((module) => module.CurrencyWidget),
   date: () => import('./widgets/input/date.js').then((module) => module.DateWidget),
   richText: () => import('./widgets/rich-text/index.js').then((module) => module.RichTextWidget),
   select: () => import('./widgets/choice/select.js').then((module) => module.DefaultSelect),
@@ -90,8 +90,6 @@ const eager: Partial<FormWidgets> = {
   file: FileWidget,
   checkbox: CheckboxWidget,
   switch: SwitchWidget,
-  number: NumberWidget,
-  currency: CurrencyWidget,
 };
 
 function builtInWidget(kind: keyof FormWidgets): Widget | undefined {
