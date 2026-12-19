@@ -231,24 +231,20 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     return node;
   }
   function draftIssues(node: State) {
-    const editors = ctx.drafts?.get(node);
-    if (!editors || !node.alive || node.api.disabled.peek()) return undefined;
-    let issues: FormIssue[] | undefined;
-    let path: readonly PropertyKey[] | undefined;
-    for (const { message } of editors) {
-      if (message === undefined) continue;
-      issues ??= [];
-      path ??= pathOf(node);
-      issues.push({
+    if (!ctx.drafts || !node.alive || node.api.disabled.peek()) return undefined;
+    const messages = ctx.drafts.messages(node);
+    if (!messages) return undefined;
+    const path = pathOf(node);
+    return messages.map(
+      (message): FormIssue => ({
         source: 'validator',
         code: INPUT_DRAFT_CODE,
         message,
         path,
         nodeId: node.api.id,
         revision,
-      });
-    }
-    return issues;
+      }),
+    );
   }
   function publishIssues(node: State, local: readonly FormIssue[]) {
     const previous = node.issues.peek();
@@ -274,7 +270,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
         if (n.alive) nodes.add(n);
         else group.delete(n);
       }
-    if (ctx.drafts) for (const n of ctx.drafts.keys()) nodes.add(n);
+    if (ctx.drafts) for (const n of ctx.drafts.nodes()) nodes.add(n);
     for (const n of extra) if (n.alive) nodes.add(n);
     return nodes;
   }
@@ -486,7 +482,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
         remaining.clear();
         for (const n of candidates(attached.keys())) settleNode(n);
         if (ctx.drafts)
-          for (const n of ctx.drafts.keys()) {
+          for (const n of ctx.drafts.nodes()) {
             const drafts = draftIssues(n);
             if (drafts) issues.push(...drafts);
           }

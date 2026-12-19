@@ -12,8 +12,9 @@ import {
   useState,
 } from 'react';
 import type { FieldDraft, FormActions, FormNode, ValidationResult } from './contracts.js';
+import { registerDraft as attachDraft } from './drafts.js';
 import type { FieldUI } from './presentation.js';
-import { BINDING, type FieldState, REGISTER_DRAFT } from './tree.js';
+import { BINDING, type FieldState, NODE, type State } from './tree.js';
 
 export type { FieldDraft } from './contracts.js';
 
@@ -74,12 +75,12 @@ export function useField<T, TData = unknown>(node: FormNode<T, TData>): FieldBin
   const id = useId();
   const internal = node as unknown as {
     [BINDING]: ReadonlySignal<FieldState>;
-    [REGISTER_DRAFT](onReset: () => void): FieldDraft;
+    [NODE]: State;
   };
   // One subscription per control: the node publishes everything rendered here as one snapshot.
   const state = useSignalValue(internal[BINDING]);
   const registerDraft = useCallback(
-    (onReset: () => void) => internal[REGISTER_DRAFT](onReset),
+    (onReset: () => void) => attachDraft(internal[NODE], onReset),
     [internal],
   );
   const value = state.value as T;

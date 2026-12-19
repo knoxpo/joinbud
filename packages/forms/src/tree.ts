@@ -5,16 +5,24 @@ import {
   signal,
   type WritableSignal,
 } from '@joinbud/signals';
-import type { EditOptions, FieldDraft, FormIssue, FormNode, FormStatus } from './contracts.js';
+import type { EditOptions, FormIssue, FormNode, FormStatus } from './contracts.js';
 import type { RuntimeShape, Shape } from './shapes.js';
 
 interface Child {
   key: string;
   node: State;
 }
-interface DraftEditor {
-  message?: string;
-  onReset(): void;
+/** Editors holding text that is not yet a model value. drafts.ts provides it on first use, so
+ * a form whose bindings never register a draft carries only these call sites. */
+export interface DraftStore {
+  /** Nodes that have at least one registered editor. */
+  nodes(): Iterable<State>;
+  /** Messages of the node's editors that currently block submission. */
+  messages(n: State): string[] | undefined;
+  /** Clear the node's draft messages and tell its editors; true when a message was cleared. */
+  reset(n: State): boolean;
+  /** Forget a disposed node. */
+  delete(n: State): void;
 }
 export interface Saved {
   id: string;
@@ -32,7 +40,7 @@ export interface Context {
   count: number;
   maxNodes: number;
   maxDepth: number;
-  drafts?: Map<State, Set<DraftEditor>>;
+  drafts?: DraftStore;
   attachRules(node: State): void;
   edit(): void;
   blur(): void;
@@ -310,7 +318,7 @@ export function changeTree(plan: (changes: Changes) => void) {
 export function update(n: State, value: unknown, changes: Changes, resetEditors = true) {
   if (n.shape.kind === 'field') {
     changes.steps.push(() => {
-      if (resetEditors) resetDrafts(n);
+      if (resetEditors) n.ctx.drafts?.reset(n);
       n.scalar.set(value);
     });
     return;
@@ -344,7 +352,7 @@ function savedState(n: State, saved: Saved, reset: boolean, changes: Changes) {
     for (const removed of old.values()) dispose(removed);
     setChildren(n, next);
     if (n.shape.kind === 'field') n.scalar.set(saved.value);
-    resetDrafts(n);
+    n.ctx.drafts?.reset(n);
     let bits = 0;
     for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
       if (!(reset && (key === 'dirty' || key === 'touched')) && saved[key]) bits |= FLAG[key];
@@ -573,21 +581,6 @@ export interface FieldState {
 }
 /** Key under which a control exposes its {@link FieldState} signal to the React binding. */
 export const BINDING = Symbol('joinbud.form.binding');
-export const REGISTER_DRAFT = Symbol('joinbud.form.register-draft');
-
-function resetDrafts(n: State) {
-  const editors = n.ctx.drafts?.get(n);
-  if (!editors) return false;
-  let changed = false;
-  for (const editor of editors) {
-    if (editor.message !== undefined) changed = true;
-    editor.message = undefined;
-    queueMicrotask(() => {
-      if (n.alive && editors.has(editor)) editor.onReset();
-    });
-  }
-  return changed;
-}
 
 // Symbol keys keep the node and its view cache out of enumeration and serialization.
 export const NODE = Symbol('joinbud.form.node');
@@ -666,37 +659,13 @@ class Control {
   get [BINDING]() {
     return this.signal('binding');
   }
-  [REGISTER_DRAFT](onReset: () => void): FieldDraft {
-    const n = this[NODE];
-    live(n);
-    n.ctx.drafts ??= new Map();
-    const drafts = n.ctx.drafts;
-    const existingEditors = drafts.get(n);
-    const editors = existingEditors ?? new Set<DraftEditor>();
-    if (!existingEditors) drafts.set(n, editors);
-    const editor: DraftEditor = { onReset };
-    editors.add(editor);
-    return {
-      setIssue(message) {
-        if (!n.alive || !editors.has(editor) || editor.message === message) return;
-        if (message !== undefined && n.inherited.peek() & (DISABLED | READONLY)) return;
-        editor.message = message;
-        batch(n.ctx.edit);
-      },
-      dispose() {
-        if (!n.alive || !editors.delete(editor)) return;
-        if (!editors.size) drafts.delete(n);
-        if (editor.message !== undefined) batch(n.ctx.edit);
-      },
-    };
-  }
   setValue(input: unknown, options?: EditOptions) {
     const n = this[NODE];
     live(n);
     const next = immutable(input);
     const resetEditors = options?.source !== 'user';
     if (n.shape.kind !== 'array' && equal(n.value.peek(), next)) {
-      if (resetEditors && resetDrafts(n)) batch(n.ctx.edit);
+      if (resetEditors && n.ctx.drafts?.reset(n)) batch(n.ctx.edit);
       return;
     }
     capacity(n, n.shape, next, subtree(n));

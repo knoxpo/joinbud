@@ -12,10 +12,10 @@ import {
   validateWith,
   variant,
 } from '@joinbud/forms';
-import type { FieldDraft } from '@joinbud/forms/react';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import * as z from 'zod';
-import { REGISTER_DRAFT } from '../dist/tree.js';
+import { registerDraft } from '../dist/drafts.js';
+import { NODE, type State } from '../dist/tree.js';
 
 function schema<I, O>(
   validate: StandardSchemaV1<I, O>['~standard']['validate'],
@@ -757,9 +757,7 @@ test('transient editor issues block model submission until correction or a same-
   const model = form({ structure: array(field<number | null>()), initialValue: () => [1, 2] });
   const edited = model.at(0);
   let resets = 0;
-  const draft = (edited as unknown as { [REGISTER_DRAFT](onReset: () => void): FieldDraft })[
-    REGISTER_DRAFT
-  ](() => {
+  const draft = registerDraft((edited as unknown as { [NODE]: State })[NODE], () => {
     resets++;
   });
   let saves = 0;
@@ -805,9 +803,7 @@ test('an input issue supersedes a submission validating the unchanged model valu
     initialValue: () => 'accepted',
     schema: schema<string, string>(() => validator.promise),
   });
-  const draft = (model as unknown as { [REGISTER_DRAFT](onReset: () => void): FieldDraft })[
-    REGISTER_DRAFT
-  ](() => {});
+  const draft = registerDraft((model as unknown as { [NODE]: State })[NODE], () => {});
   let saves = 0;
   const attempt = model.submit(() => {
     saves++;
