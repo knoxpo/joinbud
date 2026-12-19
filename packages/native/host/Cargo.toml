@@ -1,0 +1,19 @@
+[package]
+name = "joinbud-native-host"
+version = "0.0.1"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+accesskit = "0.24.1"
+async-channel = "2"
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit", "runtime_shaders"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["x11"] }

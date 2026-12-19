@@ -30,6 +30,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { cutReleaseFile, releaseNotes } from './changelog';
+import { frameworkPackageNames } from './framework-packages';
 import { nativeEnvironment } from './native-env';
 
 const root = resolve(import.meta.dir, '..');
@@ -40,9 +41,7 @@ const dirs = {
   vscode: join(out, 'vscode'),
   zed: join(out, 'zed'),
 };
-const packages = readdirSync(join(root, 'packages'))
-  .filter((name) => existsSync(join(root, 'packages', name, 'package.json')))
-  .sort();
+const packages = frameworkPackageNames(join(root, 'packages'));
 const cliPackage = join(root, 'npm/cli');
 const licenses = ['LICENSE-MIT', 'LICENSE-APACHE'];
 

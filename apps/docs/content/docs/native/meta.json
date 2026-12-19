@@ -1,0 +1,23 @@
+{
+  "pages": [
+    "---Getting started---",
+    "installation",
+    "quick-start",
+    "cli",
+    "---Building the interface---",
+    "elements",
+    "styling",
+    "rust-modules",
+    "compatibility",
+    "---Services---",
+    "api",
+    "server",
+    "---Integrations---",
+    "vite",
+    "joinbud-adapter",
+    "editor",
+    "---Internals---",
+    "protocol",
+    "packaging"
+  ]
+}

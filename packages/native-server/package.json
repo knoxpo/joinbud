@@ -1,0 +1,32 @@
+{
+  "name": "@joinbud/native-server",
+  "version": "0.3.0",
+  "description": "Headless Axum transport for JoinBud Native API handlers",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": {},
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "joinbud-native-server": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "host/Cargo.toml",
+    "host/Cargo.lock",
+    "host/rust-toolchain.toml",
+    "host/src",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "dependencies": {
+    "@joinbud/native-api": "0.3.0",
+    "esbuild": "0.28.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
+  }
+}

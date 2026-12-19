@@ -1,0 +1,82 @@
+# Host protocol
+
+The GPUI host and the React worker are separate processes. This page describes what they send each other. You need it to debug with `JOINBUD_NATIVE_TRACE=1`, to drive the renderer in a test, or to write another host.
+
+## Transport
+
+The host starts the worker as `node worker.cjs` and connects to its standard input and output. Each message is one line of JSON ending in a newline. Every message carries `"protocol": 1`. The worker's standard error is passed through to the terminal, so `console.error` in your app is visible and `console.log` must not be used for output on the protocol stream.
+
+## Sequence
+
+```mermaid
+sequenceDiagram
+  participant Host as GPUI host
+  participant Worker as React worker
+  Host->>Worker: start node worker.cjs
+  Worker->>Host: commit, revision 1
+  Note over Host: draw the tree
+  Host->>Worker: click, id 4, revision 1
+  Note over Worker: run onClick, React renders
+  Worker->>Host: commit, revision 2
+  Host->>Worker: close standard input
+  Note over Worker: unmount and exit
+```
+
+## Worker to host
+
+A commit is the complete element tree after a React render:
+
+```json
+{
+  "protocol": 1,
+  "kind": "commit",
+  "revision": 2,
+  "children": [
+    {
+      "id": 4,
+      "tag": "button",
+      "className": "p-2",
+      "children": [{ "id": 5, "tag": "text", "text": "Increment" }]
+    }
+  ]
+}
+```
+
+`revision` starts at 1 and increases by one per commit. The host ignores a commit whose revision is not newer than the one it is showing. Each node has an `id` that stays the same for as long as the element is mounted, including across reordering of keyed children.
+
+A failure is reported as:
+
+```json
+{ "protocol": 1, "kind": "error", "message": "Unsupported GPUI prop style on <div>" }
+```
+
+## Host to worker
+
+| `kind`   | Extra fields | Sent when                    |
+| -------- | ------------ | ---------------------------- |
+| `click`  |              | A button is pressed          |
+| `input`  | `value`      | The text of a filter changes |
+| `select` | `rowId`      | A table row is chosen        |
+
+Every event carries the `id` of the element and the `revision` the user was looking at:
+
+```json
+{ "protocol": 1, "kind": "select", "id": 9, "revision": 2, "rowId": "JB-00042" }
+```
+
+The worker drops a click whose revision is older than its latest commit, because the button the user pressed may no longer mean the same thing. This prevents a double-press from acting on an updated screen.
+
+## Shutdown
+
+When the window closes, the host closes the worker's standard input. The worker unmounts the React tree, which runs effect cleanups, and exits. If the worker exits first, the host keeps the last tree on screen and shows an error.
+
+## Driving the renderer yourself
+
+`mount` from `@joinbud/native-react` is the renderer without the process around it. Commits arrive in a callback and events are passed in by hand, which is how the renderer is tested:
+
+::example native-mount
+
+## API reference
+
+- [`mount`](/docs/api/native-react/mount), [`protocolVersion`](/docs/api/native-react/protocolVersion), [`hostTags`](/docs/api/native-react/hostTags), [`NativeMount`](/docs/api/native-react/NativeMount), [`NativeMountOptions`](/docs/api/native-react/NativeMountOptions)
+- [`NativeCommit`](/docs/api/native-types/NativeCommit), [`NativeHostNode`](/docs/api/native-types/NativeHostNode), [`NativeEvent`](/docs/api/native-types/NativeEvent), [`NativeClick`](/docs/api/native-types/NativeClick), [`NativeInput`](/docs/api/native-types/NativeInput), [`NativeSelect`](/docs/api/native-types/NativeSelect), [`NativeRenderError`](/docs/api/native-types/NativeRenderError)

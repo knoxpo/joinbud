@@ -76,6 +76,75 @@
     "examples": []
   },
   {
+    "name": "ApiErrorCode",
+    "description": "Failure codes shared by both transports: `NOT_FOUND`, `INVALID_INPUT`, `UNAUTHORIZED`,\n`FORBIDDEN`, `CANCELLED`, `DEADLINE_EXCEEDED`, `INTERNAL` and `UNAVAILABLE`. Each code has one\nfixed message.",
+    "signature": "export type ApiErrorCode = keyof typeof messages;",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ApiFailure",
+    "description": "Failed result of a request. Its message is fixed per code and carries no handler details.",
+    "signature": "export interface ApiFailure {\n    readonly ok: false;\n    readonly error: {\n        readonly code: ApiErrorCode;\n        readonly message: string;\n    };\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "ok",
+        "description": "Marks the result as a failure.",
+        "signature": "readonly ok: false;",
+        "notes": []
+      },
+      {
+        "name": "error",
+        "description": "Reason for the failure.",
+        "signature": "readonly error: {\n    readonly code: ApiErrorCode;\n    readonly message: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "error.code",
+        "description": "Code to branch on.",
+        "signature": "readonly code: ApiErrorCode;",
+        "notes": []
+      },
+      {
+        "name": "error.message",
+        "description": "Fixed English description of the code.",
+        "signature": "readonly message: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "apiProtocol",
+    "description": "Version of the native API request and result contract described by this package.",
+    "signature": "apiProtocol = 1",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ApiResult",
+    "description": "Outcome of a request: the validated value, or a failure with a code. Client methods resolve\nwith this result and do not reject for request failures.",
+    "signature": "export type ApiResult<Value> = {\n    readonly ok: true;\n    readonly value: Value;\n} | ApiFailure;",
+    "notes": ["@typeParam Value - Value of a successful request."],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "array",
     "description": "Describe a dynamic ordered sequence, including an initially empty array.",
     "signature": "export declare function array<S extends Shape<unknown>>(item: S): Items<S>;",
@@ -92,13 +161,50 @@
       "/docs/examples/forms-inputs",
       "/docs/examples/forms-lifecycle",
       "/docs/examples/forms-shapes",
+      "/docs/examples/forms-ui",
       "/docs/examples/forms"
     ]
   },
   {
+    "name": "ArrayButtonProps",
+    "description": "Props to spread into the application's actual button element.",
+    "signature": "export interface ArrayButtonProps {\n    type: 'button';\n    disabled: boolean;\n    ref?: Ref<HTMLButtonElement>;\n    onClick(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "type",
+        "description": "An array action stays inside the current form.",
+        "signature": "type: 'button';",
+        "notes": []
+      },
+      {
+        "name": "disabled",
+        "description": "Whether the action is currently available.",
+        "signature": "disabled: boolean;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Focus fallback for the main add button.",
+        "signature": "ref?: Ref<HTMLButtonElement>;",
+        "notes": []
+      },
+      {
+        "name": "onClick",
+        "description": "Perform the user action against the live array.",
+        "signature": "onClick(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "ArrayControls",
     "description": "Ordered collection operations that preserve identity for explicit moves.",
-    "signature": "export interface ArrayControls<S extends Shape<unknown>> {\n    controls: ReadonlySignal<readonly NodeFor<S>[]>;\n    at(index: number): NodeFor<S>;\n    append(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    prepend(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    insert(index: number, value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    removeAt(index: number, options?: EditOptions): void;\n    remove(id: string, options?: EditOptions): void;\n    move(from: number, to: number, options?: EditOptions): void;\n    swap(a: number, b: number, options?: EditOptions): void;\n    replaceAt(index: number, value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    replaceAll(values: ValueOf<S>[], options?: EditOptions): void;\n    clear(options?: EditOptions): void;\n    reconcile(values: ValueOf<S>[], options: EditOptions & {\n        key: (value: ValueOf<S>) => string | number;\n    }): void;\n}",
+    "signature": "export interface ArrayControls<S extends Shape<unknown>> {\n    controls: ReadonlySignal<readonly NodeFor<S>[]>;\n    at(index: number): NodeFor<S>;\n    add(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    addFirst(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    addAt(index: number, value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    append(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    prepend(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    insert(index: number, value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    removeAt(index: number, options?: EditOptions): void;\n    removeFirst(options?: EditOptions): void;\n    removeLast(options?: EditOptions): void;\n    remove(id: string, options?: EditOptions): void;\n    move(from: number, to: number, options?: EditOptions): void;\n    reorder(from: number, to: number, options?: EditOptions): void;\n    swap(a: number, b: number, options?: EditOptions): void;\n    replaceAt(index: number, value: ValueOf<S>, options?: EditOptions): NodeFor<S>;\n    replaceAll(values: ValueOf<S>[], options?: EditOptions): void;\n    clear(options?: EditOptions): void;\n    reconcile(values: ValueOf<S>[], options: EditOptions & {\n        key: (value: ValueOf<S>) => string | number;\n    }): void;\n}",
     "notes": ["@typeParam S - Recursive descriptor of one item."],
     "packageName": "@joinbud/forms",
     "interfaceTable": true,
@@ -115,6 +221,28 @@
         "description": "Get a live element by position.",
         "signature": "at(index: number): NodeFor<S>;",
         "notes": ["@param index - Existing position."]
+      },
+      {
+        "name": "add",
+        "description": "Add a fresh subtree at the end.",
+        "signature": "add(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;",
+        "notes": ["@param value - Complete element value.", "@param options - Mutation origin."]
+      },
+      {
+        "name": "addFirst",
+        "description": "Add a fresh subtree at the beginning.",
+        "signature": "addFirst(value: ValueOf<S>, options?: EditOptions): NodeFor<S>;",
+        "notes": ["@param value - Complete element value.", "@param options - Mutation origin."]
+      },
+      {
+        "name": "addAt",
+        "description": "Add a fresh subtree at an insertion boundary, from zero through the array length.",
+        "signature": "addAt(index: number, value: ValueOf<S>, options?: EditOptions): NodeFor<S>;",
+        "notes": [
+          "@param index - Insertion position.",
+          "@param value - Complete element value.",
+          "@param options - Mutation origin."
+        ]
       },
       {
         "name": "append",
@@ -145,6 +273,18 @@
         "notes": ["@param index - Existing position.", "@param options - Mutation origin."]
       },
       {
+        "name": "removeFirst",
+        "description": "Release the first subtree when the array contains an item.",
+        "signature": "removeFirst(options?: EditOptions): void;",
+        "notes": ["@param options - Mutation origin."]
+      },
+      {
+        "name": "removeLast",
+        "description": "Release the last subtree when the array contains an item.",
+        "signature": "removeLast(options?: EditOptions): void;",
+        "notes": ["@param options - Mutation origin."]
+      },
+      {
         "name": "remove",
         "description": "Release a subtree by identity.",
         "signature": "remove(id: string, options?: EditOptions): void;",
@@ -154,6 +294,16 @@
         "name": "move",
         "description": "Move an existing subtree with its metadata.",
         "signature": "move(from: number, to: number, options?: EditOptions): void;",
+        "notes": [
+          "@param from - Current position.",
+          "@param to - Final position.",
+          "@param options - Mutation origin."
+        ]
+      },
+      {
+        "name": "reorder",
+        "description": "Move an existing subtree to its final position, retaining its identity.",
+        "signature": "reorder(from: number, to: number, options?: EditOptions): void;",
         "notes": [
           "@param from - Current position.",
           "@param to - Final position.",
@@ -202,6 +352,28 @@
         ]
       }
     ],
+    "examples": ["/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "ArrayDragHandleProps",
+    "description": "Props for the dedicated row handle. Arrow keys provide the same operation as dragging.",
+    "signature": "export type ArrayDragHandleProps = Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onKeyDown' | 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'> & {\n    type: 'button';\n    disabled: boolean;\n    'aria-label': string;\n    'aria-keyshortcuts': 'ArrowUp ArrowDown';\n    'data-joinbud-drag-handle': '';\n};",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "AuthorizationContext",
+    "description": "Request context passed to the registry's `authorize` callback, with the route's permission.",
+    "signature": "export type AuthorizationContext = RequestContext & {\n    readonly permission: string;\n};",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {
@@ -247,6 +419,68 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/streaming"]
+  },
+  {
+    "name": "BoundField",
+    "description": "Render a binding the caller already created with useField.",
+    "signature": "BoundField: <T, TData = unknown>(props: BoundFieldProps<T, TData>) => React.JSX.Element",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "BoundFieldProps",
+    "description": "Props for reusing a binding from the caller's component.",
+    "signature": "export interface BoundFieldProps<T, TData = unknown> extends Placement<T, TData> {\n    binding: FieldBinding<T, TData>;\n}",
+    "notes": [
+      "@typeParam T - Editable value.",
+      "@typeParam TData - Optional data carried by each choice."
+    ],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "binding",
+        "description": "Binding returned by useField.",
+        "signature": "binding: FieldBinding<T, TData>;",
+        "notes": []
+      },
+      {
+        "name": "config",
+        "description": "Optional configuration for this placement.",
+        "signature": "config?: Partial<FieldUIFor<T, TData>>;",
+        "notes": []
+      },
+      {
+        "name": "widget",
+        "description": "Widget override for this placement.",
+        "signature": "widget?: Widget;",
+        "notes": []
+      },
+      {
+        "name": "optionSlots",
+        "description": "Optional rich choice adornments.",
+        "signature": "optionSlots?: ChoiceSlots<TData>;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Class on the field wrapper.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "aria-label",
+        "description": "Accessible name for a field without a visible label.",
+        "signature": "'aria-label'?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "BrowserLocationHost",
@@ -443,6 +677,35 @@
     "examples": ["/docs/examples/bun-build"]
   },
   {
+    "name": "Button",
+    "description": "Render a styled form action. Buttons default to type button.",
+    "signature": "export declare function Button(props: ButtonProps): import(\"react\").JSX.Element;",
+    "notes": ["@param props - Native button props and optional visual emphasis."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "ButtonProps",
+    "description": "Props for a styled native form button.",
+    "signature": "export interface ButtonProps extends ComponentPropsWithRef<'button'> {\n    variant?: 'primary' | 'secondary' | 'ghost' | 'danger';\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "variant",
+        "description": "Visual emphasis for the action.",
+        "signature": "variant?: 'primary' | 'secondary' | 'ghost' | 'danger';",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "CachePolicy",
     "description": "Shared only among consumers explicitly given the same cache instance.",
     "signature": "export interface CachePolicy<P, V> {\n    scope: ResourceCache<V>;\n    key: (params: P) => string;\n    maxAgeMs: number;\n}",
@@ -537,7 +800,332 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs"]
+  },
+  {
+    "name": "ChoiceEntry",
+    "description": "A choice tree entry, including groups that expand without writing a value.",
+    "signature": "export type ChoiceEntry<TData = unknown, TValue extends string = string> = ChoiceOption<TData, TValue> | {\n    readonly id: string;\n    readonly value?: never;\n    readonly label: string;\n    readonly disabled?: boolean;\n    readonly children: readonly ChoiceEntry<TData, TValue>[];\n};",
+    "notes": [
+      "@typeParam TData - Additional app data available to a renderer.",
+      "@typeParam TValue - String IDs accepted by the field."
+    ],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ChoiceEntry",
+    "description": "A choice tree entry, including groups that expand without writing a value.",
+    "signature": "export type ChoiceEntry<TData = unknown, TValue extends string = string> = ChoiceOption<TData, TValue> | {\n    readonly id: string;\n    readonly value?: never;\n    readonly label: string;\n    readonly disabled?: boolean;\n    readonly children: readonly ChoiceEntry<TData, TValue>[];\n};",
+    "notes": [
+      "@typeParam TData - Additional app data available to a renderer.",
+      "@typeParam TValue - String IDs accepted by the field."
+    ],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ChoiceOption",
+    "description": "A selectable value and its renderer-independent presentation.",
+    "signature": "export interface ChoiceOption<TData = unknown, TValue extends string = string> {\n    readonly value: TValue;\n    readonly label: string;\n    readonly subtitle?: string;\n    readonly disabled?: boolean;\n    readonly data?: TData;\n    readonly children?: readonly ChoiceEntry<TData, TValue>[];\n}",
+    "notes": [
+      "@typeParam TData - Additional app data available to a renderer.",
+      "@typeParam TValue - String IDs accepted by the field."
+    ],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "value",
+        "description": "Stable ID written to the form.",
+        "signature": "readonly value: TValue;",
+        "notes": []
+      },
+      {
+        "name": "label",
+        "description": "Accessible text shown for this option.",
+        "signature": "readonly label: string;",
+        "notes": []
+      },
+      {
+        "name": "subtitle",
+        "description": "Supplemental text for rich option layouts.",
+        "signature": "readonly subtitle?: string;",
+        "notes": []
+      },
+      {
+        "name": "disabled",
+        "description": "Whether this option can be selected.",
+        "signature": "readonly disabled?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "data",
+        "description": "App data available to choice renderers and slots.",
+        "signature": "readonly data?: TData;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Descendants of a selectable parent.",
+        "signature": "readonly children?: readonly ChoiceEntry<TData, TValue>[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ChoiceOption",
+    "description": "A selectable value and its renderer-independent presentation.",
+    "signature": "export interface ChoiceOption<TData = unknown, TValue extends string = string> {\n    readonly value: TValue;\n    readonly label: string;\n    readonly subtitle?: string;\n    readonly disabled?: boolean;\n    readonly data?: TData;\n    readonly children?: readonly ChoiceEntry<TData, TValue>[];\n}",
+    "notes": [
+      "@typeParam TData - Additional app data available to a renderer.",
+      "@typeParam TValue - String IDs accepted by the field."
+    ],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "value",
+        "description": "Stable ID written to the form.",
+        "signature": "readonly value: TValue;",
+        "notes": []
+      },
+      {
+        "name": "label",
+        "description": "Accessible text shown for this option.",
+        "signature": "readonly label: string;",
+        "notes": []
+      },
+      {
+        "name": "subtitle",
+        "description": "Supplemental text for rich option layouts.",
+        "signature": "readonly subtitle?: string;",
+        "notes": []
+      },
+      {
+        "name": "disabled",
+        "description": "Whether this option can be selected.",
+        "signature": "readonly disabled?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "data",
+        "description": "App data available to choice renderers and slots.",
+        "signature": "readonly data?: TData;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Descendants of a selectable parent.",
+        "signature": "readonly children?: readonly ChoiceEntry<TData, TValue>[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ChoicePlacement",
+    "description": "Where a choice component is rendered.",
+    "signature": "export type ChoicePlacement = 'list' | 'trigger' | 'chip';",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ChoiceProvider",
+    "description": "Loads choices and resolves selected IDs independently of the current list.",
+    "signature": "export interface ChoiceProvider<TData = unknown, TValue extends string = string> {\n    load(request: {\n        query: string;\n        signal: AbortSignal;\n    }): MaybePromise<readonly ChoiceEntry<TData, TValue>[]>;\n    resolveSelected?(ids: readonly TValue[], request: {\n        signal: AbortSignal;\n    }): MaybePromise<readonly ChoiceOption<TData, TValue>[]>;\n}",
+    "notes": [
+      "@typeParam TData - Additional app data returned with each option.",
+      "@typeParam TValue - String IDs accepted by the field."
+    ],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "load",
+        "description": "Load choices for a query.",
+        "signature": "load(request: {\n    query: string;\n    signal: AbortSignal;\n}): MaybePromise<readonly ChoiceEntry<TData, TValue>[]>;",
+        "notes": ["@param request - Search text and a signal for cancelling superseded requests."]
+      },
+      {
+        "name": "resolveSelected",
+        "description": "Look up choice records for selected IDs absent from the current results.",
+        "signature": "resolveSelected?(ids: readonly TValue[], request: {\n    signal: AbortSignal;\n}): MaybePromise<readonly ChoiceOption<TData, TValue>[]>;",
+        "notes": [
+          "@param ids - Saved IDs to resolve together.",
+          "@param request - Signal for cancelling the request."
+        ]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ChoiceRequest",
+    "description": "Status of an option list or saved-selection request.",
+    "signature": "export interface ChoiceRequest {\n    status: 'idle' | 'loading' | 'ready' | 'error';\n    message?: string;\n    retry?(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "status",
+        "description": "Current request state.",
+        "signature": "status: 'idle' | 'loading' | 'ready' | 'error';",
+        "notes": []
+      },
+      {
+        "name": "message",
+        "description": "Displayable message when a request fails.",
+        "signature": "message?: string;",
+        "notes": []
+      },
+      {
+        "name": "retry",
+        "description": "Retry the failed request.",
+        "signature": "retry?(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ChoiceSearch",
+    "description": "Search box state controlled by the field.",
+    "signature": "export interface ChoiceSearch {\n    query: string;\n    setQuery(query: string): void;\n    label?: string;\n    inputMode?: InputHTMLAttributes<HTMLInputElement>['inputMode'];\n    selectOnEnter?: boolean;\n    resetOnOpen?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "query",
+        "description": "Current typed query.",
+        "signature": "query: string;",
+        "notes": []
+      },
+      {
+        "name": "setQuery",
+        "description": "Change the search query.",
+        "signature": "setQuery(query: string): void;",
+        "notes": ["@param query - New query text."]
+      },
+      {
+        "name": "label",
+        "description": "Accessible name of the search box. Defaults to Search choices.",
+        "signature": "label?: string;",
+        "notes": []
+      },
+      {
+        "name": "inputMode",
+        "description": "Keyboard layout hint for the search box.",
+        "signature": "inputMode?: InputHTMLAttributes<HTMLInputElement>['inputMode'];",
+        "notes": []
+      },
+      {
+        "name": "selectOnEnter",
+        "description": "Use Enter to select an enabled flat result whose value or label exactly matches the query.",
+        "signature": "selectOnEnter?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "resetOnOpen",
+        "description": "Clear the previous query when opening the list.",
+        "signature": "resetOnOpen?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ChoiceSlotProps",
+    "description": "Props received by a component in a choice slot.",
+    "signature": "export interface ChoiceSlotProps<TData = unknown> {\n    option: ChoiceOption<TData>;\n    placement: ChoicePlacement;\n}",
+    "notes": ["@typeParam TData - App-owned display data."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "option",
+        "description": "Choice whose content is being rendered.",
+        "signature": "option: ChoiceOption<TData>;",
+        "notes": []
+      },
+      {
+        "name": "placement",
+        "description": "List row, selected trigger, or selected chip.",
+        "signature": "placement: ChoicePlacement;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ChoiceSlots",
+    "description": "React components placed around an option's label.",
+    "signature": "export interface ChoiceSlots<TData = unknown> {\n    prefix?: ComponentType<ChoiceSlotProps<TData>>;\n    suffix?: ComponentType<ChoiceSlotProps<TData>>;\n}",
+    "notes": ["@typeParam TData - App-owned display data."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "prefix",
+        "description": "Component before the label.",
+        "signature": "prefix?: ComponentType<ChoiceSlotProps<TData>>;",
+        "notes": []
+      },
+      {
+        "name": "suffix",
+        "description": "Component after the label.",
+        "signature": "suffix?: ComponentType<ChoiceSlotProps<TData>>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ChoiceSource",
+    "description": "Static choices or a provider owned by the app.",
+    "signature": "export type ChoiceSource<TData = unknown, TValue extends string = string> = readonly ChoiceEntry<TData, TValue>[] | ChoiceProvider<TData, TValue> | ChoiceProvider<TData, TValue>['load'];",
+    "notes": [
+      "@typeParam TData - Additional app data returned with each option.",
+      "@typeParam TValue - String IDs accepted by the field."
+    ],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ChoiceSource",
+    "description": "Static choices or a provider owned by the app.",
+    "signature": "export type ChoiceSource<TData = unknown, TValue extends string = string> = readonly ChoiceEntry<TData, TValue>[] | ChoiceProvider<TData, TValue> | ChoiceProvider<TData, TValue>['load'];",
+    "notes": [
+      "@typeParam TData - Additional app data returned with each option.",
+      "@typeParam TValue - String IDs accepted by the field."
+    ],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "combine",
@@ -576,6 +1164,317 @@
       }
     ],
     "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
+  },
+  {
+    "name": "CompatibilityCapability",
+    "description": "System access exercised by a qualified entry point.",
+    "signature": "export type CompatibilityCapability = 'filesystem' | 'loopback-network' | 'native-addon';",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "CompatibilityDiagnostic",
+    "description": "Reason an import cannot run in the native entry.",
+    "signature": "export interface CompatibilityDiagnostic {\n    readonly code: string;\n    readonly message: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "code",
+        "description": "Stable identifier: `NATIVE_COMPAT_SERVER_ONLY`, `NATIVE_COMPAT_BROWSER_ONLY`,\n`NATIVE_COMPAT_NODE_API` or `NATIVE_COMPAT_ADDON`.",
+        "signature": "readonly code: string;",
+        "notes": []
+      },
+      {
+        "name": "message",
+        "description": "Sentence that names the import and states the problem.",
+        "signature": "readonly message: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "CompatibilityPackage",
+    "description": "A resolved dependency of the application.",
+    "signature": "export interface CompatibilityPackage {\n    readonly name: string;\n    readonly version: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Package name.",
+        "signature": "readonly name: string;",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "Exact installed version.",
+        "signature": "readonly version: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "CompatibilityProfile",
+    "description": "Label of the build profile a report was produced for. The report records it unchanged.",
+    "signature": "export type CompatibilityProfile = 'compatibility' | 'hybrid';",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "CompatibilityQualification",
+    "description": "Evidence that one entry point of one exact dependency version passed a conformance probe.",
+    "signature": "export interface CompatibilityQualification {\n    readonly name: string;\n    readonly version: string;\n    readonly entrypoint: string;\n    readonly probe: string;\n    readonly license: string;\n    readonly capabilities: readonly CompatibilityCapability[];\n    readonly deployment: 'bundle' | 'runtime' | 'external';\n    readonly sha256?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Package name, or the `node:` specifier of a built-in module.",
+        "signature": "readonly name: string;",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "Exact version the probe ran against. For a built-in module, the runtime version.",
+        "signature": "readonly version: string;",
+        "notes": []
+      },
+      {
+        "name": "entrypoint",
+        "description": "Import specifier that was tested.",
+        "signature": "readonly entrypoint: string;",
+        "notes": []
+      },
+      {
+        "name": "probe",
+        "description": "ID of the conformance probe.",
+        "signature": "readonly probe: string;",
+        "notes": []
+      },
+      {
+        "name": "license",
+        "description": "License of the dependency.",
+        "signature": "readonly license: string;",
+        "notes": []
+      },
+      {
+        "name": "capabilities",
+        "description": "System access the probe exercised.",
+        "signature": "readonly capabilities: readonly CompatibilityCapability[];",
+        "notes": []
+      },
+      {
+        "name": "deployment",
+        "description": "Where the code comes from: `bundle` for a package, `runtime` for a built-in module and\n`external` for a native addon that stays in the application's dependencies.",
+        "signature": "readonly deployment: 'bundle' | 'runtime' | 'external';",
+        "notes": []
+      },
+      {
+        "name": "sha256",
+        "description": "SHA-256 digest of the qualified native binary, in hexadecimal.",
+        "signature": "readonly sha256?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "compatibilityQualifications",
+    "description": "Each supported entry names an executable Stage 2 conformance probe.",
+    "signature": "compatibilityQualifications: readonly CompatibilityQualification[]",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
+    "name": "compatibilityReport",
+    "description": "Correlate the actual resolved imports with exact evidence. Other imports stay analyzable.",
+    "signature": "export declare function compatibilityReport(options: {\n    packages: readonly (CompatibilityPackage & {\n        readonly entrypoints: readonly string[];\n    })[];\n    imports: readonly string[];\n    target?: CompatibilityTarget;\n    profile?: CompatibilityProfile;\n}): CompatibilityReport;",
+    "notes": [
+      "@param options - Reached packages, import specifiers, and the target and profile to report.",
+      "@returns A report with one entry per package and per imported built-in module."
+    ],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
+    "name": "CompatibilityReport",
+    "description": "Compatibility section of a native build manifest.",
+    "signature": "export interface CompatibilityReport {\n    readonly schemaVersion: 1;\n    readonly registryVersion: '0.2.0';\n    readonly target: CompatibilityTarget;\n    readonly profile: CompatibilityProfile;\n    readonly packages: readonly CompatibilityReportEntry[];\n    readonly builtins: readonly CompatibilityReportEntry[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "schemaVersion",
+        "description": "Version of this report format.",
+        "signature": "readonly schemaVersion: 1;",
+        "notes": []
+      },
+      {
+        "name": "registryVersion",
+        "description": "Version of the evidence registry that produced the report.",
+        "signature": "readonly registryVersion: '0.2.0';",
+        "notes": []
+      },
+      {
+        "name": "target",
+        "description": "Runtime and machine the report applies to.",
+        "signature": "readonly target: CompatibilityTarget;",
+        "notes": []
+      },
+      {
+        "name": "profile",
+        "description": "Build profile passed to {@link compatibilityReport}.",
+        "signature": "readonly profile: CompatibilityProfile;",
+        "notes": []
+      },
+      {
+        "name": "packages",
+        "description": "One entry per package, in the order given.",
+        "signature": "readonly packages: readonly CompatibilityReportEntry[];",
+        "notes": []
+      },
+      {
+        "name": "builtins",
+        "description": "One entry per imported built-in module, sorted by its `node:` specifier.",
+        "signature": "readonly builtins: readonly CompatibilityReportEntry[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "CompatibilityReportEntry",
+    "description": "Evidence found for one package or built-in module that the application reaches.",
+    "signature": "export interface CompatibilityReportEntry {\n    readonly name: string;\n    readonly version: string;\n    readonly status: 'supported' | 'analyzable';\n    readonly testedEntrypoints: readonly string[];\n    readonly probes: readonly string[];\n    readonly capabilities: readonly CompatibilityCapability[];\n    readonly licenses: readonly string[];\n    readonly externalArtifacts: readonly {\n        entrypoint: string;\n        sha256: string;\n    }[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Package name, or the `node:` specifier of a built-in module.",
+        "signature": "readonly name: string;",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "Installed package version. For a built-in module, the target's runtime version.",
+        "signature": "readonly version: string;",
+        "notes": []
+      },
+      {
+        "name": "status",
+        "description": "`supported` when at least one reached entry point has a probe for this exact version on the\nqualified target. Otherwise `analyzable`: the import resolves and has no recorded probe.",
+        "signature": "readonly status: 'supported' | 'analyzable';",
+        "notes": []
+      },
+      {
+        "name": "testedEntrypoints",
+        "description": "Reached entry points that have a probe.",
+        "signature": "readonly testedEntrypoints: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "probes",
+        "description": "IDs of the probes for those entry points.",
+        "signature": "readonly probes: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "capabilities",
+        "description": "System access exercised by those probes, without duplicates.",
+        "signature": "readonly capabilities: readonly CompatibilityCapability[];",
+        "notes": []
+      },
+      {
+        "name": "licenses",
+        "description": "Licenses recorded for those entry points, without duplicates.",
+        "signature": "readonly licenses: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "externalArtifacts",
+        "description": "Native binaries to verify by SHA-256 digest.",
+        "signature": "readonly externalArtifacts: readonly {\n    entrypoint: string;\n    sha256: string;\n}[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "CompatibilityTarget",
+    "description": "The JavaScript runtime and machine that conformance evidence applies to.",
+    "signature": "export interface CompatibilityTarget {\n    readonly runtime: 'node' | 'bun';\n    readonly version: string;\n    readonly platform: string;\n    readonly arch: string;\n    readonly modules: string;\n    readonly napi: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "runtime",
+        "description": "JavaScript runtime that executes the worker.",
+        "signature": "readonly runtime: 'node' | 'bun';",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "Exact version of that runtime.",
+        "signature": "readonly version: string;",
+        "notes": []
+      },
+      {
+        "name": "platform",
+        "description": "Operating system, as reported by `process.platform`.",
+        "signature": "readonly platform: string;",
+        "notes": []
+      },
+      {
+        "name": "arch",
+        "description": "Processor architecture, as reported by `process.arch`.",
+        "signature": "readonly arch: string;",
+        "notes": []
+      },
+      {
+        "name": "modules",
+        "description": "Native module ABI version, as reported by `process.versions.modules`.",
+        "signature": "readonly modules: string;",
+        "notes": []
+      },
+      {
+        "name": "napi",
+        "description": "Node-API version, or an empty string when the runtime reports none.",
+        "signature": "readonly napi: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "compileComputeEntry",
@@ -1390,6 +2289,22 @@
     ]
   },
   {
+    "name": "createClient",
+    "description": "Generate a typed method for each declared route using the selected transport.",
+    "signature": "export declare function createClient<const Routes extends Readonly<Record<string, NativeRoute>>>(routes: Routes, transport: NativeTransport): NativeClient<Routes>;",
+    "notes": [
+      "@typeParam Routes - Route declarations keyed by method name.",
+      "@param routes - Routes the client may call. Each key becomes a method name.",
+      "@param transport - Carries each call to a registry.",
+      "@returns A frozen object of route methods."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-api"]
+  },
+  {
     "name": "createCompilerHost",
     "description": "Create a compiler host. The first admitted analysis launches the executable.",
     "signature": "export declare function createCompilerHost(options?: CompilerOptions): CompilerHost;",
@@ -1421,6 +2336,17 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/compute-server"]
+  },
+  {
+    "name": "createFormUI",
+    "description": "Construct a reusable set of field components for one app or design system.",
+    "signature": "export declare function createFormUI(options?: FormUIOptions): FieldComponents;",
+    "notes": ["@param options - Widget overrides and named variants."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
   },
   {
     "name": "createHotRegistry",
@@ -1455,6 +2381,21 @@
       "/docs/examples/state-http",
       "/docs/examples/state-overview"
     ]
+  },
+  {
+    "name": "createHttpTransport",
+    "description": "Call a registry served over HTTP. Each request is a JSON `POST` to `/api/` followed by the\nroute ID, sent without cookies and without following redirects. The `authorization` option\nbecomes the `Authorization` header and `timeoutMs` the `x-joinbud-timeout-ms` header.\nInput that is not plain JSON gives `INVALID_INPUT` without a request. A network failure or a\nresponse in another format gives `UNAVAILABLE`.",
+    "signature": "export declare function createHttpTransport(base: string | URL): NativeTransport;",
+    "notes": [
+      "@param base - Origin of the server: `https:` for any host, or `http:` for a loopback IP address\nsuch as `127.0.0.1` or `[::1]`. It may not include credentials, a path, a query or a fragment.",
+      "@returns A transport for {@link createClient}.",
+      "@throws TypeError when `base` is not a URL or is not an allowed origin."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-api"]
   },
   {
     "name": "createHydrationRegistry",
@@ -1494,6 +2435,7 @@
       "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
       "/docs/examples/rendering-server-safe",
@@ -1530,6 +2472,20 @@
     "examples": ["/docs/examples/route-navigation", "/docs/examples/routing-guards"]
   },
   {
+    "name": "createLocalTransport",
+    "description": "Call a registry directly in the current process. Requests arrive with transport `local`, so\nroutes with `server` exposure answer `NOT_FOUND`.",
+    "signature": "export declare function createLocalTransport(registry: NativeRegistry): NativeTransport;",
+    "notes": [
+      "@param registry - Registry or registry slot that runs the handlers.",
+      "@returns A transport for {@link createClient}."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-api"]
+  },
+  {
     "name": "createMemoryLocation",
     "description": "Create a location adapter for headless applications and deterministic history tests.",
     "signature": "export declare function createMemoryLocation(initial?: string): LocationAdapter;",
@@ -1542,6 +2498,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
@@ -1564,6 +2521,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
@@ -1600,6 +2558,57 @@
       "/docs/examples/state-resource-lifecycle",
       "/docs/examples/state-resource"
     ]
+  },
+  {
+    "name": "createRegistry",
+    "description": "Create a registry whose handlers need no request services.",
+    "signature": "export declare function createRegistry(options: RegistryOptions): NativeRegistry;",
+    "notes": [
+      "@param options - Handlers and optional authorization.",
+      "@returns A frozen registry.",
+      "@throws TypeError when two handlers share a route ID."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [
+      {
+        "name": "createRegistry",
+        "description": "Create a registry whose handlers need no request services.",
+        "signature": "export declare function createRegistry(options: RegistryOptions): NativeRegistry;",
+        "notes": [
+          "@param options - Handlers and optional authorization.",
+          "@returns A frozen registry.",
+          "@throws TypeError when two handlers share a route ID."
+        ]
+      },
+      {
+        "name": "createRegistry",
+        "description": "Create a registry that builds services for each request.",
+        "signature": "export declare function createRegistry<Services>(options: RegistryOptions<Services> & Required<Pick<RegistryOptions<Services>, 'createScope'>>): NativeRegistry;",
+        "notes": [
+          "@typeParam Services - Value handlers read from `ctx.services`.",
+          "@param options - Handlers, optional authorization and the required `createScope`.",
+          "@returns A frozen registry.",
+          "@throws TypeError when two handlers share a route ID."
+        ]
+      }
+    ],
+    "examples": ["/docs/examples/native-api"]
+  },
+  {
+    "name": "createRegistrySlot",
+    "description": "Replace an entire registry atomically while existing requests use their captured registry.",
+    "signature": "export declare function createRegistrySlot(initial: NativeRegistry): NativeRegistry & {\n    readonly generation: number;\n    replace(next: NativeRegistry): void;\n};",
+    "notes": [
+      "@param initial - Registry that serves requests until the first replacement.",
+      "@returns A registry that forwards each new request to the current registry. `generation` starts\nat 1 and increases with each `replace`."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-api"]
   },
   {
     "name": "createRequestScope",
@@ -1670,6 +2679,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
@@ -1701,6 +2711,81 @@
     "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
   },
   {
+    "name": "currentCompatibilityTarget",
+    "description": "Describe the runtime and machine of the current process.",
+    "signature": "export declare function currentCompatibilityTarget(): CompatibilityTarget;",
+    "notes": ["@returns The target read from `process`."],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
+    "name": "CustomWidgetProps",
+    "description": "Props supplied to an app-owned atomic widget.",
+    "signature": "export interface CustomWidgetProps<T = unknown> extends ValueWidgetProps<T> {\n    settings?: unknown;\n}",
+    "notes": ["@typeParam T - Editable value."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "settings",
+        "description": "Portable settings declared for this widget.",
+        "signature": "settings?: unknown;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "DateFormat",
+    "description": "Numeric display and entry patterns for Date fields. Stored dates use YYYY-MM-DD.",
+    "signature": "export type DateFormat = 'YYYY-MM-DD' | 'YYYY/MM/DD' | 'YYYY.MM.DD' | 'DD-MM-YYYY' | 'DD/MM/YYYY' | 'DD.MM.YYYY' | 'MM-DD-YYYY' | 'MM/DD/YYYY' | 'MM.DD.YYYY';",
+    "notes": [],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "DateFormat",
+    "description": "Numeric display and entry patterns for Date fields. Stored dates use YYYY-MM-DD.",
+    "signature": "export type DateFormat = 'YYYY-MM-DD' | 'YYYY/MM/DD' | 'YYYY.MM.DD' | 'DD-MM-YYYY' | 'DD/MM/YYYY' | 'DD.MM.YYYY' | 'MM-DD-YYYY' | 'MM/DD/YYYY' | 'MM.DD.YYYY';",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "decodeComputeValue",
     "description": "Restore a value encoded by {@link encodeComputeValue}. The input is treated as untrusted:\nanything that is not plain data, an unknown tag or excessive nesting is rejected.",
     "signature": "export declare function decodeComputeValue(payload: unknown): unknown;",
@@ -1726,6 +2811,34 @@
     "examples": ["/docs/examples/bun-build"]
   },
   {
+    "name": "DefaultSelect",
+    "description": "Built-in select renderer that a project can wrap with its own styling.",
+    "signature": "DefaultSelect: typeof Select",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "defineHandler",
+    "description": "Pair a route with the function that implements it.",
+    "signature": "export declare function defineHandler<Route extends NativeRoute, Services = unknown>(route: Route, handler: (input: StandardSchemaV1.InferOutput<Route['input']>, ctx: RequestContext<Services>) => Awaitable<StandardSchemaV1.InferInput<Route['output']>>): NativeHandler<Services>;",
+    "notes": [
+      "@typeParam Route - Route declaration, which fixes the input and result types.",
+      "@typeParam Services - Request services read from `ctx.services`.",
+      "@param route - Route to implement.",
+      "@param handler - Receives the validated input and the request context. Its result is checked\nagainst the route's output schema.",
+      "@returns A frozen handler for {@link createRegistry}."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-api"]
+  },
+  {
     "name": "defineQuery",
     "description": "Retain field names and their individual input and output contracts.",
     "signature": "export declare function defineQuery<const Fields extends Readonly<Record<string, QueryCodec<never, unknown>>>>(fields: Fields): Readonly<Fields>;",
@@ -1741,6 +2854,24 @@
     "examples": ["/docs/examples/routing-urls", "/docs/examples/routing"]
   },
   {
+    "name": "defineRoute",
+    "description": "Check a route ID and return a frozen copy of the declaration.",
+    "signature": "export declare function defineRoute<const Id extends string, Input extends StandardSchemaV1, Output extends StandardSchemaV1>(route: NativeRoute<Id, Input, Output>): NativeRoute<Id, Input, Output>;",
+    "notes": [
+      "@typeParam Id - Literal route ID.",
+      "@typeParam Input - Standard Schema that validates the request input.",
+      "@typeParam Output - Standard Schema that validates the handler's result.",
+      "@param route - ID, exposure, schemas and optional permission.",
+      "@returns The frozen route declaration.",
+      "@throws TypeError when the ID is longer than 96 characters or has a different form."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-api"]
+  },
+  {
     "name": "defineRoutes",
     "description": "Retain literal IDs, route patterns and codec types while checking the declaration shape.",
     "signature": "export declare function defineRoutes<const Routes extends readonly RouteDefinition[]>(routes: Routes): Routes;",
@@ -1754,6 +2885,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
       "/docs/examples/route-navigation",
@@ -1768,6 +2900,60 @@
       "/docs/examples/routing-urls",
       "/docs/examples/routing"
     ]
+  },
+  {
+    "name": "DispatchRequest",
+    "description": "One request handed to a registry by a transport.",
+    "signature": "export interface DispatchRequest extends RequestOptions {\n    readonly requestId?: string;\n    readonly routeId: string;\n    readonly input: unknown;\n    readonly transport: TransportKind;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "requestId",
+        "description": "Identifier reported to the handler. The registry generates a random UUID when it is absent.",
+        "signature": "readonly requestId?: string;",
+        "notes": []
+      },
+      {
+        "name": "routeId",
+        "description": "ID of the route to run.",
+        "signature": "readonly routeId: string;",
+        "notes": []
+      },
+      {
+        "name": "input",
+        "description": "Unvalidated request input. It must be plain JSON data.",
+        "signature": "readonly input: unknown;",
+        "notes": []
+      },
+      {
+        "name": "transport",
+        "description": "Transport that received the request. The registry compares it with the route's exposure.",
+        "signature": "readonly transport: TransportKind;",
+        "notes": []
+      },
+      {
+        "name": "authorization",
+        "description": "Credential of the caller. The registry passes it to `authorize`, and the HTTP transport\nsends it as the `Authorization` header.",
+        "signature": "readonly authorization?: string;",
+        "notes": []
+      },
+      {
+        "name": "signal",
+        "description": "Cancels the request. The result is then a `CANCELLED` failure.",
+        "signature": "readonly signal?: AbortSignal;",
+        "notes": []
+      },
+      {
+        "name": "timeoutMs",
+        "description": "Deadline in milliseconds, an integer from 1 to 300,000. The result is a `DEADLINE_EXCEEDED`\nfailure once it passes; any other number gives `INVALID_INPUT`.",
+        "signature": "readonly timeoutMs?: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "EditOptions",
@@ -1885,10 +3071,11 @@
   {
     "name": "field",
     "description": "Treat one typed value as an atomic control, including object or array values.",
-    "signature": "export declare function field<T>(options?: {\n    sensitive?: boolean;\n}): Shape<T>;",
+    "signature": "export declare function field<T, TData = unknown>(options?: {\n    sensitive?: boolean;\n    ui?: FieldUIFor<T, TData>;\n}): Shape<T, TData>;",
     "notes": [
       "@typeParam T - Editable atomic type.",
-      "@param options - Enable the sensitive-data snapshot restriction.",
+      "@typeParam TData - App data attached to field choices.",
+      "@param options - Enable the sensitive-data snapshot restriction or describe the field's presentation.",
       "@returns An immutable field descriptor."
     ],
     "packageName": "@joinbud/forms",
@@ -1901,8 +3088,154 @@
       "/docs/examples/forms-inputs",
       "/docs/examples/forms-lifecycle",
       "/docs/examples/forms-shapes",
-      "/docs/examples/forms"
+      "/docs/examples/forms-ui",
+      "/docs/examples/forms",
+      "/docs/examples/native-joinbud"
     ]
+  },
+  {
+    "name": "Field",
+    "description": "Render an existing form node with the built-in widgets.",
+    "signature": "Field: <T, TData = unknown>(props: FieldProps<T, TData>) => React.JSX.Element",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "FieldArray",
+    "description": "Renders an array using the app's own row layout and placement of action buttons.",
+    "signature": "export declare function FieldArray<S extends Shape<unknown>>(props: FieldArrayProps<S>): import(\"react\").JSX.Element;",
+    "notes": [
+      "@typeParam S - Shape of an array element.",
+      "@param props - Live array, initial-value factory, and render callback."
+    ],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "FieldArrayItem",
+    "description": "Groups one live row and scopes its remove and reorder triggers to that row.",
+    "signature": "export declare function FieldArrayItem(props: FieldArrayItemProps): import(\"react\").JSX.Element;",
+    "notes": ["@param props - Live row and field content."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "FieldArrayItemProps",
+    "description": "One row in an enclosing FieldArray.",
+    "signature": "export interface FieldArrayItemProps {\n    node: Row;\n    label?: string;\n    className?: string;\n    config?: {\n        reorder?: boolean;\n    };\n    children(view: FieldArrayItemView): ReactNode;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "node",
+        "description": "Live row to manage.",
+        "signature": "node: Row;",
+        "notes": []
+      },
+      {
+        "name": "node.disabled",
+        "description": "Effective interaction policy inherited from ancestors.",
+        "signature": "disabled: ReadonlySignal<boolean>;",
+        "notes": []
+      },
+      {
+        "name": "node.id",
+        "description": "Stable logical identity; safe to use as a React key.",
+        "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "node.isDisposed",
+        "description": "Whether this exact generation has been detached.",
+        "signature": "isDisposed(): boolean;",
+        "notes": []
+      },
+      {
+        "name": "node.readonly",
+        "description": "Blocks editing through UI bindings.",
+        "signature": "readonly: ReadonlySignal<boolean>;",
+        "notes": []
+      },
+      {
+        "name": "node.hidden",
+        "description": "Visibility metadata; values and validation remain present.",
+        "signature": "hidden: ReadonlySignal<boolean>;",
+        "notes": []
+      },
+      {
+        "name": "label",
+        "description": "Visible and accessible row label.",
+        "signature": "label?: string;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional class on the row container.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "config",
+        "description": "Row-specific interaction settings.",
+        "signature": "config?: {\n    reorder?: boolean;\n};",
+        "notes": []
+      },
+      {
+        "name": "config.reorder",
+        "description": "Whether the row can initiate moves and drag reordering.",
+        "signature": "reorder?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Render the fields and actions for this row.",
+        "signature": "children(view: FieldArrayItemView): ReactNode;",
+        "notes": ["@param view - Row-scoped actions."]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "FieldArrayProps",
+    "description": "Bind a typed array node to application-owned row layout.",
+    "signature": "export interface FieldArrayProps<S extends Shape<unknown>> {\n    node: ArrayNode<S>;\n    createItem(): ValueOf<S>;\n    children(view: FieldArrayView<S>): ReactNode;\n}",
+    "notes": ["@typeParam S - Shape of an array element."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "node",
+        "description": "Existing array node.",
+        "signature": "node: ArrayNode<S>;",
+        "notes": []
+      },
+      {
+        "name": "createItem",
+        "description": "Create the full value for a new row when an add action runs.",
+        "signature": "createItem(): ValueOf<S>;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Render rows and buttons in the application layout.",
+        "signature": "children(view: FieldArrayView<S>): ReactNode;",
+        "notes": ["@param view - Current rows and action props."]
+      }
+    ],
+    "examples": []
   },
   {
     "name": "FieldAttributes",
@@ -1965,10 +3298,73 @@
     "examples": []
   },
   {
+    "name": "FieldAttributes",
+    "description": "Accessible identity shared by a native control, its label and its error message.",
+    "signature": "export interface FieldAttributes {\n    id: string;\n    'data-joinbud-field': string;\n    hidden: boolean;\n    disabled: boolean;\n    'aria-readonly': boolean;\n    'aria-invalid': boolean;\n    'aria-describedby'?: string;\n    onBlur(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Stable DOM ID to use in the label's htmlFor.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "data-joinbud-field",
+        "description": "Logical identity for locating a mounted field during invalid submission.",
+        "signature": "'data-joinbud-field': string;",
+        "notes": []
+      },
+      {
+        "name": "hidden",
+        "description": "Hide the rendered control while retaining its logical form value.",
+        "signature": "hidden: boolean;",
+        "notes": []
+      },
+      {
+        "name": "disabled",
+        "description": "Prevent user input and native form participation.",
+        "signature": "disabled: boolean;",
+        "notes": []
+      },
+      {
+        "name": "aria-readonly",
+        "description": "Preserve readable and focusable values in readonly mode.",
+        "signature": "'aria-readonly': boolean;",
+        "notes": []
+      },
+      {
+        "name": "aria-invalid",
+        "description": "Reflects the current blocking validation state.",
+        "signature": "'aria-invalid': boolean;",
+        "notes": []
+      },
+      {
+        "name": "aria-describedby",
+        "description": "Points to the error description when the field has issues.",
+        "signature": "'aria-describedby'?: string;",
+        "notes": []
+      },
+      {
+        "name": "onBlur",
+        "description": "Records a user visit on blur.",
+        "signature": "onBlur(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "FieldBinding",
     "description": "Bridges an explicitly owned form node to a React control.",
-    "signature": "export interface FieldBinding<T> {\n    value: T;\n    control: FieldAttributes;\n    errorId: string;\n    messages: readonly string[];\n    write(value: T): void;\n}",
-    "notes": ["@typeParam T - Editable node value."],
+    "signature": "export interface FieldBinding<T, TData = unknown> {\n    value: T;\n    readonly ui?: FieldUI<TData>;\n    control: FieldAttributes;\n    errorId: string;\n    messages: readonly string[];\n    registerDraft?(onReset: () => void): FieldDraft;\n    write(value: T): void;\n}",
+    "notes": [
+      "@typeParam T - Editable node value.",
+      "@typeParam TData - App data attached to field choices."
+    ],
     "packageName": "@joinbud/forms/react",
     "interfaceTable": true,
     "runtimeEntry": false,
@@ -1977,6 +3373,12 @@
         "name": "value",
         "description": "Snapshot re-read by React when this particular node changes.",
         "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "ui",
+        "description": "Presentation metadata supplied by the live node.",
+        "signature": "readonly ui?: FieldUI<TData>;",
         "notes": []
       },
       {
@@ -1998,12 +3400,189 @@
         "notes": []
       },
       {
+        "name": "registerDraft",
+        "description": "Attach an editor whose transient draft can block model submission.",
+        "signature": "registerDraft?(onReset: () => void): FieldDraft;",
+        "notes": ["@param onReset - Clears local editor input after a model reset or replacement."]
+      },
+      {
         "name": "write",
         "description": "Applies a user-origin edit when the node remains live and editable.",
         "signature": "write(value: T): void;",
         "notes": ["@param value - New editable input value."]
       }
     ],
+    "examples": []
+  },
+  {
+    "name": "FieldDraft",
+    "description": "An editor's transient input issue. It does not change the committed field value.",
+    "signature": "export interface FieldDraft {\n    setIssue(message?: string): void;\n    dispose(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "setIssue",
+        "description": "Set or clear the blocking input message while this editor is attached.",
+        "signature": "setIssue(message?: string): void;",
+        "notes": ["@param message - Pass no message to clear the current issue."]
+      },
+      {
+        "name": "dispose",
+        "description": "Detach the editor and clear its input issue.",
+        "signature": "dispose(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "FieldFormat",
+    "description": "Renderer-independent display and editing rules for a formatted value.",
+    "signature": "export interface FieldFormat<T> {\n    display(value: T): string;\n    parse(draft: string): FormatResult<T>;\n    readonly applyOn?: 'blur' | 'input';\n}",
+    "notes": ["@typeParam T - Committed editable value."],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "display",
+        "description": "Compute the display text for a committed value.",
+        "signature": "display(value: T): string;",
+        "notes": ["@param value - Current committed value."]
+      },
+      {
+        "name": "parse",
+        "description": "Interpret editable text without changing the form model.",
+        "signature": "parse(draft: string): FormatResult<T>;",
+        "notes": ["@param draft - Input text from the editor."]
+      },
+      {
+        "name": "applyOn",
+        "description": "When to apply formatting to partially edited text.",
+        "signature": "readonly applyOn?: 'blur' | 'input';",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "FieldFormat",
+    "description": "Renderer-independent display and editing rules for a formatted value.",
+    "signature": "export interface FieldFormat<T> {\n    display(value: T): string;\n    parse(draft: string): FormatResult<T>;\n    readonly applyOn?: 'blur' | 'input';\n}",
+    "notes": ["@typeParam T - Committed editable value."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "display",
+        "description": "Compute the display text for a committed value.",
+        "signature": "display(value: T): string;",
+        "notes": ["@param value - Current committed value."]
+      },
+      {
+        "name": "parse",
+        "description": "Interpret editable text without changing the form model.",
+        "signature": "parse(draft: string): FormatResult<T>;",
+        "notes": ["@param draft - Input text from the editor."]
+      },
+      {
+        "name": "applyOn",
+        "description": "When to apply formatting to partially edited text.",
+        "signature": "readonly applyOn?: 'blur' | 'input';",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "FieldKind",
+    "description": "Widget kind understood by the portable descriptor.",
+    "signature": "export type FieldKind = NonNullable<FieldUI['kind']>;",
+    "notes": [],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "FieldProps",
+    "description": "Props for a widget that reads a live form node.",
+    "signature": "export interface FieldProps<T, TData = unknown> extends Placement<T, TData> {\n    node: FormNode<T, TData>;\n}",
+    "notes": [
+      "@typeParam T - Editable value.",
+      "@typeParam TData - Optional data carried by each choice."
+    ],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "node",
+        "description": "Live node from the app's form model.",
+        "signature": "node: FormNode<T, TData>;",
+        "notes": []
+      },
+      {
+        "name": "config",
+        "description": "Optional configuration for this placement.",
+        "signature": "config?: Partial<FieldUIFor<T, TData>>;",
+        "notes": []
+      },
+      {
+        "name": "widget",
+        "description": "Widget override for this placement.",
+        "signature": "widget?: Widget;",
+        "notes": []
+      },
+      {
+        "name": "optionSlots",
+        "description": "Optional rich choice adornments.",
+        "signature": "optionSlots?: ChoiceSlots<TData>;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Class on the field wrapper.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "aria-label",
+        "description": "Accessible name for a field without a visible label.",
+        "signature": "'aria-label'?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "FieldUI",
+    "description": "Portable UI metadata readable independently of the underlying model type.",
+    "signature": "export type FieldUI<TData = unknown> = StringUI | DateUI | FileUI | NumberUI | CurrencyUI | BooleanUI | RadioUI<TData, string> | SelectUI<TData, string> | MultiSelectUI<TData, string> | MatrixSingleUI | MatrixMultipleUI | CustomUI;",
+    "notes": ["@typeParam TData - App data attached to each choice."],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "FieldUIFor",
+    "description": "Metadata whose widget can write values accepted by the field's editable type.",
+    "signature": "export type FieldUIFor<T, TData = unknown> = Exact<T, string, StringUI | DateUI> | Exact<T, File[], FileUI> | Exact<T, number | null, NumberUI> | Exact<T, string | null, CurrencyUI> | Exact<T, boolean, BooleanUI> | ([\n    T\n] extends [\n    string\n] ? RadioUI<TData, T & string> | SelectUI<TData, T & string> : never) | ([\n    T\n] extends [\n    (infer Item extends string)[]\n] ? Exact<T, Item[], MultiSelectUI<TData, Item>> : never) | Exact<T, Record<string, string>, MatrixSingleUI> | Exact<T, Record<string, string[]>, MatrixMultipleUI> | CustomUI;",
+    "notes": [
+      "@typeParam T - Editable field value.",
+      "@typeParam TData - App data attached to each choice."
+    ],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {
@@ -2018,7 +3597,55 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs"]
+  },
+  {
+    "name": "FileWidgetProps",
+    "description": "Props supplied to a file chooser renderer.",
+    "signature": "export interface FileWidgetProps extends ValueWidgetProps<File[]> {\n    accept?: string;\n    multiple?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "accept",
+        "description": "Native file type hint.",
+        "signature": "accept?: string;",
+        "notes": []
+      },
+      {
+        "name": "multiple",
+        "description": "Whether to offer selection of more than one file.",
+        "signature": "multiple?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "flushEffects",
@@ -2076,7 +3703,9 @@
       "/docs/examples/forms-inputs",
       "/docs/examples/forms-lifecycle",
       "/docs/examples/forms-shapes",
-      "/docs/examples/forms"
+      "/docs/examples/forms-ui",
+      "/docs/examples/forms",
+      "/docs/examples/native-joinbud"
     ]
   },
   {
@@ -2158,6 +3787,28 @@
         ]
       }
     ],
+    "examples": []
+  },
+  {
+    "name": "FormatResult",
+    "description": "A parser commits a typed value or leaves the draft editable with an issue.",
+    "signature": "export type FormatResult<T> = {\n    readonly status: 'valid';\n    readonly value: T;\n} | {\n    readonly status: 'incomplete' | 'invalid';\n    readonly message?: string;\n};",
+    "notes": ["@typeParam T - Committed editable value."],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "FormatResult",
+    "description": "A parser commits a typed value or leaves the draft editable with an issue.",
+    "signature": "export type FormatResult<T> = {\n    readonly status: 'valid';\n    readonly value: T;\n} | {\n    readonly status: 'incomplete' | 'invalid';\n    readonly message?: string;\n};",
+    "notes": ["@typeParam T - Committed editable value."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {
@@ -2247,8 +3898,11 @@
   {
     "name": "FormNode",
     "description": "Controls state shared by every live form node.",
-    "signature": "export interface FormNode<T> {\n    readonly id: string;\n    isDisposed(): boolean;\n    value: ReadonlySignal<T>;\n    initialValue: ReadonlySignal<T>;\n    dirty: ReadonlySignal<boolean>;\n    modified: ReadonlySignal<boolean>;\n    touched: ReadonlySignal<boolean>;\n    disabled: ReadonlySignal<boolean>;\n    readonly: ReadonlySignal<boolean>;\n    hidden: ReadonlySignal<boolean>;\n    status: ReadonlySignal<FormStatus>;\n    valid: ReadonlySignal<boolean>;\n    invalid: ReadonlySignal<boolean>;\n    pending: ReadonlySignal<boolean>;\n    errors: ReadonlySignal<readonly FormIssue[]>;\n    setValue(value: T, options?: EditOptions): void;\n    markTouched(touched?: boolean): void;\n    markDirty(dirty?: boolean): void;\n    setDisabled(disabled: boolean): void;\n    setReadonly(readonly: boolean): void;\n    setHidden(hidden: boolean): void;\n    reset(): void;\n    commitBaseline(): void;\n}",
-    "notes": ["@typeParam T - Editable value represented by this node."],
+    "signature": "export interface FormNode<T, TData = unknown> {\n    readonly id: string;\n    readonly ui?: FieldUI<TData>;\n    isDisposed(): boolean;\n    value: ReadonlySignal<T>;\n    initialValue: ReadonlySignal<T>;\n    dirty: ReadonlySignal<boolean>;\n    modified: ReadonlySignal<boolean>;\n    touched: ReadonlySignal<boolean>;\n    disabled: ReadonlySignal<boolean>;\n    readonly: ReadonlySignal<boolean>;\n    hidden: ReadonlySignal<boolean>;\n    status: ReadonlySignal<FormStatus>;\n    valid: ReadonlySignal<boolean>;\n    invalid: ReadonlySignal<boolean>;\n    pending: ReadonlySignal<boolean>;\n    errors: ReadonlySignal<readonly FormIssue[]>;\n    setValue(value: T, options?: EditOptions): void;\n    markTouched(touched?: boolean): void;\n    markDirty(dirty?: boolean): void;\n    setDisabled(disabled: boolean): void;\n    setReadonly(readonly: boolean): void;\n    setHidden(hidden: boolean): void;\n    reset(): void;\n    commitBaseline(): void;\n}",
+    "notes": [
+      "@typeParam T - Editable value represented by this node.",
+      "@typeParam TData - App data attached to field choices."
+    ],
     "packageName": "@joinbud/forms",
     "interfaceTable": true,
     "runtimeEntry": false,
@@ -2257,6 +3911,12 @@
         "name": "id",
         "description": "Stable logical identity; safe to use as a React key.",
         "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "ui",
+        "description": "Optional presentation metadata from this field's descriptor.",
+        "signature": "readonly ui?: FieldUI<TData>;",
         "notes": []
       },
       {
@@ -2392,7 +4052,7 @@
         "notes": []
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/invoice-controls"]
   },
   {
     "name": "FormOptions",
@@ -2496,6 +4156,210 @@
     "examples": []
   },
   {
+    "name": "FormUIOptions",
+    "description": "Configuration of one project's renderers.",
+    "signature": "export interface FormUIOptions {\n    widgets?: Partial<FormWidgets>;\n    variants?: Readonly<Record<string, WidgetVariant>>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "widgets",
+        "description": "Default replacements by widget kind.",
+        "signature": "widgets?: Partial<FormWidgets>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.text",
+        "description": "Single-line text renderer.",
+        "signature": "text: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.textarea",
+        "description": "Plain multiline text renderer.",
+        "signature": "textarea: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.tel",
+        "description": "Telephone renderer.",
+        "signature": "tel: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.date",
+        "description": "Native date picker renderer.",
+        "signature": "date: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.file",
+        "description": "File chooser renderer.",
+        "signature": "file: ComponentType<FileWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.richText",
+        "description": "Markdown authoring renderer.",
+        "signature": "richText: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.number",
+        "description": "Nullable number renderer.",
+        "signature": "number: ComponentType<InputWidgetProps<number | null>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.currency",
+        "description": "Exact decimal amount renderer.",
+        "signature": "currency: ComponentType<InputWidgetProps<string | null>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.checkbox",
+        "description": "Checkbox renderer.",
+        "signature": "checkbox: ComponentType<InputWidgetProps<boolean>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.switch",
+        "description": "Switch renderer.",
+        "signature": "switch: ComponentType<InputWidgetProps<boolean>>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.select",
+        "description": "Single-select renderer.",
+        "signature": "select: ComponentType<SelectWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.multiSelect",
+        "description": "Multiple-select renderer.",
+        "signature": "multiSelect: ComponentType<MultiSelectWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.radio",
+        "description": "Radio group renderer.",
+        "signature": "radio: ComponentType<RadioWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "widgets.matrix",
+        "description": "Matrix renderer.",
+        "signature": "matrix: ComponentType<MatrixWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "variants",
+        "description": "Named replacements for fields that opt into a variant.",
+        "signature": "variants?: Readonly<Record<string, WidgetVariant>>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "FormWidgets",
+    "description": "A replacement component for each built-in widget kind.",
+    "signature": "export interface FormWidgets {\n    text: ComponentType<InputWidgetProps<string>>;\n    textarea: ComponentType<InputWidgetProps<string>>;\n    tel: ComponentType<InputWidgetProps<string>>;\n    date: ComponentType<InputWidgetProps<string>>;\n    file: ComponentType<FileWidgetProps>;\n    richText: ComponentType<InputWidgetProps<string>>;\n    number: ComponentType<InputWidgetProps<number | null>>;\n    currency: ComponentType<InputWidgetProps<string | null>>;\n    checkbox: ComponentType<InputWidgetProps<boolean>>;\n    switch: ComponentType<InputWidgetProps<boolean>>;\n    select: ComponentType<SelectWidgetProps>;\n    multiSelect: ComponentType<MultiSelectWidgetProps>;\n    radio: ComponentType<RadioWidgetProps>;\n    matrix: ComponentType<MatrixWidgetProps>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "text",
+        "description": "Single-line text renderer.",
+        "signature": "text: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "textarea",
+        "description": "Plain multiline text renderer.",
+        "signature": "textarea: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "tel",
+        "description": "Telephone renderer.",
+        "signature": "tel: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "date",
+        "description": "Native date picker renderer.",
+        "signature": "date: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "file",
+        "description": "File chooser renderer.",
+        "signature": "file: ComponentType<FileWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "richText",
+        "description": "Markdown authoring renderer.",
+        "signature": "richText: ComponentType<InputWidgetProps<string>>;",
+        "notes": []
+      },
+      {
+        "name": "number",
+        "description": "Nullable number renderer.",
+        "signature": "number: ComponentType<InputWidgetProps<number | null>>;",
+        "notes": []
+      },
+      {
+        "name": "currency",
+        "description": "Exact decimal amount renderer.",
+        "signature": "currency: ComponentType<InputWidgetProps<string | null>>;",
+        "notes": []
+      },
+      {
+        "name": "checkbox",
+        "description": "Checkbox renderer.",
+        "signature": "checkbox: ComponentType<InputWidgetProps<boolean>>;",
+        "notes": []
+      },
+      {
+        "name": "switch",
+        "description": "Switch renderer.",
+        "signature": "switch: ComponentType<InputWidgetProps<boolean>>;",
+        "notes": []
+      },
+      {
+        "name": "select",
+        "description": "Single-select renderer.",
+        "signature": "select: ComponentType<SelectWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "multiSelect",
+        "description": "Multiple-select renderer.",
+        "signature": "multiSelect: ComponentType<MultiSelectWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "radio",
+        "description": "Radio group renderer.",
+        "signature": "radio: ComponentType<RadioWidgetProps>;",
+        "notes": []
+      },
+      {
+        "name": "matrix",
+        "description": "Matrix renderer.",
+        "signature": "matrix: ComponentType<MatrixWidgetProps>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "group",
     "description": "Describe named, independently addressable child controls.",
     "signature": "export declare function group<const C extends Shapes>(members: C): Group<C>;",
@@ -2514,6 +4378,7 @@
       "/docs/examples/forms-inputs",
       "/docs/examples/forms-lifecycle",
       "/docs/examples/forms-shapes",
+      "/docs/examples/forms-ui",
       "/docs/examples/forms"
     ]
   },
@@ -2560,7 +4425,22 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/form-controls", "/docs/examples/invoice-controls"]
+    "examples": [
+      "/docs/examples/form-controls",
+      "/docs/examples/forms-ui",
+      "/docs/examples/invoice-controls"
+    ]
+  },
+  {
+    "name": "hostTags",
+    "description": "Native host tags admitted by the renderer.",
+    "signature": "hostTags: readonly NativeHostTag[]",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "HotDefinition",
@@ -2945,6 +4825,20 @@
     "examples": ["/docs/examples/rendering-hydration"]
   },
   {
+    "name": "importDiagnostic",
+    "description": "A static import blocklist. This inspection never loads an application module. It rejects the\n`server-only` marker, `react-dom` and `react-native-web`, `node:` specifiers the runtime lacks,\n`.node` files and Tailwind Oxide binaries other than {@link nativeAddon}.",
+    "signature": "export declare function importDiagnostic(specifier: string): CompatibilityDiagnostic | undefined;",
+    "notes": [
+      "@param specifier - Import specifier as written in the source.",
+      "@returns The reason the import is blocked, or `undefined` when this list does not block it."
+    ],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
     "name": "ImportUse",
     "description": "What a module does with one binding it imports by name.",
     "signature": "export interface ImportUse {\n    source: string;\n    name: string;\n    members?: readonly string[];\n    escape?: boolean;\n}",
@@ -3040,6 +4934,29 @@
       "@param props - Stable registrations or an external injector, and its descendants.",
       "@returns A React context boundary with a stable injector identity."
     ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/cart-joinbud",
+      "/docs/examples/di-react",
+      "/docs/examples/feature",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services"
+    ]
+  },
+  {
+    "name": "InjectionProvider",
+    "description": "Creates a scoped injector or exposes an explicitly owned application or request injector.",
+    "signature": "export declare function InjectionProvider(props: InjectionProviderProps): ReactNode;",
+    "notes": [
+      "@param props - Stable registrations or an external injector, and its descendants.",
+      "@returns A React context boundary with a stable injector identity."
+    ],
     "packageName": "@joinbud/react",
     "interfaceTable": false,
     "runtimeEntry": true,
@@ -3048,6 +4965,7 @@
       "/docs/examples/cart-joinbud",
       "/docs/examples/di-react",
       "/docs/examples/feature",
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-server-safe",
       "/docs/examples/resources",
       "/docs/examples/state-resource-react",
@@ -3243,6 +5161,132 @@
     "examples": []
   },
   {
+    "name": "InputWidgetProps",
+    "description": "Options for a native or formatted input renderer.",
+    "signature": "export interface InputWidgetProps<T> extends ValueWidgetProps<T> {\n    placeholder?: string;\n    rows?: number;\n    inputType?: string;\n    autoComplete?: string;\n    dateFormat?: DateFormat;\n    min?: string;\n    max?: string;\n    locale?: string;\n    currency?: string;\n    useGrouping?: boolean;\n    minimumFractionDigits?: number;\n    maximumFractionDigits?: number;\n    format?: FieldFormat<T>;\n    reportDraftIssue?(message?: string): void;\n    draftVersion?: number;\n}",
+    "notes": ["@typeParam T - Editable value."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "placeholder",
+        "description": "Empty-value prompt.",
+        "signature": "placeholder?: string;",
+        "notes": []
+      },
+      {
+        "name": "rows",
+        "description": "Visible textarea rows.",
+        "signature": "rows?: number;",
+        "notes": []
+      },
+      {
+        "name": "inputType",
+        "description": "Native text input variant.",
+        "signature": "inputType?: string;",
+        "notes": []
+      },
+      {
+        "name": "autoComplete",
+        "description": "Native autocomplete hint.",
+        "signature": "autoComplete?: string;",
+        "notes": []
+      },
+      {
+        "name": "dateFormat",
+        "description": "Format for date display and typing. Defaults to YYYY-MM-DD.",
+        "signature": "dateFormat?: DateFormat;",
+        "notes": []
+      },
+      {
+        "name": "min",
+        "description": "Earliest accepted date, in YYYY-MM-DD form.",
+        "signature": "min?: string;",
+        "notes": []
+      },
+      {
+        "name": "max",
+        "description": "Latest accepted date, in YYYY-MM-DD form.",
+        "signature": "max?: string;",
+        "notes": []
+      },
+      {
+        "name": "locale",
+        "description": "Locale used for display and editing.",
+        "signature": "locale?: string;",
+        "notes": []
+      },
+      {
+        "name": "currency",
+        "description": "Currency code for currency input.",
+        "signature": "currency?: string;",
+        "notes": []
+      },
+      {
+        "name": "useGrouping",
+        "description": "Whether to use digit grouping.",
+        "signature": "useGrouping?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "minimumFractionDigits",
+        "description": "Minimum displayed fraction digits.",
+        "signature": "minimumFractionDigits?: number;",
+        "notes": []
+      },
+      {
+        "name": "maximumFractionDigits",
+        "description": "Maximum displayed fraction digits.",
+        "signature": "maximumFractionDigits?: number;",
+        "notes": []
+      },
+      {
+        "name": "format",
+        "description": "Optional app-supplied display and parse functions.",
+        "signature": "format?: FieldFormat<T>;",
+        "notes": []
+      },
+      {
+        "name": "reportDraftIssue",
+        "description": "Report an uncommitted input error to the form's validation pipeline.",
+        "signature": "reportDraftIssue?(message?: string): void;",
+        "notes": ["@param message - Blocking error or undefined to clear it."]
+      },
+      {
+        "name": "draftVersion",
+        "description": "Changes on model reset or external replacement, even when the value is equal.",
+        "signature": "draftVersion?: number;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "inspectRuntime",
     "description": "Inspect a single framework object created with Vite development instrumentation enabled.",
     "signature": "export declare function inspectRuntime(target: object): RuntimeInspection | undefined;",
@@ -3299,6 +5343,20 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/compute-errors"]
+  },
+  {
+    "name": "isServerOnlyFile",
+    "description": "An explicit project naming convention for components that run on a server.",
+    "signature": "export declare function isServerOnlyFile(path: string): boolean;",
+    "notes": [
+      "@param path - File path to test.",
+      "@returns Whether the file name contains `.server.` before its extension."
+    ],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
   },
   {
     "name": "joinbud",
@@ -3443,6 +5501,17 @@
       }
     ],
     "examples": ["/docs/examples/compiler-build"]
+  },
+  {
+    "name": "JSX",
+    "description": "JSX contract for a native-only TypeScript entry.",
+    "signature": "export declare namespace JSX {\n    type Element = ReactJSX.Element;\n    type ElementType = keyof IntrinsicElements | ReactJSX.ElementType;\n    type ElementClass = ReactJSX.ElementClass;\n    type LibraryManagedAttributes<Component, Props> = ReactJSX.LibraryManagedAttributes<Component, Props>;\n    type IntrinsicAttributes = ReactJSX.IntrinsicAttributes;\n    type IntrinsicClassAttributes<Component> = ReactJSX.IntrinsicClassAttributes<Component>;\n    type ElementAttributesProperty = ReactJSX.ElementAttributesProperty;\n    type ElementChildrenAttribute = ReactJSX.ElementChildrenAttribute;\n    interface IntrinsicElements {\n        div: NativeElementProps;\n        span: NativeElementProps;\n        p: NativeElementProps;\n        strong: NativeElementProps;\n        button: NativeButtonProps;\n        'native-surface': NativeSurfaceProps;\n        'native-split': NativeElementProps;\n        'native-filter': NativeFilterProps;\n        'native-table': NativeTableProps;\n        'native-timeline': NativeTimelineProps;\n    }\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "LEAVE_CONFIRMATION",
@@ -3834,6 +5903,146 @@
     "examples": []
   },
   {
+    "name": "MatrixAxes",
+    "description": "Both axes are supplied together so a refresh presents a consistent grid.",
+    "signature": "export interface MatrixAxes {\n    readonly rows: readonly ChoiceOption[];\n    readonly columns: readonly ChoiceOption[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "rows",
+        "description": "Labels for the rows that accept answers.",
+        "signature": "readonly rows: readonly ChoiceOption[];",
+        "notes": []
+      },
+      {
+        "name": "columns",
+        "description": "Available answers for each row.",
+        "signature": "readonly columns: readonly ChoiceOption[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "MatrixAxes",
+    "description": "Both axes are supplied together so a refresh presents a consistent grid.",
+    "signature": "export interface MatrixAxes {\n    readonly rows: readonly ChoiceOption[];\n    readonly columns: readonly ChoiceOption[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "rows",
+        "description": "Labels for the rows that accept answers.",
+        "signature": "readonly rows: readonly ChoiceOption[];",
+        "notes": []
+      },
+      {
+        "name": "columns",
+        "description": "Available answers for each row.",
+        "signature": "readonly columns: readonly ChoiceOption[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "MatrixSource",
+    "description": "Static matrix axes or a source that resolves them together.",
+    "signature": "export type MatrixSource = MatrixAxes | {\n    load(request: {\n        signal: AbortSignal;\n    }): MaybePromise<MatrixAxes>;\n} | ((request: {\n    signal: AbortSignal;\n}) => MaybePromise<MatrixAxes>);",
+    "notes": [],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "MatrixSource",
+    "description": "Static matrix axes or a source that resolves them together.",
+    "signature": "export type MatrixSource = MatrixAxes | {\n    load(request: {\n        signal: AbortSignal;\n    }): MaybePromise<MatrixAxes>;\n} | ((request: {\n    signal: AbortSignal;\n}) => MaybePromise<MatrixAxes>);",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "MatrixValue",
+    "description": "Stored selections by row ID. Unanswered rows are omitted.",
+    "signature": "export type MatrixValue = Record<string, string> | Record<string, string[]>;",
+    "notes": [],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "MatrixValue",
+    "description": "Sparse row selections for a single or multiple-choice matrix.",
+    "signature": "export type MatrixValue = Record<string, string> | Record<string, string[]>;",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "MatrixWidgetProps",
+    "description": "Props supplied to a registered matrix renderer.",
+    "signature": "export interface MatrixWidgetProps extends ValueWidgetProps<MatrixValue> {\n    axes: MatrixSource;\n    selection?: 'single' | 'multiple';\n}",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "axes",
+        "description": "Static or asynchronous row and column data.",
+        "signature": "axes: MatrixSource;",
+        "notes": []
+      },
+      {
+        "name": "selection",
+        "description": "Number of columns a row may select.",
+        "signature": "selection?: 'single' | 'multiple';",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "mergeSignals",
     "description": "Collect named signals into one stable object snapshot.",
     "signature": "export declare function mergeSignals<T extends Record<string, unknown>>(sources: Sources<T>): ReadonlySignal<T>;",
@@ -3849,6 +6058,21 @@
     "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
   },
   {
+    "name": "mount",
+    "description": "Mount a React tree and emit its committed native host snapshots. No window is involved: the\ncaller forwards each commit to a host and passes host events to `dispatch`.",
+    "signature": "export declare function mount(element: ReactNode, options: NativeMountOptions): NativeMount;",
+    "notes": [
+      "@param element - Root element. It may use the tags in {@link hostTags} only.",
+      "@param options - Callbacks for commits and errors.",
+      "@returns The mounted tree."
+    ],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+  },
+  {
     "name": "multiSelectInput",
     "description": "Bind selected option values to an atomic array field.",
     "signature": "export declare function multiSelectInput(field: FieldBinding<string[]>): SelectHTMLAttributes<HTMLSelectElement>;",
@@ -3860,7 +6084,1260 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs"]
+  },
+  {
+    "name": "MultiSelectWidgetProps",
+    "description": "Props supplied to a registered multiple-select renderer.",
+    "signature": "export interface MultiSelectWidgetProps<TData = unknown> extends ChoiceWidgetProps<string[], TData> {\n    selectedOptions: readonly ChoiceOption<TData>[];\n    placeholder?: string;\n    tree: boolean;\n    search?: ChoiceSearch;\n    selectedRequest: ChoiceRequest;\n    chips?: {\n        mode: 'capped';\n        maxRows: number;\n    } | {\n        mode: 'wrap';\n    };\n}",
+    "notes": ["@typeParam TData - App-owned display data."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "selectedOptions",
+        "description": "Records for selected values, in selection order.",
+        "signature": "selectedOptions: readonly ChoiceOption<TData>[];",
+        "notes": []
+      },
+      {
+        "name": "placeholder",
+        "description": "Empty-value prompt.",
+        "signature": "placeholder?: string;",
+        "notes": []
+      },
+      {
+        "name": "tree",
+        "description": "Enable nested choice navigation.",
+        "signature": "tree: boolean;",
+        "notes": []
+      },
+      {
+        "name": "search",
+        "description": "Present when the control supports searching.",
+        "signature": "search?: ChoiceSearch;",
+        "notes": []
+      },
+      {
+        "name": "selectedRequest",
+        "description": "State of the saved-selection lookup.",
+        "signature": "selectedRequest: ChoiceRequest;",
+        "notes": []
+      },
+      {
+        "name": "chips",
+        "description": "Layout for selected chips.",
+        "signature": "chips?: {\n    mode: 'capped';\n    maxRows: number;\n} | {\n    mode: 'wrap';\n};",
+        "notes": []
+      },
+      {
+        "name": "options",
+        "description": "Available entries in their current order.",
+        "signature": "options: readonly ChoiceEntry<TData>[];",
+        "notes": []
+      },
+      {
+        "name": "optionSlots",
+        "description": "Optional app-provided choice components.",
+        "signature": "optionSlots?: ChoiceSlots<TData>;",
+        "notes": []
+      },
+      {
+        "name": "resultsRequest",
+        "description": "State of the options request.",
+        "signature": "resultsRequest: ChoiceRequest;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "nativeAddon",
+    "description": "Package name of the one native addon with a qualified probe.",
+    "signature": "nativeAddon = \"@tailwindcss/oxide-darwin-arm64\"",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
+    "name": "NativeApiError",
+    "description": "Throw from a handler to return a specific failure code to the caller. Its message is the fixed\nmessage of the code. Any other error thrown by a handler becomes `INTERNAL`.",
+    "signature": "export declare class NativeApiError extends Error {\n    readonly code: ApiErrorCode;\n    constructor(code: ApiErrorCode);\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-api"]
+  },
+  {
+    "name": "NativeButtonProps",
+    "description": "Properties for a native button.",
+    "signature": "export interface NativeButtonProps extends NativeElementProps {\n    type?: 'button';\n    disabled?: boolean;\n    onClick?: () => void | Promise<void>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "type",
+        "description": "Only `button` is accepted.",
+        "signature": "type?: 'button';",
+        "notes": []
+      },
+      {
+        "name": "disabled",
+        "description": "A disabled button is committed as not clickable and receives no clicks.",
+        "signature": "disabled?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "onClick",
+        "description": "Runs when the host reports a click on the latest commit.",
+        "signature": "onClick?: () => void | Promise<void>;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeClick",
+    "description": "Click emitted by the GPUI host for an element in a specific commit.",
+    "signature": "export interface NativeClick {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'click';\n    readonly id: number;\n    readonly revision: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "Marks the event as a click.",
+        "signature": "readonly kind: 'click';",
+        "notes": []
+      },
+      {
+        "name": "id",
+        "description": "ID of the target node.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Revision of the commit in which the host saw the target.",
+        "signature": "readonly revision: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeClient",
+    "description": "Typed client with one method per declared route. Each method takes the route's input and\noptional {@link RequestOptions}, and resolves with an {@link ApiResult}.",
+    "signature": "export type NativeClient<Routes extends Readonly<Record<string, NativeRoute>>> = {\n    readonly [Name in keyof Routes]: (input: RouteInput<Routes[Name]>, options?: RequestOptions) => Promise<ApiResult<RouteOutput<Routes[Name]>>>;\n};",
+    "notes": ["@typeParam Routes - Route declarations keyed by method name."],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeCommit",
+    "description": "Complete snapshot after a React commit. Revisions increase within one mount.",
+    "signature": "export interface NativeCommit {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'commit';\n    readonly revision: number;\n    readonly children: readonly NativeHostNode[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "Marks the message as a commit.",
+        "signature": "readonly kind: 'commit';",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Number of this commit, starting at 1.",
+        "signature": "readonly revision: number;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Visible root nodes in order.",
+        "signature": "readonly children: readonly NativeHostNode[];",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+  },
+  {
+    "name": "nativeDesktop",
+    "description": "Register an opt-in desktop entry without modifying the Vite web build. The plugin only carries\nits options for {@link runNativeDesktop} to read.",
+    "signature": "export declare function nativeDesktop(options: NativeDesktopOptions): Plugin<Readonly<NativeDesktopOptions>>;",
+    "notes": [
+      "@param options - Entry paths of the native application.",
+      "@returns A Vite plugin named `joinbud:native-desktop`.",
+      "@throws Error when `entry` is blank."
+    ],
+    "packageName": "@joinbud/native-vite",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-vite"]
+  },
+  {
+    "name": "NativeDesktopOptions",
+    "description": "Explicit JoinBud Native entry paths, relative to Vite's project root.",
+    "signature": "export interface NativeDesktopOptions {\n    entry: string;\n    native?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-vite",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "entry",
+        "description": "A module with the default React component for the GPUI window.",
+        "signature": "entry: string;",
+        "notes": []
+      },
+      {
+        "name": "native",
+        "description": "An optional TypeScript implementation module compiled to Rust by the native CLI.",
+        "signature": "native?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeElementProps",
+    "description": "Properties shared by all native host elements.",
+    "signature": "export interface NativeElementProps {\n    children?: ReactNode;\n    className?: string;\n    ref?: Ref<NativeHostRef>;\n    accessibilityLabel?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeEvent",
+    "description": "Events delivered from the GPUI host to a committed React tree.",
+    "signature": "export type NativeEvent = NativeClick | NativeInput | NativeSelect;",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeFilterProps",
+    "description": "Controlled search field.",
+    "signature": "export interface NativeFilterProps extends NativeElementProps {\n    value: string;\n    placeholder?: string;\n    onInput(value: string): void | Promise<void>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "value",
+        "description": "Current text of the field.",
+        "signature": "value: string;",
+        "notes": []
+      },
+      {
+        "name": "placeholder",
+        "description": "Hint shown while the field is empty.",
+        "signature": "placeholder?: string;",
+        "notes": []
+      },
+      {
+        "name": "onInput",
+        "description": "Runs when the user edits the text.",
+        "signature": "onInput(value: string): void | Promise<void>;",
+        "notes": ["@param value - Complete new text."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeHandler",
+    "description": "A route paired with its implementation. Create one with {@link defineHandler}.",
+    "signature": "export interface NativeHandler<Services = unknown> {\n    readonly route: NativeRoute;\n    readonly [invokeHandler]: (input: unknown, ctx: RequestContext<Services>) => Awaitable<unknown>;\n}",
+    "notes": ["@typeParam Services - Request services the implementation reads from its context."],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "route",
+        "description": "Route this handler implements.",
+        "signature": "readonly route: NativeRoute;",
+        "notes": []
+      },
+      {
+        "name": "[invokeHandler]",
+        "description": "Implementation, callable only by the registry.",
+        "signature": "readonly [invokeHandler]: (input: unknown, ctx: RequestContext<Services>) => Awaitable<unknown>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeHostNode",
+    "description": "A committed host element or text node.",
+    "signature": "export interface NativeHostNode {\n    readonly id: number;\n    readonly tag: NativeHostTag | 'text';\n    readonly text?: string;\n    readonly className?: string;\n    readonly clickable: boolean;\n    readonly accessibilityLabel?: string;\n    readonly theme?: NativeTheme;\n    readonly value?: string;\n    readonly placeholder?: string;\n    readonly columns?: readonly string[];\n    readonly rows?: readonly NativeTableRow[];\n    readonly selectedId?: string;\n    readonly steps?: readonly NativeTimelineStep[];\n    readonly children: readonly NativeHostNode[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Identity within one mount. It stays the same while the element is mounted.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "tag",
+        "description": "Element tag, or `text` for a text node.",
+        "signature": "readonly tag: NativeHostTag | 'text';",
+        "notes": []
+      },
+      {
+        "name": "text",
+        "description": "Content of a text node.",
+        "signature": "readonly text?: string;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes of the element.",
+        "signature": "readonly className?: string;",
+        "notes": []
+      },
+      {
+        "name": "clickable",
+        "description": "Whether the node is an enabled button with a click handler.",
+        "signature": "readonly clickable: boolean;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name of the element.",
+        "signature": "readonly accessibilityLabel?: string;",
+        "notes": []
+      },
+      {
+        "name": "theme",
+        "description": "Color scheme of a `native-surface`.",
+        "signature": "readonly theme?: NativeTheme;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Text of a `native-filter`.",
+        "signature": "readonly value?: string;",
+        "notes": []
+      },
+      {
+        "name": "placeholder",
+        "description": "Hint of a `native-filter`.",
+        "signature": "readonly placeholder?: string;",
+        "notes": []
+      },
+      {
+        "name": "columns",
+        "description": "Column headings of a `native-table`.",
+        "signature": "readonly columns?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "rows",
+        "description": "Rows of a `native-table`.",
+        "signature": "readonly rows?: readonly NativeTableRow[];",
+        "notes": []
+      },
+      {
+        "name": "selectedId",
+        "description": "Highlighted row of a `native-table`.",
+        "signature": "readonly selectedId?: string;",
+        "notes": []
+      },
+      {
+        "name": "steps",
+        "description": "Steps of a `native-timeline`.",
+        "signature": "readonly steps?: readonly NativeTimelineStep[];",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Visible child nodes in order.",
+        "signature": "readonly children: readonly NativeHostNode[];",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+  },
+  {
+    "name": "NativeHostRef",
+    "description": "Stable identity exposed to React host refs while the element is mounted.",
+    "signature": "export interface NativeHostRef {\n    readonly id: number;\n    readonly tag: NativeHostTag;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "ID of the host node, equal to its `id` in every commit.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "tag",
+        "description": "Tag of the mounted element.",
+        "signature": "readonly tag: NativeHostTag;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeHostTag",
+    "description": "Elements available to a native component.",
+    "signature": "export type NativeHostTag = 'div' | 'span' | 'p' | 'strong' | 'button' | 'native-surface' | 'native-split' | 'native-filter' | 'native-table' | 'native-timeline';",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeInput",
+    "description": "A change sent by the native search field.",
+    "signature": "export interface NativeInput extends Omit<NativeClick, 'kind'> {\n    readonly kind: 'input';\n    readonly value: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Marks the event as a text change.",
+        "signature": "readonly kind: 'input';",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Complete new text of the field.",
+        "signature": "readonly value: string;",
+        "notes": []
+      },
+      {
+        "name": "id",
+        "description": "ID of the target node.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Revision of the commit in which the host saw the target.",
+        "signature": "readonly revision: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeMount",
+    "description": "A mounted React tree. Event IDs and revisions are local to this mount.",
+    "signature": "export interface NativeMount {\n    update(element: ReactNode): void;\n    dispatch(event: NativeEvent): Promise<boolean>;\n    unmount(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "update",
+        "description": "Reconcile a new React tree against the current tree. Throws after `unmount`.",
+        "signature": "update(element: ReactNode): void;",
+        "notes": ["@param element - Next root element."]
+      },
+      {
+        "name": "dispatch",
+        "description": "Deliver an event from the current commit. Return false for an obsolete or missing target.\nA click must carry the latest revision. Throws for another protocol version.",
+        "signature": "dispatch(event: NativeEvent): Promise<boolean>;",
+        "notes": [
+          "@param event - Click, input or selection with the target's ID and commit revision."
+        ]
+      },
+      {
+        "name": "unmount",
+        "description": "Dispose the tree and release its event handlers.",
+        "signature": "unmount(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeMountOptions",
+    "description": "Callbacks for a native React mount.",
+    "signature": "export interface NativeMountOptions {\n    onCommit(commit: NativeCommit): void;\n    onError(error: unknown): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "onCommit",
+        "description": "Receives the complete host tree after each React commit.",
+        "signature": "onCommit(commit: NativeCommit): void;",
+        "notes": ["@param commit - Snapshot with its revision number."]
+      },
+      {
+        "name": "onError",
+        "description": "Receives render errors, caught or uncaught, and recoverable errors reported by React.",
+        "signature": "onError(error: unknown): void;",
+        "notes": ["@param error - The value React reported."]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeProtocolVersion",
+    "description": "Version of the renderer and GPUI host message contract.",
+    "signature": "export type NativeProtocolVersion = 1;",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeRegistry",
+    "description": "Runs requests against a fixed set of handlers.",
+    "signature": "export interface NativeRegistry {\n    dispatch(request: DispatchRequest): Promise<ApiResult<unknown>>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "dispatch",
+        "description": "Run one request. In order: find the route and compare its exposure with the transport, check\nthe permission, validate the input, create the scope, run the handler, validate the output\nand dispose the scope. Failures resolve as an {@link ApiFailure}.",
+        "signature": "dispatch(request: DispatchRequest): Promise<ApiResult<unknown>>;",
+        "notes": ["@param request - Route ID, input, transport and request options."]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeRenderError",
+    "description": "A worker or renderer failure written to the host protocol.",
+    "signature": "export interface NativeRenderError {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'error';\n    readonly message: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "Marks the message as an error.",
+        "signature": "readonly kind: 'error';",
+        "notes": []
+      },
+      {
+        "name": "message",
+        "description": "Description of the failure.",
+        "signature": "readonly message: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeRoute",
+    "description": "Shared declaration of one API route. The handler and the client both import it.",
+    "signature": "export interface NativeRoute<Id extends string = string, Input extends StandardSchemaV1 = StandardSchemaV1, Output extends StandardSchemaV1 = StandardSchemaV1> {\n    readonly id: Id;\n    readonly exposure: RouteExposure;\n    readonly input: Input;\n    readonly output: Output;\n    readonly permission?: string;\n}",
+    "notes": [
+      "@typeParam Id - Literal route ID.",
+      "@typeParam Input - Standard Schema that validates the request input.",
+      "@typeParam Output - Standard Schema that validates the handler's result."
+    ],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Unique name of the route, also the last segment of its HTTP path. Letters and digits in\ngroups separated by `.` or `-`, starting with a letter, at most 96 characters.",
+        "signature": "readonly id: Id;",
+        "notes": []
+      },
+      {
+        "name": "exposure",
+        "description": "Transports allowed to reach the route.",
+        "signature": "readonly exposure: RouteExposure;",
+        "notes": []
+      },
+      {
+        "name": "input",
+        "description": "Validates the request input. The handler receives the schema's output value.",
+        "signature": "readonly input: Input;",
+        "notes": []
+      },
+      {
+        "name": "output",
+        "description": "Validates the value returned by the handler. The caller receives the schema's output value.",
+        "signature": "readonly output: Output;",
+        "notes": []
+      },
+      {
+        "name": "permission",
+        "description": "Permission checked by the registry's `authorize` callback. A route with a permission\nrequires the caller's `authorization` value.",
+        "signature": "readonly permission?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeRouteButton",
+    "description": "Request navigation from a native click and expose the SDK's guard or redirect outcome.",
+    "signature": "export declare function NativeRouteButton<Routes extends readonly RouteDefinition[]>(props: NativeRouteButtonProps<Routes>): ReactNode;",
+    "notes": [
+      "@typeParam Routes - The navigation's static route declarations.",
+      "@param props - Navigation, destination, optional result callback and button props.",
+      "@returns A native button."
+    ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-joinbud"]
+  },
+  {
+    "name": "NativeRouteButtonProps",
+    "description": "Props of {@link NativeRouteButton}.",
+    "signature": "export interface NativeRouteButtonProps<Routes extends readonly RouteDefinition[]> extends NativeActionProps {\n    navigation: Navigation<Routes>;\n    target: RouteTarget<Routes> | string;\n    options?: NavigateOptions;\n    onResult?: (result: NavigationResult<Routes>) => void | Promise<void>;\n}",
+    "notes": ["@typeParam Routes - The navigation's static route declarations."],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "navigation",
+        "description": "Navigation that receives the request.",
+        "signature": "navigation: Navigation<Routes>;",
+        "notes": []
+      },
+      {
+        "name": "target",
+        "description": "Destination: a typed route target or a URL.",
+        "signature": "target: RouteTarget<Routes> | string;",
+        "notes": []
+      },
+      {
+        "name": "options",
+        "description": "History and other options passed to `navigation.navigate`.",
+        "signature": "options?: NavigateOptions;",
+        "notes": []
+      },
+      {
+        "name": "onResult",
+        "description": "Receives the settled navigation result, including a guard's refusal or a redirect.",
+        "signature": "onResult?: (result: NavigationResult<Routes>) => void | Promise<void>;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Button label.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the native button.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "disabled",
+        "description": "Prevent clicks.",
+        "signature": "disabled?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeRouterProvider",
+    "description": "Render the application's route scopes with focus and scroll owned by the native host. It wraps\nthe router provider of `@joinbud/react/router` and turns its focus management off.",
+    "signature": "export declare function NativeRouterProvider<Routes extends readonly RouteDefinition[]>(props: NativeRouterProviderProps<Routes>): ReactNode;",
+    "notes": [
+      "@typeParam Routes - The navigation's static route declarations.",
+      "@param props - Navigation and optional root layout.",
+      "@returns The application's rendering context."
+    ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-joinbud"]
+  },
+  {
+    "name": "NativeRouterProviderProps",
+    "description": "Props of {@link NativeRouterProvider}.",
+    "signature": "export interface NativeRouterProviderProps<Routes extends readonly RouteDefinition[]> {\n    navigation: Navigation<Routes>;\n    children?: ReactNode;\n}",
+    "notes": ["@typeParam Routes - The navigation's static route declarations."],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "navigation",
+        "description": "Navigation that owns the route scopes. Remount the provider to use a different one.",
+        "signature": "navigation: Navigation<Routes>;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Root layout, usually containing a `RouterOutlet`.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeSelect",
+    "description": "A selection sent by the native table.",
+    "signature": "export interface NativeSelect extends Omit<NativeClick, 'kind'> {\n    readonly kind: 'select';\n    readonly rowId: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Marks the event as a row selection.",
+        "signature": "readonly kind: 'select';",
+        "notes": []
+      },
+      {
+        "name": "rowId",
+        "description": "ID of the selected row.",
+        "signature": "readonly rowId: string;",
+        "notes": []
+      },
+      {
+        "name": "id",
+        "description": "ID of the target node.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Revision of the commit in which the host saw the target.",
+        "signature": "readonly revision: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeSubmitButton",
+    "description": "Submit the model's validated revision from a native click. The button is also disabled while\na submission is in progress.",
+    "signature": "export declare function NativeSubmitButton<Output>(props: NativeSubmitButtonProps<Output>): ReactNode;",
+    "notes": [
+      "@typeParam Output - Validated value passed to `save`.",
+      "@param props - Form, save callback, optional result callback and button props.",
+      "@returns A native button."
+    ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-joinbud"]
+  },
+  {
+    "name": "NativeSubmitButtonProps",
+    "description": "Props of {@link NativeSubmitButton}.",
+    "signature": "export interface NativeSubmitButtonProps<Output> extends NativeActionProps {\n    form: Pick<FormActions<Output>, 'submit' | 'submitting'>;\n    save: (value: Output) => unknown;\n    options?: ValidationOptions;\n    onResult?: (result: ValidationResult<Output>) => void | Promise<void>;\n}",
+    "notes": ["@typeParam Output - Validated value passed to `save`."],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "form",
+        "description": "Form model to submit.",
+        "signature": "form: Pick<FormActions<Output>, 'submit' | 'submitting'>;",
+        "notes": []
+      },
+      {
+        "name": "form.submit",
+        "description": "Validate and dispatch one immutable revision; accept only if it remains current.",
+        "signature": "submit(save: (value: O) => unknown, options?: ValidationOptions): Promise<ValidationResult<O>>;",
+        "notes": [
+          "@param save - Explicit save callback receiving transformed output.",
+          "@param options - Validation cancellation and timeout policy."
+        ]
+      },
+      {
+        "name": "form.submitting",
+        "description": "True while a submit attempt validates or waits for its save callback.",
+        "signature": "submitting: ReadonlySignal<boolean>;",
+        "notes": []
+      },
+      {
+        "name": "save",
+        "description": "Receives the validated value. Passed to `form.submit`.",
+        "signature": "save: (value: Output) => unknown;",
+        "notes": []
+      },
+      {
+        "name": "options",
+        "description": "Validation options passed to `form.submit`.",
+        "signature": "options?: ValidationOptions;",
+        "notes": []
+      },
+      {
+        "name": "onResult",
+        "description": "Receives the result of the submission, valid or not.",
+        "signature": "onResult?: (result: ValidationResult<Output>) => void | Promise<void>;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Button label.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the native button.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "disabled",
+        "description": "Prevent clicks.",
+        "signature": "disabled?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeSurfaceProps",
+    "description": "Fill the native window and apply a semantic color scheme.",
+    "signature": "export interface NativeSurfaceProps extends NativeElementProps {\n    theme: NativeTheme;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "theme",
+        "description": "Color scheme of the surface and its controls.",
+        "signature": "theme: NativeTheme;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTableProps",
+    "description": "Uniform-height rows rendered on demand by GPUI.",
+    "signature": "export interface NativeTableProps extends NativeElementProps {\n    columns: readonly string[];\n    rows: readonly NativeTableRow[];\n    selectedId?: string;\n    onSelect(id: string): void | Promise<void>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "columns",
+        "description": "Column headings.",
+        "signature": "columns: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "rows",
+        "description": "Rows to display.",
+        "signature": "rows: readonly NativeTableRow[];",
+        "notes": []
+      },
+      {
+        "name": "selectedId",
+        "description": "ID of the highlighted row.",
+        "signature": "selectedId?: string;",
+        "notes": []
+      },
+      {
+        "name": "onSelect",
+        "description": "Runs when the user selects a row that is present in `rows`.",
+        "signature": "onSelect(id: string): void | Promise<void>;",
+        "notes": ["@param id - ID of the selected row."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTableRow",
+    "description": "Stable table row ID and the text of each cell.",
+    "signature": "export interface NativeTableRow {\n    readonly id: string;\n    readonly cells: readonly string[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Identity used for selection.",
+        "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "cells",
+        "description": "Cell text in column order.",
+        "signature": "readonly cells: readonly string[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTheme",
+    "description": "Color scheme used by the native surface and its controls.",
+    "signature": "export type NativeTheme = 'light' | 'dark';",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeTimelineProps",
+    "description": "Provide timeline data to the custom GPUI renderer.",
+    "signature": "export interface NativeTimelineProps extends NativeElementProps {\n    steps: readonly NativeTimelineStep[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "steps",
+        "description": "Steps in display order.",
+        "signature": "steps: readonly NativeTimelineStep[];",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTimelineStep",
+    "description": "One step drawn by the native status timeline.",
+    "signature": "export interface NativeTimelineStep {\n    readonly label: string;\n    readonly detail: string;\n    readonly complete: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "label",
+        "description": "Title of the step.",
+        "signature": "readonly label: string;",
+        "notes": []
+      },
+      {
+        "name": "detail",
+        "description": "Secondary text of the step.",
+        "signature": "readonly detail: string;",
+        "notes": []
+      },
+      {
+        "name": "complete",
+        "description": "Whether the step is drawn as finished.",
+        "signature": "readonly complete: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTransport",
+    "description": "Sends one request for a route ID and resolves with its result. Create one with\n{@link createLocalTransport} or {@link createHttpTransport}.",
+    "signature": "export type NativeTransport = (routeId: string, input: unknown, options?: RequestOptions) => Promise<ApiResult<unknown>>;",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeViteCommand",
+    "description": "The native CLI operations available through the Vite project.",
+    "signature": "export type NativeViteCommand = 'analyze' | 'build' | 'dev' | 'run';",
+    "notes": [],
+    "packageName": "@joinbud/native-vite",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/native-vite"]
+  },
+  {
+    "name": "NativeViteOptions",
+    "description": "Vite configuration selection and options for a native command.",
+    "signature": "export interface NativeViteOptions {\n    configFile?: string;\n    mode?: string;\n    json?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-vite",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "configFile",
+        "description": "Alternate Vite config file. Defaults to Vite's usual config discovery.",
+        "signature": "configFile?: string;",
+        "notes": []
+      },
+      {
+        "name": "mode",
+        "description": "Vite mode used while loading the configuration. Defaults to `native`.",
+        "signature": "mode?: string;",
+        "notes": []
+      },
+      {
+        "name": "json",
+        "description": "Emit native analyzer diagnostics as JSON. Only applies to `analyze`.",
+        "signature": "json?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeWorkerMessage",
+    "description": "Messages emitted by the renderer worker.",
+    "signature": "export type NativeWorkerMessage = NativeCommit | NativeRenderError;",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "NavigateOptions",
@@ -4072,7 +7549,7 @@
   {
     "name": "NodeFor",
     "description": "Node capabilities determined by the explicit descriptor, including atomic arrays.",
-    "signature": "export type NodeFor<S extends Shape<unknown>> = FormNode<ValueOf<S>> & (S extends {\n    kind: 'group';\n    members: infer C;\n} ? {\n    readonly fields: Fields<C>;\n    patchValue(value: Patch<S>, options?: EditOptions): void;\n} : S extends {\n    kind: 'array';\n    item: infer I extends Shape<unknown>;\n} ? ArrayControls<I> : S extends {\n    kind: 'record';\n    item: infer I extends Shape<unknown>;\n} ? {\n    controls: ReadonlySignal<Readonly<Record<string, NodeFor<I>>>>;\n    put(key: string, value: ValueOf<I>, options?: EditOptions): NodeFor<I>;\n    remove(key: string, options?: EditOptions): void;\n} : S extends {\n    kind: 'tuple';\n    items: infer C;\n} ? {\n    controls: ReadonlySignal<Fields<C>>;\n} : S extends {\n    kind: 'nullable';\n    item: infer I extends Shape<unknown>;\n} ? {\n    branch: ReadonlySignal<NodeFor<I> | null>;\n} : S extends {\n    kind: 'variant';\n    members: infer C;\n} ? {\n    branch: ReadonlySignal<Fields<C>[keyof C]>;\n} : unknown);",
+    "signature": "export type NodeFor<S extends Shape<unknown>> = FormNode<ValueOf<S>, OptionDataOf<S>> & (S extends {\n    kind: 'group';\n    members: infer C;\n} ? {\n    readonly fields: Fields<C>;\n    patchValue(value: Patch<S>, options?: EditOptions): void;\n} : S extends {\n    kind: 'array';\n    item: infer I extends Shape<unknown>;\n} ? ArrayControls<I> : S extends {\n    kind: 'record';\n    item: infer I extends Shape<unknown>;\n} ? {\n    controls: ReadonlySignal<Readonly<Record<string, NodeFor<I>>>>;\n    put(key: string, value: ValueOf<I>, options?: EditOptions): NodeFor<I>;\n    remove(key: string, options?: EditOptions): void;\n} : S extends {\n    kind: 'tuple';\n    items: infer C;\n} ? {\n    controls: ReadonlySignal<Fields<C>>;\n} : S extends {\n    kind: 'nullable';\n    item: infer I extends Shape<unknown>;\n} ? {\n    branch: ReadonlySignal<NodeFor<I> | null>;\n} : S extends {\n    kind: 'variant';\n    members: infer C;\n} ? {\n    branch: ReadonlySignal<Fields<C>[keyof C]>;\n} : unknown);",
     "notes": ["@typeParam S - Descriptor used to construct the node."],
     "packageName": "@joinbud/forms",
     "interfaceTable": false,
@@ -4265,6 +7742,17 @@
     ]
   },
   {
+    "name": "OptionDataOf",
+    "description": "Extracts app-owned choice metadata from a descriptor.",
+    "signature": "export type OptionDataOf<S> = S extends Shape<unknown, infer TData> ? TData : never;",
+    "notes": ["@typeParam S - Form structure descriptor."],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "OutletBranch",
     "description": "One named outlet's owning route trail, local name, and decoded relative path.",
     "signature": "export type OutletBranch = readonly [\n    owner: OwnerTrail,\n    name: string,\n    segments: readonly string[]\n];",
@@ -4390,6 +7878,17 @@
     "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
+    "name": "protocolVersion",
+    "description": "Version number used on all host and worker messages.",
+    "signature": "protocolVersion: NativeProtocolVersion",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+  },
+  {
     "name": "provideCompute",
     "description": "Say where the compiled compute module comes from, instead of the module a build generated.\nNothing is fetched or instantiated until the first call, and concurrent first calls share\none instantiation. Calling this again replaces the module for later calls. Use it on a\nserver, in tests, or to host the module yourself.",
     "signature": "export declare function provideCompute(load: () => ComputeSource | Promise<ComputeSource>): void;",
@@ -4507,6 +8006,33 @@
     "examples": []
   },
   {
+    "name": "qualifiedTarget",
+    "description": "Scope of the executable Stage 2 fixture. Future versions or platforms require new evidence.",
+    "signature": "qualifiedTarget: CompatibilityTarget",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
+    "name": "qualifyNativeAddon",
+    "description": "Look up the evidence for a native addon on a target.",
+    "signature": "export declare function qualifyNativeAddon(specifier: string, version: string | undefined, target?: CompatibilityTarget): CompatibilityQualification | undefined;",
+    "notes": [
+      "@param specifier - Import specifier of the addon package.",
+      "@param version - Installed version of that package.",
+      "@param target - Runtime and machine to check. Defaults to the current process.",
+      "@returns The matching record, or `undefined` when the target differs from\n{@link qualifiedTarget} or no record matches the specifier and exact version."
+    ],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
     "name": "query",
     "description": "Standard URL codecs for scalar and repeated fields.",
     "signature": "query: Readonly<{\n    integer(options: {\n        readonly default: number;\n        readonly min?: number;\n        readonly max?: number;\n    }): QueryCodec<number, number>;\n    enum<const Value extends string>(choices: readonly Value[], options: {\n        readonly default: NoInfer<Value>;\n    }): QueryCodec<Value, Value>;\n    repeated(): QueryCodec<readonly string[], readonly string[]>;\n}>",
@@ -4604,7 +8130,61 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs"]
+  },
+  {
+    "name": "RadioWidgetProps",
+    "description": "Props supplied to a registered radio group.",
+    "signature": "export type RadioWidgetProps<TData = unknown> = ChoiceWidgetProps<string, TData>;",
+    "notes": ["@typeParam TData - App-owned display data."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "options",
+        "description": "Available entries in their current order.",
+        "signature": "options: readonly ChoiceEntry<TData>[];",
+        "notes": []
+      },
+      {
+        "name": "optionSlots",
+        "description": "Optional app-provided choice components.",
+        "signature": "optionSlots?: ChoiceSlots<TData>;",
+        "notes": []
+      },
+      {
+        "name": "resultsRequest",
+        "description": "State of the options request.",
+        "signature": "resultsRequest: ChoiceRequest;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "reactiveMap",
@@ -4959,6 +8539,36 @@
     "examples": ["/docs/examples/compute-generations"]
   },
   {
+    "name": "RegistryOptions",
+    "description": "Handlers and request policy of one registry.",
+    "signature": "export interface RegistryOptions<Services = unknown> {\n    readonly handlers: readonly NativeHandler<Services>[];\n    readonly authorize?: (ctx: AuthorizationContext) => Awaitable<boolean>;\n    readonly createScope?: (ctx: RequestContext) => Awaitable<RequestScope<Services>>;\n}",
+    "notes": ["@typeParam Services - Request services created by `createScope`."],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "handlers",
+        "description": "Handlers to serve. Each route ID may appear once.",
+        "signature": "readonly handlers: readonly NativeHandler<Services>[];",
+        "notes": []
+      },
+      {
+        "name": "authorize",
+        "description": "Decides whether the caller's credential grants the route's permission. Only exactly `true`\ngrants it. Without this callback no permission is granted.",
+        "signature": "readonly authorize?: (ctx: AuthorizationContext) => Awaitable<boolean>;",
+        "notes": []
+      },
+      {
+        "name": "createScope",
+        "description": "Creates the services of one request after its input is valid.",
+        "signature": "readonly createScope?: (ctx: RequestContext) => Awaitable<RequestScope<Services>>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "renderRequestStream",
     "description": "Render a React tree with the Web Streams renderer used by the Bun host.",
     "signature": "export declare function renderRequestStream(scope: RequestScope, element: ReactNode, onError?: (error: unknown) => void): Promise<ReadableStream<Uint8Array>>;",
@@ -4977,6 +8587,108 @@
       "/docs/examples/rendering-routes",
       "/docs/examples/streaming"
     ]
+  },
+  {
+    "name": "RequestContext",
+    "description": "Facts about the current request, passed to the handler as its second argument.",
+    "signature": "export interface RequestContext<Services = unknown> {\n    readonly requestId: string;\n    readonly routeId: string;\n    readonly transport: TransportKind;\n    readonly signal: AbortSignal;\n    readonly authorization?: string;\n    readonly services: Services;\n}",
+    "notes": ["@typeParam Services - Value supplied by the registry's `createScope`."],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "requestId",
+        "description": "Identifier of this request.",
+        "signature": "readonly requestId: string;",
+        "notes": []
+      },
+      {
+        "name": "routeId",
+        "description": "ID of the route being run.",
+        "signature": "readonly routeId: string;",
+        "notes": []
+      },
+      {
+        "name": "transport",
+        "description": "Transport that received the request.",
+        "signature": "readonly transport: TransportKind;",
+        "notes": []
+      },
+      {
+        "name": "signal",
+        "description": "Aborts when the caller cancels or the deadline passes. Pass it to asynchronous work.",
+        "signature": "readonly signal: AbortSignal;",
+        "notes": []
+      },
+      {
+        "name": "authorization",
+        "description": "Credential supplied by the caller, if any.",
+        "signature": "readonly authorization?: string;",
+        "notes": []
+      },
+      {
+        "name": "services",
+        "description": "Services of the request scope. `undefined` for a registry without `createScope`, and while\n`authorize` and `createScope` themselves run.",
+        "signature": "readonly services: Services;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "RequestOptions",
+    "description": "Per-call options accepted by every client method and by a registry dispatch.",
+    "signature": "export interface RequestOptions {\n    readonly authorization?: string;\n    readonly signal?: AbortSignal;\n    readonly timeoutMs?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "authorization",
+        "description": "Credential of the caller. The registry passes it to `authorize`, and the HTTP transport\nsends it as the `Authorization` header.",
+        "signature": "readonly authorization?: string;",
+        "notes": []
+      },
+      {
+        "name": "signal",
+        "description": "Cancels the request. The result is then a `CANCELLED` failure.",
+        "signature": "readonly signal?: AbortSignal;",
+        "notes": []
+      },
+      {
+        "name": "timeoutMs",
+        "description": "Deadline in milliseconds, an integer from 1 to 300,000. The result is a `DEADLINE_EXCEEDED`\nfailure once it passes; any other number gives `INVALID_INPUT`.",
+        "signature": "readonly timeoutMs?: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "RequestScope",
+    "description": "Services created for one request and their optional cleanup.",
+    "signature": "export interface RequestScope<Services = unknown> {\n    readonly services: Services;\n    dispose?(): void | PromiseLike<void>;\n}",
+    "notes": ["@typeParam Services - Value exposed to the handler as `ctx.services`."],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "services",
+        "description": "Value exposed to the handler as `ctx.services`.",
+        "signature": "readonly services: Services;",
+        "notes": []
+      },
+      {
+        "name": "dispose",
+        "description": "Runs once the handler settles and its output is checked, after success or failure.",
+        "signature": "dispose?(): void | PromiseLike<void>;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "RequestScope",
@@ -5681,6 +9393,17 @@
     ]
   },
   {
+    "name": "RouteExposure",
+    "description": "Transports that may reach a route: `portable` allows both, `local` only direct calls and\n`server` only HTTP requests.",
+    "signature": "export type RouteExposure = 'portable' | 'local' | 'server';",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "RouteGeneration",
     "description": "Successful publication of a saved route generation.",
     "signature": "export interface RouteGeneration {\n    revision: string;\n    watch: readonly string[];\n}",
@@ -5710,6 +9433,17 @@
     "signature": "export type RouteId<Routes extends readonly RouteDefinition[]> = Entry<Routes[number]>['id'];",
     "notes": ["@typeParam Routes - Route declarations containing the candidate IDs."],
     "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "RouteInput",
+    "description": "Value a caller passes to a route: the input type of its input schema.",
+    "signature": "export type RouteInput<Route extends NativeRoute> = StandardSchemaV1.InferInput<Route['input']>;",
+    "notes": ["@typeParam Route - Route declaration to read."],
+    "packageName": "@joinbud/native-api",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -5853,6 +9587,17 @@
     "runtimeEntry": false,
     "members": [],
     "examples": ["/docs/examples/routing-define"]
+  },
+  {
+    "name": "RouteOutput",
+    "description": "Value a caller receives from a route: the output type of its output schema.",
+    "signature": "export type RouteOutput<Route extends NativeRoute> = StandardSchemaV1.InferOutput<Route['output']>;",
+    "notes": ["@typeParam Route - Route declaration to read."],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "RoutePlan",
@@ -6054,11 +9799,31 @@
       "@param props - Outlet name and optional empty view.",
       "@returns The matching child under a keyed scope, or the supplied fallback."
     ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/route-outlets",
+      "/docs/examples/routing-outlets"
+    ]
+  },
+  {
+    "name": "RouterOutlet",
+    "description": "Render this route's primary or named child under the child's injector.",
+    "signature": "export declare function RouterOutlet(props: RouterOutletProps): ReactNode;",
+    "notes": [
+      "@param props - Outlet name and optional empty view.",
+      "@returns The matching child under a keyed scope, or the supplied fallback."
+    ],
     "packageName": "@joinbud/react/router",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/route-outlets",
       "/docs/examples/routing-outlets"
@@ -6299,6 +10064,22 @@
     "examples": ["/docs/examples/di-context", "/docs/examples/injector"]
   },
   {
+    "name": "runNativeDesktop",
+    "description": "Run the installed JoinBud Native CLI with the explicit entry and resolved Vite project root.\nIt loads the Vite configuration, requires exactly one {@link nativeDesktop} plugin and starts\nthe CLI of `@joinbud/native` as a child process that shares this terminal.",
+    "signature": "export declare function runNativeDesktop(command: NativeViteCommand, options?: NativeViteOptions): Promise<number>;",
+    "notes": [
+      "@param command - Native CLI operation to run.",
+      "@param options - Vite configuration selection and analyzer output format.",
+      "@returns The exit code of the CLI.",
+      "@throws Error when `json` is set for a command other than `analyze`, or when the configuration\ndoes not contain exactly one `nativeDesktop` plugin."
+    ],
+    "packageName": "@joinbud/native-vite",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-vite"]
+  },
+  {
     "name": "RuntimeInspection",
     "description": "Development-only, value-redacted view of an explicitly selected framework object.",
     "signature": "export type RuntimeInspection = SignalInspection | ScopeInspection | InjectorInspection | FormInspection | ResourceInspection;",
@@ -6381,7 +10162,97 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/forms-inputs", "/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/forms-inputs"]
+  },
+  {
+    "name": "SelectWidgetProps",
+    "description": "Props supplied to a registered single-select renderer.",
+    "signature": "export interface SelectWidgetProps<TData = unknown> extends ChoiceWidgetProps<string, TData> {\n    selectedOption?: ChoiceOption<TData>;\n    placeholder?: string;\n    layout: 'native' | 'rich';\n    tree: boolean;\n    search?: ChoiceSearch;\n    selectedRequest: ChoiceRequest;\n}",
+    "notes": ["@typeParam TData - App-owned display data."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "selectedOption",
+        "description": "Choice representing the selected value.",
+        "signature": "selectedOption?: ChoiceOption<TData>;",
+        "notes": []
+      },
+      {
+        "name": "placeholder",
+        "description": "Empty-value prompt.",
+        "signature": "placeholder?: string;",
+        "notes": []
+      },
+      {
+        "name": "layout",
+        "description": "Present as a native dropdown or a rich selector.",
+        "signature": "layout: 'native' | 'rich';",
+        "notes": []
+      },
+      {
+        "name": "tree",
+        "description": "Enable nested choice navigation.",
+        "signature": "tree: boolean;",
+        "notes": []
+      },
+      {
+        "name": "search",
+        "description": "Present when the control supports searching.",
+        "signature": "search?: ChoiceSearch;",
+        "notes": []
+      },
+      {
+        "name": "selectedRequest",
+        "description": "State of the saved-selection lookup.",
+        "signature": "selectedRequest: ChoiceRequest;",
+        "notes": []
+      },
+      {
+        "name": "options",
+        "description": "Available entries in their current order.",
+        "signature": "options: readonly ChoiceEntry<TData>[];",
+        "notes": []
+      },
+      {
+        "name": "optionSlots",
+        "description": "Optional app-provided choice components.",
+        "signature": "optionSlots?: ChoiceSlots<TData>;",
+        "notes": []
+      },
+      {
+        "name": "resultsRequest",
+        "description": "State of the options request.",
+        "signature": "resultsRequest: ChoiceRequest;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/invoice-controls"]
   },
   {
     "name": "serializeRouteTransfer",
@@ -6442,6 +10313,20 @@
     "examples": []
   },
   {
+    "name": "serverOnlyDiagnostic",
+    "description": "Build the diagnostic for an import that may only run on a server.",
+    "signature": "export declare function serverOnlyDiagnostic(specifier: string): CompatibilityDiagnostic;",
+    "notes": [
+      "@param specifier - Import specifier or file path to name in the message.",
+      "@returns A `NATIVE_COMPAT_SERVER_ONLY` diagnostic."
+    ],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
     "name": "service",
     "description": "Define a service without invoking its factory.",
     "signature": "export declare function service<T>(factory: () => T, options: ServiceOptions): Service<T>;",
@@ -6466,6 +10351,7 @@
       "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-request-scopes",
       "/docs/examples/rendering-server-safe",
@@ -6552,8 +10438,11 @@
   {
     "name": "Shape",
     "description": "Defines the editable type and runtime construction rule for a node.",
-    "signature": "export interface Shape<T> {\n    readonly kind: 'field' | 'group' | 'array' | 'tuple' | 'record' | 'nullable' | 'variant';\n    readonly sensitive?: boolean;\n    readonly [model]?: T;\n}",
-    "notes": ["@typeParam T - The complete editable value."],
+    "signature": "export interface Shape<T, TData = unknown> {\n    readonly kind: 'field' | 'group' | 'array' | 'tuple' | 'record' | 'nullable' | 'variant';\n    readonly sensitive?: boolean;\n    readonly ui?: FieldUI<TData>;\n    readonly [model]?: T;\n    readonly [optionData]?: TData;\n}",
+    "notes": [
+      "@typeParam T - The complete editable value.",
+      "@typeParam TData - App data attached to field choices."
+    ],
     "packageName": "@joinbud/forms",
     "interfaceTable": true,
     "runtimeEntry": false,
@@ -6571,9 +10460,21 @@
         "notes": []
       },
       {
+        "name": "ui",
+        "description": "Portable presentation metadata declared for an atomic field.",
+        "signature": "readonly ui?: FieldUI<TData>;",
+        "notes": []
+      },
+      {
         "name": "[model]",
         "description": "Phantom type witness, absent from serialized form data.",
         "signature": "readonly [model]?: T;",
+        "notes": []
+      },
+      {
+        "name": "[optionData]",
+        "description": "Phantom choice data witness for framework bindings.",
+        "signature": "readonly [optionData]?: TData;",
         "notes": []
       }
     ],
@@ -6606,6 +10507,7 @@
       "/docs/examples/feature",
       "/docs/examples/forms-lifecycle",
       "/docs/examples/injector",
+      "/docs/examples/native-joinbud",
       "/docs/examples/observable",
       "/docs/examples/reactivity",
       "/docs/examples/rendering-client",
@@ -7166,6 +11068,17 @@
     "examples": []
   },
   {
+    "name": "TransportKind",
+    "description": "How a request reached the registry: `local` for a direct call in the same process, `http` for a\nrequest received by the server.",
+    "signature": "export type TransportKind = 'local' | 'http';",
+    "notes": [],
+    "packageName": "@joinbud/native-api",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "tuple",
     "description": "Describe fixed, heterogeneous positions.",
     "signature": "export declare function tuple<const C extends readonly Shape<unknown>[]>(items: C): Fixed<C>;",
@@ -7198,9 +11111,10 @@
   {
     "name": "useField",
     "description": "Subscribe a React control to a form node without taking ownership of its logical lifetime.",
-    "signature": "export declare function useField<T>(node: FormNode<T>): FieldBinding<T>;",
+    "signature": "export declare function useField<T, TData = unknown>(node: FormNode<T, TData>): FieldBinding<T, TData>;",
     "notes": [
       "@typeParam T - Value edited by the custom control.",
+      "@typeParam TData - App data attached to field choices.",
       "@param node - Live field to bind.",
       "@returns Accessible props, messages and a guarded write operation."
     ],
@@ -7211,6 +11125,33 @@
     "examples": [
       "/docs/examples/form-controls",
       "/docs/examples/forms-inputs",
+      "/docs/examples/forms-ui",
+      "/docs/examples/invoice-controls"
+    ]
+  },
+  {
+    "name": "useInject",
+    "description": "Resolves a service during render and publishes its proposed dependencies on commit.",
+    "signature": "export declare function useInject<T>(key: Token<T>): T;",
+    "notes": [
+      "@typeParam T - Value described by the token.",
+      "@param key - Service descriptor or registered token to resolve.",
+      "@returns The owner's service or value. Signal observation uses a separate hook."
+    ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/cart-joinbud",
+      "/docs/examples/di-react",
+      "/docs/examples/feature",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
       "/docs/examples/invoice-controls"
     ]
   },
@@ -7231,6 +11172,7 @@
       "/docs/examples/cart-joinbud",
       "/docs/examples/di-react",
       "/docs/examples/feature",
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-server-safe",
       "/docs/examples/resources",
@@ -7238,6 +11180,76 @@
       "/docs/examples/state-store-services",
       "/docs/examples/invoice-controls"
     ]
+  },
+  {
+    "name": "useNativeField",
+    "description": "Bind an owned form field to native controls with explicit value and touch events. It reads the\nsame binding as `useField` from `@joinbud/forms/react` and renames the DOM attributes to plain\nflags.",
+    "signature": "export declare function useNativeField<T>(node: FormNode<T>): {\n    value: T;\n    disabled: boolean;\n    hidden: boolean;\n    readOnly: boolean;\n    invalid: boolean;\n    messages: readonly string[];\n    write: (value: T) => void;\n    registerDraft: FieldBinding<T>['registerDraft'];\n    touch: () => void;\n};",
+    "notes": [
+      "@typeParam T - Value edited by the control.",
+      "@param node - Live field to bind.",
+      "@returns The field's value, state flags, messages and operations."
+    ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [
+      {
+        "name": "return.value",
+        "description": "Snapshot re-read by React when this node changes.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "return.disabled",
+        "description": "The field accepts no input.",
+        "signature": "disabled: boolean;",
+        "notes": []
+      },
+      {
+        "name": "return.hidden",
+        "description": "Leave the control out of the view while the form keeps its value.",
+        "signature": "hidden: boolean;",
+        "notes": []
+      },
+      {
+        "name": "return.readOnly",
+        "description": "The value may be read and not edited.",
+        "signature": "readOnly: boolean;",
+        "notes": []
+      },
+      {
+        "name": "return.invalid",
+        "description": "The field has a blocking validation issue.",
+        "signature": "invalid: boolean;",
+        "notes": []
+      },
+      {
+        "name": "return.messages",
+        "description": "Messages attached to this field, in validation order.",
+        "signature": "messages: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "return.write",
+        "description": "Apply a user edit when the node remains live and editable.",
+        "signature": "write: (value: T) => void;",
+        "notes": []
+      },
+      {
+        "name": "return.registerDraft",
+        "description": "Attach an editor whose transient draft can block submission.",
+        "signature": "registerDraft: FieldBinding<T>['registerDraft'];",
+        "notes": []
+      },
+      {
+        "name": "return.touch",
+        "description": "Record a user visit. Call it when the control loses focus.",
+        "signature": "touch: () => void;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-joinbud"]
   },
   {
     "name": "useNumberInput",
@@ -7251,7 +11263,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/form-controls", "/docs/examples/invoice-controls"]
+    "examples": ["/docs/examples/form-controls"]
   },
   {
     "name": "useRenderValue",
@@ -7273,11 +11285,30 @@
     "description": "Expose the active frame to a renderer or layout.",
     "signature": "export declare function useRoute(): ActiveRoute;",
     "notes": ["@returns Match, committed data and scoped injector for the nearest route."],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-routes",
+      "/docs/examples/route-outlets",
+      "/docs/examples/routing-outlets",
+      "/docs/examples/routing-resolvers"
+    ]
+  },
+  {
+    "name": "useRoute",
+    "description": "Expose the active frame to a renderer or layout.",
+    "signature": "export declare function useRoute(): ActiveRoute;",
+    "notes": ["@returns Match, committed data and scoped injector for the nearest route."],
     "packageName": "@joinbud/react/router",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
       "/docs/examples/route-outlets",
@@ -7294,11 +11325,37 @@
       "@param initial - Starting value used on mount.",
       "@returns A stable writable signal. Observe it with useSignalValue."
     ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/feature", "/docs/examples/signals-react"]
+  },
+  {
+    "name": "useSignal",
+    "description": "Creates private component state backed by a writable signal for this mount.",
+    "signature": "export declare function useSignal<T>(initial: T): WritableSignal<T>;",
+    "notes": [
+      "@typeParam T - Stored value type.",
+      "@param initial - Starting value used on mount.",
+      "@returns A stable writable signal. Observe it with useSignalValue."
+    ],
     "packageName": "@joinbud/react",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/feature", "/docs/examples/signals-react"]
+  },
+  {
+    "name": "useSignalEffect",
+    "description": "Runs a signal-tracked effect after commit. A changed callback restarts the effect with fresh props.",
+    "signature": "export declare function useSignalEffect(callback: Parameters<typeof effect>[0]): void;",
+    "notes": ["@param callback - Work to run while mounted, optionally returning cleanup."],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/feature", "/docs/examples/signals-react-effect"]
   },
   {
     "name": "useSignalEffect",
@@ -7321,6 +11378,37 @@
       "@param getServerSnapshot - Optional request-specific initial snapshot for server rendering and hydration.",
       "@returns The selected value for the current render."
     ],
+    "packageName": "@joinbud/native-joinbud",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/cart-joinbud",
+      "/docs/examples/di-react",
+      "/docs/examples/feature",
+      "/docs/examples/forms-inputs",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-hydration",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/signals-react",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-select",
+      "/docs/examples/state-store-services",
+      "/docs/examples/invoice-controls"
+    ]
+  },
+  {
+    "name": "useSignalValue",
+    "description": "Observes a single signal through React's external store subscription.",
+    "signature": "export declare function useSignalValue<T>(source: ReadonlySignal<T>, getServerSnapshot?: () => T): T;",
+    "notes": [
+      "@typeParam T - Signal value selected by this component.",
+      "@param source - Signal with stable snapshots between changes.",
+      "@param getServerSnapshot - Optional request-specific initial snapshot for server rendering and hydration.",
+      "@returns The selected value for the current render."
+    ],
     "packageName": "@joinbud/react",
     "interfaceTable": false,
     "runtimeEntry": true,
@@ -7330,6 +11418,7 @@
       "/docs/examples/di-react",
       "/docs/examples/feature",
       "/docs/examples/forms-inputs",
+      "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-hydration",
       "/docs/examples/rendering-server-safe",
@@ -7353,11 +11442,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": [
-      "/docs/examples/form-controls",
-      "/docs/examples/forms-inputs",
-      "/docs/examples/invoice-controls"
-    ]
+    "examples": ["/docs/examples/form-controls", "/docs/examples/forms-inputs"]
   },
   {
     "name": "validateWith",
@@ -7424,6 +11509,42 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
+    "examples": ["/docs/examples/forms-ui"]
+  },
+  {
+    "name": "ValueWidgetProps",
+    "description": "Controlled value contract for a widget.",
+    "signature": "export interface ValueWidgetProps<T> {\n    value: T;\n    onValueChange(value: T): void;\n    control: FieldAttributes & {\n        'aria-label'?: string;\n        'aria-labelledby'?: string;\n    };\n    className?: string;\n}",
+    "notes": ["@typeParam T - Editable value."],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "value",
+        "description": "Current model value.",
+        "signature": "value: T;",
+        "notes": []
+      },
+      {
+        "name": "onValueChange",
+        "description": "Write a user edit.",
+        "signature": "onValueChange(value: T): void;",
+        "notes": ["@param value - Complete next value."]
+      },
+      {
+        "name": "control",
+        "description": "Attributes to forward to the focusable control.",
+        "signature": "control: FieldAttributes & {\n    'aria-label'?: string;\n    'aria-labelledby'?: string;\n};",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Additional CSS classes for the widget.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
     "examples": []
   },
   {
@@ -7475,6 +11596,17 @@
         "notes": []
       }
     ],
+    "examples": []
+  },
+  {
+    "name": "WidgetVariant",
+    "description": "A widget registered under a portable variant name.",
+    "signature": "export type WidgetVariant = {\n    [K in keyof FormWidgets]: {\n        kind: K;\n        widget: FormWidgets[K];\n    };\n}[keyof FormWidgets] | {\n    kind: 'custom';\n    widget: ComponentType<CustomWidgetProps<never>>;\n};",
+    "notes": [],
+    "packageName": "@joinbud/forms/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {

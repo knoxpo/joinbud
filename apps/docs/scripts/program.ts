@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import ts from 'typescript-api';
+import {
+  documentedNativePackages,
+  documentedPackageNames,
+} from '../../../scripts/framework-packages';
 
 export const docsDir = resolve(import.meta.dir, '..');
 export const root = resolve(docsDir, '../..');
@@ -24,12 +28,11 @@ export const contextualExamples = new Map([
   ],
 ]);
 export const examplePaths = [...standaloneExamples, ...contextualExamples.keys()];
-/** Each public subpath contributes its declaration surface, including contributor-only tools. */
+/** Each public framework subpath contributes its declaration surface. */
 export function entryPoints(packages = join(root, 'packages')) {
   const entries = new Map<string, string>();
-  for (const dir of readdirSync(packages, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    const pkgDir = join(packages, dir.name);
+  for (const name of documentedPackageNames(packages)) {
+    const pkgDir = join(packages, name);
     const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
     if (!pkg.exports) throw new Error(`Missing public entry point for ${pkg.name}`);
     const paths =
@@ -38,6 +41,9 @@ export function entryPoints(packages = join(root, 'packages')) {
         ? { '.': pkg.exports }
         : pkg.exports;
     for (const [key, target] of Object.entries(paths)) {
+      const asset = typeof target === 'string' ? target : (target as { default?: string }).default;
+      if (key.endsWith('.css') && asset?.endsWith('.css')) continue;
+      if (documentedNativePackages.includes(name) && key !== '.') continue;
       const path = typeof target === 'string' ? target : (target as { types?: string }).types;
       if (!path || key.includes('*'))
         throw new Error(`Unresolved public export: ${pkg.name} ${key}`);

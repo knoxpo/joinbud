@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "@joinbud/native-react",
+    "types": ["react"]
+  },
+  "files": ["src/App.tsx"]
+}
