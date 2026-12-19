@@ -1,5 +1,6 @@
 import type * as PageTree from 'fumadocs-core/page-tree';
 import {
+  AppWindow,
   ArrowLeftRight,
   Atom,
   BookOpen,
@@ -16,7 +17,6 @@ import {
   Globe,
   History,
   Layers,
-  AppWindow,
   type LucideIcon,
   Network,
   Plug,

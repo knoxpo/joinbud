@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { installFixture, packNativeTarballs, packedNativeEnv } from './native-stage2.mjs';
+import { installFixture, packedNativeEnv, packNativeTarballs } from './native-stage2.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'dist', 'native', 'stage3');
