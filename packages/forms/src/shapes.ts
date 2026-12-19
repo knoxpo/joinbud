@@ -34,10 +34,6 @@ interface Group<C extends Shapes> extends Shape<Members<C>> {
   readonly kind: 'group';
   readonly members: C;
 }
-interface Items<S extends Shape<unknown>> extends Shape<ValueOf<S>[]> {
-  readonly kind: 'array';
-  readonly item: S;
-}
 interface Named<S extends Shape<unknown>> extends Shape<Record<string, ValueOf<S>>> {
   readonly kind: 'record';
   readonly item: S;
@@ -76,13 +72,6 @@ export function field<T, TData = unknown>(
  * @returns A group descriptor retaining each child type. */
 export function group<const C extends Shapes>(members: C): Group<C> {
   return Object.freeze({ kind: 'group', members: Object.freeze({ ...members }) });
-}
-/** Describe a dynamic ordered sequence, including an initially empty array.
- * @typeParam S - Shape used for every inserted element.
- * @param item - Recursive element descriptor.
- * @returns A descriptor for an ordered collection. */
-export function array<S extends Shape<unknown>>(item: S): Items<S> {
-  return Object.freeze({ kind: 'array', item });
 }
 /** Describe a dynamic dictionary of independently owned controls.
  * @typeParam S - Shape for each record value.

@@ -143,7 +143,7 @@ export function immutable(value: unknown, seen = new Set<object>()): unknown {
     seen.delete(value);
   }
 }
-function equal(a: unknown, b: unknown): boolean {
+export function equal(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (
     !a ||
@@ -222,10 +222,16 @@ function size(
   for (const [, child, v] of parts(shape, value)) size(child, v, depth + 1, ctx, budget);
   return budget.count;
 }
-function subtree(n: State): number {
+export function subtree(n: State): number {
   return 1 + n.children.peek().reduce((sum, c) => sum + subtree(c.node), 0);
 }
-function capacity(n: State, shape: Shape<unknown>, value: unknown, delta: number, depth = n.depth) {
+export function capacity(
+  n: State,
+  shape: Shape<unknown>,
+  value: unknown,
+  delta: number,
+  depth = n.depth,
+) {
   if (n.ctx.count + size(shape, value, depth, n.ctx) - delta > n.ctx.maxNodes)
     throw Error('Form structure limit exceeded');
 }
@@ -273,7 +279,7 @@ export function dispose(n: State) {
   for (const child of n.children.peek()) dispose(child.node);
   n.ctx.count--;
 }
-function setChildren(n: State, children: Child[]) {
+export function setChildren(n: State, children: Child[]) {
   if (n.shape.kind === 'field') return;
   if (n.shape.kind === 'array')
     children = children.map((c, i) => ({ key: String(i), node: c.node }));
@@ -285,7 +291,7 @@ interface Changes {
   create(parent: State, shape: RuntimeShape, value: unknown, saved?: Saved): State;
   steps: (() => void)[];
 }
-function changeTree(plan: (changes: Changes) => void) {
+export function changeTree(plan: (changes: Changes) => void) {
   const fresh: State[] = [];
   const steps: (() => void)[] = [];
   try {
@@ -301,7 +307,7 @@ function changeTree(plan: (changes: Changes) => void) {
   }
   for (const step of steps) step();
 }
-function update(n: State, value: unknown, changes: Changes, resetEditors = true) {
+export function update(n: State, value: unknown, changes: Changes, resetEditors = true) {
   if (n.shape.kind === 'field') {
     changes.steps.push(() => {
       if (resetEditors) resetDrafts(n);
@@ -392,7 +398,7 @@ function patched(n: State, input: unknown): unknown {
   return { ...(n.value.peek() as object), ...Object.fromEntries(updates) };
 }
 
-function edit(n: State, options: EditOptions | undefined, fn: () => void) {
+export function edit(n: State, options: EditOptions | undefined, fn: () => void) {
   live(n);
   batch(() => {
     fn();
@@ -458,7 +464,9 @@ function allocate(
   }));
   if (children.length) n.children.set(children);
   n.value = computed(() => assembled(n));
-  n.api = new API[shape.kind](n, id) as unknown as FormNode<unknown>;
+  const control = API[shape.kind];
+  if (!control) throw Error(`Form shape "${shape.kind}" was not created by its constructor`);
+  n.api = new control(n, id) as unknown as FormNode<unknown>;
   n.base.set(capture(n, true));
   if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
     Object.defineProperty(n.api, Symbol.for('joinbud.inspect.v1'), {
@@ -582,7 +590,7 @@ function resetDrafts(n: State) {
 }
 
 // Symbol keys keep the node and its view cache out of enumeration and serialization.
-const NODE = Symbol('joinbud.form.node');
+export const NODE = Symbol('joinbud.form.node');
 const VIEWS = Symbol('joinbud.form.views');
 
 // One control. Methods live on the prototype and reach the node through `this`, so a control
@@ -761,7 +769,7 @@ class RecordControl extends Control {
   }
 }
 
-class TupleControl extends Control {
+export class TupleControl extends Control {
   get controls() {
     return this.signal('ordered');
   }
@@ -773,169 +781,13 @@ class BranchControl extends Control {
   }
 }
 
-function existing(n: State, i: number) {
-  live(n);
-  if (!Number.isSafeInteger(i) || i < 0 || i >= n.children.peek().length)
-    throw Error('Invalid form array position');
-  return n.children.peek()[i];
-}
-function insert(n: State, i: number, v: unknown, opts?: EditOptions, replace = false) {
-  live(n);
-  const list = [...n.children.peek()];
-  if (!Number.isSafeInteger(i) || i < 0 || i > list.length)
-    throw Error('Invalid insertion position');
-  const old = replace ? existing(n, i) : undefined;
-  const shape = n.shape.item as Shape<unknown>,
-    value = immutable(v);
-  capacity(n, shape, value, old ? subtree(old.node) : 0, n.depth + 1);
-  const fresh = make(n.ctx, shape, value, n);
-  edit(n, opts, () => {
-    if (old) dispose(old.node);
-    list.splice(i, replace ? 1 : 0, { key: String(i), node: fresh });
-    setChildren(n, list);
-  });
-  return fresh.api;
-}
-function removeAt(n: State, i: number, opts?: EditOptions) {
-  const old = existing(n, i);
-  edit(n, opts, () => {
-    dispose(old.node);
-    setChildren(
-      n,
-      n.children.peek().filter((c) => c !== old),
-    );
-  });
-}
-function reorder(n: State, a: number, b: number, swap: boolean, opts?: EditOptions) {
-  const first = existing(n, a),
-    second = existing(n, b);
-  if (a === b) return;
-  const list = [...n.children.peek()];
-  if (swap) {
-    list[a] = second;
-    list[b] = first;
-  } else {
-    list.splice(a, 1);
-    list.splice(b, 0, first);
-  }
-  edit(n, opts, () => setChildren(n, list));
-}
-function reconcile(
-  n: State,
-  input: unknown[],
-  opts: EditOptions & { key: (value: unknown) => string | number },
-) {
-  live(n);
-  const values = immutable(input) as unknown[];
-  capacity(n, n.shape, values, subtree(n));
-  function keys(items: unknown[]) {
-    const list = items.map((value) => opts.key(value));
-    if (
-      list.some(
-        (k) =>
-          !(typeof k === 'string' && k.length) && !(typeof k === 'number' && Number.isFinite(k)),
-      ) ||
-      new Set(list).size !== list.length
-    )
-      throw Error('Duplicate or missing reconcile key');
-    return list;
-  }
-  const old = n.children.peek(),
-    prior = keys(old.map((c) => c.node.value.peek())),
-    next = keys(values);
-  const byKey = new Map(prior.map((k, i) => [k, old[i].node]));
-  edit(n, opts, () =>
-    changeTree((changes) => {
-      const children = next.map((k, i) => {
-        const reused = byKey.get(k);
-        byKey.delete(k);
-        if (reused && !equal(reused.value.peek(), values[i])) update(reused, values[i], changes);
-        return {
-          key: String(i),
-          node: reused ?? changes.create(n, n.shape.item as Shape<unknown>, values[i]),
-        };
-      });
-      changes.steps.push(() => {
-        for (const removed of byKey.values()) dispose(removed);
-        setChildren(n, children);
-      });
-    }),
-  );
-}
-
-class ArrayControl extends TupleControl {
-  at(i: number) {
-    return existing(this[NODE], i).node.api;
-  }
-  insert(i: number, v: unknown, opts?: EditOptions) {
-    return insert(this[NODE], i, v, opts);
-  }
-  append(v: unknown, opts?: EditOptions) {
-    return insert(this[NODE], this[NODE].children.peek().length, v, opts);
-  }
-  prepend(v: unknown, opts?: EditOptions) {
-    return insert(this[NODE], 0, v, opts);
-  }
-  add(v: unknown, opts?: EditOptions) {
-    return this.append(v, opts);
-  }
-  addFirst(v: unknown, opts?: EditOptions) {
-    return this.prepend(v, opts);
-  }
-  addAt(i: number, v: unknown, opts?: EditOptions) {
-    return this.insert(i, v, opts);
-  }
-  removeAt(i: number, opts?: EditOptions) {
-    removeAt(this[NODE], i, opts);
-  }
-  removeFirst(opts?: EditOptions) {
-    const n = this[NODE];
-    live(n);
-    if (n.children.peek().length) removeAt(n, 0, opts);
-  }
-  removeLast(opts?: EditOptions) {
-    const n = this[NODE];
-    live(n);
-    const length = n.children.peek().length;
-    if (length) removeAt(n, length - 1, opts);
-  }
-  remove(id: string, opts?: EditOptions) {
-    const n = this[NODE];
-    removeAt(
-      n,
-      n.children.peek().findIndex((c) => c.node.api.id === id),
-      opts,
-    );
-  }
-  replaceAt(i: number, v: unknown, opts?: EditOptions) {
-    return insert(this[NODE], i, v, opts, true);
-  }
-  move(a: number, b: number, opts?: EditOptions) {
-    reorder(this[NODE], a, b, false, opts);
-  }
-  reorder(from: number, to: number, opts?: EditOptions) {
-    this.move(from, to, opts);
-  }
-  swap(a: number, b: number, opts?: EditOptions) {
-    reorder(this[NODE], a, b, true, opts);
-  }
-  clear(opts?: EditOptions) {
-    this.setValue([], opts);
-  }
-  replaceAll(v: unknown, opts?: EditOptions) {
-    this.setValue(v, opts);
-  }
-  reconcile(input: unknown[], opts: EditOptions & { key: (value: unknown) => string | number }) {
-    reconcile(this[NODE], input, opts);
-  }
-}
-
-const API: Record<RuntimeShape['kind'], new (n: State, id: string) => Control> = {
+// The array control is registered by array.ts, which only a form that calls `array()` loads.
+// A bundle without arrays then carries none of the insert, reorder and reconcile code.
+export const API: Partial<Record<RuntimeShape['kind'], new (n: State, id: string) => Control>> = {
   field: Control,
   group: GroupControl,
   record: RecordControl,
   tuple: TupleControl,
-  array: ArrayControl,
   nullable: BranchControl,
   variant: BranchControl,
 };

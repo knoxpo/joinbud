@@ -1,5 +1,5 @@
 {
-  "head": "e754bd804128ae9e46cf16bd805ce5a9dbde3d7f",
+  "head": "55ce1d563e91b5989ad171b647fc4edbf05cf06c",
   "bun": "1.4.5",
   "vite": "8.4.2",
   "method": "Identical production fixture built twice using Vite/Rolldown, minified ES2023 ESM. React/DOM and unmeasured Joinbud packages are external for the incremental checks. Forms entry audits include their runtime dependencies. No source maps.",
@@ -74,15 +74,15 @@
         "files": [
           {
             "name": "entry.js",
-            "bytes": 23224,
-            "gzip": 8176,
-            "sha256": "aada66bda9bad8646c32de30484bf2ae147938a37648e2f948aeb5ea8738a8e5"
+            "bytes": 21157,
+            "gzip": 7558,
+            "sha256": "b2712458b42be5e4913f302f15f7e2867f366c5fedb6e2eedd32765eb1608c50"
           }
         ],
-        "bytes": 23224,
-        "gzip": 8176
+        "bytes": 21157,
+        "gzip": 7558
       },
-      "increment": 8005,
+      "increment": 7387,
       "withinBudget": true
     },
     {
@@ -155,19 +155,19 @@
   "formBundles": [
     {
       "kind": "core",
-      "gzip": 9975,
+      "gzip": 9359,
       "css": [],
       "uiModules": 0
     },
     {
       "kind": "binding",
-      "gzip": 10816,
+      "gzip": 10198,
       "css": [],
       "uiModules": 0
     },
     {
       "kind": "ui",
-      "gzip": 26326,
+      "gzip": 26421,
       "css": [
         "assets/Editor-BPZFOvn-.css"
       ],

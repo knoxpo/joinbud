@@ -25,6 +25,7 @@ import {
   validateSaved,
 } from './tree.js';
 
+export { array } from './array.js';
 export type {
   ArrayControls,
   EditOptions,
@@ -55,7 +56,6 @@ export type {
   MatrixValue,
 } from './presentation.js';
 export {
-  array,
   field,
   group,
   nullable,
