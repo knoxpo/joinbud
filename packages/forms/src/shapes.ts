@@ -1,19 +1,32 @@
+import type { StandardSchemaV1 } from '@standard-schema/spec';
+import { type FieldUI, type FieldUIFor, freezeFieldUI } from './presentation.js';
+
 declare const model: unique symbol;
+declare const optionData: unique symbol;
 
 /** Defines the editable type and runtime construction rule for a node.
- * @typeParam T - The complete editable value. */
-export interface Shape<T> {
+ * @typeParam T - The complete editable value.
+ * @typeParam TData - App data attached to field choices. */
+export interface Shape<T, TData = unknown> {
   /** Runtime rule selected by the shape constructor. */
   readonly kind: 'field' | 'group' | 'array' | 'tuple' | 'record' | 'nullable' | 'variant';
   /** Reject portable snapshots for this field, including passwords and other editor-only secrets. */
   readonly sensitive?: boolean;
+  /** Portable presentation metadata declared for an atomic field. */
+  readonly ui?: FieldUI<TData>;
   /** Phantom type witness, absent from serialized form data. */
   readonly [model]?: T;
+  /** Phantom choice data witness for framework bindings. */
+  readonly [optionData]?: TData;
 }
 
 /** Extracts the editable value from a descriptor.
  * @typeParam S - Form structure descriptor. */
 export type ValueOf<S> = S extends Shape<infer T> ? T : never;
+
+/** Extracts app-owned choice metadata from a descriptor.
+ * @typeParam S - Form structure descriptor. */
+export type OptionDataOf<S> = S extends Shape<unknown, infer TData> ? TData : never;
 
 type Shapes = Record<string, Shape<unknown>>;
 type Members<C> = { -readonly [K in keyof C]: ValueOf<C[K]> };
@@ -45,10 +58,16 @@ interface Variant<C extends Shapes> extends Shape<ValueOf<C[keyof C]>> {
 
 /** Treat one typed value as an atomic control, including object or array values.
  * @typeParam T - Editable atomic type.
- * @param options - Enable the sensitive-data snapshot restriction.
+ * @typeParam TData - App data attached to field choices.
+ * @param options - Enable the sensitive-data snapshot restriction or describe the field's presentation.
  * @returns An immutable field descriptor. */
-export function field<T>(options: { sensitive?: boolean } = {}): Shape<T> {
-  return Object.freeze({ kind: 'field', sensitive: options.sensitive ?? false });
+export function field<T, TData = unknown>(
+  options: { sensitive?: boolean; ui?: FieldUIFor<T, TData> } = {},
+): Shape<T, TData> {
+  const shape = { kind: 'field' as const, sensitive: options.sensitive ?? false };
+  return options.ui
+    ? Object.freeze({ ...shape, ui: freezeFieldUI(options.ui) })
+    : Object.freeze(shape);
 }
 
 /** Describe named, independently addressable child controls.
@@ -110,7 +129,6 @@ export type RuntimeShape = Shape<unknown> &
     discriminant: string;
   }>;
 
-import type { StandardSchemaV1 } from '@standard-schema/spec';
 export const ruleInputs = new WeakMap<Shape<unknown>, readonly (() => unknown)[]>();
 export const rules = new WeakMap<Shape<unknown>, readonly StandardSchemaV1[]>();
 /** Add an independent Standard Schema validation rule to a field, group or collection.

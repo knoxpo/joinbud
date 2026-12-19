@@ -157,6 +157,14 @@ pub(crate) fn help() -> String {
                 ),
                 ("routes inspect [--json]", "List routes and their outlets"),
                 (
+                    "forms init",
+                    "Set up a shared Form UI entry in the application",
+                ),
+                (
+                    "forms add <kind> [--as NAME]",
+                    "Copy an editable Form UI widget into the application",
+                ),
+                (
                     "compute check <crate-dir>...",
                     "Verify Rust compute exports and generated bindings",
                 ),

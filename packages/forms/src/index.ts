@@ -39,11 +39,27 @@ export type {
   ValidationOptions,
   ValidationResult,
 } from './contracts.js';
+export type {
+  ChoiceEntry,
+  ChoiceOption,
+  ChoiceProvider,
+  ChoiceSource,
+  DateFormat,
+  FieldFormat,
+  FieldKind,
+  FieldUI,
+  FieldUIFor,
+  FormatResult,
+  MatrixAxes,
+  MatrixSource,
+  MatrixValue,
+} from './presentation.js';
 export {
   array,
   field,
   group,
   nullable,
+  type OptionDataOf,
   record,
   type Shape,
   subform,
@@ -81,6 +97,20 @@ function walk(
       path.pop();
     }
   }
+}
+
+const INPUT_DRAFT_CODE = 'input.draft';
+
+function pathOf(node: State): readonly PropertyKey[] {
+  const path: PropertyKey[] = [];
+  for (let child = node; child.parent; child = child.parent) {
+    const parent = child.parent;
+    const { kind } = parent.shape;
+    if (kind === 'nullable' || kind === 'variant') continue;
+    const key = parent.children.peek().find((entry) => entry.node === child)?.key;
+    if (key !== undefined) path.push(kind === 'array' || kind === 'tuple' ? Number(key) : key);
+  }
+  return Object.freeze(path.reverse());
 }
 
 /** Construct a form whose submit value has the same type as its editable value.
@@ -200,13 +230,36 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     }
     return node;
   }
+  function draftIssues(node: State) {
+    const editors = ctx.drafts?.get(node);
+    if (!editors || !node.alive || node.api.disabled.peek()) return undefined;
+    let issues: FormIssue[] | undefined;
+    let path: readonly PropertyKey[] | undefined;
+    for (const { message } of editors) {
+      if (message === undefined) continue;
+      issues ??= [];
+      path ??= pathOf(node);
+      issues.push({
+        source: 'validator',
+        code: INPUT_DRAFT_CODE,
+        message,
+        path,
+        nodeId: node.api.id,
+        revision,
+      });
+    }
+    return issues;
+  }
   function publishIssues(node: State, local: readonly FormIssue[]) {
     const previous = node.issues.peek();
-    if (!local.length && !previous.length && !server.length) return;
+    const drafts = draftIssues(node);
+    if (!local.length && !previous.length && !server.length && !drafts) return false;
     const all = [...local, ...server.filter((s) => s.node === node).map((s) => s.issue)];
+    if (drafts) all.push(...drafts);
     if (all.length) flagged.add(node);
     if (previous.length !== all.length || all.some((v, i) => v !== previous[i]))
       node.issues.set(Object.freeze(all));
+    return drafts !== undefined;
   }
   function settle(n: State, status: FormStatus) {
     if (status !== 'valid') flagged.add(n);
@@ -221,6 +274,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
         if (n.alive) nodes.add(n);
         else group.delete(n);
       }
+    if (ctx.drafts) for (const n of ctx.drafts.keys()) nodes.add(n);
     for (const n of extra) if (n.alive) nodes.add(n);
     return nodes;
   }
@@ -252,7 +306,13 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
         if (node.alive)
           publishIssues(
             node,
-            node.issues.peek().filter((issue) => issue.source !== 'server'),
+            node.issues
+              .peek()
+              .filter(
+                (issue) =>
+                  issue.source !== 'server' &&
+                  !(issue.source === 'validator' && issue.code === INPUT_DRAFT_CODE),
+              ),
           );
     });
   }
@@ -260,8 +320,9 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     const nodes = candidates();
     flagged.clear();
     for (const n of nodes) {
-      publishIssues(n, []);
-      settle(n, (n === root && rootSchema) || rules.has(n.shape) ? 'unvalidated' : 'valid');
+      const draftInvalid = publishIssues(n, []);
+      const needsValidation = (n === root && rootSchema) || rules.has(n.shape);
+      settle(n, draftInvalid ? 'invalid' : needsValidation ? 'unvalidated' : 'valid');
     }
   }
   function schedule() {
@@ -331,8 +392,11 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     opts.abortSignal?.addEventListener('abort', abort, { once: true });
     const timeoutId = setTimeout(() => stop('timeout'), timeout);
     const settleNode = (n: State) => {
-      publishIssues(n, attached.get(n) ?? []);
-      settle(n, remaining.get(n) ? 'pending' : attached.has(n) ? 'invalid' : 'valid');
+      const draftInvalid = publishIssues(n, attached.get(n) ?? []);
+      settle(
+        n,
+        remaining.get(n) ? 'pending' : attached.has(n) || draftInvalid ? 'invalid' : 'valid',
+      );
     };
     function issue(
       node: State,
@@ -421,6 +485,11 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
         }
         remaining.clear();
         for (const n of candidates(attached.keys())) settleNode(n);
+        if (ctx.drafts)
+          for (const n of ctx.drafts.keys()) {
+            const drafts = draftIssues(n);
+            if (drafts) issues.push(...drafts);
+          }
         if (issues.length) settle(root, 'invalid');
       });
       const blocking = forSubmit ? issues : [...issues, ...server.map((s) => s.issue)];

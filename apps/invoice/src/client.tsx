@@ -14,14 +14,16 @@ function Layout() {
   const [outcome, setOutcome] = useState('');
   return (
     <>
-      <nav aria-label="Invoice navigation">
-        <RouterLink href={editorHref}>Editor</RouterLink>{' '}
-        <RouterLink href={panelHref}>Inspect invoice</RouterLink>{' '}
+      <nav aria-label="Invoice navigation" className="invoice-nav">
+        <RouterLink href={editorHref}>Editor</RouterLink>
+        <RouterLink href={panelHref}>Inspect invoice</RouterLink>
         <RouterLink href={listHref} onResult={(result) => setOutcome(result.status)}>
           Invoice list
         </RouterLink>
       </nav>
-      <output aria-label="Navigation outcome">{outcome}</output>
+      <output aria-label="Navigation outcome" className="invoice-nav-outcome">
+        {outcome}
+      </output>
       <Suspense fallback={<p>Loading route</p>}>
         <RouterOutlet />
       </Suspense>

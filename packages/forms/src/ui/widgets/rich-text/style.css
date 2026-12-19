@@ -1,0 +1,76 @@
+:where([data-joinbud-rich-text="joinbud-rich-text"]) {
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--joinbud-field-border, #d4d4d8);
+  border-radius: var(--joinbud-field-radius, 0.5rem);
+  color: var(--joinbud-field-text, #18181b);
+  background: var(--joinbud-field-background, #fff);
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"]) :where([data-joinbud-rich-toolbar]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.375rem;
+  border: 0;
+  border-bottom: 1px solid var(--joinbud-field-border, #d4d4d8);
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"]) :where([data-joinbud-rich-toolbar] button) {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"])
+  :where([data-joinbud-rich-toolbar] button:hover:not(:disabled)) {
+  border-color: var(--joinbud-field-border, #d4d4d8);
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"])
+  :where([data-joinbud-rich-toolbar] button:disabled) {
+  opacity: 0.6;
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"]) :where([data-joinbud-rich-editor]) {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.75rem;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"])
+  :where([data-joinbud-rich-editor][data-empty])::before {
+  position: absolute;
+  color: var(--joinbud-field-placeholder, #71717a);
+  pointer-events: none;
+  content: attr(data-placeholder);
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"])
+  :where([data-joinbud-rich-editor] p:first-child) {
+  margin-block-start: 0;
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"]) :where([data-joinbud-rich-status]) {
+  margin: 0.75rem 0.75rem 0;
+  font-size: 0.875rem;
+}
+
+:where([data-joinbud-rich-text="joinbud-rich-text"]) :where(:focus-visible) {
+  outline: 2px solid var(--joinbud-field-focus, #52525b);
+  outline-offset: -2px;
+}

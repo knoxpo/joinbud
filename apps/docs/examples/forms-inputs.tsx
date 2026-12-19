@@ -1,8 +1,9 @@
-/** Bind checkboxes, radios, selects, a custom control and a list of invoice rows to form nodes in React. */
+/** Bind native choices, attachments, a custom control, and invoice rows to form nodes in React. */
 import assert from 'node:assert/strict';
 import { array, field, form, group } from '@joinbud/forms';
 import {
   checkboxInput,
+  fileInput,
   multiSelectInput,
   radioInput,
   selectInput,
@@ -19,16 +20,24 @@ const preferences = form({
     plan: field<string>(),
     country: field<string>(),
     topics: field<string[]>(),
+    attachments: field<File[]>(),
   }),
-  initialValue: () => ({ newsletter: true, plan: 'team', country: 'GB', topics: [] }),
+  initialValue: () => ({
+    newsletter: true,
+    plan: 'team',
+    country: 'GB',
+    topics: [],
+    attachments: [],
+  }),
 });
 
 function PreferencesFields() {
-  const { newsletter, plan, country, topics } = preferences.fields;
+  const { newsletter, plan, country, topics, attachments } = preferences.fields;
   const newsletterField = useField(newsletter);
   const planField = useField(plan);
   const countryField = useField(country);
   const topicsField = useField(topics);
+  const attachmentsField = useField(attachments);
   return (
     <fieldset>
       <input {...checkboxInput(newsletterField)} /> Send me the newsletter
@@ -43,6 +52,10 @@ function PreferencesFields() {
         <option value="billing">Billing</option>
         <option value="releases">Releases</option>
       </select>
+      <label>
+        Attachments
+        <input {...fileInput(attachmentsField)} />
+      </label>
     </fieldset>
   );
 }
@@ -115,7 +128,8 @@ try {
   assert.match(html, /type="checkbox" checked=""/);
   assert.match(html, /type="radio" name="[^"]+" checked="" value="team"/);
   assert.match(html, /<select[^>]*multiple=""/);
-  assert.equal((html.match(/data-joinbud-field=/g) ?? []).length, 5);
+  assert.match(html, /type="file"/);
+  assert.equal((html.match(/data-joinbud-field=/g) ?? []).length, 6);
 
   assert.equal((renderToString(<StarRating />).match(/★/g) ?? []).length, 0);
   review.fields.rating.setValue(4);

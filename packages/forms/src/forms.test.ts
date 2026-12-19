@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   array,
+  type ChoiceEntry,
   field,
   form,
   group,
@@ -11,8 +12,10 @@ import {
   validateWith,
   variant,
 } from '@joinbud/forms';
+import type { FieldDraft } from '@joinbud/forms/react';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import * as z from 'zod';
+import { REGISTER_DRAFT } from '../dist/tree.js';
 
 function schema<I, O>(
   validate: StandardSchemaV1<I, O>['~standard']['validate'],
@@ -670,5 +673,150 @@ test('value snapshots are frozen outside production and nested issue paths resol
   expect((await model.validate()).status).toBe('invalid');
   expect(model.fields.lines.at(1).fields.qty.errors.peek()[0]?.message).toBe('bad');
   expect(model.fields.lines.at(0).fields.qty.errors.peek()).toEqual([]);
+  model.dispose();
+});
+
+test('field presentation survives validation and snapshot hydration without loading choices', async () => {
+  let requests = 0;
+  const country = validateWith(
+    field<string, { region: string }>({
+      ui: {
+        kind: 'select',
+        label: 'Country',
+        options: {
+          load: () => {
+            requests++;
+            return [];
+          },
+        },
+      },
+    }),
+    z.string().min(1),
+  );
+  const initialValue = () => ({ first: 'IN', second: '' });
+  const structure = group({ first: subform(country), second: subform(country) });
+  const model = form({ structure, initialValue });
+  model.activate();
+  expect((await model.validate()).status).toBe('invalid');
+  expect(model.fields.first.id).not.toBe(model.fields.second.id);
+  expect(model.fields.first.ui).toBe(model.fields.second.ui);
+  expect(model.fields.first.ui).toBe(country.ui);
+  const wire = JSON.stringify(model.snapshot());
+  expect(wire).not.toContain('Country');
+  const restored = form({ structure, initialValue, snapshot: JSON.parse(wire) });
+  expect(restored.fields.first.id).toBe(model.fields.first.id);
+  expect(restored.fields.first.ui).toBe(country.ui);
+  expect(requests).toBe(0);
+  model.dispose();
+  restored.dispose();
+
+  const options: ChoiceEntry[] = [
+    { id: 'regions', label: 'Regions', children: [{ value: 'APAC', label: 'Asia Pacific' }] },
+  ];
+  const choice = field<string>({ ui: { kind: 'select', options } });
+  expect(Object.isFrozen(options)).toBe(false);
+  options.length = 0;
+  if (
+    choice.ui?.kind !== 'select' ||
+    typeof choice.ui.options === 'function' ||
+    'load' in choice.ui.options
+  )
+    throw new Error('Expected static choices');
+  expect(choice.ui.options).toHaveLength(1);
+  expect(Object.isFrozen(choice.ui.options[0].children)).toBe(true);
+});
+
+test('positional array aliases reuse existing bounds, identity and disposal', () => {
+  const items = form({ structure: array(field<string>()), initialValue: () => [] });
+  items.removeFirst({ source: 'user' });
+  items.removeLast({ source: 'user' });
+  expect(items.dirty()).toBe(false);
+  const b = items.add('B');
+  const a = items.addFirst('A');
+  const c = items.addAt(2, 'C');
+  items.reorder(0, 0, { source: 'user' });
+  expect(items.dirty()).toBe(false);
+  items.reorder(0, 2, { source: 'user' });
+  expect(items.controls()).toEqual([b, c, a]);
+  expect(items.dirty()).toBe(true);
+  expect(() => items.addAt(4, 'D')).toThrow('Invalid insertion position');
+  expect(() => items.reorder(3, 3)).toThrow('Invalid form array position');
+  items.removeFirst();
+  items.removeLast();
+  expect(b.isDisposed()).toBe(true);
+  expect(a.isDisposed()).toBe(true);
+  expect(items.controls()).toEqual([c]);
+  items.dispose();
+  expect(() => items.removeFirst()).toThrow('FORM_NODE_DISPOSED');
+  expect(() => items.removeLast()).toThrow('FORM_NODE_DISPOSED');
+  expect(() => items.add('D')).toThrow('FORM_NODE_DISPOSED');
+  expect(() => items.reorder(0, 0)).toThrow('FORM_NODE_DISPOSED');
+});
+
+test('transient editor issues block model submission until correction or a same-value reset', async () => {
+  const model = form({ structure: array(field<number | null>()), initialValue: () => [1, 2] });
+  const edited = model.at(0);
+  let resets = 0;
+  const draft = (edited as unknown as { [REGISTER_DRAFT](onReset: () => void): FieldDraft })[
+    REGISTER_DRAFT
+  ](() => {
+    resets++;
+  });
+  let saves = 0;
+  const save = () => {
+    saves++;
+  };
+  draft.setIssue('Enter a valid amount');
+  expect(edited.value()).toBe(1);
+  expect(edited.invalid()).toBe(true);
+  expect(edited.dirty()).toBe(false);
+  model.reorder(0, 1);
+  const invalid = await model.submit(save);
+  expect(invalid).toMatchObject({
+    status: 'invalid',
+    issues: [{ message: 'Enter a valid amount', path: [1], nodeId: edited.id }],
+  });
+  expect(saves).toBe(0);
+  edited.setDisabled(true);
+  expect((await model.submit(save)).status).toBe('valid');
+  edited.setDisabled(false);
+  edited.reset();
+  await Promise.resolve();
+  expect(resets).toBe(1);
+  expect(edited.value()).toBe(1);
+  expect(edited.errors()).toEqual([]);
+  draft.setIssue('Invalid again');
+  const snapshot = model.snapshot();
+  model.restore(snapshot);
+  await Promise.resolve();
+  expect(resets).toBe(2);
+  draft.setIssue('Invalid again');
+  draft.dispose();
+  expect((await model.submit(save)).status).toBe('valid');
+  expect(saves).toBe(2);
+  model.dispose();
+  draft.setIssue('Ignored after disposal');
+});
+
+test('an input issue supersedes a submission validating the unchanged model value', async () => {
+  const validator = deferred<{ value: string }>();
+  const model = form({
+    structure: field<string>(),
+    initialValue: () => 'accepted',
+    schema: schema<string, string>(() => validator.promise),
+  });
+  const draft = (model as unknown as { [REGISTER_DRAFT](onReset: () => void): FieldDraft })[
+    REGISTER_DRAFT
+  ](() => {});
+  let saves = 0;
+  const attempt = model.submit(() => {
+    saves++;
+  });
+  draft.setIssue('Unfinished text');
+  validator.finish({ value: 'accepted' });
+  expect(await attempt).toEqual({ status: 'superseded' });
+  expect(saves).toBe(0);
+  expect(model.value()).toBe('accepted');
+  expect(model.errors()[0]?.message).toBe('Unfinished text');
   model.dispose();
 });

@@ -6,12 +6,16 @@ import {
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
   type SubmitEventHandler,
+  useCallback,
   useId,
   useRef,
   useState,
 } from 'react';
-import type { FormActions, FormNode, ValidationResult } from './index.js';
-import { BINDING, type FieldState } from './tree.js';
+import type { FieldDraft, FormActions, FormNode, ValidationResult } from './contracts.js';
+import type { FieldUI } from './presentation.js';
+import { BINDING, type FieldState, REGISTER_DRAFT } from './tree.js';
+
+export type { FieldDraft } from './contracts.js';
 
 /** Accessible identity shared by a native control, its label and its error message. */
 export interface FieldAttributes {
@@ -36,16 +40,22 @@ export interface FieldAttributes {
 /**
  * Bridges an explicitly owned form node to a React control.
  * @typeParam T - Editable node value.
+ * @typeParam TData - App data attached to field choices.
  */
-export interface FieldBinding<T> {
+export interface FieldBinding<T, TData = unknown> {
   /** Snapshot re-read by React when this particular node changes. */
   value: T;
+  /** Presentation metadata supplied by the live node. */
+  readonly ui?: FieldUI<TData>;
   /** Props common to text, select and other accessible controls. */
   control: FieldAttributes;
   /** ID to place on the message element referenced by the control. */
   errorId: string;
   /** Messages attached to this logical field, in validation order. */
   messages: readonly string[];
+  /** Attach an editor whose transient draft can block model submission.
+   * @param onReset - Clears local editor input after a model reset or replacement. */
+  registerDraft?(onReset: () => void): FieldDraft;
   /**
    * Applies a user-origin edit when the node remains live and editable.
    * @param value - New editable input value.
@@ -56,22 +66,31 @@ export interface FieldBinding<T> {
 /**
  * Subscribe a React control to a form node without taking ownership of its logical lifetime.
  * @typeParam T - Value edited by the custom control.
+ * @typeParam TData - App data attached to field choices.
  * @param node - Live field to bind.
  * @returns Accessible props, messages and a guarded write operation.
  */
-export function useField<T>(node: FormNode<T>): FieldBinding<T> {
+export function useField<T, TData = unknown>(node: FormNode<T, TData>): FieldBinding<T, TData> {
   const id = useId();
+  const internal = node as unknown as {
+    [BINDING]: ReadonlySignal<FieldState>;
+    [REGISTER_DRAFT](onReset: () => void): FieldDraft;
+  };
   // One subscription per control: the node publishes everything rendered here as one snapshot.
-  const state = useSignalValue(
-    (node as unknown as { [BINDING]: ReadonlySignal<FieldState> })[BINDING],
+  const state = useSignalValue(internal[BINDING]);
+  const registerDraft = useCallback(
+    (onReset: () => void) => internal[REGISTER_DRAFT](onReset),
+    [internal],
   );
   const value = state.value as T;
   const { disabled, readonly, hidden, issues, invalid } = state;
   const errorId = `${id}-errors`;
   return {
     value,
+    ui: node.ui,
     errorId,
     messages: issues.map((issue) => issue.message),
+    registerDraft,
     control: {
       id,
       'data-joinbud-field': node.id,

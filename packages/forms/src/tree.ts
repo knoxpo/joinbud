@@ -5,12 +5,16 @@ import {
   signal,
   type WritableSignal,
 } from '@joinbud/signals';
-import type { EditOptions, FormIssue, FormNode, FormStatus } from './contracts.js';
+import type { EditOptions, FieldDraft, FormIssue, FormNode, FormStatus } from './contracts.js';
 import type { RuntimeShape, Shape } from './shapes.js';
 
 interface Child {
   key: string;
   node: State;
+}
+interface DraftEditor {
+  message?: string;
+  onReset(): void;
 }
 export interface Saved {
   id: string;
@@ -28,6 +32,7 @@ export interface Context {
   count: number;
   maxNodes: number;
   maxDepth: number;
+  drafts?: Map<State, Set<DraftEditor>>;
   attachRules(node: State): void;
   edit(): void;
   blur(): void;
@@ -260,6 +265,7 @@ export function capture(n: State, fresh = false): Saved {
 export function dispose(n: State) {
   if (!n.alive) return;
   n.alive = false;
+  n.ctx.drafts?.delete(n);
   if (n.stops) {
     for (const stop of n.stops) stop();
     n.stops.clear();
@@ -295,9 +301,12 @@ function changeTree(plan: (changes: Changes) => void) {
   }
   for (const step of steps) step();
 }
-function update(n: State, value: unknown, changes: Changes) {
+function update(n: State, value: unknown, changes: Changes, resetEditors = true) {
   if (n.shape.kind === 'field') {
-    changes.steps.push(() => n.scalar.set(value));
+    changes.steps.push(() => {
+      if (resetEditors) resetDrafts(n);
+      n.scalar.set(value);
+    });
     return;
   }
   const old = new Map(n.children.peek().map((c) => [c.key, c.node]));
@@ -306,7 +315,7 @@ function update(n: State, value: unknown, changes: Changes) {
     const kept = old.get(key);
     if (kept && n.shape.kind !== 'array' && kept.shape === shape) {
       old.delete(key);
-      if (!equal(kept.value.peek(), v)) update(kept, v, changes);
+      if (!equal(kept.value.peek(), v)) update(kept, v, changes, resetEditors);
       next.push({ key, node: kept });
     } else next.push({ key, node: changes.create(n, shape, v) });
   }
@@ -329,6 +338,7 @@ function savedState(n: State, saved: Saved, reset: boolean, changes: Changes) {
     for (const removed of old.values()) dispose(removed);
     setChildren(n, next);
     if (n.shape.kind === 'field') n.scalar.set(saved.value);
+    resetDrafts(n);
     let bits = 0;
     for (const key of ['dirty', 'touched', 'disabled', 'readonly', 'hidden'] as const)
       if (!(reset && (key === 'dirty' || key === 'touched')) && saved[key]) bits |= FLAG[key];
@@ -555,6 +565,21 @@ export interface FieldState {
 }
 /** Key under which a control exposes its {@link FieldState} signal to the React binding. */
 export const BINDING = Symbol('joinbud.form.binding');
+export const REGISTER_DRAFT = Symbol('joinbud.form.register-draft');
+
+function resetDrafts(n: State) {
+  const editors = n.ctx.drafts?.get(n);
+  if (!editors) return false;
+  let changed = false;
+  for (const editor of editors) {
+    if (editor.message !== undefined) changed = true;
+    editor.message = undefined;
+    queueMicrotask(() => {
+      if (n.alive && editors.has(editor)) editor.onReset();
+    });
+  }
+  return changed;
+}
 
 // Symbol keys keep the node and its view cache out of enumeration and serialization.
 const NODE = Symbol('joinbud.form.node');
@@ -587,6 +612,9 @@ class Control {
   }
   isDisposed() {
     return !this[NODE].alive;
+  }
+  get ui() {
+    return this[NODE].shape.ui;
   }
   get value() {
     return this.signal('value');
@@ -630,13 +658,41 @@ class Control {
   get [BINDING]() {
     return this.signal('binding');
   }
+  [REGISTER_DRAFT](onReset: () => void): FieldDraft {
+    const n = this[NODE];
+    live(n);
+    n.ctx.drafts ??= new Map();
+    const drafts = n.ctx.drafts;
+    const existingEditors = drafts.get(n);
+    const editors = existingEditors ?? new Set<DraftEditor>();
+    if (!existingEditors) drafts.set(n, editors);
+    const editor: DraftEditor = { onReset };
+    editors.add(editor);
+    return {
+      setIssue(message) {
+        if (!n.alive || !editors.has(editor) || editor.message === message) return;
+        if (message !== undefined && n.inherited.peek() & (DISABLED | READONLY)) return;
+        editor.message = message;
+        batch(n.ctx.edit);
+      },
+      dispose() {
+        if (!n.alive || !editors.delete(editor)) return;
+        if (!editors.size) drafts.delete(n);
+        if (editor.message !== undefined) batch(n.ctx.edit);
+      },
+    };
+  }
   setValue(input: unknown, options?: EditOptions) {
     const n = this[NODE];
     live(n);
     const next = immutable(input);
-    if (n.shape.kind !== 'array' && equal(n.value.peek(), next)) return;
+    const resetEditors = options?.source !== 'user';
+    if (n.shape.kind !== 'array' && equal(n.value.peek(), next)) {
+      if (resetEditors && resetDrafts(n)) batch(n.ctx.edit);
+      return;
+    }
     capacity(n, n.shape, next, subtree(n));
-    edit(n, options, () => changeTree((changes) => update(n, next, changes)));
+    edit(n, options, () => changeTree((changes) => update(n, next, changes, resetEditors)));
   }
   markTouched(touched = true) {
     const n = this[NODE];
@@ -820,8 +876,28 @@ class ArrayControl extends TupleControl {
   prepend(v: unknown, opts?: EditOptions) {
     return insert(this[NODE], 0, v, opts);
   }
+  add(v: unknown, opts?: EditOptions) {
+    return this.append(v, opts);
+  }
+  addFirst(v: unknown, opts?: EditOptions) {
+    return this.prepend(v, opts);
+  }
+  addAt(i: number, v: unknown, opts?: EditOptions) {
+    return this.insert(i, v, opts);
+  }
   removeAt(i: number, opts?: EditOptions) {
     removeAt(this[NODE], i, opts);
+  }
+  removeFirst(opts?: EditOptions) {
+    const n = this[NODE];
+    live(n);
+    if (n.children.peek().length) removeAt(n, 0, opts);
+  }
+  removeLast(opts?: EditOptions) {
+    const n = this[NODE];
+    live(n);
+    const length = n.children.peek().length;
+    if (length) removeAt(n, length - 1, opts);
   }
   remove(id: string, opts?: EditOptions) {
     const n = this[NODE];
@@ -836,6 +912,9 @@ class ArrayControl extends TupleControl {
   }
   move(a: number, b: number, opts?: EditOptions) {
     reorder(this[NODE], a, b, false, opts);
+  }
+  reorder(from: number, to: number, opts?: EditOptions) {
+    this.move(from, to, opts);
   }
   swap(a: number, b: number, opts?: EditOptions) {
     reorder(this[NODE], a, b, true, opts);
