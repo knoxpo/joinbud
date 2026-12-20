@@ -269,6 +269,7 @@
         "@joinbud/native-compat": "workspace:*",
         "@joinbud/native-react": "workspace:*",
         "@joinbud/native-types": "workspace:*",
+        "@tailwindcss/oxide": "4.3.5",
         "esbuild": "0.28.0",
         "postcss": "8.5.35",
         "tailwindcss": "4.3.5",
