@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["bun", "react", "react-dom"]
+  },
+  "include": [
+    "packages/**/*.ts",
+    "apps/baseline/**/*.ts",
+    "apps/baseline/**/*.tsx",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "benchmarks/**/*.ts",
+    "packages/**/*.tsx",
+    "apps/ownership/**/*.tsx",
+    "apps/ownership/**/*.ts",
+    "apps/invoice/**/*.tsx",
+    "apps/invoice/**/*.ts",
+    "apps/rsc/**/*.ts",
+    "apps/rsc/**/*.tsx",
+    "apps/streaming/**/*.ts",
+    "apps/streaming/**/*.tsx"
+  ],
+  "exclude": ["**/node_modules", "**/dist"]
+}

@@ -1,0 +1,412 @@
+{
+  "host": "Zed 1.32.0 – /Applications/Zed.app",
+  "platform": "darwin",
+  "arch": "arm64",
+  "verifiedAt": "2026-12-12T16:23:51.385Z",
+  "checks": {
+    "diagnostics": "passed",
+    "completion": "passed",
+    "unsavedEdit": "passed",
+    "formatting": "passed"
+  },
+  "events": [
+    {
+      "server": "joinbud",
+      "method": "spawn",
+      "pid": 83097
+    },
+    {
+      "server": "vtsls",
+      "method": "spawn",
+      "pid": 83095
+    },
+    {
+      "server": "biome",
+      "method": "spawn",
+      "pid": 83096
+    },
+    {
+      "server": "biome",
+      "method": "initialize",
+      "synthetic": true
+    },
+    {
+      "server": "vtsls",
+      "method": "initialize",
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "method": "initialize",
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "method": "diagnostics",
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "method": "diagnostics",
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "method": "diagnostics",
+      "rules": [
+        "2322",
+        "2322"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/completion",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/completion",
+      "position": {
+        "line": 7,
+        "character": 5
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "completed",
+      "labels": []
+    },
+    {
+      "server": "vtsls",
+      "method": "completed",
+      "labels": [
+        "quantity"
+      ]
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/didChange",
+      "version": 1
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/didChange",
+      "version": 1
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/didChange",
+      "version": 1
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 7,
+        "character": 6
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "diagnostics",
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 7,
+        "character": 6
+      }
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 1
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "method": "diagnostics",
+      "rules": [
+        "2322",
+        "2322"
+      ]
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/formatting"
+    },
+    {
+      "server": "biome",
+      "method": "formatted",
+      "edits": 44
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/didChange",
+      "version": 2
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/didChange",
+      "version": 2
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/didChange",
+      "version": 2
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "method": "diagnostics",
+      "rules": [
+        "JB-ROUTE-001",
+        "JB-ROUTE-002"
+      ]
+    },
+    {
+      "server": "biome",
+      "method": "diagnostics",
+      "rules": [
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 2
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "method": "diagnostics",
+      "rules": [
+        "2322",
+        "2322"
+      ]
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 10,
+        "character": 18
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 10,
+        "character": 18
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 11,
+        "character": 9
+      }
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 11,
+        "character": 9
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 8,
+        "character": 24
+      }
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 8,
+        "character": 24
+      }
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 8,
+        "character": 24
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 8,
+        "character": 24
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 8,
+        "character": 16
+      }
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/hover",
+      "position": {
+        "line": 8,
+        "character": 16
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/definition",
+      "position": {
+        "line": 8,
+        "character": 16
+      }
+    },
+    {
+      "server": "vtsls",
+      "method": "textDocument/definition",
+      "position": {
+        "line": 8,
+        "character": 16
+      }
+    },
+    {
+      "server": "joinbud",
+      "method": "textDocument/didSave"
+    }
+  ]
+}

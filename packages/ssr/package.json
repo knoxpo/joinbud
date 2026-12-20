@@ -1,0 +1,64 @@
+{
+  "name": "@joinbud/ssr",
+  "version": "0.1.0",
+  "description": "Per-request server rendering, streaming and safe state transfer for Joinbud.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/ssr"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "joinbud",
+    "react"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
+    "./rsc": {
+      "types": "./dist/rsc.d.ts",
+      "react-server": "./dist/rsc.js",
+      "default": null
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "@joinbud/di": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

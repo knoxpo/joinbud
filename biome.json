@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!!**/generated",
+      "!!**/dist",
+      "!!**/.cache",
+      "!!**/.tools",
+      "!!**/target",
+      "!!**/node_modules",
+      "!!benchmarks/iteration-*/**/*.json",
+      "!!benchmarks/compiler-di/macos-arm64.json",
+      "!!benchmarks/routing/macos-arm64.json",
+      "!!apps/docs/content/figures/*.svg"
+    ]
+  },
+  "overrides": [
+    {
+      "includes": ["docs/specification/v1.4/Joinbud_*.md"],
+      "formatter": {
+        "enabled": false
+      }
+    }
+  ],
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all",
+      "arrowParentheses": "always"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "style": {
+        "useConsistentTypeDefinitions": {
+          "level": "error",
+          "options": {
+            "style": "interface"
+          }
+        },
+        "useImportType": "error"
+      },
+      "preset": "recommended"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
+}

@@ -1,0 +1,285 @@
+{
+  "chrome": "159.0.8154.59",
+  "inputs": {
+    "assets/index-BeXEM-1a.js": "817746d9ed463d7da87d6fab58dc3ed7512e46f3cb5c7ba294e394cbe4241c7b"
+  },
+  "method": "One production page and two independent roots. 20 batches of 100 owner replacements. Chrome DevTools requests GC after each batch. usedBytes is JS heap usage and excludes native/RSS memory. Scope counters are deterministic. Heap variation across batches is descriptive.",
+  "samples": [
+    {
+      "replacements": 100,
+      "usedBytes": 2669036,
+      "allocatedBytes": 3489792,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 200,
+      "usedBytes": 2838484,
+      "allocatedBytes": 3227648,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 300,
+      "usedBytes": 2944424,
+      "allocatedBytes": 3227648,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 400,
+      "usedBytes": 2966568,
+      "allocatedBytes": 3227648,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 500,
+      "usedBytes": 3002364,
+      "allocatedBytes": 3227648,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 600,
+      "usedBytes": 3109276,
+      "allocatedBytes": 3751936,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 700,
+      "usedBytes": 3115360,
+      "allocatedBytes": 3751936,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 800,
+      "usedBytes": 3116904,
+      "allocatedBytes": 3751936,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 900,
+      "usedBytes": 3119772,
+      "allocatedBytes": 3751936,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1000,
+      "usedBytes": 3124264,
+      "allocatedBytes": 3751936,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1100,
+      "usedBytes": 3126268,
+      "allocatedBytes": 3751936,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1200,
+      "usedBytes": 3131328,
+      "allocatedBytes": 3751936,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1300,
+      "usedBytes": 3139236,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1400,
+      "usedBytes": 3142600,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1500,
+      "usedBytes": 3143476,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1600,
+      "usedBytes": 3145412,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1700,
+      "usedBytes": 3146572,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1800,
+      "usedBytes": 3147976,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 1900,
+      "usedBytes": 3148900,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    },
+    {
+      "replacements": 2000,
+      "usedBytes": 3148912,
+      "allocatedBytes": 4014080,
+      "documents": 1,
+      "nodes": 45,
+      "jsEventListeners": 311
+    }
+  ],
+  "largestHeapSnapshotGroupIncreases": [
+    {
+      "name": "code",
+      "countChange": 1648,
+      "bytesChange": 438132
+    },
+    {
+      "name": "native system / WeakArrayList",
+      "countChange": 191,
+      "bytesChange": 23856
+    },
+    {
+      "name": "native system / ProtectedFixedArray",
+      "countChange": 192,
+      "bytesChange": 2924
+    },
+    {
+      "name": "array",
+      "countChange": 2,
+      "bytesChange": 2200
+    },
+    {
+      "name": "native system / SharedFunctionInfoWrapper",
+      "countChange": 192,
+      "bytesChange": 1536
+    },
+    {
+      "name": "object shape",
+      "countChange": 6,
+      "bytesChange": 288
+    },
+    {
+      "name": "string",
+      "countChange": 9,
+      "bytesChange": 80
+    },
+    {
+      "name": "object Object",
+      "countChange": 2,
+      "bytesChange": 40
+    },
+    {
+      "name": "object Array",
+      "countChange": 1,
+      "bytesChange": 16
+    },
+    {
+      "name": "synthetic",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native undefined",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native system / Hole",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native null",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native true",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native false",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native system / Map",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native system / Map (SeqOneByteString)",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native system / Map (InternalizedOneByteString)",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native system / PropertyArray",
+      "countChange": 0,
+      "bytesChange": 0
+    },
+    {
+      "name": "native system / Map (SeqTwoByteString)",
+      "countChange": 0,
+      "bytesChange": 0
+    }
+  ],
+  "final": {
+    "activated": 2001,
+    "stopped": 2001,
+    "disposed": 2001,
+    "lazyActivated": 0,
+    "intermediateCalls": 2001
+  },
+  "otherRoot": {
+    "activated": 1,
+    "stopped": 0,
+    "disposed": 0,
+    "lazyActivated": 0,
+    "intermediateCalls": 1
+  }
+}

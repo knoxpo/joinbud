@@ -1,0 +1,272 @@
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { digest, prepareRequest, Transport } from './transport.ts';
+
+/** Runtime target that owns an independent revision stream for a source. */
+export type CompilerEnvironment = 'client' | 'ssr' | 'rsc';
+
+/** A source snapshot belonging to one active build. */
+export interface CompilerInput {
+  /** Stable logical module identifier used to track edits within the target. */
+  sourceId: string;
+  /** Runtime for which the module is being analyzed. */
+  environment: CompilerEnvironment;
+  /** Nonnegative integer increasing when this module's contents change. */
+  sourceRevision: number;
+  /** Opaque token returned by the most recent beginBuild call. */
+  buildGeneration: string;
+  /** Complete source text encoded as UTF-8 across the native boundary. */
+  source: string;
+}
+
+/** Measurements returned by the iteration 1.0 native analyzer. */
+export interface SourceMetrics {
+  /** Number of bytes occupied by the source after UTF-8 encoding. */
+  utf8Bytes: number;
+  /** Line count including a final unterminated line, excluding a trailing empty line. */
+  lines: number;
+  /** Native session that served this snapshot, renewed when the process restarts. */
+  sessionId: string;
+}
+
+/** A non-overlapping replacement in the original UTF-8 source snapshot. */
+export interface SourceEdit {
+  /** Inclusive start byte, or insertion point for a zero-length edit. */
+  start: number;
+  /** Exclusive end byte. */
+  end: number;
+  /** Replacement text to map into the original source. */
+  text: string;
+}
+/** Why a descriptor can be marked pure or must retain its runtime semantics. */
+export interface ProviderDecision {
+  /** Package-relative module and local declaration name. */
+  key: string;
+  /** A proven inert descriptor allocation may be annotated for the host bundler. */
+  action: 'pure-descriptor' | 'retain';
+  /** Proven usage or observable condition behind this decision. */
+  reason: string;
+}
+/** Binding-aware native edits and descriptor decisions for one source revision. */
+export interface CompilerTransform {
+  /** Whether this exact source, environment and build reused native transform results. */
+  cached: boolean;
+  /** Original-source edits in byte coordinates. */
+  edits: readonly SourceEdit[];
+  /** Static descriptor decisions; final bundle inclusion belongs to the host bundler. */
+  providers: readonly ProviderDecision[];
+}
+/** Successful publication of a saved route generation. */
+export interface RouteGeneration {
+  /** SHA-256 identity of the compiler format and saved input graph. */
+  revision: string;
+  /** Package-relative files and directories to watch for regeneration. */
+  watch: readonly string[];
+}
+
+/** Native compiler process and resource limits for a single host. */
+export interface CompilerOptions {
+  /** Path to a built joinbud-compiler; defaults to the workspace debug build. */
+  binary?: string;
+  /** Deadline in milliseconds for each protocol operation, including the handshake. */
+  timeoutMs?: number;
+  /** Maximum number of source analyses admitted concurrently. */
+  maxPending?: number;
+}
+
+/** Owns one lazy native compiler process and a single current build generation. */
+export interface CompilerHost {
+  /**
+   * Start a build, superseding outstanding work from earlier builds.
+   * @returns The generation token required by analyze.
+   */
+  beginBuild(): string;
+  /**
+   * Measure a source using the persistent native analyzer.
+   * @param input - Current build, source revision and complete module contents.
+   * @returns Metrics for this snapshot after checking request and session identity.
+   */
+  analyze(input: CompilerInput): Promise<SourceMetrics>;
+  /**
+   * Derive binding-aware source changes and provider retention decisions.
+   * @param input - Exact source revision and build environment.
+   * @returns Non-overlapping native edits and explanations for the observed providers.
+   */
+  transform(input: CompilerInput): Promise<CompilerTransform>;
+  /**
+   * Publish the saved route model configured by the application through its native compiler.
+   * @param root - Absolute application directory containing joinbud.routes.json.
+   * @param buildGeneration - Current generation from beginBuild.
+   * @returns The saved contract revision and inputs.
+   */
+  generateRoutes(root: string, buildGeneration: string): Promise<RouteGeneration>;
+  /** Terminate the process and reject any pending work. Idempotent. */
+  close(): void;
+}
+
+const defaultBinary = fileURLToPath(
+  new URL(
+    `../../../target/debug/joinbud-compiler${process.platform === 'win32' ? '.exe' : ''}`,
+    import.meta.url,
+  ),
+);
+const optionsHash = digest('{}');
+
+/**
+ * Create a compiler host. The first admitted analysis launches the executable.
+ * @param options - Native executable path, deadline and concurrency limits.
+ * @returns A build owner that must be closed when its workspace is disposed.
+ */
+export function createCompilerHost(options: CompilerOptions = {}): CompilerHost {
+  const binary = options.binary ?? defaultBinary;
+  const timeoutMs = options.timeoutMs ?? 5000;
+  const maxPending = options.maxPending ?? 32;
+  for (const limit of [timeoutMs, maxPending]) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 2_147_483_647)
+      throw new Error('Invalid compiler resource limit');
+  }
+
+  let generation = '';
+  let active: Transport | undefined;
+  let closed = false;
+  let pending = 0;
+  const revisions = new Map<string, { revision: number; hash: string }>();
+  async function execute(
+    method: 'analyze' | 'generateRoutes' | 'transform',
+    { sourceId, environment, sourceRevision, buildGeneration, source }: CompilerInput,
+  ) {
+    if (closed) throw new Error('Compiler host is closed');
+    if (!generation || generation !== buildGeneration) throw new Error('Obsolete build generation');
+    if (
+      typeof sourceId !== 'string' ||
+      !sourceId ||
+      /[\uD800-\uDFFF]/u.test(sourceId) ||
+      !['client', 'ssr', 'rsc'].includes(environment) ||
+      Buffer.byteLength(sourceId) > 4096 ||
+      !Number.isSafeInteger(sourceRevision) ||
+      sourceRevision < 0
+    ) {
+      throw new Error('Invalid compiler source identity');
+    }
+    if (typeof source !== 'string' || source.length > 1_048_576)
+      throw new Error('Compiler source exceeds frame limit');
+    if (/[\uD800-\uDFFF]/u.test(source)) throw new Error('Compiler source requires valid Unicode');
+    if (pending >= maxPending) throw new Error('Compiler concurrency limit reached');
+    const key = JSON.stringify([method, sourceId, environment]);
+    const contentHash = digest(source);
+    const previous = revisions.get(key);
+    if (
+      previous &&
+      (sourceRevision < previous.revision ||
+        (sourceRevision === previous.revision && contentHash !== previous.hash))
+    ) {
+      throw new Error('Obsolete or conflicting source revision');
+    }
+    const sessionId = active?.sessionId ?? randomUUID();
+    const request = prepareRequest(
+      sessionId,
+      method,
+      { sourceId, environment, sourceRevision, buildGeneration, contentHash, optionsHash },
+      { source },
+    );
+    if (!active) {
+      const transport = new Transport(binary, timeoutMs, sessionId, () => {
+        if (active === transport) active = undefined;
+      });
+      active = transport;
+    }
+    const transport = active;
+    revisions.set(key, { revision: sourceRevision, hash: contentHash });
+    pending++;
+    try {
+      await transport.ready;
+      const result = await transport.send(request);
+      if (generation !== buildGeneration || revisions.get(key)?.revision !== sourceRevision)
+        throw new Error('Obsolete compiler response');
+      return { result, transport };
+    } finally {
+      pending--;
+    }
+  }
+  return {
+    beginBuild() {
+      if (closed) throw new Error('Compiler host is closed');
+      generation = randomUUID();
+      revisions.clear();
+      return generation;
+    },
+    async analyze(input) {
+      const { result, transport } = await execute('analyze', input);
+      const { utf8Bytes, lines } = result;
+      if (
+        typeof utf8Bytes !== 'number' ||
+        !Number.isSafeInteger(utf8Bytes) ||
+        utf8Bytes < 0 ||
+        typeof lines !== 'number' ||
+        !Number.isSafeInteger(lines) ||
+        lines < 0
+      ) {
+        const error = new Error('Malformed compiler measurements');
+        transport.stop(error);
+        throw error;
+      }
+      return { utf8Bytes, lines, sessionId: transport.sessionId };
+    },
+    async transform(input) {
+      const { result, transport } = await execute('transform', input);
+      const { edits, providers, cached } = result;
+      if (
+        typeof cached !== 'boolean' ||
+        !Array.isArray(edits) ||
+        !edits.every(
+          (e) =>
+            e &&
+            Number.isSafeInteger(e.start) &&
+            e.start >= 0 &&
+            Number.isSafeInteger(e.end) &&
+            e.end >= e.start &&
+            typeof e.text === 'string',
+        ) ||
+        !Array.isArray(providers) ||
+        !providers.every(
+          (p) =>
+            p &&
+            typeof p.key === 'string' &&
+            typeof p.reason === 'string' &&
+            ['pure-descriptor', 'retain'].includes(p.action),
+        )
+      ) {
+        const error = new Error('Malformed native transform');
+        transport.stop(error);
+        throw error;
+      }
+      return { edits, providers, cached };
+    },
+    async generateRoutes(root, buildGeneration) {
+      const { result, transport } = await execute('generateRoutes', {
+        source: root,
+        sourceId: '@routes',
+        environment: 'client',
+        sourceRevision: 0,
+        buildGeneration,
+      });
+      const { revision, watch } = result;
+      if (
+        typeof revision !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(revision) ||
+        !Array.isArray(watch) ||
+        !watch.every((p) => typeof p === 'string')
+      ) {
+        const error = new Error('Malformed compiler route generation');
+        transport.stop(error);
+        throw error;
+      }
+      return { revision, watch };
+    },
+    close() {
+      closed = true;
+      revisions.clear();
+      active?.stop(new Error('Compiler host is closed'));
+    },
+  };
+}

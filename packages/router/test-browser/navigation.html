@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><title>Guarded navigation</title>
+  <script type="importmap">{"imports":{"@joinbud/di":"/di/index.js","@joinbud/signals":"/signals/index.js"}}</script>
+</head>
+<body>
+  <button id="edit" type="button">Edit invoice</button>
+  <button id="external" type="button">Add external entry</button>
+  <button id="protect" type="button">Protect unsaved draft</button>
+  <input aria-label="Draft" id="draft">
+  <output id="committed"></output><output id="checks"></output><output id="error"></output>
+  <script type="module">
+    import { createInjector, service } from '@joinbud/di';
+    import { createBrowserLocation, createNavigation, createRouteMatcher, defineRoutes } from '/dist/index.js';
+
+    const draft=service(()=>({text:''}),{name:'draft',providedIn:null});
+    const routes=defineRoutes([
+      {id:'home',path:'guard/home'}, {id:'foreign',path:'guard/foreign'},
+      {id:'invoice',path:'guard/invoice/:id',providers:[draft],canDeactivate:[ctx=>{
+        document.querySelector('#checks').textContent=String(++checks);
+        sessionStorage.setItem('leaveChecks',String(Number(sessionStorage.getItem('leaveChecks'))+1));
+        return !ctx.injector.get(draft).text;
+      }]},
+    ]);
+    let checks=0;
+    const historyAdapter=createBrowserLocation(window,'browser-guards');
+    const nav=createNavigation(createRouteMatcher(routes,{rootId:'browser-guards'}),{
+      injector:createInjector(),location:historyAdapter,
+      onHistoryError:error=>{document.querySelector('#error').textContent=error.code;},
+    });
+    const frame=()=>[...nav.current().routes.values()].find(row=>row.match.route.id==='invoice');
+    nav.subscribe(()=>{document.querySelector('#committed').textContent=nav.current().plan.href;});
+    document.querySelector('#edit').onclick=()=>nav.navigate({routeId:'invoice',params:{id:'1'}});
+    document.querySelector('#external').onclick=()=>history.pushState({external:true},'', '/guard/foreign');
+    // Browser-unload policy: the router never consults leave guards on reload or tab closure.
+    // An application that wants the browser's native prompt registers beforeunload itself.
+    document.querySelector('#protect').onclick=()=>addEventListener('beforeunload',event=>{
+      if(frame()?.injector.get(draft).text){event.preventDefault();event.returnValue='';}
+    });
+    document.querySelector('#draft').oninput=event=>{frame().injector.get(draft).text=event.target.value;};
+    await nav.navigate(historyAdapter.current().href,{history:'none'});
+  </script>
+</body>
+</html>

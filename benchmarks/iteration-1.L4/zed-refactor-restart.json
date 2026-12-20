@@ -1,0 +1,562 @@
+{
+  "host": "Zed 1.32.0 – /Applications/Zed.app",
+  "platform": "darwin",
+  "arch": "arm64",
+  "verifiedAt": "2026-12-13T08:33:54.697Z",
+  "hostPid": 98906,
+  "original": 99528,
+  "replacement": 99685,
+  "savedReferences": 2,
+  "events": [
+    {
+      "server": "vtsls",
+      "atMs": 2311.974609375,
+      "pid": 99526,
+      "method": "spawn"
+    },
+    {
+      "server": "biome",
+      "atMs": 2312.02392578125,
+      "pid": 99527,
+      "method": "spawn"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2313.25146484375,
+      "pid": 99526,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "biome",
+      "atMs": 2313.679931640625,
+      "pid": 99527,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2314.01953125,
+      "pid": 99528,
+      "method": "spawn"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2315.1015625,
+      "pid": 99528,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2316.147705078125,
+      "pid": 99528,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2368.113037109375,
+      "pid": 99528,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2369.307373046875,
+      "pid": 99528,
+      "method": "diagnostics",
+      "elapsedMs": 1.195068359375,
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2393.4921875,
+      "pid": 99526,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2409.058837890625,
+      "pid": 99527,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2412.467041015625,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": [],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2415.359130859375,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": [
+        "assist/source/organizeImports",
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2415.548583984375,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": [
+        "assist/source/organizeImports",
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2463.27392578125,
+      "pid": 99528,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2463.301025390625,
+      "pid": 99526,
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 3,
+        "character": 27
+      }
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2463.93212890625,
+      "pid": 99528,
+      "method": "diagnostics",
+      "elapsedMs": 0.65673828125,
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2488.119140625,
+      "pid": 99526,
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 3,
+        "character": 27
+      }
+    },
+    {
+      "server": "biome",
+      "atMs": 2662.176513671875,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": [
+        "assist/source/organizeImports",
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 2662.954345703125,
+      "pid": 99527,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2662.9765625,
+      "pid": 99528,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 2662.9638671875,
+      "pid": 99526,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 2663.772705078125,
+      "pid": 99528,
+      "method": "offeredRefactor"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 3213.9384765625,
+      "pid": 99526,
+      "method": "diagnostics",
+      "rules": [
+        "2322"
+      ]
+    },
+    {
+      "server": "joinbud",
+      "atMs": 21522.059326171875,
+      "pid": 99528,
+      "method": "resolvedRefactor",
+      "edits": 2
+    },
+    {
+      "server": "joinbud",
+      "atMs": 21522.9384765625,
+      "pid": 99528,
+      "method": "textDocument/didChange",
+      "version": 1
+    },
+    {
+      "server": "vtsls",
+      "atMs": 21522.9892578125,
+      "pid": 99526,
+      "method": "textDocument/didChange",
+      "version": 1
+    },
+    {
+      "server": "biome",
+      "atMs": 21522.992919921875,
+      "pid": 99527,
+      "method": "textDocument/didChange",
+      "version": 1
+    },
+    {
+      "server": "joinbud",
+      "atMs": 21576.148193359375,
+      "pid": 99528,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 21577.14794921875,
+      "pid": 99528,
+      "method": "diagnostics",
+      "elapsedMs": 0.99951171875,
+      "rules": []
+    },
+    {
+      "server": "biome",
+      "atMs": 21777.1376953125,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": [
+        "assist/source/organizeImports",
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 1
+    },
+    {
+      "server": "biome",
+      "atMs": 21778.8720703125,
+      "pid": 99527,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 21778.914306640625,
+      "pid": 99526,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 21778.93505859375,
+      "pid": 99528,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 21992.48828125,
+      "pid": 99526,
+      "method": "diagnostics",
+      "rules": [
+        "2322"
+      ]
+    },
+    {
+      "server": "joinbud",
+      "atMs": 28474.109375,
+      "pid": 99528,
+      "method": "textDocument/didSave"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 28684.421630859375,
+      "pid": 99528,
+      "method": "textDocument/didClose"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 28684.44091796875,
+      "pid": 99526,
+      "method": "textDocument/didClose"
+    },
+    {
+      "server": "biome",
+      "atMs": 28684.441650390625,
+      "pid": 99527,
+      "method": "textDocument/didClose"
+    },
+    {
+      "server": "biome",
+      "atMs": 28685.82421875,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 28788.263427734375,
+      "pid": 99526,
+      "method": "diagnostics",
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 33269.10791015625,
+      "pid": 99526,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "biome",
+      "atMs": 33269.10791015625,
+      "pid": 99527,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "atMs": 33269.1181640625,
+      "pid": 99528,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "joinbud",
+      "atMs": 33321.432861328125,
+      "pid": 99528,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 33321.427978515625,
+      "pid": 99526,
+      "method": "textDocument/linkedEditingRange",
+      "position": {
+        "line": 3,
+        "character": 27
+      }
+    },
+    {
+      "server": "joinbud",
+      "atMs": 33322.0390625,
+      "pid": 99528,
+      "method": "diagnostics",
+      "elapsedMs": 0.60546875,
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 33348.605712890625,
+      "pid": 99526,
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 3,
+        "character": 27
+      }
+    },
+    {
+      "server": "biome",
+      "atMs": 33523.136962890625,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": [
+        "assist/source/organizeImports",
+        "lint/suspicious/noDebugger"
+      ],
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 33545.705810546875,
+      "pid": 99526,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 33545.69287109375,
+      "pid": 99528,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "biome",
+      "atMs": 33545.68798828125,
+      "pid": 99527,
+      "method": "textDocument/codeAction"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 33726.013671875,
+      "pid": 99526,
+      "method": "diagnostics",
+      "rules": [
+        "2322"
+      ]
+    },
+    {
+      "server": "biome",
+      "atMs": 70958.83862304688,
+      "pid": 99527,
+      "method": "textDocument/didClose"
+    },
+    {
+      "server": "vtsls",
+      "atMs": 70958.7333984375,
+      "pid": 99526,
+      "method": "textDocument/didClose"
+    },
+    {
+      "server": "biome",
+      "atMs": 70959.3974609375,
+      "pid": 99527,
+      "method": "diagnostics",
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 71037.5205078125,
+      "pid": 99526,
+      "method": "textDocument/documentHighlight",
+      "position": {
+        "line": 3,
+        "character": 27
+      }
+    },
+    {
+      "server": "vtsls",
+      "atMs": 71060.962890625,
+      "pid": 99526,
+      "method": "diagnostics",
+      "rules": []
+    },
+    {
+      "server": "joinbud",
+      "atMs": 133960.8251953125,
+      "pid": 99685,
+      "method": "spawn"
+    },
+    {
+      "server": "biome",
+      "atMs": 133961.37231445312,
+      "pid": 99686,
+      "method": "spawn"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 133962.29443359375,
+      "pid": 99685,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "biome",
+      "atMs": 133962.85522460938,
+      "pid": 99686,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "vtsls",
+      "atMs": 133963.572265625,
+      "pid": 99687,
+      "method": "spawn"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 133963.61889648438,
+      "pid": 99685,
+      "method": "textDocument/didOpen",
+      "version": 0
+    },
+    {
+      "server": "vtsls",
+      "atMs": 133964.7470703125,
+      "pid": 99687,
+      "method": "initialize",
+      "documentChanges": true,
+      "resolveEdit": [
+        "kind",
+        "diagnostics",
+        "isPreferred",
+        "disabled",
+        "edit",
+        "command"
+      ],
+      "synthetic": true
+    },
+    {
+      "server": "joinbud",
+      "atMs": 134016.56958007812,
+      "pid": 99685,
+      "method": "textDocument/diagnostic"
+    },
+    {
+      "server": "joinbud",
+      "atMs": 134017.72705078125,
+      "pid": 99685,
+      "method": "diagnostics",
+      "elapsedMs": 1.15625,
+      "rules": []
+    },
+    {
+      "server": "vtsls",
+      "atMs": 134047.33520507812,
+      "pid": 99687,
+      "method": "textDocument/didOpen",
+      "version": 0
+    }
+  ]
+}

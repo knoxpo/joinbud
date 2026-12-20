@@ -1,0 +1,37 @@
+import { createRoot } from 'react-dom/client';
+import { useSignalValue } from '@joinbud/react';
+import { view, stale, increment } from './ownership';
+import './style.css';
+import { LocalPanel } from './panel';
+function App() {
+  const v = useSignalValue(view);
+  const invalid = useSignalValue(stale);
+  return (
+    <main>
+      <LocalPanel />
+      <button type="button" onClick={increment}>
+        Captured increment
+      </button>
+      <output
+        id="status"
+        data-key={v.key}
+        data-id={v.id}
+        data-mount={v.mount}
+        data-count={v.count}
+        data-generation={v.generation}
+        data-status={v.status}
+        data-active={v.active}
+        data-disposed={v.disposed}
+        data-stale={String(invalid)}
+      >
+        {v.reason}
+      </output>
+    </main>
+  );
+}
+const el = document.getElementById('root');
+if (!el) throw Error('Missing root');
+createRoot(el).render(<App />);
+void import('./inspection').then(async ({ inspect }) => {
+  document.body.dataset.inspection = JSON.stringify(await inspect());
+});

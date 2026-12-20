@@ -1,0 +1,13 @@
+import { useState } from 'react';
+import { routes } from '../.joinbud/routes';
+export function LocalPanel() {
+  const [value, setValue] = useState(0);
+  return (
+    <>
+      <button id="panel" type="button" onClick={() => setValue(value + 1)}>
+        panel-a {value}
+      </button>
+      <output id="routes" data-ids={routes.map((route) => route.id).join(',')} />
+    </>
+  );
+}

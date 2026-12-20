@@ -1,0 +1,17 @@
+node_modules/
+.tools/
+.cache/
+dist/
+target/
+.react-router/
+.source/
+build/
+test-results/
+*.tsbuildinfo
+.joinbud/
+graphify-out/
+.claude/worktrees/
+packages/*/LICENSE-MIT
+packages/*/LICENSE-APACHE
+npm/*/LICENSE-MIT
+npm/*/LICENSE-APACHE
