@@ -93,6 +93,7 @@ export async function develop({
         report(next.diagnostics);
         return;
       }
+      if (next.warnings.length) report(next.warnings);
       if (sameApplication(current, next)) {
         if (JSON.stringify(current.styles) !== JSON.stringify(next.styles)) {
           await updateStyles(next.styles);

@@ -483,9 +483,14 @@ impl Desktop {
         } else {
             element
         };
-        self.styles
-            .apply(element, &node.class_name)
-            .into_any_element()
+        let element = self.styles.apply(element, &node.class_name, &self.style_cx);
+        let element = if node.disabled() {
+            self.styles
+                .apply_disabled(element, &node.class_name, &self.style_cx)
+        } else {
+            element
+        };
+        element.into_any_element()
     }
 
     /// Lay out children: a run of inline content wraps like text, anything else stacks.
@@ -525,7 +530,9 @@ impl Desktop {
                         button.hover(move |style| style.bg(rgb(palette.selection)))
                     })
             })
-            .focus(move |style| style.border_color(rgb(palette.focus)))
+            .when(styled, |button| {
+                button.focus(move |style| style.border_color(rgb(palette.focus)))
+            })
     }
 
     fn image(&self, node: &Node) -> AnyElement {
@@ -551,7 +558,7 @@ impl Desktop {
                     .when_some(height, |img, height| img.h(px(height as f32))),
             );
         self.styles
-            .apply(element, &node.class_name)
+            .apply(element, &node.class_name, &self.style_cx)
             .into_any_element()
     }
 
@@ -674,7 +681,9 @@ impl Desktop {
             .border_1()
             .border_color(rgb(palette.border))
             .bg(rgb(palette.panel))
-            .focus(move |style| style.border_color(rgb(palette.focus)))
+            .when(node.class_name.is_empty(), |field| {
+                field.focus(move |style| style.border_color(rgb(palette.focus)))
+            })
             .cursor_text()
             .when(empty && !focused, |field| {
                 field.child(div().text_color(rgb(palette.muted)).child(placeholder))

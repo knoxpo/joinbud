@@ -370,7 +370,10 @@ async function main(args: string[]) {
     const { runLanguageServer } = await import('./lsp.ts');
     try {
       process.exitCode = await runLanguageServer({
-        analyze: async (overlays) => (await prepareProject(project, overlays)).diagnostics,
+        analyze: async (overlays) => {
+          const prepared = await prepareProject(project, overlays);
+          return [...prepared.diagnostics, ...('warnings' in prepared ? prepared.warnings : [])];
+        },
       });
     } finally {
       process.stdin.destroy();
@@ -379,10 +382,11 @@ async function main(args: string[]) {
   }
 
   const prepared = await prepareProject(project);
+  const warnings = prepared.built ? prepared.warnings : [];
   if (verb === 'analyze' && values.json) {
-    console.log(JSON.stringify(prepared.diagnostics, null, 2));
-  } else if (!prepared.built) {
-    report(prepared.diagnostics);
+    console.log(JSON.stringify([...prepared.diagnostics, ...warnings], null, 2));
+  } else {
+    report(prepared.built ? warnings : prepared.diagnostics);
   }
   if (!prepared.built) {
     process.exitCode = 1;

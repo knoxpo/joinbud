@@ -802,7 +802,6 @@ impl Styles {
     }
 
     /// Apply base, responsive and dark rules, and attach interaction-state styles.
-    #[allow(dead_code)] // main.rs moves to this once every element carries an id.
     pub(crate) fn apply<E>(&self, mut element: E, class_name: &str, cx: &StyleContext) -> E
     where
         E: Styled + InteractiveElement + StatefulInteractiveElement,
@@ -844,7 +843,6 @@ impl Styles {
     }
 
     /// Apply `disabled:` rules; call after `apply` for a disabled control.
-    #[allow(dead_code)] // main.rs calls this once controls report their disabled state.
     pub(crate) fn apply_disabled<E: Styled>(
         &self,
         mut element: E,
@@ -857,25 +855,6 @@ impl Styles {
             }
         }
         element
-    }
-}
-
-/// The pre-`StyleContext` entry point that `main.rs` uses until it passes a context.
-#[derive(Default)]
-pub(crate) struct StyleMap(Styles);
-
-impl StyleMap {
-    pub(crate) fn parse(bytes: &[u8]) -> Result<Self, String> {
-        Styles::parse(bytes).map(Self)
-    }
-
-    pub(crate) fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    pub(crate) fn apply<E: Styled>(&self, element: E, class_name: &str) -> E {
-        self.0
-            .apply_static(element, class_name, &StyleContext::default())
     }
 }
 
@@ -904,7 +883,7 @@ mod tests {
         ));
         assert_eq!(parsed.len(), 1);
         assert!(Styles::parse(br#"{"version":1,"rules":[]}"#).is_err());
-        assert!(StyleMap::parse(br#"{"version":2,"rules":[]}"#).is_ok());
+        assert!(Styles::parse(br#"{"version":2,"rules":[]}"#).is_ok());
     }
 
     #[test]
@@ -920,7 +899,7 @@ mod tests {
         let style = base(&parsed, "px-4 not-a-class p-2");
         assert_eq!(style.padding.left, Some(px(16.).into()));
         assert_eq!(style.padding.top, Some(px(8.).into()));
-        let mut element = StyleMap(parsed).apply(gpui::div(), "px-4");
+        let mut element = parsed.apply_static(gpui::div(), "px-4", &StyleContext::default());
         assert_eq!(element.style().padding.left, Some(px(16.).into()));
     }
 

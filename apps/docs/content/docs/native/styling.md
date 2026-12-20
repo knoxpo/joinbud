@@ -68,14 +68,14 @@ Lengths become pixels, with `1rem` as 16px. A percentage becomes a fraction of t
 
 ## Variants
 
-| Variant                                                          | Applied when                                                                                                  |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `hover:`, `focus:`, `focus-visible:`, `active:`                  | GPUI reports that state for the element.                                                                      |
-| `disabled:`                                                      | The control is disabled.                                                                                      |
-| `group-hover:`, `group-hover/name:`                              | The pointer is over the nearest element with the `group` (or `group/name`) class.                             |
-| `dark:`                                                          | The window uses the dark appearance. A `@custom-variant dark (&:where(.dark, .dark *))` is read the same way. |
-| `sm:` to `2xl:`, `max-sm:` to `max-2xl:`, `min-[…]:`, `max-[…]:` | The window width matches, using your `@theme` breakpoints.                                                    |
-| `motion-safe:`                                                   | Always. `motion-reduce:`, `print:`, `forced-colors:` and `contrast-more:` never apply.                        |
+| Variant                                                          | Applied when                                                                                                                                                    |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hover:`, `focus:`, `focus-visible:`, `active:`                  | GPUI reports that state for the element.                                                                                                                        |
+| `disabled:`                                                      | The control is disabled.                                                                                                                                        |
+| `group-hover:`, `group-hover/name:`                              | The pointer is over the nearest element with the `group` (or `group/name`) class.                                                                               |
+| `dark:`                                                          | The system uses the dark appearance, or the app's `native-surface` has `theme="dark"`. A `@custom-variant dark (&:where(.dark, .dark *))` is read the same way. |
+| `sm:` to `2xl:`, `max-sm:` to `max-2xl:`, `min-[…]:`, `max-[…]:` | The window width matches, using your `@theme` breakpoints.                                                                                                      |
+| `motion-safe:`                                                   | Always. `motion-reduce:`, `print:`, `forced-colors:` and `contrast-more:` never apply.                                                                          |
 
 The window applies base classes first, then responsive classes, then `dark:` classes, then state classes, each in Tailwind's order. Stacked states such as `hover:focus:` and other variants (`first:`, `odd:`, `peer-*:`, `before:`, `placeholder:`, `*:`, `data-*:`, `aria-*:`, `supports-*:`, container queries) are skipped with a warning.
 
@@ -96,8 +96,10 @@ Only the declarations GPUI cannot draw are skipped; the rest of the class still 
 
 Each skipped class is reported once, at the file, line and column of its first use, as a warning with the code `NATIVE_STYLE_UNSUPPORTED`. The build still succeeds:
 
+`joinbud analyze`, `build` and `dev` print warnings without failing, `analyze --json` lists them with `"severity": "warning"`, and the editor shows them as warnings.
+
 ```text
-src/App.tsx:12:7 Native styles skip "rotate-45": GPUI cannot draw transforms (rotate: 45deg)
+src/App.tsx:12:7 warning: Native styles skip "rotate-45": GPUI cannot draw transforms (rotate: 45deg)
 ```
 
 To fail the build instead, set `strictStyles` in `package.json`:
