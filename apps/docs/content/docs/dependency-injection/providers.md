@@ -45,7 +45,7 @@ Add `multi: true` to contribute one item to a [multi token](tokens-and-services.
 
 ## Overriding
 
-Listing a second single provider for the same key throws `Duplicate provider`. That catches accidental double registration. When you do mean to replace a provider, for example when you reuse a shared providers array, wrap the replacement in `override(...)`:
+Listing a second single provider for the same key throws `Duplicate provider`. That catches accidental double registration. When you do mean to replace a provider, for example when you reuse a shared providers array, wrap the replacement in `override(...)`. When the list is written inline in `createInjector`, the compiler, `joinbud check` and the editor report the same mistake as `JB-DI-003` before the code runs, and a single/multi mix as `JB-DI-004`:
 
 ::example di-providers#override
 

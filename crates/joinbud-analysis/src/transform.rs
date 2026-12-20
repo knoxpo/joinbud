@@ -76,6 +76,7 @@ impl Transform<'_> {
             "token",
             "service",
             "createInjector",
+            "override",
         ]
         .into_iter()
         .find(|n| *n == name)
@@ -528,8 +529,10 @@ fn inspect<'s>(
         .values()
         .any(|(module, _)| module == "@joinbud/di")
     {
+        let multi = local_multi(&out, program);
         let mut checker = DiCalls {
             transform: &out,
+            multi,
             findings: Vec::new(),
         };
         checker.visit_program(program);
@@ -869,9 +872,143 @@ impl Transform<'_> {
     }
 }
 
+/// Whether each token or service this module declares at top level is multi, when the call
+/// proves it: `token(name)` and `service(...)` are single, `token(name, { multi: true })` multi.
+fn local_multi(out: &Transform<'_>, program: &Program<'_>) -> HashMap<SymbolId, bool> {
+    let mut found = HashMap::new();
+    for stmt in &program.body {
+        let declarations = match stmt {
+            Statement::VariableDeclaration(v) => v,
+            Statement::ExportDeclaration(e) => match &e.declaration {
+                Declaration::VariableDeclaration(v) => v,
+                _ => continue,
+            },
+            _ => continue,
+        };
+        for d in &declarations.declarations {
+            let (BindingPattern::BindingIdentifier(id), Some(Expression::CallExpression(call))) =
+                (&d.id, d.init.as_ref().map(Expression::get_inner_expression))
+            else {
+                continue;
+            };
+            let Some(sym) = id.symbol_id.get() else {
+                continue;
+            };
+            let multi = match out.bound(&call.callee) {
+                Some(("@joinbud/di", "service")) => Some(false),
+                Some(("@joinbud/di", "token")) => match call.arguments.get(1) {
+                    None => Some(false),
+                    Some(arg) => match arg.as_expression().map(Expression::get_inner_expression) {
+                        Some(Expression::ObjectExpression(o)) => {
+                            crate::properties(o).and_then(|f| {
+                                match f.get("multi").map(|e| e.get_inner_expression()) {
+                                    Some(Expression::BooleanLiteral(b)) => Some(b.value),
+                                    _ => None,
+                                }
+                            })
+                        }
+                        _ => None,
+                    },
+                },
+                _ => None,
+            };
+            if let Some(multi) = multi {
+                found.insert(sym, multi);
+            }
+        }
+    }
+    found
+}
+
 struct DiCalls<'a, 's> {
     transform: &'a Transform<'s>,
+    /// [`local_multi`] of this module.
+    multi: HashMap<SymbolId, bool>,
     findings: Vec<Problem>,
+}
+impl DiCalls<'_, '_> {
+    fn symbol(&self, expr: &Expression<'_>) -> Option<(SymbolId, String)> {
+        let Expression::Identifier(id) = expr.get_inner_expression() else {
+            return None;
+        };
+        let sym = self
+            .transform
+            .scope
+            .get_reference(id.reference_id.get()?)
+            .symbol_id()?;
+        Some((sym, id.name.to_string()))
+    }
+    /// The key of one provider entry, whether the entry is a multi contribution (`None` when
+    /// not literal) and whether it replaces an earlier one, as `createInjector` reads it.
+    fn entry(
+        &self,
+        expr: &Expression<'_>,
+        replacing: bool,
+    ) -> Option<(SymbolId, String, Option<bool>, bool)> {
+        match expr.get_inner_expression() {
+            Expression::Identifier(_) => {
+                let (sym, name) = self.symbol(expr)?;
+                Some((sym, name, Some(false), replacing))
+            }
+            Expression::ObjectExpression(o) => {
+                let fields = crate::properties(o)?;
+                let (sym, name) = self.symbol(fields.get("provide")?)?;
+                let multi = match fields.get("multi").map(|e| e.get_inner_expression()) {
+                    None => Some(false),
+                    Some(Expression::BooleanLiteral(b)) => Some(b.value),
+                    Some(_) => None,
+                };
+                Some((sym, name, multi, replacing))
+            }
+            Expression::CallExpression(call)
+                if !replacing
+                    && call.arguments.len() == 1
+                    && self.transform.bound(&call.callee) == Some(("@joinbud/di", "override")) =>
+            {
+                self.entry(call.arguments[0].as_expression()?, true)
+            }
+            _ => None,
+        }
+    }
+    /// JB-DI-003 and JB-DI-004: the conflicts `createInjector` throws for a provider list,
+    /// found in the entries the compiler can read. Spreads and computed entries are skipped,
+    /// which can hide a conflict but never invents one.
+    fn conflicts(&mut self, providers: &ArrayExpression<'_>) {
+        let mut seen = HashSet::new();
+        for element in &providers.elements {
+            let Some(expr) = element.as_expression() else {
+                continue;
+            };
+            let Some((sym, name, multi, replacing)) = self.entry(expr, false) else {
+                continue;
+            };
+            let span = expr.span();
+            if replacing && multi == Some(true) {
+                self.findings.push(Problem::new(
+                    "JB-DI-004",
+                    span,
+                    &format!("Cannot override a multi contribution: {name}."),
+                ));
+            } else if let (Some(&declared), Some(multi)) = (self.multi.get(&sym), multi)
+                && declared != multi
+            {
+                self.findings.push(Problem::new(
+                    "JB-DI-004",
+                    span,
+                    &format!("Cannot mix single and multi providers for {name}."),
+                ));
+            } else if !replacing && multi == Some(false) && seen.contains(&sym) {
+                self.findings.push(Problem::new(
+                    "JB-DI-003",
+                    span,
+                    &format!(
+                        "Duplicate provider: {name}. Wrap the later entry in override() to replace the earlier one."
+                    ),
+                ));
+            }
+            seen.insert(sym);
+        }
+    }
 }
 impl<'a> Visit<'a> for DiCalls<'_, '_> {
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
@@ -915,6 +1052,7 @@ impl<'a> Visit<'a> for DiCalls<'_, '_> {
                             self.findings.push(Problem::new("JB-DI-002",def.span,"A provider registration must choose exactly one of useValue, useFactory or useExisting."));
                         }
                     }
+                    self.conflicts(providers);
                 }
             }
             _ => {}

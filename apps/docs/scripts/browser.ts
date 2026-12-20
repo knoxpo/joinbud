@@ -38,9 +38,10 @@ try {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`http://127.0.0.1:${address.port}/`);
     await page
-      .getByRole('heading', { name: /Structure for serious TypeScript apps/, level: 1 })
+      .getByRole('heading', { name: /One TypeScript stack\. Web and native\./, level: 1 })
       .waitFor();
-    assert.ok((await page.locator('.jb-window pre span[style]').count()) > 1);
+    // The playground's code listing is highlighted.
+    assert.ok((await page.locator('#playground pre.jb-listing .jb-tok-keyword').count()) > 1);
     // The install box has a tab per package manager, and copies the chosen command.
     const managers = page.getByRole('tablist', { name: 'Package manager' }).first();
     await managers.getByRole('tab', { name: 'Yarn' }).click();
@@ -53,7 +54,7 @@ try {
       'yarn global add @joinbud/cli',
     );
     await managers.getByRole('tab', { name: 'npm', exact: true }).click();
-    await page.getByRole('link', { name: 'Read the docs' }).click();
+    await page.getByRole('link', { name: 'Docs', exact: true }).first().click();
     await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
     assert.match(page.url(), /\/docs$/);
     // The logo returns home; each header tab shows only its own sidebar.
@@ -163,14 +164,14 @@ try {
     assert.equal(widths.overflow, 'auto');
     assert.ok(widths.table > widths.frame, 'the wide table scrolls inside its frame');
     await phone.close();
-    // The Docs section has Framework, CLI and Plugins modules, picked from a sidebar menu.
+    // The Docs section has Framework, CLI, Native and Plugins modules, picked from a sidebar menu.
     await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
     await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();
     await sidebar.getByRole('button', { name: /^Framework/ }).click();
     await page.getByRole('link', { name: /^Plugins/ }).click();
-    await page.getByRole('heading', { name: 'Vite plugin', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: 'Plugins', level: 1 }).waitFor();
     assert.ok(
-      await page.getByRole('heading', { name: 'Choosing a bundler', level: 2 }).isVisible(),
+      await page.getByRole('heading', { name: 'Which one you need', level: 2 }).isVisible(),
     );
     assert.ok(await sidebar.getByRole('link', { name: 'Editors', exact: true }).isVisible());
     assert.equal(await sidebar.getByRole('link', { name: 'Signals', exact: true }).count(), 0);

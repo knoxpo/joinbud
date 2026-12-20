@@ -123,4 +123,11 @@ A1 (router) is in progress:
 - `bun test tests/aot-router.test.ts` runs recognition and link fixtures (params, query, outlets, lazy children, wildcard, errors) in both modes, plus stale-entry, unknown-format and generation checks. `tests/compiler-routes.test.ts` checks the report units and that a production bundle keeps the table.
 - Measured on 300 routes: creating the router takes about 0.08 ms, recognition and links about 9 µs each. The table moves errors to build time but saves almost no run time. A speed gain would have to come from a precompiled recognition index, which is still open along with the paired route-trace run.
 
+A2 (DI) is in progress:
+
+- The shared DI rules (`DiCalls::conflicts` in `crates/joinbud-analysis/src/transform.rs`) read inline `createInjector({ providers: [...] })` lists and report what `createInjector` would throw: `JB-DI-003` for a second single provider of a key without `override`, `JB-DI-004` for a single/multi mix or an override of a multi contribution. Multi is known for tokens and services declared in the same module. Spreads, computed entries and non-literal `multi` are skipped, so a check can miss a conflict but never invents one. The rules fail the build, `joinbud check` and the editor alike, whatever `aot.di` says.
+- `bun test tests/aot-di.test.ts` runs each fixture through the compiler and through `createInjector` and requires that the build rejects exactly the lists the run time rejects; a second test pins the skipped cases.
+- Measured: `createInjector` with 60 providers takes about 2 µs, so pre-grouped provider tables are not worth a format. No DI unit enters the report until something ships precompiled.
+- Not done: missing providers and cycles. Both depend on the parent chain and on overrides in other modules (tests replace services), so a module-local proof would reject valid programs. They need the whole-program view the member-pruning proof already builds.
+
 This record becomes Accepted per area when that area's parity suite and benchmark pass.

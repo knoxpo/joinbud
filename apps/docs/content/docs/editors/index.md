@@ -31,6 +31,8 @@ The extension is a thin client. Updating the CLI updates the analysis, so keep t
   - unknown route IDs in links and navigation
   - `JB-DI-001`: self-only lookup options combined with ancestor lookup
   - `JB-DI-002`: a provider that specifies none, or more than one, of `useValue`, `useFactory` and `useExisting`
+  - `JB-DI-003`: a second single provider for the same key in one `createInjector` list, without `override(...)`
+  - `JB-DI-004`: a single provider for a multi token, a multi provider for a single key, or an `override(...)` of a multi contribution
   - `JB-REACT-001`: unsupported code in a compiled `'use joinbud'` component
 - **Completion** of route IDs and outlet names in `href`, `navigate` and `outletHref` calls on a recognized matcher or navigation.
 - **Hover** on a route ID shows the route's path, outlet, path parameters, query keys and TSDoc comment.
