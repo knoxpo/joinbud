@@ -1,6 +1,6 @@
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     env,
     error::Error,
     fs,
@@ -15,14 +15,16 @@ use std::{
 
 use async_channel::{Receiver, Sender};
 use gpui::{
-    AnyElement, App, Bounds, Context, FocusHandle, UniformListScrollHandle, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, rgb, size,
+    AnyElement, AnyWindowHandle, App, Bounds, Context, Entity, FocusHandle,
+    UniformListScrollHandle, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use serde::{Deserialize, Serialize};
 use styles::{StyleContext, Styles};
 
 mod elements;
+mod panes;
 mod styles;
+mod webview;
 mod widgets;
 
 use widgets::{FilterDraft, Palette, TableRow, TableSelection, TimelineStep, WidgetEvents};
@@ -52,6 +54,7 @@ enum Message {
         action: String,
         id: Option<usize>,
         url: Option<String>,
+        data: Option<serde_json::Value>,
     },
 }
 
@@ -146,6 +149,36 @@ enum EventKind {
     Select {
         #[serde(rename = "rowId")]
         row_id: String,
+    },
+    /// A window's close button, or a tab's close button with the tab ID in `data`.
+    Close {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        data: Option<serde_json::Value>,
+    },
+    /// A window's new content size, or a split's new sizes in `data`.
+    Resize {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        width: Option<f32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        height: Option<f32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        data: Option<serde_json::Value>,
+    },
+    Navigate {
+        url: String,
+        allowed: bool,
+    },
+    Load {
+        url: String,
+    },
+    Message {
+        url: String,
+        data: serde_json::Value,
+    },
+    Reorder {
+        #[serde(rename = "rowId")]
+        row_id: String,
+        index: usize,
     },
     /// Bounds of elements after a frame, for the worker's DOM: `[id, x, y, width, height]`.
     Layout {
@@ -250,11 +283,21 @@ struct Desktop {
     received: Option<Instant>,
     /// Bounds last sent to the worker for its DOM.
     layout: elements::LayoutCache,
-    viewport: Option<(f32, f32)>,
+    /// Content size last reported for each window: 0 is the main window, others a
+    /// `native-window`'s ID.
+    viewports: HashMap<usize, (f32, f32)>,
+    /// `native-window`s and their titles; the handle arrives once the OS window is open.
+    windows: HashMap<usize, (Option<AnyWindowHandle>, String)>,
+    /// Windows the user closed that had no `onClose`; they stay closed while mounted.
+    dismissed: HashSet<usize>,
+    /// The window each element renders in.
+    owner: HashMap<usize, usize>,
+    webviews: webview::SharedWebViews,
+    split_sizes: panes::SplitSizes,
     /// The select whose option list is open.
     open_select: Rc<RefCell<Option<usize>>>,
-    /// The element that has keyboard focus, as last reported to the worker.
-    focused: Option<usize>,
+    /// The element that has keyboard focus in each window, as last reported to the worker.
+    focused: HashMap<usize, usize>,
     /// A focus or blur the worker asked for, applied on the next frame.
     focus_request: Option<(String, usize)>,
 }
@@ -317,11 +360,42 @@ impl Desktop {
                 self.selection = selection;
                 self.children = children;
                 self.error = None;
+                let mut owner = HashMap::new();
+                for root in &self.children {
+                    root.assign_owner(0, &mut owner);
+                }
+                self.owner = owner;
+                let webviews: Vec<usize> = self
+                    .children
+                    .iter()
+                    .flat_map(Node::descendants)
+                    .filter(|node| node.is_webview())
+                    .map(|node| node.id)
+                    .collect();
+                self.webviews.borrow_mut().retain(&webviews);
+                self.sync_windows(cx);
             }
             Message::Commit { .. } => return,
             Message::Error { message } => self.error = Some(message),
-            Message::Command { action, id, url } => match (action.as_str(), id, url) {
+            Message::Command {
+                action,
+                id,
+                url,
+                data,
+            } => match (action.as_str(), id, url) {
+                ("focus", Some(id), _) if self.windows.contains_key(&id) => {
+                    if let Some(handle) = self.windows[&id].0 {
+                        let _ = handle.update(cx, |_, window, _| window.activate_window());
+                    }
+                    return;
+                }
                 ("focus" | "blur", Some(id), _) => self.focus_request = Some((action, id)),
+                ("post-message", Some(id), _) => {
+                    if let Some(data) = data {
+                        self.webviews.borrow().post(id, &data);
+                    }
+                    return;
+                }
                 ("open-url", _, Some(url)) => {
                     // Only web and mail links: a file or app URL must not launch programs.
                     if url.starts_with("https://")
@@ -362,6 +436,31 @@ impl Desktop {
                                 .iter()
                                 .map(|child| self.render_node(child, palette)),
                         ),
+                    &node.class_name,
+                    &self.style_cx,
+                )
+                .into_any_element(),
+            // A window's content renders in its own OS window.
+            "native-window" => div().into_any_element(),
+            "native-webview" | "iframe" => self
+                .styles
+                .apply_static(
+                    webview::element(node, self.webviews.clone(), events, palette),
+                    &node.class_name,
+                    &self.style_cx,
+                )
+                .into_any_element(),
+            "native-tabs" => panes::tabs(node, palette, events),
+            "native-split" if node.props.contains_key("sizes") => self
+                .styles
+                .apply_static(
+                    panes::resizable_split(
+                        node,
+                        self.render_children(node, palette),
+                        self.split_sizes.clone(),
+                        palette,
+                        events,
+                    ),
                     &node.class_name,
                     &self.style_cx,
                 )
@@ -416,12 +515,191 @@ impl Desktop {
     }
 }
 
+/// What a `native-window` element asks for.
+struct WindowSpec {
+    id: usize,
+    title: String,
+    width: f32,
+    height: f32,
+    min: Option<(f32, f32)>,
+    resizable: bool,
+    tabbing: Option<String>,
+}
+
+impl WindowSpec {
+    fn of(node: &Node) -> Self {
+        let number = |name| {
+            node.props
+                .get(name)
+                .and_then(serde_json::Value::as_f64)
+                .map(|value| value as f32)
+                .filter(|value| *value > 0.)
+        };
+        Self {
+            id: node.id,
+            title: node.prop_str("title").unwrap_or_default().to_owned(),
+            width: number("width").unwrap_or(800.),
+            height: number("height").unwrap_or(600.),
+            min: match (number("minWidth"), number("minHeight")) {
+                (None, None) => None,
+                (width, height) => Some((width.unwrap_or(0.), height.unwrap_or(0.))),
+            },
+            resizable: node.props.get("resizable") != Some(&serde_json::Value::Bool(false)),
+            tabbing: node.prop_str("tabbingId").map(str::to_owned),
+        }
+    }
+}
+
+/// A `native-window`'s OS window. It draws the window's part of the shared [`Desktop`].
+struct WindowView {
+    desktop: Entity<Desktop>,
+    id: usize,
+}
+
+impl Render for WindowView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let id = self.id;
+        self.desktop
+            .update(cx, |desktop, cx| desktop.render_window(id, window, cx))
+    }
+}
+
 impl Desktop {
-    /// Report the window size and focus changes to the worker, and apply focus requests.
-    fn sync_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn find(&self, id: usize) -> Option<&Node> {
+        self.children
+            .iter()
+            .flat_map(Node::descendants)
+            .find(|node| node.id == id)
+    }
+
+    /// The top-level nodes drawn in window `key`: 0 is the main window.
+    fn page(&self, key: usize) -> Vec<&Node> {
+        let nodes: Vec<&Node> = if key == 0 {
+            self.children.iter().collect()
+        } else {
+            self.find(key)
+                .map(|window| window.children.iter().collect())
+                .unwrap_or_default()
+        };
+        nodes
+            .into_iter()
+            .filter(|node| node.tag != "native-window")
+            .collect()
+    }
+
+    /// Open, retitle and close OS windows to match the `native-window` elements.
+    fn sync_windows(&mut self, cx: &mut Context<Self>) {
+        let specs: Vec<WindowSpec> = self
+            .children
+            .iter()
+            .flat_map(Node::descendants)
+            .filter(|node| node.tag == "native-window")
+            .map(WindowSpec::of)
+            .collect();
+        self.dismissed
+            .retain(|id| specs.iter().any(|spec| spec.id == *id));
+        let gone: Vec<usize> = self
+            .windows
+            .keys()
+            .filter(|id| !specs.iter().any(|spec| spec.id == **id))
+            .copied()
+            .collect();
+        for id in gone {
+            if let Some((Some(handle), _)) = self.windows.remove(&id) {
+                let _ = handle.update(cx, |_, window, _| window.remove_window());
+            }
+        }
+        for spec in specs {
+            if self.dismissed.contains(&spec.id) {
+                continue;
+            }
+            if let Some((handle, title)) = self.windows.get_mut(&spec.id) {
+                if *title != spec.title {
+                    title.clone_from(&spec.title);
+                    if let Some(handle) = handle {
+                        let _ =
+                            handle.update(cx, |_, window, _| window.set_window_title(&spec.title));
+                    }
+                }
+                continue;
+            }
+            self.open_window(spec, cx);
+        }
+    }
+
+    fn open_window(&mut self, spec: WindowSpec, cx: &mut Context<Self>) {
+        let desktop = cx.entity();
+        let id = spec.id;
+        let title = spec.title.clone();
+        let bounds = Bounds::centered(None, size(px(spec.width), px(spec.height)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: spec.min.map(|(width, height)| size(px(width), px(height))),
+            is_resizable: spec.resizable,
+            tabbing_identifier: spec.tabbing,
+            ..Default::default()
+        };
+        let opened = cx.open_window(options, move |window, cx| {
+            window.set_window_title(&title);
+            let closing = desktop.clone();
+            window.on_window_should_close(cx, move |_, cx| {
+                closing.update(cx, |desktop, _| desktop.window_closing(id))
+            });
+            cx.new(|cx: &mut Context<WindowView>| {
+                cx.observe(&desktop, |_, _, cx| cx.notify()).detach();
+                cx.observe_window_appearance(window, |_, _, cx| cx.notify())
+                    .detach();
+                let activation = desktop.clone();
+                cx.observe_window_activation(window, move |_, window, cx| {
+                    let kind = if window.is_window_active() {
+                        EventKind::Focus
+                    } else {
+                        EventKind::Blur
+                    };
+                    activation.read(cx).events(id).send(kind, "window");
+                })
+                .detach();
+                WindowView { desktop, id }
+            })
+        });
+        self.windows.insert(id, (None, spec.title));
+        cx.spawn(async move |this, cx| {
+            let opened = opened.await;
+            let _ = this.update(cx, |desktop, cx| match opened {
+                Ok(handle) => match desktop.windows.get_mut(&id) {
+                    Some(entry) => entry.0 = Some(handle.into()),
+                    // React removed the window while it was opening.
+                    None => {
+                        let _ = handle.update(cx, |_, window, _| window.remove_window());
+                    }
+                },
+                Err(error) => {
+                    desktop.windows.remove(&id);
+                    desktop.error = Some(format!("Cannot open window: {error}"));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The user asked to close window `id`. With `onClose` React decides; otherwise it closes.
+    fn window_closing(&mut self, id: usize) -> bool {
+        if self.find(id).is_some_and(|node| node.listens("close")) {
+            self.events(id)
+                .send(EventKind::Close { data: None }, "window");
+            return false;
+        }
+        self.dismissed.insert(id);
+        self.windows.remove(&id);
+        true
+    }
+
+    /// Report window `key`'s size and focus changes to the worker, and apply focus requests.
+    fn sync_window(&mut self, key: usize, window: &mut Window, cx: &mut App) {
         let size = window.viewport_size();
         // A native-surface's theme decides `dark:`; otherwise the system appearance does.
-        let surface_theme = match self.children.as_slice() {
+        let surface_theme = match self.page(key).as_slice() {
             [surface] if surface.tag == "native-surface" => surface.theme.clone(),
             _ => None,
         };
@@ -436,19 +714,31 @@ impl Desktop {
             },
         };
         let viewport = (f32::from(size.width), f32::from(size.height));
-        if self.viewport != Some(viewport) {
-            self.viewport = Some(viewport);
-            self.events(0).send(
+        if self.viewports.get(&key) != Some(&viewport) {
+            self.viewports.insert(key, viewport);
+            let event = if key == 0 {
                 EventKind::Layout {
                     rects: Vec::new(),
                     viewport: Some(viewport),
-                },
-                "window",
-            );
+                }
+            } else {
+                EventKind::Resize {
+                    width: Some(viewport.0),
+                    height: Some(viewport.1),
+                    data: None,
+                }
+            };
+            self.events(key).send(event, "window");
         }
-        if let Some((action, id)) = self.focus_request.take()
+        self.webviews
+            .borrow_mut()
+            .hide_unpainted(window.window_handle().window_id());
+        let mine = |id: &usize| self.owner.get(id).copied().unwrap_or(0) == key;
+        if let Some((action, id)) = self.focus_request.clone()
+            && mine(&id)
             && let Some(handle) = self.focus.get(&id)
         {
+            self.focus_request = None;
             if action == "focus" {
                 window.focus(handle, cx);
             } else if handle.is_focused(window) {
@@ -458,17 +748,89 @@ impl Desktop {
         let focused = self
             .focus
             .iter()
+            .filter(|(id, _)| mine(id))
             .find(|(_, handle)| handle.is_focused(window))
             .map(|(id, _)| *id);
-        if focused != self.focused {
-            if let Some(previous) = self.focused {
+        let previous = self.focused.get(&key).copied();
+        if focused != previous {
+            if let Some(previous) = previous {
                 self.events(previous).send(EventKind::Blur, "focus");
             }
-            if let Some(next) = focused {
-                self.events(next).send(EventKind::Focus, "focus");
+            match focused {
+                Some(next) => {
+                    self.events(next).send(EventKind::Focus, "focus");
+                    self.focused.insert(key, next);
+                }
+                None => {
+                    self.focused.remove(&key);
+                }
             }
-            self.focused = focused;
         }
+    }
+
+    /// A page of top-level nodes: a native surface, or HTML filling the window like a document.
+    fn render_page(&self, key: usize, window: &Window) -> Option<AnyElement> {
+        if self.error.is_some() || self.revision == 0 {
+            return None;
+        }
+        let tab_keys = |event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut App| {
+            if event.keystroke.key == "tab" {
+                if event.keystroke.modifiers.shift {
+                    window.focus_prev(cx);
+                } else {
+                    window.focus_next(cx);
+                }
+                cx.stop_propagation();
+            }
+        };
+        let page = self.page(key);
+        if let [surface] = page.as_slice()
+            && surface.tag == "native-surface"
+        {
+            let palette = Palette::for_theme(surface.theme.as_deref());
+            if self.trace {
+                let focused = surface.descendants().iter().find_map(|node| {
+                    self.focus
+                        .get(&node.id)
+                        .filter(|handle| handle.is_focused(window))
+                        .and(node.accessibility_label.as_ref())
+                });
+                eprintln!(
+                    "gpui surface: window={key} revision={} theme={} size={:?} focus={focused:?}",
+                    self.revision,
+                    surface.theme.as_deref().unwrap_or("dark"),
+                    window.viewport_size()
+                );
+            }
+            return Some(
+                div()
+                    .size_full()
+                    .on_key_down(tab_keys)
+                    .child(self.render_node(surface, palette))
+                    .into_any_element(),
+            );
+        }
+        let palette = Palette::DOCUMENT;
+        Some(
+            div()
+                .id(("joinbud-document", key))
+                .size_full()
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .bg(rgb(palette.background))
+                .text_color(rgb(palette.text))
+                .text_base()
+                .on_key_down(tab_keys)
+                .children(page.into_iter().map(|node| self.render_node(node, palette)))
+                .into_any_element(),
+        )
+    }
+
+    fn render_window(&mut self, key: usize, window: &mut Window, cx: &mut App) -> AnyElement {
+        self.sync_window(key, window, cx);
+        self.render_page(key, window)
+            .unwrap_or_else(|| div().size_full().into_any_element())
     }
 }
 
@@ -488,80 +850,39 @@ impl Node {
         }
         label
     }
+
+    /// Record the window each node renders in: a `native-window`'s content renders in it.
+    fn assign_owner(&self, window: usize, owner: &mut HashMap<usize, usize>) {
+        owner.insert(self.id, window);
+        let inner = if self.tag == "native-window" {
+            self.id
+        } else {
+            window
+        };
+        for child in &self.children {
+            child.assign_owner(inner, owner);
+        }
+    }
+
+    fn is_webview(&self) -> bool {
+        self.tag == "native-webview" || self.tag == "iframe"
+    }
 }
 
 impl Render for Desktop {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_window(window, cx);
+        self.sync_window(0, window, cx);
         if self.trace && self.traced_revision != self.revision {
             self.traced_revision = self.revision;
             let labels: Vec<String> = self.children.iter().map(Node::label).collect();
-            eprintln!("gpui render: revision={} text={labels:?}", self.revision);
+            eprintln!(
+                "gpui render: revision={} text={labels:?} windows={}",
+                self.revision,
+                self.windows.len()
+            );
         }
-
-        if self.error.is_none()
-            && let [surface] = self.children.as_slice()
-            && surface.tag == "native-surface"
-        {
-            let palette = Palette::for_theme(surface.theme.as_deref());
-            if self.trace {
-                let focused = surface.descendants().iter().find_map(|node| {
-                    self.focus
-                        .get(&node.id)
-                        .filter(|handle| handle.is_focused(window))
-                        .and(node.accessibility_label.as_ref())
-                });
-                eprintln!(
-                    "gpui surface: revision={} theme={} size={:?} focus={focused:?}",
-                    self.revision,
-                    surface.theme.as_deref().unwrap_or("dark"),
-                    window.viewport_size()
-                );
-            }
-            return div()
-                .size_full()
-                .on_key_down(|event, window, cx| {
-                    if event.keystroke.key == "tab" {
-                        if event.keystroke.modifiers.shift {
-                            window.focus_prev(cx);
-                        } else {
-                            window.focus_next(cx);
-                        }
-                        cx.stop_propagation();
-                    }
-                })
-                .child(self.render_node(surface, palette))
-                .into_any_element();
-        }
-
-        // An ordinary HTML tree fills the window like a page.
-        if self.error.is_none() && self.revision > 0 {
-            let palette = Palette::DOCUMENT;
-            return div()
-                .id("joinbud-document")
-                .size_full()
-                .overflow_y_scroll()
-                .flex()
-                .flex_col()
-                .bg(rgb(palette.background))
-                .text_color(rgb(palette.text))
-                .text_base()
-                .on_key_down(|event, window, cx| {
-                    if event.keystroke.key == "tab" {
-                        if event.keystroke.modifiers.shift {
-                            window.focus_prev(cx);
-                        } else {
-                            window.focus_next(cx);
-                        }
-                        cx.stop_propagation();
-                    }
-                })
-                .children(
-                    self.children
-                        .iter()
-                        .map(|node| self.render_node(node, palette)),
-                )
-                .into_any_element();
+        if let Some(page) = self.render_page(0, window) {
+            return page;
         }
 
         let panel = div()
@@ -575,14 +896,8 @@ impl Render for Desktop {
 
         let panel = if let Some(error) = &self.error {
             panel.text_color(rgb(0xffb2b2)).child(error.clone())
-        } else if self.revision == 0 {
-            panel.child("Loading React…")
         } else {
-            panel.children(
-                self.children
-                    .iter()
-                    .map(|node| self.render_node(node, Palette::CLASSIC)),
-            )
+            panel.child("Loading React…")
         };
 
         div()
@@ -681,9 +996,14 @@ fn run(
         selection: HashMap::new(),
         received: None,
         layout: Rc::default(),
-        viewport: None,
+        viewports: HashMap::new(),
+        windows: HashMap::new(),
+        dismissed: HashSet::new(),
+        owner: HashMap::new(),
+        webviews: Rc::default(),
+        split_sizes: Rc::default(),
         open_select: Rc::default(),
-        focused: None,
+        focused: HashMap::new(),
         focus_request: None,
     };
     let launch_error = Rc::new(RefCell::new(None));

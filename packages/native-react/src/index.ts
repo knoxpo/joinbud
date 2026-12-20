@@ -1,6 +1,7 @@
 import type {
   NativeCommand,
   NativeCommit,
+  NativeDomEvent,
   NativeEvent,
   NativeEventType,
   NativeHostNode,
@@ -8,7 +9,7 @@ import type {
   NativeLayout,
   NativeProtocolVersion,
 } from '@joinbud/native-types';
-import { createContext, type ReactNode } from 'react';
+import { createContext, createElement, Fragment, type ReactNode } from 'react';
 import createReconciler, {
   type HostContainer,
   type HostElement,
@@ -19,8 +20,29 @@ import createReconciler, {
 } from 'react-reconciler';
 import reconcilerConstants from 'react-reconciler/constants.js';
 import { DomEvent, NativeDocument, type NativeElement, setDispatcher } from './dom.ts';
+import { OpenWindows } from './windows.ts';
 
+export type {
+  NativeSplitProps,
+  NativeTab,
+  NativeTabsProps,
+  NativeWebViewElement,
+  NativeWebViewMessageEvent,
+  NativeWebViewProps,
+  NativeWindowProps,
+} from '@joinbud/native-types';
 export { DomEvent, NotSupportedError } from './dom.ts';
+export {
+  NativeSplit,
+  NativeTabs,
+  NativeWebView,
+  NativeWindow,
+  type NativeWindowHandle,
+  type NativeWindowOptions,
+  openWindow,
+  useWindow,
+  useWindows,
+} from './windows.ts';
 
 /** Callbacks for a native React mount. */
 export interface NativeMountOptions {
@@ -61,6 +83,9 @@ export const widgetTags = Object.freeze([
   'native-filter',
   'native-table',
   'native-timeline',
+  'native-window',
+  'native-webview',
+  'native-tabs',
 ] as const);
 
 /** HTML elements the host draws. Other lowercase tags render as plain containers. */
@@ -191,6 +216,11 @@ const handlerNames: Record<NativeEventType, readonly string[]> = {
   blur: ['onBlur'],
   submit: ['onSubmit'],
   scroll: ['onScroll'],
+  close: ['onClose'],
+  resize: ['onResize'],
+  navigate: ['onNavigate'],
+  load: ['onLoad'],
+  message: ['onMessage'],
 };
 const eventOfHandler = new Map<string, NativeEventType>(
   Object.entries(handlerNames).flatMap(([type, names]) =>
@@ -200,7 +230,16 @@ const eventOfHandler = new Map<string, NativeEventType>(
     ]),
   ),
 );
-const nonBubbling = new Set<NativeEventType>(['mouseenter', 'mouseleave', 'scroll']);
+const nonBubbling = new Set<NativeEventType>([
+  'mouseenter',
+  'mouseleave',
+  'scroll',
+  'close',
+  'resize',
+  'navigate',
+  'load',
+  'message',
+]);
 /** Props the snapshot carries in dedicated fields. */
 const snapshotFields = new Set([
   'children',
@@ -392,6 +431,13 @@ function validateProps(tag: string, props: Record<string, unknown>) {
     validateItems(tag, 'rows', props.rows);
   }
   if (tag === 'native-timeline') validateItems(tag, 'steps', props.steps);
+  if (
+    tag === 'native-tabs' &&
+    !(Array.isArray(props.tabs) && props.tabs.every((tab) => isText(tab?.id) && isText(tab.title)))
+  )
+    throw new Error('<native-tabs> tabs must be an array of { id: string, title: string }');
+  if (tag === 'native-webview' && !isText(props.src))
+    throw new Error('<native-webview> src must be a string');
 }
 
 const renderer = createReconciler({
@@ -656,10 +702,12 @@ export function mount(element: ReactNode, options: NativeMountOptions): NativeMo
     if (!active) throw new Error('Cannot update an unmounted JoinBud Native root');
     renderer.updateContainer(next, root, null, null);
   }
+  const withWindows = (next: ReactNode) =>
+    createElement(Fragment, null, next, createElement(OpenWindows));
 
-  update(element);
+  update(withWindows(element));
   return {
-    update,
+    update: (next) => update(withWindows(next)),
     document: container.document,
     async dispatch(event) {
       if (event?.protocol !== protocolVersion) {
@@ -695,7 +743,36 @@ export function mount(element: ReactNode, options: NativeMountOptions): NativeMo
         await renderer.discreteUpdates(() => onInput(event.value));
         return true;
       }
-      if (event.kind === 'select') return false;
+      if (target.tag === 'native-tabs' && event.kind !== 'click') {
+        const tabId = event.kind === 'close' ? event.data : 'rowId' in event ? event.rowId : null;
+        const handler =
+          event.kind === 'select'
+            ? props.onSelect
+            : event.kind === 'close'
+              ? props.onClose
+              : event.kind === 'reorder'
+                ? props.onReorder
+                : undefined;
+        const tabs = props.tabs as readonly { id: string }[];
+        if (typeof handler !== 'function' || !tabs.some((tab) => tab.id === tabId)) return false;
+        await renderer.discreteUpdates(() =>
+          event.kind === 'reorder' ? handler(tabId, event.index) : handler(tabId),
+        );
+        return true;
+      }
+      if (target.tag === 'native-split' && event.kind === 'resize') {
+        const onResize = props.onResize;
+        const sizes = event.data;
+        if (
+          typeof onResize !== 'function' ||
+          !Array.isArray(sizes) ||
+          !sizes.every((size) => typeof size === 'number')
+        )
+          return false;
+        await renderer.discreteUpdates(() => onResize(sizes));
+        return true;
+      }
+      if (event.kind === 'select' || event.kind === 'reorder') return false;
       if (event.kind === 'click' && props.disabled) return false;
       if ('value' in event && typeof event.value === 'string')
         target.live = { ...target.live, value: event.value };
@@ -716,9 +793,11 @@ export function mount(element: ReactNode, options: NativeMountOptions): NativeMo
       if (event.kind === 'focus') container.document.activeId = target.id;
       if (event.kind === 'blur' && container.document.activeId === target.id)
         container.document.activeId = undefined;
+      const { width, height, url, allowed, data } = event as NativeDomEvent;
       const domEvent = new DomEvent(event.kind, {
         key: 'key' in event ? event.key : undefined,
         ...modifiers(event as { modifiers?: Record<string, boolean> }),
+        ...({ width, height, url, allowed, data } as object),
       });
       let ran = false;
       const before = container.revision;

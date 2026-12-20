@@ -234,6 +234,22 @@ pub(crate) fn doctor_rows(runtime: &str) -> Vec<(&'static str, String, bool)> {
             ),
         },
     );
+    // Only `<native-webview>` and `<iframe>` need a browser engine, so this row never fails.
+    rows.push((
+        "Web view",
+        if cfg!(target_os = "macos") {
+            "WKWebView (part of macOS)".to_owned()
+        } else if cfg!(target_os = "windows") {
+            let key = r"HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            match ask("reg", &["query", key, "/v", "pv"]) {
+                Some(_) => "WebView2 runtime found".to_owned(),
+                None => "WebView2 runtime not found; web views need it (aka.ms/webview2)".to_owned(),
+            }
+        } else {
+            "not supported on Linux yet; web views show a notice".to_owned()
+        },
+        true,
+    ));
     if cfg!(target_os = "macos") {
         rows.push(match ask("xcrun", &["--find", "metal"]) {
             Some(_) => ("Xcode", "Metal compiler found".to_owned(), true),

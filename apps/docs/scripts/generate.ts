@@ -137,6 +137,7 @@ const exampleTopics: Record<string, string[]> = {
   Native: [
     'native-mount',
     'native-dom',
+    'native-windows',
     'native-joinbud',
     'native-api',
     'native-compat',
@@ -219,6 +220,7 @@ const exampleTitles: Record<string, string> = {
   'workspace-slack': 'Organisations, channels and chat tabs like Slack',
   'native-mount': 'Mounting React for a native window',
   'native-dom': 'Forms, events, the DOM and portals in a native window',
+  'native-windows': 'Windows, a web view with a message bridge, and native tabs',
   'native-joinbud': 'Routes, services and forms in a native window',
   'native-api': 'Typed API routes and clients',
   'native-compat': 'Import checks and compatibility reports',
