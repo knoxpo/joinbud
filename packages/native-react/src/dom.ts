@@ -503,6 +503,12 @@ export class NativeElement extends NativeNode {
   blur() {
     this.ownerDocument.command({ action: 'blur', id: this.source.id });
   }
+  /** Send a JSON value to the page of a web view, which receives it through
+   * `window.joinbud.onMessage`. The host drops it unless the page is on an allowed origin.
+   * @param data - Any JSON value. */
+  postMessage(data: unknown) {
+    this.ownerDocument.command({ action: 'post-message', id: this.source.id, data });
+  }
   /** Run click handlers as the host would for a pointer click. */
   click() {
     nativeDispatch?.(this.source, new DomEvent('click'));

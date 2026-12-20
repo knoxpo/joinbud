@@ -52,7 +52,7 @@ Sizes come from the window after each frame, so a measurement taken during the f
 
 ## Native widgets
 
-These are drawn by GPUI code written for the purpose, with their own focus and keyboard handling.
+These are drawn by GPUI code written for the purpose, with their own focus and keyboard handling. `NativeTabs`, `NativeSplit` and `NativeWebView` from `@joinbud/native-react` are the same elements as components, for files whose JSX is typed by React DOM. Windows and web views have their own pages: [windows](windows.md) and [web views](webview.md).
 
 ### native-surface
 
@@ -64,7 +64,29 @@ Fills the window and sets the color scheme for everything inside it.
 
 ### native-split
 
-Lays out its two children as side-by-side panes whose widths follow the window. It takes only the shared props.
+Lays out its children as panes side by side. Without `sizes`, the first pane fills the space and the others take 35% of the width each. With `sizes`, the user can drag the dividers between panes.
+
+| Prop        | Type                         | Meaning                                                                 |
+| ----------- | ---------------------------- | ----------------------------------------------------------------------- |
+| `sizes`     | `number[]`                   | Share of each pane, as fractions that add up to 1, such as `[0.3, 0.7]` |
+| `direction` | `'horizontal' \| 'vertical'` | Panes side by side or stacked. Defaults to `horizontal`                 |
+| `onResize`  | `(sizes: number[]) => void`  | The user let go of a divider; store the sizes to keep them              |
+
+The split keeps the dragged sizes until new `sizes` arrive, so the panes follow the pointer smoothly even if `onResize` is not handled. A pane cannot be dragged smaller than 5% of the split.
+
+### native-tabs
+
+A tab strip: click a tab to choose it, use its × button or a middle click to close it, and drag it to a new place. A strip with more tabs than fit scrolls sideways.
+
+| Prop        | Type                                  | Meaning                                                                       |
+| ----------- | ------------------------------------- | ----------------------------------------------------------------------------- |
+| `tabs`      | `{ id, title, dirty?, pinned? }[]`    | Required. Tabs in order; `dirty` shows a dot, `pinned` hides the close button |
+| `activeId`  | `string`                              | The highlighted tab                                                           |
+| `onSelect`  | `(id: string) => void`                | The user chose a tab                                                          |
+| `onClose`   | `(id: string) => void`                | The user closed a tab                                                         |
+| `onReorder` | `(id: string, index: number) => void` | The user dropped tab `id` at position `index`                                 |
+
+Like the table, the strip keeps no state of its own: store the tabs and the active ID, and update them in the callbacks. A callback naming a tab that is not in `tabs` is ignored.
 
 ### native-filter
 
@@ -161,4 +183,5 @@ Data passed to a table or timeline is checked when it renders. A row without a s
 
 ## API reference
 
+- [`NativeTabs`](/docs/api/native-react/NativeTabs), [`NativeSplit`](/docs/api/native-react/NativeSplit), [`NativeTabsProps`](/docs/api/native-types/NativeTabsProps), [`NativeTab`](/docs/api/native-types/NativeTab), [`NativeSplitProps`](/docs/api/native-types/NativeSplitProps)
 - [`NativeElementProps`](/docs/api/native-types/NativeElementProps), [`NativeButtonProps`](/docs/api/native-types/NativeButtonProps), [`NativeSurfaceProps`](/docs/api/native-types/NativeSurfaceProps), [`NativeFilterProps`](/docs/api/native-types/NativeFilterProps), [`NativeTableProps`](/docs/api/native-types/NativeTableProps), [`NativeTableRow`](/docs/api/native-types/NativeTableRow), [`NativeTimelineProps`](/docs/api/native-types/NativeTimelineProps), [`NativeTimelineStep`](/docs/api/native-types/NativeTimelineStep), [`NativeHostRef`](/docs/api/native-types/NativeHostRef)
