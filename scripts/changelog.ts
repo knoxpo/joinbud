@@ -35,6 +35,21 @@ export function releaseNotes(version: string, text = readFileSync(changelogPath,
   return section.body;
 }
 
+/** The entries waiting under `## Unreleased`; empty when nothing has been described yet. */
+export function unreleasedNotes(text = readFileSync(changelogPath, 'utf8')) {
+  return parseChangelog(text).sections.find((entry) => entry.heading === 'Unreleased')?.body ?? '';
+}
+
+/** The next version for these notes: a minor release when an entry is marked **Breaking** or
+ * starts with `New:`, a patch release otherwise. Nothing to release gives `undefined`. */
+export function suggestVersion(current: string, notes: string) {
+  if (!notes.trim()) return undefined;
+  const [major, minor, patch] = current.split('.').map(Number);
+  return /^- (?:\*\*Breaking|New:)/m.test(notes)
+    ? `${major}.${minor + 1}.0`
+    : `${major}.${minor}.${patch + 1}`;
+}
+
 /** Turn the Unreleased section into the section of `version`, released on `date`. */
 export function cutRelease(text: string, version: string, date: Date) {
   const { intro, sections } = parseChangelog(text);

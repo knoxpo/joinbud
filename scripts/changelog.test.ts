@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { cutRelease, parseChangelog, releaseNotes } from './changelog';
+import {
+  cutRelease,
+  parseChangelog,
+  releaseNotes,
+  suggestVersion,
+  unreleasedNotes,
+} from './changelog';
 
 const text = `# Changelog
 
@@ -47,4 +53,13 @@ Released 14 December 2026.
 `);
   expect(() => cutRelease(cut, '0.3.0', new Date())).toThrow('under "## Unreleased"');
   expect(() => cutRelease(text, '0.1.0', new Date())).toThrow('already has');
+});
+
+test('unreleased notes decide the next version', () => {
+  expect(unreleasedNotes(text)).toBe('- New thing.');
+  expect(unreleasedNotes('# Changelog\n\n## Unreleased\n\n## 0.1.0\n\n- First.\n')).toBe('');
+  expect(suggestVersion('0.2.0', '')).toBeUndefined();
+  expect(suggestVersion('0.2.0', '- Fixed: a crash.')).toBe('0.2.1');
+  expect(suggestVersion('0.2.0', '- Fixed: a crash.\n- New: a widget.')).toBe('0.3.0');
+  expect(suggestVersion('0.2.9', '- **Breaking:** renamed.')).toBe('0.3.0');
 });
