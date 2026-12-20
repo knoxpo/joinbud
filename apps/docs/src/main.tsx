@@ -43,9 +43,9 @@ import {
 } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import { Home } from './home';
-import { Playground } from './playground';
 import { IconTile, iconNamed, withIcons } from './icons';
 import { markdownPath, type ReferencePage, type SyntaxToken } from './model';
+import { Playground } from './playground';
 import { restoreSearch } from './search';
 import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
 import './style.css';

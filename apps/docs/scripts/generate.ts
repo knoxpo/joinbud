@@ -8,7 +8,6 @@ import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } fro
 import { type GuideFile, guideFiles, guideMarkdown } from './guides';
 import { disposeHighlighter, highlightTokens } from './highlight';
 import { writeLlms } from './llms';
-import { writePwa } from './pwa';
 import {
   contextualExamples,
   createProgram,
@@ -18,6 +17,7 @@ import {
   examplePaths,
   root,
 } from './program';
+import { writePwa } from './pwa';
 import { exampleRegions, regionUsing, teachingCode, teachingTabs, withoutMarkers } from './regions';
 
 const packages = entryPoints();

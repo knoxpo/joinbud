@@ -4,12 +4,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
-  buildComputeEntry,
   type AotOption,
   aotAreas,
   aotReport,
-  routeTableJit,
-  routeUnits,
+  buildComputeEntry,
   type CompilerOptions,
   type ComputeCompileOptions,
   type ComputeCrate,
@@ -20,6 +18,8 @@ import {
   type ImportUse,
   liveComputeExports,
   type ProviderDecision,
+  routeTableJit,
+  routeUnits,
   type SourceEdit,
   writeComputeContract,
 } from '@joinbud/compiler';

@@ -8,8 +8,6 @@ import {
   type AotOption,
   aotAreas,
   aotReport,
-  routeTableJit,
-  routeUnits,
   buildComputeEntry,
   type CompilerHost,
   type CompilerOptions,
@@ -21,6 +19,8 @@ import {
   type ImportUse,
   liveComputeExports,
   type ProviderDecision,
+  routeTableJit,
+  routeUnits,
   writeComputeContract,
 } from '@joinbud/compiler';
 import type { BuildConfig, BuildOutput, BunPlugin, PluginBuilder } from 'bun';
