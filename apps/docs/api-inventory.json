@@ -3784,7 +3784,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/native-dom"]
+    "examples": ["/docs/examples/native-dom", "/docs/examples/native-windows"]
   },
   {
     "name": "form",
@@ -5652,7 +5652,7 @@
   {
     "name": "JSX",
     "description": "JSX contract for a native-only TypeScript entry.",
-    "signature": "export declare namespace JSX {\n    type Element = ReactJSX.Element;\n    type ElementType = keyof IntrinsicElements | ReactJSX.ElementType;\n    type ElementClass = ReactJSX.ElementClass;\n    type LibraryManagedAttributes<Component, Props> = ReactJSX.LibraryManagedAttributes<Component, Props>;\n    type IntrinsicAttributes = ReactJSX.IntrinsicAttributes;\n    type IntrinsicClassAttributes<Component> = ReactJSX.IntrinsicClassAttributes<Component>;\n    type ElementAttributesProperty = ReactJSX.ElementAttributesProperty;\n    type ElementChildrenAttribute = ReactJSX.ElementChildrenAttribute;\n    interface IntrinsicElements extends HtmlElements {\n        'native-surface': NativeSurfaceProps;\n        'native-split': NativeElementProps;\n        'native-filter': NativeFilterProps;\n        'native-table': NativeTableProps;\n        'native-timeline': NativeTimelineProps;\n    }\n}",
+    "signature": "export declare namespace JSX {\n    type Element = ReactJSX.Element;\n    type ElementType = keyof IntrinsicElements | ReactJSX.ElementType;\n    type ElementClass = ReactJSX.ElementClass;\n    type LibraryManagedAttributes<Component, Props> = ReactJSX.LibraryManagedAttributes<Component, Props>;\n    type IntrinsicAttributes = ReactJSX.IntrinsicAttributes;\n    type IntrinsicClassAttributes<Component> = ReactJSX.IntrinsicClassAttributes<Component>;\n    type ElementAttributesProperty = ReactJSX.ElementAttributesProperty;\n    type ElementChildrenAttribute = ReactJSX.ElementChildrenAttribute;\n    interface IntrinsicElements extends HtmlElements {\n        'native-surface': NativeSurfaceProps;\n        'native-split': NativeSplitProps;\n        'native-filter': NativeFilterProps;\n        'native-table': NativeTableProps;\n        'native-timeline': NativeTimelineProps;\n        'native-window': NativeWindowProps;\n        'native-webview': NativeWebViewProps;\n        'native-tabs': NativeTabsProps;\n    }\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -6242,7 +6242,8 @@
     "examples": [
       "/docs/examples/native-dom",
       "/docs/examples/native-joinbud",
-      "/docs/examples/native-mount"
+      "/docs/examples/native-mount",
+      "/docs/examples/native-windows"
     ]
   },
   {
@@ -6475,7 +6476,7 @@
   {
     "name": "NativeCommand",
     "description": "A request from the worker to the host, such as focusing an element or opening a link.",
-    "signature": "export interface NativeCommand {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'command';\n    readonly action: 'focus' | 'blur' | 'open-url';\n    readonly id?: number;\n    readonly url?: string;\n}",
+    "signature": "export interface NativeCommand {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'command';\n    readonly action: 'focus' | 'blur' | 'open-url' | 'post-message';\n    readonly id?: number;\n    readonly url?: string;\n    readonly data?: unknown;\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": true,
@@ -6496,12 +6497,12 @@
       {
         "name": "action",
         "description": "What to do.",
-        "signature": "readonly action: 'focus' | 'blur' | 'open-url';",
+        "signature": "readonly action: 'focus' | 'blur' | 'open-url' | 'post-message';",
         "notes": []
       },
       {
         "name": "id",
-        "description": "Target element, for focus and blur.",
+        "description": "Target element, for focus, blur and post-message. A window's ID focuses the window.",
         "signature": "readonly id?: number;",
         "notes": []
       },
@@ -6509,6 +6510,12 @@
         "name": "url",
         "description": "Address, for `open-url`.",
         "signature": "readonly url?: string;",
+        "notes": []
+      },
+      {
+        "name": "data",
+        "description": "JSON value, for `post-message` to a web view's page.",
+        "signature": "readonly data?: unknown;",
         "notes": []
       }
     ],
@@ -6551,7 +6558,8 @@
     "examples": [
       "/docs/examples/native-dom",
       "/docs/examples/native-joinbud",
-      "/docs/examples/native-mount"
+      "/docs/examples/native-mount",
+      "/docs/examples/native-windows"
     ]
   },
   {
@@ -6596,7 +6604,7 @@
   {
     "name": "NativeDomEvent",
     "description": "A DOM-style event reported by the host for an element in a specific commit.",
-    "signature": "export interface NativeDomEvent {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: Exclude<NativeEventType, 'click' | 'input'>;\n    readonly id: number;\n    readonly revision: number;\n    readonly value?: string;\n    readonly checked?: boolean;\n    readonly key?: string;\n    readonly modifiers?: NativeModifiers;\n}",
+    "signature": "export interface NativeDomEvent {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: Exclude<NativeEventType, 'click' | 'input'>;\n    readonly id: number;\n    readonly revision: number;\n    readonly value?: string;\n    readonly checked?: boolean;\n    readonly key?: string;\n    readonly modifiers?: NativeModifiers;\n    readonly width?: number;\n    readonly height?: number;\n    readonly url?: string;\n    readonly allowed?: boolean;\n    readonly data?: unknown;\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": true,
@@ -6649,6 +6657,36 @@
         "description": "Modifier keys.",
         "signature": "readonly modifiers?: NativeModifiers;",
         "notes": []
+      },
+      {
+        "name": "width",
+        "description": "Content size, for a window's `resize`.",
+        "signature": "readonly width?: number;",
+        "notes": []
+      },
+      {
+        "name": "height",
+        "description": "Content size, for a window's `resize`.",
+        "signature": "readonly height?: number;",
+        "notes": []
+      },
+      {
+        "name": "url",
+        "description": "Address, for a web view's `navigate`, `load` and `message`.",
+        "signature": "readonly url?: string;",
+        "notes": []
+      },
+      {
+        "name": "allowed",
+        "description": "Whether a web view's `navigate` was allowed.",
+        "signature": "readonly allowed?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "data",
+        "description": "JSON value of a web view's `message`, a closed tab's ID, or new split sizes.",
+        "signature": "readonly data?: unknown;",
+        "notes": []
       }
     ],
     "examples": []
@@ -6692,7 +6730,7 @@
   {
     "name": "NativeEvent",
     "description": "Events delivered from the GPUI host to a committed React tree.",
-    "signature": "export type NativeEvent = NativeClick | NativeInput | NativeSelect | NativeDomEvent;",
+    "signature": "export type NativeEvent = NativeClick | NativeInput | NativeSelect | NativeReorder | NativeDomEvent;",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -6703,7 +6741,7 @@
   {
     "name": "NativeEventType",
     "description": "Event types the host can report for an element.",
-    "signature": "export type NativeEventType = 'click' | 'dblclick' | 'mousedown' | 'mouseup' | 'mouseenter' | 'mouseleave' | 'input' | 'change' | 'keydown' | 'keyup' | 'focus' | 'blur' | 'submit' | 'scroll';",
+    "signature": "export type NativeEventType = 'click' | 'dblclick' | 'mousedown' | 'mouseup' | 'mouseenter' | 'mouseleave' | 'input' | 'change' | 'keydown' | 'keyup' | 'focus' | 'blur' | 'submit' | 'scroll' | 'close' | 'resize' | 'navigate' | 'load' | 'message';",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -6895,7 +6933,11 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+    "examples": [
+      "/docs/examples/native-joinbud",
+      "/docs/examples/native-mount",
+      "/docs/examples/native-windows"
+    ]
   },
   {
     "name": "NativeHostRef",
@@ -7180,6 +7222,54 @@
     "examples": []
   },
   {
+    "name": "NativeReorder",
+    "description": "A tab moved by dragging in a native tab strip.",
+    "signature": "export interface NativeReorder extends Omit<NativeClick, 'kind'> {\n    readonly kind: 'reorder';\n    readonly rowId: string;\n    readonly index: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Marks the event as a reorder.",
+        "signature": "readonly kind: 'reorder';",
+        "notes": []
+      },
+      {
+        "name": "rowId",
+        "description": "ID of the moved tab.",
+        "signature": "readonly rowId: string;",
+        "notes": []
+      },
+      {
+        "name": "index",
+        "description": "Its new position.",
+        "signature": "readonly index: number;",
+        "notes": []
+      },
+      {
+        "name": "id",
+        "description": "ID of the target node.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Revision of the commit in which the host saw the target.",
+        "signature": "readonly revision: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "NativeRoute",
     "description": "Shared declaration of one API route. The handler and the client both import it.",
     "signature": "export interface NativeRoute<Id extends string = string, Input extends StandardSchemaV1 = StandardSchemaV1, Output extends StandardSchemaV1 = StandardSchemaV1> {\n    readonly id: Id;\n    readonly exposure: RouteExposure;\n    readonly input: Input;\n    readonly output: Output;\n    readonly permission?: string;\n}",
@@ -7346,7 +7436,7 @@
   },
   {
     "name": "NativeSelect",
-    "description": "A selection sent by the native table.",
+    "description": "A selection sent by the native table or tab strip.",
     "signature": "export interface NativeSelect extends Omit<NativeClick, 'kind'> {\n    readonly kind: 'select';\n    readonly rowId: string;\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
@@ -7355,13 +7445,13 @@
     "members": [
       {
         "name": "kind",
-        "description": "Marks the event as a row selection.",
+        "description": "Marks the event as a row or tab selection.",
         "signature": "readonly kind: 'select';",
         "notes": []
       },
       {
         "name": "rowId",
-        "description": "ID of the selected row.",
+        "description": "ID of the selected row or tab.",
         "signature": "readonly rowId: string;",
         "notes": []
       },
@@ -7381,6 +7471,125 @@
         "name": "revision",
         "description": "Revision of the commit in which the host saw the target.",
         "signature": "readonly revision: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeSplit",
+    "description": "`<native-split>` as a component, for files whose JSX is typed by React DOM.",
+    "signature": "export declare function NativeSplit(props: NativeSplitProps): import(\"react\").ReactElement<NativeSplitProps, string | import(\"react\").JSXElementConstructor<any>>;",
+    "notes": ["@param props - The split's props and its panes.", "@returns The split element."],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "NativeSplitProps",
+    "description": "Panes side by side. With `sizes` the dividers can be dragged.",
+    "signature": "export interface NativeSplitProps extends NativeElementProps {\n    direction?: 'horizontal' | 'vertical';\n    sizes?: readonly number[];\n    onResize?: (sizes: readonly number[]) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "direction",
+        "description": "Layout direction. Defaults to `horizontal`.",
+        "signature": "direction?: 'horizontal' | 'vertical';",
+        "notes": []
+      },
+      {
+        "name": "sizes",
+        "description": "Share of each pane, as fractions that add up to 1. Without it the first pane fills the\nspace and the others take 35%.",
+        "signature": "sizes?: readonly number[];",
+        "notes": []
+      },
+      {
+        "name": "onResize",
+        "description": "Runs when the user finishes dragging a divider.",
+        "signature": "onResize?: (sizes: readonly number[]) => void;",
+        "notes": ["@param sizes - New share of each pane."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeSplitProps",
+    "description": "Panes side by side. With `sizes` the dividers can be dragged.",
+    "signature": "export interface NativeSplitProps extends NativeElementProps {\n    direction?: 'horizontal' | 'vertical';\n    sizes?: readonly number[];\n    onResize?: (sizes: readonly number[]) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "direction",
+        "description": "Layout direction. Defaults to `horizontal`.",
+        "signature": "direction?: 'horizontal' | 'vertical';",
+        "notes": []
+      },
+      {
+        "name": "sizes",
+        "description": "Share of each pane, as fractions that add up to 1. Without it the first pane fills the\nspace and the others take 35%.",
+        "signature": "sizes?: readonly number[];",
+        "notes": []
+      },
+      {
+        "name": "onResize",
+        "description": "Runs when the user finishes dragging a divider.",
+        "signature": "onResize?: (sizes: readonly number[]) => void;",
+        "notes": ["@param sizes - New share of each pane."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
         "notes": []
       }
     ],
@@ -7513,6 +7722,78 @@
     "examples": []
   },
   {
+    "name": "NativeTab",
+    "description": "One tab of a `native-tabs` strip.",
+    "signature": "export interface NativeTab {\n    readonly id: string;\n    readonly title: string;\n    readonly dirty?: boolean;\n    readonly pinned?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Identity used in callbacks.",
+        "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "title",
+        "description": "Text of the tab.",
+        "signature": "readonly title: string;",
+        "notes": []
+      },
+      {
+        "name": "dirty",
+        "description": "Shows a dot for unsaved changes.",
+        "signature": "readonly dirty?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "pinned",
+        "description": "Hides the close button.",
+        "signature": "readonly pinned?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTab",
+    "description": "One tab of a `native-tabs` strip.",
+    "signature": "export interface NativeTab {\n    readonly id: string;\n    readonly title: string;\n    readonly dirty?: boolean;\n    readonly pinned?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Identity used in callbacks.",
+        "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "title",
+        "description": "Text of the tab.",
+        "signature": "readonly title: string;",
+        "notes": []
+      },
+      {
+        "name": "dirty",
+        "description": "Shows a dot for unsaved changes.",
+        "signature": "readonly dirty?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "pinned",
+        "description": "Hides the close button.",
+        "signature": "readonly pinned?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "NativeTableProps",
     "description": "Uniform-height rows rendered on demand by GPUI.",
     "signature": "export interface NativeTableProps extends NativeElementProps {\n    columns: readonly string[];\n    rows: readonly NativeTableRow[];\n    selectedId?: string;\n    onSelect(id: string): void | Promise<void>;\n}",
@@ -7591,6 +7872,149 @@
         "name": "cells",
         "description": "Cell text in column order.",
         "signature": "readonly cells: readonly string[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTabs",
+    "description": "`<native-tabs>` as a component, for files whose JSX is typed by React DOM.",
+    "signature": "export declare function NativeTabs(props: NativeTabsProps): import(\"react\").ReactElement<NativeTabsProps, string | import(\"react\").JSXElementConstructor<any>>;",
+    "notes": ["@param props - The tab strip's props.", "@returns The tab strip element."],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "NativeTabsProps",
+    "description": "A tab strip drawn by GPUI: select, close, drag to reorder, scroll when it overflows.",
+    "signature": "export interface NativeTabsProps extends NativeElementProps {\n    tabs: readonly NativeTab[];\n    activeId?: string;\n    onSelect?: (id: string) => void;\n    onClose?: (id: string) => void;\n    onReorder?: (id: string, index: number) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "tabs",
+        "description": "Tabs in display order.",
+        "signature": "tabs: readonly NativeTab[];",
+        "notes": []
+      },
+      {
+        "name": "activeId",
+        "description": "ID of the active tab.",
+        "signature": "activeId?: string;",
+        "notes": []
+      },
+      {
+        "name": "onSelect",
+        "description": "Runs when the user picks a tab.",
+        "signature": "onSelect?: (id: string) => void;",
+        "notes": ["@param id - ID of the tab."]
+      },
+      {
+        "name": "onClose",
+        "description": "Runs when the user closes a tab with its button or a middle click.",
+        "signature": "onClose?: (id: string) => void;",
+        "notes": ["@param id - ID of the tab."]
+      },
+      {
+        "name": "onReorder",
+        "description": "Runs when the user drags a tab to a new place.",
+        "signature": "onReorder?: (id: string, index: number) => void;",
+        "notes": ["@param id - ID of the moved tab.", "@param index - Its new position."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeTabsProps",
+    "description": "A tab strip drawn by GPUI: select, close, drag to reorder, scroll when it overflows.",
+    "signature": "export interface NativeTabsProps extends NativeElementProps {\n    tabs: readonly NativeTab[];\n    activeId?: string;\n    onSelect?: (id: string) => void;\n    onClose?: (id: string) => void;\n    onReorder?: (id: string, index: number) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "tabs",
+        "description": "Tabs in display order.",
+        "signature": "tabs: readonly NativeTab[];",
+        "notes": []
+      },
+      {
+        "name": "activeId",
+        "description": "ID of the active tab.",
+        "signature": "activeId?: string;",
+        "notes": []
+      },
+      {
+        "name": "onSelect",
+        "description": "Runs when the user picks a tab.",
+        "signature": "onSelect?: (id: string) => void;",
+        "notes": ["@param id - ID of the tab."]
+      },
+      {
+        "name": "onClose",
+        "description": "Runs when the user closes a tab with its button or a middle click.",
+        "signature": "onClose?: (id: string) => void;",
+        "notes": ["@param id - ID of the tab."]
+      },
+      {
+        "name": "onReorder",
+        "description": "Runs when the user drags a tab to a new place.",
+        "signature": "onReorder?: (id: string, index: number) => void;",
+        "notes": ["@param id - ID of the moved tab.", "@param index - Its new position."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
         "notes": []
       }
     ],
@@ -7732,14 +8156,608 @@
     "examples": []
   },
   {
+    "name": "NativeWebView",
+    "description": "`<native-webview>` as a component, for files whose JSX is typed by React DOM.",
+    "signature": "export declare function NativeWebView<Incoming = unknown, Outgoing = unknown>(props: NativeWebViewProps<Incoming, Outgoing>): import(\"react\").ReactElement<NativeWebViewProps<Incoming, Outgoing>, string | import(\"react\").JSXElementConstructor<any>>;",
+    "notes": [
+      "@typeParam Incoming - Shape of the messages the page sends.",
+      "@typeParam Outgoing - Shape of the messages the app sends.",
+      "@param props - The web view's props.",
+      "@returns The web view element."
+    ],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "NativeWebViewElement",
+    "description": "A mounted web view, as its `ref` receives it.",
+    "signature": "export interface NativeWebViewElement<Outgoing = unknown> extends NativeHostRef {\n    postMessage(data: Outgoing): void;\n}",
+    "notes": ["@typeParam Outgoing - Shape of the messages the app sends to the page."],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "postMessage",
+        "description": "Send a JSON value to the page, which receives it through `window.joinbud.onMessage`.\nDropped unless the page is on an allowed origin.",
+        "signature": "postMessage(data: Outgoing): void;",
+        "notes": ["@param data - The value to send."]
+      },
+      {
+        "name": "id",
+        "description": "ID of the host node, equal to its `id` in every commit.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "tag",
+        "description": "Tag of the mounted element.",
+        "signature": "readonly tag: NativeHostTag;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "NativeWebViewElement",
+    "description": "A mounted web view, as its `ref` receives it.",
+    "signature": "export interface NativeWebViewElement<Outgoing = unknown> extends NativeHostRef {\n    postMessage(data: Outgoing): void;\n}",
+    "notes": ["@typeParam Outgoing - Shape of the messages the app sends to the page."],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "postMessage",
+        "description": "Send a JSON value to the page, which receives it through `window.joinbud.onMessage`.\nDropped unless the page is on an allowed origin.",
+        "signature": "postMessage(data: Outgoing): void;",
+        "notes": ["@param data - The value to send."]
+      },
+      {
+        "name": "id",
+        "description": "ID of the host node, equal to its `id` in every commit.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "tag",
+        "description": "Tag of the mounted element.",
+        "signature": "readonly tag: NativeHostTag;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "NativeWebViewMessageEvent",
+    "description": "A message sent by a page in a web view through `window.joinbud.postMessage`.",
+    "signature": "export interface NativeWebViewMessageEvent<T = unknown> {\n    readonly data: T;\n    readonly url: string;\n}",
+    "notes": ["@typeParam T - Shape of the message data."],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "data",
+        "description": "The JSON value the page sent.",
+        "signature": "readonly data: T;",
+        "notes": []
+      },
+      {
+        "name": "url",
+        "description": "Address of the page that sent it.",
+        "signature": "readonly url: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeWebViewMessageEvent",
+    "description": "A message sent by a page in a web view through `window.joinbud.postMessage`.",
+    "signature": "export interface NativeWebViewMessageEvent<T = unknown> {\n    readonly data: T;\n    readonly url: string;\n}",
+    "notes": ["@typeParam T - Shape of the message data."],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "data",
+        "description": "The JSON value the page sent.",
+        "signature": "readonly data: T;",
+        "notes": []
+      },
+      {
+        "name": "url",
+        "description": "Address of the page that sent it.",
+        "signature": "readonly url: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeWebViewProps",
+    "description": "A web view: a web page shown by the system browser engine inside the window.",
+    "signature": "export interface NativeWebViewProps<Incoming = unknown, Outgoing = unknown> extends Omit<NativeElementProps, 'ref' | 'children'> {\n    ref?: Ref<NativeWebViewElement<Outgoing> | null>;\n    src: string;\n    allowedOrigins?: readonly string[];\n    onNavigate?: (event: {\n        readonly url: string;\n        readonly allowed: boolean;\n    }) => void;\n    onLoad?: (event: {\n        readonly url: string;\n    }) => void;\n    onMessage?: (event: NativeWebViewMessageEvent<Incoming>) => void;\n}",
+    "notes": [
+      "@typeParam Incoming - Shape of the messages the page sends.",
+      "@typeParam Outgoing - Shape of the messages the app sends with `ref.current.postMessage`."
+    ],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "ref",
+        "description": "Receives the web view while it is mounted.",
+        "signature": "ref?: Ref<NativeWebViewElement<Outgoing> | null>;",
+        "notes": []
+      },
+      {
+        "name": "src",
+        "description": "Address of the page: `https://`, or `http://` for local development.",
+        "signature": "src: string;",
+        "notes": []
+      },
+      {
+        "name": "allowedOrigins",
+        "description": "Origins, such as `https://accounts.example.com`, the web view may also navigate to.\nThe origin of `src` is always allowed. Other navigations are blocked and reported.",
+        "signature": "allowedOrigins?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "onNavigate",
+        "description": "Runs before each navigation.",
+        "signature": "onNavigate?: (event: {\n    readonly url: string;\n    readonly allowed: boolean;\n}) => void;",
+        "notes": ["@param event - `url` and whether it was `allowed`."]
+      },
+      {
+        "name": "onLoad",
+        "description": "Runs when a page finishes loading.",
+        "signature": "onLoad?: (event: {\n    readonly url: string;\n}) => void;",
+        "notes": ["@param event - `url` of the page."]
+      },
+      {
+        "name": "onMessage",
+        "description": "Runs when the page calls `window.joinbud.postMessage(data)`. Only pages on allowed origins\ncan send messages.",
+        "signature": "onMessage?: (event: NativeWebViewMessageEvent<Incoming>) => void;",
+        "notes": ["@param event - The message."]
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeWebViewProps",
+    "description": "A web view: a web page shown by the system browser engine inside the window.",
+    "signature": "export interface NativeWebViewProps<Incoming = unknown, Outgoing = unknown> extends Omit<NativeElementProps, 'ref' | 'children'> {\n    ref?: Ref<NativeWebViewElement<Outgoing> | null>;\n    src: string;\n    allowedOrigins?: readonly string[];\n    onNavigate?: (event: {\n        readonly url: string;\n        readonly allowed: boolean;\n    }) => void;\n    onLoad?: (event: {\n        readonly url: string;\n    }) => void;\n    onMessage?: (event: NativeWebViewMessageEvent<Incoming>) => void;\n}",
+    "notes": [
+      "@typeParam Incoming - Shape of the messages the page sends.",
+      "@typeParam Outgoing - Shape of the messages the app sends with `ref.current.postMessage`."
+    ],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "ref",
+        "description": "Receives the web view while it is mounted.",
+        "signature": "ref?: Ref<NativeWebViewElement<Outgoing> | null>;",
+        "notes": []
+      },
+      {
+        "name": "src",
+        "description": "Address of the page: `https://`, or `http://` for local development.",
+        "signature": "src: string;",
+        "notes": []
+      },
+      {
+        "name": "allowedOrigins",
+        "description": "Origins, such as `https://accounts.example.com`, the web view may also navigate to.\nThe origin of `src` is always allowed. Other navigations are blocked and reported.",
+        "signature": "allowedOrigins?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "onNavigate",
+        "description": "Runs before each navigation.",
+        "signature": "onNavigate?: (event: {\n    readonly url: string;\n    readonly allowed: boolean;\n}) => void;",
+        "notes": ["@param event - `url` and whether it was `allowed`."]
+      },
+      {
+        "name": "onLoad",
+        "description": "Runs when a page finishes loading.",
+        "signature": "onLoad?: (event: {\n    readonly url: string;\n}) => void;",
+        "notes": ["@param event - `url` of the page."]
+      },
+      {
+        "name": "onMessage",
+        "description": "Runs when the page calls `window.joinbud.postMessage(data)`. Only pages on allowed origins\ncan send messages.",
+        "signature": "onMessage?: (event: NativeWebViewMessageEvent<Incoming>) => void;",
+        "notes": ["@param event - The message."]
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "NativeWidgetTag",
     "description": "Widgets drawn by GPUI code written for JoinBud Native.",
-    "signature": "export type NativeWidgetTag = 'native-surface' | 'native-split' | 'native-filter' | 'native-table' | 'native-timeline';",
+    "signature": "export type NativeWidgetTag = 'native-surface' | 'native-split' | 'native-filter' | 'native-table' | 'native-timeline' | 'native-window' | 'native-webview' | 'native-tabs';",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeWindow",
+    "description": "Render `children` in a separate OS window while this component is mounted. Closing the window\nruns `onClose`; stop rendering the component to close it. Without `onClose` the window closes\nitself and does not reopen until the component mounts again.",
+    "signature": "export declare function NativeWindow(props: NativeWindowProps): import(\"react\").ReactElement<{\n    children?: ReactNode;\n    className?: string;\n    accessibilityLabel?: string;\n    title?: string;\n    width?: number;\n    height?: number;\n    minWidth?: number;\n    minHeight?: number;\n    resizable?: boolean;\n    tabbingId?: string;\n    onClose?: () => void;\n    onFocus?: () => void;\n    onBlur?: () => void;\n    onResize?: (event: {\n        readonly width: number;\n        readonly height: number;\n    }) => void;\n    ref: import(\"react\").RefObject<{\n        focus(): void;\n    } | null>;\n}, string | import(\"react\").JSXElementConstructor<any>>;",
+    "notes": [
+      "@param props - Window settings, event handlers and the window's content.",
+      "@returns The window element."
+    ],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "NativeWindowHandle",
+    "description": "A window opened with {@link openWindow}, or the window returned by {@link useWindow}.",
+    "signature": "export interface NativeWindowHandle {\n    readonly id: string;\n    focus(): void;\n    close(): void;\n    setTitle(title: string): void;\n    readonly closed: Promise<void>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Identity of the window while it is open.",
+        "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "focus",
+        "description": "Bring the window to the front.",
+        "signature": "focus(): void;",
+        "notes": []
+      },
+      {
+        "name": "close",
+        "description": "Close the window. For a `<NativeWindow>` this runs its `onClose`.",
+        "signature": "close(): void;",
+        "notes": []
+      },
+      {
+        "name": "setTitle",
+        "description": "Change the title bar text. Does nothing for a `<NativeWindow>`: set its `title` prop.",
+        "signature": "setTitle(title: string): void;",
+        "notes": ["@param title - New title."]
+      },
+      {
+        "name": "closed",
+        "description": "Settles when the window has closed.",
+        "signature": "readonly closed: Promise<void>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeWindowOptions",
+    "description": "Options of a window opened with {@link openWindow}: every `<native-window>` prop except\n`children` and `onClose`.",
+    "signature": "export type NativeWindowOptions = Omit<NativeWindowProps, 'children' | 'onClose' | 'ref'>;",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "title",
+        "description": "Title bar text.",
+        "signature": "title?: string;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      },
+      {
+        "name": "onResize",
+        "description": "Runs when the window's content size changes.",
+        "signature": "onResize?: (event: {\n    readonly width: number;\n    readonly height: number;\n}) => void;",
+        "notes": ["@param event - `width` and `height` of the content in pixels."]
+      },
+      {
+        "name": "width",
+        "description": "Initial content width in pixels.",
+        "signature": "width?: number;",
+        "notes": []
+      },
+      {
+        "name": "height",
+        "description": "Initial content height in pixels.",
+        "signature": "height?: number;",
+        "notes": []
+      },
+      {
+        "name": "minWidth",
+        "description": "Smallest width the user can resize to.",
+        "signature": "minWidth?: number;",
+        "notes": []
+      },
+      {
+        "name": "minHeight",
+        "description": "Smallest height the user can resize to.",
+        "signature": "minHeight?: number;",
+        "notes": []
+      },
+      {
+        "name": "resizable",
+        "description": "Whether the user can resize the window. Defaults to `true`.",
+        "signature": "resizable?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "tabbingId",
+        "description": "Windows with the same ID open as tabs of one window on macOS. Ignored elsewhere.",
+        "signature": "tabbingId?: string;",
+        "notes": []
+      },
+      {
+        "name": "onFocus",
+        "description": "Runs when the window becomes the active window.",
+        "signature": "onFocus?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onBlur",
+        "description": "Runs when the window stops being the active window.",
+        "signature": "onBlur?: () => void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeWindowProps",
+    "description": "A separate OS window. Its children render in it while it is mounted.",
+    "signature": "export interface NativeWindowProps extends NativeElementProps {\n    title?: string;\n    width?: number;\n    height?: number;\n    minWidth?: number;\n    minHeight?: number;\n    resizable?: boolean;\n    tabbingId?: string;\n    onClose?: () => void;\n    onFocus?: () => void;\n    onBlur?: () => void;\n    onResize?: (event: {\n        readonly width: number;\n        readonly height: number;\n    }) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "title",
+        "description": "Title bar text.",
+        "signature": "title?: string;",
+        "notes": []
+      },
+      {
+        "name": "width",
+        "description": "Initial content width in pixels.",
+        "signature": "width?: number;",
+        "notes": []
+      },
+      {
+        "name": "height",
+        "description": "Initial content height in pixels.",
+        "signature": "height?: number;",
+        "notes": []
+      },
+      {
+        "name": "minWidth",
+        "description": "Smallest width the user can resize to.",
+        "signature": "minWidth?: number;",
+        "notes": []
+      },
+      {
+        "name": "minHeight",
+        "description": "Smallest height the user can resize to.",
+        "signature": "minHeight?: number;",
+        "notes": []
+      },
+      {
+        "name": "resizable",
+        "description": "Whether the user can resize the window. Defaults to `true`.",
+        "signature": "resizable?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "tabbingId",
+        "description": "Windows with the same ID open as tabs of one window on macOS. Ignored elsewhere.",
+        "signature": "tabbingId?: string;",
+        "notes": []
+      },
+      {
+        "name": "onClose",
+        "description": "Runs when the user closes the window. With this handler the window stays open until you\nstop rendering it; without it the host closes the window itself.",
+        "signature": "onClose?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onFocus",
+        "description": "Runs when the window becomes the active window.",
+        "signature": "onFocus?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onBlur",
+        "description": "Runs when the window stops being the active window.",
+        "signature": "onBlur?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onResize",
+        "description": "Runs when the window's content size changes.",
+        "signature": "onResize?: (event: {\n    readonly width: number;\n    readonly height: number;\n}) => void;",
+        "notes": ["@param event - `width` and `height` of the content in pixels."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeWindowProps",
+    "description": "A separate OS window. Its children render in it while it is mounted.",
+    "signature": "export interface NativeWindowProps extends NativeElementProps {\n    title?: string;\n    width?: number;\n    height?: number;\n    minWidth?: number;\n    minHeight?: number;\n    resizable?: boolean;\n    tabbingId?: string;\n    onClose?: () => void;\n    onFocus?: () => void;\n    onBlur?: () => void;\n    onResize?: (event: {\n        readonly width: number;\n        readonly height: number;\n    }) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "title",
+        "description": "Title bar text.",
+        "signature": "title?: string;",
+        "notes": []
+      },
+      {
+        "name": "width",
+        "description": "Initial content width in pixels.",
+        "signature": "width?: number;",
+        "notes": []
+      },
+      {
+        "name": "height",
+        "description": "Initial content height in pixels.",
+        "signature": "height?: number;",
+        "notes": []
+      },
+      {
+        "name": "minWidth",
+        "description": "Smallest width the user can resize to.",
+        "signature": "minWidth?: number;",
+        "notes": []
+      },
+      {
+        "name": "minHeight",
+        "description": "Smallest height the user can resize to.",
+        "signature": "minHeight?: number;",
+        "notes": []
+      },
+      {
+        "name": "resizable",
+        "description": "Whether the user can resize the window. Defaults to `true`.",
+        "signature": "resizable?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "tabbingId",
+        "description": "Windows with the same ID open as tabs of one window on macOS. Ignored elsewhere.",
+        "signature": "tabbingId?: string;",
+        "notes": []
+      },
+      {
+        "name": "onClose",
+        "description": "Runs when the user closes the window. With this handler the window stays open until you\nstop rendering it; without it the host closes the window itself.",
+        "signature": "onClose?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onFocus",
+        "description": "Runs when the window becomes the active window.",
+        "signature": "onFocus?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onBlur",
+        "description": "Runs when the window stops being the active window.",
+        "signature": "onBlur?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onResize",
+        "description": "Runs when the window's content size changes.",
+        "signature": "onResize?: (event: {\n    readonly width: number;\n    readonly height: number;\n}) => void;",
+        "notes": ["@param event - `width` and `height` of the content in pixels."]
+      },
+      {
+        "name": "children",
+        "description": "Nested elements and text.",
+        "signature": "children?: ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "ref",
+        "description": "Receives the element's host identity while it is mounted.",
+        "signature": "ref?: Ref<NativeHostRef>;",
+        "notes": []
+      },
+      {
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
+        "notes": []
+      }
+    ],
     "examples": []
   },
   {
@@ -8167,6 +9185,21 @@
     ]
   },
   {
+    "name": "openWindow",
+    "description": "Open `element` in a new OS window. The window shares the app's state: render it from the same\nstores and contexts as the main window. It closes when the user closes it or you call `close`.",
+    "signature": "export declare function openWindow(element: ReactNode, options?: NativeWindowOptions): NativeWindowHandle;",
+    "notes": [
+      "@param element - What to render in the window.",
+      "@param options - Title, size and other window settings.",
+      "@returns A handle to focus, retitle or close the window."
+    ],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
     "name": "OptionDataOf",
     "description": "Extracts app-owned choice metadata from a descriptor.",
     "signature": "export type OptionDataOf<S> = S extends Shape<unknown, infer TData> ? TData : never;",
@@ -8328,7 +9361,8 @@
     "examples": [
       "/docs/examples/native-dom",
       "/docs/examples/native-joinbud",
-      "/docs/examples/native-mount"
+      "/docs/examples/native-mount",
+      "/docs/examples/native-windows"
     ]
   },
   {
@@ -11951,6 +12985,28 @@
     "examples": ["/docs/examples/form-controls", "/docs/examples/forms-inputs"]
   },
   {
+    "name": "useWindow",
+    "description": "The window this component renders in, or `null` in the main window.",
+    "signature": "export declare function useWindow(): NativeWindowHandle | null;",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "useWindows",
+    "description": "The windows opened with {@link openWindow} that are still open, oldest first.",
+    "signature": "export declare function useWindows(): readonly NativeWindowHandle[];",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-windows"]
+  },
+  {
     "name": "validateWith",
     "description": "Add an independent Standard Schema validation rule to a field, group or collection.",
     "signature": "export declare function validateWith<S extends Shape<unknown>>(shape: S, schema: StandardSchemaV1<ValueOf<S>, unknown>, dependencies?: () => unknown): S;",
@@ -12107,7 +13163,7 @@
   {
     "name": "widgetTags",
     "description": "Widgets drawn by GPUI code written for JoinBud Native.",
-    "signature": "widgetTags: readonly [\n    \"native-surface\",\n    \"native-split\",\n    \"native-filter\",\n    \"native-table\",\n    \"native-timeline\"\n]",
+    "signature": "widgetTags: readonly [\n    \"native-surface\",\n    \"native-split\",\n    \"native-filter\",\n    \"native-table\",\n    \"native-timeline\",\n    \"native-window\",\n    \"native-webview\",\n    \"native-tabs\"\n]",
     "notes": [],
     "packageName": "@joinbud/native-react",
     "interfaceTable": false,

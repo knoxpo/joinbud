@@ -643,7 +643,7 @@ impl Desktop {
         let Some(draft) = self.filter_draft.get(&node.id).cloned() else {
             return base;
         };
-        let focused = self.focused == Some(node.id);
+        let focused = self.focused.values().any(|id| *id == node.id);
         let (before, after) = {
             let draft = draft.borrow();
             let mask = |text: &str| {
