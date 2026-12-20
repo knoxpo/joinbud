@@ -165,11 +165,13 @@ function setVersion(version: string) {
   for (const file of [join(root, 'editors/zed/extension.toml'), ...cargoManifests])
     writeFileSync(file, readFileSync(file, 'utf8').replace(tomlVersion, `version = "${version}"`));
   run(['cargo', 'update', '--workspace', '--offline'], root, nativeEnvironment);
-  run(
-    ['cargo', 'update', '--workspace', '--offline', '--manifest-path', 'editors/zed/Cargo.toml'],
-    root,
-    nativeEnvironment,
-  );
+  // Each Cargo workspace has its own lock file, and CI builds all of them with --locked.
+  for (const manifest of ['editors/zed/Cargo.toml', 'compute/Cargo.toml'])
+    run(
+      ['cargo', 'update', '--workspace', '--offline', '--manifest-path', manifest],
+      root,
+      nativeEnvironment,
+    );
   assert.equal(releaseVersion(), version);
   console.log(`All manifests now at ${version}. Review the diff, then commit and tag v${version}.`);
 }
