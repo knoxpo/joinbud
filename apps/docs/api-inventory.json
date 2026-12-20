@@ -142,6 +142,30 @@
     "examples": ["/docs/examples/native-compat"]
   },
   {
+    "name": "AddWorkspaceOptions",
+    "description": "Where a workspace goes in the tree.",
+    "signature": "export interface AddWorkspaceOptions {\n    parentId?: string;\n    index?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "parentId",
+        "description": "Parent workspace. Omit to add a top-level workspace.",
+        "signature": "parentId?: string;",
+        "notes": []
+      },
+      {
+        "name": "index",
+        "description": "Position among its siblings. Defaults to the end.",
+        "signature": "index?: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "ApiErrorCode",
     "description": "Failure codes shared by both transports: `NOT_FOUND`, `INVALID_INPUT`, `UNAUTHORIZED`,\n`FORBIDDEN`, `CANCELLED`, `DEADLINE_EXCEEDED`, `INTERNAL` and `UNAVAILABLE`. Each code has one\nfixed message.",
     "signature": "export type ApiErrorCode = keyof typeof messages;",
@@ -2803,6 +2827,28 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/rendering-hydration", "/docs/examples/streaming"]
+  },
+  {
+    "name": "createWorkspace",
+    "description": "Build a workspace whose layout is a single tab group.",
+    "signature": "export declare function createWorkspace(workspace: {\n    id: string;\n    title: string;\n    icon?: string;\n    children?: Workspace[];\n    tabs?: Tab[];\n}): Workspace;",
+    "notes": ["@param workspace - ID, title and icon, with optional children and initial tabs."],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack", "/docs/examples/workspace-zed"]
+  },
+  {
+    "name": "createWorkspaceStore",
+    "description": "Create a workspace model. Every top-level workspace is saved to storage under its own key\nafter each change, and restored by ID on the next start.",
+    "signature": "export declare function createWorkspaceStore(options: WorkspaceOptions): WorkspaceStore;",
+    "notes": ["@param options - Initial workspaces, storage and keyboard map."],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack", "/docs/examples/workspace-zed"]
   },
   {
     "name": "currentCompatibilityTarget",
@@ -5661,6 +5707,48 @@
     "examples": []
   },
   {
+    "name": "KeyInput",
+    "description": "The key fields `handleKey` reads; DOM, React and JoinBud Native keyboard events all have them.",
+    "signature": "export interface KeyInput {\n    key: string;\n    metaKey?: boolean;\n    ctrlKey?: boolean;\n    shiftKey?: boolean;\n    altKey?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "key",
+        "description": "The key value, such as `t`, `Tab` or `1`.",
+        "signature": "key: string;",
+        "notes": []
+      },
+      {
+        "name": "metaKey",
+        "description": "Command key on macOS.",
+        "signature": "metaKey?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "ctrlKey",
+        "description": "Control key.",
+        "signature": "ctrlKey?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "shiftKey",
+        "description": "Shift key.",
+        "signature": "shiftKey?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "altKey",
+        "description": "Option or Alt key.",
+        "signature": "altKey?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "knownBadAddons",
     "description": "Native addon packages known not to work in a native worker, with the reason. Each other\naddon builds with a warning.",
     "signature": "knownBadAddons: Readonly<Record<string, string>>",
@@ -6210,6 +6298,17 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "memoryStorage",
+    "description": "A storage that keeps values in memory, for tests and server rendering.",
+    "signature": "export declare function memoryStorage(initial?: Record<string, string>): WorkspaceStorage & {\n    entries: Map<string, string>;\n};",
+    "notes": ["@param initial - Entries to start with."],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack", "/docs/examples/workspace-zed"]
   },
   {
     "name": "mergeSignals",
@@ -9185,6 +9284,30 @@
     ]
   },
   {
+    "name": "OpenTabOptions",
+    "description": "Where `openTab` puts a tab.",
+    "signature": "export interface OpenTabOptions {\n    groupId?: string;\n    background?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "groupId",
+        "description": "Target group. Defaults to the active group of the active workspace.",
+        "signature": "groupId?: string;",
+        "notes": []
+      },
+      {
+        "name": "background",
+        "description": "Open without focusing it.",
+        "signature": "background?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "openWindow",
     "description": "Open `element` in a new OS window. The window shares the app's state: render it from the same\nstores and contexts as the main window. It closes when the user closes it or you call `close`.",
     "signature": "export declare function openWindow(element: ReactNode, options?: NativeWindowOptions): NativeWindowHandle;",
@@ -9246,6 +9369,17 @@
     "signature": "export type OwnerTrail = readonly (readonly [\n    edge: string | null,\n    id: string\n])[];",
     "notes": [],
     "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "Pane",
+    "description": "A node of a workspace layout.",
+    "signature": "export type Pane = Split | TabGroup;",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -10025,6 +10159,22 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/compute-generations"]
+  },
+  {
+    "name": "registerTabKind",
+    "description": "Choose the component that renders every tab of a kind. Register once at startup, before the\nfirst render. Registering a kind again replaces its component.",
+    "signature": "export declare function registerTabKind<Data>(kind: string, component: ComponentType<TabProps<Data>>): () => void;",
+    "notes": [
+      "@typeParam Data - The type of `tab.data` for this kind.",
+      "@param kind - The value of `Tab.kind`.",
+      "@param component - Renders one tab.",
+      "@returns A function that removes the registration."
+    ],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack", "/docs/examples/workspace-zed"]
   },
   {
     "name": "RegistryOptions",
@@ -12021,6 +12171,17 @@
     "examples": []
   },
   {
+    "name": "shortcuts",
+    "description": "The default keyboard map. `Mod` is Command or Control, so each shortcut works on every platform.\n`Mod+Tab` is listed for completeness, but macOS keeps Command+Tab, so use Control+Tab there.",
+    "signature": "shortcuts: Readonly<Record<string, WorkspaceCommand>>",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "signal",
     "description": "Creates an independently owned synchronous value and its observation API.",
     "signature": "export declare function signal<T>(initial: T, options?: SignalOptions<T>): WritableSignal<T>;",
@@ -12181,6 +12342,89 @@
     "examples": []
   },
   {
+    "name": "Split",
+    "description": "Panes laid out side by side (`row`) or stacked (`column`).",
+    "signature": "export interface Split {\n    id: string;\n    direction: 'row' | 'column';\n    sizes: number[];\n    panes: Pane[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Unique across the whole store.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "direction",
+        "description": "`row` puts panes left to right; `column` puts them top to bottom.",
+        "signature": "direction: 'row' | 'column';",
+        "notes": []
+      },
+      {
+        "name": "sizes",
+        "description": "Fraction of the space each pane takes, in pane order. They add up to 1.",
+        "signature": "sizes: number[];",
+        "notes": []
+      },
+      {
+        "name": "panes",
+        "description": "Two or more child panes, each a tab group or a nested split.",
+        "signature": "panes: Pane[];",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/workspace-zed"]
+  },
+  {
+    "name": "SplitView",
+    "description": "Panes side by side or stacked, with a divider between each pair. Drag a divider with the mouse,\nor focus it and use the arrow keys, to resize the panes next to it.",
+    "signature": "export declare function SplitView(props: SplitViewProps): import(\"react\").JSX.Element;",
+    "notes": ["@param props - The split, a pane renderer, skin and classes."],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-zed"]
+  },
+  {
+    "name": "SplitViewProps",
+    "description": "Props of `SplitView`.",
+    "signature": "export interface SplitViewProps {\n    split: Split;\n    renderPane: (pane: Pane) => ReactNode;\n    skin?: WorkspaceSkin;\n    className?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "split",
+        "description": "The split to draw.",
+        "signature": "split: Split;",
+        "notes": []
+      },
+      {
+        "name": "renderPane",
+        "description": "Draws each child pane.",
+        "signature": "renderPane: (pane: Pane) => ReactNode;",
+        "notes": []
+      },
+      {
+        "name": "skin",
+        "description": "Drawing style. `native` currently renders as `html`.",
+        "signature": "skin?: WorkspaceSkin;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Classes added to the container.",
+        "signature": "className?: string;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/workspace-zed"]
+  },
+  {
     "name": "store",
     "description": "Create an independent structured store over the signal graph.",
     "signature": "export declare function store<T extends object>(initial: T): Store<T>;",
@@ -12293,6 +12537,216 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "Tab",
+    "description": "One open document, chat or view inside a tab group.",
+    "signature": "export interface Tab<Data = unknown> {\n    id: string;\n    title: string;\n    kind: string;\n    data: Data;\n    dirty?: boolean;\n    pinned?: boolean;\n}",
+    "notes": ["@typeParam Data - The type of `data`."],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Unique across the whole store. Opening a tab with an existing ID focuses that tab instead.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "title",
+        "description": "Label shown on the tab.",
+        "signature": "title: string;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "Selects the component registered with `registerTabKind` for this tab.",
+        "signature": "kind: string;",
+        "notes": []
+      },
+      {
+        "name": "data",
+        "description": "App data for the tab's component. Keep it JSON-serializable so the tab can be persisted.",
+        "signature": "data: Data;",
+        "notes": []
+      },
+      {
+        "name": "dirty",
+        "description": "Unsaved changes. The default tab bar shows a dot instead of the close button.",
+        "signature": "dirty?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "pinned",
+        "description": "Pinned tabs stay before unpinned ones and have no close button in the default tab bar.",
+        "signature": "pinned?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "TabBar",
+    "description": "A row of tabs. Click to focus, use the close button to close, and drag to reorder or to move a\ntab into another group's bar. Pinned tabs show no close button; dirty tabs show a dot.",
+    "signature": "export declare function TabBar(props: TabBarProps): import(\"react\").JSX.Element | null;",
+    "notes": ["@param props - Group, skin, classes and slots."],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack"]
+  },
+  {
+    "name": "TabBarProps",
+    "description": "Props of `TabBar`.",
+    "signature": "export interface TabBarProps {\n    groupId?: string;\n    skin?: WorkspaceSkin;\n    className?: string;\n    renderTab?: (tab: Tab, state: {\n        active: boolean;\n        focus: () => void;\n        close: () => void;\n    }) => ReactNode;\n    actions?: ReactNode;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "groupId",
+        "description": "The group to show. Defaults to the active group.",
+        "signature": "groupId?: string;",
+        "notes": []
+      },
+      {
+        "name": "skin",
+        "description": "Drawing style. `native` currently renders as `html`.",
+        "signature": "skin?: WorkspaceSkin;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Classes added to the bar.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "renderTab",
+        "description": "Replace how one tab looks. The bar keeps focus, drag and drop and the tab role.",
+        "signature": "renderTab?: (tab: Tab, state: {\n    active: boolean;\n    focus: () => void;\n    close: () => void;\n}) => ReactNode;",
+        "notes": [
+          "@param tab - The tab.",
+          "@param state - Whether it is active, and functions that focus and close it."
+        ]
+      },
+      {
+        "name": "actions",
+        "description": "Extra controls at the end of the bar, such as a new tab or split button.",
+        "signature": "actions?: ReactNode;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "TabGroup",
+    "description": "A pane holding a row of tabs, one of them active.",
+    "signature": "export interface TabGroup {\n    id: string;\n    tabs: Tab[];\n    activeId: string | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Unique across the whole store.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "tabs",
+        "description": "Tabs in display order: pinned tabs first.",
+        "signature": "tabs: Tab[];",
+        "notes": []
+      },
+      {
+        "name": "activeId",
+        "description": "The tab whose content shows, or `null` when the group is empty.",
+        "signature": "activeId: string | null;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/workspace-zed"]
+  },
+  {
+    "name": "TabInput",
+    "description": "What `openTab` needs: a tab without an ID gets a generated one, and data defaults to `null`.",
+    "signature": "export type TabInput<Data = unknown> = Omit<Tab<Data>, 'id' | 'data'> & {\n    id?: string;\n    data?: Data;\n};",
+    "notes": ["@typeParam Data - The type of `data`."],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "TabPanel",
+    "description": "The content of a group's active tab, drawn by the component registered for its kind. Only the\nactive tab is mounted, so keep state that must survive a tab switch in `tab.data` or a store.",
+    "signature": "export declare function TabPanel(props: TabPanelProps): import(\"react\").JSX.Element;",
+    "notes": ["@param props - Group, classes and empty state."],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack"]
+  },
+  {
+    "name": "TabPanelProps",
+    "description": "Props of `TabPanel`.",
+    "signature": "export interface TabPanelProps {\n    groupId?: string;\n    className?: string;\n    empty?: ReactNode;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "groupId",
+        "description": "The group whose active tab to show. Defaults to the active group.",
+        "signature": "groupId?: string;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Classes added to the panel.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "empty",
+        "description": "Shown when the group has no tabs.",
+        "signature": "empty?: ReactNode;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "TabProps",
+    "description": "Props that a registered tab component receives.",
+    "signature": "export interface TabProps<Data = unknown> {\n    tab: Tab<Data>;\n    groupId: string;\n}",
+    "notes": ["@typeParam Data - The type of `tab.data`."],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "tab",
+        "description": "The tab to render. Read `tab.data` for its content.",
+        "signature": "tab: Tab<Data>;",
+        "notes": []
+      },
+      {
+        "name": "groupId",
+        "description": "The group that shows the tab.",
+        "signature": "groupId: string;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/workspace-slack", "/docs/examples/workspace-zed"]
   },
   {
     "name": "token",
@@ -12649,6 +13103,17 @@
     "examples": ["/docs/examples/reactivity", "/docs/examples/signals-effects"]
   },
   {
+    "name": "useActiveTab",
+    "description": "The focused tab of the active workspace.",
+    "signature": "export declare function useActiveTab(): Tab | undefined;",
+    "notes": [],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack"]
+  },
+  {
     "name": "useField",
     "description": "Subscribe a React control to a form node without taking ownership of its logical lifetime.",
     "signature": "export declare function useField<T, TData = unknown>(node: FormNode<T, TData>): FieldBinding<T, TData>;",
@@ -12971,6 +13436,36 @@
     ]
   },
   {
+    "name": "useTabs",
+    "description": "A tab group and its tabs.",
+    "signature": "export declare function useTabs(groupId?: string): {\n    group: TabGroup | undefined;\n    tabs: Tab[];\n    activeId: string | null;\n};",
+    "notes": ["@param groupId - Defaults to the active group of the active workspace."],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [
+      {
+        "name": "return.group",
+        "description": "The group, or `undefined` when there is none.",
+        "signature": "group: TabGroup | undefined;",
+        "notes": []
+      },
+      {
+        "name": "return.tabs",
+        "description": "Its tabs in display order.",
+        "signature": "tabs: Tab[];",
+        "notes": []
+      },
+      {
+        "name": "return.activeId",
+        "description": "The active tab's ID.",
+        "signature": "activeId: string | null;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/workspace-slack"]
+  },
+  {
     "name": "useTextInput",
     "description": "Bind a string field to a text, date or password input with composition-aware user edits.",
     "signature": "export declare function useTextInput(field: FieldBinding<string>): InputHTMLAttributes<HTMLInputElement>;",
@@ -13005,6 +13500,17 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/native-windows"]
+  },
+  {
+    "name": "useWorkspace",
+    "description": "The nearest store and its current state. Throws outside a `WorkspaceProvider`.",
+    "signature": "export declare function useWorkspace(): WorkspaceView;",
+    "notes": [],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack"]
   },
   {
     "name": "validateWith",
@@ -13180,6 +13686,579 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
+    "examples": []
+  },
+  {
+    "name": "Workspace",
+    "description": "A project, organisation, channel or any other context with its own layout of panes and tabs.\nWorkspaces nest to any depth through `children`.",
+    "signature": "export interface Workspace {\n    id: string;\n    title: string;\n    icon?: string;\n    children: Workspace[];\n    layout: Pane;\n    activeGroupId?: string;\n    activeChildId?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Unique across the whole store.",
+        "signature": "id: string;",
+        "notes": []
+      },
+      {
+        "name": "title",
+        "description": "Name shown in the switcher.",
+        "signature": "title: string;",
+        "notes": []
+      },
+      {
+        "name": "icon",
+        "description": "Short text or emoji shown in the switcher. Defaults to the title's first letter.",
+        "signature": "icon?: string;",
+        "notes": []
+      },
+      {
+        "name": "children",
+        "description": "Nested workspaces, such as the channels of an organisation.",
+        "signature": "children: Workspace[];",
+        "notes": []
+      },
+      {
+        "name": "layout",
+        "description": "The panes and tabs of this workspace.",
+        "signature": "layout: Pane;",
+        "notes": []
+      },
+      {
+        "name": "activeGroupId",
+        "description": "The tab group that receives new tabs and keyboard commands. Defaults to the first group.",
+        "signature": "activeGroupId?: string;",
+        "notes": []
+      },
+      {
+        "name": "activeChildId",
+        "description": "The child that was active last, reopened when the workspace is switched to again.",
+        "signature": "activeChildId?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceCommand",
+    "description": "Commands that the keyboard map can run. `tab1` to `tab8` select by position; `tab9` selects the last tab.",
+    "signature": "export type WorkspaceCommand = 'newTab' | 'closeTab' | 'nextTab' | 'previousTab' | `tab${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceComponents",
+    "description": "Components that `WorkspaceView` draws, each replaceable.",
+    "signature": "export interface WorkspaceComponents {\n    Switcher?: ComponentType<WorkspaceSwitcherProps> | null;\n    TabBar?: ComponentType<TabBarProps>;\n    TabPanel?: ComponentType<TabPanelProps>;\n    SplitView?: ComponentType<SplitViewProps>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "Switcher",
+        "description": "The sidebar. Set to `null` to hide it.",
+        "signature": "Switcher?: ComponentType<WorkspaceSwitcherProps> | null;",
+        "notes": []
+      },
+      {
+        "name": "TabBar",
+        "description": "The tab row of each group.",
+        "signature": "TabBar?: ComponentType<TabBarProps>;",
+        "notes": []
+      },
+      {
+        "name": "TabPanel",
+        "description": "The content of each group.",
+        "signature": "TabPanel?: ComponentType<TabPanelProps>;",
+        "notes": []
+      },
+      {
+        "name": "SplitView",
+        "description": "Splits of the layout.",
+        "signature": "SplitView?: ComponentType<SplitViewProps>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceLocation",
+    "description": "A tab and where it is, as recorded by back and forward history.",
+    "signature": "export interface WorkspaceLocation {\n    workspaceId: string;\n    groupId: string;\n    tabId: string | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "workspaceId",
+        "description": "The workspace that holds the tab.",
+        "signature": "workspaceId: string;",
+        "notes": []
+      },
+      {
+        "name": "groupId",
+        "description": "The tab group that holds the tab.",
+        "signature": "groupId: string;",
+        "notes": []
+      },
+      {
+        "name": "tabId",
+        "description": "The focused tab, or `null` for an empty group.",
+        "signature": "tabId: string | null;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceOptions",
+    "description": "Options of `createWorkspaceStore`.",
+    "signature": "export interface WorkspaceOptions {\n    workspaces: Workspace[];\n    activeId?: string;\n    storage?: WorkspaceStorage | null;\n    storageKey?: string;\n    keymap?: Readonly<Record<string, WorkspaceCommand>>;\n    newTab?: (workspace: Workspace) => TabInput;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "workspaces",
+        "description": "Top-level workspaces to start with. Stored copies with the same ID replace them.",
+        "signature": "workspaces: Workspace[];",
+        "notes": []
+      },
+      {
+        "name": "activeId",
+        "description": "The workspace to show first. Defaults to the stored one, then the first workspace.",
+        "signature": "activeId?: string;",
+        "notes": []
+      },
+      {
+        "name": "storage",
+        "description": "Where to persist each top-level workspace. Defaults to `localStorage` when present; `null` turns persistence off.",
+        "signature": "storage?: WorkspaceStorage | null;",
+        "notes": []
+      },
+      {
+        "name": "storageKey",
+        "description": "Prefix of the storage keys. Defaults to `joinbud.workspace`.",
+        "signature": "storageKey?: string;",
+        "notes": []
+      },
+      {
+        "name": "keymap",
+        "description": "Replaces the default keyboard map.",
+        "signature": "keymap?: Readonly<Record<string, WorkspaceCommand>>;",
+        "notes": []
+      },
+      {
+        "name": "newTab",
+        "description": "Builds the tab that `Mod+T` opens. Without it, `Mod+T` does nothing.",
+        "signature": "newTab?: (workspace: Workspace) => TabInput;",
+        "notes": ["@param workspace - The active workspace."]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceProvider",
+    "description": "Make a workspace store available to `useWorkspace`, `useTabs`, `useActiveTab` and the default UI.",
+    "signature": "export declare function WorkspaceProvider(props: WorkspaceProviderProps): import(\"react\").JSX.Element;",
+    "notes": ["@param props - A store, or options to create one, and the app."],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack", "/docs/examples/workspace-zed"]
+  },
+  {
+    "name": "WorkspaceProviderProps",
+    "description": "Props of `WorkspaceProvider`: an existing store, or the options to create one.",
+    "signature": "export type WorkspaceProviderProps = ({\n    store: WorkspaceStore;\n} | ({\n    store?: undefined;\n} & WorkspaceOptions)) & {\n    children?: ReactNode;\n};",
+    "notes": [],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceSkin",
+    "description": "How the default UI draws tabs and splits. `html` uses plain elements styled with Tailwind\nclasses and works in the browser and in JoinBud Native. `native` is reserved for the host's\nown tab and split widgets; until they ship it renders the same as `html`.",
+    "signature": "export type WorkspaceSkin = 'html' | 'native';",
+    "notes": [],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceState",
+    "description": "Everything a store holds. Treat it as immutable: every change produces a new object.",
+    "signature": "export interface WorkspaceState {\n    workspaces: Workspace[];\n    activeId: string | null;\n    back: WorkspaceLocation[];\n    forward: WorkspaceLocation[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "workspaces",
+        "description": "Top-level workspaces in switcher order.",
+        "signature": "workspaces: Workspace[];",
+        "notes": []
+      },
+      {
+        "name": "activeId",
+        "description": "The workspace on screen, at any depth, or `null` when there is none.",
+        "signature": "activeId: string | null;",
+        "notes": []
+      },
+      {
+        "name": "back",
+        "description": "Earlier locations, most recent last.",
+        "signature": "back: WorkspaceLocation[];",
+        "notes": []
+      },
+      {
+        "name": "forward",
+        "description": "Locations left by going back, most recent last.",
+        "signature": "forward: WorkspaceLocation[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceStorage",
+    "description": "Where the store keeps workspaces between runs. `localStorage` fits as is.",
+    "signature": "export interface WorkspaceStorage {\n    getItem(key: string): string | null;\n    setItem(key: string, value: string): void;\n    removeItem(key: string): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "getItem",
+        "description": "Read a stored value.",
+        "signature": "getItem(key: string): string | null;",
+        "notes": ["@param key - Storage key."]
+      },
+      {
+        "name": "setItem",
+        "description": "Write a value.",
+        "signature": "setItem(key: string, value: string): void;",
+        "notes": ["@param key - Storage key.", "@param value - JSON text."]
+      },
+      {
+        "name": "removeItem",
+        "description": "Delete a value.",
+        "signature": "removeItem(key: string): void;",
+        "notes": ["@param key - Storage key."]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceStore",
+    "description": "A workspace model: the state, operations on it and change notifications.",
+    "signature": "export interface WorkspaceStore {\n    getState(): WorkspaceState;\n    subscribe(listener: () => void): () => void;\n    activeWorkspace(): Workspace | undefined;\n    findWorkspace(id: string): Workspace | undefined;\n    activeGroup(workspaceId?: string): TabGroup | undefined;\n    activeTab(): Tab | undefined;\n    openTab(tab: TabInput, options?: OpenTabOptions): string;\n    focusTab(tabId: string): void;\n    closeTab(tabId?: string): void;\n    updateTab(tabId: string, patch: Partial<Omit<Tab, 'id' | 'pinned'>>): void;\n    moveTab(tabId: string, target: {\n        groupId?: string;\n        index?: number;\n    }): void;\n    pinTab(tabId: string, pinned?: boolean): void;\n    splitPane(groupId?: string, direction?: Split['direction'], tabId?: string): string;\n    closePane(groupId?: string): void;\n    focusPane(groupId: string): void;\n    resizeSplit(splitId: string, sizes: number[]): void;\n    addWorkspace(workspace: Workspace, options?: AddWorkspaceOptions): void;\n    removeWorkspace(id: string): void;\n    switchWorkspace(id: string, exact?: boolean): void;\n    renameWorkspace(id: string, title: string): void;\n    goBack(): void;\n    goForward(): void;\n    run(command: WorkspaceCommand): void;\n    handleKey(event: KeyInput): boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "getState",
+        "description": "The current state.",
+        "signature": "getState(): WorkspaceState;",
+        "notes": []
+      },
+      {
+        "name": "subscribe",
+        "description": "Call a listener after every change.",
+        "signature": "subscribe(listener: () => void): () => void;",
+        "notes": [
+          "@param listener - Called with no arguments.",
+          "@returns A function that removes the listener."
+        ]
+      },
+      {
+        "name": "activeWorkspace",
+        "description": "The workspace on screen.",
+        "signature": "activeWorkspace(): Workspace | undefined;",
+        "notes": []
+      },
+      {
+        "name": "findWorkspace",
+        "description": "Find a workspace at any depth.",
+        "signature": "findWorkspace(id: string): Workspace | undefined;",
+        "notes": ["@param id - Workspace ID."]
+      },
+      {
+        "name": "activeGroup",
+        "description": "The group that receives new tabs in a workspace.",
+        "signature": "activeGroup(workspaceId?: string): TabGroup | undefined;",
+        "notes": ["@param workspaceId - Defaults to the active workspace."]
+      },
+      {
+        "name": "activeTab",
+        "description": "The focused tab of the active workspace.",
+        "signature": "activeTab(): Tab | undefined;",
+        "notes": []
+      },
+      {
+        "name": "openTab",
+        "description": "Open a tab after the active one, or focus it if a tab with its ID is already open anywhere.",
+        "signature": "openTab(tab: TabInput, options?: OpenTabOptions): string;",
+        "notes": [
+          "@param tab - The tab to open.",
+          "@param options - Target group and focus.",
+          "@returns The tab's ID."
+        ]
+      },
+      {
+        "name": "focusTab",
+        "description": "Focus a tab, switching to its workspace and group.",
+        "signature": "focusTab(tabId: string): void;",
+        "notes": ["@param tabId - Tab ID."]
+      },
+      {
+        "name": "closeTab",
+        "description": "Close a tab. Its right neighbour takes focus, then its left one. An empty group closes\nunless it is the workspace's last.",
+        "signature": "closeTab(tabId?: string): void;",
+        "notes": ["@param tabId - Defaults to the active tab."]
+      },
+      {
+        "name": "updateTab",
+        "description": "Change a tab's title, data or dirty flag.",
+        "signature": "updateTab(tabId: string, patch: Partial<Omit<Tab, 'id' | 'pinned'>>): void;",
+        "notes": ["@param tabId - Tab ID.", "@param patch - Fields to replace."]
+      },
+      {
+        "name": "moveTab",
+        "description": "Reorder a tab or move it to another group, in any workspace. Pinned and unpinned tabs\nstay apart: the index is clamped to the tab's section.",
+        "signature": "moveTab(tabId: string, target: {\n    groupId?: string;\n    index?: number;\n}): void;",
+        "notes": [
+          "@param tabId - Tab ID.",
+          "@param target - Destination group (defaults to the tab's own) and index in it (defaults to the end)."
+        ]
+      },
+      {
+        "name": "pinTab",
+        "description": "Pin or unpin a tab. It moves to the end of the pinned tabs, or to the start of the unpinned ones.",
+        "signature": "pinTab(tabId: string, pinned?: boolean): void;",
+        "notes": ["@param tabId - Tab ID.", "@param pinned - Defaults to `true`."]
+      },
+      {
+        "name": "splitPane",
+        "description": "Split a group in two and focus the new group.",
+        "signature": "splitPane(groupId?: string, direction?: Split['direction'], tabId?: string): string;",
+        "notes": [
+          "@param groupId - Group to split. Defaults to the active group.",
+          "@param direction - `row` adds the new group to the right; `column` adds it below.",
+          "@param tabId - A tab to move into the new group. Without it the new group starts empty.",
+          "@returns The new group's ID."
+        ]
+      },
+      {
+        "name": "closePane",
+        "description": "Close a group with its tabs. The last group of a workspace is emptied instead.",
+        "signature": "closePane(groupId?: string): void;",
+        "notes": ["@param groupId - Defaults to the active group."]
+      },
+      {
+        "name": "focusPane",
+        "description": "Make a group the active one, switching to its workspace.",
+        "signature": "focusPane(groupId: string): void;",
+        "notes": ["@param groupId - Group ID."]
+      },
+      {
+        "name": "resizeSplit",
+        "description": "Set the sizes of a split's panes. They are normalised to add up to 1.",
+        "signature": "resizeSplit(splitId: string, sizes: number[]): void;",
+        "notes": ["@param splitId - Split ID.", "@param sizes - One positive number per pane."]
+      },
+      {
+        "name": "addWorkspace",
+        "description": "Add a workspace.",
+        "signature": "addWorkspace(workspace: Workspace, options?: AddWorkspaceOptions): void;",
+        "notes": [
+          "@param workspace - The workspace with its children and layout.",
+          "@param options - Parent and position."
+        ]
+      },
+      {
+        "name": "removeWorkspace",
+        "description": "Remove a workspace with its children and their stored copies.",
+        "signature": "removeWorkspace(id: string): void;",
+        "notes": ["@param id - Workspace ID."]
+      },
+      {
+        "name": "switchWorkspace",
+        "description": "Show a workspace. A workspace with children reopens the child that was active in it last,\nunless `exact` is set.",
+        "signature": "switchWorkspace(id: string, exact?: boolean): void;",
+        "notes": [
+          "@param id - Workspace ID.",
+          "@param exact - Show this workspace's own layout even when it has an active child."
+        ]
+      },
+      {
+        "name": "renameWorkspace",
+        "description": "Rename a workspace.",
+        "signature": "renameWorkspace(id: string, title: string): void;",
+        "notes": ["@param id - Workspace ID.", "@param title - New title."]
+      },
+      {
+        "name": "goBack",
+        "description": "Go to the previous location in history, skipping ones whose tab or group is gone.",
+        "signature": "goBack(): void;",
+        "notes": []
+      },
+      {
+        "name": "goForward",
+        "description": "Go to the next location in history.",
+        "signature": "goForward(): void;",
+        "notes": []
+      },
+      {
+        "name": "run",
+        "description": "Run a keyboard command on the active group.",
+        "signature": "run(command: WorkspaceCommand): void;",
+        "notes": ["@param command - Command name."]
+      },
+      {
+        "name": "handleKey",
+        "description": "Run the command bound to a key press.",
+        "signature": "handleKey(event: KeyInput): boolean;",
+        "notes": [
+          "@param event - A keyboard event or its key fields.",
+          "@returns Whether a command ran; call `preventDefault()` when it did."
+        ]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceSwitcher",
+    "description": "A Slack-like sidebar: a rail with the top-level workspaces and, when the active one has\nchildren, a list of them nested to any depth.",
+    "signature": "export declare function WorkspaceSwitcher(props: WorkspaceSwitcherProps): import(\"react\").JSX.Element;",
+    "notes": ["@param props - Classes and an optional item renderer."],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-slack"]
+  },
+  {
+    "name": "WorkspaceSwitcherProps",
+    "description": "Props of `WorkspaceSwitcher`.",
+    "signature": "export interface WorkspaceSwitcherProps {\n    className?: string;\n    renderItem?: (workspace: Workspace, state: {\n        active: boolean;\n        topLevel: boolean;\n        select: () => void;\n    }) => ReactNode;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "className",
+        "description": "Classes added to the sidebar.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "renderItem",
+        "description": "Replace how one workspace entry looks. The switcher still handles nesting.",
+        "signature": "renderItem?: (workspace: Workspace, state: {\n    active: boolean;\n    topLevel: boolean;\n    select: () => void;\n}) => ReactNode;",
+        "notes": [
+          "@param workspace - The entry's workspace.",
+          "@param state - Whether it is on screen or contains the one on screen, and a function that switches to it."
+        ]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceView",
+    "description": "What `useWorkspace` returns.",
+    "signature": "export interface WorkspaceView {\n    store: WorkspaceStore;\n    state: WorkspaceState;\n    workspace: Workspace | undefined;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace/react",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "store",
+        "description": "The store, for operations such as `openTab` and `switchWorkspace`.",
+        "signature": "store: WorkspaceStore;",
+        "notes": []
+      },
+      {
+        "name": "state",
+        "description": "The current state. The component re-renders when it changes.",
+        "signature": "state: WorkspaceState;",
+        "notes": []
+      },
+      {
+        "name": "workspace",
+        "description": "The workspace on screen.",
+        "signature": "workspace: Workspace | undefined;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "WorkspaceView",
+    "description": "The whole window: the switcher, then the active workspace's panes, each with a tab bar and the\nactive tab's content. Clicking a pane makes it the active group, and the keyboard map runs\nwhile focus is inside.",
+    "signature": "export declare function WorkspaceView(props: WorkspaceViewProps): import(\"react\").JSX.Element;",
+    "notes": ["@param props - Skin, classes and replacement components."],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/workspace-zed"]
+  },
+  {
+    "name": "WorkspaceViewProps",
+    "description": "Props of `WorkspaceView`.",
+    "signature": "export interface WorkspaceViewProps {\n    skin?: WorkspaceSkin;\n    className?: string;\n    components?: WorkspaceComponents;\n    tabActions?: (group: TabGroup) => ReactNode;\n}",
+    "notes": [],
+    "packageName": "@joinbud/workspace/ui",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "skin",
+        "description": "Drawing style for tabs and splits. `native` currently renders as `html`.",
+        "signature": "skin?: WorkspaceSkin;",
+        "notes": []
+      },
+      {
+        "name": "className",
+        "description": "Classes added to the outer element.",
+        "signature": "className?: string;",
+        "notes": []
+      },
+      {
+        "name": "components",
+        "description": "Replacement components.",
+        "signature": "components?: WorkspaceComponents;",
+        "notes": []
+      },
+      {
+        "name": "tabActions",
+        "description": "Extra controls at the end of every tab bar.",
+        "signature": "tabActions?: (group: TabGroup) => ReactNode;",
+        "notes": []
+      }
+    ],
     "examples": []
   },
   {

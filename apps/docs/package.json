@@ -32,6 +32,7 @@
     "@joinbud/ssr": "workspace:*",
     "@joinbud/store": "workspace:*",
     "@joinbud/vite": "workspace:*",
+    "@joinbud/workspace": "workspace:*",
     "flexsearch": "0.8.212",
     "fumadocs-core": "16.20.4",
     "fumadocs-ui": "16.20.4",

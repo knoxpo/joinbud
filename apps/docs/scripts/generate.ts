@@ -132,6 +132,7 @@ const exampleTopics: Record<string, string[]> = {
     'rendering-hydration',
     'rendering-routes',
   ],
+  Workspaces: ['workspace-zed', 'workspace-slack'],
   Compiler: ['compiler-build', 'bun-build', 'native-analysis', 'hot-replacement'],
   Native: [
     'native-mount',
@@ -215,6 +216,8 @@ const exampleTitles: Record<string, string> = {
   'rendering-document': 'Streaming a document',
   'rendering-hydration': 'Transfer and hydration',
   'rendering-routes': 'Server-rendered routes',
+  'workspace-zed': 'Projects, panes and tabs like Zed',
+  'workspace-slack': 'Organisations, channels and chat tabs like Slack',
   'native-mount': 'Mounting React for a native window',
   'native-dom': 'Forms, events, the DOM and portals in a native window',
   'native-windows': 'Windows, a web view with a message bridge, and native tabs',
@@ -399,6 +402,10 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/bun': 'The Bun bundler plugin and production build.',
   '@joinbud/bun/serve': "The plugin for Bun's development server.",
   '@joinbud/devtools': 'Runtime inspection and hot service replacement.',
+  '@joinbud/workspace':
+    'Workspaces, split panes and tabs, with history, shortcuts and persistence.',
+  '@joinbud/workspace/react': 'Provide a workspace store and read it from React components.',
+  '@joinbud/workspace/ui': 'A replaceable switcher, tab bar and split view for web and native.',
   '@joinbud/native-api': 'Typed API routes, handlers and clients for local and HTTP calls.',
   '@joinbud/native-compat': 'Import checks and conformance evidence for native builds.',
   '@joinbud/native-joinbud': 'Routing, services and form bindings for native React components.',
