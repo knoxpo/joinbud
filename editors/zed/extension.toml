@@ -1,6 +1,6 @@
 id = "joinbud-lsp"
 name = "Joinbud"
-version = "0.3.0"
+version = "0.4.0"
 schema_version = 1
 authors = ["Joinbud contributors"]
 description = "Starts the native Joinbud language server for TypeScript, TSX and the Rust files of compute crates."

@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/native-react",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "React renderer and mount API for the JoinBud Native GPUI host",
   "license": "MIT OR Apache-2.0",
   "repository": {

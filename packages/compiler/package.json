@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/compiler",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Host adapter for the native Joinbud compiler: framed protocol client and generated route contracts.",
   "license": "MIT OR Apache-2.0",
   "repository": {
