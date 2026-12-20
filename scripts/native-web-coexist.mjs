@@ -5,6 +5,7 @@ import { cp, lstat, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { computePackages } from './native-stage2.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const artifacts = resolve(process.argv[2] ?? join(root, 'dist', 'native', 'stage2'));
@@ -18,12 +19,15 @@ const env = {
 };
 const tarballs = new Map(
   await Promise.all(
-    ['native', 'native-react', 'native-types', 'native-compat'].map(async (name) => {
-      const { version } = JSON.parse(
-        await readFile(join(root, 'packages', name, 'package.json'), 'utf8'),
-      );
-      return [`@joinbud/${name}`, join(artifacts, `joinbud-${name}-${version}.tgz`)];
-    }),
+    // @joinbud/native depends on the compute packages, which must come from the same release.
+    ['native', 'native-react', 'native-types', 'native-compat', ...computePackages].map(
+      async (name) => {
+        const { version } = JSON.parse(
+          await readFile(join(root, 'packages', name, 'package.json'), 'utf8'),
+        );
+        return [`@joinbud/${name}`, join(artifacts, `joinbud-${name}-${version}.tgz`)];
+      },
+    ),
   ),
 );
 

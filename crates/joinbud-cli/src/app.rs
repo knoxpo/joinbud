@@ -16,9 +16,18 @@ use super::native::{self, Target};
 const PACKAGES: &[&str] = &[
     "signals", "di", "react", "router", "compiler", "vite", "bun",
 ];
-/// `native-types` and `native-compat` are dependencies of `native`; listing them lets a local
-/// archive install pin every package of the native graph.
-const NATIVE_PACKAGES: &[&str] = &["native-react", "native", "native-types", "native-compat"];
+/// `native-types`, `native-compat` and the compute packages are dependencies of `native`; listing
+/// them lets a local archive install pin every package of the native graph to one release.
+const NATIVE_PACKAGES: &[&str] = &[
+    "native-react",
+    "native",
+    "native-types",
+    "native-compat",
+    "compiler",
+    "compute",
+    "resource",
+    "signals",
+];
 const NATIVE_FILES: &[(&str, &str)] = &[
     ("src/App.tsx", include_str!("../templates/native/App.tsx")),
     (
@@ -383,6 +392,8 @@ fn dependency_section(pkg: &str) -> &'static str {
         "native",
         "native-types",
         "native-compat",
+        "compute",
+        "resource",
     ]
     .contains(&pkg)
     {
