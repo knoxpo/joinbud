@@ -19,7 +19,8 @@ const MESSAGE_LIMIT: usize = 1 << 20;
 /// `window.joinbud` in every page. The host only accepts and delivers messages for pages on
 /// allowed origins, so a page elsewhere can call it without effect.
 const BRIDGE: &str = r#"(() => {
-  if (window.joinbud) return;
+  // Frames inside the page get no bridge; only the page itself talks to the app.
+  if (window.joinbud || window !== window.top) return;
   const listeners = new Set();
   Object.defineProperty(window, 'joinbud', {
     value: Object.freeze({
@@ -115,12 +116,15 @@ impl WebViews {
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Some(entry) = self.views.get(&id)
             && let Ok(url) = entry.view.url()
-            && is_allowed(&entry.allowed.borrow(), &url)
+            && let Some(origin) = origin(&url)
+            && entry.allowed.borrow().contains(&origin)
         {
-            // JSON is a JavaScript expression, so the value needs no further escaping.
-            let _ = entry
-                .view
-                .evaluate_script(&format!("window.joinbud&&window.joinbud._receive({data})"));
+            // The page may navigate before the script runs, so the script checks the origin
+            // again. JSON is a JavaScript expression, so neither value needs more escaping.
+            let origin = serde_json::Value::String(origin);
+            let _ = entry.view.evaluate_script(&format!(
+                "if(location.origin==={origin}&&window.joinbud)window.joinbud._receive({data})"
+            ));
         }
     }
 
@@ -165,7 +169,10 @@ impl WebViews {
         let navigation = (allowed.clone(), events.clone());
         let popup = events.clone();
         let load = events.clone();
-        let ipc = (allowed.clone(), events.clone());
+        // The main page's address, so a message also needs the page around its sender allowed.
+        let page = Rc::new(RefCell::new(src.to_owned()));
+        let loading = page.clone();
+        let ipc = (allowed.clone(), events.clone(), page);
         let built = wry::WebViewBuilder::new()
             .with_url(src)
             .with_bounds(rect)
@@ -188,15 +195,21 @@ impl WebViews {
                 );
                 wry::NewWindowResponse::Deny
             })
-            .with_on_page_load_handler(move |event, url| {
-                if matches!(event, wry::PageLoadEvent::Finished) {
+            .with_on_page_load_handler(move |event, url| match event {
+                wry::PageLoadEvent::Started => *loading.borrow_mut() = url,
+                wry::PageLoadEvent::Finished => {
                     load.send(EventKind::Load { url }, "webview");
                 }
             })
             .with_ipc_handler(move |request| {
                 let url = request.uri().to_string();
                 let body = request.body();
-                if body.len() > MESSAGE_LIMIT || !is_allowed(&ipc.0.borrow(), &url) {
+                let allowed = ipc.0.borrow();
+                // `url` is the sending frame's own address; the page holding it must be allowed too.
+                if body.len() > MESSAGE_LIMIT
+                    || !is_allowed(&allowed, &url)
+                    || !is_allowed(&allowed, &ipc.2.borrow())
+                {
                     return;
                 }
                 if let Ok(data) = serde_json::from_str(body) {

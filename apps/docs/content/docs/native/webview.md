@@ -53,7 +53,7 @@ A web view runs someone else's code next to your app, so it is shut in by defaul
 
 - **Navigation stays on allowed origins.** The origin of `src` is allowed, and so is every entry of `allowedOrigins`. An origin is the scheme, host and port: `https://example.com` does not allow `https://example.com.evil.test` or `http://example.com`. Other navigations are blocked, and `onNavigate` hears about them with `allowed: false`, so the app can open them in the default browser.
 - **Pages cannot open windows.** A link with `target="_blank"` or a `window.open` call is blocked and reported through `onNavigate`.
-- **Messages only cross on allowed origins.** The host drops a message from a page on any other origin, and does not deliver `postMessage` to one.
+- **Messages only cross on allowed origins.** Only the page itself gets `window.joinbud`, not frames inside it. The host drops a message unless both the page and the frame that sent it are on allowed origins, and a `postMessage` from the app is only delivered if the page is still on the allowed origin when the message arrives.
 - **The page gets nothing else.** It cannot call your handlers, read files or reach Node.js or Bun. It gets exactly what your `onMessage` handler chooses to do with its messages. Treat message data as untrusted input and check it before acting on it.
 - **Only web addresses load.** `file:`, `javascript:` and other schemes are refused.
 
