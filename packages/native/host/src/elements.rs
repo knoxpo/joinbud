@@ -534,11 +534,11 @@ impl Desktop {
         };
         let width = node.props.get("width").and_then(|v| v.as_f64());
         let height = node.props.get("height").and_then(|v| v.as_f64());
-        let source: gpui::ImageSource = if src.starts_with("http://") || src.starts_with("https://")
-        {
-            SharedString::from(src.to_owned()).into()
-        } else {
-            std::path::PathBuf::from(src.trim_start_matches("file://")).into()
+        let Some(source) = image_source(src, std::env::current_dir().ok().as_deref()) else {
+            if self.trace {
+                eprintln!("gpui img: refused src {src:?}; use https:// or a path inside the app");
+            }
+            return div().id(node.id).into_any_element();
         };
         let element = div()
             .id(node.id)
@@ -852,6 +852,30 @@ fn options(node: &Node) -> Vec<(String, String, bool)> {
     found
 }
 
+/// Where an `img` may load from: an `http(s)` address, or a relative path that stays inside the
+/// app folder after resolving links. Absolute and UNC paths, `..` escapes and other schemes are
+/// refused, so app content cannot read arbitrary files or reach network shares.
+fn image_source(src: &str, root: Option<&std::path::Path>) -> Option<gpui::ImageSource> {
+    if src.starts_with("https://") || src.starts_with("http://") {
+        return Some(SharedString::from(src.to_owned()).into());
+    }
+    if src.contains(':') || src.starts_with('\\') || src.starts_with('/') {
+        return None;
+    }
+    let relative = std::path::Path::new(src);
+    if relative.components().any(|part| {
+        !matches!(
+            part,
+            std::path::Component::Normal(_) | std::path::Component::CurDir
+        )
+    }) {
+        return None;
+    }
+    let root = root?.canonicalize().ok()?;
+    let path = root.join(relative).canonicalize().ok()?;
+    path.starts_with(&root).then(|| path.into())
+}
+
 /// GPUI key names to `KeyboardEvent.key` values.
 pub(crate) fn dom_key(key: &str) -> String {
     match key {
@@ -888,6 +912,29 @@ impl FilterDraft {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn images_load_only_from_the_web_or_inside_the_app() {
+        let root = std::env::temp_dir().join(format!("joinbud-img-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(root.join("assets/logo.png"), b"png").unwrap();
+        assert!(image_source("https://example.com/a.png", None).is_some());
+        assert!(image_source("assets/logo.png", Some(&root)).is_some());
+        assert!(image_source("./assets/logo.png", Some(&root)).is_some());
+        for refused in [
+            "/etc/passwd",
+            "file:///etc/passwd",
+            "../secret.png",
+            "assets/../../secret.png",
+            r"\\server\share\a.png",
+            r"C:\a.png",
+            "data:image/png;base64,AAAA",
+            "assets/missing.png",
+        ] {
+            assert!(image_source(refused, Some(&root)).is_none(), "{refused}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn keys_use_dom_names() {
