@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
 const columns = ['Order', 'Customer', 'Status', 'Total'];
 const milestones = ['Received', 'Packed', 'Shipped', 'Delivered'];
@@ -27,7 +28,8 @@ function byLabel(node, accessibilityLabel) {
   return match;
 }
 
-/** Exercise the hybrid two-pane fixture built from verified, installed native tarballs. */
+/** Exercise the hybrid two-pane fixture built from verified, installed native tarballs. Its
+ * order totals come from the `pricing` Rust compute crate, through the build's compute-server. */
 export async function verifyOrdersDeskWorker({ cwd, env }) {
   const output = join(cwd, '.joinbud', 'native');
   async function readJson(path) {
@@ -39,7 +41,26 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
   assert.equal(manifest.profile, 'hybrid');
   assert.equal(manifest.platform, `${process.platform}-${process.arch}`);
   assert.equal(manifest.renderer.name, 'gpui');
-  assert.equal(manifest.rust.export, 'subtotal');
+  assert.equal(manifest.rust.export, undefined);
+  assert.deepEqual(manifest.rust.compute.exports, ['pricing#subtotal']);
+  assert.deepEqual(manifest.rust.compute.crates, [{ module: 'pricing', source: 'crates/pricing' }]);
+  const server = join(directory, manifest.rust.compute.server);
+
+  // The compute-server answers the same calls the worker makes, through @joinbud/compute.
+  const compute = (file) =>
+    import(pathToFileURL(join(cwd, 'node_modules', '@joinbud', 'compute', 'dist', file)).href);
+  const [{ call }, { provideComputeProcess }] = await Promise.all([
+    compute('index.js'),
+    compute('process.js'),
+  ]);
+  const process_ = provideComputeProcess(server);
+  const subtotal = (...args) => call('pricing#subtotal', [['u32', 'u32'], 'u32', 'string'], args);
+  try {
+    assert.equal(await subtotal(2, 1_375), 2_750);
+    await assert.rejects(subtotal(4_294_967_295, 2), { code: 'DOMAIN_ERROR', message: 'overflow' });
+  } finally {
+    process_.close();
+  }
   assert(
     !manifest.javascript.packages.some(({ name }) =>
       [
@@ -54,8 +75,7 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
     'Standalone orders desk contains optional adapter or web runtime packages',
   );
 
-  const calculator = join(directory, manifest.rust.calculator);
-  const worker = spawn('node', [join(directory, manifest.javascript.worker), calculator], {
+  const worker = spawn(manifest.runtime.name, [join(directory, manifest.javascript.worker)], {
     cwd,
     env,
     stdio: ['pipe', 'pipe', 'inherit'],
@@ -75,6 +95,14 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
     assert(frame.revision > lastRevision, 'Worker revision did not advance');
     lastRevision = frame.revision;
     return frame;
+  }
+
+  // The total is computed in Rust after a selection renders, so a selection commits twice.
+  async function settled() {
+    for (;;) {
+      const frame = await commit();
+      if (!label({ children: frame.children }).includes('Calculating…')) return frame;
+    }
   }
 
   function send(frame, node, event) {
@@ -110,17 +138,7 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
 
   function order(state, id, customer, status, quantity, unitPriceCents) {
     const { table, detail } = state;
-    const result = spawnSync(calculator, [String(quantity), String(unitPriceCents)], {
-      cwd,
-      env,
-      encoding: 'utf8',
-      timeout: 5_000,
-    });
-    if (result.error) throw result.error;
-    assert.equal(result.status, 0, result.stderr);
-    const rustTotal = Number(result.stdout.trim());
-    assert.equal(rustTotal, quantity * unitPriceCents);
-    const total = money.format(rustTotal / 100);
+    const total = money.format((quantity * unitPriceCents) / 100);
     assert.equal(table.selectedId, id);
     assert.deepEqual(table.rows.find((row) => row.id === id)?.cells, [id, customer, status, total]);
     const details = label(detail);
@@ -138,42 +156,42 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
   }
 
   try {
-    const first = await commit();
+    const first = await settled();
     const initial = panes(first, 12_000, '');
     assert.equal(new Set(initial.table.rows.map(({ id }) => id)).size, 12_000);
     assert.equal(initial.table.rows.at(-1).id, 'JB-12000');
     order(initial, 'JB-00001', 'Aurora Supply', 'Received', 1, 1_250);
 
     send(first, initial.table, { kind: 'select', rowId: 'JB-00002' });
-    const selectedFrame = await commit();
+    const selectedFrame = await settled();
     const selected = panes(selectedFrame, 12_000, '');
     order(selected, 'JB-00002', 'Riverbend Goods', 'Packed', 2, 1_375);
 
     send(selectedFrame, selected.filter, { kind: 'input', value: ' JB-0000 ' });
-    const keptFrame = await commit();
+    const keptFrame = await settled();
     const kept = panes(keptFrame, 9, ' JB-0000 ');
     assert.equal(kept.table.selectedId, 'JB-00002');
 
     send(keptFrame, kept.filter, { kind: 'input', value: 'jb-08427' });
-    const uniqueFrame = await commit();
+    const uniqueFrame = await settled();
     const unique = panes(uniqueFrame, 1, 'jb-08427');
     order(unique, 'JB-08427', 'Meridian Labs', 'Shipped', 3, 1_500);
 
     const theme = byLabel(unique.header, 'Switch to dark mode');
     assert.equal(label(theme), 'Dark mode');
     send(uniqueFrame, theme, { kind: 'click' });
-    const darkFrame = await commit();
+    const darkFrame = await settled();
     const dark = panes(darkFrame, 1, 'jb-08427', 'dark');
     assert.equal(dark.table.selectedId, 'JB-08427');
     assert.equal(label(byLabel(dark.header, 'Switch to light mode')), 'Light mode');
 
     send(darkFrame, dark.filter, { kind: 'input', value: '' });
-    const clearedFrame = await commit();
+    const clearedFrame = await settled();
     const cleared = panes(clearedFrame, 12_000, '', 'dark');
     assert.equal(cleared.table.selectedId, 'JB-08427');
 
     send(clearedFrame, cleared.filter, { kind: 'input', value: 'invalid order id' });
-    const empty = panes(await commit(), 0, 'invalid order id', 'dark');
+    const empty = panes(await settled(), 0, 'invalid order id', 'dark');
     assert.equal(empty.table.selectedId, undefined);
     assert.equal(label(empty.detail), 'No matching orders');
     assert.equal(
@@ -188,6 +206,6 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
   }
   assert.equal(worker.exitCode, 0, 'Orders worker failed to unmount');
   console.log(
-    'The packed orders desk verified 12,000 rows, filtering, selection, timeline, theme and Rust totals.',
+    'The packed orders desk verified 12,000 rows, filtering, selection, timeline, theme and Rust compute totals.',
   );
 }

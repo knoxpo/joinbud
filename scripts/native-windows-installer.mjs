@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, readFileSync } from 'node:fs';
 import {
   access,
   copyFile,
@@ -25,13 +25,22 @@ import { verifyOrdersDeskWorker } from '../tests/native/orders-desk.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const application = 'JoinBud Orders Desk';
 const desktopId = 'dev.joinbud.native.ordersdesk';
-const runtimeVersion = '24.17.0';
+const runtimeVersions = { node: '24.17.0', bun: '1.4.5' };
 const toolchain = '1.100.1';
 const targets = {
   x64: { machine: 0x8664, rust: 'x86_64-pc-windows-msvc', tool: 'makensis', extension: 'exe' },
   arm64: { machine: 0xaa64, rust: 'aarch64-pc-windows-msvc', tool: 'wix', extension: 'msi' },
 };
-const standalone = ['native', 'native-react', 'native-types', 'native-compat'];
+const standalone = [
+  'native',
+  'native-react',
+  'native-types',
+  'native-compat',
+  'compiler',
+  'compute',
+  'resource',
+  'signals',
+];
 const releasePackages = [
   ...standalone,
   'native-api',
@@ -45,6 +54,10 @@ const { values } = parseArgs({
     artifacts: { type: 'string' },
     'node-dist': { type: 'string' },
     'node-sha256': { type: 'string' },
+    runtime: { type: 'string' },
+    'bun-binary': { type: 'string' },
+    'bun-sha256': { type: 'string' },
+    'bun-license': { type: 'string' },
     makensis: { type: 'string' },
     wix: { type: 'string' },
     dotnet: { type: 'string' },
@@ -55,7 +68,7 @@ const { values } = parseArgs({
 
 if (values.help) {
   console.log(
-    'Usage: bun scripts/native-windows-installer.mjs --artifacts <Stage 3 archives> --node-dist <extracted official Node distribution> --node-sha256 <SHA-256 of extracted node.exe> --destination <new output directory> [--makensis <makensis.exe> for x64 | --wix <wix.dll> --dotnet <dotnet.exe> for arm64]',
+    'Usage: bun scripts/native-windows-installer.mjs --artifacts <Stage 3 archives> --destination <new output directory> (--node-dist <extracted official Node distribution> --node-sha256 <SHA-256 of extracted node.exe> | --runtime bun --bun-binary <official bun.exe> --bun-sha256 <SHA-256 of bun.exe> --bun-license <Bun LICENSE.md>) [--makensis <makensis.exe> for x64 | --wix <wix.dll> --dotnet <dotnet.exe> for arm64]',
   );
   process.exit(0);
 }
@@ -64,18 +77,32 @@ const architecture = process.arch;
 const target = targets[architecture];
 assert(process.platform === 'win32' && target, 'Build with Windows x64 or arm64 Bun');
 assert.equal(Bun.version, '1.4.5');
+// The worker runtime the application chose in package.json, unless overridden.
+const runtimeName =
+  values.runtime ??
+  JSON.parse(readFileSync(join(root, 'tests/fixtures/native/orders-desk/package.json'), 'utf8'))
+    .joinbud?.runtime ??
+  'node';
+assert(runtimeName === 'node' || runtimeName === 'bun', 'Use --runtime node or --runtime bun');
+const bunRuntime = runtimeName === 'bun';
+const runtimeVersion = runtimeVersions[runtimeName];
 assert(
-  values.artifacts && values['node-dist'] && values[target.tool] && values.destination,
+  values.artifacts &&
+    values[target.tool] &&
+    values.destination &&
+    (bunRuntime ? values['bun-binary'] && values['bun-license'] : values['node-dist']),
   'Use --help for required arguments',
 );
 assert.match(
-  values['node-sha256'] ?? '',
+  values[bunRuntime ? 'bun-sha256' : 'node-sha256'] ?? '',
   /^[a-f0-9]{64}$/i,
-  'Provide the verified Node binary SHA-256',
+  `Provide the verified ${bunRuntime ? 'Bun' : 'Node'} binary SHA-256`,
 );
 
 const archives = resolve(values.artifacts);
-const nodeDist = resolve(values['node-dist']);
+const runtimeLicense = bunRuntime
+  ? { from: resolve(values['bun-license']), to: 'Bun-LICENSE.md' }
+  : { from: join(resolve(values['node-dist']), 'LICENSE'), to: 'Node.js-LICENSE.txt' };
 const installerTool = await realpath(values[target.tool]);
 const arm64 = architecture === 'arm64';
 if (arm64) {
@@ -86,7 +113,7 @@ if (arm64) {
 }
 const installerHost = arm64 ? await realpath(values.dotnet) : installerTool;
 const destination = resolve(values.destination);
-const expectedNodeSha256 = values['node-sha256'].toLowerCase();
+const expectedNodeSha256 = values[bunRuntime ? 'bun-sha256' : 'node-sha256'].toLowerCase();
 
 function query(program, args, options) {
   return execFileSync(program, args, { encoding: 'utf8', ...options }).trim();
@@ -116,7 +143,7 @@ async function readRelease() {
   const sums = (await readFile(join(archives, 'SHA256SUMS'), 'utf8')).trim();
   const packages = new Map();
   for (const line of sums.split(/\r?\n/)) {
-    const entry = /^([a-f0-9]{64}) {2}(joinbud-(native(?:-[a-z]+)?)-(\d+\.\d+\.\d+)\.tgz)$/.exec(
+    const entry = /^([a-f0-9]{64}) {2}(joinbud-([a-z]+(?:-[a-z]+)*)-(\d+\.\d+\.\d+)\.tgz)$/.exec(
       line,
     );
     assert(entry, `Invalid SHA256SUMS entry: ${line}`);
@@ -159,7 +186,7 @@ async function copyNotices(cwd, licenses, manifest) {
   await Promise.all([
     copyFile(join(root, 'LICENSE-MIT'), join(licenses, 'LICENSE-MIT')),
     copyFile(join(root, 'LICENSE-APACHE'), join(licenses, 'LICENSE-APACHE')),
-    copyFile(join(nodeDist, 'LICENSE'), join(licenses, 'Node.js-LICENSE.txt')),
+    copyFile(runtimeLicense.from, join(licenses, runtimeLicense.to)),
   ]);
   for (const { name, version } of manifest.javascript.packages) {
     if (name.startsWith('@joinbud/')) continue;
@@ -404,11 +431,13 @@ assert.equal(
   version,
   'Archive version must match the fixture',
 );
-const sourceNode = join(nodeDist, 'node.exe');
+const sourceNode = bunRuntime
+  ? resolve(values['bun-binary'])
+  : join(resolve(values['node-dist']), 'node.exe');
 assert.equal(
   await sha256(sourceNode),
   expectedNodeSha256,
-  'Node binary does not match the verified input',
+  'Runtime binary does not match the verified input',
 );
 
 delete process.env.NODE_OPTIONS;
@@ -424,15 +453,18 @@ assert(
 const consumer = await mkdtemp(join(tmpdir(), 'joinbud-win-installer-'));
 let scratch;
 try {
-  const buildNode = join(consumer, 'runtime', 'node.exe');
+  const buildNode = join(consumer, 'runtime', `${runtimeName}.exe`);
   await mkdir(dirname(buildNode));
   await stageExecutable(sourceNode, buildNode);
   assert.equal(await sha256(buildNode), expectedNodeSha256);
   assert.equal(
-    query(buildNode, ['-p', '[process.versions.node,process.platform,process.arch].join(" ")']),
+    query(buildNode, [
+      bunRuntime ? '-e' : '-p',
+      `${bunRuntime ? 'console.log' : ''}([process.versions.bun ?? process.versions.node,process.platform,process.arch].join(" "))`,
+    ]),
     `${runtimeVersion} win32 ${architecture}`,
   );
-  const { installFixture, packedNativeEnv } = await import('./native-stage2.mjs');
+  const { installFixture, linkComputeCrate, packedNativeEnv } = await import('./native-stage2.mjs');
   const packedEnv = packedNativeEnv();
   const pathKey = Object.keys(packedEnv).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
   const env = {
@@ -442,9 +474,11 @@ try {
       process.env.JOINBUD_NATIVE_CARGO_TARGET_DIR ?? join(root, 'packages/native/host/target'),
   };
   assert.equal(
-    (await realpath(query('node.exe', ['-p', 'process.execPath'], { env }))).toLowerCase(),
+    (
+      await realpath(query(`${runtimeName}.exe`, ['-e', 'console.log(process.execPath)'], { env }))
+    ).toLowerCase(),
     (await realpath(buildNode)).toLowerCase(),
-    'The build must invoke the verified bundled Node runtime',
+    'The build must invoke the verified bundled runtime',
   );
   const cwd = await installFixture(
     consumer,
@@ -452,9 +486,11 @@ try {
     new Map(standalone.map((name) => [`@joinbud/${name}`, release.get(name).path])),
   );
   console.log(
-    'Clean Bun install verified the four standalone tarballs and their SHA-512 lockfile entries.',
+    'Clean Bun install verified the standalone tarballs and their SHA-512 lockfile entries.',
   );
-  for (const task of ['typecheck', 'analyze', 'build']) {
+  await linkComputeCrate(cwd);
+  // The compute crate's TypeScript declarations are written by analysis.
+  for (const task of ['analyze', 'build', 'typecheck']) {
     execFileSync(process.execPath, ['run', task], { cwd, env, stdio: 'inherit' });
   }
   const buildRoot = join(cwd, '.joinbud/native');
@@ -463,15 +499,15 @@ try {
   const compiled = join(buildRoot, generation);
   const manifest = await json(join(compiled, 'manifest.json'));
   assert.equal(manifest.platform, `win32-${architecture}`);
-  assert.equal(manifest.runtime.version, runtimeVersion);
+  assert.deepEqual(manifest.runtime, { name: runtimeName, version: runtimeVersion });
   assert.equal(manifest.renderer.name, 'gpui');
   assert.equal(manifest.rust.host, 'joinbud-native-host.exe');
-  assert.equal(manifest.rust.calculator, 'joinbud-calculation.exe');
+  assert.equal(manifest.rust.compute.server, 'compute-server.exe');
   assert.equal(manifest.javascript.worker, 'worker.cjs');
   assert.equal(manifest.renderer.styles, 'styles.json');
   await verifyOrdersDeskWorker({ cwd, env });
   console.log(
-    'The packed Orders Desk verified 12,000 rows, filtering, selection, timeline, theme and Rust totals.',
+    'The packed Orders Desk verified 12,000 rows, filtering, selection, timeline, theme and Rust compute totals.',
   );
 
   await mkdir(dirname(destination), { recursive: true });
@@ -481,8 +517,8 @@ try {
   const licenses = join(payload, 'licenses');
   const deliverables = join(scratch, 'deliverables');
   const host = join(resources, manifest.rust.host);
-  const calculator = join(resources, manifest.rust.calculator);
-  const runtime = join(resources, 'runtime', 'node.exe');
+  const calculator = join(resources, manifest.rust.compute.server);
+  const runtime = join(resources, 'runtime', `${runtimeName}.exe`);
   const launcher = join(payload, `${application}.exe`);
   await Promise.all(
     [dirname(runtime), licenses, deliverables].map((directory) =>
@@ -491,7 +527,7 @@ try {
   );
   await Promise.all([
     stageExecutable(join(compiled, manifest.rust.host), host),
-    stageExecutable(join(compiled, manifest.rust.calculator), calculator),
+    stageExecutable(join(compiled, manifest.rust.compute.server), calculator),
     stageExecutable(buildNode, runtime),
     copyFile(
       join(compiled, manifest.javascript.worker),
@@ -535,7 +571,7 @@ try {
     installer: msiSummary
       ? { tool: 'WiX', version: installerVersion, architecture, ...msiSummary }
       : { tool: 'NSIS', version: installerVersion, architecture: 'x86' },
-    runtime: { name: 'node', version: runtimeVersion, sha256: expectedNodeSha256 },
+    runtime: { name: runtimeName, version: runtimeVersion, sha256: expectedNodeSha256 },
     installation: {
       scope: 'current user',
       directory: `%LOCALAPPDATA%\\Programs\\${installedName}`,

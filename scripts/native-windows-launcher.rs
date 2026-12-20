@@ -13,13 +13,19 @@ fn run() -> io::Result<i32> {
         .parent()
         .ok_or_else(|| Error::new(ErrorKind::NotFound, "Missing installation directory"))?;
     let resources = installation.join("resources");
+    // The installer bundles the one runtime the application chose.
+    let bun = resources.join("runtime/bun.exe");
+    let runtime = if bun.is_file() {
+        bun
+    } else {
+        resources.join("runtime/node.exe")
+    };
+    // No calculator: Rust runs in compute-server.exe, which the worker starts.
     let status = Command::new(resources.join("joinbud-native-host.exe"))
-        .args([
-            resources.join("runtime/node.exe"),
-            resources.join("worker.cjs"),
-            resources.join("joinbud-calculation.exe"),
-            resources.join("styles.json"),
-        ])
+        .arg(runtime)
+        .arg(resources.join("worker.cjs"))
+        .arg("")
+        .arg(resources.join("styles.json"))
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH")
         .env("JOINBUD_NATIVE_WINDOW", "orders-desk")

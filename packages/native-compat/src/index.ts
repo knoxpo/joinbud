@@ -1,9 +1,18 @@
 import { isBuiltin } from 'node:module';
 
+/** JavaScript runtime that executes the native worker, chosen with `"joinbud": { "runtime" }`. */
+export type NativeRuntime = 'node' | 'bun';
+
+/** Oldest version of each runtime a native worker supports. */
+export const runtimeMinimums: Readonly<Record<NativeRuntime, string>> = Object.freeze({
+  node: '24.0.0',
+  bun: '1.4.5',
+});
+
 /** The JavaScript runtime and machine that conformance evidence applies to. */
 export interface CompatibilityTarget {
   /** JavaScript runtime that executes the worker. */
-  readonly runtime: 'node' | 'bun';
+  readonly runtime: NativeRuntime;
   /** Exact version of that runtime. */
   readonly version: string;
   /** Operating system, as reported by `process.platform`. */
@@ -23,7 +32,10 @@ export type CompatibilityCapability = 'filesystem' | 'loopback-network' | 'nativ
 
 /** Evidence that one entry point of one exact dependency version passed a conformance probe. */
 export interface CompatibilityQualification {
-  /** Package name, or the `node:` specifier of a built-in module. */
+  /** Runtime the probe ran on. */
+  readonly runtime: NativeRuntime;
+  /** Package name, the `node:` or `bun:` specifier of a built-in module, or a runtime global
+   * such as `Bun.file`. */
   readonly name: string;
   /** Exact version the probe ran against. For a built-in module, the runtime version. */
   readonly version: string;
@@ -53,13 +65,13 @@ export interface CompatibilityPackage {
 /** Reason an import cannot run in the native entry. */
 export interface CompatibilityDiagnostic {
   /** Stable identifier: `NATIVE_COMPAT_SERVER_ONLY`, `NATIVE_COMPAT_BROWSER_ONLY`,
-   * `NATIVE_COMPAT_NODE_API` or `NATIVE_COMPAT_ADDON`. */
+   * `NATIVE_COMPAT_NODE_API`, `NATIVE_COMPAT_RUNTIME` or `NATIVE_COMPAT_ADDON`. */
   readonly code: string;
   /** Sentence that names the import and states the problem. */
   readonly message: string;
 }
 
-/** Scope of the executable Stage 2 fixture. Future versions or platforms require new evidence. */
+/** The Node target the recorded Node probes ran on. Evidence only: other targets still build. */
 export const qualifiedTarget: CompatibilityTarget = Object.freeze({
   runtime: 'node',
   version: '24.17.0',
@@ -69,17 +81,32 @@ export const qualifiedTarget: CompatibilityTarget = Object.freeze({
   napi: '10',
 });
 
-/** Package name of the one native addon with a qualified probe. */
+/** Every target with recorded probes: {@link qualifiedTarget} and its Bun counterpart. */
+export const qualifiedTargets: readonly CompatibilityTarget[] = Object.freeze([
+  qualifiedTarget,
+  Object.freeze({
+    runtime: 'bun',
+    version: '1.4.5',
+    platform: 'darwin',
+    arch: 'arm64',
+    modules: '147',
+    napi: '10',
+  } as const),
+]);
+
+/** Package name of the native addon with a recorded probe. */
 export const nativeAddon = '@tailwindcss/oxide-darwin-arm64';
 
 function builtin(
   entrypoint: string,
   probe: string,
   capabilities: readonly CompatibilityCapability[] = [],
+  runtime: NativeRuntime = 'node',
 ): CompatibilityQualification {
   return {
+    runtime,
     name: entrypoint,
-    version: qualifiedTarget.version,
+    version: qualifiedTargets.find((target) => target.runtime === runtime)?.version ?? '',
     entrypoint,
     probe,
     license: 'MIT',
@@ -88,7 +115,9 @@ function builtin(
   };
 }
 
-const qualifications: CompatibilityQualification[] = [
+const qualifications: (Omit<CompatibilityQualification, 'runtime'> & {
+  runtime?: NativeRuntime;
+})[] = [
   {
     name: 'lodash-es',
     version: '4.18.1',
@@ -121,6 +150,9 @@ const qualifications: CompatibilityQualification[] = [
   builtin('node:crypto', 'digest'),
   builtin('node:http', 'http', ['loopback-network']),
   builtin('node:sqlite', 'sqlite'),
+  builtin('bun:sqlite', 'bun-sqlite', [], 'bun'),
+  builtin('Bun.file', 'bun-file', ['filesystem'], 'bun'),
+  builtin('Bun.serve', 'bun-serve', ['loopback-network'], 'bun'),
   {
     name: nativeAddon,
     version: '4.3.5',
@@ -133,10 +165,12 @@ const qualifications: CompatibilityQualification[] = [
   },
 ];
 
-/** Each supported entry names an executable Stage 2 conformance probe. */
+/** Each entry names an executable conformance probe in `tests/fixtures/native/compat`. The
+ * registry is evidence for the report; it does not decide what may be imported. */
 export const compatibilityQualifications: readonly CompatibilityQualification[] = Object.freeze(
   qualifications.map((record) =>
     Object.freeze({
+      runtime: 'node' as const,
       ...record,
       capabilities: Object.freeze(record.capabilities),
     }),
@@ -157,13 +191,14 @@ export function currentCompatibilityTarget(): CompatibilityTarget {
 }
 
 function isQualifiedTarget(target: CompatibilityTarget): boolean {
-  return (
-    target.runtime === qualifiedTarget.runtime &&
-    target.version === qualifiedTarget.version &&
-    target.platform === qualifiedTarget.platform &&
-    target.arch === qualifiedTarget.arch &&
-    target.modules === qualifiedTarget.modules &&
-    target.napi === qualifiedTarget.napi
+  return qualifiedTargets.some(
+    (qualified) =>
+      target.runtime === qualified.runtime &&
+      target.version === qualified.version &&
+      target.platform === qualified.platform &&
+      target.arch === qualified.arch &&
+      target.modules === qualified.modules &&
+      target.napi === qualified.napi,
   );
 }
 
@@ -184,20 +219,60 @@ export function serverOnlyDiagnostic(specifier: string): CompatibilityDiagnostic
   };
 }
 
-/** A static import blocklist. This inspection never loads an application module. It rejects the
- * `server-only` marker, `react-dom` and `react-native-web`, `node:` specifiers the runtime lacks,
- * `.node` files and Tailwind Oxide binaries other than {@link nativeAddon}.
+/** An import pattern the native entry refuses, with the reason. */
+export interface RejectedImport {
+  /** Matches the import specifier as written. */
+  readonly pattern: RegExp;
+  /** Diagnostic code reported for a match. */
+  readonly code: string;
+  /** Why the import cannot run, ending with what to do instead. */
+  readonly reason: string;
+}
+
+/** Packages refused by name. `react-dom` is not here: the native renderer provides it. */
+export const rejectedImports: readonly RejectedImport[] = Object.freeze([
+  {
+    pattern: /^server-only(?:\/|$)/,
+    code: 'NATIVE_COMPAT_SERVER_ONLY',
+    reason: 'cannot run in the native entry.',
+  },
+  {
+    pattern: /^react-native-web(?:\/|$)/,
+    code: 'NATIVE_COMPAT_BROWSER_ONLY',
+    reason: 'renders to a browser DOM and cannot run in GPUI. Use a native component.',
+  },
+]);
+
+/** Native addon packages known not to work in a native worker, with the reason. Each other
+ * addon builds with a warning. */
+export const knownBadAddons: Readonly<Record<string, string>> = Object.freeze({});
+
+/** A static import check. It never loads an application module. It rejects
+ * {@link rejectedImports}, `node:` specifiers the runtime lacks, `bun:` specifiers on Node and
+ * direct `.node` file imports. Packages that ship native addons are checked by
+ * {@link addonDiagnostic} once resolved.
  * @param specifier - Import specifier as written in the source.
- * @returns The reason the import is blocked, or `undefined` when this list does not block it. */
-export function importDiagnostic(specifier: string): CompatibilityDiagnostic | undefined {
-  if (specifier === 'server-only' || specifier.startsWith('server-only/')) {
-    return serverOnlyDiagnostic(specifier);
-  }
-  if (/^(react-dom|react-native-web)(?:\/|$)/.test(specifier)) {
+ * @param runtime - Runtime the worker runs on. Defaults to `node`.
+ * @returns The reason the import is blocked, or `undefined` when it may run. */
+export function importDiagnostic(
+  specifier: string,
+  runtime: NativeRuntime = 'node',
+): CompatibilityDiagnostic | undefined {
+  const rejected = rejectedImports.find(({ pattern }) => pattern.test(specifier));
+  if (rejected?.code === 'NATIVE_COMPAT_SERVER_ONLY') return serverOnlyDiagnostic(specifier);
+  if (rejected) {
     return {
-      code: 'NATIVE_COMPAT_BROWSER_ONLY',
-      message: `Browser-only import ${JSON.stringify(specifier)} cannot run in GPUI. Use a native entry or a native component.`,
+      code: rejected.code,
+      message: `Import ${JSON.stringify(specifier)} ${rejected.reason}`,
     };
+  }
+  if (specifier === 'bun' || specifier.startsWith('bun:')) {
+    return runtime === 'bun'
+      ? undefined
+      : {
+          code: 'NATIVE_COMPAT_RUNTIME',
+          message: `${JSON.stringify(specifier)} needs the Bun runtime. Set "joinbud": { "runtime": "bun" } in package.json.`,
+        };
   }
   if (specifier.startsWith('node:') && !isBuiltin(specifier)) {
     return {
@@ -205,16 +280,65 @@ export function importDiagnostic(specifier: string): CompatibilityDiagnostic | u
       message: `Node API ${JSON.stringify(specifier)} is unavailable in this runtime.`,
     };
   }
-  if (
-    /\.node(?:[?#].*)?$/.test(specifier) ||
-    (specifier.startsWith('@tailwindcss/oxide-') && specifier !== nativeAddon)
-  ) {
+  if (/\.node(?:[?#].*)?$/.test(specifier)) {
     return {
       code: 'NATIVE_COMPAT_ADDON',
-      message: `Native addon ${JSON.stringify(specifier)} has no verified adapter for this target. Import a qualified package entry point.`,
+      message: `Native addon file ${JSON.stringify(specifier)} cannot be bundled. Import the package that loads it.`,
     };
   }
   return undefined;
+}
+
+/** A package that ships a native addon, as read from its `package.json`. */
+export interface AddonPackage extends CompatibilityPackage {
+  /** The package's `os` field. */
+  readonly os?: readonly string[];
+  /** The package's `cpu` field. */
+  readonly cpu?: readonly string[];
+}
+
+function excludes(list: readonly string[] | undefined, value: string): boolean {
+  if (!list?.length) return false;
+  if (list.includes(`!${value}`)) return true;
+  const allowed = list.filter((item) => !item.startsWith('!'));
+  return allowed.length > 0 && !allowed.includes(value);
+}
+
+/** Check a package that ships a native addon against a target. The addon stays outside the
+ * bundle and is loaded from the application's `node_modules` at run time.
+ * @param pkg - The package, with its `os` and `cpu` fields.
+ * @param target - Runtime and machine to check. Defaults to the current process.
+ * @returns An error when the package is in {@link knownBadAddons} or excludes the target's
+ * platform or architecture; otherwise `undefined`. */
+export function addonDiagnostic(
+  pkg: AddonPackage,
+  target: CompatibilityTarget = currentCompatibilityTarget(),
+): CompatibilityDiagnostic | undefined {
+  const known = knownBadAddons[pkg.name];
+  if (known) {
+    return {
+      code: 'NATIVE_COMPAT_ADDON',
+      message: `Native addon ${JSON.stringify(pkg.name)} does not work in a native worker: ${known}`,
+    };
+  }
+  if (excludes(pkg.os, target.platform) || excludes(pkg.cpu, target.arch)) {
+    return {
+      code: 'NATIVE_COMPAT_ADDON',
+      message: `Native addon ${JSON.stringify(pkg.name)} is built for ${pkg.os?.join(', ') ?? 'any OS'}/${pkg.cpu?.join(', ') ?? 'any CPU'}, not ${target.platform}/${target.arch}.`,
+    };
+  }
+  return undefined;
+}
+
+/** The warning a build prints for an allowed native addon.
+ * @param pkg - The addon package.
+ * @param target - Runtime and machine of the build. Defaults to the current process.
+ * @returns One sentence naming the package and what its binary is tied to. */
+export function addonWarning(
+  pkg: CompatibilityPackage,
+  target: CompatibilityTarget = currentCompatibilityTarget(),
+): string {
+  return `${pkg.name}@${pkg.version} contains a native addon. It loads from node_modules at run time and only works on ${target.platform}/${target.arch} with a runtime of ABI ${target.modules} (${target.runtime} ${target.version}); rebuild it for each platform you ship.`;
 }
 
 /** Look up the evidence for a native addon on a target.
@@ -231,6 +355,7 @@ export function qualifyNativeAddon(
   if (!isQualifiedTarget(target)) return undefined;
   return compatibilityQualifications.find(
     (entry) =>
+      entry.runtime === target.runtime &&
       entry.deployment === 'external' &&
       entry.entrypoint === specifier &&
       entry.version === version,
@@ -238,6 +363,7 @@ export function qualifyNativeAddon(
 }
 
 function builtinSpecifier(specifier: string): string | undefined {
+  if (specifier === 'bun' || specifier.startsWith('bun:')) return specifier;
   if (!isBuiltin(specifier)) return undefined;
   return specifier.startsWith('node:') ? specifier : `node:${specifier}`;
 }
@@ -248,8 +374,9 @@ export interface CompatibilityReportEntry {
   readonly name: string;
   /** Installed package version. For a built-in module, the target's runtime version. */
   readonly version: string;
-  /** `supported` when at least one reached entry point has a probe for this exact version on the
-   * qualified target. Otherwise `analyzable`: the import resolves and has no recorded probe. */
+  /** `supported` when at least one reached entry point has a probe for this exact version on a
+   * qualified target. Otherwise `analyzable`: the import resolves, is allowed, and has no
+   * recorded probe. */
   readonly status: 'supported' | 'analyzable';
   /** Reached entry points that have a probe. */
   readonly testedEntrypoints: readonly string[];
@@ -261,6 +388,8 @@ export interface CompatibilityReportEntry {
   readonly licenses: readonly string[];
   /** Native binaries to verify by SHA-256 digest. */
   readonly externalArtifacts: readonly { entrypoint: string; sha256: string }[];
+  /** Present when the package ships a native addon that stays outside the bundle. */
+  readonly nativeAddon?: true;
 }
 
 /** Compatibility section of a native build manifest. */
@@ -268,14 +397,14 @@ export interface CompatibilityReport {
   /** Version of this report format. */
   readonly schemaVersion: 1;
   /** Version of the evidence registry that produced the report. */
-  readonly registryVersion: '0.2.0';
+  readonly registryVersion: '0.3.0';
   /** Runtime and machine the report applies to. */
   readonly target: CompatibilityTarget;
   /** Build profile passed to {@link compatibilityReport}. */
   readonly profile: CompatibilityProfile;
   /** One entry per package, in the order given. */
   readonly packages: readonly CompatibilityReportEntry[];
-  /** One entry per imported built-in module, sorted by its `node:` specifier. */
+  /** One entry per imported built-in module, sorted by its `node:` or `bun:` specifier. */
   readonly builtins: readonly CompatibilityReportEntry[];
 }
 
@@ -291,10 +420,13 @@ export function compatibilityReport(options: {
   target?: CompatibilityTarget;
   /** Build profile to record. Defaults to `compatibility`. */
   profile?: CompatibilityProfile;
+  /** Names of reached packages that ship a native addon. */
+  addons?: readonly string[];
 }): CompatibilityReport {
   const {
     packages,
     imports,
+    addons = [],
     target = currentCompatibilityTarget(),
     profile = 'compatibility',
   } = options;
@@ -310,6 +442,7 @@ export function compatibilityReport(options: {
     const tested = qualified
       ? compatibilityQualifications.filter(
           (record) =>
+            record.runtime === target.runtime &&
             record.name === pkg.name &&
             record.version === pkg.version &&
             used.has(record.entrypoint),
@@ -326,11 +459,12 @@ export function compatibilityReport(options: {
       externalArtifacts: tested.flatMap(({ entrypoint, sha256 }) =>
         sha256 ? [{ entrypoint, sha256 }] : [],
       ),
+      ...(addons.includes(pkg.name) && { nativeAddon: true as const }),
     };
   }
   return {
     schemaVersion: 1,
-    registryVersion: '0.2.0',
+    registryVersion: '0.3.0',
     target,
     profile,
     packages: packages.map((pkg) => entry(pkg, pkg.entrypoints)),

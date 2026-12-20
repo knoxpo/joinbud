@@ -4,15 +4,31 @@ The repository can package one application as an installer: the Orders Desk exam
 
 ## What an installed app contains
 
-| Part                       | Purpose                                    |
-| -------------------------- | ------------------------------------------ |
-| The GPUI host              | The window                                 |
-| Node.js 24.17.0            | Runs the worker; the user needs no Node.js |
-| `worker.cjs`               | The app and React                          |
-| `styles.json`              | Compiled styles                            |
-| The compiled Rust function | Only for a hybrid build                    |
+| Part                         | Purpose                                                                           |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| The GPUI host                | The window                                                                        |
+| Node.js 24.17.0 or Bun 1.4.5 | Runs the worker: the [runtime the app chose](compatibility.md#choose-the-runtime) |
+| `worker.cjs`                 | The app and React                                                                 |
+| `styles.json`                | Compiled styles                                                                   |
+| `compute-server`             | The app's [Rust compute crates](rust-modules.md), when it lists any               |
 
-The installed app uses its bundled runtime and does not look for Node.js, Bun or Rust on the machine.
+The installed app uses its bundled runtime and does not look for Node.js, Bun or Rust on the machine. The scripts verify the runtime binary against the SHA-256 you pass before they build with it, and record it in `installer-build.json`.
+
+## Bun instead of Node.js
+
+When the app's `package.json` says `"joinbud": { "runtime": "bun" }`, or you pass `--runtime bun`, the scripts take Bun instead of a Node.js distribution. Download the official Bun 1.4.5 release for the platform, verify it against Bun's published checksums, and pass the binary, its SHA-256 and Bun's license:
+
+```sh
+bun run pack:native:macos \
+  --artifacts dist/native/stage3-0.3.0 \
+  --runtime bun \
+  --bun-binary "$bun_dir/bun" \
+  --bun-sha256 "$bun_sha256" \
+  --bun-license "$bun_dir/LICENSE.md" \
+  --destination dist/native/macos-arm64-0.3.0
+```
+
+The Linux and Windows scripts take the same options.
 
 ## macOS arm64
 

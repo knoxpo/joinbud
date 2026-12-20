@@ -4,6 +4,13 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Native
+
+- New: a native app chooses its worker runtime with `"joinbud": { "runtime": "node" | "bun" }` in `package.json`. Node.js 24 or later stays the default; `bun` needs Bun 1.4.5 or later, bundles with the `bun` export condition and leaves `bun:` modules such as `bun:sqlite` to the runtime. The build and `joinbud run` start the chosen runtime (`JOINBUD_NATIVE_RUNTIME` overrides the binary), the manifest records it, `joinbud doctor` checks Bun for a Bun app, and the installer scripts ship the chosen runtime after verifying its SHA-256 (`--runtime bun --bun-binary --bun-sha256 --bun-license`).
+- New: a native app calls Rust through compute crates listed in `"joinbud": { "compute": ["crates/pricing"] }` and imported from `virtual:joinbud/compute/<crate>`. The build links every crate into one `compute-server` executable in the build generation, recorded under `rust.compute` in `manifest.json`; the worker starts it on the first call and restarts it after a crash, through `@joinbud/compute/process`. The installer scripts ship it. `--native-module` keeps working and is documented as experimental.
+- **Breaking:** `@joinbud/native-compat` allows every built-in of the selected runtime, every JavaScript package and, with a warning, packages that ship a native `.node` addon; addons stay outside the bundle and load from `node_modules`. The probe registry is evidence for the report and no longer decides what builds. `react-dom` and `react-dom/client` are no longer rejected. A `bun:` import on Node is `NATIVE_COMPAT_RUNTIME`; an addon whose `os` or `cpu` excludes the machine, or that is listed in `knownBadAddons`, is `NATIVE_COMPAT_ADDON`. New: `rejectedImports`, `knownBadAddons`, `addonDiagnostic`, `addonWarning`, `qualifiedTargets`, `runtimeMinimums`, and Bun probes for `bun:sqlite`, `Bun.file` and `Bun.serve`. `importDiagnostic` takes the runtime as a second argument, and report entries carry `nativeAddon`.
+- `@joinbud/native` depends on `@joinbud/compiler` and `@joinbud/compute`.
+
 ## 0.3.0
 
 Released 20 December 2026.

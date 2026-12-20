@@ -76,6 +76,72 @@
     "examples": []
   },
   {
+    "name": "addonDiagnostic",
+    "description": "Check a package that ships a native addon against a target. The addon stays outside the\nbundle and is loaded from the application's `node_modules` at run time.",
+    "signature": "export declare function addonDiagnostic(pkg: AddonPackage, target?: CompatibilityTarget): CompatibilityDiagnostic | undefined;",
+    "notes": [
+      "@param pkg - The package, with its `os` and `cpu` fields.",
+      "@param target - Runtime and machine to check. Defaults to the current process.",
+      "@returns An error when the package is in {@link knownBadAddons} or excludes the target's\nplatform or architecture; otherwise `undefined`."
+    ],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
+    "name": "AddonPackage",
+    "description": "A package that ships a native addon, as read from its `package.json`.",
+    "signature": "export interface AddonPackage extends CompatibilityPackage {\n    readonly os?: readonly string[];\n    readonly cpu?: readonly string[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "os",
+        "description": "The package's `os` field.",
+        "signature": "readonly os?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "cpu",
+        "description": "The package's `cpu` field.",
+        "signature": "readonly cpu?: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "Package name.",
+        "signature": "readonly name: string;",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "Exact installed version.",
+        "signature": "readonly version: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "addonWarning",
+    "description": "The warning a build prints for an allowed native addon.",
+    "signature": "export declare function addonWarning(pkg: CompatibilityPackage, target?: CompatibilityTarget): string;",
+    "notes": [
+      "@param pkg - The addon package.",
+      "@param target - Runtime and machine of the build. Defaults to the current process.",
+      "@returns One sentence naming the package and what its binary is tied to."
+    ],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-compat"]
+  },
+  {
     "name": "ApiErrorCode",
     "description": "Failure codes shared by both transports: `NOT_FOUND`, `INVALID_INPUT`, `UNAUTHORIZED`,\n`FORBIDDEN`, `CANCELLED`, `DEADLINE_EXCEEDED`, `INTERNAL` and `UNAVAILABLE`. Each code has one\nfixed message.",
     "signature": "export type ApiErrorCode = keyof typeof messages;",
@@ -1187,7 +1253,7 @@
     "members": [
       {
         "name": "code",
-        "description": "Stable identifier: `NATIVE_COMPAT_SERVER_ONLY`, `NATIVE_COMPAT_BROWSER_ONLY`,\n`NATIVE_COMPAT_NODE_API` or `NATIVE_COMPAT_ADDON`.",
+        "description": "Stable identifier: `NATIVE_COMPAT_SERVER_ONLY`, `NATIVE_COMPAT_BROWSER_ONLY`,\n`NATIVE_COMPAT_NODE_API`, `NATIVE_COMPAT_RUNTIME` or `NATIVE_COMPAT_ADDON`.",
         "signature": "readonly code: string;",
         "notes": []
       },
@@ -1238,15 +1304,21 @@
   {
     "name": "CompatibilityQualification",
     "description": "Evidence that one entry point of one exact dependency version passed a conformance probe.",
-    "signature": "export interface CompatibilityQualification {\n    readonly name: string;\n    readonly version: string;\n    readonly entrypoint: string;\n    readonly probe: string;\n    readonly license: string;\n    readonly capabilities: readonly CompatibilityCapability[];\n    readonly deployment: 'bundle' | 'runtime' | 'external';\n    readonly sha256?: string;\n}",
+    "signature": "export interface CompatibilityQualification {\n    readonly runtime: NativeRuntime;\n    readonly name: string;\n    readonly version: string;\n    readonly entrypoint: string;\n    readonly probe: string;\n    readonly license: string;\n    readonly capabilities: readonly CompatibilityCapability[];\n    readonly deployment: 'bundle' | 'runtime' | 'external';\n    readonly sha256?: string;\n}",
     "notes": [],
     "packageName": "@joinbud/native-compat",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
+        "name": "runtime",
+        "description": "Runtime the probe ran on.",
+        "signature": "readonly runtime: NativeRuntime;",
+        "notes": []
+      },
+      {
         "name": "name",
-        "description": "Package name, or the `node:` specifier of a built-in module.",
+        "description": "Package name, the `node:` or `bun:` specifier of a built-in module, or a runtime global\nsuch as `Bun.file`.",
         "signature": "readonly name: string;",
         "notes": []
       },
@@ -1297,7 +1369,7 @@
   },
   {
     "name": "compatibilityQualifications",
-    "description": "Each supported entry names an executable Stage 2 conformance probe.",
+    "description": "Each entry names an executable conformance probe in `tests/fixtures/native/compat`. The\nregistry is evidence for the report; it does not decide what may be imported.",
     "signature": "compatibilityQualifications: readonly CompatibilityQualification[]",
     "notes": [],
     "packageName": "@joinbud/native-compat",
@@ -1309,7 +1381,7 @@
   {
     "name": "compatibilityReport",
     "description": "Correlate the actual resolved imports with exact evidence. Other imports stay analyzable.",
-    "signature": "export declare function compatibilityReport(options: {\n    packages: readonly (CompatibilityPackage & {\n        readonly entrypoints: readonly string[];\n    })[];\n    imports: readonly string[];\n    target?: CompatibilityTarget;\n    profile?: CompatibilityProfile;\n}): CompatibilityReport;",
+    "signature": "export declare function compatibilityReport(options: {\n    packages: readonly (CompatibilityPackage & {\n        readonly entrypoints: readonly string[];\n    })[];\n    imports: readonly string[];\n    target?: CompatibilityTarget;\n    profile?: CompatibilityProfile;\n    addons?: readonly string[];\n}): CompatibilityReport;",
     "notes": [
       "@param options - Reached packages, import specifiers, and the target and profile to report.",
       "@returns A report with one entry per package and per imported built-in module."
@@ -1323,7 +1395,7 @@
   {
     "name": "CompatibilityReport",
     "description": "Compatibility section of a native build manifest.",
-    "signature": "export interface CompatibilityReport {\n    readonly schemaVersion: 1;\n    readonly registryVersion: '0.2.0';\n    readonly target: CompatibilityTarget;\n    readonly profile: CompatibilityProfile;\n    readonly packages: readonly CompatibilityReportEntry[];\n    readonly builtins: readonly CompatibilityReportEntry[];\n}",
+    "signature": "export interface CompatibilityReport {\n    readonly schemaVersion: 1;\n    readonly registryVersion: '0.3.0';\n    readonly target: CompatibilityTarget;\n    readonly profile: CompatibilityProfile;\n    readonly packages: readonly CompatibilityReportEntry[];\n    readonly builtins: readonly CompatibilityReportEntry[];\n}",
     "notes": [],
     "packageName": "@joinbud/native-compat",
     "interfaceTable": true,
@@ -1338,7 +1410,7 @@
       {
         "name": "registryVersion",
         "description": "Version of the evidence registry that produced the report.",
-        "signature": "readonly registryVersion: '0.2.0';",
+        "signature": "readonly registryVersion: '0.3.0';",
         "notes": []
       },
       {
@@ -1361,7 +1433,7 @@
       },
       {
         "name": "builtins",
-        "description": "One entry per imported built-in module, sorted by its `node:` specifier.",
+        "description": "One entry per imported built-in module, sorted by its `node:` or `bun:` specifier.",
         "signature": "readonly builtins: readonly CompatibilityReportEntry[];",
         "notes": []
       }
@@ -1371,7 +1443,7 @@
   {
     "name": "CompatibilityReportEntry",
     "description": "Evidence found for one package or built-in module that the application reaches.",
-    "signature": "export interface CompatibilityReportEntry {\n    readonly name: string;\n    readonly version: string;\n    readonly status: 'supported' | 'analyzable';\n    readonly testedEntrypoints: readonly string[];\n    readonly probes: readonly string[];\n    readonly capabilities: readonly CompatibilityCapability[];\n    readonly licenses: readonly string[];\n    readonly externalArtifacts: readonly {\n        entrypoint: string;\n        sha256: string;\n    }[];\n}",
+    "signature": "export interface CompatibilityReportEntry {\n    readonly name: string;\n    readonly version: string;\n    readonly status: 'supported' | 'analyzable';\n    readonly testedEntrypoints: readonly string[];\n    readonly probes: readonly string[];\n    readonly capabilities: readonly CompatibilityCapability[];\n    readonly licenses: readonly string[];\n    readonly externalArtifacts: readonly {\n        entrypoint: string;\n        sha256: string;\n    }[];\n    readonly nativeAddon?: true;\n}",
     "notes": [],
     "packageName": "@joinbud/native-compat",
     "interfaceTable": true,
@@ -1391,7 +1463,7 @@
       },
       {
         "name": "status",
-        "description": "`supported` when at least one reached entry point has a probe for this exact version on the\nqualified target. Otherwise `analyzable`: the import resolves and has no recorded probe.",
+        "description": "`supported` when at least one reached entry point has a probe for this exact version on a\nqualified target. Otherwise `analyzable`: the import resolves, is allowed, and has no\nrecorded probe.",
         "signature": "readonly status: 'supported' | 'analyzable';",
         "notes": []
       },
@@ -1424,6 +1496,12 @@
         "description": "Native binaries to verify by SHA-256 digest.",
         "signature": "readonly externalArtifacts: readonly {\n    entrypoint: string;\n    sha256: string;\n}[];",
         "notes": []
+      },
+      {
+        "name": "nativeAddon",
+        "description": "Present when the package ships a native addon that stays outside the bundle.",
+        "signature": "readonly nativeAddon?: true;",
+        "notes": []
       }
     ],
     "examples": []
@@ -1431,7 +1509,7 @@
   {
     "name": "CompatibilityTarget",
     "description": "The JavaScript runtime and machine that conformance evidence applies to.",
-    "signature": "export interface CompatibilityTarget {\n    readonly runtime: 'node' | 'bun';\n    readonly version: string;\n    readonly platform: string;\n    readonly arch: string;\n    readonly modules: string;\n    readonly napi: string;\n}",
+    "signature": "export interface CompatibilityTarget {\n    readonly runtime: NativeRuntime;\n    readonly version: string;\n    readonly platform: string;\n    readonly arch: string;\n    readonly modules: string;\n    readonly napi: string;\n}",
     "notes": [],
     "packageName": "@joinbud/native-compat",
     "interfaceTable": true,
@@ -1440,7 +1518,7 @@
       {
         "name": "runtime",
         "description": "JavaScript runtime that executes the worker.",
-        "signature": "readonly runtime: 'node' | 'bun';",
+        "signature": "readonly runtime: NativeRuntime;",
         "notes": []
       },
       {
@@ -4830,11 +4908,12 @@
   },
   {
     "name": "importDiagnostic",
-    "description": "A static import blocklist. This inspection never loads an application module. It rejects the\n`server-only` marker, `react-dom` and `react-native-web`, `node:` specifiers the runtime lacks,\n`.node` files and Tailwind Oxide binaries other than {@link nativeAddon}.",
-    "signature": "export declare function importDiagnostic(specifier: string): CompatibilityDiagnostic | undefined;",
+    "description": "A static import check. It never loads an application module. It rejects\n{@link rejectedImports}, `node:` specifiers the runtime lacks, `bun:` specifiers on Node and\ndirect `.node` file imports. Packages that ship native addons are checked by\n{@link addonDiagnostic} once resolved.",
+    "signature": "export declare function importDiagnostic(specifier: string, runtime?: NativeRuntime): CompatibilityDiagnostic | undefined;",
     "notes": [
       "@param specifier - Import specifier as written in the source.",
-      "@returns The reason the import is blocked, or `undefined` when this list does not block it."
+      "@param runtime - Runtime the worker runs on. Defaults to `node`.",
+      "@returns The reason the import is blocked, or `undefined` when it may run."
     ],
     "packageName": "@joinbud/native-compat",
     "interfaceTable": false,
@@ -5518,6 +5597,17 @@
     "examples": []
   },
   {
+    "name": "knownBadAddons",
+    "description": "Native addon packages known not to work in a native worker, with the reason. Each other\naddon builds with a warning.",
+    "signature": "knownBadAddons: Readonly<Record<string, string>>",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "LazyWidgetKind",
     "description": "A built-in widget kind that loads on first use.",
     "signature": "export type LazyWidgetKind = keyof typeof loaders;",
@@ -6193,7 +6283,7 @@
   },
   {
     "name": "nativeAddon",
-    "description": "Package name of the one native addon with a qualified probe.",
+    "description": "Package name of the native addon with a recorded probe.",
     "signature": "nativeAddon = \"@tailwindcss/oxide-darwin-arm64\"",
     "notes": [],
     "packageName": "@joinbud/native-compat",
@@ -6954,6 +7044,17 @@
         "notes": []
       }
     ],
+    "examples": []
+  },
+  {
+    "name": "NativeRuntime",
+    "description": "JavaScript runtime that executes the native worker, chosen with `\"joinbud\": { \"runtime\" }`.",
+    "signature": "export type NativeRuntime = 'node' | 'bun';",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {
@@ -8036,7 +8137,7 @@
   },
   {
     "name": "qualifiedTarget",
-    "description": "Scope of the executable Stage 2 fixture. Future versions or platforms require new evidence.",
+    "description": "The Node target the recorded Node probes ran on. Evidence only: other targets still build.",
     "signature": "qualifiedTarget: CompatibilityTarget",
     "notes": [],
     "packageName": "@joinbud/native-compat",
@@ -8044,6 +8145,17 @@
     "runtimeEntry": false,
     "members": [],
     "examples": ["/docs/examples/native-compat"]
+  },
+  {
+    "name": "qualifiedTargets",
+    "description": "Every target with recorded probes: {@link qualifiedTarget} and its Bun counterpart.",
+    "signature": "qualifiedTargets: readonly CompatibilityTarget[]",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "qualifyNativeAddon",
@@ -8595,6 +8707,47 @@
         "notes": []
       }
     ],
+    "examples": []
+  },
+  {
+    "name": "RejectedImport",
+    "description": "An import pattern the native entry refuses, with the reason.",
+    "signature": "export interface RejectedImport {\n    readonly pattern: RegExp;\n    readonly code: string;\n    readonly reason: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "pattern",
+        "description": "Matches the import specifier as written.",
+        "signature": "readonly pattern: RegExp;",
+        "notes": []
+      },
+      {
+        "name": "code",
+        "description": "Diagnostic code reported for a match.",
+        "signature": "readonly code: string;",
+        "notes": []
+      },
+      {
+        "name": "reason",
+        "description": "Why the import cannot run, ending with what to do instead.",
+        "signature": "readonly reason: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "rejectedImports",
+    "description": "Packages refused by name. `react-dom` is not here: the native renderer provides it.",
+    "signature": "rejectedImports: readonly RejectedImport[]",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {
@@ -10114,6 +10267,17 @@
     "signature": "export type RuntimeInspection = SignalInspection | ScopeInspection | InjectorInspection | FormInspection | ResourceInspection;",
     "notes": [],
     "packageName": "@joinbud/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "runtimeMinimums",
+    "description": "Oldest version of each runtime a native worker supports.",
+    "signature": "runtimeMinimums: Readonly<Record<NativeRuntime, string>>",
+    "notes": [],
+    "packageName": "@joinbud/native-compat",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],

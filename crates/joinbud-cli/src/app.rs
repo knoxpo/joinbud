@@ -120,7 +120,7 @@ fn version(label: &str, cmd: &mut Command) -> io::Result<String> {
     let first = line.split_whitespace().next().unwrap_or(line);
     Ok(first.rsplit('/').next().unwrap_or(first).to_owned())
 }
-fn compiler() -> io::Result<PathBuf> {
+pub(crate) fn compiler() -> io::Result<PathBuf> {
     Ok(env::var_os("JOINBUD_COMPILER")
         .map(PathBuf::from)
         .unwrap_or(
@@ -1013,7 +1013,7 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
                     paint.dim("doctor (native)")
                 );
             }
-            let result = native::doctor();
+            let result = native::doctor(&root);
             if paint.on() {
                 println!();
             }

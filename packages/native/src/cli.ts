@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { constants, realpathSync } from 'node:fs';
 import {
   copyFile,
@@ -15,6 +16,8 @@ import {
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { buildComputeEntry, createCompilerHost } from '@joinbud/compiler';
+import { type NativeRuntime, runtimeMinimums } from '@joinbud/native-compat';
 import { protocolVersion } from '@joinbud/native-react';
 import { develop } from './dev.ts';
 import { formatDiagnostic, type NativeDiagnostic } from './diagnostics.ts';
@@ -42,6 +45,40 @@ const executableSuffix = process.platform === 'win32' ? '.exe' : '';
 const hostBinary = `joinbud-native-host${executableSuffix}`;
 const calculationName = 'joinbud-calculation';
 const calculationBinary = `${calculationName}${executableSuffix}`;
+const computeBinary = `compute-server${executableSuffix}`;
+
+function newer(version: string, minimum: string): boolean {
+  const [a, b] = [version, minimum].map((v) =>
+    v.split('.').map((part) => Number.parseInt(part, 10)),
+  );
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+}
+
+/** The runtime binary the worker runs on: `JOINBUD_NATIVE_RUNTIME` when set, this process when it
+ * is that runtime, otherwise the first one on the PATH. */
+function runtimeBinary(name: NativeRuntime): { path: string; version: string } {
+  const own =
+    name === 'bun'
+      ? process.versions.bun
+      : process.versions.bun
+        ? undefined
+        : process.versions.node;
+  const path = process.env.JOINBUD_NATIVE_RUNTIME ?? (own ? process.execPath : name);
+  const result = spawnSync(path, ['--version'], { encoding: 'utf8' });
+  if (result.error || result.status !== 0) {
+    throw new Error(
+      `The native worker runs on ${name === 'bun' ? 'Bun' : 'Node.js'}, which was not found. Install ${name} ${runtimeMinimums[name]} or later, or set JOINBUD_NATIVE_RUNTIME.`,
+    );
+  }
+  const version = result.stdout.trim().replace(/^v/, '');
+  if (!newer(version, runtimeMinimums[name])) {
+    throw new Error(
+      `The native worker needs ${name} ${runtimeMinimums[name]} or later; ${path} is ${version}`,
+    );
+  }
+  return { path, version };
+}
 
 function command(
   program: string,
@@ -106,9 +143,50 @@ function report(diagnostics: NativeDiagnostic[]) {
   for (const item of diagnostics) console.error(formatDiagnostic(item, root));
 }
 
+/** Link every compute crate into one native executable that serves calls on its standard
+ * input and output. */
+async function buildComputeServer(built: PreparedProject['built'], generation: string) {
+  const host = createCompilerHost({ binary: process.env.JOINBUD_COMPILER });
+  const live = built.compute.flatMap(({ exports }) => exports);
+  try {
+    const entry = await host.computeEntry(
+      built.compute.map(({ root }) => root),
+      live,
+      host.beginBuild(),
+      'process',
+    );
+    // Built like the web's compute process, with cargo from the PATH.
+    const linked = await buildComputeEntry(
+      entry,
+      join(generation, 'compute'),
+      resolve(process.env.JOINBUD_NATIVE_COMPUTE_TARGET_DIR ?? join(out, 'compute-target')),
+      'process',
+      live,
+      { triple: rustTarget },
+    );
+    await writeFile(join(generation, computeBinary), linked.bytes, { mode: 0o755 });
+    await rm(join(generation, 'compute'), { recursive: true, force: true });
+    return {
+      server: computeBinary,
+      crates: built.compute.map(({ root: crate, module }) => ({
+        module,
+        source: relative(root, crate),
+      })),
+      exports: live,
+      sha256: createHash('sha256').update(linked.bytes).digest('hex'),
+      toolchain: linked.toolchain,
+      lockSha256: linked.lockSha256,
+    };
+  } finally {
+    host.close();
+  }
+}
+
 async function buildProject(project: NativeProject, prepared: PreparedProject) {
   const { entry, native } = project;
   const { built, styles } = prepared;
+  for (const warning of built.warnings) console.warn(`warning: ${warning}`);
+  const runtime = runtimeBinary(project.runtime);
   const rustc = rustTool('rustc');
   const cargo = rustTool('cargo');
   const cargoEnv = { ...process.env, RUSTC: rustc };
@@ -186,14 +264,15 @@ path = "generated.rs"
       ),
       writeFile(join(generation, 'cargo-tree.txt'), cargoTree),
     ]);
+    const compute = built.compute.length ? await buildComputeServer(built, generation) : undefined;
     const manifest = {
-      profile: native ? 'hybrid' : 'compatibility',
+      profile: native || compute ? 'hybrid' : 'compatibility',
       protocol: protocolVersion,
       generation: basename(generation),
       entry: relative(root, entry),
       platform: `${process.platform}-${process.arch}`,
       renderer: { name: 'gpui', version: '0.3.0', styles: 'styles.json' },
-      runtime: { name: 'node', version: process.versions.node },
+      runtime: { name: project.runtime, version: runtime.version },
       rustc: command(rustc, ['--version'], host, true).trim(),
       javascript: {
         entries: built.javascriptEntries,
@@ -213,6 +292,7 @@ path = "generated.rs"
             sourceMap: built.compiled.sourceMap,
             calculator: calculationBinary,
           }),
+        ...(compute && { compute }),
       },
     };
     await writeFile(join(generation, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -237,12 +317,13 @@ path = "generated.rs"
 async function hostArguments(generation: string, liveStyles?: string) {
   const manifest = JSON.parse(await readFile(join(generation, 'manifest.json'), 'utf8')) as {
     renderer: { styles?: string };
+    runtime: { name: NativeRuntime };
     rust: { calculator?: string };
   };
   const stylePath =
     liveStyles ?? (manifest.renderer.styles && join(generation, manifest.renderer.styles));
   return [
-    process.execPath,
+    runtimeBinary(manifest.runtime.name).path,
     join(generation, 'worker.cjs'),
     manifest.rust.calculator ? join(generation, calculationBinary) : '',
     ...(stylePath ? [stylePath] : []),

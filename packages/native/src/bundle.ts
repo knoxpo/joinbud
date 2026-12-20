@@ -1,18 +1,28 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readFile, realpath } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { readdir, readFile, realpath } from 'node:fs/promises';
+import { createRequire, isBuiltin } from 'node:module';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  type ComputeCrate,
+  computeBindings,
+  createCompilerHost,
+  writeComputeContract,
+} from '@joinbud/compiler';
+import {
+  type AddonPackage,
+  addonDiagnostic,
+  addonWarning,
   type CompatibilityDiagnostic,
   type CompatibilityPackage,
+  type CompatibilityTarget,
   compatibilityReport,
   currentCompatibilityTarget,
   importDiagnostic,
   isServerOnlyFile,
-  nativeAddon,
-  qualifyNativeAddon,
+  type NativeRuntime,
   serverOnlyDiagnostic,
 } from '@joinbud/native-compat';
 import { hostTags as rendererHostTags } from '@joinbud/native-react';
@@ -61,7 +71,7 @@ async function readPackage(directory: string): Promise<CompatibilityPackage | un
 async function importedPackages(
   root: string,
   inputs: esbuild.Metafile['inputs'],
-  addon?: CompatibilityPackage,
+  addons: ReadonlyMap<string, CompatibilityPackage>,
 ) {
   const packages = new Map<string, CompatibilityPackage & { entrypoints: Set<string> }>();
   const directories = new Map<string, Promise<CompatibilityPackage | undefined>>();
@@ -76,10 +86,10 @@ async function importedPackages(
   }
   for (const edge of Object.values(inputs).flatMap(({ imports }) => imports)) {
     const pkg = edge.external
-      ? edge.path === addon?.name
-        ? addon
-        : undefined
-      : await inDirectory(dirname(resolve(root, edge.path)));
+      ? addons.get(edge.path)
+      : /^[\w-]{2,}:/.test(edge.path)
+        ? undefined
+        : await inDirectory(dirname(resolve(root, edge.path)));
     if (!pkg) continue;
     const key = `${pkg.name}@${pkg.version}`;
     const record = packages.get(key) ?? { ...pkg, entrypoints: new Set<string>() };
@@ -118,23 +128,69 @@ function resolveDependency(specifier: string, from: string): string | undefined 
   }
 }
 
-async function addonResolution(root: string) {
-  const resolved = resolveDependency(nativeAddon, resolve(root, 'package.json'));
-  if (!resolved || extname(resolved) !== '.node') return;
-  const path = await realpath(resolved);
-  const pkg = await readPackage(dirname(path));
-  if (pkg?.name !== nativeAddon) return;
-  const qualification = qualifyNativeAddon(nativeAddon, pkg.version);
-  if (!qualification) return;
-  const hash = createHash('sha256')
-    .update(await readFile(path))
-    .digest('hex');
-  if (hash === qualification.sha256) return { path, pkg };
+// Loaders that locate a compiled `.node` binary at run time, which bundling would break.
+const addonLoaders = [
+  'bindings',
+  'node-gyp-build',
+  'node-gyp-build-optional-packages',
+  'prebuild-install',
+  '@mapbox/node-pre-gyp',
+  'node-pre-gyp',
+];
+
+async function containsBinary(directory: string, depth: number): Promise<boolean> {
+  let entries: import('node:fs').Dirent[];
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name.endsWith('.node')) return true;
+  }
+  if (depth === 0) return false;
+  for (const entry of entries) {
+    if (entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('.')) {
+      if (await containsBinary(join(directory, entry.name), depth - 1)) return true;
+    }
+  }
+  return false;
 }
 
-async function resolvesAddonFrom(path: string, importer: string) {
-  const resolved = resolveDependency(nativeAddon, importer);
-  return resolved !== undefined && path === (await realpath(resolved));
+/** The package a bare specifier names, found from the importing file the way Node finds it. */
+async function addonPackage(
+  specifier: string,
+  importer: string,
+  cache: Map<string, Promise<AddonPackage | undefined>>,
+): Promise<AddonPackage | undefined> {
+  const parts = specifier.split('/');
+  const name = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+  for (let dir = dirname(importer); ; dir = dirname(dir)) {
+    const candidate = join(dir, 'node_modules', name);
+    if (existsSync(join(candidate, 'package.json'))) {
+      let found = cache.get(candidate);
+      if (!found) {
+        found = (async () => {
+          const manifest = JSON.parse(await readFile(join(candidate, 'package.json'), 'utf8'));
+          const dependencies = Object.keys({
+            ...manifest.dependencies,
+            ...manifest.optionalDependencies,
+          });
+          const addon =
+            manifest.gypfile === true ||
+            manifest.binary !== undefined ||
+            dependencies.some((dependency) => addonLoaders.includes(dependency)) ||
+            existsSync(join(candidate, 'binding.gyp')) ||
+            (await containsBinary(candidate, 3));
+          if (!addon) return undefined;
+          return { name, version: manifest.version, os: manifest.os, cpu: manifest.cpu };
+        })();
+        cache.set(candidate, found);
+      }
+      return found;
+    }
+    if (dir === dirname(dir)) return undefined;
+  }
 }
 
 async function locatedImport(
@@ -262,11 +318,94 @@ function bundleDiagnostic(
   };
 }
 
+/** What the worker runs on and which Rust compute crates it calls. */
+export interface BundleOptions {
+  /** Runtime of the worker. Defaults to `node`. */
+  runtime?: NativeRuntime;
+  /** Absolute directories of the application's compute crates. */
+  compute?: readonly string[];
+}
+
+const targets = new Map<NativeRuntime, CompatibilityTarget>();
+
+/** The runtime and machine the worker will run on, asked of the runtime itself when this
+ * process is another one. */
+function runtimeTarget(runtime: NativeRuntime): CompatibilityTarget {
+  const here = currentCompatibilityTarget();
+  if (here.runtime === runtime) return here;
+  let target = targets.get(runtime);
+  if (!target) {
+    const result = spawnSync(
+      process.env.JOINBUD_NATIVE_RUNTIME ?? runtime,
+      [
+        '-e',
+        'console.log(JSON.stringify([process.versions.bun ?? process.versions.node, process.versions.modules, process.versions.napi ?? ""]))',
+      ],
+      { encoding: 'utf8', timeout: 10_000 },
+    );
+    const [version, modules, napi] =
+      result.status === 0 ? JSON.parse(result.stdout) : ['unknown', '', ''];
+    target = { ...here, runtime, version, modules, napi };
+    targets.set(runtime, target);
+  }
+  return target;
+}
+
+const computePrefix = 'virtual:joinbud/compute/';
+const computeProcess = 'joinbud:compute-process';
+// Bindings import @joinbud/compute from this package's own dependencies.
+const ownDirectory = fileURLToPath(new URL('.', import.meta.url));
+
+async function crateFingerprint(root: string): Promise<string> {
+  const hash = createHash('sha256');
+  async function visit(dir: string) {
+    const entries = (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'target' && !entry.name.startsWith('.')) await visit(path);
+      } else if (/\.rs$|^Cargo\.(toml|lock)$/.test(entry.name)) {
+        hash.update(path).update(await readFile(path));
+      }
+    }
+  }
+  await visit(root);
+  return hash.digest('hex');
+}
+
+/** Read each compute crate's contract and write its TypeScript declarations. */
+async function discoverCompute(root: string, crates: readonly string[]) {
+  if (!crates.length) return [];
+  const host = createCompilerHost({ binary: process.env.JOINBUD_COMPILER });
+  try {
+    const build = host.beginBuild();
+    const found: (ComputeCrate & { fingerprint: string })[] = [];
+    for (const crate of crates) {
+      const contract = await host.discoverCompute(crate, build);
+      for (const d of contract.diagnostics) {
+        console.warn(`${relative(root, crate)}/${d.file}: ${d.item} is not exported: ${d.message}`);
+      }
+      if (found.some(({ found: other }) => other.module === contract.module)) {
+        throw new Error(`Two compute crates are named ${contract.module}`);
+      }
+      const record = { root: crate, found: contract, fingerprint: await crateFingerprint(crate) };
+      await writeComputeContract(root, record);
+      found.push(record);
+    }
+    return found;
+  } finally {
+    host.close();
+  }
+}
+
 export async function bundle(
   project: string,
   entryFile: string,
   nativeFile?: string,
   overlays: ReadonlyMap<string, string> = new Map(),
+  { runtime = 'node', compute = [] }: BundleOptions = {},
 ) {
   const [root, entry, native] = await Promise.all([
     realpath(project),
@@ -278,7 +417,10 @@ export async function bundle(
   const diagnostics: NativeDiagnostic[] = [];
   const rejectedImports: { from: string; specifier: string; issue: CompatibilityDiagnostic }[] = [];
   const serverFiles = new Set<string>();
-  let addon: ReturnType<typeof addonResolution> | undefined;
+  const target = runtimeTarget(runtime);
+  const addonCache = new Map<string, Promise<AddonPackage | undefined>>();
+  const addons = new Map<string, AddonPackage>();
+  const crates = await discoverCompute(root, compute);
   let compiled: ReturnType<typeof compileFunction> | undefined;
   let compileError: NativeDiagnosticsError | undefined;
   let result: esbuild.BuildResult<{ write: false; metafile: true }>;
@@ -292,6 +434,8 @@ export async function bundle(
       format: 'cjs',
       platform: 'node',
       target: 'node24',
+      // Bun resolves the `bun` export condition first; Node never sees it.
+      conditions: runtime === 'bun' ? ['bun'] : [],
       jsx: 'automatic',
       define: { 'process.env.NODE_ENV': '"production"' },
       metafile: true,
@@ -306,19 +450,62 @@ export async function bundle(
               const consumer = resolveDependency(path, resolve(root, 'package.json'));
               if (consumer) return { path: consumer };
             });
-            build.onResolve({ filter: /.*/ }, async ({ path, importer }) => {
-              let issue = importDiagnostic(path);
-              if (path === nativeAddon) {
-                addon ??= addonResolution(root);
-                const resolved = await addon;
-                if (resolved && (await resolvesAddonFrom(resolved.path, importer || entry))) {
-                  return { path, external: true };
-                }
-                const { version, platform, arch } = currentCompatibilityTarget();
-                issue = {
-                  code: 'NATIVE_COMPAT_ADDON',
-                  message: `Native addon ${JSON.stringify(path)} lacks a matching verified binary in the project dependencies for ${platform}/${arch} runtime ${version}.`,
+            build.onResolve({ filter: /^virtual:joinbud\/compute\// }, ({ path }) => ({
+              path,
+              namespace: 'joinbud-compute',
+            }));
+            build.onResolve({ filter: /^joinbud:compute-process$/ }, ({ path }) => ({
+              path,
+              namespace: 'joinbud-compute',
+            }));
+            build.onLoad({ filter: /.*/, namespace: 'joinbud-compute' }, ({ path }) => {
+              if (path === computeProcess) {
+                // One persistent process per worker, beside worker.cjs in the build generation.
+                return {
+                  contents: `import { join } from 'node:path';
+import { provideComputeProcess } from '@joinbud/compute/process';
+provideComputeProcess(join(__dirname, 'compute-server' + (process.platform === 'win32' ? '.exe' : '')));`,
+                  loader: 'js',
+                  resolveDir: ownDirectory,
                 };
+              }
+              const name = path.slice(computePrefix.length);
+              const crate = crates.find(({ found }) => found.module === name);
+              if (!crate) {
+                return {
+                  errors: [
+                    {
+                      text: `Unknown compute module "${name}". List its crate in "joinbud": { "compute" } in package.json.`,
+                    },
+                  ],
+                };
+              }
+              return {
+                contents: `import ${JSON.stringify(computeProcess)};\n${computeBindings(crate.found, undefined)}`,
+                loader: 'js',
+                resolveDir: ownDirectory,
+              };
+            });
+            build.onResolve({ filter: /.*/ }, async ({ path, importer, namespace }) => {
+              if (namespace === 'joinbud-compute') return;
+              if (runtime === 'bun' && (path === 'bun' || path.startsWith('bun:'))) {
+                return { path, external: true };
+              }
+              let issue = importDiagnostic(path, runtime);
+              if (
+                !issue &&
+                importer &&
+                !isBuiltin(path) &&
+                /^(?:@[^/]+\/)?[^./@][^:]*$/.test(path)
+              ) {
+                const pkg = await addonPackage(path, importer, addonCache);
+                if (pkg) {
+                  issue = addonDiagnostic(pkg, target);
+                  if (!issue) {
+                    addons.set(path, pkg);
+                    return { path, external: true };
+                  }
+                }
               }
               if (issue) {
                 rejectedImports.push({ from: importer || entry, specifier: path, issue });
@@ -448,7 +635,8 @@ export async function bundle(
   }
   const inputFiles = Object.keys(inputs);
   const edges = Object.values(inputs).flatMap(({ imports }) => imports);
-  const packages = await importedPackages(root, inputs, (await addon)?.pkg);
+  const packages = await importedPackages(root, inputs, addons);
+  const addonPackages = [...new Map([...addons.values()].map((pkg) => [pkg.name, pkg])).values()];
   return {
     worker: result.outputFiles[0].contents,
     compiled,
@@ -460,8 +648,18 @@ export async function bundle(
     compatibility: compatibilityReport({
       packages,
       imports: edges.filter(({ external }) => external).map(({ path }) => path),
-      profile: native ? 'hybrid' : 'compatibility',
+      profile: native || crates.length ? 'hybrid' : 'compatibility',
+      addons: addonPackages.map(({ name }) => name),
+      target,
     }),
+    warnings: addonPackages.map((pkg) => addonWarning(pkg, target)),
+    runtime,
+    compute: crates.map(({ root: crate, found, fingerprint }) => ({
+      root: crate,
+      module: found.module,
+      exports: found.exports.map(({ id }) => id),
+      fingerprint,
+    })),
     externalImports: [
       ...new Set(edges.filter(({ external }) => external).map(({ path }) => path)),
     ].sort(),

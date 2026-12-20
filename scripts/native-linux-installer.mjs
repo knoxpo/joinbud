@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, readFileSync } from 'node:fs';
 import {
   chmod,
   copyFile,
@@ -23,8 +23,17 @@ import { verifyOrdersDeskWorker } from '../tests/native/orders-desk.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const packageName = 'joinbud-orders-desk';
 const desktopId = 'dev.joinbud.native.ordersdesk';
-const runtimeVersion = '24.17.0';
-const standalone = ['native', 'native-react', 'native-types', 'native-compat'];
+const runtimeVersions = { node: '24.17.0', bun: '1.4.5' };
+const standalone = [
+  'native',
+  'native-react',
+  'native-types',
+  'native-compat',
+  'compiler',
+  'compute',
+  'resource',
+  'signals',
+];
 const releasePackages = [
   ...standalone,
   'native-api',
@@ -38,6 +47,10 @@ const { values } = parseArgs({
     artifacts: { type: 'string' },
     'node-dist': { type: 'string' },
     'node-sha256': { type: 'string' },
+    runtime: { type: 'string' },
+    'bun-binary': { type: 'string' },
+    'bun-sha256': { type: 'string' },
+    'bun-license': { type: 'string' },
     destination: { type: 'string' },
     help: { type: 'boolean' },
   },
@@ -45,7 +58,7 @@ const { values } = parseArgs({
 
 if (values.help) {
   console.log(
-    'Usage: bun scripts/native-linux-installer.mjs --artifacts <Stage 3 archives> --node-dist <extracted official Node distribution> --node-sha256 <SHA-256 of extracted bin/node> --destination <new output directory>',
+    'Usage: bun scripts/native-linux-installer.mjs --artifacts <Stage 3 archives> --destination <new output directory> (--node-dist <extracted official Node distribution> --node-sha256 <SHA-256 of extracted bin/node> | --runtime bun --bun-binary <official bun> --bun-sha256 <SHA-256 of bun> --bun-license <Bun LICENSE.md>)',
   );
   process.exit(0);
 }
@@ -58,20 +71,36 @@ assert(process.platform === 'linux' && architecture, 'Build on Debian 12 amd64 o
 const target = `linux-${process.arch}`;
 const distributionName = `Debian 12 ${architecture.debian}`;
 assert.equal(Bun.version, '1.4.5');
+// The worker runtime the application chose in package.json, unless overridden.
+const runtimeName =
+  values.runtime ??
+  JSON.parse(readFileSync(join(root, 'tests/fixtures/native/orders-desk/package.json'), 'utf8'))
+    .joinbud?.runtime ??
+  'node';
+assert(runtimeName === 'node' || runtimeName === 'bun', 'Use --runtime node or --runtime bun');
+const bunRuntime = runtimeName === 'bun';
+const runtimeVersion = runtimeVersions[runtimeName];
 assert(
-  values.artifacts && values['node-dist'] && values.destination,
+  values.artifacts &&
+    values.destination &&
+    (bunRuntime ? values['bun-binary'] && values['bun-license'] : values['node-dist']),
   'Use --help for required arguments',
 );
 assert.match(
-  values['node-sha256'] ?? '',
+  values[bunRuntime ? 'bun-sha256' : 'node-sha256'] ?? '',
   /^[a-f0-9]{64}$/i,
-  'Provide the verified Node binary SHA-256',
+  `Provide the verified ${bunRuntime ? 'Bun' : 'Node'} binary SHA-256`,
 );
 
 const archives = resolve(values.artifacts);
-const nodeDist = resolve(values['node-dist']);
 const destination = resolve(values.destination);
-const expectedNodeSha256 = values['node-sha256'].toLowerCase();
+const sourceNode = bunRuntime
+  ? resolve(values['bun-binary'])
+  : join(resolve(values['node-dist']), 'bin', 'node');
+const runtimeLicense = bunRuntime
+  ? { from: resolve(values['bun-license']), to: 'Bun-LICENSE.md' }
+  : { from: join(resolve(values['node-dist']), 'LICENSE'), to: 'Node.js-LICENSE.txt' };
+const expectedNodeSha256 = values[bunRuntime ? 'bun-sha256' : 'node-sha256'].toLowerCase();
 
 function query(program, args, options) {
   return execFileSync(program, args, { encoding: 'utf8', ...options }).trim();
@@ -91,7 +120,7 @@ async function readRelease() {
   const sums = (await readFile(join(archives, 'SHA256SUMS'), 'utf8')).trim();
   const packages = new Map();
   for (const line of sums.split(/\r?\n/)) {
-    const entry = /^([a-f0-9]{64}) {2}(joinbud-(native(?:-[a-z]+)?)-(\d+\.\d+\.\d+)\.tgz)$/.exec(
+    const entry = /^([a-f0-9]{64}) {2}(joinbud-([a-z]+(?:-[a-z]+)*)-(\d+\.\d+\.\d+)\.tgz)$/.exec(
       line,
     );
     assert(entry, `Invalid SHA256SUMS entry: ${line}`);
@@ -124,7 +153,7 @@ async function copyNotices(cwd, licenses, manifest) {
   await Promise.all([
     copyFile(join(root, 'LICENSE-MIT'), join(licenses, 'LICENSE-MIT')),
     copyFile(join(root, 'LICENSE-APACHE'), join(licenses, 'LICENSE-APACHE')),
-    copyFile(join(nodeDist, 'LICENSE'), join(licenses, 'Node.js-LICENSE.txt')),
+    copyFile(runtimeLicense.from, join(licenses, runtimeLicense.to)),
   ]);
   for (const { name, version } of manifest.javascript.packages) {
     if (name.startsWith('@joinbud/')) continue;
@@ -197,26 +226,28 @@ assert.match(distribution, /^ID=debian$/m, `Build on ${distributionName}`);
 assert.match(distribution, /^VERSION_ID="?12"?$/m, `Build on ${distributionName}`);
 process.umask(0o022);
 
-const sourceNode = join(nodeDist, 'bin', 'node');
 assert.equal(
   await sha256(sourceNode),
   expectedNodeSha256,
-  'Node binary does not match the verified input',
+  'Runtime binary does not match the verified input',
 );
 const consumer = await mkdtemp(join(tmpdir(), 'joinbud-linux-installer-consumer-'));
 let scratch;
 try {
-  const buildNode = join(consumer, 'runtime/bin/node');
+  const buildNode = join(consumer, 'runtime/bin', runtimeName);
   await mkdir(dirname(buildNode), { recursive: true });
   await stageExecutable(sourceNode, buildNode);
   assert.equal(await sha256(buildNode), expectedNodeSha256);
   delete process.env.NODE_OPTIONS;
   delete process.env.NODE_PATH;
   assert.equal(
-    query(buildNode, ['-p', '[process.versions.node,process.platform,process.arch].join(" ")']),
+    query(buildNode, [
+      bunRuntime ? '-e' : '-p',
+      `${bunRuntime ? 'console.log' : ''}([process.versions.bun ?? process.versions.node,process.platform,process.arch].join(" "))`,
+    ]),
     `${runtimeVersion} linux ${process.arch}`,
   );
-  const { installFixture, packedNativeEnv } = await import('./native-stage2.mjs');
+  const { installFixture, linkComputeCrate, packedNativeEnv } = await import('./native-stage2.mjs');
   const packedEnv = packedNativeEnv();
   const env = {
     ...packedEnv,
@@ -224,16 +255,21 @@ try {
     JOINBUD_NATIVE_CARGO_TARGET_DIR:
       process.env.JOINBUD_NATIVE_CARGO_TARGET_DIR ?? join(root, 'packages/native/host/target'),
   };
-  assert.equal(query('node', ['-p', 'process.execPath'], { env }), await realpath(buildNode));
+  assert.equal(
+    query(runtimeName, ['-e', 'console.log(process.execPath)'], { env }),
+    await realpath(buildNode),
+  );
   const cwd = await installFixture(
     consumer,
     'orders-desk',
     new Map(standalone.map((name) => [`@joinbud/${name}`, release.get(name).path])),
   );
   console.log(
-    'Clean Bun install verified the four standalone tarballs and their SHA-512 lockfile entries.',
+    'Clean Bun install verified the standalone tarballs and their SHA-512 lockfile entries.',
   );
-  for (const task of ['typecheck', 'analyze', 'build']) {
+  await linkComputeCrate(cwd);
+  // The compute crate's TypeScript declarations are written by analysis.
+  for (const task of ['analyze', 'build', 'typecheck']) {
     execFileSync(process.execPath, ['run', task], { cwd, env, stdio: 'inherit' });
   }
   const buildRoot = join(cwd, '.joinbud/native');
@@ -242,10 +278,10 @@ try {
   const compiled = join(buildRoot, generation);
   const manifest = await json(join(compiled, 'manifest.json'));
   assert.equal(manifest.platform, target);
-  assert.equal(manifest.runtime.version, runtimeVersion);
+  assert.deepEqual(manifest.runtime, { name: runtimeName, version: runtimeVersion });
   assert.equal(manifest.renderer.name, 'gpui');
   assert.equal(manifest.rust.host, 'joinbud-native-host');
-  assert.equal(manifest.rust.calculator, 'joinbud-calculation');
+  assert.equal(manifest.rust.compute.server, 'compute-server');
   assert.equal(manifest.javascript.worker, 'worker.cjs');
   assert.equal(manifest.renderer.styles, 'styles.json');
   await verifyOrdersDeskWorker({ cwd, env });
@@ -259,8 +295,8 @@ try {
   const launcher = join(payload, 'usr/bin', packageName);
   const control = join(payload, 'DEBIAN/control');
   const host = join(resources, manifest.rust.host);
-  const runtime = join(resources, 'runtime/bin/node');
-  const calculator = join(resources, manifest.rust.calculator);
+  const runtime = join(resources, 'runtime/bin', runtimeName);
+  const calculator = join(resources, manifest.rust.compute.server);
   await Promise.all(
     [licenses, dirname(control), dirname(desktop), dirname(launcher), dirname(runtime)].map(
       (path) => mkdir(path, { recursive: true }),
@@ -268,7 +304,7 @@ try {
   );
   await Promise.all([
     stageExecutable(join(compiled, manifest.rust.host), host),
-    stageExecutable(join(compiled, manifest.rust.calculator), calculator),
+    stageExecutable(join(compiled, manifest.rust.compute.server), calculator),
     stageExecutable(buildNode, runtime),
     copyFile(
       join(compiled, manifest.javascript.worker),
@@ -287,7 +323,7 @@ try {
   await Promise.all([
     writeFile(
       control,
-      `Package: ${packageName}\nVersion: ${version}\nSection: x11\nPriority: optional\nArchitecture: ${architecture.debian}\nMaintainer: JoinBud Contributors\nInstalled-Size: ${installedSize}\nDepends: ${depends}\nRecommends: ${recommends}\nDescription: JoinBud Orders Desk\n A native GPUI Orders Desk for X11 with the Node.js runtime, React worker,\n and Rust subtotal calculator bundled.\n`,
+      `Package: ${packageName}\nVersion: ${version}\nSection: x11\nPriority: optional\nArchitecture: ${architecture.debian}\nMaintainer: JoinBud Contributors\nInstalled-Size: ${installedSize}\nDepends: ${depends}\nRecommends: ${recommends}\nDescription: JoinBud Orders Desk\n A native GPUI Orders Desk for X11 with the ${bunRuntime ? 'Bun' : 'Node.js'} runtime, React worker,\n and Rust compute server bundled.\n`,
     ),
     writeFile(
       desktop,
@@ -295,12 +331,12 @@ try {
     ),
     writeFile(
       launcher,
-      `#!/bin/sh\nset -eu\nlauncher=$(/usr/bin/readlink -f -- "$0")\nresources=$(/usr/bin/readlink -f -- "\${launcher%/*}/../lib/${packageName}")\nunset NODE_OPTIONS NODE_PATH\nexport JOINBUD_NATIVE_WINDOW=orders-desk\nexec "$resources/joinbud-native-host" "$resources/runtime/bin/node" "$resources/worker.cjs" "$resources/joinbud-calculation" "$resources/styles.json"\n`,
+      `#!/bin/sh\nset -eu\nlauncher=$(/usr/bin/readlink -f -- "$0")\nresources=$(/usr/bin/readlink -f -- "\${launcher%/*}/../lib/${packageName}")\nunset NODE_OPTIONS NODE_PATH\nexport JOINBUD_NATIVE_WINDOW=orders-desk\nexec "$resources/joinbud-native-host" "$resources/runtime/bin/${runtimeName}" "$resources/worker.cjs" "" "$resources/styles.json"\n`,
       { mode: 0o755 },
     ),
     writeFile(
       join(licenses, 'copyright'),
-      'JoinBud Native is licensed under MIT OR Apache-2.0.\nSee LICENSE-MIT and LICENSE-APACHE in this directory.\nThe bundled Node.js runtime and JavaScript packages carry their own notices.\n',
+      `JoinBud Native is licensed under MIT OR Apache-2.0.\nSee LICENSE-MIT and LICENSE-APACHE in this directory.\nThe bundled ${bunRuntime ? 'Bun' : 'Node.js'} runtime and JavaScript packages carry their own notices.\n`,
     ),
   ]);
 
@@ -324,7 +360,7 @@ try {
     package: name,
     sha256: digest,
     signing: { installer: 'unsigned' },
-    runtime: { name: 'node', version: runtimeVersion, sha256: expectedNodeSha256 },
+    runtime: { name: runtimeName, version: runtimeVersion, sha256: expectedNodeSha256 },
     installation: {
       launcher: `/usr/bin/${packageName}`,
       resources: `/usr/lib/${packageName}`,

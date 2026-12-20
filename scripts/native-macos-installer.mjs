@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
   copyFile,
   mkdir,
@@ -23,8 +24,17 @@ const bundleName = `${displayName}.app`;
 const bundleId = 'dev.joinbud.native.ordersdesk';
 const packageId = `${bundleId}.pkg`;
 const executableName = 'JoinBudOrdersDesk';
-const runtimeVersion = '24.17.0';
-const standalonePackages = ['native', 'native-react', 'native-types', 'native-compat'];
+const runtimeVersions = { node: '24.17.0', bun: '1.4.5' };
+const standalonePackages = [
+  'native',
+  'native-react',
+  'native-types',
+  'native-compat',
+  'compiler',
+  'compute',
+  'resource',
+  'signals',
+];
 const releasePackages = [
   ...standalonePackages,
   'native-api',
@@ -40,6 +50,10 @@ const { values } = parseArgs({
     artifacts: { type: 'string' },
     'node-dist': { type: 'string' },
     'node-sha256': { type: 'string' },
+    runtime: { type: 'string' },
+    'bun-binary': { type: 'string' },
+    'bun-sha256': { type: 'string' },
+    'bun-license': { type: 'string' },
     destination: { type: 'string' },
     help: { type: 'boolean' },
   },
@@ -47,7 +61,7 @@ const { values } = parseArgs({
 
 if (values.help) {
   console.log(
-    'Usage: bun scripts/native-macos-installer.mjs --artifacts <Stage 3 archives> --node-dist <extracted official Node distribution> --node-sha256 <SHA-256 of extracted bin/node> --destination <new output directory>',
+    'Usage: bun scripts/native-macos-installer.mjs --artifacts <Stage 3 archives> --destination <new output directory> (--node-dist <extracted official Node distribution> --node-sha256 <SHA-256 of extracted bin/node> | --runtime bun --bun-binary <official bun> --bun-sha256 <SHA-256 of bun> --bun-license <Bun LICENSE.md>)',
   );
   process.exit(0);
 }
@@ -57,21 +71,36 @@ const machoArchitecture = { arm64: 'arm64', x64: 'x86_64' }[architecture];
 assert(process.platform === 'darwin' && machoArchitecture, 'Build with macOS arm64 or x64 Bun');
 const platform = `darwin-${architecture}`;
 assert.equal(Bun.version, '1.4.5');
+// The worker runtime the application chose in package.json, unless overridden.
+const runtimeName =
+  values.runtime ??
+  JSON.parse(readFileSync(join(root, 'tests/fixtures/native/orders-desk/package.json'), 'utf8'))
+    .joinbud?.runtime ??
+  'node';
+assert(runtimeName === 'node' || runtimeName === 'bun', 'Use --runtime node or --runtime bun');
+const bunRuntime = runtimeName === 'bun';
+const runtimeVersion = runtimeVersions[runtimeName];
 assert(
-  values.artifacts && values['node-dist'] && values.destination,
+  values.artifacts &&
+    values.destination &&
+    (bunRuntime ? values['bun-binary'] && values['bun-license'] : values['node-dist']),
   'Use --help for required arguments',
 );
 assert.match(
-  values['node-sha256'] ?? '',
+  values[bunRuntime ? 'bun-sha256' : 'node-sha256'] ?? '',
   /^[a-f0-9]{64}$/i,
-  'Provide the verified Node binary SHA-256',
+  `Provide the verified ${bunRuntime ? 'Bun' : 'Node'} binary SHA-256`,
 );
 
 const archives = resolve(values.artifacts);
-const nodeDist = resolve(values['node-dist']);
 const destination = resolve(values.destination);
-const node = join(nodeDist, 'bin', 'node');
-const expectedNodeSha256 = values['node-sha256'].toLowerCase();
+const node = bunRuntime
+  ? resolve(values['bun-binary'])
+  : join(resolve(values['node-dist']), 'bin', 'node');
+const runtimeLicense = bunRuntime
+  ? { from: resolve(values['bun-license']), to: 'Bun-LICENSE.md' }
+  : { from: join(resolve(values['node-dist']), 'LICENSE'), to: 'Node.js-LICENSE.txt' };
+const expectedNodeSha256 = values[bunRuntime ? 'bun-sha256' : 'node-sha256'].toLowerCase();
 
 function query(program, args) {
   return execFileSync(program, args, { encoding: 'utf8' }).trim();
@@ -95,7 +124,7 @@ async function readRelease() {
   const sums = (await readFile(join(archives, 'SHA256SUMS'), 'utf8')).trim();
   const packages = new Map();
   for (const line of sums.split(/\r?\n/)) {
-    const entry = /^([a-f0-9]{64}) {2}(joinbud-(native(?:-[a-z]+)?)-(\d+\.\d+\.\d+)\.tgz)$/.exec(
+    const entry = /^([a-f0-9]{64}) {2}(joinbud-([a-z]+(?:-[a-z]+)*)-(\d+\.\d+\.\d+)\.tgz)$/.exec(
       line,
     );
     assert(entry, `Invalid SHA256SUMS entry: ${line}`);
@@ -228,7 +257,7 @@ async function buildPackage(payload, scratch, output, version, minimumVersion) {
 assert.equal(
   await sha256(node),
   expectedNodeSha256,
-  'Node binary does not match the verified input',
+  'Runtime binary does not match the verified input',
 );
 const nodeMinimum = checkMachO(node);
 const release = await readRelease();
@@ -243,7 +272,7 @@ assert.equal(
 const clean = await mkdtemp(join(tmpdir(), 'joinbud-macos-installer-consumer-'));
 let scratch;
 try {
-  const buildRuntime = join(clean, 'runtime/bin/node');
+  const buildRuntime = join(clean, 'runtime/bin', runtimeName);
   await mkdir(dirname(buildRuntime), { recursive: true });
   await copyFile(node, buildRuntime);
   const upstreamSignature = spawnSync('/usr/bin/codesign', ['--verify', '--strict', buildRuntime]);
@@ -268,10 +297,13 @@ try {
   delete process.env.NODE_OPTIONS;
   delete process.env.NODE_PATH;
   assert.equal(
-    query(buildRuntime, ['-p', '[process.versions.node,process.platform,process.arch].join(" ")']),
+    query(buildRuntime, [
+      bunRuntime ? '-e' : '-p',
+      `${bunRuntime ? 'console.log' : ''}([process.versions.bun ?? process.versions.node,process.platform,process.arch].join(" "))`,
+    ]),
     `${runtimeVersion} darwin ${architecture}`,
   );
-  const { installFixture, packedNativeEnv } = await import('./native-stage2.mjs');
+  const { installFixture, linkComputeCrate, packedNativeEnv } = await import('./native-stage2.mjs');
   const env = {
     ...packedNativeEnv(),
     JOINBUD_NATIVE_CARGO_TARGET_DIR:
@@ -285,9 +317,11 @@ try {
     new Map(standalonePackages.map((name) => [`@joinbud/${name}`, release.get(name).path])),
   );
   console.log(
-    'Clean Bun install verified the four standalone tarballs and their SHA-512 lockfile entries.',
+    'Clean Bun install verified the standalone tarballs and their SHA-512 lockfile entries.',
   );
-  for (const task of ['typecheck', 'analyze', 'build']) {
+  await linkComputeCrate(cwd);
+  // The compute crate's TypeScript declarations are written by analysis.
+  for (const task of ['analyze', 'build', 'typecheck']) {
     command(process.execPath, ['run', task], { cwd, env });
   }
   const buildRoot = join(cwd, '.joinbud/native');
@@ -296,10 +330,10 @@ try {
   const compiled = join(buildRoot, generation);
   const manifest = await json(join(compiled, 'manifest.json'));
   assert.equal(manifest.platform, platform);
-  assert.equal(manifest.runtime.version, runtimeVersion);
+  assert.deepEqual(manifest.runtime, { name: runtimeName, version: runtimeVersion });
   assert.equal(manifest.renderer.name, 'gpui');
   assert.equal(manifest.rust.host, 'joinbud-native-host');
-  assert.equal(manifest.rust.calculator, 'joinbud-calculation');
+  assert.equal(manifest.rust.compute.server, 'compute-server');
   assert.equal(manifest.javascript.worker, 'worker.cjs');
   assert.equal(manifest.renderer.styles, 'styles.json');
   await verifyOrdersDeskWorker({ cwd, env });
@@ -309,9 +343,11 @@ try {
   const contents = join(app, 'Contents');
   const executables = join(contents, 'MacOS');
   const resources = join(contents, 'Resources');
-  const host = join(executables, executableName);
-  const runtime = join(resources, 'runtime/bin/node');
-  const calculator = join(resources, manifest.rust.calculator);
+  // The bundle's executable is a launcher that starts the host with the bundled runtime.
+  const launcher = join(executables, executableName);
+  const host = join(resources, manifest.rust.host);
+  const runtime = join(resources, 'runtime/bin', runtimeName);
+  const calculator = join(resources, manifest.rust.compute.server);
   const licenses = join(resources, 'licenses');
   await Promise.all([
     mkdir(executables, { recursive: true }),
@@ -320,14 +356,19 @@ try {
   ]);
   await Promise.all([
     copyFile(join(compiled, manifest.rust.host), host),
-    copyFile(join(compiled, manifest.rust.calculator), calculator),
+    copyFile(join(compiled, manifest.rust.compute.server), calculator),
+    writeFile(
+      launcher,
+      `#!/bin/sh\nset -eu\nresources=$(cd -- "$(dirname -- "$0")/../Resources" && pwd -P)\nunset NODE_OPTIONS NODE_PATH\nexport JOINBUD_NATIVE_WINDOW=orders-desk\nexec "$resources/${manifest.rust.host}" "$resources/runtime/bin/${runtimeName}" "$resources/worker.cjs" "" "$resources/styles.json"\n`,
+      { mode: 0o755 },
+    ),
     copyFile(
       join(compiled, manifest.javascript.worker),
       join(resources, manifest.javascript.worker),
     ),
     copyFile(join(compiled, manifest.renderer.styles), join(resources, manifest.renderer.styles)),
     copyFile(buildRuntime, runtime),
-    copyFile(join(nodeDist, 'LICENSE'), join(licenses, 'Node.js-LICENSE.txt')),
+    copyFile(runtimeLicense.from, join(licenses, runtimeLicense.to)),
     copyFile(join(root, 'LICENSE-MIT'), join(licenses, 'LICENSE-MIT')),
     copyFile(join(root, 'LICENSE-APACHE'), join(licenses, 'LICENSE-APACHE')),
     copyFile(join(compiled, 'manifest.json'), join(resources, 'build-manifest.json')),
@@ -342,10 +383,12 @@ try {
   assert.equal(
     await sha256(runtime),
     bundledNodeSha256,
-    'Bundled Node must match the verified build runtime',
+    'Bundled runtime must match the verified build runtime',
   );
   command('/usr/bin/codesign', ['--verify', '--strict', runtime]);
-  command('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', calculator]);
+  for (const binary of [host, calculator]) {
+    command('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', binary]);
+  }
   command('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', app]);
   command('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
 
@@ -366,7 +409,7 @@ try {
     minimumMacOS: minimumVersion,
     signing: { app: 'ad hoc', runtime: runtimeSigning, installer: 'unsigned' },
     runtime: {
-      name: 'node',
+      name: runtimeName,
       version: runtimeVersion,
       sourceSha256: expectedNodeSha256,
       bundledSha256: bundledNodeSha256,

@@ -1,0 +1,12 @@
+[package]
+name = "pricing"
+description = "Order pricing for the orders desk, called from TypeScript through JoinBud compute."
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A crate of its own, outside any surrounding Cargo workspace.
+[workspace]
+
+[dependencies]
+joinbud-compute = { path = "../../../../../../compute/joinbud-compute" }
