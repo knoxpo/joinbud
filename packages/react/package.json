@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Explicit React ownership for Joinbud signals, scoped services and routed views.",
   "license": "MIT OR Apache-2.0",
   "repository": {

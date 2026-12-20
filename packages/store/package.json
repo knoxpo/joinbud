@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/store",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Signal-backed stores with structured updates.",
   "license": "MIT OR Apache-2.0",
   "repository": {

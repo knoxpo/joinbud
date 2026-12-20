@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "accounting"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "joinbud-compute",
  "serde",
@@ -12,14 +12,14 @@ dependencies = [
 
 [[package]]
 name = "joinbud-compute"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "joinbud-compute-macros",
 ]
 
 [[package]]
 name = "joinbud-compute-macros"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proc-macro2",
  "quote",
