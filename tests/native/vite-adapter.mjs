@@ -45,7 +45,7 @@ async function checkDesktopWorker(directory, worker, env) {
     assert(!line.done, 'The Vite desktop worker exited before rendering');
     const message = JSON.parse(line.value);
     assert.equal(message.kind, 'commit', message.message);
-    assert.equal(message.protocol, 1);
+    assert.equal(message.protocol, 2);
     return message;
   }
 
@@ -57,7 +57,7 @@ async function checkDesktopWorker(directory, worker, env) {
     );
     assert(button, 'The shared counter did not expose a native button');
     child.stdin.write(
-      `${JSON.stringify({ protocol: 1, kind: 'click', id: button.id, revision: before.revision })}\n`,
+      `${JSON.stringify({ protocol: 2, kind: 'click', id: button.id, revision: before.revision })}\n`,
     );
     assert.match((await commit()).children.map(text).join(' '), /Count 1/);
   } finally {

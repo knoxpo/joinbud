@@ -2614,6 +2614,22 @@
     ]
   },
   {
+    "name": "createPortal",
+    "description": "Render `children` above the page, as `react-dom`'s `createPortal` does in a browser.",
+    "signature": "export declare function createPortal(children: ReactNode, target: unknown, key?: string | null): ReactNode;",
+    "notes": [
+      "@param children - What to render.",
+      "@param target - `document.body` or any element of the mount.",
+      "@param key - Optional React key.",
+      "@returns A React portal node."
+    ],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-dom"]
+  },
+  {
     "name": "createReactiveScope",
     "description": "Creates an inactive scope. Activation and disposal belong to its creator.",
     "signature": "export declare function createReactiveScope(options?: ReactiveScopeOptions): ReactiveScope;",
@@ -3036,6 +3052,17 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "DomEvent",
+    "description": "Event object passed to React handlers and to `addEventListener` listeners.",
+    "signature": "export declare class DomEvent {\n    readonly type: string;\n    readonly bubbles: boolean;\n    readonly timeStamp: number;\n    target: unknown;\n    currentTarget: unknown;\n    eventPhase: number;\n    defaultPrevented: boolean;\n    propagationStopped: boolean;\n    immediateStopped: boolean;\n    key?: string;\n    code?: string;\n    shiftKey: boolean;\n    ctrlKey: boolean;\n    altKey: boolean;\n    metaKey: boolean;\n    detail: number;\n    constructor(type: string, init?: Partial<DomEvent> & {\n        bubbles?: boolean;\n    });\n    get nativeEvent(): this;\n    preventDefault(): void;\n    stopPropagation(): void;\n    stopImmediatePropagation(): void;\n    isDefaultPrevented(): boolean;\n    isPropagationStopped(): boolean;\n    persist(): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-dom"]
   },
   {
     "name": "EditOptions",
@@ -3743,6 +3770,21 @@
       "/docs/examples/signals-effects",
       "/docs/examples/signals-react-effect"
     ]
+  },
+  {
+    "name": "flushSync",
+    "description": "Run `callback` and apply the updates it schedules before returning, like `react-dom`'s.",
+    "signature": "export declare function flushSync<T>(callback?: () => T): T | undefined;",
+    "notes": [
+      "@typeParam T - Return type of the callback.",
+      "@param callback - Work that updates state.",
+      "@returns What the callback returned."
+    ],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-dom"]
   },
   {
     "name": "form",
@@ -4515,7 +4557,7 @@
   },
   {
     "name": "hostTags",
-    "description": "Native host tags admitted by the renderer.",
+    "description": "Native host tags admitted by name checks in tools: every HTML tag above and the widgets.",
     "signature": "hostTags: readonly NativeHostTag[]",
     "notes": [],
     "packageName": "@joinbud/native-react",
@@ -4745,6 +4787,28 @@
       }
     ],
     "examples": ["/docs/examples/hot-replacement"]
+  },
+  {
+    "name": "HtmlElements",
+    "description": "React's HTML element props, each also accepting `accessibilityLabel`.",
+    "signature": "export type HtmlElements = {\n    [Tag in keyof ReactJSX.IntrinsicElements]: ReactJSX.IntrinsicElements[Tag] & {\n        accessibilityLabel?: string;\n    };\n};",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "htmlTags",
+    "description": "HTML elements the host draws. Other lowercase tags render as plain containers.",
+    "signature": "htmlTags: readonly [\n    \"div\",\n    \"section\",\n    \"main\",\n    \"header\",\n    \"footer\",\n    \"nav\",\n    \"article\",\n    \"aside\",\n    \"address\",\n    \"figure\",\n    \"figcaption\",\n    \"blockquote\",\n    \"pre\",\n    \"details\",\n    \"summary\",\n    \"dialog\",\n    \"fieldset\",\n    \"legend\",\n    \"search\",\n    \"hgroup\",\n    \"menu\",\n    \"p\",\n    \"span\",\n    \"strong\",\n    \"b\",\n    \"em\",\n    \"i\",\n    \"u\",\n    \"s\",\n    \"small\",\n    \"mark\",\n    \"code\",\n    \"kbd\",\n    \"samp\",\n    \"var\",\n    \"sub\",\n    \"sup\",\n    \"abbr\",\n    \"cite\",\n    \"q\",\n    \"time\",\n    \"del\",\n    \"ins\",\n    \"dfn\",\n    \"bdi\",\n    \"bdo\",\n    \"data\",\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h4\",\n    \"h5\",\n    \"h6\",\n    \"a\",\n    \"br\",\n    \"hr\",\n    \"wbr\",\n    \"label\",\n    \"output\",\n    \"meter\",\n    \"progress\",\n    \"ul\",\n    \"ol\",\n    \"li\",\n    \"dl\",\n    \"dt\",\n    \"dd\",\n    \"table\",\n    \"caption\",\n    \"thead\",\n    \"tbody\",\n    \"tfoot\",\n    \"tr\",\n    \"th\",\n    \"td\",\n    \"colgroup\",\n    \"col\",\n    \"form\",\n    \"button\",\n    \"input\",\n    \"textarea\",\n    \"select\",\n    \"option\",\n    \"optgroup\",\n    \"datalist\",\n    \"img\",\n    \"picture\",\n    \"source\",\n    \"svg\",\n    \"video\",\n    \"audio\",\n    \"canvas\",\n    \"iframe\"\n]",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "HttpClient",
@@ -5588,7 +5652,7 @@
   {
     "name": "JSX",
     "description": "JSX contract for a native-only TypeScript entry.",
-    "signature": "export declare namespace JSX {\n    type Element = ReactJSX.Element;\n    type ElementType = keyof IntrinsicElements | ReactJSX.ElementType;\n    type ElementClass = ReactJSX.ElementClass;\n    type LibraryManagedAttributes<Component, Props> = ReactJSX.LibraryManagedAttributes<Component, Props>;\n    type IntrinsicAttributes = ReactJSX.IntrinsicAttributes;\n    type IntrinsicClassAttributes<Component> = ReactJSX.IntrinsicClassAttributes<Component>;\n    type ElementAttributesProperty = ReactJSX.ElementAttributesProperty;\n    type ElementChildrenAttribute = ReactJSX.ElementChildrenAttribute;\n    interface IntrinsicElements {\n        div: NativeElementProps;\n        span: NativeElementProps;\n        p: NativeElementProps;\n        strong: NativeElementProps;\n        button: NativeButtonProps;\n        'native-surface': NativeSurfaceProps;\n        'native-split': NativeElementProps;\n        'native-filter': NativeFilterProps;\n        'native-table': NativeTableProps;\n        'native-timeline': NativeTimelineProps;\n    }\n}",
+    "signature": "export declare namespace JSX {\n    type Element = ReactJSX.Element;\n    type ElementType = keyof IntrinsicElements | ReactJSX.ElementType;\n    type ElementClass = ReactJSX.ElementClass;\n    type LibraryManagedAttributes<Component, Props> = ReactJSX.LibraryManagedAttributes<Component, Props>;\n    type IntrinsicAttributes = ReactJSX.IntrinsicAttributes;\n    type IntrinsicClassAttributes<Component> = ReactJSX.IntrinsicClassAttributes<Component>;\n    type ElementAttributesProperty = ReactJSX.ElementAttributesProperty;\n    type ElementChildrenAttribute = ReactJSX.ElementChildrenAttribute;\n    interface IntrinsicElements extends HtmlElements {\n        'native-surface': NativeSurfaceProps;\n        'native-split': NativeElementProps;\n        'native-filter': NativeFilterProps;\n        'native-table': NativeTableProps;\n        'native-timeline': NativeTimelineProps;\n    }\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -6167,15 +6231,19 @@
     "description": "Mount a React tree and emit its committed native host snapshots. No window is involved: the\ncaller forwards each commit to a host and passes host events to `dispatch`.",
     "signature": "export declare function mount(element: ReactNode, options: NativeMountOptions): NativeMount;",
     "notes": [
-      "@param element - Root element. It may use the tags in {@link hostTags} only.",
-      "@param options - Callbacks for commits and errors.",
+      "@param element - Root element. Any HTML tag and the tags in {@link widgetTags} may be used.",
+      "@param options - Callbacks for commits, errors and host commands.",
       "@returns The mounted tree."
     ],
     "packageName": "@joinbud/native-react",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+    "examples": [
+      "/docs/examples/native-dom",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/native-mount"
+    ]
   },
   {
     "name": "multiSelectInput",
@@ -6405,6 +6473,48 @@
     "examples": []
   },
   {
+    "name": "NativeCommand",
+    "description": "A request from the worker to the host, such as focusing an element or opening a link.",
+    "signature": "export interface NativeCommand {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'command';\n    readonly action: 'focus' | 'blur' | 'open-url';\n    readonly id?: number;\n    readonly url?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "Marks the message as a command.",
+        "signature": "readonly kind: 'command';",
+        "notes": []
+      },
+      {
+        "name": "action",
+        "description": "What to do.",
+        "signature": "readonly action: 'focus' | 'blur' | 'open-url';",
+        "notes": []
+      },
+      {
+        "name": "id",
+        "description": "Target element, for focus and blur.",
+        "signature": "readonly id?: number;",
+        "notes": []
+      },
+      {
+        "name": "url",
+        "description": "Address, for `open-url`.",
+        "signature": "readonly url?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "NativeCommit",
     "description": "Complete snapshot after a React commit. Revisions increase within one mount.",
     "signature": "export interface NativeCommit {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'commit';\n    readonly revision: number;\n    readonly children: readonly NativeHostNode[];\n}",
@@ -6438,7 +6548,11 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+    "examples": [
+      "/docs/examples/native-dom",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/native-mount"
+    ]
   },
   {
     "name": "nativeDesktop",
@@ -6474,6 +6588,66 @@
         "name": "native",
         "description": "An optional TypeScript implementation module compiled to Rust by the native CLI.",
         "signature": "native?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeDomEvent",
+    "description": "A DOM-style event reported by the host for an element in a specific commit.",
+    "signature": "export interface NativeDomEvent {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: Exclude<NativeEventType, 'click' | 'input'>;\n    readonly id: number;\n    readonly revision: number;\n    readonly value?: string;\n    readonly checked?: boolean;\n    readonly key?: string;\n    readonly modifiers?: NativeModifiers;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "Event type.",
+        "signature": "readonly kind: Exclude<NativeEventType, 'click' | 'input'>;",
+        "notes": []
+      },
+      {
+        "name": "id",
+        "description": "ID of the target node.",
+        "signature": "readonly id: number;",
+        "notes": []
+      },
+      {
+        "name": "revision",
+        "description": "Revision of the commit in which the host saw the target.",
+        "signature": "readonly revision: number;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "New value of a text field or select.",
+        "signature": "readonly value?: string;",
+        "notes": []
+      },
+      {
+        "name": "checked",
+        "description": "New state of a checkbox or radio button.",
+        "signature": "readonly checked?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "key",
+        "description": "Key name for keyboard events, as in `KeyboardEvent.key`.",
+        "signature": "readonly key?: string;",
+        "notes": []
+      },
+      {
+        "name": "modifiers",
+        "description": "Modifier keys.",
+        "signature": "readonly modifiers?: NativeModifiers;",
         "notes": []
       }
     ],
@@ -6518,7 +6692,18 @@
   {
     "name": "NativeEvent",
     "description": "Events delivered from the GPUI host to a committed React tree.",
-    "signature": "export type NativeEvent = NativeClick | NativeInput | NativeSelect;",
+    "signature": "export type NativeEvent = NativeClick | NativeInput | NativeSelect | NativeDomEvent;",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "NativeEventType",
+    "description": "Event types the host can report for an element.",
+    "signature": "export type NativeEventType = 'click' | 'dblclick' | 'mousedown' | 'mouseup' | 'mouseenter' | 'mouseleave' | 'input' | 'change' | 'keydown' | 'keyup' | 'focus' | 'blur' | 'submit' | 'scroll';",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -6607,7 +6792,7 @@
   {
     "name": "NativeHostNode",
     "description": "A committed host element or text node.",
-    "signature": "export interface NativeHostNode {\n    readonly id: number;\n    readonly tag: NativeHostTag | 'text';\n    readonly text?: string;\n    readonly className?: string;\n    readonly clickable: boolean;\n    readonly accessibilityLabel?: string;\n    readonly theme?: NativeTheme;\n    readonly value?: string;\n    readonly placeholder?: string;\n    readonly columns?: readonly string[];\n    readonly rows?: readonly NativeTableRow[];\n    readonly selectedId?: string;\n    readonly steps?: readonly NativeTimelineStep[];\n    readonly children: readonly NativeHostNode[];\n}",
+    "signature": "export interface NativeHostNode {\n    readonly id: number;\n    readonly tag: NativeHostTag | 'text';\n    readonly text?: string;\n    readonly className?: string;\n    readonly clickable: boolean;\n    readonly props?: Readonly<Record<string, string | number | boolean | null | object>>;\n    readonly events?: readonly NativeEventType[];\n    readonly accessibilityLabel?: string;\n    readonly theme?: NativeTheme;\n    readonly value?: string;\n    readonly placeholder?: string;\n    readonly columns?: readonly string[];\n    readonly rows?: readonly NativeTableRow[];\n    readonly selectedId?: string;\n    readonly steps?: readonly NativeTimelineStep[];\n    readonly children: readonly NativeHostNode[];\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": true,
@@ -6639,8 +6824,20 @@
       },
       {
         "name": "clickable",
-        "description": "Whether the node is an enabled button with a click handler.",
+        "description": "Whether the node or React handles clicks on it.",
         "signature": "readonly clickable: boolean;",
+        "notes": []
+      },
+      {
+        "name": "props",
+        "description": "Serialisable attributes other than the fields above, such as `type`, `checked`, `href`.",
+        "signature": "readonly props?: Readonly<Record<string, string | number | boolean | null | object>>;",
+        "notes": []
+      },
+      {
+        "name": "events",
+        "description": "Event types the element listens for, such as `click`, `input` or `keydown`.",
+        "signature": "readonly events?: readonly NativeEventType[];",
         "notes": []
       },
       {
@@ -6726,8 +6923,8 @@
   },
   {
     "name": "NativeHostTag",
-    "description": "Elements available to a native component.",
-    "signature": "export type NativeHostTag = 'div' | 'span' | 'p' | 'strong' | 'button' | 'native-surface' | 'native-split' | 'native-filter' | 'native-table' | 'native-timeline';",
+    "description": "Elements available to a native component: every HTML element name and the native widgets.",
+    "signature": "export type NativeHostTag = keyof ReactJSX.IntrinsicElements | NativeWidgetTag;",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -6738,7 +6935,7 @@
   {
     "name": "NativeInput",
     "description": "A change sent by the native search field.",
-    "signature": "export interface NativeInput extends Omit<NativeClick, 'kind'> {\n    readonly kind: 'input';\n    readonly value: string;\n}",
+    "signature": "export interface NativeInput extends Omit<NativeClick, 'kind'> {\n    readonly kind: 'input';\n    readonly value: string;\n    readonly modifiers?: NativeModifiers;\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": true,
@@ -6754,6 +6951,12 @@
         "name": "value",
         "description": "Complete new text of the field.",
         "signature": "readonly value: string;",
+        "notes": []
+      },
+      {
+        "name": "modifiers",
+        "description": "Modifier keys.",
+        "signature": "readonly modifiers?: NativeModifiers;",
         "notes": []
       },
       {
@@ -6778,9 +6981,81 @@
     "examples": []
   },
   {
+    "name": "NativeLayout",
+    "description": "Element bounds measured by the host after a frame, as `[id, x, y, width, height]`.",
+    "signature": "export interface NativeLayout {\n    readonly protocol: NativeProtocolVersion;\n    readonly kind: 'layout';\n    readonly rects: readonly (readonly [\n        number,\n        number,\n        number,\n        number,\n        number\n    ])[];\n    readonly viewport?: readonly [\n        number,\n        number\n    ];\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "protocol",
+        "description": "Message contract version.",
+        "signature": "readonly protocol: NativeProtocolVersion;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "Marks the message as layout information.",
+        "signature": "readonly kind: 'layout';",
+        "notes": []
+      },
+      {
+        "name": "rects",
+        "description": "Measured elements.",
+        "signature": "readonly rects: readonly (readonly [\n    number,\n    number,\n    number,\n    number,\n    number\n])[];",
+        "notes": []
+      },
+      {
+        "name": "viewport",
+        "description": "Window content size.",
+        "signature": "readonly viewport?: readonly [\n    number,\n    number\n];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "NativeModifiers",
+    "description": "Modifier keys held during a keyboard or pointer event.",
+    "signature": "export interface NativeModifiers {\n    readonly shift?: boolean;\n    readonly ctrl?: boolean;\n    readonly alt?: boolean;\n    readonly meta?: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "shift",
+        "description": "Shift.",
+        "signature": "readonly shift?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "ctrl",
+        "description": "Control.",
+        "signature": "readonly ctrl?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "alt",
+        "description": "Alt or Option.",
+        "signature": "readonly alt?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "meta",
+        "description": "Command on macOS, the Windows key elsewhere.",
+        "signature": "readonly meta?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "NativeMount",
     "description": "A mounted React tree. Event IDs and revisions are local to this mount.",
-    "signature": "export interface NativeMount {\n    update(element: ReactNode): void;\n    dispatch(event: NativeEvent): Promise<boolean>;\n    unmount(): void;\n}",
+    "signature": "export interface NativeMount {\n    update(element: ReactNode): void;\n    dispatch(event: NativeEvent | NativeLayout): Promise<boolean>;\n    readonly document: NativeDocument;\n    unmount(): void;\n}",
     "notes": [],
     "packageName": "@joinbud/native-react",
     "interfaceTable": true,
@@ -6794,11 +7069,17 @@
       },
       {
         "name": "dispatch",
-        "description": "Deliver an event from the current commit. Return false for an obsolete or missing target.\nA click must carry the latest revision. Throws for another protocol version.",
-        "signature": "dispatch(event: NativeEvent): Promise<boolean>;",
+        "description": "Deliver a host event or layout report. Returns whether a handler ran. A click must carry\nthe latest revision; other events may name any revision not newer than the latest. Throws\nfor another protocol version.",
+        "signature": "dispatch(event: NativeEvent | NativeLayout): Promise<boolean>;",
         "notes": [
-          "@param event - Click, input or selection with the target's ID and commit revision."
+          "@param event - Event with the target's ID and commit revision, or a layout report."
         ]
+      },
+      {
+        "name": "document",
+        "description": "The mount's `document`, for code that reads the DOM.",
+        "signature": "readonly document: NativeDocument;",
+        "notes": []
       },
       {
         "name": "unmount",
@@ -6812,7 +7093,7 @@
   {
     "name": "NativeMountOptions",
     "description": "Callbacks for a native React mount.",
-    "signature": "export interface NativeMountOptions {\n    onCommit(commit: NativeCommit): void;\n    onError(error: unknown): void;\n}",
+    "signature": "export interface NativeMountOptions {\n    onCommit(commit: NativeCommit): void;\n    onError(error: unknown): void;\n    onCommand?(command: NativeCommand): void;\n}",
     "notes": [],
     "packageName": "@joinbud/native-react",
     "interfaceTable": true,
@@ -6829,6 +7110,12 @@
         "description": "Receives render errors, caught or uncaught, and recoverable errors reported by React.",
         "signature": "onError(error: unknown): void;",
         "notes": ["@param error - The value React reported."]
+      },
+      {
+        "name": "onCommand",
+        "description": "Receives requests for the host, such as focusing an element or opening a link.",
+        "signature": "onCommand?(command: NativeCommand): void;",
+        "notes": ["@param command - What the host should do."]
       }
     ],
     "examples": []
@@ -6836,7 +7123,7 @@
   {
     "name": "NativeProtocolVersion",
     "description": "Version of the renderer and GPUI host message contract.",
-    "signature": "export type NativeProtocolVersion = 1;",
+    "signature": "export type NativeProtocolVersion = 2;",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -7445,9 +7732,20 @@
     "examples": []
   },
   {
+    "name": "NativeWidgetTag",
+    "description": "Widgets drawn by GPUI code written for JoinBud Native.",
+    "signature": "export type NativeWidgetTag = 'native-surface' | 'native-split' | 'native-filter' | 'native-table' | 'native-timeline';",
+    "notes": [],
+    "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "NativeWorkerMessage",
     "description": "Messages emitted by the renderer worker.",
-    "signature": "export type NativeWorkerMessage = NativeCommit | NativeRenderError;",
+    "signature": "export type NativeWorkerMessage = NativeCommit | NativeRenderError | NativeCommand;",
     "notes": [],
     "packageName": "@joinbud/native-types",
     "interfaceTable": false,
@@ -7672,6 +7970,17 @@
     "runtimeEntry": false,
     "members": [],
     "examples": ["/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "NotSupportedError",
+    "description": "Thrown by DOM APIs that JoinBud Native does not provide.",
+    "signature": "export declare class NotSupportedError extends Error {\n    constructor(api: string);\n}",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/native-dom"]
   },
   {
     "name": "nullable",
@@ -8016,7 +8325,11 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/native-joinbud", "/docs/examples/native-mount"]
+    "examples": [
+      "/docs/examples/native-dom",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/native-mount"
+    ]
   },
   {
     "name": "provideCompute",
@@ -11789,6 +12102,17 @@
         "notes": []
       }
     ],
+    "examples": []
+  },
+  {
+    "name": "widgetTags",
+    "description": "Widgets drawn by GPUI code written for JoinBud Native.",
+    "signature": "widgetTags: readonly [\n    \"native-surface\",\n    \"native-split\",\n    \"native-filter\",\n    \"native-table\",\n    \"native-timeline\"\n]",
+    "notes": [],
+    "packageName": "@joinbud/native-react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {

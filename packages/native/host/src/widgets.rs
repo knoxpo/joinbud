@@ -16,10 +16,8 @@ pub(crate) struct Palette {
     pub panel: u32,
     pub text: u32,
     pub muted: u32,
-    pub emphasis: u32,
     pub border: u32,
     pub button: u32,
-    pub button_hover: u32,
     pub focus: u32,
     pub selection: u32,
 }
@@ -30,12 +28,22 @@ impl Palette {
         panel: 0x1c2738,
         text: 0xeff5ff,
         muted: 0xa9b7c8,
-        emphasis: 0xc0d8f9,
         border: 0x344258,
         button: 0x327eea,
-        button_hover: 0x4b92f5,
         focus: 0x8cc8ff,
         selection: 0x244975,
+    };
+
+    /// A white page with dark text, the default for HTML outside a `native-surface`.
+    pub const DOCUMENT: Self = Self {
+        background: 0xffffff,
+        panel: 0xffffff,
+        text: 0x111827,
+        muted: 0x6b7280,
+        border: 0xd1d5db,
+        button: 0x2563eb,
+        focus: 0x2563eb,
+        selection: 0xe5e7eb,
     };
 
     pub fn for_theme(theme: Option<&str>) -> Self {
@@ -45,10 +53,8 @@ impl Palette {
                 panel: 0xffffff,
                 text: 0x13263a,
                 muted: 0x465d74,
-                emphasis: 0x164471,
                 border: 0xc9d5e1,
                 button: 0x155db8,
-                button_hover: 0x124e98,
                 focus: 0x115fbe,
                 selection: 0xd9eaff,
             }
@@ -81,27 +87,11 @@ pub(crate) struct WidgetEvents {
 
 impl WidgetEvents {
     pub fn send(&self, action: EventKind, source: &str) -> bool {
-        if self.trace {
-            match &action {
-                EventKind::Click => {
-                    eprintln!(
-                        "gpui click: revision={} id={} via={source}",
-                        self.revision, self.id
-                    );
-                }
-                EventKind::Input { value } => {
-                    eprintln!(
-                        "gpui input: revision={} id={} via={source} value={value:?}",
-                        self.revision, self.id
-                    );
-                }
-                EventKind::Select { row_id } => {
-                    eprintln!(
-                        "gpui select: revision={} id={} via={source} row={row_id}",
-                        self.revision, self.id
-                    );
-                }
-            }
+        if self.trace && !matches!(action, EventKind::Layout { .. }) {
+            eprintln!(
+                "gpui event: revision={} id={} via={source} {action:?}",
+                self.revision, self.id
+            );
         }
         match self.sender.try_send(HostEvent {
             protocol: PROTOCOL,
@@ -118,11 +108,15 @@ impl WidgetEvents {
     }
 }
 
+/// Text the user is editing. Edits are sent at once and shown before React commits them; a
+/// commit that is not one of ours replaces the text.
 pub(crate) struct FilterDraft {
     value: String,
     committed: String,
     pending: VecDeque<String>,
     selected_all: bool,
+    /// Caret position in characters.
+    caret: usize,
 }
 
 impl FilterDraft {
@@ -132,6 +126,7 @@ impl FilterDraft {
             committed: value.into(),
             pending: VecDeque::new(),
             selected_all: false,
+            caret: value.chars().count(),
         }
     }
 
@@ -141,8 +136,85 @@ impl FilterDraft {
         } else if self.committed != value {
             self.pending.clear();
             self.value = value.into();
+            self.caret = self.value.chars().count();
         }
         self.committed = value.into();
+    }
+
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+
+    pub fn caret(&self) -> usize {
+        self.caret.min(self.value.chars().count())
+    }
+
+    pub fn select_all(&mut self) {
+        self.selected_all = true;
+    }
+
+    /// Record an edit already sent to the worker, so its commit is recognised.
+    pub fn sent(&mut self, value: String) {
+        self.pending.push_back(value);
+    }
+
+    fn byte(&self, caret: usize) -> usize {
+        self.value
+            .char_indices()
+            .nth(caret)
+            .map_or(self.value.len(), |(index, _)| index)
+    }
+
+    /// Insert at the caret, replacing everything after select-all. Returns whether text changed.
+    pub fn insert(&mut self, text: &str) -> bool {
+        if self.selected_all {
+            self.selected_all = false;
+            self.value.clear();
+            self.caret = 0;
+        }
+        if text.is_empty() {
+            return false;
+        }
+        let at = self.byte(self.caret());
+        self.value.insert_str(at, text);
+        self.caret = self.caret() + text.chars().count();
+        true
+    }
+
+    /// Delete one character before (`-1`) or after (`1`) the caret, or everything after
+    /// select-all.
+    pub fn delete(&mut self, direction: isize) -> bool {
+        if self.selected_all {
+            self.selected_all = false;
+            let had = !self.value.is_empty();
+            self.value.clear();
+            self.caret = 0;
+            return had;
+        }
+        let caret = self.caret();
+        let (start, end) = if direction < 0 {
+            if caret == 0 {
+                return false;
+            }
+            (caret - 1, caret)
+        } else {
+            if caret >= self.value.chars().count() {
+                return false;
+            }
+            (caret, caret + 1)
+        };
+        let (from, to) = (self.byte(start), self.byte(end));
+        self.value.replace_range(from..to, "");
+        self.caret = start;
+        true
+    }
+
+    /// Move the caret; `isize::MIN` and `isize::MAX` go to the start and end. Never edits text.
+    pub fn move_caret(&mut self, by: isize) -> bool {
+        self.selected_all = false;
+        let length = self.value.chars().count() as isize;
+        self.caret = (self.caret() as isize).saturating_add(by).clamp(0, length) as usize;
+        false
     }
 
     fn change(&mut self, value: String, events: &WidgetEvents, source: &str) {
@@ -156,6 +228,7 @@ impl FilterDraft {
             )
         {
             self.value = value.clone();
+            self.caret = self.value.chars().count();
             self.pending.push_back(value);
         }
     }
@@ -394,6 +467,7 @@ pub(crate) fn table(
         .into_any_element()
 }
 
+#[allow(clippy::too_many_arguments)] // One row of a virtual list; a struct would only rename them.
 fn render_row(
     index: usize,
     row: &TableRow,

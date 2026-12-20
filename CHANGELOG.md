@@ -4,6 +4,12 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Packages
+
+- New: `@joinbud/native-react` renders every HTML element in a native window, with browser-like defaults: headings, paragraphs, links, lists, tables, images, forms, buttons, text fields, textareas, checkboxes, radio buttons, selects and progress bars. Any other lowercase tag renders as a container.
+- New: native React events bubble and capture as in React DOM, with `target`, `currentTarget`, `preventDefault()` and `stopPropagation()`: click, double click, input and change, key down and up, focus and blur, submit, mouse enter and leave. Forms submit on a submit button or Enter, and links open in the default browser.
+- New: a partial DOM in the native worker. `window`, `document`, `querySelector`, element refs with `focus()` and `getBoundingClientRect()`, `matchMedia`, `localStorage`, and `react-dom` with `createPortal`, `flushSync` and `createRoot`. Unsupported DOM calls throw `NotSupportedError` naming the call.
+- **Breaking:** the native host protocol is version 2. Element refs are DOM-like element objects; their `id` and `tag` are unchanged. The default look of `div`, `span`, `p` and `strong` follows the browser instead of the earlier dashboard styling.
 ### Native
 
 - New: a native app chooses its worker runtime with `"joinbud": { "runtime": "node" | "bun" }` in `package.json`. Node.js 24 or later stays the default; `bun` needs Bun 1.4.5 or later, bundles with the `bun` export condition and leaves `bun:` modules such as `bun:sqlite` to the runtime. The build and `joinbud run` start the chosen runtime (`JOINBUD_NATIVE_RUNTIME` overrides the binary), the manifest records it, `joinbud doctor` checks Bun for a Bun app, and the installer scripts ship the chosen runtime after verifying its SHA-256 (`--runtime bun --bun-binary --bun-sha256 --bun-license`).

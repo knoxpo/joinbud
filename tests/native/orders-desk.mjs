@@ -91,7 +91,7 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
     assert(!item.done, `Orders worker exited after revision ${lastRevision}`);
     const frame = JSON.parse(item.value);
     assert.equal(frame.kind, 'commit', frame.message);
-    assert.equal(frame.protocol, 1);
+    assert.equal(frame.protocol, 2);
     assert(frame.revision > lastRevision, 'Worker revision did not advance');
     lastRevision = frame.revision;
     return frame;
@@ -107,7 +107,7 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
 
   function send(frame, node, event) {
     worker.stdin.write(
-      `${JSON.stringify({ protocol: 1, id: node.id, revision: frame.revision, ...event })}\n`,
+      `${JSON.stringify({ protocol: 2, id: node.id, revision: frame.revision, ...event })}\n`,
     );
   }
 

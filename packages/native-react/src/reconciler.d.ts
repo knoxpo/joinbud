@@ -1,26 +1,10 @@
 // The host and root methods used by this renderer are pinned to react-reconciler 0.34.0.
 declare module 'react-reconciler' {
-  import type {
-    NativeButtonProps,
-    NativeCommit,
-    NativeEvent,
-    NativeFilterProps,
-    NativeHostRef,
-    NativeHostTag,
-    NativeSurfaceProps,
-    NativeTableProps,
-    NativeTimelineProps,
-  } from '@joinbud/native-types';
+  import type { NativeCommand, NativeCommit, NativeHostTag } from '@joinbud/native-types';
   import type { Context, ReactNode } from 'react';
+  import type { NativeDocument, NativeElement, NativeText } from './dom.ts';
 
-  export type HostProps = Record<string, unknown> &
-    NativeButtonProps &
-    Partial<NativeFilterProps & NativeSurfaceProps & NativeTableProps & NativeTimelineProps>;
-  export interface EventHandler {
-    readonly kind: NativeEvent['kind'];
-    accepts(event: NativeEvent): boolean;
-    dispatch(event: NativeEvent): void | Promise<void>;
-  }
+  export type HostProps = Record<string, unknown>;
 
   export interface HostParent {
     children: HostNode[];
@@ -29,27 +13,39 @@ declare module 'react-reconciler' {
   interface HostInstance extends HostParent {
     id: number;
     hidden?: boolean;
+    parent?: HostElement;
+    container: HostContainer;
+    live?: { value?: string; checked?: boolean };
   }
 
   export interface HostElement extends HostInstance {
     tag: NativeHostTag;
     props: HostProps;
-    ref: NativeHostRef;
   }
 
   export interface HostText extends HostInstance {
     tag: 'text';
     text: string;
-    ref: Readonly<{ id: number; tag: 'text' }>;
+    props?: undefined;
   }
 
   export type HostNode = HostElement | HostText;
 
+  /** The target of a `createPortal`, drawn above the page. */
+  export interface HostPortal extends HostParent {
+    portal: true;
+    id: number;
+    container: HostContainer;
+  }
+
   export interface HostContainer extends HostParent {
-    handlers: Map<number, EventHandler>;
+    nodes: Map<number, HostNode>;
+    portals: Set<HostPortal>;
     nextId: number;
     onCommit(commit: NativeCommit): void;
+    onCommand?(command: NativeCommand): void;
     revision: number;
+    document: NativeDocument;
   }
 
   type HostContext = object;
@@ -61,27 +57,35 @@ declare module 'react-reconciler' {
     supportsMicrotasks: boolean;
     supportsPersistence: boolean;
     supportsHydration: boolean;
-    getRootHostContext(container: HostContainer): HostContext;
-    getChildHostContext(context: HostContext, tag: string, container: HostContainer): HostContext;
-    getPublicInstance(node: HostNode): HostNode['ref'];
-    prepareForCommit(container: HostContainer): null;
-    resetAfterCommit(container: HostContainer): void;
+    getRootHostContext(container: HostContainer | HostPortal): HostContext;
+    getChildHostContext(
+      context: HostContext,
+      tag: string,
+      container: HostContainer | HostPortal,
+    ): HostContext;
+    getPublicInstance(node: HostNode): NativeElement | NativeText;
+    prepareForCommit(container: HostContainer | HostPortal): null;
+    resetAfterCommit(container: HostContainer | HostPortal): void;
     createInstance(
       tag: string,
       props: Record<string, unknown>,
-      container: HostContainer,
+      container: HostContainer | HostPortal,
     ): HostElement;
-    createTextInstance(text: string, container: HostContainer): HostText;
+    createTextInstance(text: string, container: HostContainer | HostPortal): HostText;
     finalizeInitialChildren(): boolean;
     shouldSetTextContent(): boolean;
     appendInitialChild(parent: HostElement, child: HostNode): void;
     appendChild(parent: HostElement, child: HostNode): void;
-    appendChildToContainer(parent: HostContainer, child: HostNode): void;
+    appendChildToContainer(parent: HostContainer | HostPortal, child: HostNode): void;
     insertBefore(parent: HostElement, child: HostNode, before: HostNode): void;
-    insertInContainerBefore(parent: HostContainer, child: HostNode, before: HostNode): void;
+    insertInContainerBefore(
+      parent: HostContainer | HostPortal,
+      child: HostNode,
+      before: HostNode,
+    ): void;
     removeChild(parent: HostElement, child: HostNode): void;
-    removeChildFromContainer(parent: HostContainer, child: HostNode): void;
-    clearContainer(container: HostContainer): void;
+    removeChildFromContainer(parent: HostContainer | HostPortal, child: HostNode): void;
+    clearContainer(container: HostContainer | HostPortal): void;
     commitUpdate(
       node: HostElement,
       tag: string,
@@ -107,8 +111,8 @@ declare module 'react-reconciler' {
     maySuspendCommit(): boolean;
     maySuspendCommitOnUpdate(): boolean;
     maySuspendCommitInSyncRender(): boolean;
-    preparePortalMount(container: HostContainer): void;
-    detachDeletedInstance(node: HostElement): void;
+    preparePortalMount(container: HostContainer | HostPortal): void;
+    detachDeletedInstance(node: HostNode): void;
     NotPendingTransition: null;
     HostTransitionContext: Context<null>;
   }

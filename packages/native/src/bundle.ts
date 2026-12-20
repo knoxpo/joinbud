@@ -32,6 +32,7 @@ import { compileFunction, maxInput } from './compile.ts';
 import { atSource, type NativeDiagnostic, NativeDiagnosticsError } from './diagnostics.ts';
 
 const worker = fileURLToPath(import.meta.resolve('@joinbud/native-react/worker'));
+const reactDomShim = fileURLToPath(import.meta.resolve('@joinbud/native-react/react-dom'));
 // The built package ships invoke.js; running from src finds the TypeScript source.
 const invokeBuilt = fileURLToPath(new URL('invoke.js', import.meta.url));
 const invoke = existsSync(invokeBuilt)
@@ -248,8 +249,9 @@ function checkApplication(
   function visit(node: ts.Node) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(source);
+      // Any HTML or SVG tag renders; only the native widget names are a closed set.
       if (
-        (/^[a-z][\w-]*$/.test(tag) && !hostTags.has(tag)) ||
+        (tag.startsWith('native-') && !hostTags.has(tag)) ||
         ts.isJsxNamespacedName(node.tagName)
       ) {
         report(node.tagName, 'NATIVE_HOST_TAG', `Unsupported GPUI element <${tag}>`);
@@ -445,6 +447,8 @@ export async function bundle(
           name: 'joinbud-native',
           setup(build: esbuild.PluginBuild) {
             build.onResolve({ filter: /^joinbud:entry$/ }, () => ({ path: entry }));
+            // react-dom and react-dom/client become the native renderer's portals and roots.
+            build.onResolve({ filter: /^react-dom(?:\/client)?$/ }, () => ({ path: reactDomShim }));
             build.onResolve({ filter: /^react(?:\/|$)/ }, ({ path }) => {
               // React's hooks and the reconciler must share the app's dispatcher.
               const consumer = resolveDependency(path, resolve(root, 'package.json'));

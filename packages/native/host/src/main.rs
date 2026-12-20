@@ -15,18 +15,19 @@ use std::{
 
 use async_channel::{Receiver, Sender};
 use gpui::{
-    AccessibleAction, AnyElement, App, Bounds, Context, FocusHandle, FontWeight, Role,
-    UniformListScrollHandle, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    AnyElement, App, Bounds, Context, FocusHandle, UniformListScrollHandle, Window, WindowBounds,
+    WindowOptions, div, prelude::*, px, rgb, size,
 };
 use serde::{Deserialize, Serialize};
 use styles::StyleMap;
 
+mod elements;
 mod styles;
 mod widgets;
 
 use widgets::{FilterDraft, Palette, TableRow, TableSelection, TimelineStep, WidgetEvents};
 
-const PROTOCOL: u32 = 1;
+const PROTOCOL: u32 = 2;
 
 #[derive(Deserialize)]
 struct WorkerMessage {
@@ -47,13 +48,19 @@ enum Message {
     Error {
         message: String,
     },
+    Command {
+        action: String,
+        id: Option<usize>,
+        url: Option<String>,
+    },
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Node {
     id: usize,
-    tag: Tag,
+    /// HTML tag, a `native-*` widget, `native-portal`, or `text` for a text node.
+    tag: String,
     #[serde(default)]
     text: String,
     #[serde(default)]
@@ -72,23 +79,13 @@ struct Node {
     selected_id: Option<String>,
     #[serde(default)]
     steps: Vec<TimelineStep>,
+    /// Other serialisable attributes: `type`, `checked`, `disabled`, `href`, `src`, ...
+    #[serde(default)]
+    props: serde_json::Map<String, serde_json::Value>,
+    /// Event types React listens for on this element.
+    #[serde(default)]
+    events: Vec<String>,
     children: Vec<Node>,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-enum Tag {
-    Div,
-    Span,
-    P,
-    Strong,
-    Button,
-    Text,
-    NativeSurface,
-    NativeSplit,
-    NativeFilter,
-    NativeTable,
-    NativeTimeline,
 }
 
 #[derive(Serialize)]
@@ -100,16 +97,61 @@ struct HostEvent {
     action: EventKind,
 }
 
-#[derive(Serialize)]
+/// Modifier keys held during an event.
+#[derive(Serialize, Clone, Copy, Default, Debug)]
+struct Modifiers {
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    meta: bool,
+}
+
+impl From<&gpui::Modifiers> for Modifiers {
+    fn from(held: &gpui::Modifiers) -> Self {
+        Self {
+            shift: held.shift,
+            ctrl: held.control,
+            alt: held.alt,
+            meta: held.platform,
+        }
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum EventKind {
     Click,
+    Dblclick,
+    Mouseenter,
+    Mouseleave,
     Input {
         value: String,
     },
+    Change {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        value: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        checked: Option<bool>,
+    },
+    Keydown {
+        key: String,
+        modifiers: Modifiers,
+    },
+    Keyup {
+        key: String,
+        modifiers: Modifiers,
+    },
+    Focus,
+    Blur,
     Select {
         #[serde(rename = "rowId")]
         row_id: String,
+    },
+    /// Bounds of elements after a frame, for the worker's DOM: `[id, x, y, width, height]`.
+    Layout {
+        rects: Vec<(usize, f32, f32, f32, f32)>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        viewport: Option<(f32, f32)>,
     },
 }
 
@@ -204,6 +246,15 @@ struct Desktop {
     filter_draft: HashMap<usize, Rc<RefCell<FilterDraft>>>,
     selection: HashMap<usize, Rc<RefCell<TableSelection>>>,
     received: Option<Instant>,
+    /// Bounds last sent to the worker for its DOM.
+    layout: elements::LayoutCache,
+    viewport: Option<(f32, f32)>,
+    /// The select whose option list is open.
+    open_select: Rc<RefCell<Option<usize>>>,
+    /// The element that has keyboard focus, as last reported to the worker.
+    focused: Option<usize>,
+    /// A focus or blur the worker asked for, applied on the next frame.
+    focus_request: Option<(String, usize)>,
 }
 
 impl Desktop {
@@ -220,7 +271,7 @@ impl Desktop {
                     .children
                     .iter()
                     .flat_map(Node::descendants)
-                    .filter(|node| matches!(node.tag, Tag::NativeTable))
+                    .filter(|node| node.tag == "native-table")
                     .map(|node| (node.id, node.rows.len()))
                     .collect();
                 let mut focus = HashMap::new();
@@ -228,14 +279,14 @@ impl Desktop {
                 let mut filter_draft = HashMap::new();
                 let mut selection = HashMap::new();
                 for node in children.iter().flat_map(Node::descendants) {
-                    if node.clickable || matches!(node.tag, Tag::NativeFilter | Tag::NativeTable) {
+                    if node.clickable || node.focusable() {
                         let handle = self
                             .focus
                             .remove(&node.id)
                             .unwrap_or_else(|| cx.focus_handle().tab_stop(true));
                         focus.insert(node.id, handle);
                     }
-                    if matches!(node.tag, Tag::NativeTable) {
+                    if node.tag == "native-table" {
                         let handle = self.scroll.remove(&node.id).unwrap_or_default();
                         if previous_rows.get(&node.id) != Some(&node.rows.len())
                             && let Some(index) = widgets::selected_row(node)
@@ -250,7 +301,7 @@ impl Desktop {
                         pending.borrow_mut().reconcile(selected);
                         selection.insert(node.id, pending);
                     }
-                    if matches!(node.tag, Tag::NativeFilter) {
+                    if node.uses_draft() {
                         let draft = self.filter_draft.remove(&node.id).unwrap_or_else(|| {
                             Rc::new(RefCell::new(FilterDraft::new(&node.value)))
                         });
@@ -267,6 +318,20 @@ impl Desktop {
             }
             Message::Commit { .. } => return,
             Message::Error { message } => self.error = Some(message),
+            Message::Command { action, id, url } => match (action.as_str(), id, url) {
+                ("focus" | "blur", Some(id), _) => self.focus_request = Some((action, id)),
+                ("open-url", _, Some(url)) => {
+                    // Only web and mail links: a file or app URL must not launch programs.
+                    if url.starts_with("https://")
+                        || url.starts_with("http://")
+                        || url.starts_with("mailto:")
+                    {
+                        cx.open_url(&url);
+                    }
+                    return;
+                }
+                _ => return,
+            },
         }
         cx.notify();
     }
@@ -278,106 +343,8 @@ impl Desktop {
             sender: self.worker.events.clone(),
             trace: self.trace,
         };
-        match node.tag {
-            Tag::Div => self
-                .styles
-                .apply(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_4()
-                        .when(
-                            node.children
-                                .iter()
-                                .any(|child| matches!(child.tag, Tag::NativeTable)),
-                            |pane| pane.flex_1().min_h_0(),
-                        )
-                        .children(
-                            node.children
-                                .iter()
-                                .map(|child| self.render_node(child, palette)),
-                        ),
-                    &node.class_name,
-                )
-                .into_any_element(),
-            Tag::Span | Tag::P | Tag::Strong => {
-                let label = node.label();
-                let text = div()
-                    .id(node.id)
-                    .role(Role::Label)
-                    .aria_label(
-                        node.accessibility_label
-                            .clone()
-                            .unwrap_or_else(|| label.clone()),
-                    )
-                    .child(label)
-                    .when(matches!(node.tag, Tag::Span), |text| {
-                        text.text_color(rgb(palette.emphasis))
-                            .font_weight(FontWeight::SEMIBOLD)
-                    })
-                    .when(matches!(node.tag, Tag::P), |text| {
-                        text.text_color(rgb(palette.muted))
-                    })
-                    .when(matches!(node.tag, Tag::Strong), |text| {
-                        text.role(Role::Heading)
-                            .aria_level(2)
-                            .text_2xl()
-                            .font_weight(FontWeight::BOLD)
-                    });
-                self.styles.apply(text, &node.class_name).into_any_element()
-            }
-            Tag::Button => {
-                let label = node.label();
-                let button = div()
-                    .id(node.id)
-                    .role(Role::Button)
-                    .aria_label(
-                        node.accessibility_label
-                            .clone()
-                            .unwrap_or_else(|| label.clone()),
-                    )
-                    .flex()
-                    .justify_center()
-                    .py_3()
-                    .px_4()
-                    .rounded_md()
-                    .bg(rgb(palette.button))
-                    .text_color(rgb(0xffffff))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(label)
-                    .when_some(self.focus.get(&node.id), |button, focus| {
-                        let pointer = events.clone();
-                        let accessibility = events.clone();
-                        let focus = focus.clone();
-                        button
-                            .track_focus(&focus)
-                            .tab_stop(true)
-                            .cursor_pointer()
-                            .focus(|style| style.border_color(rgb(palette.focus)).border_2())
-                            .when(node.class_name.is_empty(), |button| {
-                                button.hover(|style| style.bg(rgb(palette.button_hover)))
-                            })
-                            .on_click(move |_, window, cx| {
-                                window.focus(&focus, cx);
-                                pointer.send(EventKind::Click, "pointer");
-                                cx.stop_propagation();
-                            })
-                            .on_key_down(move |event, _, cx| {
-                                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                                    events.send(EventKind::Click, "keyboard");
-                                    cx.stop_propagation();
-                                }
-                            })
-                            .on_a11y_action(AccessibleAction::Click, move |_, _, _| {
-                                accessibility.send(EventKind::Click, "accessibility");
-                            })
-                    });
-                self.styles
-                    .apply(button, &node.class_name)
-                    .into_any_element()
-            }
-            Tag::Text => div().child(node.text.clone()).into_any_element(),
-            Tag::NativeSurface => self
+        match node.tag.as_str() {
+            "native-surface" => self
                 .styles
                 .apply(
                     div()
@@ -396,7 +363,7 @@ impl Desktop {
                     &node.class_name,
                 )
                 .into_any_element(),
-            Tag::NativeSplit => self
+            "native-split" => self
                 .styles
                 .apply(
                     div().flex().gap_5().flex_1().min_h_0().children(
@@ -422,14 +389,14 @@ impl Desktop {
                     &node.class_name,
                 )
                 .into_any_element(),
-            Tag::NativeFilter => widgets::filter(
+            "native-filter" => widgets::filter(
                 node,
                 self.focus[&node.id].clone(),
                 self.filter_draft[&node.id].clone(),
                 palette,
                 events,
             ),
-            Tag::NativeTable => widgets::table(
+            "native-table" => widgets::table(
                 node,
                 self.focus[&node.id].clone(),
                 self.scroll[&node.id].clone(),
@@ -438,7 +405,50 @@ impl Desktop {
                 events,
                 self.received,
             ),
-            Tag::NativeTimeline => widgets::timeline(node, palette),
+            "native-timeline" => widgets::timeline(node, palette),
+            "native-portal" => elements::portal(self.render_children(node, palette)),
+            _ => self.render_html(node, palette, events),
+        }
+    }
+}
+
+impl Desktop {
+    /// Report the window size and focus changes to the worker, and apply focus requests.
+    fn sync_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let size = window.viewport_size();
+        let viewport = (f32::from(size.width), f32::from(size.height));
+        if self.viewport != Some(viewport) {
+            self.viewport = Some(viewport);
+            self.events(0).send(
+                EventKind::Layout {
+                    rects: Vec::new(),
+                    viewport: Some(viewport),
+                },
+                "window",
+            );
+        }
+        if let Some((action, id)) = self.focus_request.take()
+            && let Some(handle) = self.focus.get(&id)
+        {
+            if action == "focus" {
+                window.focus(handle, cx);
+            } else if handle.is_focused(window) {
+                window.blur(cx);
+            }
+        }
+        let focused = self
+            .focus
+            .iter()
+            .find(|(_, handle)| handle.is_focused(window))
+            .map(|(id, _)| *id);
+        if focused != self.focused {
+            if let Some(previous) = self.focused {
+                self.events(previous).send(EventKind::Blur, "focus");
+            }
+            if let Some(next) = focused {
+                self.events(next).send(EventKind::Focus, "focus");
+            }
+            self.focused = focused;
         }
     }
 }
@@ -462,7 +472,8 @@ impl Node {
 }
 
 impl Render for Desktop {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_window(window, cx);
         if self.trace && self.traced_revision != self.revision {
             self.traced_revision = self.revision;
             let labels: Vec<String> = self.children.iter().map(Node::label).collect();
@@ -471,7 +482,7 @@ impl Render for Desktop {
 
         if self.error.is_none()
             && let [surface] = self.children.as_slice()
-            && matches!(surface.tag, Tag::NativeSurface)
+            && surface.tag == "native-surface"
         {
             let palette = Palette::for_theme(surface.theme.as_deref());
             if self.trace {
@@ -501,6 +512,36 @@ impl Render for Desktop {
                     }
                 })
                 .child(self.render_node(surface, palette))
+                .into_any_element();
+        }
+
+        // An ordinary HTML tree fills the window like a page.
+        if self.error.is_none() && self.revision > 0 {
+            let palette = Palette::DOCUMENT;
+            return div()
+                .id("joinbud-document")
+                .size_full()
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .bg(rgb(palette.background))
+                .text_color(rgb(palette.text))
+                .text_base()
+                .on_key_down(|event, window, cx| {
+                    if event.keystroke.key == "tab" {
+                        if event.keystroke.modifiers.shift {
+                            window.focus_prev(cx);
+                        } else {
+                            window.focus_next(cx);
+                        }
+                        cx.stop_propagation();
+                    }
+                })
+                .children(
+                    self.children
+                        .iter()
+                        .map(|node| self.render_node(node, palette)),
+                )
                 .into_any_element();
         }
 
@@ -619,6 +660,11 @@ fn run(
         filter_draft: HashMap::new(),
         selection: HashMap::new(),
         received: None,
+        layout: Rc::default(),
+        viewport: None,
+        open_select: Rc::default(),
+        focused: None,
+        focus_request: None,
     };
     let launch_error = Rc::new(RefCell::new(None));
     let report_error = launch_error.clone();
