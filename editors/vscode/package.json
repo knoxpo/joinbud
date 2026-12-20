@@ -2,7 +2,7 @@
   "name": "joinbud-editor",
   "displayName": "Joinbud",
   "publisher": "joinbud",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Native Joinbud diagnostics and navigation for TypeScript workspaces.",
   "engines": {

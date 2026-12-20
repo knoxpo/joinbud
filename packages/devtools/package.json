@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/devtools",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Development-time service generations and inspection hooks for Joinbud applications.",
   "license": "MIT OR Apache-2.0",
   "repository": {

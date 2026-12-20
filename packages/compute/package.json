@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/compute",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Runtime for calling Rust compute functions from TypeScript: lazy WebAssembly loading, an exact value codec and typed errors.",
   "license": "MIT OR Apache-2.0",
   "repository": {

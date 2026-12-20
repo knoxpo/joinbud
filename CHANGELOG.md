@@ -4,6 +4,10 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+## 0.2.0
+
+Released 20 December 2026.
+
 ### Packages
 
 - Compute: every binding has a `<name>Sync` form that returns its value without a promise, and the virtual module exports `ready()`, which loads the module on the calling thread first. A Rust function may no longer be named `ready`, and `x` and `x_sync` may not both be exported.
