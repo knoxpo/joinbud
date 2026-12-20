@@ -2,12 +2,12 @@
 
 One app, built three ways: a window with a counter, an **Increment** button and a list of 1,000 rows, all rendered by React 19.3.1. The app clicks its own button 100 times, 10 ms apart, starting 12 s after mount. The native app calls the button's handler. The web app calls `click()` on the DOM button.
 
-| Variant          | Source                                                                                                                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Variant          | Source                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `native`         | `joinbud create --target native` with [`native/App.tsx`](native/App.tsx), built by `joinbud build`. The host is Cargo's dev profile, as the CLI and the Orders Desk installers ship it today. |
-| `native-release` | The same app and host crate with the same lockfile, built with `cargo build --release --locked`.                                    |
-| `electron`       | [`web/main.jsx`](web/main.jsx) bundled by Bun, loaded by [`electron/main.cjs`](electron/main.cjs), packaged by `@electron/packager` with asar. |
-| `tauri`          | The same page in a Tauri 2 window ([`tauri/`](tauri)), built by `tauri build --bundles app`.                                         |
+| `native-release` | The same app and host crate with the same lockfile, built with `cargo build --release --locked`.                                                                                              |
+| `electron`       | [`web/main.jsx`](web/main.jsx) bundled by Bun, loaded by [`electron/main.cjs`](electron/main.cjs), packaged by `@electron/packager` with asar.                                                |
+| `tauri`          | The same page in a Tauri 2 window ([`tauri/`](tauri)), built by `tauri build --bundles app`.                                                                                                  |
 
 The two native variants are packaged like the Orders Desk installer. Each `.app` contains a launcher script, the GPUI host, Node 24.17.0, the worker bundle and the compiled styles. The launcher sets the window to 480 × 640, the size of the Electron and Tauri windows.
 
@@ -37,10 +37,19 @@ The report goes to `test-results/desktop.json`. It holds every launch's raw samp
 
 ## Result
 
-Not archived yet. The first full run on December 20, 2026 stopped during round 1, because the display had gone idle and the native window drew no frames. The rerun goes to `macos-arm64.json` next to this file, and its summary goes here.
+The December 20, 2026 run at `134ed90` on an M5 Max with 36 GiB RAM on AC power, macOS 27.0 (26A428), with Bun 1.4.5, Node 24.17.0 and Rust 1.100.1, is [archived](macos-arm64.json). Each variant had 10 rounds, and every launch drew its final frame. Medians, with the interquartile range in brackets:
+
+| Variant          | App size  | Launch to first frame | Idle memory          | Memory after 100 clicks |
+| ---------------- | --------- | --------------------- | -------------------- | ----------------------- |
+| `native`         | 188.4 MiB | 271 ms (182–292)      | 80.6 MiB (80.2–81.0) | 233.9 MiB (146.6–254.1) |
+| `native-release` | 130.9 MiB | 227 ms (192–242)      | 81.4 MiB (80.3–82.2) | 256.5 MiB (147.5–259.9) |
+
+The Node 24.17.0 runtime is 115 MiB of each bundle. The GPUI host is 73 MiB in the dev profile and 15 MiB in the release profile. The unrecorded warm-up launch, the first after the build, took 1,424 ms for `native` and 1,128 ms for `native-release`.
+
+Idle memory is the GPUI host at about 58 MiB plus the Node worker at about 23 MiB. After 100 clicks the worker holds about 41 MiB in every launch. The host splits into two groups. In 7 of the 20 launches it held 65–77 MiB, for a total of 106–119 MiB. In the other 13 it held 187–227 MiB, for a total of 230–268 MiB. Both profiles fall into both groups, and every launch drew its final frame, so occlusion does not explain the split. The medians land in the upper group and the interquartile ranges cover both. What makes the host grow while it redraws the 1,000-row list has not been investigated.
 
 ## Limits
 
-- One Mac and one run. The Electron and Tauri variants have not run yet, because their toolchains were not downloaded for this archive. Their sources and build steps are in this folder, but no number on this page comes from them.
+- One Mac and one run, covering the two native variants only. The Electron and Tauri variants have not run yet, because their toolchains were not downloaded for this archive. Their sources and build steps are in this folder, but no number on this page comes from them.
 - The native host draws frames only while the window is visible. macOS does not always bring a window to the front when a background process launches it, and other windows can cover it. The memory figures depend on whether frames were drawn, so `finalFrameMs` is kept for every launch.
 - The app clicks itself, so these figures measure state updates and the frames after them. No OS-level input is involved.

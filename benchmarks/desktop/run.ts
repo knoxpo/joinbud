@@ -176,6 +176,17 @@ function buildElectron(web: string) {
   const dir = join(cache, 'electron');
   rmSync(dir, { recursive: true, force: true });
   cpSync(join(here, 'electron'), dir, { recursive: true });
+  // Generated here: benchmarks/records.ts treats every JSON file under benchmarks/ as a dataset.
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({
+      name: 'desktop-bench-electron',
+      version: '0.0.0',
+      private: true,
+      main: 'main.cjs',
+      devDependencies: { '@electron/packager': pins.electronPackager, electron: pins.electron },
+    }),
+  );
   cpSync(web, join(dir, 'web'), { recursive: true });
   sh(['npm', 'install', '--no-audit', '--no-fund', '--save-exact'], dir);
   sh(
@@ -202,6 +213,21 @@ function buildTauri() {
   const dir = join(cache, 'tauri');
   rmSync(dir, { recursive: true, force: true });
   cpSync(join(here, 'tauri'), dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'tauri.conf.json'),
+    JSON.stringify({
+      productName: 'Desktop Bench Tauri',
+      version: '0.0.0',
+      identifier: 'dev.joinbud.bench.tauri',
+      build: { frontendDist: '../web/dist' },
+      app: {
+        withGlobalTauri: true,
+        windows: [{ title: 'Desktop benchmark', width: 480, height: 640 }],
+        security: { csp: null },
+      },
+      bundle: { active: true, targets: ['app'] },
+    }),
+  );
   sh(['npx', '--yes', `@tauri-apps/cli@${pins.tauriCli}`, 'build', '--bundles', 'app'], dir);
   return join(dir, 'target/release/bundle/macos/Desktop Bench Tauri.app');
 }
@@ -470,10 +496,8 @@ const inputs = [
   'benchmarks/desktop/web/main.jsx',
   'benchmarks/desktop/web/index.html',
   'benchmarks/desktop/electron/main.cjs',
-  'benchmarks/desktop/electron/package.json',
   'benchmarks/desktop/tauri/Cargo.toml',
   'benchmarks/desktop/tauri/src/main.rs',
-  'benchmarks/desktop/tauri/tauri.conf.json',
   'packages/native/host/Cargo.lock',
   'packages/native/host/src/main.rs',
 ];

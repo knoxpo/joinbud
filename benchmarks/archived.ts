@@ -312,7 +312,11 @@ export const archivedChecks: Record<string, (archived: Json) => void> = {
   'benchmarks/desktop/macos-arm64.json': (a) => {
     assert.equal(a.scenarioSha256, sha(JSON.stringify(a.scenario)));
     assert.deepEqual(a.source.dirtyInputs, []);
-    sameGitInputs(a.source.gitHead, a.source.sourceSha256, Object.keys(a.source.sourceSha256).length);
+    sameGitInputs(
+      a.source.gitHead,
+      a.source.sourceSha256,
+      Object.keys(a.source.sourceSha256).length,
+    );
     const { rounds, clicks } = a.scenario;
     const variants = Object.keys(a.summaries);
     assert(rounds >= 10 && clicks === 100);

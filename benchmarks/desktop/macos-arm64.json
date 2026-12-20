@@ -1,0 +1,983 @@
+{
+  "scenario": {
+    "name": "b-desktop/1",
+    "rows": 1000,
+    "clicks": 100,
+    "clickIntervalMs": 10,
+    "clicksStartAfterMountMs": 12000,
+    "idleSampleAfterPaintMs": 10000,
+    "settleAfterClicksMs": 2000,
+    "window": "480x640",
+    "rounds": 10,
+    "warmupLaunches": 1,
+    "memory": "footprint(1) phys_footprint summed over the app process tree",
+    "pins": {
+      "node": "24.17.0",
+      "react": "19.3.1",
+      "electron": "45.8.2",
+      "electronPackager": "20.3.1",
+      "tauriCli": "2.13.1",
+      "tauri": "2.13.1",
+      "tauriBuild": "2.8.1"
+    }
+  },
+  "scenarioSha256": "7ca0462a846eaf468711cb26a764b388d616a423409599a10109b315f356b0df",
+  "date": "2026-12-20T14:58:24.228Z",
+  "source": {
+    "gitHead": "134ed9069dba4e0957ebb357a5a3597e328ef220",
+    "dirtyInputs": [],
+    "sourceSha256": {
+      "benchmarks/desktop/run.ts": "6e35d9b296a29a528d52198d2b21fb51270f991c5cff41f9eb2cf298b024ea75",
+      "benchmarks/desktop/native/App.tsx": "326e76382cee9d36f2442750baf5ee1413d73790e985329a9de3be8998b901f9",
+      "benchmarks/desktop/web/main.jsx": "e42e339fe08a672a6faf077757831de9fe6277c544cf423212ac2df3d2ace8ad",
+      "benchmarks/desktop/web/index.html": "1ad2f8da553df58bdef0d263518e176abc7d75e8517c8cb0912d83f2165bb035",
+      "benchmarks/desktop/electron/main.cjs": "a021ff7cd99007ead3b44db467945ead3b7551911bc02dc15cf23b186efa40f9",
+      "benchmarks/desktop/electron/package.json": "ec5e7d848aefce460752a3cfcf0049593f5a7b81fcf876cd599ca84e9214ed9a",
+      "benchmarks/desktop/tauri/Cargo.toml": "97d4a9b5b57d4260aaf4e938e826680005668f997bf423c0685f9c5cc51c1411",
+      "benchmarks/desktop/tauri/src/main.rs": "4f9963538a71196e08e637805bd7e8f96109543ed14ff0131c94cb41bce595e6",
+      "benchmarks/desktop/tauri/tauri.conf.json": "7eb77aca2991b40b90a3141a2ec6a8ba0b75e62426970d14ec10cf7119ab92d5",
+      "packages/native/host/Cargo.lock": "489117236d71b90cbfc46d6d7f628628cd0f990bf3c804dbdf4bfc6aea211e87",
+      "packages/native/host/src/main.rs": "2f5c19a1cc133c41649aa5d8930b22796933decea8fd85f9792f0718eed7955b"
+    }
+  },
+  "hardware": {
+    "cpu": "Apple M5 Max",
+    "memoryBytes": 38654705664,
+    "power": "Now drawing from 'AC Power'"
+  },
+  "versions": {
+    "bun": "1.4.5",
+    "node": "v24.17.0",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "macOS": "27.0",
+    "macOSBuild": "26A428"
+  },
+  "build": {
+    "native": "/Users/nayanhathiwala/Developer/Web/joinbud/.claude/worktrees/affectionate-maxwell-cd2d86/.cache/desktop-bench/native/Joinbud Bench.app",
+    "native-release": "/Users/nayanhathiwala/Developer/Web/joinbud/.claude/worktrees/affectionate-maxwell-cd2d86/.cache/desktop-bench/native-release/Joinbud Bench.app",
+    "nodeSha256": "f5f9b9db4d95f5e0340982685f083de654c21eef9d9122cab5321081ccaa2601",
+    "hostProfile": "compatibility"
+  },
+  "sizes": {
+    "native": {
+      "bytes": 197581747,
+      "files": 10,
+      "diskKiB": 192976
+    },
+    "native-release": {
+      "bytes": 137285603,
+      "files": 10,
+      "diskKiB": 134092
+    }
+  },
+  "firstLaunch": {
+    "native": {
+      "paintMs": 1423.5271250000005,
+      "clickedMs": 14111.953125,
+      "finalFrameMs": 14127.907709,
+      "idle": {
+        "footprintBytes": 86200376,
+        "rssBytes": 164888576,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 62145688
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24054688
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 269035936,
+        "rssBytes": 196198400,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 224347288
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 44688648
+          }
+        ]
+      }
+    },
+    "native-release": {
+      "paintMs": 1128.1468329999989,
+      "clickedMs": 14069.087333000003,
+      "finalFrameMs": 14077.604791000005,
+      "idle": {
+        "footprintBytes": 87298656,
+        "rssBytes": 181288960,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60507216
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 26791440
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 266561928,
+        "rssBytes": 188891136,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 222856296
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43705632
+          }
+        ]
+      }
+    }
+  },
+  "raw": [
+    {
+      "round": 1,
+      "variant": "native",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 302.7309580000001,
+      "clickedMs": 13279.638250000004,
+      "finalFrameMs": 13289.82308300001,
+      "idle": {
+        "footprintBytes": 83677048,
+        "rssBytes": 189071360,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60621904
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 23055144
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 120006904,
+        "rssBytes": 201310208,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 76104808
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43902096
+          }
+        ]
+      }
+    },
+    {
+      "round": 1,
+      "variant": "native-release",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 236.31533300000592,
+      "clickedMs": 13287.634750000012,
+      "finalFrameMs": 13290.274875000003,
+      "idle": {
+        "footprintBytes": 86790800,
+        "rssBytes": 180715520,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60195920
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 26594880
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 267233984,
+        "rssBytes": 201228288,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 221938792
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 45295192
+          }
+        ]
+      }
+    },
+    {
+      "round": 2,
+      "variant": "native-release",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 165.2109999999957,
+      "clickedMs": 13115.038084,
+      "finalFrameMs": 13119.799874999997,
+      "idle": {
+        "footprintBytes": 80941808,
+        "rssBytes": 156647424,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 56689744
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24252064
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 272279752,
+        "rssBytes": 190038016,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 228885632
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43394120
+          }
+        ]
+      }
+    },
+    {
+      "round": 2,
+      "variant": "native",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 276.8932919999934,
+      "clickedMs": 13290.146083,
+      "finalFrameMs": 13309.285707999981,
+      "idle": {
+        "footprintBytes": 84791304,
+        "rssBytes": 178618368,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 61310080
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 23481224
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 124676536,
+        "rssBytes": 200949760,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 80200856
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 44475680
+          }
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "variant": "native",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 145.73254200001247,
+      "clickedMs": 13132.990833999997,
+      "finalFrameMs": 13152.526333999995,
+      "idle": {
+        "footprintBytes": 83677144,
+        "rssBytes": 168656896,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60769408
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 22907736
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 241084760,
+        "rssBytes": 196100096,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 196428928
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 44655832
+          }
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "variant": "native-release",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 259.3513340000063,
+      "clickedMs": 13316.493209000007,
+      "finalFrameMs": 13317.722459000011,
+      "idle": {
+        "footprintBytes": 86184592,
+        "rssBytes": 179552256,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60490856
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 25693736
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 270789336,
+        "rssBytes": 191070208,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 226182248
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 44607088
+          }
+        ]
+      }
+    },
+    {
+      "round": 4,
+      "variant": "native-release",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 188.3329580000136,
+      "clickedMs": 13123.886583000014,
+      "finalFrameMs": 13125.146083,
+      "idle": {
+        "footprintBytes": 85447360,
+        "rssBytes": 180273152,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60671056
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24776304
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 112060640,
+        "rssBytes": 192184320,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 69747792
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 42312848
+          }
+        ]
+      }
+    },
+    {
+      "round": 4,
+      "variant": "native",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 265.44358300001477,
+      "clickedMs": 13289.02120800002,
+      "finalFrameMs": 13303.58241600002,
+      "idle": {
+        "footprintBytes": 84185144,
+        "rssBytes": 187498496,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 61113496
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 23071648
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 249440936,
+        "rssBytes": 201375744,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 206636184
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 42804752
+          }
+        ]
+      }
+    },
+    {
+      "round": 5,
+      "variant": "native",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 159.32841600000393,
+      "clickedMs": 13134.04566600002,
+      "finalFrameMs": 13150.129583000002,
+      "idle": {
+        "footprintBytes": 84987768,
+        "rssBytes": 170590208,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60507216
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24480552
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 265447768,
+        "rssBytes": 196034560,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 221807696
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43640072
+          }
+        ]
+      }
+    },
+    {
+      "round": 5,
+      "variant": "native-release",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 232.37045800001943,
+      "clickedMs": 13282.865625000006,
+      "finalFrameMs": 13290.479417000024,
+      "idle": {
+        "footprintBytes": 83907264,
+        "rssBytes": 180420608,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 59917368
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 23989896
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 111536712,
+        "rssBytes": 189628416,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 68027472
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43509240
+          }
+        ]
+      }
+    },
+    {
+      "round": 6,
+      "variant": "native-release",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 150.72595799999544,
+      "clickedMs": 13120.289624999976,
+      "finalFrameMs": 13128.870207999978,
+      "idle": {
+        "footprintBytes": 86430424,
+        "rssBytes": 180420608,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 59917416
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 26513008
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 272574712,
+        "rssBytes": 188579840,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 229311592
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43263120
+          }
+        ]
+      }
+    },
+    {
+      "round": 6,
+      "variant": "native",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 296.3605830000015,
+      "clickedMs": 13346.643541000027,
+      "finalFrameMs": 13365.029250000021,
+      "idle": {
+        "footprintBytes": 85102624,
+        "rssBytes": 189480960,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60916840
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24185784
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 120089064,
+        "rssBytes": 200359936,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 77202536
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 42886528
+          }
+        ]
+      }
+    },
+    {
+      "round": 7,
+      "variant": "native",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 167.27062500000466,
+      "clickedMs": 13158.927457999962,
+      "finalFrameMs": 13177.345499999996,
+      "idle": {
+        "footprintBytes": 84021256,
+        "rssBytes": 172916736,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60507264
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 23513992
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 268429776,
+        "rssBytes": 200179712,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 224609408
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43820368
+          }
+        ]
+      }
+    },
+    {
+      "round": 7,
+      "variant": "native-release",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 244.41775000002235,
+      "clickedMs": 13336.191583000007,
+      "finalFrameMs": 13344.275166000007,
+      "idle": {
+        "footprintBytes": 85185216,
+        "rssBytes": 160153600,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60703800
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24481416
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 280651784,
+        "rssBytes": 198443008,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 238470200
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 42181584
+          }
+        ]
+      }
+    },
+    {
+      "round": 8,
+      "variant": "native-release",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 201.90770799998427,
+      "clickedMs": 13187.25662499998,
+      "finalFrameMs": 13189.00091599999,
+      "idle": {
+        "footprintBytes": 83858136,
+        "rssBytes": 159760384,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 59606096
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24252040
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 121596680,
+        "rssBytes": 192757760,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 77546624
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 44050056
+          }
+        ]
+      }
+    },
+    {
+      "round": 8,
+      "variant": "native",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 320.5051669999957,
+      "clickedMs": 13407.076166999992,
+      "finalFrameMs": 13424.365667000005,
+      "idle": {
+        "footprintBytes": 84299712,
+        "rssBytes": 170737664,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 61113448
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 23186264
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 240805968,
+        "rssBytes": 197771264,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 197706856
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43099112
+          }
+        ]
+      }
+    },
+    {
+      "round": 9,
+      "variant": "native",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 226.57458399998723,
+      "clickedMs": 13214.675958999956,
+      "finalFrameMs": 13231.02795899997,
+      "idle": {
+        "footprintBytes": 85643248,
+        "rssBytes": 189399040,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 61572200
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24071048
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 267643152,
+        "rssBytes": 196247552,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 224625792
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43017360
+          }
+        ]
+      }
+    },
+    {
+      "round": 9,
+      "variant": "native-release",
+      "order": [
+        "native",
+        "native-release"
+      ],
+      "paintMs": 260.1343749999651,
+      "clickedMs": 13347.663541999995,
+      "finalFrameMs": 13351.56112499995,
+      "idle": {
+        "footprintBytes": 86102576,
+        "rssBytes": 179945472,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 59868240
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 26234336
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 275622400,
+        "rssBytes": 191365120,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 230687848
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 44934552
+          }
+        ]
+      }
+    },
+    {
+      "round": 10,
+      "variant": "native-release",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 221.86666700005298,
+      "clickedMs": 13193.221417000052,
+      "finalFrameMs": 13196.330042000045,
+      "idle": {
+        "footprintBytes": 85201600,
+        "rssBytes": 161071104,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 60654696
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 24546904
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 254060840,
+        "rssBytes": 196820992,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 207881320
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 46179520
+          }
+        ]
+      }
+    },
+    {
+      "round": 10,
+      "variant": "native",
+      "order": [
+        "native-release",
+        "native"
+      ],
+      "paintMs": 277.4888750000391,
+      "clickedMs": 13398.852042000042,
+      "finalFrameMs": 13418.023291999998,
+      "idle": {
+        "footprintBytes": 84873152,
+        "rssBytes": 174784512,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 61195344
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 23677808
+          }
+        ]
+      },
+      "clicked": {
+        "footprintBytes": 266791112,
+        "rssBytes": 197443584,
+        "processes": [
+          {
+            "comm": "joinbud-native-host",
+            "footprintBytes": 223478864
+          },
+          {
+            "comm": "node",
+            "footprintBytes": 43312248
+          }
+        ]
+      }
+    }
+  ],
+  "summaries": {
+    "native": {
+      "sizeBytes": 197581747,
+      "paintMs": {
+        "q1": 182.0966147500003,
+        "median": 271.1684375000041,
+        "q3": 291.6426560000109
+      },
+      "idleFootprintBytes": {
+        "q1": 84062228,
+        "median": 84545508,
+        "q3": 84959114
+      },
+      "clickedFootprintBytes": {
+        "q1": 153708894,
+        "median": 245262848,
+        "q3": 266455276
+      },
+      "idleRssBytes": {
+        "q1": 171282432,
+        "median": 176701440,
+        "q3": 188678144
+      },
+      "clickedRssBytes": {
+        "q1": 196546560,
+        "median": 198975488,
+        "q3": 200802304
+      },
+      "finalFrameRuns": 10
+    },
+    "native-release": {
+      "sizeBytes": 137285603,
+      "paintMs": {
+        "q1": 191.72664550000627,
+        "median": 227.1185625000362,
+        "q3": 242.39214575001824
+      },
+      "idleFootprintBytes": {
+        "q1": 84226752,
+        "median": 85324480,
+        "q3": 86164088
+      },
+      "clickedFootprintBytes": {
+        "q1": 154712720,
+        "median": 269011660,
+        "q3": 272500972
+      },
+      "idleRssBytes": {
+        "q1": 160382976,
+        "median": 179748864,
+        "q3": 180383744
+      },
+      "clickedRssBytes": {
+        "q1": 190296064,
+        "median": 191774720,
+        "q3": 195805184
+      },
+      "finalFrameRuns": 10
+    }
+  }
+}
