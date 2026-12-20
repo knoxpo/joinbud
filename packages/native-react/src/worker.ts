@@ -1,7 +1,8 @@
 import { Console } from 'node:console';
 import { createInterface } from 'node:readline';
-import type { NativeEvent, NativeWorkerMessage } from '@joinbud/native-types';
-import { createElement } from 'react';
+import type { NativeEvent, NativeLayout, NativeWorkerMessage } from '@joinbud/native-types';
+import { createElement, type ReactNode } from 'react';
+import { installGlobals } from './dom.ts';
 import { mount, type NativeMount, protocolVersion } from './index.ts';
 
 // Redirect application logging while preserving Node's console inspector hooks.
@@ -42,14 +43,26 @@ process.stdout.on('error', (error: NodeJS.ErrnoException) => {
 });
 
 async function start() {
+  // Mount first so `window` and `document` exist before application modules run.
+  let rendered: ReactNode = null;
+  const mounted = mount(rendered, { onCommit: write, onError: fail, onCommand: write });
+  root = mounted;
+  installGlobals(mounted.document);
+  // An entry written for the browser may call createRoot(...).render(<App />) itself.
+  (globalThis as { __joinbudNativeRender?: (element: ReactNode) => void }).__joinbudNativeRender = (
+    element,
+  ) => {
+    rendered = element;
+    mounted.update(element);
+  };
   // The application may log at module scope.
   const { default: App } = await import('joinbud:entry');
-  const mounted = mount(createElement(App), { onCommit: write, onError: fail });
-  root = mounted;
+  if (App) mounted.update(createElement(App));
+  else if (rendered === null) throw new Error('The native entry needs a default component export');
   const input = createInterface({ input: process.stdin });
   input.on('line', async (line) => {
     try {
-      await mounted.dispatch(JSON.parse(line) as NativeEvent);
+      await mounted.dispatch(JSON.parse(line) as NativeEvent | NativeLayout);
     } catch (error) {
       fail(error);
     }

@@ -1,19 +1,26 @@
 import type {
+  NativeCommand,
   NativeCommit,
   NativeEvent,
+  NativeEventType,
   NativeHostNode,
   NativeHostTag,
+  NativeLayout,
   NativeProtocolVersion,
 } from '@joinbud/native-types';
 import { createContext, type ReactNode } from 'react';
 import createReconciler, {
-  type EventHandler,
   type HostContainer,
+  type HostElement,
   type HostNode,
   type HostParent,
-  type HostProps,
+  type HostPortal,
+  type HostText,
 } from 'react-reconciler';
 import reconcilerConstants from 'react-reconciler/constants.js';
+import { DomEvent, NativeDocument, type NativeElement, setDispatcher } from './dom.ts';
+
+export { DomEvent, NotSupportedError } from './dom.ts';
 
 /** Callbacks for a native React mount. */
 export interface NativeMountOptions {
@@ -23,6 +30,9 @@ export interface NativeMountOptions {
   /** Receives render errors, caught or uncaught, and recoverable errors reported by React.
    * @param error - The value React reported. */
   onError(error: unknown): void;
+  /** Receives requests for the host, such as focusing an element or opening a link.
+   * @param command - What the host should do. */
+  onCommand?(command: NativeCommand): void;
 }
 
 /** A mounted React tree. Event IDs and revisions are local to this mount. */
@@ -30,43 +40,201 @@ export interface NativeMount {
   /** Reconcile a new React tree against the current tree. Throws after `unmount`.
    * @param element - Next root element. */
   update(element: ReactNode): void;
-  /** Deliver an event from the current commit. Return false for an obsolete or missing target.
-   * A click must carry the latest revision. Throws for another protocol version.
-   * @param event - Click, input or selection with the target's ID and commit revision. */
-  dispatch(event: NativeEvent): Promise<boolean>;
+  /** Deliver a host event or layout report. Returns whether a handler ran. A click must carry
+   * the latest revision; other events may name any revision not newer than the latest. Throws
+   * for another protocol version.
+   * @param event - Event with the target's ID and commit revision, or a layout report. */
+  dispatch(event: NativeEvent | NativeLayout): Promise<boolean>;
+  /** The mount's `document`, for code that reads the DOM. */
+  readonly document: NativeDocument;
   /** Dispose the tree and release its event handlers. */
   unmount(): void;
 }
 
 /** Version number used on all host and worker messages. */
-export const protocolVersion: NativeProtocolVersion = 1;
-/** Native host tags admitted by the renderer. */
-export const hostTags: readonly NativeHostTag[] = Object.freeze([
-  'div',
-  'span',
-  'p',
-  'strong',
-  'button',
+export const protocolVersion: NativeProtocolVersion = 2;
+
+/** Widgets drawn by GPUI code written for JoinBud Native. */
+export const widgetTags = Object.freeze([
   'native-surface',
   'native-split',
   'native-filter',
   'native-table',
   'native-timeline',
-]);
+] as const);
+
+/** HTML elements the host draws. Other lowercase tags render as plain containers. */
+export const htmlTags = Object.freeze([
+  // Containers and sections
+  'div',
+  'section',
+  'main',
+  'header',
+  'footer',
+  'nav',
+  'article',
+  'aside',
+  'address',
+  'figure',
+  'figcaption',
+  'blockquote',
+  'pre',
+  'details',
+  'summary',
+  'dialog',
+  'fieldset',
+  'legend',
+  'search',
+  'hgroup',
+  'menu',
+  // Text
+  'p',
+  'span',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'u',
+  's',
+  'small',
+  'mark',
+  'code',
+  'kbd',
+  'samp',
+  'var',
+  'sub',
+  'sup',
+  'abbr',
+  'cite',
+  'q',
+  'time',
+  'del',
+  'ins',
+  'dfn',
+  'bdi',
+  'bdo',
+  'data',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'a',
+  'br',
+  'hr',
+  'wbr',
+  'label',
+  'output',
+  'meter',
+  'progress',
+  // Lists and tables
+  'ul',
+  'ol',
+  'li',
+  'dl',
+  'dt',
+  'dd',
+  'table',
+  'caption',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'th',
+  'td',
+  'colgroup',
+  'col',
+  // Forms
+  'form',
+  'button',
+  'input',
+  'textarea',
+  'select',
+  'option',
+  'optgroup',
+  'datalist',
+  // Media
+  'img',
+  'picture',
+  'source',
+  'svg',
+  'video',
+  'audio',
+  'canvas',
+  'iframe',
+] as const);
+
+/** Native host tags admitted by name checks in tools: every HTML tag above and the widgets. */
+export const hostTags: readonly NativeHostTag[] = Object.freeze([...htmlTags, ...widgetTags]);
 
 const { ConcurrentRoot, DefaultEventPriority } = reconcilerConstants;
 const noop = () => {};
 const hostContext = {};
 let priority = 0;
+const portalType = Symbol.for('react.portal');
+
+/** React handler names for each host event type. Capture handlers use the same name plus
+ * `Capture`. A text field's `input` also runs `onChange`, as React DOM does. */
+const handlerNames: Record<NativeEventType, readonly string[]> = {
+  click: ['onClick'],
+  dblclick: ['onDoubleClick'],
+  mousedown: ['onMouseDown'],
+  mouseup: ['onMouseUp'],
+  mouseenter: ['onMouseEnter'],
+  mouseleave: ['onMouseLeave'],
+  input: ['onInput', 'onChange'],
+  change: ['onChange'],
+  keydown: ['onKeyDown'],
+  keyup: ['onKeyUp'],
+  focus: ['onFocus'],
+  blur: ['onBlur'],
+  submit: ['onSubmit'],
+  scroll: ['onScroll'],
+};
+const eventOfHandler = new Map<string, NativeEventType>(
+  Object.entries(handlerNames).flatMap(([type, names]) =>
+    names.flatMap((name) => [
+      [name, type as NativeEventType],
+      [`${name}Capture`, type as NativeEventType],
+    ]),
+  ),
+);
+const nonBubbling = new Set<NativeEventType>(['mouseenter', 'mouseleave', 'scroll']);
+/** Props the snapshot carries in dedicated fields. */
+const snapshotFields = new Set([
+  'children',
+  'ref',
+  'key',
+  'className',
+  'accessibilityLabel',
+  'aria-label',
+  'theme',
+  'value',
+  'placeholder',
+  'columns',
+  'rows',
+  'selectedId',
+  'steps',
+  'dangerouslySetInnerHTML',
+]);
+const textFields = new Set(['input', 'textarea']);
 
 function remove(parent: HostParent, child: HostNode) {
   const index = parent.children.indexOf(child);
   if (index !== -1) parent.children.splice(index, 1);
+  if (child.parent === parent) child.parent = undefined;
+}
+
+function adopt(parent: HostParent, child: HostNode) {
+  // Root and portal containers are not elements, so their children have no parent element.
+  child.parent = 'tag' in parent ? (parent as HostElement) : undefined;
 }
 
 function append(parent: HostParent, child: HostNode) {
   remove(parent, child);
   parent.children.push(child);
+  adopt(parent, child);
 }
 
 function insert(parent: HostParent, child: HostNode, before: HostNode) {
@@ -75,57 +243,99 @@ function insert(parent: HostParent, child: HostNode, before: HostNode) {
   const index = parent.children.indexOf(before);
   if (index === -1) throw new Error('React insertion anchor is missing');
   parent.children.splice(index, 0, child);
+  adopt(parent, child);
+}
+
+function serialisable(value: unknown, depth = 0): boolean {
+  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return true;
+  if (depth > 2 || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.every((item) => serialisable(item, depth + 1));
+  return Object.values(value as object).every((item) => serialisable(item, depth + 1));
+}
+
+function stripHtml(html: string) {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function listenedEvents(props: Record<string, unknown>): NativeEventType[] {
+  const types = new Set<NativeEventType>();
+  for (const [name, value] of Object.entries(props)) {
+    const type = eventOfHandler.get(name);
+    if (type && typeof value === 'function') types.add(type);
+  }
+  return [...types];
 }
 
 function commit(container: HostContainer) {
-  const handlers = new Map<number, EventHandler>();
   function snapshot(node: HostNode): NativeHostNode | null {
     if (node.hidden) return null;
-    const props = node.tag === 'text' ? undefined : node.props;
-    const click = node.tag === 'button' && !props?.disabled ? props?.onClick : undefined;
-    const input = node.tag === 'native-filter' ? props?.onInput : undefined;
-    const select = node.tag === 'native-table' ? props?.onSelect : undefined;
-    if (click) {
-      handlers.set(node.id, {
-        kind: 'click',
-        accepts: (event) => event.kind === 'click',
-        dispatch: click,
-      });
+    if (isTextNode(node)) {
+      return { id: node.id, tag: 'text', text: node.text, clickable: false, children: [] };
     }
-    if (input) {
-      handlers.set(node.id, {
-        kind: 'input',
-        accepts: (event) => event.kind === 'input' && typeof event.value === 'string',
-        dispatch: (event) => (event.kind === 'input' ? input(event.value) : undefined),
-      });
+    const props = node.props;
+    const events = listenedEvents(props);
+    const extra: Record<string, string | number | boolean | null | object> = {};
+    for (const [name, value] of Object.entries(props)) {
+      if (snapshotFields.has(name) || typeof value === 'function' || value === undefined) continue;
+      if (serialisable(value)) extra[name] = value as string | number | boolean | null | object;
     }
-    if (select) {
-      handlers.set(node.id, {
-        kind: 'select',
-        accepts: (event) =>
-          event.kind === 'select' && Boolean(props?.rows?.some((row) => row.id === event.rowId)),
-        dispatch: (event) => (event.kind === 'select' ? select(event.rowId) : undefined),
+    const html = (props.dangerouslySetInnerHTML as { __html?: unknown } | undefined)?.__html;
+    const value =
+      node.live?.value ??
+      (props.value === undefined || props.value === null ? undefined : String(props.value));
+    if (node.live?.checked !== undefined) extra.checked = node.live.checked;
+    const children = node.children.map(snapshot).filter((child) => child !== null);
+    if (typeof html === 'string') {
+      children.push({
+        id: -node.id,
+        tag: 'text',
+        text: stripHtml(html),
+        clickable: false,
+        children: [],
       });
     }
     return {
       id: node.id,
       tag: node.tag,
-      text: node.tag === 'text' ? node.text : undefined,
-      className: props?.className,
-      clickable: Boolean(click),
-      accessibilityLabel: props?.accessibilityLabel,
-      theme: props?.theme,
-      value: props?.value,
-      placeholder: props?.placeholder,
-      columns: props?.columns,
-      rows: props?.rows,
-      selectedId: props?.selectedId,
-      steps: props?.steps,
-      children: node.children.map(snapshot).filter((child) => child !== null),
+      className: props.className as string | undefined,
+      clickable: (events.includes('click') || node.tag === 'native-table') && !props.disabled,
+      accessibilityLabel: (props.accessibilityLabel ?? props['aria-label']) as string | undefined,
+      theme: props.theme as NativeHostNode['theme'],
+      value,
+      placeholder: props.placeholder as string | undefined,
+      columns: props.columns as NativeHostNode['columns'],
+      // `rows` is table data on a native table and a line count on a textarea.
+      rows: node.tag === 'native-table' ? (props.rows as NativeHostNode['rows']) : undefined,
+      selectedId: props.selectedId as string | undefined,
+      steps: props.steps as NativeHostNode['steps'],
+      props:
+        node.tag === 'textarea' && typeof props.rows === 'number'
+          ? { ...extra, lines: props.rows }
+          : extra,
+      events,
+      children,
     };
   }
   const children = container.children.map(snapshot).filter((child) => child !== null);
-  container.handlers = handlers;
+  // The worker mounts before importing the app, so its first, empty render is not news.
+  if (container.revision === 0 && children.length === 0 && container.portals.size === 0) return;
+  // Portals draw above the page, in the order they were opened.
+  for (const portal of container.portals) {
+    const layer = portal.children.map(snapshot).filter((child) => child !== null);
+    if (layer.length)
+      children.push({
+        id: portal.id,
+        tag: 'native-portal' as NativeHostTag,
+        clickable: false,
+        children: layer,
+      });
+  }
   container.onCommit({
     protocol: protocolVersion,
     kind: 'commit',
@@ -162,42 +372,26 @@ function validateItems(tag: string, name: string, value: unknown) {
   throw new Error(`<${tag}> ${name} must be an array of ${shape}`);
 }
 
-function validateProps(tag: string, props: Record<string, unknown>): asserts props is HostProps {
-  for (const [name, value] of Object.entries(props)) {
-    if (name === 'children' || name === 'ref') continue;
-    if (name === 'columns' || name === 'rows' || name === 'steps') validateItems(tag, name, value);
-    if (
-      (name === 'className' || name === 'accessibilityLabel') &&
-      (value === undefined || typeof value === 'string')
-    )
-      continue;
-    if (tag === 'native-surface' && name === 'theme' && (value === 'light' || value === 'dark'))
-      continue;
-    if (
-      tag === 'native-filter' &&
-      (((name === 'value' || name === 'placeholder') &&
-        (value === undefined || typeof value === 'string')) ||
-        (name === 'onInput' && typeof value === 'function'))
-    )
-      continue;
-    if (
-      tag === 'native-table' &&
-      (((name === 'columns' || name === 'rows') && Array.isArray(value)) ||
-        (name === 'selectedId' && (value === undefined || typeof value === 'string')) ||
-        (name === 'onSelect' && typeof value === 'function'))
-    )
-      continue;
-    if (tag === 'native-timeline' && name === 'steps' && Array.isArray(value)) continue;
-    if (
-      tag === 'button' &&
-      ((name === 'onClick' && (value === undefined || typeof value === 'function')) ||
-        (name === 'disabled' && (value === undefined || typeof value === 'boolean')) ||
-        (name === 'type' && (value === undefined || value === 'button')))
-    ) {
-      continue;
-    }
-    throw new Error(`Unsupported GPUI prop ${name} on <${tag}>`);
+/** Text nodes have no props. SVG's own `<text>` element is renamed so the two never meet. */
+function isTextNode(node: HostNode): node is HostText {
+  return node.props === undefined;
+}
+
+function checkTag(tag: string) {
+  if (tag.startsWith('native-')) {
+    if (!(widgetTags as readonly string[]).includes(tag))
+      throw new Error(`Unsupported GPUI element <${tag}>`);
+  } else if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(tag)) {
+    throw new Error(`Unsupported GPUI element <${tag}>`);
   }
+}
+
+function validateProps(tag: string, props: Record<string, unknown>) {
+  if (tag === 'native-table') {
+    validateItems(tag, 'columns', props.columns);
+    validateItems(tag, 'rows', props.rows);
+  }
+  if (tag === 'native-timeline') validateItems(tag, 'steps', props.steps);
 }
 
 const renderer = createReconciler({
@@ -208,19 +402,25 @@ const renderer = createReconciler({
   supportsHydration: false,
   getRootHostContext: () => hostContext,
   getChildHostContext: () => hostContext,
-  getPublicInstance: (node) => node.ref,
+  getPublicInstance: (node) => node.container.document.view(node),
   prepareForCommit: () => null,
-  resetAfterCommit: commit,
-  createInstance(tag, props, container) {
-    const hostTag = hostTags.find((name) => name === tag);
-    if (!hostTag) throw new Error(`Unsupported GPUI element <${tag}>`);
-    validateProps(hostTag, props);
+  resetAfterCommit: (container) => commit('portal' in container ? container.container : container),
+  createInstance(tag, props, root) {
+    checkTag(tag);
+    validateProps(tag, props);
+    const container = 'portal' in root ? root.container : root;
     const id = container.nextId++;
-    return { id, tag: hostTag, props, children: [], ref: Object.freeze({ id, tag: hostTag }) };
+    const hostTag = (tag === 'text' ? 'svg-text' : tag) as NativeHostTag;
+    const node: HostElement = { id, tag: hostTag, props, children: [], container };
+    container.nodes.set(id, node);
+    return node;
   },
-  createTextInstance(text, container) {
+  createTextInstance(text, root) {
+    const container = 'portal' in root ? root.container : root;
     const id = container.nextId++;
-    return { id, tag: 'text', text, children: [], ref: Object.freeze({ id, tag: 'text' }) };
+    const node: HostNode = { id, tag: 'text', text, children: [], container };
+    container.nodes.set(id, node);
+    return node;
   },
   finalizeInitialChildren: () => false,
   shouldSetTextContent: () => false,
@@ -237,6 +437,8 @@ const renderer = createReconciler({
   commitUpdate(node, tag, _previous, props) {
     validateProps(tag, props);
     node.props = props;
+    // The committed value wins over what the user typed since the last commit.
+    node.live = undefined;
   },
   commitTextUpdate(node, _previous, text) {
     node.text = text;
@@ -269,30 +471,173 @@ const renderer = createReconciler({
   maySuspendCommit: () => false,
   maySuspendCommitOnUpdate: () => false,
   maySuspendCommitInSyncRender: () => false,
-  preparePortalMount: () => {
-    throw new Error('GPUI portals are unsupported');
+  preparePortalMount: noop,
+  detachDeletedInstance(node) {
+    node.container.nodes.delete(node.id);
+    node.container.document.forget(node.id);
   },
-  detachDeletedInstance: noop,
   NotPendingTransition: null,
   HostTransitionContext: createContext(null),
 });
 
+/** Containers of `createPortal` targets, one per target element and mount. */
+const portals = new WeakMap<object, HostPortal>();
+
+/** Render `children` above the page, as `react-dom`'s `createPortal` does in a browser.
+ * @param children - What to render.
+ * @param target - `document.body` or any element of the mount.
+ * @param key - Optional React key.
+ * @returns A React portal node. */
+export function createPortal(children: ReactNode, target: unknown, key?: string | null): ReactNode {
+  const owner =
+    (target as { ownerDocument?: NativeDocument } | null)?.ownerDocument ??
+    (target instanceof NativeDocument ? target : undefined);
+  const container = owner && documentOwners.get(owner);
+  if (!container) throw new Error('createPortal needs document.body or an element of this app');
+  let portal = portals.get(target as object);
+  if (!portal) {
+    portal = { portal: true, id: -1_000_000 - container.nextId++, children: [], container };
+    portals.set(target as object, portal);
+    container.portals.add(portal);
+  }
+  return {
+    $$typeof: portalType,
+    key: key == null ? null : String(key),
+    children,
+    containerInfo: portal,
+    implementation: null,
+  } as unknown as ReactNode;
+}
+
+/** Run `callback` and apply the updates it schedules before returning, like `react-dom`'s.
+ * @typeParam T - Return type of the callback.
+ * @param callback - Work that updates state.
+ * @returns What the callback returned. */
+export function flushSync<T>(callback?: () => T): T | undefined {
+  const result = callback?.();
+  renderer.flushSyncWork();
+  return result;
+}
+
+const documentOwners = new WeakMap<NativeDocument, HostContainer>();
+
+function modifiers(event: {
+  modifiers?: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean };
+}) {
+  const held = event.modifiers ?? {};
+  return {
+    shiftKey: Boolean(held.shift),
+    ctrlKey: Boolean(held.ctrl),
+    altKey: Boolean(held.alt),
+    metaKey: Boolean(held.meta),
+  };
+}
+
+function formOf(node: HostElement): HostElement | undefined {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.tag === 'form') return parent;
+  }
+}
+
+/** Run React handlers and DOM listeners for `event` along the target's ancestors. */
+function propagate(container: HostContainer, target: HostElement, event: DomEvent): boolean {
+  const type = event.type as NativeEventType;
+  const names =
+    type === 'input' && !textFields.has(target.tag) ? ['onInput'] : (handlerNames[type] ?? []);
+  const document = container.document;
+  const path: HostElement[] = [];
+  for (let node: HostElement | undefined = target; node; node = node.parent) path.push(node);
+  event.target = document.view(target);
+  let ran = false;
+  const call = (node: HostElement, capture: boolean) => {
+    const view = document.view(node) as NativeElement;
+    event.currentTarget = view;
+    for (const name of names) {
+      const handler = node.props[capture ? `${name}Capture` : name];
+      if (typeof handler === 'function' && !(node.props.disabled && type === 'click')) {
+        ran = true;
+        handler.call(view, event);
+        if (event.immediateStopped) return;
+      }
+    }
+    view.listeners.run(event, capture, view);
+  };
+  event.eventPhase = 1;
+  for (const node of [...path].reverse()) {
+    call(node, true);
+    if (event.propagationStopped) return ran;
+  }
+  event.eventPhase = 2;
+  const bubbling = event.bubbles && !nonBubbling.has(type);
+  for (const node of bubbling ? path : [target]) {
+    call(node, false);
+    if (event.propagationStopped) return ran;
+  }
+  if (bubbling) {
+    document.listeners.run(event, true, document);
+    document.listeners.run(event, false, document);
+  }
+  return ran;
+}
+
+/** Default browser behaviour that React apps rely on. */
+function defaultAction(container: HostContainer, target: HostElement, event: DomEvent) {
+  if (event.defaultPrevented) return;
+  const props = target.props;
+  if (event.type === 'click' && target.tag === 'a' && typeof props.href === 'string') {
+    const href = props.href;
+    if (!href.startsWith('#') && !href.startsWith('javascript:'))
+      container.onCommand?.({
+        protocol: protocolVersion,
+        kind: 'command',
+        action: 'open-url',
+        url: href,
+      });
+  }
+  const form = formOf(target);
+  const submits =
+    (event.type === 'click' &&
+      target.tag === 'button' &&
+      (props.type === undefined || props.type === 'submit') &&
+      !props.disabled) ||
+    (event.type === 'keydown' &&
+      event.key === 'Enter' &&
+      target.tag === 'input' &&
+      !['checkbox', 'radio', 'button', 'submit'].includes(String(props.type ?? 'text')));
+  if (form && submits) propagate(container, form, new DomEvent('submit'));
+}
+
 /**
  * Mount a React tree and emit its committed native host snapshots. No window is involved: the
  * caller forwards each commit to a host and passes host events to `dispatch`.
- * @param element - Root element. It may use the tags in {@link hostTags} only.
- * @param options - Callbacks for commits and errors.
+ * @param element - Root element. Any HTML tag and the tags in {@link widgetTags} may be used.
+ * @param options - Callbacks for commits, errors and host commands.
  * @returns The mounted tree.
  */
 export function mount(element: ReactNode, options: NativeMountOptions): NativeMount {
-  const { onCommit, onError } = options;
-  const container: HostContainer = {
+  const { onCommit, onError, onCommand } = options;
+  const container = {
     children: [],
-    handlers: new Map(),
+    nodes: new Map(),
+    portals: new Set(),
     nextId: 1,
     onCommit,
+    onCommand,
     revision: 0,
-  };
+  } as unknown as HostContainer;
+  container.document = new NativeDocument(
+    () => container.children,
+    (command) => onCommand?.({ protocol: protocolVersion, kind: 'command', ...command }),
+  );
+  documentOwners.set(container.document, container);
+  setDispatcher((source, event) => {
+    const node = container.nodes.get(source.id);
+    if (node && !isTextNode(node))
+      renderer.discreteUpdates(() => {
+        propagate(container, node, event);
+        defaultAction(container, node, event);
+      });
+  });
   const root = renderer.createContainer(
     container,
     ConcurrentRoot,
@@ -315,30 +660,81 @@ export function mount(element: ReactNode, options: NativeMountOptions): NativeMo
   update(element);
   return {
     update,
+    document: container.document,
     async dispatch(event) {
       if (event?.protocol !== protocolVersion) {
         throw new Error(`Expected JoinBud Native protocol ${protocolVersion}`);
       }
+      if (!active) return false;
+      if (event.kind === 'layout') {
+        container.document.layout(event);
+        return false;
+      }
       if (
-        !active ||
         !Number.isSafeInteger(event.revision) ||
         event.revision < 1 ||
         event.revision > container.revision
       )
         return false;
-      const handler = container.handlers.get(event.id);
-      if (
-        !handler?.accepts(event) ||
-        (handler.kind === 'click' && event.revision !== container.revision)
-      )
-        return false;
-      await renderer.discreteUpdates(() => handler.dispatch(event));
-      return true;
+      if (event.kind === 'click' && event.revision !== container.revision) return false;
+      const target = container.nodes.get(event.id);
+      if (!target || isTextNode(target)) return false;
+      const props = target.props;
+      // Native widgets keep their own callback shapes.
+      if (target.tag === 'native-table' && event.kind === 'select') {
+        const onSelect = props.onSelect;
+        const rows = props.rows as readonly { id: string }[] | undefined;
+        if (typeof onSelect !== 'function' || !rows?.some((row) => row.id === event.rowId))
+          return false;
+        await renderer.discreteUpdates(() => onSelect(event.rowId));
+        return true;
+      }
+      if (target.tag === 'native-filter' && event.kind === 'input') {
+        const onInput = props.onInput;
+        if (typeof onInput !== 'function' || typeof event.value !== 'string') return false;
+        await renderer.discreteUpdates(() => onInput(event.value));
+        return true;
+      }
+      if (event.kind === 'select') return false;
+      if (event.kind === 'click' && props.disabled) return false;
+      if ('value' in event && typeof event.value === 'string')
+        target.live = { ...target.live, value: event.value };
+      if ('checked' in event && typeof event.checked === 'boolean') {
+        target.live = { ...target.live, checked: event.checked };
+        // Checking a radio button clears the others of its group.
+        if (event.checked && target.tag === 'input' && props.type === 'radio' && props.name) {
+          for (const other of container.nodes.values())
+            if (
+              other !== target &&
+              other.tag === 'input' &&
+              other.props.type === 'radio' &&
+              other.props.name === props.name
+            )
+              other.live = { ...other.live, checked: false };
+        }
+      }
+      if (event.kind === 'focus') container.document.activeId = target.id;
+      if (event.kind === 'blur' && container.document.activeId === target.id)
+        container.document.activeId = undefined;
+      const domEvent = new DomEvent(event.kind, {
+        key: 'key' in event ? event.key : undefined,
+        ...modifiers(event as { modifiers?: Record<string, boolean> }),
+      });
+      let ran = false;
+      const before = container.revision;
+      await renderer.discreteUpdates(() => {
+        ran = propagate(container, target, domEvent);
+        defaultAction(container, target, domEvent);
+      });
+      // An uncontrolled field changed but React had nothing to render: send the new state anyway,
+      // so a checkbox shows its tick without an onChange handler.
+      if ((event.kind === 'input' || event.kind === 'change') && container.revision === before)
+        commit(container);
+      return ran;
     },
     unmount() {
       if (!active) return;
       active = false;
-      container.handlers.clear();
       renderer.updateContainerSync(null, root, null, null);
       renderer.flushSyncWork();
     },

@@ -1,35 +1,54 @@
 # Native elements
 
-A native app renders a fixed set of elements. Five use familiar HTML names and five are native widgets. Any other tag is reported by [`joinbud analyze`](../cli/analyze.md#native-target) as `NATIVE_HOST_TAG`. There is no DOM behind them: no `document`, no `style` prop, no `onChange`, no `ref.current.focus()`.
+A native app can use any HTML element. Each tag starts from browser-like defaults (headings are large and bold, lists have markers, links are blue and underlined), and Tailwind classes apply on top. React props, refs and events work as they do with React DOM. There is no browser underneath: GPUI draws every element, and a partial DOM answers the most common `document` and element calls.
 
-## Basic elements
+## What each tag draws
 
-| Element    | Draws                             |
-| ---------- | --------------------------------- |
-| `<div>`    | A container                       |
-| `<span>`   | Inline text                       |
-| `<p>`      | A paragraph of text               |
-| `<strong>` | Emphasized text                   |
-| `<button>` | A push button with keyboard focus |
+| Tags                                                                                                                                                 | Drawn as                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `div`, `section`, `main`, `header`, `footer`, `nav`, `article`, `aside`, `form`, `fieldset`, `figure`, `details`, `dialog` and any other unknown tag | A box that stacks its children, or wraps them like a line of text when they are all inline        |
+| `p`, `span`, `strong`, `b`, `em`, `i`, `u`, `s`, `small`, `mark`, `code`, `kbd`, `sub`, `sup`, `label`, ...                                          | Text with the browser's emphasis, weight and spacing                                              |
+| `h1` to `h6`                                                                                                                                         | Headings, announced with their level                                                              |
+| `a`                                                                                                                                                  | A link; clicking it opens `href` in the default browser unless a handler calls `preventDefault()` |
+| `ul`, `ol`, `li`, `dl`, `dt`, `dd`                                                                                                                   | Lists with bullets or numbers (`start` is honoured)                                               |
+| `table`, `thead`, `tbody`, `tr`, `th`, `td`                                                                                                          | Rows of equal-width cells                                                                         |
+| `button`, `input type="submit"`                                                                                                                      | A button; in a `form`, a button without `type="button"` submits it                                |
+| `input` (text, password, email, search, url, tel, number)                                                                                            | A text field with a caret, arrow keys, Home, End, Backspace, Delete, select-all and paste         |
+| `textarea`                                                                                                                                           | A multi-line field; `rows` sets its height                                                        |
+| `input type="checkbox"`, `input type="radio"`                                                                                                        | Toggles; radios with the same `name` clear each other                                             |
+| `select`, `option`, `optgroup`                                                                                                                       | A field that opens a list of its options                                                          |
+| `img`                                                                                                                                                | The image at `src`: a file path relative to the app, or an `https://` address                     |
+| `progress`, `meter`                                                                                                                                  | A bar filled to `value` / `max`                                                                   |
+| `hr`, `br`                                                                                                                                           | A rule and a line break                                                                           |
+| `svg`                                                                                                                                                | An empty box of its `width` and `height`; inline SVG drawing is not supported yet                 |
 
-Every element accepts these props:
+`hidden` hides an element, and `disabled` dims a control and stops its clicks.
 
-| Prop                 | Type                 | Meaning                                          |
-| -------------------- | -------------------- | ------------------------------------------------ |
-| `children`           | `ReactNode`          | Nested elements and text                         |
-| `className`          | `string`             | [Supported Tailwind classes](styling.md)         |
-| `accessibilityLabel` | `string`             | The name read by assistive technology            |
-| `ref`                | `Ref<NativeHostRef>` | The element's `id` and `tag` while it is mounted |
+## Events
 
-A button also accepts:
+React handlers receive an event object with `type`, `target`, `currentTarget`, `preventDefault()` and `stopPropagation()`, plus `key` and the modifier flags on keyboard events. Events bubble through ancestors, and `on...Capture` handlers run first, as in React DOM.
 
-| Prop       | Type                          | Meaning                           |
-| ---------- | ----------------------------- | --------------------------------- |
-| `onClick`  | `() => void \| Promise<void>` | Called when the button is pressed |
-| `disabled` | `boolean`                     | Ignore presses                    |
-| `type`     | `'button'`                    | The only accepted value           |
+| React prop                     | When                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| `onClick`, `onDoubleClick`     | Pointer click, or Enter and Space on a focused button or link               |
+| `onChange`, `onInput`          | Every edit of a text field; a toggle or a choice in a select                |
+| `onKeyDown`, `onKeyUp`         | Keys on a focused element                                                   |
+| `onFocus`, `onBlur`            | Focus moves with the pointer, Tab, or `ref.current.focus()`                 |
+| `onSubmit`                     | A submit button is clicked, or Enter is pressed in a text field of the form |
+| `onMouseEnter`, `onMouseLeave` | The pointer enters or leaves the element                                    |
 
-`onClick` receives no event object. A prop that is not listed throws `Unsupported GPUI prop <name> on <tag>` when the element renders.
+Controlled fields work as usual: pass `value` and update it from `onChange` with `event.target.value`. Uncontrolled fields keep what the user typed or ticked, and `defaultValue` / `defaultChecked` set where they start.
+
+## The DOM in a native app
+
+The worker installs `window` and `document` before your code runs, so libraries that look for a browser find one. What works:
+
+- `document.getElementById`, `querySelector(All)` with tag, `#id`, `.class`, `[attr]` and `[attr="v"]` selectors joined by spaces or `>`, `activeElement`, `body`, `addEventListener`.
+- Element refs: `focus()`, `blur()`, `click()`, `getBoundingClientRect()` and the `offset`/`client` sizes, `closest`, `matches`, `contains`, `getAttribute`, `dataset`, `classList.contains`, `value`, `checked`.
+- `window.innerWidth`/`innerHeight`, `matchMedia` for width and `prefers-color-scheme`, `resize` listeners, `requestAnimationFrame`, `localStorage` and `sessionStorage` (kept in memory), `location` and `history` stubs.
+- `react-dom`: `createPortal` draws above the page (modals, menus, toasts), `flushSync`, and `createRoot(el).render(<App />)` in an entry written for the browser.
+
+Sizes come from the window after each frame, so a measurement taken during the first render is zero and settles one frame later. APIs that would build or rewrite the DOM outside React (`createElement`, `appendChild`, `innerHTML`, shadow roots) throw `NotSupportedError` naming the call.
 
 ## Native widgets
 
@@ -137,7 +156,8 @@ Data passed to a table or timeline is checked when it renders. A row without a s
 - **Using `onChange` on the filter.** The prop is `onInput`, and it receives the text, not an event.
 - **Forgetting `selectedId` after `onSelect`.** The table does not keep its own selection. Store the ID in state and pass it back.
 - **Building `className` from a variable.** Classes must be string literals so they can be compiled before the app runs. See [styling](styling.md).
-- **Importing a web component library.** Anything that renders `<input>`, `<a>` or `<svg>`, or that imports `react-dom`, fails analysis.
+- **Libraries that create DOM nodes themselves.** Component libraries that only render React elements work; ones that call `document.createElement` or set `innerHTML` throw `NotSupportedError`.
+- **Measuring during the first render.** `getBoundingClientRect()` is zero until the host has drawn one frame. Measure in an effect, or on resize.
 
 ## API reference
 

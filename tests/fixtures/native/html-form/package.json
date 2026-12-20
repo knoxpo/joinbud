@@ -1,0 +1,24 @@
+{
+  "name": "joinbud-native-html-form",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "joinbud": {
+    "target": "native",
+    "entry": "src/App.tsx"
+  },
+  "scripts": {
+    "analyze": "joinbud-native analyze src/App.tsx",
+    "build": "joinbud-native build src/App.tsx",
+    "start": "joinbud-native run"
+  },
+  "dependencies": {
+    "@joinbud/native": "0.3.0",
+    "@joinbud/native-react": "0.3.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  }
+}

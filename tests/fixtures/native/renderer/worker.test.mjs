@@ -73,7 +73,7 @@ async function worker(t) {
     }),
   ]);
   const commit = JSON.parse(first);
-  assert.equal(commit.protocol, 1);
+  assert.equal(commit.protocol, 2);
   assert.equal(commit.kind, 'commit');
   assert.equal(commit.children[0].clickable, true);
 
@@ -108,7 +108,7 @@ test('a closed host output pipe unmounts the app after its next commit', {
   child.stdin.write(
     `${JSON.stringify({
       kind: 'click',
-      protocol: 1,
+      protocol: 2,
       revision: commit.revision,
       id: commit.children[0].id,
     })}\n`,

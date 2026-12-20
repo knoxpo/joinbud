@@ -1,20 +1,18 @@
 import type { JSX as ReactJSX, ReactNode, Ref } from 'react';
 
 /** Version of the renderer and GPUI host message contract. */
-export type NativeProtocolVersion = 1;
+export type NativeProtocolVersion = 2;
 
-/** Elements available to a native component. */
-export type NativeHostTag =
-  | 'div'
-  | 'span'
-  | 'p'
-  | 'strong'
-  | 'button'
+/** Widgets drawn by GPUI code written for JoinBud Native. */
+export type NativeWidgetTag =
   | 'native-surface'
   | 'native-split'
   | 'native-filter'
   | 'native-table'
   | 'native-timeline';
+
+/** Elements available to a native component: every HTML element name and the native widgets. */
+export type NativeHostTag = keyof ReactJSX.IntrinsicElements | NativeWidgetTag;
 
 /** Color scheme used by the native surface and its controls. */
 export type NativeTheme = 'light' | 'dark';
@@ -113,8 +111,12 @@ export interface NativeHostNode {
   readonly text?: string;
   /** Style classes of the element. */
   readonly className?: string;
-  /** Whether the node is an enabled button with a click handler. */
+  /** Whether the node or React handles clicks on it. */
   readonly clickable: boolean;
+  /** Serialisable attributes other than the fields above, such as `type`, `checked`, `href`. */
+  readonly props?: Readonly<Record<string, string | number | boolean | null | object>>;
+  /** Event types the element listens for, such as `click`, `input` or `keydown`. */
+  readonly events?: readonly NativeEventType[];
   /** Accessible name of the element. */
   readonly accessibilityLabel?: string;
   /** Color scheme of a `native-surface`. */
@@ -157,6 +159,81 @@ export interface NativeRenderError {
   readonly message: string;
 }
 
+/** Event types the host can report for an element. */
+export type NativeEventType =
+  | 'click'
+  | 'dblclick'
+  | 'mousedown'
+  | 'mouseup'
+  | 'mouseenter'
+  | 'mouseleave'
+  | 'input'
+  | 'change'
+  | 'keydown'
+  | 'keyup'
+  | 'focus'
+  | 'blur'
+  | 'submit'
+  | 'scroll';
+
+/** Modifier keys held during a keyboard or pointer event. */
+export interface NativeModifiers {
+  /** Shift. */
+  readonly shift?: boolean;
+  /** Control. */
+  readonly ctrl?: boolean;
+  /** Alt or Option. */
+  readonly alt?: boolean;
+  /** Command on macOS, the Windows key elsewhere. */
+  readonly meta?: boolean;
+}
+
+/** A DOM-style event reported by the host for an element in a specific commit. */
+export interface NativeDomEvent {
+  /** Message contract version. */
+  readonly protocol: NativeProtocolVersion;
+  /** Event type. */
+  readonly kind: Exclude<NativeEventType, 'click' | 'input'>;
+  /** ID of the target node. */
+  readonly id: number;
+  /** Revision of the commit in which the host saw the target. */
+  readonly revision: number;
+  /** New value of a text field or select. */
+  readonly value?: string;
+  /** New state of a checkbox or radio button. */
+  readonly checked?: boolean;
+  /** Key name for keyboard events, as in `KeyboardEvent.key`. */
+  readonly key?: string;
+  /** Modifier keys. */
+  readonly modifiers?: NativeModifiers;
+}
+
+/** Element bounds measured by the host after a frame, as `[id, x, y, width, height]`. */
+export interface NativeLayout {
+  /** Message contract version. */
+  readonly protocol: NativeProtocolVersion;
+  /** Marks the message as layout information. */
+  readonly kind: 'layout';
+  /** Measured elements. */
+  readonly rects: readonly (readonly [number, number, number, number, number])[];
+  /** Window content size. */
+  readonly viewport?: readonly [number, number];
+}
+
+/** A request from the worker to the host, such as focusing an element or opening a link. */
+export interface NativeCommand {
+  /** Message contract version. */
+  readonly protocol: NativeProtocolVersion;
+  /** Marks the message as a command. */
+  readonly kind: 'command';
+  /** What to do. */
+  readonly action: 'focus' | 'blur' | 'open-url';
+  /** Target element, for focus and blur. */
+  readonly id?: number;
+  /** Address, for `open-url`. */
+  readonly url?: string;
+}
+
 /** Click emitted by the GPUI host for an element in a specific commit. */
 export interface NativeClick {
   /** Message contract version. */
@@ -175,6 +252,8 @@ export interface NativeInput extends Omit<NativeClick, 'kind'> {
   readonly kind: 'input';
   /** Complete new text of the field. */
   readonly value: string;
+  /** Modifier keys. */
+  readonly modifiers?: NativeModifiers;
 }
 
 /** A selection sent by the native table. */
@@ -186,10 +265,18 @@ export interface NativeSelect extends Omit<NativeClick, 'kind'> {
 }
 
 /** Events delivered from the GPUI host to a committed React tree. */
-export type NativeEvent = NativeClick | NativeInput | NativeSelect;
+export type NativeEvent = NativeClick | NativeInput | NativeSelect | NativeDomEvent;
 
 /** Messages emitted by the renderer worker. */
-export type NativeWorkerMessage = NativeCommit | NativeRenderError;
+export type NativeWorkerMessage = NativeCommit | NativeRenderError | NativeCommand;
+
+/** React's HTML element props, each also accepting `accessibilityLabel`. */
+export type HtmlElements = {
+  [Tag in keyof ReactJSX.IntrinsicElements]: ReactJSX.IntrinsicElements[Tag] & {
+    /** Accessible name passed to the host; the same as `aria-label`. */
+    accessibilityLabel?: string;
+  };
+};
 
 /** JSX contract for a native-only TypeScript entry. */
 export declare namespace JSX {
@@ -205,12 +292,8 @@ export declare namespace JSX {
   export type ElementAttributesProperty = ReactJSX.ElementAttributesProperty;
   export type ElementChildrenAttribute = ReactJSX.ElementChildrenAttribute;
 
-  export interface IntrinsicElements {
-    div: NativeElementProps;
-    span: NativeElementProps;
-    p: NativeElementProps;
-    strong: NativeElementProps;
-    button: NativeButtonProps;
+  // Every HTML element with React's own prop types and `accessibilityLabel`, plus the native widgets.
+  export interface IntrinsicElements extends HtmlElements {
     'native-surface': NativeSurfaceProps;
     'native-split': NativeElementProps;
     'native-filter': NativeFilterProps;
