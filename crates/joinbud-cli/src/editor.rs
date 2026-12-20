@@ -132,6 +132,9 @@ struct Session {
     encoding: Encoding,
     jobs: mpsc::SyncSender<Work>,
     pending: Pending,
+    /// The native language server of a native application, started on initialize.
+    native: Option<crate::native::Bridge>,
+    native_out: mpsc::Sender<Value>,
 }
 
 fn folder_uris(value: &Value) -> Result<Vec<String>, &'static str> {
@@ -183,6 +186,8 @@ impl Session {
             .map(Project::new)
             .collect::<Result<Vec<_>, _>>()?;
         documents::update_projects(&mut self.projects, &[], projects)?;
+        let roots: Vec<PathBuf> = self.projects.iter().map(|p| p.root.clone()).collect();
+        self.native = crate::native::Bridge::start(&roots, self.native_out.clone());
         self.encoding =
             Encoding::negotiate(&params["capabilities"]["general"]["positionEncodings"]);
         self.can_edit = params.pointer("/capabilities/workspace/workspaceEdit/documentChanges")
@@ -245,17 +250,39 @@ impl Session {
             | "textDocument/didClose"
             | "textDocument/didSave" => {
                 let doc = &params["textDocument"];
-                let path = documents::path(doc["uri"].as_str().ok_or("missing document URI")?)?;
+                let uri = doc["uri"].as_str().ok_or("missing document URI")?;
+                let path = documents::path(uri)?;
                 let encoding = self.encoding;
-                let Ok(project) = self.project(&path) else {
+                let Some(project) = self
+                    .projects
+                    .iter_mut()
+                    .filter(|p| path.starts_with(&p.root))
+                    .max_by_key(|p| p.root.components().count())
+                else {
                     return Ok(()); // not ours; see OUTSIDE
                 };
+                let forward =
+                    |project: &mut Project, native: &mut Option<crate::native::Bridge>| {
+                        if let Some(bridge) = native {
+                            let text = project.snapshot(&path).ok();
+                            let version = doc["version"].as_i64().unwrap_or(0);
+                            bridge.document(
+                                method,
+                                &path,
+                                uri,
+                                version,
+                                text.as_ref().map(|t| &*t.text),
+                            );
+                        }
+                    };
                 if method.ends_with("/didClose") {
                     project.close(&path);
+                    forward(project, &mut self.native);
                     return Ok(());
                 }
                 if method.ends_with("/didSave") {
                     project.saved();
+                    forward(project, &mut self.native);
                     return Ok(());
                 }
                 let version = doc["version"]
@@ -264,7 +291,7 @@ impl Session {
                     .ok_or("invalid document version")?;
                 if method.ends_with("/didOpen") {
                     project.open(
-                        path,
+                        path.clone(),
                         doc["text"].as_str().ok_or("missing document text")?.into(),
                         version,
                     )?;
@@ -273,6 +300,7 @@ impl Session {
                         .map_err(|_| "invalid contentChanges")?;
                     project.change(&path, version, edits, encoding)?;
                 }
+                forward(project, &mut self.native);
             }
             _ => {}
         }
@@ -384,8 +412,11 @@ pub(crate) fn run(mut input: impl BufRead, output: impl Write + Send) -> io::Res
     let output = Mutex::new(output);
     let pending: Pending = Arc::default();
     let (jobs, queue) = mpsc::sync_channel::<Work>(16);
+    let (native_out, native_in) = mpsc::channel::<Value>();
     thread::scope(|scope| {
         let sink = &output;
+        // Native diagnostics arrive on their own thread and share the editor's output.
+        let forwarder = scope.spawn(move || crate::native::forward(sink, native_in));
         let registry = pending.clone();
         let worker = thread::Builder::new()
             .stack_size(joinbud_analysis::ANALYSIS_STACK_BYTES)
@@ -407,6 +438,8 @@ pub(crate) fn run(mut input: impl BufRead, output: impl Write + Send) -> io::Res
             encoding: Encoding::Utf16,
             jobs,
             pending: pending.clone(),
+            native: None,
+            native_out,
         };
         let result = (|| -> io::Result<()> {
             loop {
@@ -447,6 +480,9 @@ pub(crate) fn run(mut input: impl BufRead, output: impl Write + Send) -> io::Res
         })();
         drop(state);
         worker.join().expect("analysis worker failed")?;
+        forwarder
+            .join()
+            .expect("native diagnostics forwarder failed");
         result
     })
 }
@@ -466,6 +502,8 @@ mod tests {
             projects: vec![Project::new("file:///workspace".into()).unwrap()],
             jobs,
             pending: Pending::default(),
+            native: None,
+            native_out: mpsc::channel().0,
         };
         let uri = "file:///workspace/new.ts";
         let doc = json!({"textDocument":{"uri":uri}});
@@ -529,6 +567,8 @@ mod tests {
             projects: vec![Project::new(uri("")).unwrap()],
             jobs,
             pending: Pending::default(),
+            native: None,
+            native_out: mpsc::channel().0,
         };
         let mut ask = |id: i32, method: &str, params: Value| {
             assert!(state.request(&json!(id), method, &params).is_none());

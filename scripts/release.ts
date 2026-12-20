@@ -341,6 +341,14 @@ function smoke() {
   run([process.execPath, launcher, 'create', 'app', '--packages', dirs.npm], scratch, env);
   run([process.execPath, 'install'], join(scratch, 'app'), env);
   run([process.execPath, launcher, 'check'], join(scratch, 'app'), env);
+  // A native app from the same packages: analysis and TypeScript only, no window or Cargo build.
+  run(
+    [process.execPath, launcher, 'create', 'desk', '--target', 'native', '--packages', dirs.npm],
+    scratch,
+    env,
+  );
+  run([process.execPath, 'install', '--ignore-scripts'], join(scratch, 'desk'), env);
+  run([process.execPath, launcher, 'check'], join(scratch, 'desk'), env);
 
   // The install script verifies the checksum and installs from the release assets.
   const prefix = join(scratch, 'prefix');
@@ -352,7 +360,9 @@ function smoke() {
   });
   assert.match(capture([join(prefix, 'bin/joinbud'), '--version']), /^joinbud /);
   rmSync(scratch, { recursive: true, force: true });
-  console.log('Smoke test passed: npm launcher, create/check from packed packages and install.sh.');
+  console.log(
+    'Smoke test passed: npm launcher, web and native create/check from packed packages and install.sh.',
+  );
 }
 
 /** Publish gathered artifacts. Without --yes every command runs in dry-run mode. */

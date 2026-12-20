@@ -1,8 +1,15 @@
 {
   "name": "@joinbud/native-vite",
-  "version": "0.2.4",
+  "version": "0.2.0",
   "description": "Optional Vite entry configuration for JoinBud Native desktop apps",
   "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/native-vite"
+  },
+  "homepage": "https://joinbud.knoxpo.com/docs/native/",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -18,7 +25,7 @@
     "joinbud-native-vite": "./dist/cli.js"
   },
   "peerDependencies": {
-    "@joinbud/native": "~0.2.4",
+    "@joinbud/native": "workspace:*",
     "vite": "8.4.2"
   },
   "scripts": {
@@ -30,5 +37,9 @@
     "README.md",
     "LICENSE-MIT",
     "LICENSE-APACHE"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

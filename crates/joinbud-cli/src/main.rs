@@ -7,6 +7,7 @@ mod documents;
 mod editor;
 mod forms;
 mod generations;
+mod native;
 mod routes;
 mod ui;
 mod wire;
@@ -37,8 +38,7 @@ fn run() -> ExitCode {
         }),
         ["routes", "inspect"] => routes::inspect(false),
         ["routes", "inspect", "--json"] => routes::inspect(true),
-        ["check"] => app::check(None),
-        ["check", "--entry", entry] => app::check(Some(std::path::Path::new(entry))),
+        ["check", rest @ ..] => app::check_command(rest),
         ["lsp", "--stdio"] => editor::run(io::stdin().lock(), io::stdout()),
         ["doctor", "--editor"] => doctor::run(),
         ["compute", rest @ ..] => compute::run(rest),

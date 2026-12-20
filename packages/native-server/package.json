@@ -1,8 +1,15 @@
 {
   "name": "@joinbud/native-server",
-  "version": "0.3.0",
+  "version": "0.2.0",
   "description": "Headless Axum transport for JoinBud Native API handlers",
   "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/native-server"
+  },
+  "homepage": "https://joinbud.knoxpo.com/docs/native/",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
   "type": "module",
   "exports": {},
   "engines": {
@@ -22,11 +29,15 @@
     "LICENSE-APACHE"
   ],
   "dependencies": {
-    "@joinbud/native-api": "0.3.0",
+    "@joinbud/native-api": "workspace:*",
     "esbuild": "0.28.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "bun run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -4,6 +4,16 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### CLI
+
+- New: `joinbud` builds native desktop apps. `joinbud create <dir> --target native` scaffolds a React app for a GPUI window and records `"joinbud": { "target": "native", "entry": "src/App.tsx" }` in its `package.json`, so `joinbud dev`, `build`, `check` and `analyze` run the native toolchain with no flag. `joinbud run` opens the last native build, `joinbud server build|run` builds and runs the native HTTP API server, and `joinbud doctor` checks Node.js 24, Rust 1.100.1 and the platform's graphics toolchain. `--target web|native` overrides the project's setting.
+- `joinbud lsp --stdio` also reports native diagnostics (unsupported elements, classes and imports) in a native app, so editors need one language server.
+
+### Packages
+
+- The `@joinbud/native*` packages are released with the framework under its version, as a preview.
+- **Breaking:** `@joinbud/native`: the option that selects a TypeScript module to compile to Rust is `--native-module <file.ts>`. `--native` still works for this release and prints a deprecation warning.
+
 ## 0.2.0
 
 Released 20 December 2026.

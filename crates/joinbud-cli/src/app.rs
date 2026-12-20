@@ -11,9 +11,53 @@ use std::{
     time::Instant,
 };
 
+use super::native::{self, Target};
+
 const PACKAGES: &[&str] = &[
     "signals", "di", "react", "router", "compiler", "vite", "bun",
 ];
+/// `native-types` and `native-compat` are dependencies of `native`; listing them lets a local
+/// archive install pin every package of the native graph.
+const NATIVE_PACKAGES: &[&str] = &["native-react", "native", "native-types", "native-compat"];
+const NATIVE_FILES: &[(&str, &str)] = &[
+    ("src/App.tsx", include_str!("../templates/native/App.tsx")),
+    (
+        "src/theme.css",
+        include_str!("../templates/native/theme.css"),
+    ),
+    (
+        "src/styles.d.ts",
+        include_str!("../templates/native/styles.d.ts"),
+    ),
+    (
+        "tsconfig.json",
+        include_str!("../templates/native/tsconfig.json"),
+    ),
+    (".gitignore", "node_modules/\n.joinbud/\n"),
+];
+
+/// What `joinbud create` writes for one target.
+struct Template {
+    packages: &'static [&'static str],
+    files: &'static [(&'static str, &'static str)],
+    manifest: &'static str,
+}
+impl Template {
+    fn of(target: Target) -> Self {
+        match target {
+            Target::Web => Template {
+                packages: PACKAGES,
+                files: FILES,
+                manifest: include_str!("../templates/app/package.json"),
+            },
+            Target::Native => Template {
+                packages: NATIVE_PACKAGES,
+                files: NATIVE_FILES,
+                manifest: include_str!("../templates/native/package.json"),
+            },
+        }
+    }
+}
 const FILES: &[(&str, &str)] = &[
     ("src/main.tsx", include_str!("../templates/app/main.tsx")),
     (
@@ -47,10 +91,10 @@ const FILES: &[(&str, &str)] = &[
     ),
 ];
 
-fn err(message: impl Into<String>) -> io::Error {
+pub(crate) fn err(message: impl Into<String>) -> io::Error {
     io::Error::other(message.into())
 }
-fn read_json(path: &Path) -> io::Result<Value> {
+pub(crate) fn read_json(path: &Path) -> io::Result<Value> {
     Ok(serde_json::from_slice(
         &fs::read(path).map_err(|e| err(format!("{}: {e}", path.display())))?,
     )?)
@@ -91,10 +135,12 @@ fn bun(root: &Path) -> io::Result<Command> {
 }
 /// The JavaScript entry point a package declares for `tool`. Bun runs it directly, so this
 /// works the same on every platform: Bun's `node_modules/.bin` shims differ on Windows.
-fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
+pub(crate) fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
     let package = match tool {
         "tsc" => "typescript",
         "joinbud-bun" => "@joinbud/bun",
+        "joinbud-native" => "@joinbud/native",
+        "joinbud-native-server" => "@joinbud/native-server",
         other => other,
     };
     let dir = root.join("node_modules").join(package);
@@ -263,7 +309,8 @@ enum Packages<'a> {
     /// Depend on the published packages matching this CLI's version.
     Registry,
 }
-fn create(dest: &Path, source: Option<&Path>, link: bool) -> io::Result<()> {
+fn create(dest: &Path, source: Option<&Path>, link: bool, target: Target) -> io::Result<()> {
+    let template = Template::of(target);
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mode = match source {
         Some(dir) => Packages::Archives(dir),
@@ -271,11 +318,9 @@ fn create(dest: &Path, source: Option<&Path>, link: bool) -> io::Result<()> {
         // Only a debug build packs the checkout it was built from: a release binary must not
         // trust whatever exists at its CI runner's build path on a user's machine.
         None if cfg!(debug_assertions)
-            && PACKAGES.iter().all(|pkg| {
-                repo.join("packages")
-                    .join(pkg)
-                    .join("dist/index.js")
-                    .is_file()
+            && template.packages.iter().all(|pkg| {
+                // Every package builds into dist; the CLI package has no index.js.
+                repo.join("packages").join(pkg).join("dist").is_dir()
             }) =>
         {
             Packages::Workspace
@@ -283,11 +328,11 @@ fn create(dest: &Path, source: Option<&Path>, link: bool) -> io::Result<()> {
         None => Packages::Registry,
     };
     match mode {
-        Packages::Archives(dir) => create_from(dest, Some(dir)),
-        Packages::Workspace => create_from(dest, None),
+        Packages::Archives(dir) => create_from(dest, Some(dir), &template),
+        Packages::Workspace => create_from(dest, None, &template),
         Packages::Linked | Packages::Registry => {
             let linked = matches!(mode, Packages::Linked);
-            create_with_specs(dest, |pkg| {
+            create_with_specs(dest, &template, |pkg| {
                 if linked {
                     format!("link:@joinbud/{pkg}")
                 } else {
@@ -316,8 +361,8 @@ fn app_name(dest: &Path) -> io::Result<&str> {
             err("Choose an application directory with an alphanumeric, dash or underscore name")
         })
 }
-fn write_template(dest: &Path, manifest: &Value) -> io::Result<()> {
-    for (file, text) in FILES {
+fn write_template(dest: &Path, template: &Template, manifest: &Value) -> io::Result<()> {
+    for (file, text) in template.files {
         let path = dest.join(file);
         fs::create_dir_all(path.parent().unwrap_or(dest))?;
         fs::write(path, text)?;
@@ -331,22 +376,34 @@ fn write_template(dest: &Path, manifest: &Value) -> io::Result<()> {
     write_json(&dest.join("package.json"), manifest)
 }
 fn dependency_section(pkg: &str) -> &'static str {
-    if ["vite", "bun", "compiler"].contains(&pkg) {
+    if [
+        "vite",
+        "bun",
+        "compiler",
+        "native",
+        "native-types",
+        "native-compat",
+    ]
+    .contains(&pkg)
+    {
         "devDependencies"
     } else {
         "dependencies"
     }
 }
-fn create_with_specs(dest: &Path, spec: impl Fn(&str) -> String) -> io::Result<()> {
+fn create_with_specs(
+    dest: &Path,
+    template: &Template,
+    spec: impl Fn(&str) -> String,
+) -> io::Result<()> {
     let name = app_name(dest)?;
     produce_directory(dest, |dest| {
-        let mut manifest: Value =
-            serde_json::from_str(include_str!("../templates/app/package.json"))?;
+        let mut manifest: Value = serde_json::from_str(template.manifest)?;
         manifest["name"] = json!(name.to_lowercase());
-        for pkg in PACKAGES {
+        for pkg in template.packages {
             manifest[dependency_section(pkg)][format!("@joinbud/{pkg}")] = json!(spec(pkg));
         }
-        write_template(dest, &manifest)
+        write_template(dest, template, &manifest)
     })?;
     created(
         dest,
@@ -357,11 +414,11 @@ fn create_with_specs(dest: &Path, spec: impl Fn(&str) -> String) -> io::Result<(
     );
     Ok(())
 }
-fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
+fn create_from(dest: &Path, archive: Option<&Path>, template: &Template) -> io::Result<()> {
     let name = app_name(dest)?;
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut sources = Vec::new();
-    for pkg in PACKAGES {
+    for pkg in template.packages {
         let filename = format!("joinbud-{pkg}-{}.tgz", env!("CARGO_PKG_VERSION"));
         let source = archive
             .map(|dir| dir.join(&filename))
@@ -369,7 +426,7 @@ fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
         if archive.is_some() && !source.is_file() {
             return Err(err(format!("Missing local package {}", source.display())));
         }
-        if archive.is_none() && !source.join("dist/index.js").is_file() {
+        if archive.is_none() && !source.join("dist").is_dir() {
             return Err(err(format!(
                 "Build workspace packages, or provide --packages DIR containing {filename}"
             )));
@@ -379,8 +436,7 @@ fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
     produce_directory(dest, |dest| {
         let vendor = dest.canonicalize()?.join(".joinbud/packages");
         fs::create_dir_all(&vendor)?;
-        let mut manifest: Value =
-            serde_json::from_str(include_str!("../templates/app/package.json"))?;
+        let mut manifest: Value = serde_json::from_str(template.manifest)?;
         manifest["name"] = json!(name.to_lowercase());
         for (pkg, filename, source) in sources {
             if archive.is_some() {
@@ -402,7 +458,7 @@ fn create_from(dest: &Path, archive: Option<&Path>) -> io::Result<()> {
             manifest[dependency_section(pkg)][&key] = spec.clone();
             manifest["overrides"][&key] = spec;
         }
-        write_template(dest, &manifest)
+        write_template(dest, template, &manifest)
     })?;
     created(
         dest,
@@ -819,13 +875,79 @@ fn package(root: &Path, out: &Path) -> io::Result<()> {
     ));
     Ok(())
 }
+/// `joinbud create <dir> [--link | --packages DIR] [--target web|native]`, flags in any order.
+fn create_command(args: &[&str]) -> io::Result<()> {
+    let (target, project, rest) = native::target(&Value::Null, args)?;
+    if project != native::Project::default() {
+        return Err(err("create takes --target, --link and --packages"));
+    }
+    let (mut name, mut link, mut packages) = (None, false, None);
+    let mut iter = rest.into_iter();
+    while let Some(arg) = iter.next() {
+        match arg {
+            "--link" => link = true,
+            "--packages" => {
+                packages = Some(
+                    iter.next()
+                        .ok_or_else(|| err("--packages needs a directory"))?,
+                )
+            }
+            flag if flag.starts_with('-') => {
+                return Err(err(format!("Unknown create option {flag}")));
+            }
+            dir if name.is_none() => name = Some(dir),
+            _ => return Err(err("create takes one application directory")),
+        }
+    }
+    let name = name.ok_or_else(|| err("Name the application directory: joinbud create <dir>"))?;
+    if link && packages.is_some() {
+        return Err(err("Use either --link or --packages, not both"));
+    }
+    create(Path::new(name), packages.map(Path::new), link, target)
+}
+
+/// The target of an application command, with its remaining flags.
+fn resolve<'a>(
+    root: &Path,
+    flags: &[&'a str],
+) -> io::Result<(Target, native::Project, Vec<&'a str>)> {
+    let manifest = read_json(&root.join("package.json")).unwrap_or(Value::Null);
+    native::target(&manifest, flags)
+}
+
+/// `joinbud check`: native analysis and TypeScript for a native app, framework checks otherwise.
+pub(crate) fn check_command(flags: &[&str]) -> io::Result<()> {
+    let root = app_root()?;
+    let (target, project, rest) = resolve(&root, flags)?;
+    if let Some(extra) = rest.first() {
+        return Err(err(format!("Unknown check option {extra}")));
+    }
+    match target {
+        Target::Web => check(project.entry.as_deref().map(Path::new)),
+        Target::Native => {
+            let started = Instant::now();
+            let a = succeeded(
+                "Native analysis",
+                native::command(&root, "analyze", &project, &[])?.status()?,
+            );
+            let b = tsc(&root);
+            if let Err(ref error) = b {
+                ui::failure("TypeScript", error);
+            }
+            if a.is_ok() && b.is_ok() && Paint::new(Stream::Out).on() {
+                ui::success(&format!(
+                    "Native analysis and TypeScript checked in {}",
+                    ui::duration(started.elapsed())
+                ));
+            }
+            a.and(b)
+        }
+    }
+}
+
 pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     match args {
-        ["create", name] => return create(Path::new(name), None, false),
-        ["create", name, "--link"] => return create(Path::new(name), None, true),
-        ["create", name, "--packages", dir] => {
-            return create(Path::new(name), Some(Path::new(dir)), false);
-        }
+        ["create", rest @ ..] => return create_command(rest),
         [] | ["--help"] | ["-h"] | ["help"] => {
             print!("{}", super::ui::help());
             return Ok(());
@@ -833,6 +955,77 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         _ => {}
     }
     let root = app_root()?;
+    // Native applications delegate to their own @joinbud/native command.
+    if let [
+        verb @ ("dev" | "build" | "run" | "analyze" | "preview"),
+        flags @ ..,
+    ] = args
+    {
+        let (target, project, rest) = resolve(&root, flags)?;
+        if target == Target::Native {
+            if rest
+                .iter()
+                .any(|f| *f == "--bundler" || f.starts_with("--bundler="))
+            {
+                return Err(err("--bundler applies only to web applications"));
+            }
+            return match *verb {
+                "dev" => server(native::command(&root, "dev", &project, &rest)?),
+                "build" => succeeded(
+                    "Native build",
+                    native::command(&root, "build", &project, &rest)?.status()?,
+                ),
+                "run" => succeeded(
+                    "Native app",
+                    native::command(&root, "run", &project, &rest)?.status()?,
+                ),
+                "analyze" => succeeded(
+                    "Native analysis",
+                    native::command(&root, "analyze", &project, &rest)?.status()?,
+                ),
+                _ => Err(err(format!(
+                    "joinbud {verb} serves web builds. For a native app use joinbud run"
+                ))),
+            };
+        }
+        if *verb == "run" {
+            return Err(err(
+                "joinbud run opens a native app. For a web build use joinbud preview",
+            ));
+        }
+        // Web commands receive their flags without --target.
+        let mut web_args = vec![*verb];
+        web_args.extend(rest);
+        return web(&root, &web_args);
+    }
+    match args {
+        ["server", rest @ ..] => succeeded("Native server", native::server(&root, rest)?.status()?),
+        // `package --target bun` names a server runtime, not the app's target.
+        ["package", ..] if native::configured(&root) == Target::Native => Err(err(
+            "joinbud package stages a web build. A native build is under .joinbud/native",
+        )),
+        ["doctor"] if native::configured(&root) == Target::Native => {
+            let paint = Paint::new(Stream::Out);
+            if paint.on() {
+                println!(
+                    "\n  {} {}\n",
+                    paint.bold_green("joinbud"),
+                    paint.dim("doctor (native)")
+                );
+            }
+            let result = native::doctor();
+            if paint.on() {
+                println!();
+            }
+            result
+        }
+        _ => web(&root, args),
+    }
+}
+
+/// Commands of a web application, run by Vite or Bun.
+fn web(root: &Path, args: &[&str]) -> io::Result<()> {
+    let root = root.to_path_buf();
     match args {
         ["dev", flags @ ..] => match bundler(&root, flags)? {
             (Bundler::Vite, rest) => server(vite(&root, &rest)?),

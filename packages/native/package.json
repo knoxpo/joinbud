@@ -1,8 +1,15 @@
 {
   "name": "@joinbud/native",
-  "version": "0.2.10",
+  "version": "0.2.0",
   "description": "JoinBud Native standalone React-to-GPUI tooling",
   "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/native"
+  },
+  "homepage": "https://joinbud.knoxpo.com/docs/native/",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -24,9 +31,9 @@
     "react": "19.3.1"
   },
   "dependencies": {
-    "@joinbud/native-compat": "0.2.0",
-    "@joinbud/native-react": "0.2.0",
-    "@joinbud/native-types": "0.2.0",
+    "@joinbud/native-compat": "workspace:*",
+    "@joinbud/native-react": "workspace:*",
+    "@joinbud/native-types": "workspace:*",
     "esbuild": "0.28.0",
     "postcss": "8.5.35",
     "tailwindcss": "4.3.5",
@@ -35,5 +42,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "bun run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

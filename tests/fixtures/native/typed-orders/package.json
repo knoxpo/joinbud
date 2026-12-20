@@ -15,10 +15,10 @@
     "test:server": "node verify-server.mjs"
   },
   "dependencies": {
-    "@joinbud/native": "0.2.10",
-    "@joinbud/native-api": "0.3.0",
+    "@joinbud/native": "0.2.0",
+    "@joinbud/native-api": "0.2.0",
     "@joinbud/native-react": "0.2.0",
-    "@joinbud/native-server": "0.3.0",
+    "@joinbud/native-server": "0.2.0",
     "decimal.js": "10.6.0",
     "react": "19.3.1",
     "zod": "4.6.7"
