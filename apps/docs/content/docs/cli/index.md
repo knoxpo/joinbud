@@ -1,0 +1,53 @@
+# CLI reference
+
+The `joinbud` executable scaffolds applications, runs the development loop, checks and builds projects, packages production output and serves editor features. It is a native binary that works alongside a second executable, `joinbud-compiler`. See [Installation](../installation.md).
+
+## Commands
+
+| Command                                                   | Purpose                                                       |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| [`joinbud create`](create.md)                             | Create a new web or native application                        |
+| [`joinbud dev`](dev.md)                                   | Start the development server or the native development loop   |
+| [`joinbud check`](check.md)                               | Generate routes, check framework rules and run TypeScript     |
+| [`joinbud test`, `joinbud bench`](test.md)                | Run the `test` or `bench` script from `package.json`          |
+| [`joinbud routes generate \| check`](routes.md)           | Write or verify the saved route contract                      |
+| [`joinbud forms init \| add`](forms.md)                   | Copy editable Form UI widgets into the app                    |
+| [`joinbud compute check \| inspect \| build`](compute.md) | Check, inspect or link Rust compute crates                    |
+| [`joinbud build`](build.md)                               | Check, then build for production                              |
+| [`joinbud preview`](preview.md)                           | Serve the web production build                                |
+| [`joinbud run`](run.md)                                   | Open the last native build                                    |
+| [`joinbud package --target bun`](package.md)              | Stage a standalone Bun server for the production build        |
+| [`joinbud server build \| run`](server.md)                | Build and run the native HTTP server                          |
+| [`joinbud analyze`](analyze.md)                           | Report production assets, compiler decisions or native checks |
+| [`joinbud doctor`](doctor.md)                             | Diagnose the local toolchain                                  |
+| [`joinbud lsp --stdio`](lsp.md)                           | Run the language server                                       |
+| [`joinbud --version`, `joinbud --help`](version.md)       | Print version information or a usage summary                  |
+
+## The application root
+
+Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. They start Bun, TypeScript and Vite from the application's own `node_modules`, so install dependencies first with your package manager, for example `npm install` or `bun install`. Bun must be on your `PATH`; see [Requirements](../installation.md#requirements).
+
+## Targets
+
+An application has a target: `web`, the default, or `native`, a [JoinBud Native](../native/index.md) desktop app. The target is read from the `joinbud` field of `package.json`, which `joinbud create --target native` writes:
+
+```json
+{
+  "joinbud": { "target": "native", "entry": "src/App.tsx" }
+}
+```
+
+`entry` is the file that default-exports the app's React component. An optional `nativeModule` names a TypeScript module to compile to Rust; see [Rust modules](../native/rust-modules.md).
+
+`dev`, `build`, `check`, `analyze`, `run`, `doctor` and `lsp` follow the target, so a native app needs no flag. Pass `--target web` or `--target native` to override `package.json` for one command. `--bundler` applies to the web target only; combining it with the native target is an error. Native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Each command page has a **Native target** section where the behaviour differs.
+
+## Environment variables
+
+| Variable                             | Read by             | Effect                                                                                                                                                                                                                |
+| ------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JOINBUD_COMPILER`                   | CLI                 | Path to `joinbud-compiler`. Defaults to the file next to the `joinbud` executable. The CLI passes the resolved path to every Bun process it starts, and the bundler plugins read it when no `binary` option is given. |
+| `JOINBUD_DEV_ROOT`                   | `joinbud create`    | Set by a development install; makes `create` link packages as with `--link`                                                                                                                                           |
+| `HOST`, `PORT`                       | Packaged Bun server | Listening address, default `127.0.0.1` and `3000`                                                                                                                                                                     |
+| `JOINBUD_VERSION`, `JOINBUD_INSTALL` | Install script      | Release to install and install prefix; see [Installation](../installation.md)                                                                                                                                         |
+
+Native apps also read the window and build variables listed in [Native command line](../native/cli.md#environment-variables).

@@ -68,6 +68,8 @@ const pages: Record<string, LucideIcon> = {
   '/docs/architecture': Network,
   '/docs/cli': SquareTerminal,
   '/docs/editors': Code,
+  '/docs/vite': concepts.vite[0],
+  '/docs/bun': concepts.bun[0],
   '/docs/changelog': History,
   '/docs/contributing': GitPullRequest,
   '/docs/contributing/development': Wrench,

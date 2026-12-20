@@ -135,7 +135,7 @@ A `Sync` call runs on the calling thread and throws a `ComputeError` where the p
 
 `computeOptimize: true` runs Binaryen's `wasm-opt -Os --strip-debug` on the linked module before its export list is checked, and the manifest records the optimizer's version. `true` finds `wasm-opt` on the `PATH`; a string is the path of the executable. It is off by default, and a build that asks for it without having it fails. `@joinbud/vite` and `@joinbud/bun` both take the option; the Vite development server does not run it. The build passes Binaryen the WebAssembly features Rust's baseline uses (bulk memory, non-trapping float conversion, sign extension, mutable globals). Tested with Binaryen 134 where it is installed.
 
-`joinbud analyze` prints the manifest of the last build under **Compute**. To link every exported function of one or more crates into a single module without a bundler, for [`provideCompute`](/docs/api/compute/provideCompute) or a test, run `joinbud compute build <crate>... [--out <file>]`. See the [CLI page](cli.md#joinbud-compute).
+`joinbud analyze` prints the manifest of the last build under **Compute**. To link every exported function of one or more crates into a single module without a bundler, for [`provideCompute`](/docs/api/compute/provideCompute) or a test, run `joinbud compute build <crate>... [--out <file>]`. See the [CLI page](cli/compute.md).
 
 ### With Bun
 

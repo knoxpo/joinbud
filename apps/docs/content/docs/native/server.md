@@ -19,18 +19,18 @@ export default createRegistry({ handlers: [quoteHandler] });
 ```json
 {
   "scripts": {
-    "build:server": "joinbud-native-server build src/server.entry.ts",
-    "start:server": "joinbud-native-server run"
+    "build:server": "joinbud server build src/server.entry.ts",
+    "start:server": "joinbud server run"
   }
 }
 ```
 
-| Command                                                             | What it does                                        |
-| ------------------------------------------------------------------- | --------------------------------------------------- |
-| `joinbud-native-server build <entry>`                               | Bundle the handlers and build the release HTTP host |
-| `joinbud-native-server run [--listen <address>] [--timeout-ms <n>]` | Start the last successful build                     |
+| Command                                                                          | What it does                                        |
+| -------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [`joinbud server build <entry>`](../cli/server.md)                               | Bundle the handlers and build the release HTTP host |
+| [`joinbud server run [--listen <address>] [--timeout-ms <n>]`](../cli/server.md) | Start the last successful build                     |
 
-Run the command with Node.js 24, not Bun. Building needs Rust 1.100.1. Output goes to `.joinbud/native-server/`; a build is selected only after it succeeds, and `run` checks the SHA-256 of the host and the worker bundle against the manifest before starting them.
+`joinbud` runs `@joinbud/native-server` from the app with Node.js 24. Building needs Rust 1.100.1. Output goes to `.joinbud/native-server/`; a build is selected only after it succeeds, and `run` checks the SHA-256 of the host and the worker bundle against the manifest before starting them.
 
 | Option         | Default          | Meaning                                          |
 | -------------- | ---------------- | ------------------------------------------------ |

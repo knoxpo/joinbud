@@ -1,6 +1,6 @@
 # Rust modules
 
-`--native` compiles one TypeScript function to Rust. The function is built into a small executable, and the app calls it in place of the TypeScript version. This is the `hybrid` build profile.
+A Rust module compiles one TypeScript function to Rust. The function is built into a small executable, and the app calls it in place of the TypeScript version. This is the `hybrid` build profile.
 
 The accepted subset is deliberately narrow. It exists to prove the path from TypeScript source to compiled Rust inside a native app, not to speed up general code.
 
@@ -14,7 +14,7 @@ export function subtotal(quantity: number, unitPriceCents: number): number {
 ```
 
 ```sh
-joinbud-native build src/App.tsx --native src/subtotal.ts
+joinbud build --native-module src/subtotal.ts
 ```
 
 The app imports and calls `subtotal` as usual. The build replaces that import with a call into the compiled function.
@@ -40,4 +40,4 @@ A hybrid build's generation folder also contains `generated.rs` and the compiled
 
 ## When to leave it out
 
-Without `--native`, all of your code runs in Node.js, which is the right default. Each call into the compiled function starts a process, so it is slower than the TypeScript for arithmetic this small.
+Without a Rust module, all of your code runs in Node.js, which is the right default. Each call into the compiled function starts a process, so it is slower than the TypeScript for arithmetic this small.

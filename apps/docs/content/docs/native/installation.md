@@ -2,11 +2,11 @@
 
 JoinBud Native needs three tools: Bun to install packages, Node.js to run the command line and your React code, and Rust to build the GPUI host.
 
-| Tool    | Version | Used for                                            |
-| ------- | ------- | --------------------------------------------------- |
-| Bun     | 1.4.5   | Installing packages and packing the tarballs        |
-| Node.js | 24.17.0 | Running `joinbud-native` and the application worker |
-| Rust    | 1.100.1 | Building the GPUI host and compiled Rust modules    |
+| Tool    | Version | Used for                                               |
+| ------- | ------- | ------------------------------------------------------ |
+| Bun     | 1.4.5   | Installing packages and packing the tarballs           |
+| Node.js | 24.17.0 | Running the native commands and the application worker |
+| Rust    | 1.100.1 | Building the GPUI host and compiled Rust modules       |
 
 Install the Rust version with rustup. The command line asks rustup for exactly this toolchain and stops with the install command if it is missing:
 
@@ -24,7 +24,7 @@ rustup toolchain install 1.100.1
 sudo apt install build-essential pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev
 ```
 
-For software rendering, `libvulkan1` and `mesa-vulkan-drivers` provide Vulkan, and `libegl-mesa0` and `libgl1-mesa-dri` provide OpenGL. If the window is blank under Mesa llvmpipe with compositing on, select software OpenGL: `VK_DRIVER_FILES=/dev/null LIBGL_ALWAYS_SOFTWARE=1 joinbud-native run`.
+For software rendering, `libvulkan1` and `mesa-vulkan-drivers` provide Vulkan, and `libegl-mesa0` and `libgl1-mesa-dri` provide OpenGL. If the window is blank under Mesa llvmpipe with compositing on, select software OpenGL: `VK_DRIVER_FILES=/dev/null LIBGL_ALWAYS_SOFTWARE=1 joinbud run`.
 
 **Windows x64.** Use the x64 builds of Bun and Node.js and the `x86_64-pc-windows-msvc` Rust toolchain. Install Visual Studio Build Tools with the **Desktop development with C++** workload, the x64 MSVC tools and a Windows SDK.
 

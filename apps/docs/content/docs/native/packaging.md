@@ -1,6 +1,6 @@
 # Packaging installers
 
-The repository can package one application as an installer: the Orders Desk example, for macOS arm64 and for Debian x64. The scripts show what a distributable native app contains. They are not yet a general `joinbud-native package` command for your own app.
+The repository can package one application as an installer: the Orders Desk example, for macOS arm64 and for Debian x64. The scripts show what a distributable native app contains. They are not yet a general `joinbud` command for your own app.
 
 ## What an installed app contains
 

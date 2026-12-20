@@ -1,0 +1,39 @@
+# joinbud check
+
+Generate routes, check framework rules and run TypeScript.
+
+```sh
+joinbud check [--entry FILE] [--target web|native]
+```
+
+## Flags
+
+| Flag                   | Effect                                                      |
+| ---------------------- | ----------------------------------------------------------- |
+| `--entry FILE`         | Package-relative entry to check instead of the detected one |
+| `--target web\|native` | Override the app's [target](index.md#targets)               |
+
+## Behaviour
+
+Runs, in one pass:
+
+1. Route generation, when `joinbud.routes.json` exists.
+2. Framework checks over the modules reachable from the application entry. Findings print as `file:line:column CODE message`, for example `JB-DI-001`, using the same rules as the editor.
+3. `tsc -p tsconfig.json --noEmit`.
+
+Both the framework and TypeScript errors are reported even when the first one fails. The entry is taken from the `source`, `module` or `main` field of `package.json`, then the first existing file among `src/index.ts`, `src/main.tsx`, `src/index.tsx`, `src/main.ts`, `index.ts` and `index.tsx`.
+
+## Native target
+
+In a native app, `joinbud check` runs [native analysis](analyze.md#native-target) of the entry, then `tsc -p tsconfig.json --noEmit`. Both are reported even when the first fails.
+
+## Examples
+
+```sh
+joinbud check
+joinbud check --entry src/admin.tsx
+```
+
+## Exit status
+
+0 when every step passes, non-zero when any finding or type error was reported.

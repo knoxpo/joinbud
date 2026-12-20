@@ -1,6 +1,16 @@
 # Native quick start
 
-This page builds a counter into a native window. It assumes the tools and packages from [installation](installation.md).
+This page builds a counter into a native window. It assumes the tools from [installation](installation.md).
+
+## Create the app
+
+```sh
+joinbud create my-desk --target native
+cd my-desk
+bun install --ignore-scripts
+```
+
+The new `package.json` sets `"joinbud": { "target": "native", "entry": "src/App.tsx" }`, so the commands below need no flag or entry argument. To add native to an existing app, add the same field and the packages from [installation](installation.md).
 
 ## Write the entry
 
@@ -34,7 +44,7 @@ There is no `createRoot` call and no `index.html`. The command line mounts the d
 ## Check it
 
 ```sh
-joinbud-native analyze src/App.tsx
+joinbud analyze
 ```
 
 `analyze` reads the entry and everything it imports, without running any of it. It reports elements, props, classes and imports that the native target does not support, each with a file, line and column. It prints `Native analysis passed` when there is nothing to fix.
@@ -42,8 +52,8 @@ joinbud-native analyze src/App.tsx
 ## Build and run
 
 ```sh
-joinbud-native build src/App.tsx
-joinbud-native run
+joinbud build
+joinbud run
 ```
 
 The first build compiles GPUI and takes several minutes. Later builds reuse the compiled host. `run` opens the last successful build; the window title is the `name` in `package.json`.
@@ -51,7 +61,7 @@ The first build compiles GPUI and takes several minutes. Later builds reuse the 
 ## Develop
 
 ```sh
-joinbud-native dev src/App.tsx
+joinbud dev
 ```
 
 `dev` builds, opens the window and watches the project. Saving a change that only affects styles updates the running window. Saving a change to a component rebuilds and reopens the window, so component state starts over. If an edit does not pass analysis, the errors are printed and the last working window stays open.
@@ -61,10 +71,10 @@ joinbud-native dev src/App.tsx
 ```json
 {
   "scripts": {
-    "analyze": "joinbud-native analyze src/App.tsx",
-    "build": "joinbud-native build src/App.tsx",
-    "dev": "joinbud-native dev src/App.tsx",
-    "start": "joinbud-native run"
+    "analyze": "joinbud analyze",
+    "build": "joinbud build",
+    "dev": "joinbud dev",
+    "start": "joinbud run"
   }
 }
 ```
@@ -73,4 +83,4 @@ joinbud-native dev src/App.tsx
 
 - [Elements](elements.md): the tags and native widgets you can render.
 - [Styling](styling.md): which Tailwind classes work.
-- [Command line](cli.md): every command, option and environment variable.
+- [Native command line](cli.md): diagnostic codes, build output and environment variables, with links to each [command](../cli/index.md).

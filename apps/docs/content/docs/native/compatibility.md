@@ -1,6 +1,6 @@
 # Package compatibility
 
-Your code and your npm dependencies run in a Node.js worker, so most packages that work in Node.js work in a native app. `joinbud-native analyze` decides, for each import the app can reach, whether it may run, and the build manifest records what was verified.
+Your code and your npm dependencies run in a Node.js worker, so most packages that work in Node.js work in a native app. [`joinbud analyze`](../cli/analyze.md#native-target) decides, for each import the app can reach, whether it may run, and the build manifest records what was verified.
 
 ## What analysis rejects
 

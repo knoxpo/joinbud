@@ -1,8 +1,8 @@
 # Vite adapter
 
-`@joinbud/native-vite` records which file is the desktop entry inside a Vite configuration you already have. The web build is not changed: the plugin adds no transforms and no output. It only gives the native command line a place to read the entry from.
+`@joinbud/native-vite` records which file is the desktop entry inside a Vite configuration you already have. The web build is not changed: the plugin adds no transforms and no output. It only gives scripts that drive the native build a place to read the entry from.
 
-Use it when one project builds both a web app and a desktop app. A project that is desktop-only can call [`joinbud-native`](cli.md) directly.
+Use it when one project builds both a web app and a desktop app and you start native builds from a script. From the command line, the same project needs no plugin: keep the web target and add `--target native` to [`joinbud`](../cli/index.md#targets), with `joinbud.entry` in `package.json` naming the desktop entry.
 
 ## Configure
 
@@ -21,15 +21,15 @@ export default defineConfig({
 
 ## Commands
 
-| Command                                | What it does                          |
-| -------------------------------------- | ------------------------------------- |
-| `vite build`                           | Builds the web app, exactly as before |
-| `joinbud-native-vite analyze [--json]` | Checks the desktop entry              |
-| `joinbud-native-vite build`            | Builds the native app                 |
-| `joinbud-native-vite run`              | Opens the last native build           |
-| `joinbud-native-vite dev`              | Starts the native development loop    |
+| Command                           | What it does                          |
+| --------------------------------- | ------------------------------------- |
+| `vite build` or `joinbud build`   | Builds the web app, exactly as before |
+| `joinbud analyze --target native` | Checks the desktop entry              |
+| `joinbud build --target native`   | Builds the native app                 |
+| `joinbud run --target native`     | Opens the last native build           |
+| `joinbud dev --target native`     | Starts the native development loop    |
 
-Each command loads the Vite config to find the project root and the entry, then runs the matching `joinbud-native` command there. `--config <file>` selects another config file and `--mode <name>` another mode; the default mode is `native`.
+The `joinbud-native-vite` executable that ran these through the Vite config is replaced by `joinbud --target native`. [`runNativeDesktop`](/docs/api/native-vite/runNativeDesktop) still loads the Vite config to find the project root and the entry, then runs the matching native command there; use it from a script.
 
 Vite's plugins and transforms apply to the web build only. The desktop entry is bundled by JoinBud Native, so a Vite-only feature such as `import.meta.glob` is not available in it.
 

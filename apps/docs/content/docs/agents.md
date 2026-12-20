@@ -21,7 +21,7 @@ This page is for coding agents and the people who direct them. It states the men
 | Run the project's tests                      | `joinbud test`            |
 | Rewrite the saved route contract             | `joinbud routes generate` |
 
-Run `joinbud check` after every change. It reports Joinbud rule violations that TypeScript alone does not. See the [CLI reference](cli.md).
+Run `joinbud check` after every change. It reports Joinbud rule violations that TypeScript alone does not. See the [CLI reference](cli/index.md).
 
 ## Canonical patterns
 
