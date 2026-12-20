@@ -76,7 +76,7 @@ async function desktopWorker(cwd, env) {
       const next = await commits.next();
       assert.equal(next.done, false, `Desktop worker exited before rendering ${text}`);
       const frame = JSON.parse(next.value);
-      assert.equal(frame.protocol, 1);
+      assert.equal(frame.protocol, 2);
       assert.equal(frame.kind, 'commit', frame.message);
       assert(frame.revision > revision, 'Desktop worker revision did not increase');
       revision = frame.revision;
@@ -91,7 +91,7 @@ async function desktopWorker(cwd, env) {
     assert(target, `Missing GPUI action ${name}`);
     child.stdin.write(
       `${JSON.stringify({
-        protocol: 1,
+        protocol: 2,
         kind: 'click',
         id: target.id,
         revision: frame.revision,

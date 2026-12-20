@@ -133,7 +133,14 @@ const exampleTopics: Record<string, string[]> = {
     'rendering-routes',
   ],
   Compiler: ['compiler-build', 'bun-build', 'native-analysis', 'hot-replacement'],
-  Native: ['native-mount', 'native-joinbud', 'native-api', 'native-compat', 'native-vite'],
+  Native: [
+    'native-mount',
+    'native-dom',
+    'native-joinbud',
+    'native-api',
+    'native-compat',
+    'native-vite',
+  ],
 };
 const exampleSlug = (path: string) => contextualExamples.get(path)?.slug ?? exampleFileSlug(path);
 const exampleUrl = (path: string) => `/docs/examples/${exampleSlug(path)}`;
@@ -208,6 +215,7 @@ const exampleTitles: Record<string, string> = {
   'rendering-hydration': 'Transfer and hydration',
   'rendering-routes': 'Server-rendered routes',
   'native-mount': 'Mounting React for a native window',
+  'native-dom': 'Forms, events, the DOM and portals in a native window',
   'native-joinbud': 'Routes, services and forms in a native window',
   'native-api': 'Typed API routes and clients',
   'native-compat': 'Import checks and compatibility reports',

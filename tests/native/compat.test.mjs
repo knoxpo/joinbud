@@ -56,7 +56,6 @@ test('unsupported dependencies fail at their source location with deterministic 
     writeFile(join(dir, 'orders.server.json'), '{}'),
   ]);
   const cases = [
-    ['import "react-dom/client";', 'NATIVE_COMPAT_BROWSER_ONLY', ' -> react-dom/client'],
     [
       'import "node:example-api-unavailable";',
       'NATIVE_COMPAT_NODE_API',
