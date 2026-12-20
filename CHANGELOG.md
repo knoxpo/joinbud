@@ -4,6 +4,12 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Packages
+
+- `@joinbud/native`: broad Tailwind CSS v4 support. Classes are found with Tailwind's own scanner, so `clsx`, template strings, arrays and variant objects work, and the window resolves any `className` token by token. Translated: grid, positioning and insets, overflow, visibility, min and max sizes, aspect ratio, flex grow, shrink, basis and wrap, all alignment, negative spacing, `space-x/y`, per-side borders and per-corner radii, shadows, rings and outlines, opacity, text decoration, white space, truncation, line clamp and cursors. Variants: `hover:`, `focus:`, `focus-visible:`, `active:`, `disabled:`, `group-hover:`, `dark:`, `sm:` to `2xl:`, `max-*:` and arbitrary `min-[…]:`/`max-[…]:`. Stylesheets may use `@theme`, `@source`, `@utility`, `@custom-variant`, `@apply` and plain class rules. See [Styling native apps](https://joinbud.knoxpo.com/docs/native/styling/).
+- **Breaking:** `@joinbud/native`: CSS that GPUI cannot draw (transforms, filters, blend modes, pseudo-element content, transitions and animations, `z-*`) is skipped with a `NATIVE_STYLE_UNSUPPORTED` warning instead of failing the build. Set `"joinbud": { "strictStyles": true }` in `package.json` to make those warnings errors. The `className requires string literals` error is gone.
+- **Breaking:** `@joinbud/native`: `styles.json` is format version 2 (rules carry state, width and dark conditions, colors carry alpha). A host built from this release reads only version 2.
+
 ## 0.3.0
 
 Released 20 December 2026.
