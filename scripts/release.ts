@@ -3,6 +3,7 @@
  *
  *   bun scripts/release.ts version <x.y.z>   bump every manifest and date the CHANGELOG.md section
  *   bun scripts/release.ts check             verify all versions agree and CHANGELOG.md covers them
+ *   bun scripts/release.ts status            unreleased entries, commits since the last tag, next version
  *   bun scripts/release.ts notes             print this version's CHANGELOG.md section
  *   bun scripts/release.ts npm               pack the framework packages and @joinbud/cli
  *   bun scripts/release.ts native            build this host's CLI archive and npm platform package
@@ -29,7 +30,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { cutReleaseFile, releaseNotes } from './changelog';
+import { cutReleaseFile, releaseNotes, suggestVersion, unreleasedNotes } from './changelog';
 import { frameworkPackageNames } from './framework-packages';
 import { nativeEnvironment } from './native-env';
 
@@ -427,10 +428,57 @@ function publish() {
   );
 }
 
+/** What is waiting to ship: unreleased changelog entries and the commits since the last tag. */
+function status() {
+  const version = releaseVersion();
+  const git = (...args: string[]) => {
+    const result = Bun.spawnSync(['git', ...args], { cwd: root });
+    return result.exitCode === 0 ? result.stdout.toString().trim() : '';
+  };
+  const tag = git('describe', '--tags', '--abbrev=0', '--match', 'v*');
+  const range = tag ? [`${tag}..HEAD`] : [];
+  const commits = git('log', '--oneline', '--no-merges', ...range)
+    .split('\n')
+    .filter(Boolean);
+  // Paths whose changes reach users through a release. Native packages ship on their own track.
+  const shipped = git(
+    'log',
+    '--oneline',
+    '--no-merges',
+    ...range,
+    '--',
+    'packages',
+    'crates',
+    'editors',
+    'npm',
+    ':!packages/native*',
+  )
+    .split('\n')
+    .filter(Boolean);
+  const notes = unreleasedNotes();
+  const entries = notes.split('\n').filter((line) => line.startsWith('- ')).length;
+  const next = suggestVersion(version, notes);
+
+  console.log(`Current version: ${version}${tag ? ` (last tag ${tag})` : ' (no release tag yet)'}`);
+  console.log(
+    `Commits since then: ${commits.length}, of which ${shipped.length} change shipped code`,
+  );
+  for (const line of shipped.slice(0, 20)) console.log(`  ${line}`);
+  if (shipped.length > 20) console.log(`  ... and ${shipped.length - 20} more`);
+  console.log(`\nUnreleased entries in CHANGELOG.md: ${entries}`);
+  if (notes) console.log(`\n${notes}\n`);
+  if (next)
+    console.log(`Suggested next version: ${next}\n  bun scripts/release.ts version ${next}`);
+  else if (shipped.length)
+    console.log('Shipped code changed, but CHANGELOG.md has nothing under "## Unreleased".');
+  else console.log('Nothing to release.');
+}
+
 const command = process.argv[2];
 const commands: Record<string, () => unknown> = {
   version: () => setVersion(process.argv[3] ?? ''),
   check: () => console.log(releaseVersion()),
+  status,
   notes: () => console.log(releaseNotes(releaseVersion())),
   npm: npmPackages,
   native,

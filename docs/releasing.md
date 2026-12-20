@@ -33,12 +33,14 @@ Artifacts land in `dist/release/`. `smoke` installs `@joinbud/cli` and the frame
 
 Every change worth telling users about goes under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md) in the same pull request as the change, grouped by area, with breaking changes under **Breaking changes**. To release:
 
+````sh
+bun scripts/release.ts status          # unreleased entries, commits since the last tag, suggested version
 ```sh
 bun scripts/release.ts version 0.2.0   # bumps every manifest and turns Unreleased into "## 0.2.0"
 git commit -am "release: 0.2.0"
 git tag v0.2.0
 git push origin main v0.2.0
-```
+````
 
 Pushing the tag starts `.github/workflows/release.yml`:
 
