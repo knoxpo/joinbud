@@ -1,1 +1,0 @@
-export const activity = { active: 0, disposed: 0 };

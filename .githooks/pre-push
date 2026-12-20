@@ -1,8 +1,0 @@
-#!/bin/sh
-# Format and lint, then build the docs site and check it in Chrome.
-# CI runs the remaining build and browser suites.
-# Full local gate, including unit tests: bun run quality. Bypass once: git push --no-verify.
-set -e
-bun scripts/tasks.ts prepush
-bun run --cwd apps/docs build
-exec bun run --cwd apps/docs test:browser
