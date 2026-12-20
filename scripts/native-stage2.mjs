@@ -229,7 +229,7 @@ async function build(cwd) {
   const { generation } = await json(join(out, 'current.json'));
   const dir = join(out, generation);
   const manifest = await json(join(dir, 'manifest.json'));
-  assert.equal(manifest.protocol, 1);
+  assert.equal(manifest.protocol, 2);
   assert.equal(manifest.renderer.name, 'gpui');
   assert.equal(manifest.runtime.name, 'node');
   const graph = await readFile(join(dir, manifest.rust.dependencyGraph), 'utf8');
@@ -269,7 +269,7 @@ async function checkWorker({ dir, manifest }, exercise) {
       const next = await iterator.next();
       assert.equal(next.done, false, 'worker exited before commit');
       const message = JSON.parse(next.value);
-      assert.equal(message.protocol, 1);
+      assert.equal(message.protocol, 2);
       assert.equal(message.kind, 'commit', message.message);
       return message;
     }
@@ -281,7 +281,7 @@ async function checkWorker({ dir, manifest }, exercise) {
       child.stdin.write(
         `${JSON.stringify({
           kind: 'click',
-          protocol: 1,
+          protocol: 2,
           id: match.id,
           revision: message.revision,
         })}\n`,

@@ -4,7 +4,7 @@ The GPUI host and the React worker are separate processes. This page describes w
 
 ## Transport
 
-The host starts the worker as `node worker.cjs` and connects to its standard input and output. Each message is one line of JSON ending in a newline. Every message carries `"protocol": 1`. The worker's standard error is passed through to the terminal, so `console.error` in your app is visible and `console.log` must not be used for output on the protocol stream.
+The host starts the worker as `node worker.cjs` and connects to its standard input and output. Each message is one line of JSON ending in a newline. Every message carries `"protocol": 2`. The worker's standard error is passed through to the terminal, so `console.error` in your app is visible and `console.log` must not be used for output on the protocol stream.
 
 ## Sequence
 
@@ -28,7 +28,7 @@ A commit is the complete element tree after a React render:
 
 ```json
 {
-  "protocol": 1,
+  "protocol": 2,
   "kind": "commit",
   "revision": 2,
   "children": [
@@ -47,24 +47,39 @@ A commit is the complete element tree after a React render:
 A failure is reported as:
 
 ```json
-{ "protocol": 1, "kind": "error", "message": "Unsupported GPUI prop style on <div>" }
+{ "protocol": 2, "kind": "error", "message": "Unsupported GPUI prop style on <div>" }
 ```
 
 ## Host to worker
 
-| `kind`   | Extra fields | Sent when                    |
-| -------- | ------------ | ---------------------------- |
-| `click`  |              | A button is pressed          |
-| `input`  | `value`      | The text of a filter changes |
-| `select` | `rowId`      | A table row is chosen        |
-
 Every event carries the `id` of the element and the `revision` the user was looking at:
 
 ```json
-{ "protocol": 1, "kind": "select", "id": 9, "revision": 2, "rowId": "JB-00042" }
+{ "protocol": 2, "kind": "input", "id": 9, "revision": 2, "value": "Ada" }
 ```
 
-The worker drops a click whose revision is older than its latest commit, because the button the user pressed may no longer mean the same thing. This prevents a double-press from acting on an updated screen.
+| `kind`                     | Extra fields         | Sent when                                                                        |
+| -------------------------- | -------------------- | -------------------------------------------------------------------------------- |
+| `click`, `dblclick`        |                      | A pointer click, or Enter or Space on a focused button or link                   |
+| `input`                    | `value`              | The text of a field changes                                                      |
+| `change`                   | `value` or `checked` | A toggle flips or a select option is chosen                                      |
+| `keydown`, `keyup`         | `key`, `modifiers`   | A key on a focused element that listens for it; Enter in a text field always     |
+| `focus`, `blur`            |                      | Keyboard focus moves                                                             |
+| `mouseenter`, `mouseleave` |                      | The pointer crosses an element that listens for it                               |
+| `select`                   | `rowId`              | A `native-table` row is chosen                                                   |
+| `layout`                   | `rects`, `viewport`  | After a frame, for elements whose bounds changed, as `[id, x, y, width, height]` |
+
+The worker drops a click whose revision is older than its latest commit, because the button the user pressed may no longer mean the same thing. Other events may name an older revision.
+
+## Commands
+
+The worker can ask the host for things only the window can do:
+
+```json
+{ "protocol": 2, "kind": "command", "action": "focus", "id": 12 }
+```
+
+`focus` and `blur` move keyboard focus (from `ref.current.focus()`), and `open-url` opens an `http`, `https` or `mailto` link in the default browser.
 
 ## Shutdown
 

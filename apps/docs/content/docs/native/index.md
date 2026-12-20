@@ -59,7 +59,7 @@ The build manifest records the profile. A build never switches profile on its ow
 This is a preview. These limits are current behavior, not plans:
 
 - **Editing code restarts the window.** `joinbud dev` updates a stylesheet-only change in the running window. Any change to a component rebuilds and relaunches, and React state is lost.
-- **A small element set.** Five HTML-like tags and five native widgets. There is no DOM, and DOM-based component libraries do not run. See [elements](elements.md).
+- **A partial DOM.** Every HTML element renders and React events work, but the DOM is a subset: no `document.createElement`, `innerHTML`, canvas or iframes, and measurements arrive one frame late. Libraries that build their own DOM nodes do not run. See [elements](elements.md).
 - **A Tailwind subset.** No variants such as `hover:` or `md:`, and no `@source`. See [styling](styling.md).
 - **Editor support is diagnostics only.** The language server reports errors; it has no hover or completion.
 - **Debug host builds.** The CLI has no release-profile option yet.

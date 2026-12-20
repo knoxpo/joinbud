@@ -1,8 +1,9 @@
 import { mount, protocolVersion } from '@joinbud/native-react';
-import type { NativeCommit, NativeHostRef } from '@joinbud/native-types';
+import type { NativeCommit } from '@joinbud/native-types';
 import { createRef } from 'react';
 
-const ref = createRef<NativeHostRef>();
+// Element refs are DOM-like objects, typed as React DOM types them.
+const ref = createRef<HTMLButtonElement>();
 const valid = (
   <>
     <span className="font-semibold">Orders</span>
@@ -28,13 +29,18 @@ const tree = mount(valid, {
 
 void tree.dispatch({ protocol: protocolVersion, kind: 'click', id: 1, revision: 1 });
 
-// @ts-expect-error Links are unavailable on the native host.
+// Every HTML element and its React DOM props are available.
 const anchor = <a href="/orders">Orders</a>;
-// @ts-expect-error DOM-only attributes are unavailable on native elements.
 const attributes = <div id="order" />;
-// @ts-expect-error Native buttons have no implicit HTML form behavior.
-const form = <button type="submit">Save</button>;
+const form = (
+  <form onSubmit={(event) => event.preventDefault()}>
+    <input value="Ada" onChange={(event) => event.target.value} />
+    <button type="submit">Save</button>
+  </form>
+);
+// @ts-expect-error Native widgets are a closed set.
+const widget = <native-chart />;
 // @ts-expect-error The renderer rejects mismatched protocol versions.
-void tree.dispatch({ protocol: 2, kind: 'click', id: 1, revision: 1 });
+void tree.dispatch({ protocol: 1, kind: 'click', id: 1, revision: 1 });
 
-void [anchor, attributes, form];
+void [anchor, attributes, form, widget];

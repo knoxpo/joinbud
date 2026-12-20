@@ -4,6 +4,13 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Packages
+
+- New: `@joinbud/native-react` renders every HTML element in a native window, with browser-like defaults: headings, paragraphs, links, lists, tables, images, forms, buttons, text fields, textareas, checkboxes, radio buttons, selects and progress bars. Any other lowercase tag renders as a container.
+- New: native React events bubble and capture as in React DOM, with `target`, `currentTarget`, `preventDefault()` and `stopPropagation()`: click, double click, input and change, key down and up, focus and blur, submit, mouse enter and leave. Forms submit on a submit button or Enter, and links open in the default browser.
+- New: a partial DOM in the native worker. `window`, `document`, `querySelector`, element refs with `focus()` and `getBoundingClientRect()`, `matchMedia`, `localStorage`, and `react-dom` with `createPortal`, `flushSync` and `createRoot`. Unsupported DOM calls throw `NotSupportedError` naming the call.
+- **Breaking:** the native host protocol is version 2. Element refs are DOM-like element objects; their `id` and `tag` are unchanged. The default look of `div`, `span`, `p` and `strong` follows the browser instead of the earlier dashboard styling.
+
 ## 0.3.0
 
 Released 20 December 2026.

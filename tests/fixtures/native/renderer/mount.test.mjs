@@ -79,11 +79,12 @@ test('native clicks batch React updates and keyed reorders preserve IDs, refs, a
     );
   const { root, after, errors } = host(t, list(['A', 'B']));
   const initial = await after(0);
-  assert.equal(initial.protocol, 1);
+  assert.equal(initial.protocol, 2);
   const [a, b] = initial.children[0].children;
   assert.equal(a.className, 'font-semibold');
   assert.equal(label(a), 'A 0');
-  assert.deepEqual(ref.current, { id: a.id, tag: 'button' });
+  assert.equal(ref.current.id, a.id);
+  assert.equal(ref.current.tag, 'button');
   const stableRef = ref.current;
   assert.equal(await root.dispatch(click(initial, a)), true);
 
@@ -119,8 +120,8 @@ test('mounts keep revisions and click handlers isolated', async (t) => {
   assert.equal(r.children[0].clickable, false);
   assert.equal(await right.root.dispatch(click(r, r.children[0])), false);
   await assert.rejects(
-    right.root.dispatch({ ...click(r, r.children[0]), protocol: 2 }),
-    /Expected JoinBud Native protocol 1/,
+    right.root.dispatch({ ...click(r, r.children[0]), protocol: 1 }),
+    /Expected JoinBud Native protocol 2/,
   );
   assert.equal(await left.root.dispatch(click(l, l.children[0])), true);
   const updated = await left.after(l.revision);
