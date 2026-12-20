@@ -5,6 +5,7 @@ import type {
   RouteMatcher,
   RoutePlan,
   RouterOptions,
+  RouteTable,
   RuntimeTarget,
 } from './model.js';
 import type { RecognitionOptions } from './policy.js';
@@ -28,7 +29,12 @@ interface Declaration {
   codecs: QueryMap;
 }
 
-function compile(route: RouteDefinition, parent?: Declaration): Declaration {
+/** Table format this router reads (ADR-23). */
+export const routeTableFormat = 1;
+
+type Patterns = RouteTable['patterns'] | undefined;
+
+function compile(route: RouteDefinition, parent?: Declaration, saved?: Patterns): Declaration {
   if (!route.id || typeof route.id !== 'string' || typeof route.path !== 'string')
     reject('invalid-route');
   if (
@@ -51,10 +57,13 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
     reject('invalid-outlet-name', route.id);
   if (route.outlet !== undefined && (typeof route.outlet !== 'string' || !route.outlet.trim()))
     reject('invalid-outlet-name', route.id);
-  const pattern = route.path === '' ? [] : route.path.split('/');
+  // AOT: the compiler already split and checked this path. A stale entry falls back to JIT.
+  const ahead = saved && Object.hasOwn(saved, route.id) ? saved[route.id] : undefined;
+  const trusted = ahead !== undefined && ahead.join('/') === route.path;
+  const pattern = trusted ? [...ahead] : route.path === '' ? [] : route.path.split('/');
   const parameters = new Set(parent?.parameters);
   for (const part of pattern) {
-    checkSegment(part);
+    if (!trusted) checkSegment(part);
     if (part === '**' && (pattern.length !== 1 || route.children || route.loadChildren))
       reject('invalid-wildcard', route.id);
     if (part.startsWith(':')) {
@@ -80,7 +89,7 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
 }
 
 // Register a lazy module and all its inline descendants atomically after validating its IDs.
-function registry(routes: readonly RouteDefinition[]) {
+function registry(routes: readonly RouteDefinition[], saved?: Patterns) {
   const byId = new Map<string, Declaration>();
   const byParent = new Map<Declaration | undefined, readonly Declaration[]>();
   const loading = new Map<Declaration, Promise<readonly Declaration[]>>();
@@ -90,7 +99,7 @@ function registry(routes: readonly RouteDefinition[]) {
     function collect(children: readonly RouteDefinition[], owner?: Declaration) {
       if (!Array.isArray(children)) reject('invalid-route-list');
       const result = children.map((route: RouteDefinition) => {
-        const item = compile(route, owner);
+        const item = compile(route, owner, saved);
         if (added.has(route.id) || byId.has(route.id)) reject('duplicate-route-id', route.id);
         added.set(route.id, item);
         if (route.children) collect(route.children, item);
@@ -222,7 +231,12 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
   options: RouterOptions,
 ): RouteMatcher<Routes> {
   if (!options.rootId) reject('invalid-root-id');
-  const tree = registry(routes);
+  const table = options.routeTable;
+  if (table && table.format !== routeTableFormat)
+    console.warn(
+      `Joinbud router ignores route table format ${table.format} and validates routes at run time. Regenerate with this router version.`,
+    );
+  const tree = registry(routes, table?.format === routeTableFormat ? table.patterns : undefined);
   const plans = new WeakSet<RoutePlan<Routes>>();
 
   async function recognize(

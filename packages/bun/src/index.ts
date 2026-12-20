@@ -5,6 +5,11 @@ import { watch } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import {
+  type AotOption,
+  aotAreas,
+  aotReport,
+  routeTableJit,
+  routeUnits,
   buildComputeEntry,
   type CompilerHost,
   type CompilerOptions,
@@ -51,6 +56,13 @@ export interface JoinbudOptions {
    * missing, the build fails.
    */
   computeOptimize?: ComputeCompileOptions['optimize'];
+  /**
+   * Which framework areas a production build compiles ahead of time (ADR-23): `true` (the
+   * default) for all, `false` for none, or `{ router, di, components, forms }` to switch single
+   * areas. Bun's development server always uses the run-time (JIT) path. The build records each
+   * unit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.
+   */
+  aot?: AotOption;
 }
 
 const computePrefix = 'virtual:joinbud/compute/';
@@ -148,6 +160,7 @@ export function joinbud(options: JoinbudOptions = {}): BunPlugin {
 }
 
 function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
+  const aot = aotAreas(options.aot); // Reject a misspelt area when the config loads, not at the end of a build.
   return {
     name: 'joinbud',
     setup(builder: PluginBuilder) {
@@ -159,6 +172,7 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
       let host: CompilerHost | undefined;
       let generation = '';
       let routeGeneration: string | null = null;
+      let routeIds: readonly string[] = [];
       let inFlight = 0;
       const waiting: (() => void)[] = [];
       const revisions = new Map<string, number>();
@@ -370,7 +384,9 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         }
         if (options.routes) {
           const build = generation;
-          routeGeneration = (await schedule(() => compiler().generateRoutes(root, build))).revision;
+          const g = await schedule(() => compiler().generateRoutes(root, build));
+          routeGeneration = g.revision;
+          routeIds = g.routes;
         }
       });
 
@@ -432,7 +448,11 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         const path = resolve(args.path);
         if (options.routes && path === resolve(root, '.joinbud/routes.ts')) {
           const code = await readFile(path, 'utf8');
-          return { contents: selectRoutePolicies(code, environment), loader: args.loader };
+          let contents = selectRoutePolicies(code, environment);
+          // ADR-23: with the router area off, the router validates routes at run time.
+          const jit = !aot.router && routeTableJit(contents);
+          if (jit) contents = contents.slice(0, jit.start) + jit.text + contents.slice(jit.end);
+          return { contents, loader: args.loader };
         }
         if (!options.transforms) return undefined;
         const sourceId = relative(root, path).split(sep).join('/');
@@ -477,7 +497,17 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           await mkdir(resolve(outdir, 'joinbud'), { recursive: true });
           await writeFile(
             reportPath,
-            JSON.stringify({ environment, generation, routeGeneration, providers }, null, 2),
+            JSON.stringify(
+              {
+                environment,
+                generation,
+                routeGeneration,
+                providers,
+                aot: aotReport(options.aot, routeUnits(routeIds)),
+              },
+              null,
+              2,
+            ),
           );
           // The same receipt `@joinbud/vite` writes, so `joinbud check`, `analyze` and the
           // language server recognize the completed build.

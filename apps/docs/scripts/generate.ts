@@ -133,7 +133,7 @@ const exampleTopics: Record<string, string[]> = {
     'rendering-routes',
   ],
   Workspaces: ['workspace-zed', 'workspace-slack'],
-  Compiler: ['compiler-build', 'bun-build', 'native-analysis', 'hot-replacement'],
+  Compiler: ['compiler-build', 'compiler-aot', 'bun-build', 'native-analysis', 'hot-replacement'],
   Native: [
     'native-mount',
     'native-dom',

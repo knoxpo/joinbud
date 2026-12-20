@@ -48,6 +48,9 @@ test('saved CLI and Vite generations agree, typecheck inherited targets, and pre
     expect(report.generation).toBe(receipt.generation);
     expect(report.generation.length).toBeGreaterThan(0);
     expect(report.routeGeneration).toMatch(/^[a-f0-9]{64}$/);
+    // ADR-23 A1: every saved route ships in the AOT route table.
+    expect(report.aot.units.map((u: { unit: string }) => u.unit)).toContain('workspace.index');
+    expect(readFileSync(join(temp, 'dist/main.js'), 'utf8')).toMatch(/patterns:\s*\{/);
     ok('bun', '--bun', 'vite', 'build', '--config', 'fallback.config.mts');
     ok('bun', 'dist/fallback/fallback.js');
     ok(cli, 'routes', 'check');

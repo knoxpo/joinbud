@@ -1,0 +1,126 @@
+# ADR-23: AOT and JIT modes for the framework
+
+- Status: Proposed (strategy; no AOT unit implemented under this record yet)
+- Scope: the `@joinbud/*` framework packages and `joinbud-compiler`. JoinBud Native follows in a later record (see [Native direction](#native-direction)).
+- Related: [ADR-02](ADR-02-reactive-scheduler.md), [ADR-06](ADR-06-native-compiler-protocol.md), [ADR-07](ADR-07-liveness-and-pruning.md), [ADR-08](ADR-08-compute-abi.md), [ADR-10](ADR-10-hmr-generations.md), [ADR-15](ADR-15-route-discovery-and-typegen.md), [ADR-17](ADR-17-router-benchmarks-and-budget.md), [ADR-22](ADR-22-runtime-size-and-performance-budgets.md)
+
+## Context
+
+The packages do their work at run time, and they work without any build step beyond TypeScript:
+
+- The router validates and compiles every route definition when a router is created (`compile()` in `packages/router/src/matcher.ts`).
+- Each injector groups its providers into maps and checks single/multi conflicts when it is created (`createInjector`, `packages/di/src/index.ts`).
+- Form shapes are assembled from `field`, `group`, `record` and the other builders when the form is created (`packages/forms/src/shapes.ts`, `tree.ts`).
+
+The Rust compiler already moves some of this work to build time, as separate features with no shared model:
+
+- the saved route contract, `.joinbud/routes.ts` (`crates/joinbud-analysis/src/routes.rs`, `route_project.rs`, `crates/joinbud-compiler/src/generate.rs`; ADR-15);
+- the `'use joinbud'` component lowering, with `JB-REACT-001` for code outside the subset (`crates/joinbud-analysis/src/transform.rs`);
+- pure-descriptor marking for service pruning, recorded as a decision with a reason (`transform.rs`; ADR-07);
+- Rust compute bindings (`crates/joinbud-analysis/src/compute.rs`; ADR-08).
+
+Two measured gaps point at run-time work a compiler could remove: ADR-22 records the forms trace at 1.5× the React control and an open route-trace gap, and ADR-17 has not yet picked a router budget.
+
+## Decision
+
+### Two modes, one semantics
+
+- **JIT mode** is the run-time path that exists today. It needs no compiler and is the reference implementation. It must keep working for libraries, tests, plain `tsc` users and any code the compiler cannot prove.
+- **AOT mode** is an optimization. The compiler emits **precompiled definitions**: plain data or plain JavaScript that a package consumes through a versioned interface instead of building the same structure at run time.
+- **Fallback is per unit.** A route tree, provider array, component or form shape that the compiler cannot prove stays on the JIT path. The rest of the application is unaffected. The fallback is recorded with its reason, in the same style as ADR-07's `pure-descriptor` and `retain` decisions.
+- **Parity rule.** AOT never changes behavior. Every AOT unit ships with a parity suite that runs the same fixtures in JIT and AOT mode and compares outputs, errors and cleanup order. A mismatch is a bug in the AOT path.
+
+### Defaults and controls
+
+| Command                   | Mode                                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `joinbud dev`             | JIT, so an edit never waits on a full AOT pass. Live route edits and hot service replacement (ADR-10) remain the development loop. |
+| `joinbud build`           | AOT for every enabled area, JIT fallback per unit                                                                                  |
+| No plugin, or plain `tsc` | JIT                                                                                                                                |
+
+- The Vite and Bun plugins take `aot: true | false | { router?, di?, components?, forms? }`. `true` is the build default.
+- `joinbud analyze` and `--json` list each unit with `mode: "aot" | "jit"`, the area, the source location and, for JIT, the reason.
+- A precompiled definition carries a format version. A runtime that does not recognize the version uses the JIT path and reports it in development, so a mismatched compiler and runtime still produce a working build.
+
+### What gets AOT, in order
+
+| Order | Area       | AOT output                                                                                                                                                                              | JIT path it replaces                        | Builds on                        |
+| ----- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------- |
+| 1     | Router     | A validated route table and segment matcher with decoded query codecs, generated with the route contract. Invalid declarations become build errors instead of `RouteError`s at startup. | `compile()` and recognition in `matcher.ts` | ADR-15 contract, `generate.rs`   |
+| 2     | DI         | For provider arrays declared as module constants: the pre-grouped provider table, build-time missing-provider, single/multi and cycle diagnostics, and wider pruning.                   | Grouping and checks in `createInjector`     | ADR-07 decisions, `transform.rs` |
+| 3     | Components | A wider `'use joinbud'` subset: lists, more conditional shapes and more local bindings, still with `JB-REACT-001` for the rest.                                                         | Explicit hooks written by hand              | `transform.rs`                   |
+| 4     | Forms      | Precompiled shape trees and validator tables for shapes built from constants.                                                                                                           | Shape assembly in `shapes.ts` and `tree.ts` | ADR-04 form model                |
+| —     | Signals    | None. Dependency tracking is dynamic by design (ADR-02), and the graph depends on which branches run. Signals stay JIT.                                                                 | —                                           | —                                |
+
+The order follows evidence: the router has the open budget and trace items, DI moves errors from run time to build time, the component transform already exists, and forms have the largest measured gap but the hardest proof.
+
+### Receipt fields
+
+Each AOT unit adds one entry to the build receipt read by `joinbud analyze`:
+
+```json
+{
+  "area": "router",
+  "unit": "src/routes.ts#appRoutes",
+  "mode": "aot",
+  "format": 1,
+  "reason": null
+}
+```
+
+A JIT fallback has `"mode": "jit"` and a `reason` such as `"computed route path"` or `"provider array built at run time"`.
+
+## Native direction
+
+Not decided here; recorded so the interface stays usable for it.
+
+- Precompiled definitions are data or JavaScript, so the JoinBud Native worker receives the AOT benefits with no extra work.
+- A later record can add a **Rust emitter** for proven pure units, such as the route matcher, form validators and pure `computed` functions, linked through the compute ABI (ADR-08) into `compute-server` or the host. The worker's JavaScript stays the JIT fallback, and the parity rule applies across languages.
+- Whether React component code itself can move to Rust is out of scope; it is not proposed.
+
+## Rollout
+
+Each step is a separate change with its own evidence; see the [roadmap](../../ROADMAP.md#aot-and-jit-modes).
+
+1. **A0** — the `aot` option, the receipt fields, version handling and an empty parity harness.
+2. **A1** — router AOT, measured against the ADR-17 and ADR-22 router items.
+3. **A2** — DI AOT diagnostics and pruning.
+4. **A3** — the wider component subset.
+5. **A4** — forms AOT, measured against the ADR-22 forms trace.
+6. **B** — the native Rust emitter, under its own ADR.
+
+## Alternatives considered
+
+- **AOT only, like Angular's removal of its JIT compiler.** Rejected: the packages are documented to work without a build step, and libraries, tests and SSR hosts rely on that.
+- **AOT in development too.** Deferred: it would slow every save. Revisit once A1 measures the cost of an incremental AOT pass.
+- **A runtime JIT that generates code on first use (`new Function`).** Rejected: it breaks content-security policies, makes behavior depend on warm-up and adds little over the engine's own JIT.
+
+## Consequences
+
+- Two paths must stay equal; the parity suites are the cost of that.
+- Build errors replace some run-time errors only in AOT builds, so the same mistake is reported earlier in `build` than in `dev`. `joinbud check` runs the AOT diagnostics to close that gap.
+- Receipts grow by one entry per unit.
+
+## Open questions
+
+- Should `joinbud check` fail on JIT fallbacks in areas the project marks as required?
+- How far should the component subset grow before it conflicts with React Compiler (see `docs/compiler.md`)?
+- Format versioning: one version for all areas, or one per area?
+
+## Evidence
+
+A0 (the shared settings, report entry and parity harness) is implemented; no area emits units yet, so the record stays Proposed.
+
+- `packages/compiler/src/aot.ts`: `aotAreas`, `aotReport`, `aotFormat` and the `AotOption`, `AotUnit` and `AotReport` types. `@joinbud/vite` and `@joinbud/bun` take `aot`, reject an unknown area when the plugin is created, and write `aot` into `joinbud/compiler-report.json`.
+- `joinbud analyze` prints an **Ahead-of-time compilation** section (`aot_text` in `crates/joinbud-cli/src/app.rs`); `--json` carries it under `buildReport.aot`.
+- `tests/aot-parity.ts` is the parity harness. `bun test tests/aot.test.ts` covers option resolution, report sorting and filtering, and mismatch detection including errors. `tests/compiler-bun.test.ts` checks the report entry of a real Bun build. `cargo test -p joinbud-cli analyze_lists_aot_areas` checks the text output.
+
+A1 (router) is in progress:
+
+- `.joinbud/routes.ts` exports `routeTable` (`{ format: 1, patterns }`, local path segments by route ID). Generation checks each path with the router's segment rules and fails with `JB-ROUTE-003` (`pattern` in `crates/joinbud-compiler/src/generate.rs`). The route generation reply lists the IDs, and both plugins report one `router` unit per ID.
+- `createRouteMatcher(routes, { routeTable })` reuses a checked pattern only when it still equals the route's `path`. An unknown `format` warns once and the router validates at run time. Parameter, wildcard, outlet and query checks always run at run time.
+- `@joinbud/vite` drops the table in development and when `aot.router` is off; `@joinbud/bun` drops it when `aot.router` is off.
+- `bun test tests/aot-router.test.ts` runs recognition and link fixtures (params, query, outlets, lazy children, wildcard, errors) in both modes, plus stale-entry, unknown-format and generation checks. `tests/compiler-routes.test.ts` checks the report units and that a production bundle keeps the table.
+- Measured on 300 routes: creating the router takes about 0.08 ms, recognition and links about 9 µs each. The table moves errors to build time but saves almost no run time. A speed gain would have to come from a precompiled recognition index, which is still open along with the paired route-trace run.
+
+This record becomes Accepted per area when that area's parity suite and benchmark pass.

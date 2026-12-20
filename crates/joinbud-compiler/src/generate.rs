@@ -58,6 +58,8 @@ struct Build {
     /// (owner outlet, root pattern) prevents mixing two authoring modes over the same root mount.
     mounts: BTreeSet<(String, String)>,
     lazy: BTreeMap<String, Vec<String>>,
+    /// Validated local path segments by route ID, emitted as `routeTable` (ADR-23).
+    table: BTreeMap<String, Vec<String>>,
     directories: BTreeMap<PathBuf, Vec<PathBuf>>,
     bytes: usize,
     /// File-authored routes in emission order: (id, path, outlet).
@@ -87,6 +89,35 @@ fn list(dir: &Path) -> io::Result<Vec<PathBuf>> {
     paths.sort();
     Ok(paths)
 }
+/// Split and validate an authored local path with the router's own rules, so an invalid
+/// declaration fails the build instead of router creation.
+fn pattern(id: &str, path: &str) -> io::Result<Vec<String>> {
+    let parts: Vec<String> = if path.is_empty() {
+        Vec::new()
+    } else {
+        path.split('/').map(str::to_owned).collect()
+    };
+    for part in &parts {
+        let reason = if part.is_empty() {
+            "empty-path-segment"
+        } else if part == "." || part == ".." {
+            "dot-segment"
+        } else if part.contains('\\') || part.chars().any(|c| (c as u32) < 32 || c as u32 == 127) {
+            "invalid-character"
+        } else if part == "**" && parts.len() != 1 {
+            "invalid-wildcard"
+        } else if part == ":" {
+            "invalid-path-parameter"
+        } else {
+            continue;
+        };
+        return Err(err(format!(
+            "JB-ROUTE-003: route '{id}' has invalid path '{path}' ({reason})"
+        )));
+    }
+    Ok(parts)
+}
+
 fn segment(name: &str) -> io::Result<String> {
     if let Some(param) = name.strip_prefix('[').and_then(|n| n.strip_suffix(']')) {
         if !param.is_empty()
@@ -260,6 +291,7 @@ impl Build {
                 outlet: outlet.into(),
             });
             self.base.push(full);
+            self.table.insert(id.clone(), pattern(&id, path)?);
             properties.extend([format!("id: {}", q(&id)), format!("path: {}", q(path))]);
             if outlet != "primary" {
                 properties.push(format!("outlet: {}", q(outlet)))
@@ -271,6 +303,7 @@ impl Build {
             if let Some(f) = page {
                 let child = format!("{id}.index");
                 self.add_id(&child)?;
+                self.table.insert(child.clone(), Vec::new());
                 self.listed.push(FileRoute {
                     id: child.clone(),
                     path: self.full(""),
@@ -370,6 +403,8 @@ pub struct Generation {
     pub revision: String,
     /// Relative source and directory paths a development host should watch.
     pub watch: Vec<String>,
+    /// Route IDs in the emitted `routeTable`, for the AOT report.
+    pub routes: Vec<String>,
 }
 /// Generate or check the package's configured route model. Only the generated module is replaced.
 /// An existing file without the compiler ownership header is always preserved.
@@ -449,6 +484,9 @@ pub fn routes(root: &Path, check: bool) -> io::Result<Generation> {
         }
         for r in &tree.routes {
             build.add_id(&r.id.value)?;
+            build
+                .table
+                .insert(r.id.value.clone(), pattern(&r.id.value, &r.pattern)?);
             if r.root {
                 let _ = build.mount(&r.outlet, r.path.trim_start_matches('/'));
             }
@@ -551,10 +589,13 @@ export type ResolveFn<Id extends RouteId, Value> = RouteResolver<RouteMatchFor<t
 export const lazyAncestors = {} as const;
 /** Vite development invalidation for navigation. Absent in production and on the server. */
 export let routeGenerationSignal: AbortSignal | undefined;
+/** Route patterns the compiler validated, for `createRouteMatcher(routes, {{ routeTable }})` (ADR-23). */
+export const routeTable = {{ format: 1, patterns: {} }} as const;
 "#,
         build.imports.join("\n"),
         rows.join(",\n"),
-        serde_json::to_string(&build.lazy)?
+        serde_json::to_string(&build.lazy)?,
+        serde_json::to_string(&build.table)?
     );
     let mut hash = Sha256::new();
     hash.update(HEADER.as_bytes());
@@ -620,5 +661,10 @@ export let routeGenerationSignal: AbortSignal | undefined;
         .chain(build.directories.keys())
         .map(|p| relative(&root, p))
         .collect::<io::Result<Vec<_>>>()?;
-    Ok(Generation { revision, watch })
+    let routes = build.table.into_keys().collect();
+    Ok(Generation {
+        revision,
+        watch,
+        routes,
+    })
 }

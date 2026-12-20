@@ -1,6 +1,6 @@
 # Architecture decision records
 
-PRD v1.4 §23.2 requires twenty ADRs before dependent code. ADR-01 to ADR-20 follow that list in order. ADR-21 and ADR-22 are supplementary records for repository-shape deviations (§5.1–5.2) and the §19.5 runtime budgets.
+PRD v1.4 §23.2 requires twenty ADRs before dependent code. ADR-01 to ADR-20 follow that list in order. ADR-21 and ADR-22 are supplementary records for repository-shape deviations (§5.1–5.2) and the §19.5 runtime budgets. ADR-23 records the AOT and JIT strategy added after 0.4.0.
 
 Status rules used here:
 
@@ -33,6 +33,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [20](ADR-20-editor-budgets.md)                       | Editor latency and memory budgets                                     | Proposed                                |
 | [21](ADR-21-repository-shape-deviations.md)          | Deviations from PRD §5.1–5.2                                          | Mixed                                   |
 | [22](ADR-22-runtime-size-and-performance-budgets.md) | Runtime size and performance budgets (§19.5)                          | Proposed                                |
+| [23](ADR-23-aot-and-jit-modes.md)                    | AOT and JIT modes for the framework                                   | Proposed (strategy)                     |
 
 ## Changing a decision
 

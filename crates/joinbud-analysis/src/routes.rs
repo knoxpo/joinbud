@@ -35,6 +35,8 @@ pub struct Route {
     pub id: Literal,
     /// Effective pattern including inline parent paths.
     pub path: String,
+    /// Path exactly as authored on this declaration.
+    pub pattern: String,
     /// Parent-owned outlet, defaulting to primary.
     pub outlet: String,
     /// Query keys declared here or inherited from inline parents.
@@ -240,6 +242,7 @@ fn declarations(
             id: id.clone(),
             lazy_ancestors: Vec::new(),
             path: format!("/{path}"),
+            pattern: pattern.value.clone(),
             outlet: field_literal(&fields, "outlet").map_or_else(|| "primary".into(), |v| v.value),
             query: query.clone(),
             docs,

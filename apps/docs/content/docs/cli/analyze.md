@@ -19,6 +19,8 @@ joinbud analyze [--json] [--target web|native] [--entry FILE] [--native-module <
 
 Lists every file of the last production build with its size in bytes and why it is included, followed by the compiler's provider decisions from the build report and from the current sources. `--json` prints the same data as JSON, plus the sizes of the native executables. Run [`joinbud build`](build.md) first.
 
+When the build's compiler report has an `aot` entry, the report adds an **Ahead-of-time compilation** section: the format version and the areas compiled ahead of time, then each unit with `aot` or `jit` and, for `jit`, why it fell back. `--json` has the entry under `buildReport.aot`.
+
 When the build has a compute manifest (`joinbud/compute-manifest.json`), the report ends with a **Compute** section: the target, one line for the module and one for the native executable if there is one (file, size, the start of its SHA-256, the Rust toolchain), then each linked function with the reason it was kept. `--json` has the whole manifest under `compute`; the key is `null` for a build without compute. Only the file is read; no Rust tool runs.
 
 ## Native target

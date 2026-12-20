@@ -306,5 +306,5 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [Signals](https://joinbud.knoxpo.com/docs/signals.md), [dependency injection](https://joinbud.knoxpo.com/docs/dependency-injection.md) and [React](https://joinbud.knoxpo.com/docs/react.md).
 - [State and data](https://joinbud.knoxpo.com/docs/resources.md): stores, resources, actions and the HTTP client.
 - [Forms](https://joinbud.knoxpo.com/docs/forms.md), [routing](https://joinbud.knoxpo.com/docs/routing.md) and [rendering](https://joinbud.knoxpo.com/docs/rendering.md).
-- [Compared with React and Zustand](https://joinbud.knoxpo.com/docs/compared.md): one app built three ways.
+- [Comparison](https://joinbud.knoxpo.com/docs/compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
 - The API reference has one page per exported symbol, for example [`signal`](https://joinbud.knoxpo.com/docs/api/signals/signal.md), [`service`](https://joinbud.knoxpo.com/docs/api/di/service.md) and [`resource`](https://joinbud.knoxpo.com/docs/api/resource/resource.md).

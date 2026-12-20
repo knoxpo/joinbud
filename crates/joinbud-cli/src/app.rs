@@ -721,6 +721,7 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
         };
         println!("{}", paint.bold("Assets"));
         print_assets(&assets);
+        let emitted_aot = emitted.as_ref().map(|report| report["aot"].clone());
         if let Some(report) = emitted {
             println!(
                 "\n{} {}",
@@ -735,6 +736,10 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
                     paint.dim(&text(&p["reason"]))
                 );
             }
+        }
+        if let Some(aot) = emitted_aot.as_ref().map(aot_text).filter(|t| !t.is_empty()) {
+            println!("\n{}", paint.bold("Ahead-of-time compilation"));
+            print!("{aot}");
         }
         if let Some(report) = compute {
             println!("\n{}", paint.bold("Compute"));
@@ -754,6 +759,43 @@ fn analyze(root: &Path, json_output: bool) -> io::Result<()> {
         }
     }
     Ok(())
+}
+/// The lines under `Ahead-of-time compilation` in `joinbud analyze` (ADR-23): the areas the
+/// build compiled ahead of time, then each unit with its mode and, for a JIT unit, the reason.
+/// A report from a build before ADR-23 has no `aot` entry and prints nothing.
+fn aot_text(aot: &Value) -> String {
+    let Some(areas) = aot["areas"].as_object() else {
+        return String::new();
+    };
+    // ADR-23 order; serde_json sorts object keys.
+    let on: Vec<&str> = ["router", "di", "components", "forms"]
+        .into_iter()
+        .filter(|area| areas.get(*area).and_then(Value::as_bool) == Some(true))
+        .collect();
+    let mut lines = format!(
+        "  format {}  areas {}\n",
+        aot["format"],
+        if on.is_empty() {
+            "none".to_owned()
+        } else {
+            on.join(", ")
+        }
+    );
+    for unit in aot["units"].as_array().into_iter().flatten() {
+        let (Some(area), Some(name), Some(mode)) = (
+            unit["area"].as_str(),
+            unit["unit"].as_str(),
+            unit["mode"].as_str(),
+        ) else {
+            continue;
+        };
+        lines += &format!("  {mode} {area} {name}");
+        if let Some(reason) = unit["reason"].as_str() {
+            lines += &format!("  {reason}");
+        }
+        lines += "\n";
+    }
+    lines
 }
 /// The compute manifest of the completed build, when the application has Rust compute.
 /// Only a file is read: an application without compute never runs cargo or rustup (A-96).
@@ -1202,5 +1244,25 @@ mod tests {
         );
         assert_eq!(compute_text(&json!({})), "");
         let _ = fs::remove_dir_all(&dist);
+    }
+
+    #[test]
+    fn analyze_lists_aot_areas_and_units_with_fallback_reasons() {
+        let aot = json!({"format":1,
+        "areas":{"router":true,"di":true,"components":false,"forms":true},
+        "units":[
+            {"area":"router","unit":"src/routes.ts#appRoutes","mode":"aot","format":1,"reason":null},
+            {"area":"di","unit":"src/app.ts#providers","mode":"jit","format":1,"reason":"provider array built at run time"},
+            {"area":"forms"}
+        ]});
+        assert_eq!(
+            aot_text(&aot),
+            "  format 1  areas router, di, forms\n  aot router src/routes.ts#appRoutes\n  jit di src/app.ts#providers  provider array built at run time\n"
+        );
+        assert_eq!(
+            aot_text(&json!({"format":1,"areas":{"router":false},"units":[]})),
+            "  format 1  areas none\n"
+        );
+        assert_eq!(aot_text(&Value::Null), "");
     }
 }

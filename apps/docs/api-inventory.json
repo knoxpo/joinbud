@@ -166,6 +166,150 @@
     "examples": []
   },
   {
+    "name": "AotArea",
+    "description": "A part of the framework that can be compiled ahead of time.",
+    "signature": "export type AotArea = 'router' | 'di' | 'components' | 'forms';",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "aotAreaNames",
+    "description": "Every AOT area, in the order ADR-23 rolls them out.",
+    "signature": "aotAreaNames: readonly AotArea[]",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "aotAreas",
+    "description": "Resolve the `aot` plugin option into one switch per area.",
+    "signature": "export declare function aotAreas(option?: AotOption): Record<AotArea, boolean>;",
+    "notes": [
+      "@param option - The option as the application wrote it.",
+      "@throws When the option names an unknown area or a value that is not a boolean."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "aotFormat",
+    "description": "Version of the precompiled definitions a compiler emits. A runtime that does not recognize\nthe version uses its JIT path instead, so a mismatched compiler and runtime still work.",
+    "signature": "aotFormat = 1",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "AotOption",
+    "description": "Which areas a production build compiles ahead of time: `true` (the default) for all of them,\n`false` for none, or an object that turns single areas off or on. An area left out of the\nobject keeps the default, so `{ forms: false }` compiles everything except forms.",
+    "signature": "export type AotOption = boolean | Partial<Record<AotArea, boolean>>;",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "aotReport",
+    "description": "Build the `aot` entry of the compiler report. Units of a disabled area are dropped.",
+    "signature": "export declare function aotReport(option: AotOption | undefined, units?: readonly AotUnit[]): AotReport;",
+    "notes": [
+      "@param option - The `aot` plugin option.",
+      "@param units - The units the enabled areas found."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "AotReport",
+    "description": "The `aot` entry of `joinbud/compiler-report.json`.",
+    "signature": "export interface AotReport {\n    format: number;\n    areas: Record<AotArea, boolean>;\n    units: AotUnit[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "format",
+        "description": "{@link aotFormat} of this compiler.",
+        "signature": "format: number;",
+        "notes": []
+      },
+      {
+        "name": "areas",
+        "description": "Which areas this build compiled ahead of time.",
+        "signature": "areas: Record<AotArea, boolean>;",
+        "notes": []
+      },
+      {
+        "name": "units",
+        "description": "Every unit an enabled area found, sorted by area and then unit.",
+        "signature": "units: AotUnit[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "AotUnit",
+    "description": "How one unit, such as a route tree or a provider list, was built.",
+    "signature": "export interface AotUnit {\n    area: AotArea;\n    unit: string;\n    mode: 'aot' | 'jit';\n    format: number;\n    reason: string | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "area",
+        "description": "The area the unit belongs to.",
+        "signature": "area: AotArea;",
+        "notes": []
+      },
+      {
+        "name": "unit",
+        "description": "Package-relative module and local declaration, for example `src/routes.ts#appRoutes`.",
+        "signature": "unit: string;",
+        "notes": []
+      },
+      {
+        "name": "mode",
+        "description": "`aot` when the build ships a precompiled definition, `jit` when the runtime builds it.",
+        "signature": "mode: 'aot' | 'jit';",
+        "notes": []
+      },
+      {
+        "name": "format",
+        "description": "{@link aotFormat} of the precompiled definition.",
+        "signature": "format: number;",
+        "notes": []
+      },
+      {
+        "name": "reason",
+        "description": "Why the unit stayed on JIT; `null` for an AOT unit.",
+        "signature": "reason: string | null;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
     "name": "ApiErrorCode",
     "description": "Failure codes shared by both transports: `NOT_FOUND`, `INVALID_INPUT`, `UNAUTHORIZED`,\n`FORBIDDEN`, `CANCELLED`, `DEADLINE_EXCEEDED`, `INTERNAL` and `UNAVAILABLE`. Each code has one\nfixed message.",
     "signature": "export type ApiErrorCode = keyof typeof messages;",
@@ -761,6 +905,12 @@
         "name": "computeOptimize",
         "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
         "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
+        "notes": []
+      },
+      {
+        "name": "aot",
+        "description": "Which framework areas a production build compiles ahead of time (ADR-23): `true` (the\ndefault) for all, `false` for none, or `{ router, di, components, forms }` to switch single\nareas. Bun's development server always uses the run-time (JIT) path. The build records each\nunit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.",
+        "signature": "aot?: AotOption;",
         "notes": []
       }
     ],
@@ -5596,7 +5746,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Bun build.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n    computeOptimize?: ComputeCompileOptions['optimize'];\n    aot?: AotOption;\n}",
     "notes": [],
     "packageName": "@joinbud/bun",
     "interfaceTable": true,
@@ -5643,6 +5793,12 @@
         "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
         "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
         "notes": []
+      },
+      {
+        "name": "aot",
+        "description": "Which framework areas a production build compiles ahead of time (ADR-23): `true` (the\ndefault) for all, `false` for none, or `{ router, di, components, forms }` to switch single\nareas. Bun's development server always uses the run-time (JIT) path. The build records each\nunit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.",
+        "signature": "aot?: AotOption;",
+        "notes": []
       }
     ],
     "examples": []
@@ -5650,7 +5806,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Vite project.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean | {\n        target: string;\n    };\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean | {\n        target: string;\n    };\n    computeOptimize?: ComputeCompileOptions['optimize'];\n    aot?: AotOption;\n}",
     "notes": [],
     "packageName": "@joinbud/vite",
     "interfaceTable": true,
@@ -5690,6 +5846,12 @@
         "name": "computeOptimize",
         "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. The manifest records its version. Off by\ndefault; when asked for and missing, the build fails.",
         "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
+        "notes": []
+      },
+      {
+        "name": "aot",
+        "description": "Which framework areas a production build compiles ahead of time (ADR-23): `true` (the\ndefault) for all, `false` for none, or `{ router, di, components, forms }` to switch single\nareas. The development server always uses the run-time (JIT) path. The build records each\nunit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.",
+        "signature": "aot?: AotOption;",
         "notes": []
       }
     ],
@@ -11085,7 +11247,7 @@
   {
     "name": "RouteGeneration",
     "description": "Successful publication of a saved route generation.",
-    "signature": "export interface RouteGeneration {\n    revision: string;\n    watch: readonly string[];\n}",
+    "signature": "export interface RouteGeneration {\n    revision: string;\n    watch: readonly string[];\n    routes: readonly string[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -11101,6 +11263,12 @@
         "name": "watch",
         "description": "Package-relative files and directories to watch for regeneration.",
         "signature": "watch: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "routes",
+        "description": "Route IDs in the generated `routeTable` (ADR-23).",
+        "signature": "routes: readonly string[];",
         "notes": []
       }
     ],
@@ -11449,7 +11617,7 @@
   {
     "name": "RouterOptions",
     "description": "Static root identity and optional lazy-route hints for cold ID-based URL construction.",
-    "signature": "export interface RouterOptions {\n    readonly rootId: string;\n    readonly lazyAncestors?: Readonly<Record<string, readonly string[]>>;\n}",
+    "signature": "export interface RouterOptions {\n    readonly rootId: string;\n    readonly lazyAncestors?: Readonly<Record<string, readonly string[]>>;\n    readonly routeTable?: RouteTable;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -11465,6 +11633,12 @@
         "name": "lazyAncestors",
         "description": "Map each known lazy target to its enclosing lazy declaration IDs, outermost first.",
         "signature": "readonly lazyAncestors?: Readonly<Record<string, readonly string[]>>;",
+        "notes": []
+      },
+      {
+        "name": "routeTable",
+        "description": "Compiler-validated patterns from the generated `routeTable` export (ADR-23). Declarations it\ndoes not list, or whose path changed since generation, are validated at run time.",
+        "signature": "readonly routeTable?: RouteTable;",
         "notes": []
       }
     ],
@@ -11638,6 +11812,44 @@
     "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
+    "name": "RouteTable",
+    "description": "Route patterns the compiler split and validated ahead of time.",
+    "signature": "export interface RouteTable {\n    readonly format: number;\n    readonly patterns: Readonly<Record<string, readonly string[]>>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "format",
+        "description": "Table format. The router ignores a table whose format it does not know.",
+        "signature": "readonly format: number;",
+        "notes": []
+      },
+      {
+        "name": "patterns",
+        "description": "Local path segments by route ID.",
+        "signature": "readonly patterns: Readonly<Record<string, readonly string[]>>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "routeTableJit",
+    "description": "Replace the `routeTable` export of a generated `.joinbud/routes.ts` with `undefined`, so the\nrouter validates every route at run time (JIT). Used when the router area is off and in dev.",
+    "signature": "export declare function routeTableJit(code: string): {\n    start: number;\n    end: number;\n    text: string;\n} | undefined;",
+    "notes": [
+      "@param code - The text of `.joinbud/routes.ts`.",
+      "@returns The span to replace and its JIT text, or `undefined` when the module has no table."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
     "name": "RouteTarget",
     "description": "Typed navigation inputs for this tree, including inherited path parameters and query codecs.",
     "signature": "export type RouteTarget<Routes extends readonly RouteDefinition[]> = Target<Entry<Routes[number]>>;",
@@ -11689,6 +11901,17 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "routeUnits",
+    "description": "Report units for the routes the compiler emitted in `routeTable`.",
+    "signature": "export declare function routeUnits(ids: readonly string[]): AotUnit[];",
+    "notes": ["@param ids - Route IDs from the route generation."],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
   },
   {
     "name": "RouteUrl",

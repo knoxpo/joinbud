@@ -5,6 +5,11 @@ import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
   buildComputeEntry,
+  type AotOption,
+  aotAreas,
+  aotReport,
+  routeTableJit,
+  routeUnits,
   type CompilerOptions,
   type ComputeCompileOptions,
   type ComputeCrate,
@@ -77,6 +82,13 @@ export interface JoinbudOptions {
    * default; when asked for and missing, the build fails.
    */
   computeOptimize?: ComputeCompileOptions['optimize'];
+  /**
+   * Which framework areas a production build compiles ahead of time (ADR-23): `true` (the
+   * default) for all, `false` for none, or `{ router, di, components, forms }` to switch single
+   * areas. The development server always uses the run-time (JIT) path. The build records each
+   * unit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.
+   */
+  aot?: AotOption;
 }
 
 const computePrefix = 'virtual:joinbud/compute/';
@@ -177,6 +189,7 @@ function apply(source: string, edits: readonly SourceEdit[], id: string) {
  * @returns A Vite plugin owning one persistent compiler session per environment.
  */
 export function joinbud(options: JoinbudOptions = {}): Plugin {
+  const aot = aotAreas(options.aot); // Reject a misspelt area when the config loads, not at the end of a build.
   const envs = new Map<string, ReturnType<typeof open>>();
   const watched = new Set<string>();
   let pendingEdit = 0;
@@ -304,6 +317,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       host,
       schedule,
       routeGeneration: null as string | null,
+      routeIds: [] as readonly string[],
       build: host.beginBuild(),
       compute: new Map<string, ComputeCrate>(),
       artifact: undefined as Artifact | undefined,
@@ -329,6 +343,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
     const build = s.build;
     const g = await s.schedule(() => s.host.generateRoutes(root, build));
     s.routeGeneration = g.revision;
+    s.routeIds = g.routes;
     for (const f of g.watch) {
       const p = resolve(root, f);
       watched.add(p);
@@ -518,8 +533,11 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 : 'const targetPolicies = {};'),
           );
         }
+        // ADR-23: development and a build with the router area off validate routes at run time.
+        const jit = (!aot.router || this.environment.mode === 'dev') && routeTableJit(code);
+        if (jit) source.overwrite(jit.start, jit.end, jit.text);
         if (client && this.environment.mode === 'dev') source.append(routeUpdates);
-        else if (!marker) return null;
+        else if (!marker && !jit) return null;
         return { code: source.toString(), map: source.generateMap({ source: id, hires: true }) };
       }
       if (
@@ -679,6 +697,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 generation: state(this.environment.name).build,
                 routeGeneration: state(this.environment.name).routeGeneration,
                 providers,
+                aot: aotReport(options.aot, routeUnits(state(this.environment.name).routeIds)),
               },
               null,
               2,

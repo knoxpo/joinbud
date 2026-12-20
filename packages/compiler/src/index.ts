@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { digest, prepareRequest, Transport } from './transport.ts';
 
+export * from './aot.ts';
 export * from './compute.ts';
 
 /** Runtime target that owns an independent revision stream for a source. */
@@ -84,6 +85,8 @@ export interface RouteGeneration {
   revision: string;
   /** Package-relative files and directories to watch for regeneration. */
   watch: readonly string[];
+  /** Route IDs in the generated `routeTable` (ADR-23). */
+  routes: readonly string[];
 }
 
 /**
@@ -379,18 +382,20 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         sourceRevision: 0,
         buildGeneration,
       });
-      const { revision, watch } = result;
+      const { revision, watch, routes } = result;
       if (
         typeof revision !== 'string' ||
         !/^[0-9a-f]{64}$/.test(revision) ||
         !Array.isArray(watch) ||
-        !watch.every((p) => typeof p === 'string')
+        !watch.every((p) => typeof p === 'string') ||
+        !Array.isArray(routes) ||
+        !routes.every((id) => typeof id === 'string')
       ) {
         const error = new Error('Malformed compiler route generation');
         transport.stop(error);
         throw error;
       }
-      return { revision, watch };
+      return { revision, watch, routes };
     },
     async discoverCompute(root, buildGeneration) {
       const { result, transport } = await execute('computeDiscover', {

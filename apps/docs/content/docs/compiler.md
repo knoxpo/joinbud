@@ -73,6 +73,12 @@ Creating a top-level token, service or `computed` runs nothing, so the compiler 
 
 ::example compiler-build#providers
 
+## Ahead-of-time compilation
+
+The `aot` option of the [Vite](vite.md#configure) and [Bun](bun.md) plugins selects which framework areas a production build compiles ahead of time: `router`, `di`, `components` and `forms`. The run-time path every package already has stays the reference, and anything the compiler cannot prove stays on it, unit by unit, with the reason in `joinbud/compiler-report.json` and in [`joinbud analyze`](cli/analyze.md). The strategy is ADR-23 in the repository. Today the router area emits code: the generated [route table](routing/generated-routes.md#what-the-generator-produces), with one report unit per route.
+
+::example compiler-aot#aot
+
 ## Hot service replacement
 
 When you edit a service during development, a full reload loses the page's state: form drafts, open panels, counters. Hot service replacement swaps the service's code in place instead. It needs the Vite development server.
