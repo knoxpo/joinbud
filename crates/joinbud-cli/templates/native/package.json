@@ -1,0 +1,19 @@
+{
+  "name": "joinbud-native-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "joinbud": {
+    "target": "native",
+    "entry": "src/App.tsx"
+  },
+  "dependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  },
+  "overrides": {}
+}

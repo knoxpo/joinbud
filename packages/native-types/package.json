@@ -3,6 +3,13 @@
   "version": "0.2.0",
   "description": "TypeScript contracts for the JoinBud Native GPUI host and renderer",
   "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/native-types"
+  },
+  "homepage": "https://joinbud.knoxpo.com/docs/native/",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
   "type": "module",
   "exports": {
     ".": {
@@ -27,5 +34,9 @@
     "@types/react": {
       "optional": true
     }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

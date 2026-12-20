@@ -3,6 +3,13 @@
   "version": "0.2.0",
   "description": "Versioned Node and npm compatibility evidence for JoinBud Native",
   "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/native-compat"
+  },
+  "homepage": "https://joinbud.knoxpo.com/docs/native/",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -22,5 +29,9 @@
     "README.md",
     "LICENSE-MIT",
     "LICENSE-APACHE"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

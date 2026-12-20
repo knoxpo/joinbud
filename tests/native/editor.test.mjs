@@ -51,7 +51,7 @@ test('CLI and editor diagnostics agree and an unsaved edit clears the error', {
     writeFile(native, broken),
   ]);
 
-  const args = ['App.ts', '--native', 'subtotal.ts'];
+  const args = ['App.ts', '--native-module', 'subtotal.ts'];
   const analysis = spawnSync(process.execPath, [cli, 'analyze', ...args, '--json'], {
     cwd: root,
     encoding: 'utf8',

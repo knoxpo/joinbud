@@ -89,7 +89,7 @@ export async function runNativeDesktop(
   const args = [await nativeCli(), command];
   if (command !== 'run') {
     args.push(desktop.entry);
-    if (desktop.native) args.push('--native', desktop.native);
+    if (desktop.native) args.push('--native-module', desktop.native);
     if (options.json) args.push('--json');
   }
 

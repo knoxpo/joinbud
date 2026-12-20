@@ -259,7 +259,7 @@ async function run() {
 }
 
 const usage =
-  'Usage: joinbud-native <build|analyze|dev|lsp> <entry> [--native <module.ts>] | joinbud-native run';
+  'Usage: joinbud-native <build|analyze|dev|lsp> <entry> [--native-module <module.ts>] | joinbud-native run';
 
 async function main(args: string[]) {
   const [verb, ...rest] = args;
@@ -270,11 +270,20 @@ async function main(args: string[]) {
   if (!verb || !['build', 'analyze', 'dev', 'lsp'].includes(verb)) throw new Error(usage);
   const { positionals, values } = parseArgs({
     args: rest,
-    options: { native: { type: 'string' }, json: { type: 'boolean' } },
+    options: {
+      'native-module': { type: 'string' },
+      // Deprecated spelling of --native-module, accepted for one release.
+      native: { type: 'string' },
+      json: { type: 'boolean' },
+    },
     allowPositionals: true,
   });
   if (positionals.length !== 1 || (values.json && verb !== 'analyze')) throw new Error(usage);
-  const project = projectFiles(root, positionals[0], values.native);
+  if (values.native !== undefined && values['native-module'] !== undefined)
+    throw new Error('Pass --native-module once; --native is its old name');
+  if (values.native !== undefined && verb !== 'lsp')
+    console.error('--native is deprecated; use --native-module');
+  const project = projectFiles(root, positionals[0], values['native-module'] ?? values.native);
 
   if (verb === 'lsp') {
     const { runLanguageServer } = await import('./lsp.ts');

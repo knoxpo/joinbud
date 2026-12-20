@@ -10,14 +10,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@joinbud/di": "^0.1.1",
-    "@joinbud/forms": "^0.1.1",
-    "@joinbud/native": "0.2.10",
+    "@joinbud/di": "^0.2.0",
+    "@joinbud/forms": "^0.2.0",
+    "@joinbud/native": "0.2.0",
     "@joinbud/native-joinbud": "0.2.0",
     "@joinbud/native-react": "0.2.0",
-    "@joinbud/react": "^0.1.1",
-    "@joinbud/router": "^0.1.1",
-    "@joinbud/signals": "^0.1.1",
+    "@joinbud/react": "^0.2.0",
+    "@joinbud/router": "^0.2.0",
+    "@joinbud/signals": "^0.2.0",
     "react": "19.3.1"
   },
   "devDependencies": {

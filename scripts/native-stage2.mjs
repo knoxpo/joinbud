@@ -76,6 +76,20 @@ export async function packNativeTarballs(packageNames = packages, destination = 
         await cp(join(directory, entry), target, { recursive: true });
       }
       for (const license of licenses) await cp(join(root, license), join(staged, license));
+      // The staged copy is outside the workspace, so resolve workspace: ranges as bun pm pack
+      // would inside it.
+      const stagedManifest = await json(join(staged, 'package.json'));
+      for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+        for (const [dependency, range] of Object.entries(stagedManifest[section] ?? {})) {
+          if (!range.startsWith('workspace:')) continue;
+          const { version } = await json(
+            join(root, 'packages', dependency.replace('@joinbud/', ''), 'package.json'),
+          );
+          const kind = range.slice('workspace:'.length);
+          stagedManifest[section][dependency] = kind === '*' ? version : `${kind}${version}`;
+        }
+      }
+      await writeFile(join(staged, 'package.json'), `${JSON.stringify(stagedManifest, null, 2)}\n`);
       const binaries =
         typeof manifest.bin === 'string' ? [manifest.bin] : Object.values(manifest.bin ?? {});
       for (const binary of binaries) await chmod(join(staged, binary), 0o755);

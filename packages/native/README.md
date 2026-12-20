@@ -153,13 +153,13 @@ The preview MSI is unsigned and ships with a SHA-256 checksum.
 
 ## CLI and editor diagnostics
 
-| Command                                                       | Behavior                                                                                                          |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `joinbud-native analyze src/App.tsx --native src/subtotal.ts` | Check the native entry, reachable imports, supported host JSX and styles, and the selected Rust module            |
-| `joinbud-native build src/App.tsx --native src/subtotal.ts`   | Write a fresh build generation and select it after both compilation paths succeed                                 |
-| `joinbud-native run`                                          | Launch the last successful build                                                                                  |
-| `joinbud-native dev src/App.tsx --native src/subtotal.ts`     | Watch the app and update stylesheet-only changes in the running window. Code edits rebuild and restart the window |
-| `joinbud-native lsp src/App.tsx --native src/subtotal.ts`     | Start a stdio language server with the same diagnostics, including unsaved editor buffers                         |
+| Command                                                              | Behavior                                                                                                          |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `joinbud-native analyze src/App.tsx --native-module src/subtotal.ts` | Check the native entry, reachable imports, supported host JSX and styles, and the selected Rust module            |
+| `joinbud-native build src/App.tsx --native-module src/subtotal.ts`   | Write a fresh build generation and select it after both compilation paths succeed                                 |
+| `joinbud-native run`                                                 | Launch the last successful build                                                                                  |
+| `joinbud-native dev src/App.tsx --native-module src/subtotal.ts`     | Watch the app and update stylesheet-only changes in the running window. Code edits rebuild and restart the window |
+| `joinbud-native lsp src/App.tsx --native-module src/subtotal.ts`     | Start a stdio language server with the same diagnostics, including unsaved editor buffers                         |
 
 Both `analyze --json` and the language server expose diagnostic codes, messages, and source locations. Configure an editor LSP client with the local CLI as its executable and the app root as its working directory. The native entry exports the default React component. The JSX runtime supports `div`, `span`, `p`, `strong`, and `button` along with these native desktop elements.
 
@@ -171,7 +171,7 @@ Both `analyze --json` and the language server expose diagnostic codes, messages,
 | `native-table`    | Scrollable uniform list with stable row IDs, keyboard selection, and accessible visible rows |
 | `native-timeline` | Native status timeline with accessible labels and step states                                |
 
-Use `--native` to select one TypeScript module for Rust compilation. It supports one exported function with required `number` parameters from 0 through 1,000,000, and one return expression using parameters, nonnegative safe integer literals, parentheses, addition, and multiplication. Imports in that module and unsafe intermediate values produce source diagnostics. Leave out `--native` for the regular JavaScript compatibility profile.
+Use `--native-module` to select one TypeScript module for Rust compilation. It supports one exported function with required `number` parameters from 0 through 1,000,000, and one return expression using parameters, nonnegative safe integer literals, parentheses, addition, and multiplication. Imports in that module and unsafe intermediate values produce source diagnostics. Leave out `--native-module` for the regular JavaScript compatibility profile.
 
 Tailwind v4 support covers statically enumerable `className` utilities for native layout, spacing, text, colors, and borders, plus literal theme tokens. Import a CSS source containing `@import "tailwindcss";` and supported `@theme` declarations. The CLI reports unsupported classes and CSS with source locations. Use the native JSX runtime with `jsxImportSource: "@joinbud/native-react"` and `@types/react` to check supported JSX and props in TypeScript.
 

@@ -135,8 +135,8 @@ pub(crate) fn help() -> String {
         (
             "Create",
             &[(
-                "create <dir> [--link | --packages DIR]",
-                "Scaffold a new application",
+                "create <dir> [--target native] [--link]",
+                "Scaffold a web or native app (--packages DIR: local archives)",
             )],
         ),
         (
@@ -198,11 +198,26 @@ pub(crate) fn help() -> String {
             ],
         ),
         (
+            "Native desktop (--target native, or set by joinbud create)",
+            &[
+                (
+                    "dev | build | check | analyze",
+                    "Run with the app's @joinbud/native and Node.js 24",
+                ),
+                ("run", "Open the last successful native build"),
+                ("server build <entry>", "Build the native HTTP API server"),
+                (
+                    "server run [--listen ADDR]",
+                    "Run the last server build (default 127.0.0.1:3000)",
+                ),
+            ],
+        ),
+        (
             "Tooling",
             &[
                 (
                     "doctor [--editor]",
-                    "Check Bun, TypeScript, Vite, the compiler and compute tools",
+                    "Check Bun, TypeScript, Vite, the compiler, compute and native tools",
                 ),
                 ("lsp --stdio", "Run the language server for editors"),
                 ("--version", "Print version and build details"),
@@ -279,6 +294,11 @@ mod tests {
             "compute inspect <crate-dir>... [--json]",
             "compute build <crate-dir>... [--out <file>]",
             "lsp --stdio",
+            "create <dir> [--target native]",
+            "dev | build | check | analyze",
+            "run",
+            "server build <entry>",
+            "server run [--listen ADDR]",
         ] {
             assert!(text.contains(command), "help is missing {command}");
         }

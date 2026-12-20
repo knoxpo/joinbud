@@ -31,7 +31,7 @@ export function projectFiles(root: string, entryArg: string, nativeArg?: string)
   }
   if (native && (!native.endsWith('.ts') || native.endsWith('.d.ts') || entry === native)) {
     throw new Error(
-      '--native must select a TypeScript implementation module distinct from the React entry',
+      '--native-module must select a TypeScript implementation module distinct from the React entry',
     );
   }
   return { root, entry, native };

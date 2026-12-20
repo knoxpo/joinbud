@@ -251,6 +251,25 @@ async function verify() {
   run([cli, 'create', app, '--packages', join(first, '.joinbud/packages')], scratch);
   rmSync(first, { recursive: true });
   run([cli, 'create', app], scratch, /existing directories/);
+  // A native desktop app from the same CLI: analysis and TypeScript, no GPUI build here.
+  const desk = join(scratch, 'desk');
+  run([cli, 'create', desk, '--target', 'native'], scratch);
+  const deskManifest = JSON.parse(readFileSync(join(desk, 'package.json'), 'utf8'));
+  assert.deepEqual(deskManifest.joinbud, { entry: 'src/App.tsx', target: 'native' });
+  run(
+    [process.execPath, 'install', '--ignore-scripts', '--cache-dir', join(root, '.cache/bun')],
+    desk,
+  );
+  run([cli, 'check'], desk);
+  assert.equal(run([cli, 'analyze', '--json'], desk).trim(), '[]');
+  run([cli, 'preview'], desk, /use joinbud run/);
+  run([cli, 'dev', '--bundler', 'vite'], desk, /--bundler applies only to web/);
+  run(
+    [cli, 'dev', '--target', 'web', '--native-module', 'x.ts'],
+    desk,
+    /--native-module applies only/,
+  );
+  rmSync(desk, { recursive: true });
   const original = JSON.parse(read('package.json'));
   // A new project carries the agent guide, stamped with the CLI's release.
   assert.match(

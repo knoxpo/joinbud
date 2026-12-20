@@ -3,6 +3,13 @@
   "version": "0.2.0",
   "description": "Optional JoinBud signals, dependency injection, routing and forms for native React apps",
   "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/native-joinbud"
+  },
+  "homepage": "https://joinbud.knoxpo.com/docs/native/",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -16,9 +23,9 @@
     "prepack": "bun run build"
   },
   "peerDependencies": {
-    "@joinbud/forms": "^0.1.1",
-    "@joinbud/react": "^0.1.1",
-    "@joinbud/router": "^0.1.1",
+    "@joinbud/forms": "workspace:^",
+    "@joinbud/react": "workspace:^",
+    "@joinbud/router": "workspace:^",
     "react": "19.3.1"
   },
   "devDependencies": {
@@ -29,5 +36,9 @@
     "README.md",
     "LICENSE-MIT",
     "LICENSE-APACHE"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

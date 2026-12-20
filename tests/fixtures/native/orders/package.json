@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "joinbud-native build src/App.tsx --native src/subtotal.ts",
+    "build": "joinbud-native build src/App.tsx --native-module src/subtotal.ts",
     "start": "joinbud-native run",
-    "dev": "joinbud-native dev src/App.tsx --native src/subtotal.ts",
-    "analyze": "joinbud-native analyze src/App.tsx --native src/subtotal.ts",
+    "dev": "joinbud-native dev src/App.tsx --native-module src/subtotal.ts",
+    "analyze": "joinbud-native analyze src/App.tsx --native-module src/subtotal.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
