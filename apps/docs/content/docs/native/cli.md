@@ -1,41 +1,19 @@
 # Native command line
 
-`joinbud-native` is the command installed by `@joinbud/native`. Run it from the application root with Node.js 24.
+A native app uses the same `joinbud` command as a web app. `joinbud create --target native` records the target and entry in `package.json`, and [`dev`](../cli/dev.md#native-target), [`build`](../cli/build.md#native-target), [`run`](../cli/run.md), [`check`](../cli/check.md#native-target), [`analyze`](../cli/analyze.md#native-target), [`doctor`](../cli/doctor.md#native-target) and [`lsp`](../cli/lsp.md#native-target) follow it. See [Targets](../cli/index.md#targets).
 
-| Command                                                          | What it does                                       |
-| ---------------------------------------------------------------- | -------------------------------------------------- |
-| `joinbud-native analyze <entry> [--native <module.ts>] [--json]` | Check the entry and everything it imports          |
-| `joinbud-native build <entry> [--native <module.ts>]`            | Analyze, then build a new generation and select it |
-| `joinbud-native run`                                             | Open the last successful build                     |
-| `joinbud-native dev <entry> [--native <module.ts>]`              | Build, open the window, and rebuild on changes     |
-| `joinbud-native lsp <entry> [--native <module.ts>]`              | Run a language server on standard input and output |
+| Command                                         | What it does                                       |
+| ----------------------------------------------- | -------------------------------------------------- |
+| `joinbud analyze [--json]`                      | Check the entry and everything it imports          |
+| `joinbud build`                                 | Analyze, then build a new generation and select it |
+| `joinbud run`                                   | Open the last successful build                     |
+| `joinbud dev`                                   | Build, open the window, and rebuild on changes     |
+| `joinbud lsp --stdio`                           | Run a language server on standard input and output |
+| `joinbud server build <entry>` and `server run` | Build and run the [HTTP server](server.md)         |
 
-`<entry>` is a `.js`, `.jsx`, `.ts` or `.tsx` file inside the project that default-exports a React component. `--native` selects one TypeScript module to compile to Rust; see [Rust modules](rust-modules.md).
+The entry is a `.js`, `.jsx`, `.ts` or `.tsx` file inside the project that default-exports a React component, named by `joinbud.entry` in `package.json`. `joinbud.nativeModule`, or `--native-module <module.ts>` on the command line, selects one TypeScript module to compile to Rust; see [Rust modules](rust-modules.md). In a web app, add `--target native`, and `--entry FILE` when `package.json` names no entry.
 
-Every command exits with status 1 when analysis or the build fails.
-
-## analyze
-
-Analysis bundles the entry with esbuild and inspects the result. It does not execute your code or your dependencies. It checks:
-
-- that every JSX tag is a [supported element](elements.md);
-- that every `className` is a string literal and every class is in the [supported set](styling.md);
-- that imports are usable on the desktop: no React DOM, no server-only modules, no unverified native addons, no missing Node built-ins;
-- that a module selected with `--native` fits the Rust subset.
-
-With `--json`, the diagnostics are printed as a JSON array and nothing else:
-
-```json
-[
-  {
-    "file": "/app/src/App.tsx",
-    "line": 12,
-    "column": 7,
-    "code": "NATIVE_STYLE",
-    "message": "Unsupported native Tailwind class \"hover:underline\""
-  }
-]
-```
+The native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Every command exits with status 1 when analysis or the build fails. `@joinbud/native` still installs a `joinbud-native` executable, which `joinbud` uses internally; call `joinbud` instead.
 
 ## Diagnostic codes
 
@@ -52,13 +30,13 @@ With `--json`, the diagnostics are printed as a JSON array and nothing else:
 | `NATIVE_COMPAT_NODE_API`     | A Node built-in that the runtime does not provide                       |
 | `NATIVE_COMPAT_SERVER_ONLY`  | A `.server.*` module or the `server-only` marker is reached             |
 | `NATIVE_COMPAT_ADDON`        | A native `.node` addon that is not verified for this target             |
-| `NATIVE_RUST`                | The `--native` module uses something outside the Rust subset            |
-| `NATIVE_UNUSED_MODULE`       | The `--native` module is not imported by the app                        |
+| `NATIVE_RUST`                | The Rust module uses something outside the Rust subset                  |
+| `NATIVE_UNUSED_MODULE`       | The Rust module is not imported by the app                              |
 | `NATIVE_ANALYZE`             | Any other analysis failure                                              |
 
 Compatibility diagnostics include the chain of imports from the entry to the offending module.
 
-## build
+## Build output
 
 A build writes a new folder under `.joinbud/native/` and switches to it only after everything has succeeded, so a failed build leaves the previous one runnable.
 
@@ -71,32 +49,14 @@ A build writes a new folder under `.joinbud/native/` and switches to it only aft
     styles.json         compiled styles
     joinbud-native-host the GPUI host
     cargo-tree.txt      the host's Rust dependency graph
-    generated.rs        only with --native: the generated Rust
-    joinbud-calculation only with --native: the compiled function
+    generated.rs        only with a Rust module: the generated Rust
+    joinbud-calculation only with a Rust module: the compiled function
   target/               Cargo's cache for the host
 ```
 
 The three newest generations are kept and older ones are removed after each successful build. Add `.joinbud/` to `.gitignore`.
 
 Builds run on macOS arm64, Linux x64 and arm64, and Windows x64. The host is built with Cargo's debug profile.
-
-## run
-
-`run` takes no arguments. It reads `current.json` and starts that generation's host, which starts the worker.
-
-## dev
-
-`dev` watches the project folder, ignoring `.git`, `.joinbud` and `node_modules`. After each change it analyzes again and then:
-
-- if only styles changed, replaces the styles in the running window;
-- if code changed, builds a new generation, closes the window and opens the new one;
-- if analysis fails, prints the diagnostics and leaves the window as it is.
-
-Stop it with `Ctrl+C`. It exits with the host's status when the window is closed.
-
-## lsp
-
-See [editor setup](editor.md).
 
 ## Environment variables
 

@@ -10,7 +10,7 @@ A native build has two processes. The GPUI host is a Rust program that owns the 
 
 ```mermaid
 flowchart LR
-  Source["React entry, CSS, npm packages"] --> CLI["joinbud-native build"]
+  Source["React entry, CSS, npm packages"] --> CLI["joinbud build"]
   CLI --> Worker["worker.cjs: React in Node.js"]
   CLI --> Styles["styles.json: compiled Tailwind"]
   CLI --> Host["GPUI host binary"]
@@ -24,25 +24,25 @@ React renders through a custom renderer, so state, hooks, keys and effects behav
 
 ## Packages
 
-| Package                   | Use it for                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------- |
-| `@joinbud/native`         | The `joinbud-native` command: analyze, build, run, dev and a language server |
-| `@joinbud/native-react`   | The React renderer and the JSX types for native elements                     |
-| `@joinbud/native-types`   | Types of elements, events and commits                                        |
-| `@joinbud/native-compat`  | Which npm packages and Node APIs are verified, and import diagnostics        |
-| `@joinbud/native-api`     | Typed routes and handlers, called in-process or over HTTP                    |
-| `@joinbud/native-server`  | An optional HTTP server for those handlers                                   |
-| `@joinbud/native-vite`    | Optional: choose the desktop entry in an existing Vite config                |
-| `@joinbud/native-joinbud` | Optional: JoinBud signals, services, routing and forms in a native app       |
+| Package                   | Use it for                                                                 |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `@joinbud/native`         | The engine behind `joinbud` for native apps: analyze, build, run, dev, lsp |
+| `@joinbud/native-react`   | The React renderer and the JSX types for native elements                   |
+| `@joinbud/native-types`   | Types of elements, events and commits                                      |
+| `@joinbud/native-compat`  | Which npm packages and Node APIs are verified, and import diagnostics      |
+| `@joinbud/native-api`     | Typed routes and handlers, called in-process or over HTTP                  |
+| `@joinbud/native-server`  | An optional HTTP server for those handlers                                 |
+| `@joinbud/native-vite`    | Optional: choose the desktop entry in an existing Vite config              |
+| `@joinbud/native-joinbud` | Optional: JoinBud signals, services, routing and forms in a native app     |
 
 Only `@joinbud/native-joinbud` depends on the JoinBud framework. The other seven do not import signals, dependency injection, forms or the router.
 
 ## Build profiles
 
-| Profile         | Selected by            | User interface | Your code                                                                      |
-| --------------- | ---------------------- | -------------- | ------------------------------------------------------------------------------ |
-| `compatibility` | no `--native` option   | GPUI           | All JavaScript runs in the Node.js worker                                      |
-| `hybrid`        | `--native <module.ts>` | GPUI           | One selected TypeScript function is compiled to Rust; the rest runs in Node.js |
+| Profile         | Selected by    | User interface | Your code                                                                      |
+| --------------- | -------------- | -------------- | ------------------------------------------------------------------------------ |
+| `compatibility` | no Rust module | GPUI           | All JavaScript runs in the Node.js worker                                      |
+| `hybrid`        | `nativeModule` | GPUI           | One selected TypeScript function is compiled to Rust; the rest runs in Node.js |
 
 The build manifest records the profile. A build never switches profile on its own. See [Rust modules](rust-modules.md) for what the Rust path accepts.
 
@@ -58,7 +58,7 @@ The build manifest records the profile. A build never switches profile on its ow
 
 This is a preview. These limits are current behavior, not plans:
 
-- **Editing code restarts the window.** `joinbud-native dev` updates a stylesheet-only change in the running window. Any change to a component rebuilds and relaunches, and React state is lost.
+- **Editing code restarts the window.** `joinbud dev` updates a stylesheet-only change in the running window. Any change to a component rebuilds and relaunches, and React state is lost.
 - **A small element set.** Five HTML-like tags and five native widgets. There is no DOM, and DOM-based component libraries do not run. See [elements](elements.md).
 - **A Tailwind subset.** No variants such as `hover:` or `md:`, and no `@source`. See [styling](styling.md).
 - **Editor support is diagnostics only.** The language server reports errors; it has no hover or completion.

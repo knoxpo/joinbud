@@ -28,7 +28,7 @@ Selects, multi-selects, and radio buttons accept a static option list or a provi
 
 Choice slots can add app components before and after an option's text in the list, selected trigger, or chips. Use the rich layout to display subtitles. Enable `tree` for nested choices. A parent with a value is a selectable option as well as an expandable branch.
 
-Use `createFormUI` once in a shared app module to set default widgets and named variants. A placement can supply its own `widget` to override either. The CLI can copy the complete implementations into the app. See [CLI reference](../cli.md#joinbud-forms).
+Use `createFormUI` once in a shared app module to set default widgets and named variants. A placement can supply its own `widget` to override either. The CLI can copy the complete implementations into the app. See [CLI reference](../cli/forms.md).
 
 ## Widgets that load on first use
 

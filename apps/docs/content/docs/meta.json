@@ -36,7 +36,7 @@
       "title": "Plugins",
       "description": "Vite, Bun, the compiler and editor extensions",
       "sections": [
-        { "title": "Build", "pages": ["compiler"] },
+        { "title": "Build", "pages": ["vite", "bun", "compiler"] },
         { "title": "Compute", "pages": ["compute"] },
         { "title": "Editors", "pages": ["editors"] }
       ]

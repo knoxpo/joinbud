@@ -1,0 +1,24 @@
+{
+  "pages": [
+    "---Create---",
+    "create",
+    "---Develop---",
+    "dev",
+    "check",
+    "test",
+    "routes",
+    "forms",
+    "compute",
+    "---Build and ship---",
+    "build",
+    "preview",
+    "run",
+    "package",
+    "server",
+    "analyze",
+    "---Tools---",
+    "doctor",
+    "lsp",
+    "version"
+  ]
+}

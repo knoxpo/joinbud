@@ -79,4 +79,4 @@ src/App.tsx:12:7 NATIVE_STYLE Unsupported native Tailwind class "hover:underline
 
 ## Live style updates
 
-While `joinbud-native dev` is running, an edit that changes only the compiled styles is applied to the open window without restarting it. That covers changing classes on existing elements and editing `@theme` tokens.
+While [`joinbud dev`](../cli/dev.md#native-target) is running, an edit that changes only the compiled styles is applied to the open window without restarting it. That covers changing classes on existing elements and editing `@theme` tokens.

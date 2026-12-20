@@ -93,7 +93,7 @@ The output names the CLI version, the analyzer version, the source revision and 
 joinbud 0.1.0 (analyzer 1, 3f2a9c1b7d4e release)
 ```
 
-Inside an application, `joinbud doctor` checks the compiler handshake and the local Bun, TypeScript and Vite installations. See the [CLI reference](cli.md#joinbud-doctor).
+Inside an application, `joinbud doctor` checks the compiler handshake and the local Bun, TypeScript and Vite installations. See the [CLI reference](cli/doctor.md).
 
 ## Add packages to a project
 

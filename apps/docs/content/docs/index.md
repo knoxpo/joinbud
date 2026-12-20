@@ -57,5 +57,5 @@ The native tools sit alongside the runtime. The Vite plugin runs the Rust compil
 - [Install the CLI](installation.md) and the packages.
 - Follow the [quick start](quick-start.md) to create and run an application.
 - Read the concepts, starting with [signals](signals/index.md) and [dependency injection](dependency-injection/index.md).
-- Look up commands in the [CLI reference](cli.md) and set up your [editor](editors/index.md).
+- Look up commands in the [CLI reference](cli/index.md) and set up your [editor](editors/index.md).
 - Browse the generated API reference, for example [`signal`](/docs/api/signals/signal) or [`createInjector`](/docs/api/di/createInjector).

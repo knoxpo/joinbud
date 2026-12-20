@@ -1,6 +1,6 @@
 # Native elements
 
-A native app renders a fixed set of elements. Five use familiar HTML names and five are native widgets. Any other tag is reported by `joinbud-native analyze` as `NATIVE_HOST_TAG`. There is no DOM behind them: no `document`, no `style` prop, no `onChange`, no `ref.current.focus()`.
+A native app renders a fixed set of elements. Five use familiar HTML names and five are native widgets. Any other tag is reported by [`joinbud analyze`](../cli/analyze.md#native-target) as `NATIVE_HOST_TAG`. There is no DOM behind them: no `document`, no `style` prop, no `onChange`, no `ref.current.focus()`.
 
 ## Basic elements
 

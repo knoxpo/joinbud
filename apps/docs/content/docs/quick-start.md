@@ -120,5 +120,5 @@ The packaged server listens on `127.0.0.1:3000` by default and reads `HOST` and 
 
 - Learn how [signals](signals/index.md) track reads and schedule effects.
 - Organize state into services with [dependency injection](dependency-injection/index.md) and use them in [React](react.md).
-- See every command and flag in the [CLI reference](cli.md).
+- See every command and flag in the [CLI reference](cli/index.md).
 - Install the [editor extension](editors/index.md) for VS Code or Zed.
