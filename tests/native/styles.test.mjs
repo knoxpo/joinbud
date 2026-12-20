@@ -291,3 +291,12 @@ test('does not load Tailwind plugins', async () => {
   assert.equal(analysis.diagnostics.length, 1);
   assert.equal(analysis.diagnostics[0].severity, 'error');
 });
+
+test('Tailwind imports cannot leave the Tailwind package', async () => {
+  const analysis = await project(
+    '<div className="flex" />',
+    '@import "tailwindcss/../../../../../../etc/hosts";',
+  );
+  assert.equal(analysis.diagnostics.length > 0, true);
+  assert.match(analysis.diagnostics[0].message, /Tailwind's own files only|project files only/);
+});

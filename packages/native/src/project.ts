@@ -40,6 +40,8 @@ export interface PreparedProject {
   built: Awaited<ReturnType<typeof bundle>>;
   styles: Awaited<ReturnType<typeof analyzeStyles>>['styleMap'];
   diagnostics: [];
+  /** Style warnings, such as CSS GPUI cannot draw. They do not stop the build. */
+  warnings: NativeDiagnostic[];
 }
 
 export function projectFiles(root: string, entryArg: string, nativeArg?: string): NativeProject {
@@ -71,16 +73,17 @@ export async function prepareProject(
   try {
     const built = await bundle(root, entry, native, overlays, { runtime, compute });
     const styles = await analyzeStyles({ root, inputs: built.inputs, overlays });
+    const located = (items: typeof styles.diagnostics) =>
+      items.map((item) => ({
+        ...item,
+        file: resolve(root, item.file),
+        code: item.code ?? 'NATIVE_STYLE',
+      }));
+    const warnings = located(styles.warnings);
     if (styles.diagnostics.length > 0) {
-      return {
-        diagnostics: styles.diagnostics.map((item) => ({
-          ...item,
-          file: resolve(root, item.file),
-          code: 'NATIVE_STYLE',
-        })),
-      };
+      return { diagnostics: [...located(styles.diagnostics), ...warnings] };
     }
-    return { built, styles: styles.styleMap, diagnostics: [] };
+    return { built, styles: styles.styleMap, diagnostics: [], warnings };
   } catch (error) {
     return {
       diagnostics:

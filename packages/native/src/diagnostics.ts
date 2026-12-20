@@ -9,6 +9,8 @@ export interface NativeDiagnostic {
   endColumn?: number;
   code: string;
   message: string;
+  /** Warnings are reported but do not stop a build. Absent means error. */
+  severity?: 'error' | 'warning';
 }
 
 export class NativeDiagnosticsError extends Error {
@@ -19,7 +21,8 @@ export class NativeDiagnosticsError extends Error {
 
 export function formatDiagnostic(diagnostic: NativeDiagnostic, root?: string): string {
   const file = root ? relative(root, diagnostic.file) || '.' : diagnostic.file;
-  return `${file}:${diagnostic.line}:${diagnostic.column} ${diagnostic.message}`;
+  const label = diagnostic.severity === 'warning' ? 'warning: ' : '';
+  return `${file}:${diagnostic.line}:${diagnostic.column} ${label}${diagnostic.message}`;
 }
 
 export function atSource(

@@ -45,13 +45,21 @@ function canonicalPath(path: string): string {
   }
 }
 
-function diagnostic({ line, column, endLine, endColumn, code, message }: NativeDiagnostic) {
+function diagnostic({
+  line,
+  column,
+  endLine,
+  endColumn,
+  code,
+  message,
+  severity,
+}: NativeDiagnostic) {
   return {
     range: {
       start: { line: line - 1, character: column - 1 },
       end: { line: (endLine ?? line) - 1, character: (endColumn ?? column + 1) - 1 },
     },
-    severity: 1,
+    severity: severity === 'warning' ? 2 : 1,
     code,
     source: 'joinbud-native',
     message,

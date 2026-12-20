@@ -19,7 +19,7 @@ use gpui::{
     WindowOptions, div, prelude::*, px, rgb, size,
 };
 use serde::{Deserialize, Serialize};
-use styles::StyleMap;
+use styles::{StyleContext, Styles};
 
 mod elements;
 mod styles;
@@ -240,7 +240,9 @@ struct Desktop {
     error: Option<String>,
     trace: bool,
     traced_revision: u64,
-    styles: StyleMap,
+    styles: Styles,
+    /// Window width and colour scheme that responsive and `dark:` classes read.
+    style_cx: StyleContext,
     focus: HashMap<usize, FocusHandle>,
     scroll: HashMap<usize, UniformListScrollHandle>,
     filter_draft: HashMap<usize, Rc<RefCell<FilterDraft>>>,
@@ -346,7 +348,7 @@ impl Desktop {
         match node.tag.as_str() {
             "native-surface" => self
                 .styles
-                .apply(
+                .apply_static(
                     div()
                         .size_full()
                         .flex()
@@ -361,11 +363,12 @@ impl Desktop {
                                 .map(|child| self.render_node(child, palette)),
                         ),
                     &node.class_name,
+                    &self.style_cx,
                 )
                 .into_any_element(),
             "native-split" => self
                 .styles
-                .apply(
+                .apply_static(
                     div().flex().gap_5().flex_1().min_h_0().children(
                         node.children.iter().enumerate().map(|(index, child)| {
                             div()
@@ -387,6 +390,7 @@ impl Desktop {
                         }),
                     ),
                     &node.class_name,
+                    &self.style_cx,
                 )
                 .into_any_element(),
             "native-filter" => widgets::filter(
@@ -416,6 +420,21 @@ impl Desktop {
     /// Report the window size and focus changes to the worker, and apply focus requests.
     fn sync_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let size = window.viewport_size();
+        // A native-surface's theme decides `dark:`; otherwise the system appearance does.
+        let surface_theme = match self.children.as_slice() {
+            [surface] if surface.tag == "native-surface" => surface.theme.clone(),
+            _ => None,
+        };
+        self.style_cx = StyleContext {
+            width: size.width,
+            dark: match surface_theme.as_deref() {
+                Some(theme) => theme == "dark",
+                None => matches!(
+                    window.appearance(),
+                    gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
+                ),
+            },
+        };
         let viewport = (f32::from(size.width), f32::from(size.height));
         if self.viewport != Some(viewport) {
             self.viewport = Some(viewport);
@@ -594,7 +613,7 @@ fn watch_styles(path: PathBuf, mut previous: Vec<u8>, cx: &mut Context<Desktop>)
                 continue;
             }
             previous = bytes;
-            match StyleMap::parse(&previous) {
+            match Styles::parse(&previous) {
                 Ok(styles) => {
                     if view
                         .update(cx, |view, cx| {
@@ -637,13 +656,13 @@ fn run(
     let mut style_watch = None;
     let styles = if let Some(path) = style_path {
         let bytes = fs::read(&path)?;
-        let styles = StyleMap::parse(&bytes)?;
+        let styles = Styles::parse(&bytes)?;
         if env::var("JOINBUD_NATIVE_WATCH_STYLES").is_ok_and(|value| value == "1") {
             style_watch = Some((path, bytes));
         }
         styles
     } else {
-        StyleMap::default()
+        Styles::default()
     };
     let (worker, messages) = Worker::start(node, worker, calculator)?;
     let trace = env::var("JOINBUD_NATIVE_TRACE").is_ok_and(|value| value == "1");
@@ -655,6 +674,7 @@ fn run(
         trace,
         traced_revision: 0,
         styles,
+        style_cx: StyleContext::default(),
         focus: HashMap::new(),
         scroll: HashMap::new(),
         filter_draft: HashMap::new(),
@@ -694,6 +714,9 @@ fn run(
             move |window, cx| {
                 window.set_window_title(&title);
                 cx.new(|cx: &mut Context<Desktop>| {
+                    // `dark:` classes follow the system appearance.
+                    cx.observe_window_appearance(window, |_, _, cx| cx.notify())
+                        .detach();
                     if let Some((path, bytes)) = style_watch {
                         watch_styles(path, bytes, cx);
                     }
@@ -770,38 +793,10 @@ fn window_config(desk: bool, title: Option<String>, size: Option<&str>) -> (Stri
     (title, size)
 }
 
-#[cfg(target_os = "macos")]
-fn app_resources(executable: &Path) -> Option<PathBuf> {
-    let macos = executable.parent()?;
-    let contents = macos.parent()?;
-    if !macos.ends_with("Contents/MacOS") || contents.parent()?.extension()? != "app" {
-        return None;
-    }
-    Some(contents.join("Resources"))
-}
-
-#[cfg(target_os = "macos")]
-fn run_bundled_orders_desk() -> Result<(), Box<dyn Error>> {
-    let resources = app_resources(&env::current_exe()?)
-        .ok_or("Expected <node> <worker> <calculator> [<styles>]")?;
-    let node = resources.join("runtime/bin/node");
-    let worker = resources.join("worker.cjs");
-    let calculator = resources.join("joinbud-calculation");
-    let styles = resources.join("styles.json");
-    for path in [&node, &worker, &calculator, &styles] {
-        if !path.is_file() {
-            return Err(format!("Missing bundled Orders Desk resource {}", path.display()).into());
-        }
-    }
-    run(&node, &worker, &calculator, Some(styles), true)
-}
-
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
     let desk = env::var("JOINBUD_NATIVE_WINDOW").is_ok_and(|value| value == "orders-desk");
     match args.as_slice() {
-        #[cfg(target_os = "macos")]
-        [] => run_bundled_orders_desk(),
         [node, worker, calculator] => run(
             Path::new(node),
             Path::new(worker),
@@ -842,17 +837,5 @@ mod tests {
             assert_eq!(parse_window_size(malformed), None, "{malformed}");
             assert_eq!(window_config(false, None, Some(malformed)).1, (500., 320.));
         }
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn resolves_resources_relative_to_the_app_executable() {
-        let bundle = Path::new("/Clean Install/JoinBud Orders Desk.app/Contents");
-        assert_eq!(
-            app_resources(&bundle.join("MacOS/JoinBudOrdersDesk")),
-            Some(bundle.join("Resources")),
-        );
-        assert_eq!(app_resources(Path::new("/tmp/joinbud-native-host")), None);
-        assert_eq!(app_resources(Path::new("/tmp/Contents/MacOS/host")), None);
     }
 }

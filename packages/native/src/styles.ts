@@ -984,10 +984,13 @@ export async function analyzeStyles({
         if (id === 'tailwindcss' || id.startsWith('tailwindcss/')) {
           const file = id === 'tailwindcss' ? 'index.css' : `${id.slice('tailwindcss/'.length)}`;
           const path = resolve(tailwind, file.endsWith('.css') ? file : `${file}.css`);
+          // `tailwindcss/../..` must not reach files outside the Tailwind package.
+          if (!insideRoot(tailwind, path))
+            throw new Error(`Native stylesheets import Tailwind's own files only, received ${id}`);
           return { path, base: tailwind, content: await readFile(path, 'utf8') };
         }
         const path = base === tailwind ? resolve(tailwind, id) : resolve(base, id);
-        if (base !== tailwind && !insideRoot(root, path)) {
+        if (base === tailwind ? !insideRoot(tailwind, path) : !insideRoot(root, path)) {
           throw new Error(`Native stylesheets import project files only, received ${id}`);
         }
         return { path, base: dirname(path), content: await read(path) };

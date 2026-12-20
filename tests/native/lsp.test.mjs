@@ -148,3 +148,24 @@ test('stdio LSP rejects an ambiguous Content-Length', { timeout: 3000 }, async (
   client.input.write('Content-Length: 2\r\ncontent-length: invalid\r\n\r\n{}');
   await assert.rejects(client.exit, /Invalid LSP Content-Length/);
 });
+
+test('stdio LSP publishes style warnings with warning severity', { timeout: 3000 }, async (t) => {
+  const warning = {
+    file,
+    line: 1,
+    column: 1,
+    code: 'NATIVE_STYLE_UNSUPPORTED',
+    message: 'rotate-45 cannot be drawn by GPUI',
+    severity: 'warning',
+  };
+  const client = connect(t, () => [warning]);
+  client.send({ id: 1, method: 'initialize', params: {} });
+  await client.next();
+  client.send({ method: 'initialized', params: {} });
+  client.send(open('<div className="rotate-45" />'));
+  const published = await client.next();
+  assert.equal(published.method, 'textDocument/publishDiagnostics');
+  assert.equal(published.params.diagnostics[0].severity, 2);
+  assert.equal(published.params.diagnostics[0].code, 'NATIVE_STYLE_UNSUPPORTED');
+  await stop(client);
+});
