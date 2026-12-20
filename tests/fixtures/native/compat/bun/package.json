@@ -1,0 +1,17 @@
+{
+  "name": "joinbud-native-compat-bun-fixture",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "joinbud": {
+    "runtime": "bun"
+  },
+  "scripts": {
+    "analyze": "joinbud-native analyze src/App.jsx",
+    "build": "joinbud-native build src/App.jsx",
+    "probe": "bun src/smoke.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.1"
+  }
+}

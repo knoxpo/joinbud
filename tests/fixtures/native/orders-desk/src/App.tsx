@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { subtotal } from './subtotal';
+import { subtotal } from 'virtual:joinbud/compute/pricing';
+import { useEffect, useMemo, useState } from 'react';
 import './theme.css';
 
 const customerNames = [
@@ -59,7 +59,25 @@ interface OrdersView {
   selectedId?: string;
 }
 
+/** The order total from the Rust `pricing` crate, or a placeholder while the call runs. */
+function useOrderTotal(order?: Order): string {
+  const [total, setTotal] = useState<{ id: string; text: string }>();
+  useEffect(() => {
+    if (!order) return;
+    let alive = true;
+    subtotal(order.quantity, order.unitPriceCents).then(
+      (cents) => alive && setTotal({ id: order.id, text: currency.format(cents / 100) }),
+      () => alive && setTotal({ id: order.id, text: 'Unavailable' }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [order]);
+  return total && total.id === order?.id ? total.text : 'Calculating…';
+}
+
 function OrderDetail({ order }: { order?: Order }) {
+  const total = useOrderTotal(order);
   if (!order) return <p>No matching orders</p>;
   return (
     <div className="gap-3">
@@ -70,7 +88,7 @@ function OrderDetail({ order }: { order?: Order }) {
       </p>
       <div className="gap-1">
         <span>Order total</span>
-        <strong>{currency.format(subtotal(order.quantity, order.unitPriceCents) / 100)}</strong>
+        <strong>{total}</strong>
         <p>
           {order.quantity} {order.quantity === 1 ? 'item' : 'items'} ·{' '}
           {currency.format(order.unitPriceCents / 100)} each

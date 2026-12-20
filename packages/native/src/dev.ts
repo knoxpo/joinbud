@@ -24,7 +24,8 @@ interface DevelopmentOptions {
 function sameApplication(before: PreparedProject, after: PreparedProject) {
   return (
     Buffer.from(before.built.worker).equals(after.built.worker) &&
-    before.built.compiled?.rust === after.built.compiled?.rust
+    before.built.compiled?.rust === after.built.compiled?.rust &&
+    JSON.stringify(before.built.compute) === JSON.stringify(after.built.compute)
   );
 }
 

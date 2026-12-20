@@ -5,11 +5,23 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { installFixture, packedNativeEnv, packNativeTarballs } from './native-stage2.mjs';
+import {
+  computePackages,
+  installFixture,
+  packedNativeEnv,
+  packNativeTarballs,
+} from './native-stage2.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'dist', 'native', 'stage3');
-const desktop = ['native', 'native-react', 'native-types', 'native-compat', 'native-api'];
+const desktop = [
+  'native',
+  'native-react',
+  'native-types',
+  'native-compat',
+  'native-api',
+  ...computePackages,
+];
 const server = ['native-api', 'native-server'];
 const ecosystem = [...desktop, 'native-server', 'native-vite', 'native-joinbud'];
 const fixture = 'typed-orders';
@@ -20,7 +32,7 @@ async function readVerifiedTarballs(directory) {
   const tarballs = new Map();
   for (const line of sums.trim().split(/\r?\n/)) {
     const match = line.match(
-      /^([0-9a-f]{64}) {2}(joinbud-(native(?:-[a-z]+)?)-\d+\.\d+\.\d+\.tgz)$/,
+      /^([0-9a-f]{64}) {2}(joinbud-([a-z]+(?:-[a-z]+)*)-\d+\.\d+\.\d+\.tgz)$/,
     );
     assert(match, `Invalid SHA256SUMS entry ${line}`);
     const [, expected, filename, name] = match;

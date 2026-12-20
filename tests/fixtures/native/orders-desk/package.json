@@ -3,10 +3,15 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
+  "joinbud": {
+    "compute": [
+      "crates/pricing"
+    ]
+  },
   "scripts": {
-    "build": "joinbud-native build src/App.tsx --native-module src/subtotal.ts",
+    "build": "joinbud-native build src/App.tsx",
     "start": "JOINBUD_NATIVE_WINDOW=orders-desk joinbud-native run",
-    "analyze": "joinbud-native analyze src/App.tsx --native-module src/subtotal.ts",
+    "analyze": "joinbud-native analyze src/App.tsx",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -175,14 +175,14 @@
     },
     "editors/vscode": {
       "name": "joinbud-editor",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "vscode-languageclient": "12.0.0",
       },
     },
     "packages/bun": {
       "name": "@joinbud/bun",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "bin": {
         "joinbud-bun": "./dist/cli.js",
       },
@@ -192,11 +192,11 @@
     },
     "packages/compiler": {
       "name": "@joinbud/compiler",
-      "version": "0.2.0",
+      "version": "0.3.0",
     },
     "packages/compute": {
       "name": "@joinbud/compute",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/resource": "workspace:*",
         "@joinbud/signals": "workspace:*",
@@ -204,21 +204,21 @@
     },
     "packages/devtools": {
       "name": "@joinbud/devtools",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
     },
     "packages/di": {
       "name": "@joinbud/di",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
     },
     "packages/forms": {
       "name": "@joinbud/forms",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
         "@standard-schema/spec": "1.1.0",
@@ -239,11 +239,11 @@
     },
     "packages/http": {
       "name": "@joinbud/http",
-      "version": "0.2.0",
+      "version": "0.3.0",
     },
     "packages/interop": {
       "name": "@joinbud/interop",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
@@ -259,11 +259,13 @@
     },
     "packages/native": {
       "name": "@joinbud/native",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "bin": {
         "joinbud-native": "./dist/cli.js",
       },
       "dependencies": {
+        "@joinbud/compiler": "workspace:*",
+        "@joinbud/compute": "workspace:*",
         "@joinbud/native-compat": "workspace:*",
         "@joinbud/native-react": "workspace:*",
         "@joinbud/native-types": "workspace:*",
@@ -279,18 +281,18 @@
     },
     "packages/native-api": {
       "name": "@joinbud/native-api",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@standard-schema/spec": "1.1.0",
       },
     },
     "packages/native-compat": {
       "name": "@joinbud/native-compat",
-      "version": "0.2.0",
+      "version": "0.3.0",
     },
     "packages/native-joinbud": {
       "name": "@joinbud/native-joinbud",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "devDependencies": {
         "@types/react": "19.3.3",
       },
@@ -303,7 +305,7 @@
     },
     "packages/native-react": {
       "name": "@joinbud/native-react",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/native-types": "workspace:*",
         "react-reconciler": "0.34.0",
@@ -318,7 +320,7 @@
     },
     "packages/native-server": {
       "name": "@joinbud/native-server",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "bin": {
         "joinbud-native-server": "./dist/cli.js",
       },
@@ -329,7 +331,7 @@
     },
     "packages/native-types": {
       "name": "@joinbud/native-types",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "peerDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -339,7 +341,7 @@
     },
     "packages/native-vite": {
       "name": "@joinbud/native-vite",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "bin": {
         "joinbud-native-vite": "./dist/cli.js",
       },
@@ -350,7 +352,7 @@
     },
     "packages/react": {
       "name": "@joinbud/react",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
         "@joinbud/signals": "workspace:*",
@@ -369,25 +371,25 @@
     },
     "packages/resource": {
       "name": "@joinbud/resource",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
     },
     "packages/router": {
       "name": "@joinbud/router",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
     },
     "packages/signals": {
       "name": "@joinbud/signals",
-      "version": "0.2.0",
+      "version": "0.3.0",
     },
     "packages/ssr": {
       "name": "@joinbud/ssr",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
@@ -403,14 +405,14 @@
     },
     "packages/store": {
       "name": "@joinbud/store",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
     },
     "packages/vite": {
       "name": "@joinbud/vite",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@joinbud/compiler": "workspace:*",
         "magic-string": "1.4.5",

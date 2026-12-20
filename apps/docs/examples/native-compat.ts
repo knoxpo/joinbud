@@ -1,6 +1,8 @@
 /** Check imports for the native entry and report which dependencies have conformance evidence. */
 import assert from 'node:assert/strict';
 import {
+  addonDiagnostic,
+  addonWarning,
   compatibilityQualifications,
   compatibilityReport,
   currentCompatibilityTarget,
@@ -14,11 +16,15 @@ import {
 
 // #region imports
 // `importDiagnostic` reads the specifier only. It never loads the module.
-const specifiers = ['zod', 'server-only', 'react-dom/client', 'node:missing', './scanner.node'];
+const specifiers = ['zod', 'react-dom/client', 'server-only', 'node:missing', './scanner.node'];
 const codes = specifiers.map((specifier) => importDiagnostic(specifier)?.code);
 console.log(codes);
-// [undefined, 'NATIVE_COMPAT_SERVER_ONLY', 'NATIVE_COMPAT_BROWSER_ONLY',
-//  'NATIVE_COMPAT_NODE_API', 'NATIVE_COMPAT_ADDON']
+// [undefined, undefined, 'NATIVE_COMPAT_SERVER_ONLY', 'NATIVE_COMPAT_NODE_API',
+//  'NATIVE_COMPAT_ADDON']
+
+// Built-ins depend on the runtime the app chose in package.json.
+const onNode = importDiagnostic('bun:sqlite', 'node')?.code; // NATIVE_COMPAT_RUNTIME
+const onBun = importDiagnostic('bun:sqlite', 'bun'); // undefined
 
 // Project files named `*.server.*` are server-only by convention.
 const file = 'src/orders.server.ts';
@@ -58,17 +64,26 @@ const local = compatibilityReport({ packages: [], imports: ['node:crypto'], targ
 const addon = qualifyNativeAddon(nativeAddon, '4.3.5', qualifiedTarget);
 console.log(addon?.deployment, addon?.sha256?.length); // external 64
 const otherVersion = qualifyNativeAddon(nativeAddon, '4.3.4', qualifiedTarget); // undefined
-const otherBinary = importDiagnostic('@tailwindcss/oxide-linux-x64-gnu')?.code; // NATIVE_COMPAT_ADDON
+// Any other addon builds with a warning, unless its package excludes the target machine.
+const otherBinary = addonDiagnostic(
+  { name: '@tailwindcss/oxide-linux-x64-gnu', version: '4.3.5', os: ['linux'], cpu: ['x64'] },
+  qualifiedTarget,
+)?.code; // NATIVE_COMPAT_ADDON
+// The build prints this for each addon it keeps outside the bundle.
+const warning = addonWarning({ name: 'better-sqlite3', version: '12.4.1' }, qualifiedTarget);
+console.log(warning); // better-sqlite3@12.4.1 contains a native addon. It loads from ...
 // #endregion
 
 // Verification: CI runs this file, so the snippets above cannot drift from the API.
 assert.deepEqual(codes, [
   undefined,
+  undefined,
   'NATIVE_COMPAT_SERVER_ONLY',
-  'NATIVE_COMPAT_BROWSER_ONLY',
   'NATIVE_COMPAT_NODE_API',
   'NATIVE_COMPAT_ADDON',
 ]);
+assert.equal(onNode, 'NATIVE_COMPAT_RUNTIME');
+assert.equal(onBun, undefined);
 assert.equal(isServerOnlyFile('src/orders.ts'), false);
 assert.equal(
   serverOnly?.message,
@@ -87,7 +102,7 @@ assert.deepEqual(
   ],
 );
 assert.equal(report.profile, 'compatibility');
-// Examples run on Bun, which is not the qualified Node target.
+// Examples run on Bun, which has no recorded `node:crypto` probe.
 assert.equal(here.runtime, 'bun');
 assert.equal(local.builtins[0].status, 'analyzable');
 assert.equal(qualifyNativeAddon(nativeAddon, '4.3.5'), undefined);
@@ -96,4 +111,5 @@ assert.equal(addon?.sha256?.length, 64);
 assert.equal(otherVersion, undefined);
 assert.equal(otherBinary, 'NATIVE_COMPAT_ADDON');
 assert.equal(importDiagnostic(nativeAddon), undefined);
-assert.equal(compatibilityQualifications.length, 9);
+assert.equal(compatibilityQualifications.length, 12);
+assert.match(warning, /^better-sqlite3@12\.4\.1 contains a native addon.*darwin\/arm64/);

@@ -15,6 +15,8 @@ use std::{
 /// The toolchain the GPUI host is pinned to.
 pub(crate) const RUST_TOOLCHAIN: &str = "1.100.1";
 const NODE_MAJOR: u32 = 24;
+/// The oldest Bun a native worker runs on, for `"joinbud": { "runtime": "bun" }`.
+const BUN_MINIMUM: [u32; 3] = [1, 4, 5];
 
 /// What a command builds for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,8 +105,29 @@ pub(crate) fn configured(root: &Path) -> Target {
 
 fn node(root: &Path, tool: &str) -> io::Result<Command> {
     let mut cmd = Command::new("node");
-    cmd.current_dir(root).arg(bin(root, tool)?);
+    // Native builds read Rust compute crates with the compiler beside this CLI.
+    cmd.current_dir(root)
+        .arg(bin(root, tool)?)
+        .env("JOINBUD_COMPILER", super::app::compiler()?);
     Ok(cmd)
+}
+
+/// The worker runtime the application chose: `"joinbud": { "runtime" }`, Node by default.
+pub(crate) fn runtime(root: &Path) -> String {
+    read_json(&root.join("package.json"))
+        .ok()
+        .and_then(|manifest| manifest["joinbud"]["runtime"].as_str().map(str::to_owned))
+        .unwrap_or_else(|| "node".into())
+}
+
+/// Whether a `bun --version` output is at least [`BUN_MINIMUM`].
+fn bun_supported(version: &str) -> bool {
+    let parts: Vec<u32> = version
+        .trim()
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0))
+        .collect();
+    parts.len() == 3 && parts[..] >= BUN_MINIMUM[..]
 }
 
 /// Arguments `@joinbud/native` takes after its verb.
@@ -150,7 +173,8 @@ pub(crate) fn server(root: &Path, args: &[&str]) -> io::Result<Command> {
 }
 
 /// The rows `joinbud doctor` adds for a native application: label, value, and whether it passes.
-pub(crate) fn doctor_rows() -> Vec<(&'static str, String, bool)> {
+/// `runtime` is the worker runtime the application chose; Bun is checked only when it is `bun`.
+pub(crate) fn doctor_rows(runtime: &str) -> Vec<(&'static str, String, bool)> {
     let ask = |program: &str, args: &[&str]| {
         let output = Command::new(program)
             .args(args)
@@ -184,6 +208,22 @@ pub(crate) fn doctor_rows() -> Vec<(&'static str, String, bool)> {
             false,
         ),
     });
+    if runtime == "bun" {
+        let minimum = BUN_MINIMUM.map(|part| part.to_string()).join(".");
+        rows.push(match ask("bun", &["--version"]) {
+            Some(v) if bun_supported(&v) => ("Bun", v, true),
+            Some(v) => (
+                "Bun",
+                format!("{v} (native apps need {minimum} or later)"),
+                false,
+            ),
+            None => (
+                "Bun",
+                format!("not found (the app runs on Bun {minimum} or later)"),
+                false,
+            ),
+        });
+    }
     rows.push(
         match ask("rustup", &["which", "--toolchain", RUST_TOOLCHAIN, "cargo"]) {
             Some(_) => ("Rust", RUST_TOOLCHAIN.to_owned(), true),
@@ -234,9 +274,9 @@ pub(crate) fn doctor_rows() -> Vec<(&'static str, String, bool)> {
 }
 
 /// Print native doctor rows; fails when one does not pass.
-pub(crate) fn doctor() -> io::Result<()> {
+pub(crate) fn doctor(root: &Path) -> io::Result<()> {
     let paint = Paint::new(Stream::Out);
-    let rows = doctor_rows();
+    let rows = doctor_rows(&runtime(root));
     for (label, value, ok) in &rows {
         if paint.on() {
             let mark = if *ok {
@@ -414,6 +454,26 @@ mod tests {
         assert!(target(&none, &["--target", "ios"]).is_err());
         assert!(target(&none, &["--target"]).is_err());
         assert!(target(&none, &["--target", "web", "--native-module", "b.ts"]).is_err());
+    }
+
+    #[test]
+    fn bun_must_be_at_least_the_minimum() {
+        assert!(bun_supported("1.4.5\n"));
+        assert!(bun_supported("1.5.0"));
+        assert!(bun_supported("2.0.0"));
+        assert!(!bun_supported("1.4.4"));
+        assert!(!bun_supported("1.3.9"));
+        assert!(!bun_supported("canary"));
+    }
+
+    #[test]
+    fn the_runtime_defaults_to_node() {
+        let dir = std::env::temp_dir().join(format!("joinbud-runtime-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(runtime(&dir), "node");
+        std::fs::write(dir.join("package.json"), r#"{"joinbud":{"runtime":"bun"}}"#).unwrap();
+        assert_eq!(runtime(&dir), "bun");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
