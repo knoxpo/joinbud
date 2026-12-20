@@ -3,7 +3,7 @@
 Check, then build for production.
 
 ```sh
-joinbud build [--bundler vite|bun] [--target web|native] [--native-module <file.ts>]
+joinbud build [--bundler vite|bun] [--target web|native] [--entry FILE] [--native-module <file.ts>]
 ```
 
 ## Flags
@@ -12,6 +12,7 @@ joinbud build [--bundler vite|bun] [--target web|native] [--native-module <file.
 | --------------------------- | ----------------------------------------------------------------------------------------------- |
 | `--bundler vite\|bun`       | Build with Vite or Bun. Defaults to `joinbud.bundler` in `package.json`, then Vite              |
 | `--target web\|native`      | Override the app's [target](index.md#targets)                                                   |
+| `--entry FILE`              | Native target only: the entry, instead of `joinbud.entry`                                       |
 | `--native-module <file.ts>` | Native target only: the TypeScript module to compile to Rust, instead of `joinbud.nativeModule` |
 
 ## Behaviour

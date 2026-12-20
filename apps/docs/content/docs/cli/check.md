@@ -3,15 +3,16 @@
 Generate routes, check framework rules and run TypeScript.
 
 ```sh
-joinbud check [--entry FILE] [--target web|native]
+joinbud check [--entry FILE] [--target web|native] [--native-module <file.ts>]
 ```
 
 ## Flags
 
-| Flag                   | Effect                                                      |
-| ---------------------- | ----------------------------------------------------------- |
-| `--entry FILE`         | Package-relative entry to check instead of the detected one |
-| `--target web\|native` | Override the app's [target](index.md#targets)               |
+| Flag                        | Effect                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--entry FILE`              | Package-relative entry to check instead of the detected one; with the native target, instead of `joinbud.entry` |
+| `--target web\|native`      | Override the app's [target](index.md#targets)                                                                   |
+| `--native-module <file.ts>` | Native target only: the Rust module, instead of `joinbud.nativeModule`                                          |
 
 ## Behaviour
 

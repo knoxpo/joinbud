@@ -39,7 +39,7 @@ An application has a target: `web`, the default, or `native`, a [JoinBud Native]
 
 `entry` is the file that default-exports the app's React component. An optional `nativeModule` names a TypeScript module to compile to Rust; see [Rust modules](../native/rust-modules.md).
 
-`dev`, `build`, `check`, `analyze`, `run`, `doctor` and `lsp` follow the target, so a native app needs no flag. Pass `--target web` or `--target native` to override `package.json` for one command. `--bundler` applies to the web target only; combining it with the native target is an error. Native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Each command page has a **Native target** section where the behaviour differs.
+`dev`, `build`, `check`, `analyze`, `run`, `doctor` and `lsp` follow the target, and `preview` and `package` refuse a native app, so a native app needs no flag. Pass `--target web` or `--target native` to override `package.json` for one command, and `--entry FILE` or `--native-module <file.ts>` to override the native entry or module. `--native-module` with the web target is an error. `--bundler` applies to the web target only; combining it with the native target is an error. Native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Each command page has a **Native target** section where the behaviour differs.
 
 ## Environment variables
 

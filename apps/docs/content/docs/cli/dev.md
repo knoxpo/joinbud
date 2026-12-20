@@ -3,16 +3,17 @@
 Start the development server.
 
 ```sh
-joinbud dev [--bundler vite|bun] [--target web|native] [args...]
+joinbud dev [--bundler vite|bun] [--target web|native] [--entry FILE] [--native-module <file.ts>] [args...]
 ```
 
 ## Flags
 
-| Flag                   | Effect                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `--bundler vite\|bun`  | Use Vite or Bun's development server. Defaults to `joinbud.bundler` in `package.json`, then Vite |
-| `--target web\|native` | Override the app's [target](index.md#targets)                                                    |
-| `args...`              | Passed to Vite or Bun unchanged                                                                  |
+| Flag                                        | Effect                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `--bundler vite\|bun`                       | Use Vite or Bun's development server. Defaults to `joinbud.bundler` in `package.json`, then Vite |
+| `--target web\|native`                      | Override the app's [target](index.md#targets)                                                    |
+| `--entry FILE`, `--native-module <file.ts>` | Native target only: the entry and Rust module, instead of `package.json`                         |
+| `args...`                                   | Passed to Vite or Bun unchanged                                                                  |
 
 ## Behaviour
 
@@ -28,7 +29,7 @@ In a native app, `joinbud dev` runs the development loop of the app's `@joinbud/
 - if code changed, builds a new generation, closes the window and opens the new one;
 - if analysis fails, prints the diagnostics and leaves the window as it is.
 
-The entry and the optional Rust module come from `package.json`; `--native-module <file.ts>` selects the module for one run. `--bundler` is an error with the native target. Stop it with `Ctrl+C`.
+The entry and the optional Rust module come from `package.json`; `--entry` and `--native-module` override them for one run. `--bundler` is an error with the native target. Stop it with `Ctrl+C`.
 
 ## Examples
 

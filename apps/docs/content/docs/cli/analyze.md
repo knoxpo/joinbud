@@ -3,7 +3,7 @@
 Report production assets and compiler decisions, or check a native app.
 
 ```sh
-joinbud analyze [--json] [--target web|native] [--native-module <file.ts>]
+joinbud analyze [--json] [--target web|native] [--entry FILE] [--native-module <file.ts>]
 ```
 
 ## Flags
@@ -12,6 +12,7 @@ joinbud analyze [--json] [--target web|native] [--native-module <file.ts>]
 | --------------------------- | --------------------------------------------------------------- |
 | `--json`                    | Print the report as JSON                                        |
 | `--target web\|native`      | Override the app's [target](index.md#targets)                   |
+| `--entry FILE`              | Native target only: the entry, instead of `joinbud.entry`       |
 | `--native-module <file.ts>` | Native target only: the module to check against the Rust subset |
 
 ## Behaviour

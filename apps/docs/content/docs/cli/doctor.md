@@ -3,15 +3,14 @@
 Diagnose the local toolchain.
 
 ```sh
-joinbud doctor [--editor] [--target web|native]
+joinbud doctor [--editor]
 ```
 
 ## Flags
 
-| Flag                   | Effect                                            |
-| ---------------------- | ------------------------------------------------- |
-| `--editor`             | Print what an editor extension would use, as JSON |
-| `--target web\|native` | Override the app's [target](index.md#targets)     |
+| Flag       | Effect                                            |
+| ---------- | ------------------------------------------------- |
+| `--editor` | Print what an editor extension would use, as JSON |
 
 ## Behaviour
 
@@ -21,7 +20,7 @@ Run in an application package. `joinbud doctor` performs a handshake with the na
 
 ## Native target
 
-In a native app, `doctor` adds rows for what a native build needs:
+When `package.json` sets the native target, `doctor` adds rows for what a native build needs:
 
 - Node.js 24 or later;
 - Rust 1.100.1, installed with rustup;
