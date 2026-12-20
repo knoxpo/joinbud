@@ -35,7 +35,7 @@ As on the web, a class must appear whole somewhere in the source: `bg-${color}-5
 
 ## Stylesheets
 
-A stylesheet may use everything Tailwind v4 accepts: `@import "tailwindcss"`, `@theme`, `@source`, `@utility`, `@custom-variant`, `@apply` and plain rules. Plain rules apply when their selector is a class, optionally with a state or variant:
+A stylesheet may use everything Tailwind v4 accepts: `@import "tailwindcss"`, `@theme`, `@source`, `@utility`, `@custom-variant`, `@apply` and plain rules. `@plugin` and `@config` are reported as errors: the analyzer also runs on unsaved editor buffers and does not execute code from them. Plain rules apply when their selector is a class, optionally with a state or variant:
 
 ```css
 .card {

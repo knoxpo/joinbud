@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { Scanner } from '@tailwindcss/oxide';
 import postcss, { type AtRule, type Node, type Root, type Rule } from 'postcss';
 import { compile } from 'tailwindcss';
@@ -51,9 +50,19 @@ const scripts = /\.(?:[cm]?[jt]sx?)$/;
 // ---------------------------------------------------------------------------
 // Values
 
-/** Replace var() calls, innermost fallbacks included, from the given scopes. */
-function resolveVars(value: string, scopes: readonly ReadonlyMap<string, string>[], depth = 0) {
-  if (depth > 16 || !value.includes('var(')) return value;
+/**
+ * Replace var() calls, innermost fallbacks included, from the given scopes. A variable that
+ * refers to itself stays unresolved, and expansion stops at a fixed size budget.
+ */
+function resolveVars(
+  value: string,
+  scopes: readonly ReadonlyMap<string, string>[],
+  active: ReadonlySet<string> = new Set(),
+  budget = { left: 64 * 1024 },
+): string {
+  if (!value.includes('var(')) return value;
+  budget.left -= value.length;
+  if (budget.left < 0) return value;
   let out = '';
   let i = 0;
   while (i < value.length) {
@@ -70,9 +79,13 @@ function resolveVars(value: string, scopes: readonly ReadonlyMap<string, string>
       else if (c === ',' && level === 1 && comma < 0) comma = end;
     }
     const name = value.slice(start + 4, comma < 0 ? end : comma).trim();
-    const known = scopes.find((scope) => scope.has(name))?.get(name);
-    const replacement = known ?? (comma < 0 ? `var(${name})` : value.slice(comma + 1, end).trim());
-    out += resolveVars(replacement, scopes, depth + 1);
+    const known = active.has(name) ? undefined : scopes.find((scope) => scope.has(name))?.get(name);
+    if (known === undefined && comma < 0) out += `var(${name})`;
+    else {
+      const replacement = known ?? value.slice(comma + 1, end).trim();
+      const path = known === undefined ? active : new Set([...active, name]);
+      out += resolveVars(replacement, scopes, path, budget);
+    }
     i = end + 1;
   }
   return out + value.slice(i);
@@ -684,6 +697,7 @@ function translate(property: string, text: string): Translation {
   if (m && edges && (m[1] !== 'border' || m[3]) && (m[1] === 'border' || !m[3])) {
     if (m[1] === 'border') return each(edges, 'border-', px(text), '-width');
     const parts = splitTop(text, ' ');
+    if (parts.length > 4) return undefined;
     if (parts.length > 1 && m[2] === '') {
       const [a, b = a, c = a, d = b] = parts.map((part) => length(part));
       const values = [a, b, c, d];
@@ -964,11 +978,8 @@ export async function analyzeStyles({
     const build = await compile(entry, {
       base: root,
       from: resolve(root, entryFile),
-      async loadModule(id, base) {
-        const path = createRequire(resolve(base, 'index.js')).resolve(id);
-        const module = await import(pathToFileURL(path).href);
-        return { path, base: dirname(path), module: module.default ?? module };
-      },
+      // No loadModule: analysis also runs on unsaved editor buffers, so @plugin and @config
+      // must not execute code. Tailwind reports them as a compile error.
       async loadStylesheet(id, base) {
         if (id === 'tailwindcss' || id.startsWith('tailwindcss/')) {
           const file = id === 'tailwindcss' ? 'index.css' : `${id.slice('tailwindcss/'.length)}`;

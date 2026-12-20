@@ -270,3 +270,24 @@ test('reports stylesheet syntax errors at their source', async () => {
   assert.equal(analysis.diagnostics[0].line, 2);
   assert.equal(analysis.diagnostics[0].severity, 'error');
 });
+
+test('stops at self-referencing and exponentially expanding variables', async () => {
+  const doubling = Array.from({ length: 40 }, (_, i) => `--v${i + 1}: var(--v${i}) var(--v${i});`);
+  const analysis = await project(
+    '<div className="card loop" />',
+    `@import "tailwindcss";
+:root { --v0: 1px; ${doubling.join(' ')} --self: var(--self); }
+.card { padding: var(--v40); }
+.loop { padding: var(--self); }`,
+  );
+  assert.deepEqual(analysis.diagnostics, []);
+  assert.ok(!byClass(analysis).has('card'));
+  assert.ok(!byClass(analysis).has('loop'));
+  assert.ok(analysis.warnings.some((w) => w.message.includes('"loop"')));
+});
+
+test('does not load Tailwind plugins', async () => {
+  const analysis = await project('<div />', '@import "tailwindcss";\n@plugin "./plugin.js";');
+  assert.equal(analysis.diagnostics.length, 1);
+  assert.equal(analysis.diagnostics[0].severity, 'error');
+});
