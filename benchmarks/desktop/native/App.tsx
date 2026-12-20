@@ -14,6 +14,10 @@ export default function App() {
     }, 12_000);
     return () => clearTimeout(start);
   }, []);
+  // Worker stderr reaches the benchmark through the host; the host's trace reports the frame.
+  useEffect(() => {
+    if (count === 100) console.error('bench:clicked');
+  }, [count]);
   return (
     <native-surface theme="light">
       <div className="flex h-full flex-col gap-2 p-4">

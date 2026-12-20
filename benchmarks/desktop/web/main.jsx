@@ -19,7 +19,9 @@ function App() {
     return () => clearTimeout(start);
   }, []);
   useEffect(() => {
-    if (count === 100) requestAnimationFrame(() => mark('clicked'));
+    if (count !== 100) return;
+    mark('clicked');
+    requestAnimationFrame(() => mark('frame'));
   }, [count]);
   return (
     <div

@@ -211,9 +211,10 @@ function buildTauri() {
 const marks = {
   native: {
     paint: /^gpui render: .*text=\["Counter: 0/,
-    clicked: /^gpui render: .*text=\["Counter: 100Increment/,
+    clicked: /^bench:clicked$/,
+    frame: /^gpui render: .*text=\["Counter: 100Increment/,
   },
-  web: { paint: /^bench:paint$/, clicked: /^bench:clicked$/ },
+  web: { paint: /^bench:paint$/, clicked: /^bench:clicked$/, frame: /^bench:frame$/ },
 };
 
 function appSize(app: string) {
@@ -316,7 +317,7 @@ async function launch(variant: Variant) {
       const lines = (buffer + chunk).split('\n');
       buffer = lines.pop() ?? '';
       for (const line of lines) {
-        for (const mark of ['paint', 'clicked'] as const)
+        for (const mark of ['paint', 'clicked', 'frame'] as const)
           if (seen[mark] === undefined && kind[mark].test(line)) {
             seen[mark] = performance.now() - start;
             waiters[mark]?.();
@@ -332,7 +333,14 @@ async function launch(variant: Variant) {
     await until('clicked', 30_000);
     await sleep(scenario.settleAfterClicksMs);
     const clicked = memory(appProcesses(child.pid, webkitBefore));
-    return { paintMs: seen.paint, clickedMs: seen.clicked, idle, clicked };
+    // Frames stop while macOS keeps the window occluded; whether the count-100 frame drew is kept.
+    return {
+      paintMs: seen.paint,
+      clickedMs: seen.clicked,
+      finalFrameMs: seen.frame ?? null,
+      idle,
+      clicked,
+    };
   } finally {
     for (const p of appProcesses(child.pid, webkitBefore).toReversed()) {
       try {
@@ -424,7 +432,7 @@ for (let round = 1; round <= runs; round++) {
     const sample = await launch(v);
     raw.push({ round, variant: v.name, order: order.map((o) => o.name), ...sample });
     console.log(
-      `round ${round} ${v.name}: paint ${sample.paintMs.toFixed(0)} ms, idle ${(sample.idle.footprintBytes / 2 ** 20).toFixed(1)} MiB, clicked ${(sample.clicked.footprintBytes / 2 ** 20).toFixed(1)} MiB`,
+      `round ${round} ${v.name}: paint ${sample.paintMs.toFixed(0)} ms, idle ${(sample.idle.footprintBytes / 2 ** 20).toFixed(1)} MiB, clicked ${(sample.clicked.footprintBytes / 2 ** 20).toFixed(1)} MiB, final frame ${sample.finalFrameMs !== null}`,
     );
   }
 }
@@ -450,6 +458,7 @@ const summaries = Object.fromEntries(
         clickedFootprintBytes: quartiles(rows.map((r) => r.clicked.footprintBytes)),
         idleRssBytes: quartiles(rows.map((r) => r.idle.rssBytes)),
         clickedRssBytes: quartiles(rows.map((r) => r.clicked.rssBytes)),
+        finalFrameRuns: rows.filter((r) => r.finalFrameMs !== null).length,
       },
     ];
   }),
