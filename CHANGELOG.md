@@ -4,6 +4,10 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Packages
+
+- New: `@joinbud/workspace` structures desktop-style apps as workspaces with split panes and tabs. Workspaces nest to any depth, so one model covers an editor with several projects (like Zed) and a chat app with organisations and channels (like Slack). Tabs open, focus, close, move between groups, reorder and pin; panes split, resize and close; workspaces are added, removed, switched and renamed; back and forward history follows focus. Each top-level workspace is saved to `localStorage`, or a storage you pass, and restored on the next start. Keyboard shortcuts cover `Mod+T`, `Mod+W`, `Mod+Tab`, `Mod+Shift+Tab` and `Mod+1` to `Mod+9`. `@joinbud/workspace/react` adds `WorkspaceProvider`, `useWorkspace`, `useTabs`, `useActiveTab` and `registerTabKind`; `@joinbud/workspace/ui` adds a replaceable `WorkspaceView`, `WorkspaceSwitcher`, `TabBar`, `TabPanel` and `SplitView` built from HTML elements and Tailwind classes, for the browser and JoinBud Native. See [Workspaces](https://joinbud.knoxpo.com/docs/workspaces/).
+
 ## 0.4.0
 
 Released 20 December 2026.

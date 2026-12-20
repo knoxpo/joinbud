@@ -77,6 +77,7 @@
         "@joinbud/ssr": "workspace:*",
         "@joinbud/store": "workspace:*",
         "@joinbud/vite": "workspace:*",
+        "@joinbud/workspace": "workspace:*",
         "flexsearch": "0.8.212",
         "fumadocs-core": "16.20.4",
         "fumadocs-ui": "16.20.4",
@@ -175,14 +176,14 @@
     },
     "editors/vscode": {
       "name": "joinbud-editor",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "vscode-languageclient": "12.0.0",
       },
     },
     "packages/bun": {
       "name": "@joinbud/bun",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "joinbud-bun": "./dist/cli.js",
       },
@@ -192,11 +193,11 @@
     },
     "packages/compiler": {
       "name": "@joinbud/compiler",
-      "version": "0.3.0",
+      "version": "0.4.0",
     },
     "packages/compute": {
       "name": "@joinbud/compute",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/resource": "workspace:*",
         "@joinbud/signals": "workspace:*",
@@ -204,21 +205,21 @@
     },
     "packages/devtools": {
       "name": "@joinbud/devtools",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
     },
     "packages/di": {
       "name": "@joinbud/di",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
     },
     "packages/forms": {
       "name": "@joinbud/forms",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
         "@standard-schema/spec": "1.1.0",
@@ -239,11 +240,11 @@
     },
     "packages/http": {
       "name": "@joinbud/http",
-      "version": "0.3.0",
+      "version": "0.4.0",
     },
     "packages/interop": {
       "name": "@joinbud/interop",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
@@ -259,7 +260,7 @@
     },
     "packages/native": {
       "name": "@joinbud/native",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "joinbud-native": "./dist/cli.js",
       },
@@ -281,18 +282,18 @@
     },
     "packages/native-api": {
       "name": "@joinbud/native-api",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@standard-schema/spec": "1.1.0",
       },
     },
     "packages/native-compat": {
       "name": "@joinbud/native-compat",
-      "version": "0.3.0",
+      "version": "0.4.0",
     },
     "packages/native-joinbud": {
       "name": "@joinbud/native-joinbud",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "devDependencies": {
         "@types/react": "19.3.3",
       },
@@ -305,7 +306,7 @@
     },
     "packages/native-react": {
       "name": "@joinbud/native-react",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/native-types": "workspace:*",
         "react-reconciler": "0.34.0",
@@ -320,7 +321,7 @@
     },
     "packages/native-server": {
       "name": "@joinbud/native-server",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "joinbud-native-server": "./dist/cli.js",
       },
@@ -331,7 +332,7 @@
     },
     "packages/native-types": {
       "name": "@joinbud/native-types",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "peerDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -341,7 +342,7 @@
     },
     "packages/native-vite": {
       "name": "@joinbud/native-vite",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "joinbud-native-vite": "./dist/cli.js",
       },
@@ -352,7 +353,7 @@
     },
     "packages/react": {
       "name": "@joinbud/react",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
         "@joinbud/signals": "workspace:*",
@@ -371,25 +372,25 @@
     },
     "packages/resource": {
       "name": "@joinbud/resource",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
     },
     "packages/router": {
       "name": "@joinbud/router",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
     },
     "packages/signals": {
       "name": "@joinbud/signals",
-      "version": "0.3.0",
+      "version": "0.4.0",
     },
     "packages/ssr": {
       "name": "@joinbud/ssr",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
@@ -405,14 +406,14 @@
     },
     "packages/store": {
       "name": "@joinbud/store",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
       },
     },
     "packages/vite": {
       "name": "@joinbud/vite",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@joinbud/compiler": "workspace:*",
         "magic-string": "1.4.5",
@@ -420,6 +421,22 @@
       "peerDependencies": {
         "vite": "8.4.2",
       },
+    },
+    "packages/workspace": {
+      "name": "@joinbud/workspace",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "peerDependencies": {
+        "react": "19.3.1",
+      },
+      "optionalPeers": [
+        "react",
+      ],
     },
   },
   "packages": {
@@ -672,6 +689,8 @@
     "@joinbud/streaming-fixture": ["@joinbud/streaming-fixture@workspace:apps/streaming"],
 
     "@joinbud/vite": ["@joinbud/vite@workspace:packages/vite"],
+
+    "@joinbud/workspace": ["@joinbud/workspace@workspace:packages/workspace"],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.4.0-beta.0", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0-beta.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-JdGNkbE4GlNPYQhM0L95fBQr7ctLZJ276QXQLTad4t1oSdnnCI3fDq9DW3BqYAWv8Wc3+HS+4Gsii1oPMCfz1w=="],
 
