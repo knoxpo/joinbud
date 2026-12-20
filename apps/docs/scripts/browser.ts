@@ -248,10 +248,10 @@ try {
     assert.ok((await page.locator('#nd-page pre.shiki').count()) > 0);
     await page.getByRole('button', { name: 'Toggle Theme' }).first().click();
     await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
-    dialog = await openSearch('Architecture diagrams');
+    dialog = await openSearch('Architecture');
     await dialog
       .getByRole('option')
-      .filter({ hasText: /ConceptsArchitecture diagrams$/ })
+      .filter({ hasText: /ConceptsArchitecture$/ })
       .first()
       .click();
     await page.getByRole('heading', { name: 'Build-time and runtime separation' }).waitFor();
@@ -306,7 +306,7 @@ try {
       for (const live of [guidePage, apiPage])
         live.on('pageerror', (e) => devErrors.push(e.message));
       await guidePage.goto(`${base}/docs/architecture`);
-      await guidePage.getByRole('heading', { name: 'Architecture diagrams' }).waitFor();
+      await guidePage.getByRole('heading', { name: 'Architecture' }).waitFor();
       await apiPage.goto(`${base}/docs/api/signals/ReadonlySignal`);
       await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
       const marker = `Live refresh ${Date.now()}`;

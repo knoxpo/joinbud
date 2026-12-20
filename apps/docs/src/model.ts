@@ -51,7 +51,14 @@ export interface ReferencePage {
   /** Short checked snippet that uses this API, from one of its examples. */
   usage?: { code: SyntaxToken[]; example: string };
   /** Overview cards for a section landing page. */
-  cards?: Array<{ title: string; url: string; description: string; meta?: string }>;
+  cards?: Array<{
+    title: string;
+    url: string;
+    description: string;
+    meta?: string;
+    /** Heading the card is listed under on the landing page. */
+    group?: string;
+  }>;
 }
 
 /** Token emitted by the JavaScript TypeScript grammar. */

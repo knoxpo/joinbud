@@ -8,6 +8,7 @@ import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } fro
 import { type GuideFile, guideFiles, guideMarkdown } from './guides';
 import { disposeHighlighter, highlightTokens } from './highlight';
 import { writeLlms } from './llms';
+import { writePwa } from './pwa';
 import {
   contextualExamples,
   createProgram,
@@ -47,7 +48,7 @@ const highlight = highlightTokens;
 const files: GuideFile[] = await guideFiles();
 /** Sidebar groups of the Examples tab. Group folders keep URLs at `/docs/examples/<slug>`. */
 const exampleTopics: Record<string, string[]> = {
-  'Compared with React': ['cart-react', 'cart-zustand', 'cart-joinbud'],
+  Comparison: ['cart-react', 'cart-zustand', 'cart-preact', 'cart-joinbud'],
   Signals: [
     'counter',
     'signals-react',
@@ -152,6 +153,59 @@ const topicOf = (slug: string) => {
   return topic;
 };
 const folderOf = (topic: string) => `(${topic.toLowerCase().replaceAll(' ', '-')})`;
+/** The Docs module each example topic and API package belongs to, as sidebar and index groups. */
+const modules: Record<string, { topics: string[]; packages: string[] }> = {
+  Framework: {
+    topics: [
+      'Comparison',
+      'Signals',
+      'Dependency injection',
+      'Forms',
+      'Resources',
+      'Routing',
+      'Server rendering',
+      'Workspaces',
+    ],
+    packages: [
+      'signals',
+      'store',
+      'di',
+      'react',
+      'forms',
+      'resource',
+      'http',
+      'router',
+      'ssr',
+      'interop',
+      'workspace',
+      'devtools',
+    ],
+  },
+  Native: {
+    topics: ['Native'],
+    packages: [
+      'native-react',
+      'native-types',
+      'native-joinbud',
+      'native-api',
+      'native-compat',
+      'native-vite',
+    ],
+  },
+  Plugins: { topics: ['Compiler', 'Compute'], packages: ['vite', 'bun', 'compiler', 'compute'] },
+};
+const moduleEntries = Object.entries(modules);
+for (const topic of Object.keys(exampleTopics))
+  if (!moduleEntries.some(([, entry]) => entry.topics.includes(topic)))
+    throw new Error(`Add example topic ${topic} to a module in modules`);
+/** Example topics in module order. */
+const orderedTopics = moduleEntries.flatMap(([, entry]) => entry.topics);
+const packageModule = (name: string) => {
+  const folder = name.replace('@joinbud/', '').split('/')[0];
+  const found = moduleEntries.find(([, entry]) => entry.packages.includes(folder))?.[0];
+  if (!found) throw new Error(`Add package ${name} to a module in modules`);
+  return found;
+};
 const exampleTitles: Record<string, string> = {
   'signals-react': 'Signals in React',
   feature: 'Services in React',
@@ -163,6 +217,7 @@ const exampleTitles: Record<string, string> = {
   'invoice-controls': 'Invoice editor',
   'cart-react': 'Cart in plain React',
   'cart-zustand': 'Cart with Zustand',
+  'cart-preact': 'Cart with Preact Signals',
   'cart-joinbud': 'Cart with Joinbud',
   'signals-writable': 'Writable signals',
   'signals-computed': 'Computed values',
@@ -284,7 +339,13 @@ files.push(
       title: 'Examples',
       description: 'Complete programs checked in CI',
       root: true,
-      pages: ['index', ...Object.keys(exampleTopics).map(folderOf)],
+      pages: [
+        'index',
+        ...moduleEntries.flatMap(([name, entry]) => [
+          `---${name}---`,
+          ...entry.topics.map(folderOf),
+        ]),
+      ],
     },
   },
   ...Object.keys(exampleTopics).map(
@@ -302,8 +363,12 @@ files.push(
       section: 'Examples',
       description:
         'Every example is a complete program. CI type-checks and runs each one, so the code on these pages works with the published packages.',
-      cards: Object.values(exampleTopics).flatMap((slugs) =>
-        slugs.flatMap((slug) => exampleCards.filter((card) => card.url.endsWith(`/${slug}`))),
+      cards: orderedTopics.flatMap((topic) =>
+        exampleTopics[topic].flatMap((slug) =>
+          exampleCards
+            .filter((card) => card.url.endsWith(`/${slug}`))
+            .map(({ meta: _topic, ...card }) => ({ ...card, group: topic })),
+        ),
       ),
       code: [],
       members: [],
@@ -423,13 +488,29 @@ const packageCards = [...packages.keys()].map((name) => {
     url: `/docs/api/${name.replace('@joinbud/', '')}/${first.name}`,
     description,
     meta: `${exports.length} export${exports.length === 1 ? '' : 's'}`,
+    group: packageModule(name),
   };
 });
+/** Module order, then the package's place in it, as the sidebar lists them. */
+const packageOrder = moduleEntries.flatMap(([, entry]) => entry.packages);
+const rank = (title: string) => packageOrder.indexOf(title.replace('@joinbud/', '').split('/')[0]);
+packageCards.sort((a, b) => rank(a.title) - rank(b.title));
 files.push(
   {
     type: 'meta',
     path: 'api/meta.json',
-    data: { title: 'Reference', description: 'Every public export', root: true },
+    data: {
+      title: 'Reference',
+      description: 'Every public export',
+      root: true,
+      pages: [
+        'index',
+        ...moduleEntries.flatMap(([name, entry]) => [
+          `---${name}---`,
+          ...entry.packages.filter((folder) => apiFolders.has(`api/${folder}`)),
+        ]),
+      ],
+    },
   },
   {
     type: 'page',
@@ -513,10 +594,12 @@ await index.export((key, data) => {
 });
 const output = join(docsDir, '.source');
 await mkdir(output, { recursive: true });
+const release = await releases();
 await writeFile(
   join(output, 'reference.json'),
-  JSON.stringify({ pages, search, tree, ...(await releases()) }),
+  JSON.stringify({ pages, search, tree, ...release }),
 );
+await writePwa(output, release.version);
 await writeLlms(
   pages,
   guideMarkdown,

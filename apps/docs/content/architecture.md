@@ -1,8 +1,8 @@
-# Architecture diagrams
+# Architecture
 
-The first fourteen figures reproduce the readable v1.1 engineering specification. The optional compute figures describe the planned Rust and Go phases.
+How Joinbud's pieces fit together, one diagram at a time. Each diagram comes with a short explanation and the points worth taking from it.
 
-The v1.3 announcement confirms three routing illustrations. Their original Library diagrams were unavailable. The three routing figures below were drawn for this gallery from the announced routing contract and the implemented router. The final figure reproduces the Mermaid source in the v1.4 editor announcement. React dependency injection design conversation (held privately)
+The diagrams run from the build pipeline through state, dependency injection, forms, server rendering, Rust compute, routing and the editor. Diagrams marked as Phase 2 or Phase 3 show planned work. Rust and Go application code that is not shipped yet is drawn as optional.
 
 ## Build-time and runtime separation
 
@@ -21,6 +21,13 @@ flowchart TD
   Assets --> Server
 ```
 
+Your TypeScript and TSX go through two stages: a build that runs once, and a runtime that runs in the browser or on the server. Rust and Go compute code joins the same pipeline and arrives at runtime as typed bridges.
+
+- **Build time:** Vite hands your source to the Rust compiler. The compiler rewrites it into plain ESM with source maps, and your usual bundler and TypeScript checks take it from there.
+- **Runtime:** the same bundle serves the browser and server rendering, where each request gets its own scoped runtime.
+- **Compute branch:** optional Rust (Phase 2) and Go (Phase 3) code is analysed for exports and built natively. It reaches the app as typed bridges plus only the compute artifacts that are actually used.
+- **Why it matters:** nothing from the compiler runs in your app at runtime. It only changes what your bundler receives.
+
 ## Deep consumer update without ancestor signal subscriptions
 
 ```mermaid
@@ -37,6 +44,13 @@ flowchart TD
   Label -. "subscription" .-> Other
 ```
 
+A deeply nested component updates on its own, without its parents re-rendering. The parent provides a service; components read the signals they need from it directly.
+
+- **Ownership:** the parent owns the injector and provides one shared service instance. It never subscribes to the values inside it.
+- **Writes:** a child calls an action that increments the `count` signal.
+- **Reads:** only the leaf that reads `count` is subscribed to it, so only that leaf re-renders. Its sibling reads `label` and stays still.
+- **Contrast:** with `useState` in the parent, every component between the parent and the leaf would re-render.
+
 ## Independent editor scopes
 
 ```mermaid
@@ -49,6 +63,13 @@ flowchart TD
   BS --> BF["Form values and metadata B"]
 ```
 
+Two editors on screen at once, each with its own injector, so their state never mixes.
+
+- **Shared parent:** the application injector holds configuration both editors need.
+- **Separate children:** each editor injector creates its own invoice service, with its own form values and metadata.
+- **No bleed:** typing in editor A cannot change editor B, because the two never share a service instance.
+- **Cleanup:** closing an editor disposes its injector and everything it created.
+
 ## Dynamic observation
 
 ```mermaid
@@ -60,6 +81,12 @@ flowchart TD
   Derived --> Effect["Owned audit effect"]
   User["username"] -. "untracked read" .-> Effect
 ```
+
+A computed value tracks only the signals it actually read last time it ran, so its dependencies change with its branches.
+
+- **Branching:** while `showRevenue` is true, the computed reads `revenue`. While it is false, it reads `expenses`. Only the signal from the active branch can trigger a recompute.
+- **Consumers:** both the UI and an owned audit effect subscribe to the derived value.
+- **Untracked reads:** the effect reads `username` without tracking it, so a username change never re-runs the audit.
 
 ## Recursive form tree
 
@@ -78,6 +105,13 @@ flowchart TD
   Tax --> Rate["Rate field"]
 ```
 
+A form is a tree of nodes, and any node can contain more nodes. Each node keeps its own value, validation and state.
+
+- **Groups** hold named children, such as the customer and the billing address inside it.
+- **Arrays** hold repeated groups, such as invoice items, and those groups can contain arrays of their own, such as taxes.
+- **Atomic array fields:** tags are one field whose value is a whole array, not a list of child nodes.
+- **Depth:** validation, dirty state and errors work the same at every level, however deep.
+
 ## Identity survives removal and movement
 
 ```mermaid
@@ -88,6 +122,13 @@ flowchart TD
   New --> B["B keeps its node ID and touched state"]
   New --> C["C keeps its node ID and validation state"]
 ```
+
+Array rows keep a stable identity, so removing or reordering rows doesn't move state onto the wrong row.
+
+- **Before:** rows A, B and C sit at indexes 0, 1 and 2.
+- **Remove A:** A's subtree and any pending jobs, such as validation, are disposed.
+- **After:** B and C shift to indexes 0 and 1 but keep their node IDs. B's touched state and C's validation state stay with them.
+- **Why it matters:** an error never jumps to the row that slid into its old index.
 
 ## Async validation after array changes
 
@@ -104,6 +145,13 @@ sequenceDiagram
   Form->>Form: Resolve captured identity and reject stale revision
   Form-->>UI: Keep current errors and schedule applicable validation
 ```
+
+This sequence shows how a slow validator's result is handled after the rows it checked have changed.
+
+- **Snapshot:** validation of row B starts with a snapshot and structure revision 7.
+- **Edit mid-flight:** the user removes row A and B moves, so the form advances its structure revision.
+- **Late result:** the validator reports an issue for "index 1". The form looks up the identity it captured and sees the result belongs to an older revision.
+- **Outcome:** the stale issue is dropped, current errors stay, and only validation that still applies is scheduled again.
 
 ## SSR and hydration lifetimes
 
@@ -122,6 +170,14 @@ sequenceDiagram
   Request->>Data: Dispose after finish, failure or abort
 ```
 
+This sequence follows one server-rendered request from creation to disposal, and how the browser picks up where the server left off.
+
+- **Isolation:** every request gets its own scope, so no state leaks between users.
+- **Preload:** loaders fill in initial values and an approved snapshot of the state that may be sent to the browser.
+- **Stream:** React renders with the request's injector and streams HTML along with the matching state payloads.
+- **Hydrate:** the browser recreates services from those snapshots, then calls `hydrateRoot` and attaches subscriptions.
+- **Dispose:** the server scope is disposed whether the request finished, failed or was aborted.
+
 ## Dead TypeScript callers do not keep native exports alive
 
 ```mermaid
@@ -134,6 +190,12 @@ flowchart TD
   Native --> Linked["Native dependencies and runtime support"]
   Linked --> Artifact["One consolidated Rust WASM"]
 ```
+
+Only native functions that reachable TypeScript code actually calls end up in the build.
+
+- **Live path:** the entry reaches an invoice action, which calls the `calculateTotal` binding. That makes it a native export root.
+- **Dead path:** a report function nobody calls references `calculateAverage`. Because the caller is dead code, that binding is not a root and is left out of the generated entry.
+- **Output:** the native roots that remain, plus whatever they depend on, are linked into one consolidated Rust WebAssembly file.
 
 ## Production bundling across the language boundary
 
@@ -151,6 +213,14 @@ flowchart TD
   Shake --> Final
 ```
 
+How a production build tree-shakes TypeScript and Rust together.
+
+- **JavaScript first:** your TS and TSX entries are optimised, and the optimiser understands compute bindings.
+- **Manifest:** the bindings that survive form a manifest, which decides what the generated Rust entry exports.
+- **Native build:** Cargo, the linker and WebAssembly post-processing produce one Rust WebAssembly asset.
+- **Bridge:** TypeScript declarations and a JavaScript bridge are generated from the same manifest.
+- **Verify:** a final check confirms the JavaScript, the bridge and the WebAssembly asset agree before the bundle ships.
+
 ## Atomic native replacement
 
 ```mermaid
@@ -163,6 +233,13 @@ stateDiagram-v2
   Staging --> Swapping: Initialize candidate and validate
   Swapping --> Active: Publish new generation atomically
 ```
+
+This state machine shows how compute code is hot-replaced during development without ever leaving the app half-updated.
+
+- **Build:** a source change starts a build. If the build fails, the last good generation stays active.
+- **Stage:** a complete artifact with a matching ABI is staged. If it is incompatible, an error is reported and the old generation keeps running.
+- **Swap:** the candidate is initialised and validated, then published in a single step.
+- **Guarantee:** the app only ever sees the old generation or the new one, never a mix of the two.
 
 ## Shared asset with bounded execution instances
 
@@ -177,6 +254,13 @@ flowchart TD
   ServiceB["Editor B: isolated TS state"] --> Queue
 ```
 
+One compiled WebAssembly module is shared by a fixed number of workers, so heavy compute neither blocks the UI nor grows without limit.
+
+- **Compile once:** the Rust WebAssembly asset is compiled into a cached module.
+- **Instances:** each worker instantiates that module with its own memory.
+- **Queue:** a bounded task queue spreads work across the workers.
+- **Isolation:** each editor keeps its TypeScript state to itself and only sends tasks to the queue, so the editors share compute capacity but never state.
+
 ## Cost breakdown for a compute result
 
 ```mermaid
@@ -189,6 +273,14 @@ flowchart TD
   Queue --> Result["Decode result and publish signal"]
   Result --> Render["React commit and visible result"]
 ```
+
+Where the time goes between an input changing and its result showing on screen.
+
+- **Cold start:** the first call fetches, compiles and initialises the module. Later calls skip this step.
+- **Transfer:** the input is encoded, or transferred without a copy.
+- **Compute:** the task waits in the queue, then runs.
+- **Publish:** the result is decoded and written to a signal, and React commits only the components that read it.
+- **Takeaway:** for tiny inputs, the transfer can cost more than the work itself, so small calls are best kept in TypeScript.
 
 ## Phased lineage and immutable measurements
 
@@ -206,6 +298,13 @@ flowchart TD
   G3 -. "compare" .-> Compare
 ```
 
+How performance claims stay honest from one phase to the next.
+
+- **Baseline:** a tagged baseline commit freezes the benchmark scenarios.
+- **Gates:** each phase integrates, then gets an accepted tag before the next phase builds on it.
+- **Paired reports:** every accepted tag is benchmarked against the same frozen scenarios. Phase 1 reproduces the baseline, and later phases are compared with it.
+- **Immutable results:** recorded measurements are never edited. A new run produces a new report.
+
 ## One route model and owner-scoped outlets
 
 ```mermaid
@@ -221,6 +320,14 @@ flowchart TD
   Match --> View["loadComponent supplies a view on demand"]
 ```
 
+Routes declared in code and routes defined by files become one model, and every outlet belongs to the route that rendered it.
+
+- **One model:** explicit declarations and file-based routes merge into a single model with stable IDs.
+- **Lazy children:** `loadChildren` expands child routes on demand.
+- **Matching:** a match inherits parameters from its parents and arrives with the query already decoded.
+- **Outlets:** the router root and each matched route own their primary outlet and any named outlets, so names only need to be unique locally.
+- **Lazy views:** `loadComponent` loads a route's view only when it is needed.
+
 ## Guarded navigation and cancelled drafts
 
 ```mermaid
@@ -234,6 +341,14 @@ flowchart TD
   Entry -- "Denied" --> Keep
   Resolve -- "Aborted or superseded" --> Keep
 ```
+
+A navigation is a candidate until every guard and resolver accepts it, so a denied or cancelled navigation leaves the current page untouched.
+
+- **Plan:** the destination is recognised with an `abortSignal`, so the work can be cancelled.
+- **Leave guard:** the current route decides whether to let go, for example when there are unsaved changes.
+- **Entry guard and resolve:** the destination checks access, then loads the data it needs.
+- **Commit:** only an accepted navigation publishes the new snapshot and renders outlets.
+- **Denied or superseded:** the candidate's work is released, and the committed route and the dirty draft stay exactly as they were.
 
 ## Guarded server data and matching hydration
 
@@ -249,6 +364,14 @@ flowchart TD
   Approved -- "Data response" --> Publish["Publish only to the current matching navigation"]
 ```
 
+The server checks access and route identity before resolving any data, whether it is rendering a whole document or answering a later data request.
+
+- **Fresh scope:** every request is recognised and authorised in a new request scope.
+- **Denied:** an unauthorised request gets a denial, and no data is resolved.
+- **Conflict:** if the client expected a different route plan, the server returns a conflict before resolving anything critical.
+- **Document:** HTML is rendered with its snapshot, and the browser checks root, generation and route identities before hydrating.
+- **Data response:** a data response is applied only if it matches the navigation that is still current.
+
 ## Shared native analysis for the editor and compiler
 
 ```mermaid
@@ -261,3 +384,9 @@ flowchart TD
   Analysis --> Contracts["Generated application contracts"]
   Contracts --> TS
 ```
+
+Your editor and the compiler run the same Rust analysis, so diagnostics in the editor always match what the build does.
+
+- **Editor side:** Zed or VS Code talks to the Joinbud adapter, which runs the native Rust language server, alongside the usual TypeScript service.
+- **Build side:** the compiler and CLI call the same analysis.
+- **Contracts:** that analysis generates application contracts, such as routes and services, which the TypeScript service reads to type-check your code.

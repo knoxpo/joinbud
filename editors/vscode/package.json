@@ -5,6 +5,11 @@
   "version": "0.4.0",
   "private": true,
   "description": "Native Joinbud diagnostics and navigation for TypeScript workspaces.",
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#0e1a1c",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.91.0"
   },

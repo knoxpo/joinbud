@@ -114,5 +114,5 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [Signals](signals/index.md), [dependency injection](dependency-injection/index.md) and [React](react.md).
 - [State and data](resources/index.md): stores, resources, actions and the HTTP client.
 - [Forms](forms/index.md), [routing](routing/index.md) and [rendering](rendering/index.md).
-- [Compared with React and Zustand](compared.md): one app built three ways.
+- [Comparison](compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
 - The API reference has one page per exported symbol, for example [`signal`](/docs/api/signals/signal), [`service`](/docs/api/di/service) and [`resource`](/docs/api/resource/resource).

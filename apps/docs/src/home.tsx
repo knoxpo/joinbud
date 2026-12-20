@@ -1,11 +1,17 @@
+import { useSignalValue } from '@joinbud/react';
+import { signal } from '@joinbud/signals';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import logo from '../../../assets/logo.svg';
-import type { ReferencePage } from './model';
+import type { ReferencePage, SyntaxToken } from './model';
+import { Benchmark } from './bench';
+import { builtOn } from './logos';
+import { Playground } from './playground';
 import { siteLinks, VersionBadge } from './site';
 
 const repository = 'https://github.com/knoxpo/joinbud';
+const company = 'https://knoxpo.com';
 /** The CLI's global install command per package manager, in the order the docs' tabs use. */
 const installs = [
   { manager: 'npm', command: 'npm install -g @joinbud/cli' },
@@ -17,125 +23,164 @@ type Manager = (typeof installs)[number]['manager'];
 /** The key the docs' package-manager tabs save their choice under, so both stay in step. */
 const managerKey = 'joinbud-package-manager';
 
-const features = [
-  {
-    title: 'Fine-grained signals',
-    body: 'Dynamic dependency tracking, custom equality and deterministic cleanup. Update one value and only its readers run.',
-    href: '/docs/signals',
-    glyph: 'M4 12h4l3-7 4 14 3-7h2',
-  },
-  {
-    title: 'Scoped dependency injection',
-    body: 'Typed tokens and injectors with owner-bound lifetimes, so services are created and disposed with the React tree that owns them.',
-    href: '/docs/dependency-injection',
-    glyph: 'M5 5h5v5H5zM14 14h5v5h-5zM10 7.5h4.5V14',
-  },
-  {
-    title: 'Recursive forms',
-    body: 'Nested groups and arrays backed by signals, with dirty state, reset and Standard Schema validation.',
-    href: '/docs/forms',
-    glyph: 'M5 5h14M5 10h9M5 15h14M5 20h6',
-  },
-  {
-    title: 'Typed first-party router',
-    body: 'One route model for matching, guarded navigation, named outlets and authoritative server data.',
-    href: '/docs/routing',
-    glyph: 'M6 18a3 3 0 1 0 0-.01M18 6a3 3 0 1 0 0-.01M6 15V9a3 3 0 0 1 3-3h6',
-  },
-  {
-    title: 'Streaming SSR and RSC',
-    body: 'Per-request rendering on Bun and Node, safe state transfer, selective hydration and a Flight host.',
-    href: '/docs/rendering',
-    glyph: 'M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3',
-  },
-  {
-    title: 'Native compiler and LSP',
-    body: 'A Rust compiler, analyzer, CLI and language server share one analysis, from the build to your editor.',
-    href: '/docs/compiler',
-    glyph: 'M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16',
-  },
+// ---------------------------------------------------------------------------------------------
+// Data. Every number on this page is either counted live by the playground or quoted from
+// benchmarks/README.md; nothing is estimated.
+
+const rivals = [
+  { label: 'Plain React', tone: '#f97316' },
+  { label: 'Zustand', tone: '#eab308' },
+  { label: 'Preact Signals', tone: '#a855f7' },
+  { label: 'Joinbud', tone: 'var(--color-fd-primary)' },
+];
+/** Re-renders after one change, as the playground's four trees count them. */
+const renders = [
+  { label: 'Counter, + 1', counts: [5, 2, 2, 2] },
+  { label: 'Cart, + on one row', counts: [7, 2, 2, 2] },
+  { label: 'Form, one keystroke', counts: [5, 1, 1, 1] },
+  { label: 'Native window, a click', counts: [6, 1, 1, 1] },
+];
+
+/** b-compute/4, December 17, 2026, Bun 1.4.5 on an M5 Max: medians of 30 paired rounds. */
+const compute = [
+  { work: '2,000,000 rounds of 64-bit mixing', ts: 84.8, rust: 2.34, unit: 'ms' },
+  { work: '1,000,000 f64 in and out', ts: 3.73, rust: 0.965, unit: 'ms' },
+  { work: 'A tiny call', ts: 0.05, rust: 0.27, unit: 'µs' },
+];
+
+/** Joinbud Native, Electron and Tauri, from each project's documented architecture. */
+const stacks = ['Joinbud Native', 'Electron', 'Tauri'];
+
+const desktop: Array<[string, string, string, string]> = [
+  ['Draws the UI with', 'GPUI, on the GPU', 'A bundled Chromium', "The system's web view"],
+  ['Ships a browser engine', 'No', 'Yes, Chromium', 'No'],
+  ['You write the UI in', 'React', 'Any web framework', 'Any web framework'],
+  [
+    'App logic runs in',
+    'A Node.js or Bun worker, plus Rust crates',
+    'Node.js main process',
+    'A Rust core',
+  ],
+  [
+    'HTML and CSS',
+    'Every HTML element, Tailwind classes; no transforms, filters or animations',
+    'Everything Chromium supports',
+    'What the system web view supports',
+  ],
+  [
+    'Looks the same on every OS',
+    'Yes, one renderer',
+    'Yes, one engine',
+    'Varies with the web view',
+  ],
+  ['Status', 'Preview', 'Stable', 'Stable'],
 ];
 
 const commands: Array<[string, string]> = [
-  ['create', 'Scaffold an app wired to the framework packages'],
-  ['dev', 'Vite dev server with compiler-aware hot reload'],
+  ['create', 'Scaffold a web or native app'],
+  ['dev', 'Dev server with compiler-aware hot reload'],
   ['build', 'Production build with a manifest'],
   ['test', 'Run the project tests'],
-  ['analyze', 'Report routes and modules from the native analyzer'],
+  ['analyze', 'Report routes and modules'],
   ['package', 'Bundle a deployable Bun server'],
-  ['doctor', 'Explain what is missing on this machine'],
-  ['lsp', 'Language server for any editor over stdio'],
+  ['doctor', 'Explain what this machine is missing'],
+  ['lsp', 'Language server over stdio'],
 ];
 
-function SignalGraph() {
-  const nodes = [
-    [80, 70],
-    [250, 40],
-    [420, 90],
-    [160, 190],
-    [340, 210],
-    [500, 200],
-    [250, 300],
-    [440, 320],
-  ];
-  const edges = [
-    [0, 1],
-    [1, 2],
-    [0, 3],
-    [1, 4],
-    [2, 5],
-    [3, 6],
-    [4, 6],
-    [4, 7],
-    [5, 7],
-  ];
-  return (
-    <svg
-      viewBox="0 0 580 380"
-      aria-hidden="true"
-      className="jb-graph pointer-events-none absolute inset-0 h-full w-full"
-    >
-      <defs>
-        <linearGradient id="jb-edge" x1="0" x2="1">
-          <stop offset="0" stopColor="var(--color-fd-primary)" stopOpacity="0" />
-          <stop offset="0.5" stopColor="var(--color-fd-primary)" stopOpacity="0.9" />
-          <stop offset="1" stopColor="var(--color-fd-primary)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {edges.map(([from, to], index) => {
-        const [x1, y1] = nodes[from];
-        const [x2, y2] = nodes[to];
-        return (
-          <g key={`${from}-${to}`}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-fd-border" strokeWidth="1.5" />
-            <line
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              stroke="url(#jb-edge)"
-              strokeWidth="2.5"
-              className="jb-pulse"
-              style={{ animationDelay: `${index * 0.45}s` } as CSSProperties}
-            />
-          </g>
-        );
-      })}
-      {nodes.map(([x, y], index) => (
-        <g key={`${x}-${y}`}>
-          <circle
-            cx={x}
-            cy={y}
-            r="16"
-            className="jb-halo fill-fd-primary/15"
-            style={{ animationDelay: `${index * 0.3}s` } as CSSProperties}
-          />
-          <circle cx={x} cy={y} r="6" className="fill-fd-primary" />
-        </g>
-      ))}
-    </svg>
-  );
-}
+const plugins: Array<[string, string, string]> = [
+  ['Vite plugin', '/docs/vite', 'Fast Refresh, HMR and the default web setup'],
+  ['Bun plugin', '/docs/bun', 'One tool for install, test and bundle'],
+  ['Compiler', '/docs/compiler', 'Route contracts, compiled components, provider analysis'],
+  ['Rust compute', '/docs/compute', 'Import Rust functions with typed bindings'],
+  ['Editors', '/docs/editors', 'The same diagnostics in VS Code, Zed and any LSP client'],
+];
+
+/** Yes, partly (by hand) or no, for Plain React, Zustand, Preact Signals and Joinbud. */
+type Mark = 'yes' | 'part' | 'no';
+const features: Array<[string, Array<[string, string, [Mark, Mark, Mark, Mark]]>]> = [
+  [
+    'State',
+    [
+      [
+        'Fine-grained re-renders',
+        'Only components that read a changed value',
+        ['no', 'yes', 'yes', 'yes'],
+      ],
+      [
+        'Cached derived values',
+        'Recomputed only when an input changes',
+        ['no', 'part', 'yes', 'yes'],
+      ],
+      [
+        'Usable without React',
+        'Drive and test state from plain TypeScript',
+        ['no', 'yes', 'yes', 'yes'],
+      ],
+      [
+        'A store per request or test',
+        'Without wiring your own context',
+        ['part', 'part', 'part', 'yes'],
+      ],
+    ],
+  ],
+  [
+    'Architecture',
+    [
+      [
+        'Dependency injection',
+        'Services scoped to a component tree, with lifecycles',
+        ['part', 'no', 'no', 'yes'],
+      ],
+      [
+        'Forms with validation',
+        'Nested groups and arrays, Standard Schema',
+        ['no', 'no', 'no', 'yes'],
+      ],
+      ['Typed router', 'Guards, named outlets and server data', ['no', 'no', 'no', 'yes']],
+      [
+        'Streaming SSR with state transfer',
+        'Per-request services, selective hydration',
+        ['part', 'part', 'part', 'yes'],
+      ],
+    ],
+  ],
+  [
+    'Tooling',
+    [
+      ['Native desktop window', 'The same React rendered by GPUI', ['no', 'no', 'no', 'yes']],
+      [
+        'Rust compiler, CLI and language server',
+        'One analysis for build and editor',
+        ['no', 'no', 'no', 'yes'],
+      ],
+      ['React components', 'Your components stay React', ['yes', 'yes', 'yes', 'yes']],
+    ],
+  ],
+];
+
+/** Checked examples shown in "Built in"; their code comes from the build, so it never drifts. */
+const apis = [
+  ['signals', '/docs/examples/signals-react', '/docs/signals', 'Signals'],
+  ['di', '/docs/examples/di-react', '/docs/dependency-injection', 'Dependency injection'],
+  ['forms', '/docs/examples/forms', '/docs/forms', 'Forms'],
+  ['router', '/docs/examples/routing-define', '/docs/routing', 'Router'],
+  ['resources', '/docs/examples/state-resource-react', '/docs/resources', 'Resources'],
+  ['ssr', '/docs/examples/rendering-request-scopes', '/docs/rendering', 'Server rendering'],
+  ['workspace', '/docs/examples/workspace-zed', '/docs/workspaces', 'Workspaces'],
+  ['windows', '/docs/examples/native-windows', '/docs/native', 'Native windows'],
+  ['compute', '/docs/examples/compute-resource', '/docs/compute', 'Rust compute'],
+] as const;
+
+const highlights: Array<[string, string]> = [
+  ['native-react', 'Every HTML element renders in a native window'],
+  ['events', 'Bubble and capture as in React DOM'],
+  ['tailwind', 'Tailwind v4 classes and variants in the window'],
+  ['runtime', 'Run the worker on Node.js or Bun'],
+  ['compute', 'Call Rust crates from a native app'],
+];
+
+// ---------------------------------------------------------------------------------------------
+// Pieces
 
 function savedManager(): Manager {
   try {
@@ -146,7 +191,7 @@ function savedManager(): Manager {
   }
 }
 
-function InstallCommand() {
+function InstallCommand({ tone = 'card' }: { tone?: 'card' | 'ink' }) {
   const [manager, setManager] = useState<Manager>('npm');
   const [copied, setCopied] = useState(false);
   // Read the saved choice after the first render, so the prerendered page and the client agree.
@@ -161,8 +206,28 @@ function InstallCommand() {
     } catch {}
   };
   return (
-    <div className="w-full max-w-md overflow-hidden rounded-xl border bg-fd-card/80 text-sm shadow-sm backdrop-blur">
-      <div role="tablist" aria-label="Package manager" className="flex border-b">
+    <div className="w-full max-w-lg text-sm">
+      <button
+        type="button"
+        onClick={async () => {
+          await navigator.clipboard.writeText(command).catch(() => undefined);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+        className={`jb-cut group flex w-full items-center gap-3 px-4 py-3.5 text-left font-mono transition ${
+          tone === 'ink'
+            ? 'bg-neutral-950 text-neutral-100'
+            : 'border bg-fd-card hover:border-fd-primary/50'
+        }`}
+        aria-label={`Copy install command: ${command}`}
+      >
+        <span className="text-fd-primary">$</span>
+        <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{command}</span>
+        <span className="text-xs opacity-60 group-hover:opacity-100">
+          {copied ? 'Copied' : 'Copy'}
+        </span>
+      </button>
+      <div role="tablist" aria-label="Package manager" className="mt-2 inline-flex border">
         {installs.map((entry) => (
           <button
             key={entry.manager}
@@ -170,85 +235,821 @@ function InstallCommand() {
             role="tab"
             aria-selected={entry.manager === manager}
             onClick={() => choose(entry.manager)}
-            className={`flex-1 px-3 py-2 font-medium transition ${
+            className={`px-2.5 py-1 text-xs transition ${
               entry.manager === manager
-                ? 'border-b-2 border-fd-primary text-fd-foreground'
-                : 'text-fd-muted-foreground hover:text-fd-foreground'
+                ? tone === 'ink'
+                  ? 'bg-neutral-950 text-neutral-100'
+                  : 'bg-fd-secondary text-fd-foreground'
+                : 'opacity-70 hover:opacity-100'
             }`}
           >
             {entry.manager}
           </button>
         ))}
       </div>
-      <div role="tabpanel">
+    </div>
+  );
+}
+
+/** Horizontal bar with an end label, scaled within its group. */
+function Bar({
+  label,
+  value,
+  max,
+  text,
+  tone,
+  strong,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  text: string;
+  tone: string;
+  strong?: boolean;
+}) {
+  return (
+    <div className="grid grid-cols-[6.5rem_1fr_4.5rem] items-center gap-3 py-1 text-sm">
+      <span className={`truncate ${strong ? 'font-semibold' : 'text-fd-muted-foreground'}`}>
+        {label}
+      </span>
+      <span className="h-2.5 overflow-hidden bg-fd-secondary">
+        <span
+          className="jb-bar block h-full"
+          style={{ width: `${Math.max(3, (value / max) * 100)}%`, background: tone }}
+        />
+      </span>
+      <span
+        className={`text-end font-mono tabular-nums ${strong ? 'font-semibold' : 'text-fd-muted-foreground'}`}
+      >
+        {text}
+      </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hero: a live dependency graph on a real signal
+
+const heroCount = signal(0);
+
+/** Graph layout in SVG units: one signal, one computed value, four components. */
+const graph = {
+  count: [70, 150],
+  double: [210, 215],
+  components: [
+    { name: 'Header', y: 45, reads: null },
+    { name: 'Display', y: 115, reads: 'count' },
+    { name: 'Double', y: 185, reads: 'double' },
+    { name: 'Controls', y: 255, reads: null },
+  ],
+} as const;
+
+function SignalGraph() {
+  const value = useSignalValue(heroCount);
+  const [touched, setTouched] = useState(false);
+  // Play on its own until someone clicks, unless they prefer reduced motion. Client only.
+  useEffect(() => {
+    if (touched || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setInterval(() => heroCount.update((n) => n + 1), 2600);
+    return () => clearInterval(timer);
+  }, [touched]);
+  const [cx, cy] = graph.count;
+  const [dx, dy] = graph.double;
+  const edge = (x1: number, y1: number, x2: number, y2: number) =>
+    `M${x1} ${y1} C${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`;
+  const live = value > 0;
+  return (
+    <div className="jb-graph-card w-full max-w-xl border bg-fd-card/90 p-4 shadow-2xl backdrop-blur sm:p-5">
+      <div className="flex items-center gap-2 text-xs">
+        <span className="size-2 animate-pulse rounded-full bg-fd-primary" />
+        <span className="font-medium">Live dependency graph</span>
+        <span className="ms-auto font-mono text-fd-muted-foreground">@joinbud/signals</span>
+      </div>
+      <svg
+        viewBox="0 0 470 300"
+        className="mt-3 w-full"
+        role="img"
+        aria-label="count feeds Display and double; double feeds Double. Header and Controls read nothing."
+      >
+        <g key={value} data-live={live || undefined} className="jb-graph">
+          {[
+            [edge(cx + 46, cy, 380, 115), ''],
+            [edge(cx + 46, cy, dx - 44, dy), ''],
+            [edge(dx + 44, dy, 380, 185), ' jb-pulse-late'],
+          ].map(([d, late]) => (
+            <g key={d}>
+              <path d={d} className="jb-edge" />
+              <path d={d} className={`jb-pulse${late}`} />
+            </g>
+          ))}
+          {graph.components.map((component) => (
+            <g
+              key={component.name}
+              className={
+                component.reads
+                  ? component.reads === 'double'
+                    ? 'jb-node jb-node-late'
+                    : 'jb-node'
+                  : 'jb-node-idle'
+              }
+            >
+              <rect x="380" y={component.y - 22} width="84" height="44" rx="3" />
+              <text x="422" y={component.y - 3} textAnchor="middle" className="jb-node-name">
+                {`<${component.name}>`}
+              </text>
+              <text x="422" y={component.y + 13} textAnchor="middle" className="jb-node-value">
+                {component.name === 'Display'
+                  ? value
+                  : component.name === 'Double'
+                    ? value * 2
+                    : 'idle'}
+              </text>
+            </g>
+          ))}
+        </g>
+        <g className="jb-source">
+          <rect x={cx - 46} y={cy - 26} width="92" height="52" rx="6" />
+          <text x={cx} y={cy - 4} textAnchor="middle" className="jb-node-name">
+            signal
+          </text>
+          <text x={cx} y={cy + 13} textAnchor="middle" className="jb-node-value">
+            count = {value}
+          </text>
+        </g>
+        <g className="jb-derived">
+          <rect x={dx - 44} y={dy - 22} width="88" height="44" rx="6" />
+          <text x={dx} y={dy - 3} textAnchor="middle" className="jb-node-name">
+            computed
+          </text>
+          <text x={dx} y={dy + 13} textAnchor="middle" className="jb-node-value">
+            double = {value * 2}
+          </text>
+        </g>
+      </svg>
+      <div className="mt-3 flex flex-wrap items-center gap-3 border-t pt-4">
         <button
           type="button"
-          onClick={async () => {
-            await navigator.clipboard.writeText(command).catch(() => undefined);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+          onClick={() => {
+            setTouched(true);
+            heroCount.update((n) => n + 1);
           }}
-          className="group flex w-full items-center gap-3 px-4 py-3 text-left font-mono transition hover:bg-fd-accent/40"
-          aria-label={`Copy install command: ${command}`}
+          className=" bg-fd-primary px-3.5 py-2 font-mono text-xs font-semibold text-fd-primary-foreground transition hover:opacity-90 active:scale-95"
         >
-          <span className="text-fd-primary">$</span>
-          <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{command}</span>
-          <span className="text-xs text-fd-muted-foreground group-hover:text-fd-foreground">
-            {copied ? 'Copied' : 'Copy'}
-          </span>
+          count.update(n =&gt; n + 1)
         </button>
+        <p className="min-w-0 flex-1 text-xs text-fd-muted-foreground">
+          <strong className="text-fd-foreground">2 of 4</strong> components re-render. Header and
+          Controls never do.
+        </p>
       </div>
     </div>
   );
 }
 
-function CodeWindow({ example }: { example?: ReferencePage }) {
-  if (!example) return null;
-  const lines: ReferencePage['code'][] = [[]];
-  for (const token of example.usage?.code ?? example.code)
+// ---------------------------------------------------------------------------------------------
+// Modules
+
+interface Module {
+  id: string;
+  name: string;
+  tone: string;
+  tagline: string;
+  body: string;
+  terminal: string[];
+  docs: [string, string];
+  panel: ReactNode;
+  /** Stack the panel under the intro so a wide table gets the full width. */
+  wide?: boolean;
+  /** Shown under the docs link, in the intro column. */
+  aside?: ReactNode;
+}
+
+/** The framework packages as layers: each one builds only on the layers below it. */
+const layers: Array<[layer: string, packages: string[], note: string]> = [
+  ['Your app', ['components', 'services', 'routes'], 'Plain React and TypeScript'],
+  ['React bindings', ['react', 'forms', 'ssr'], 'Hooks, providers, streaming'],
+  ['Structure', ['di', 'router'], 'Scopes, lifecycles, typed routes'],
+  ['State', ['store', 'resource', 'http', 'interop'], 'Objects, async data, requests'],
+  ['Reactivity', ['signals'], 'signal · computed · effect'],
+];
+
+function FrameworkLayers() {
+  return (
+    <figure className="mt-8 border-t pt-6">
+      <figcaption className="text-sm font-semibold">How the packages compose</figcaption>
+      <p className="mt-1 text-xs text-fd-muted-foreground">
+        Each layer builds only on the ones below it. Adopt from the bottom up.
+      </p>
+      <ol className="mt-4 grid gap-1.5">
+        {layers.map(([layer, packages, note], index) => (
+          <li
+            key={layer}
+            className="jb-layer border px-3 py-2.5"
+            style={{ '--jb-depth': index / (layers.length - 1) } as CSSProperties}
+          >
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="text-xs font-semibold">{layer}</span>
+              <span className="truncate text-[11px] text-fd-muted-foreground">{note}</span>
+            </span>
+            <span className="mt-1.5 flex flex-wrap gap-1">
+              {packages.map((name) => (
+                <code
+                  key={name}
+                  className="border bg-fd-background/60 px-1.5 py-0.5 font-mono text-[11px]"
+                >
+                  {index === 0 ? name : `@joinbud/${name}`}
+                </code>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 flex items-center gap-2 text-[11px] text-fd-muted-foreground">
+        <span className="h-px flex-1 bg-fd-border" />
+        compiled by the Rust compiler, inspected by @joinbud/devtools
+        <span className="h-px flex-1 bg-fd-border" />
+      </p>
+    </figure>
+  );
+}
+
+const modules: Module[] = [
+  {
+    id: 'framework',
+    name: 'Framework',
+    tone: '#2dd4bf',
+    tagline: 'Signals, DI, forms, router, SSR',
+    body: 'Signals, scoped dependency injection, recursive forms, a typed router and streaming SSR. A framework-agnostic core, with React as the first renderer.',
+    terminal: [
+      'npm i @joinbud/signals @joinbud/react',
+      'npm i @joinbud/di @joinbud/forms @joinbud/router',
+    ],
+    docs: ['Framework docs', '/docs'],
+    aside: <FrameworkLayers />,
+    panel: (
+      <>
+        <p className="text-sm font-semibold">Components React re-renders per interaction</p>
+        <div className="mt-4 space-y-5">
+          {renders.map((row) => (
+            <div key={row.label}>
+              <p className="mb-1 text-xs text-fd-muted-foreground">{row.label}</p>
+              {rivals.map((rival, index) => (
+                <Bar
+                  key={rival.label}
+                  label={rival.label}
+                  value={row.counts[index]}
+                  max={7}
+                  text={String(row.counts[index])}
+                  tone={rival.tone}
+                  strong={index === 3}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-fd-muted-foreground">
+          Counted by React in the playground on this page.
+        </p>
+        <p className="mt-8 border-t pt-6 text-sm font-semibold">Time per update</p>
+        <div className="mt-3">
+          <Benchmark compact />
+        </div>
+      </>
+    ),
+  },
+  {
+    id: 'cli',
+    name: 'CLI',
+    tone: '#38bdf8',
+    tagline: 'One Rust binary, web and native',
+    body: 'One Rust binary scaffolds, develops, builds, tests, analyzes and packages, for the web and for native. It is also the language server your editor talks to.',
+    terminal: ['joinbud create my-app', 'joinbud dev', 'joinbud build'],
+    docs: ['CLI docs', '/docs/cli'],
+    panel: (
+      <>
+        <p className="font-mono text-sm font-semibold">joinbud --help</p>
+        <ul className="mt-4 divide-y font-mono text-sm">
+          {commands.map(([command, description]) => (
+            <li key={command} className="flex gap-4 py-2">
+              <span className="w-20 shrink-0 text-fd-primary">{command}</span>
+              <span className="text-fd-muted-foreground">{description}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'native',
+    name: 'Native',
+    tone: '#34d399',
+    tagline: 'The same React in a GPUI window',
+    body: 'Render the same React into a GPUI desktop window: every HTML element, DOM-style events, Tailwind classes, more windows, web views and Rust compute crates.',
+    terminal: ['joinbud create my-app --target native', 'joinbud dev', 'joinbud run'],
+    docs: ['Native docs', '/docs/native'],
+    wide: true,
+    panel: (
+      <>
+        <p className="text-sm font-semibold">Next to Electron and Tauri</p>
+        <p className="mt-1 text-xs text-fd-muted-foreground">
+          How each desktop stack is put together
+        </p>
+        <dl className="mt-4 divide-y text-sm sm:hidden">
+          {desktop.map(([row, ...cells]) => (
+            <div key={row} className="py-3">
+              <dt className="font-medium">{row}</dt>
+              {cells.map((cell, index) => (
+                <dd
+                  key={stacks[index]}
+                  className="mt-1.5 grid grid-cols-[6.5rem_1fr] gap-3 text-fd-muted-foreground"
+                >
+                  <span className={index === 0 ? 'font-semibold text-fd-primary' : ''}>
+                    {stacks[index]}
+                  </span>
+                  <span className={index === 0 ? 'text-fd-foreground' : ''}>{cell}</span>
+                </dd>
+              ))}
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 hidden overflow-x-auto sm:block">
+          <table className="w-full min-w-[34rem] table-fixed text-sm">
+            <thead>
+              <tr className="border-b text-start">
+                <th className="w-[22%] py-2 pe-3 text-start font-normal text-fd-muted-foreground" />
+                {stacks.map((name, index) => (
+                  <th
+                    key={name}
+                    className={`px-3 py-2 text-start ${index === 0 ? 'jb-col font-semibold' : 'font-medium'}`}
+                  >
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {desktop.map(([row, ...cells]) => (
+                <tr key={row}>
+                  <th className="py-2.5 pe-3 text-start align-top font-medium">{row}</th>
+                  {cells.map((cell, index) => (
+                    <td
+                      // biome-ignore lint/suspicious/noArrayIndexKey: Columns of a fixed table.
+                      key={index}
+                      className={`px-3 py-2.5 align-top ${index === 0 ? 'jb-col' : 'text-fd-muted-foreground'}`}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-4 text-xs text-fd-muted-foreground">
+          An architecture comparison, not a benchmark: app size, memory and startup against Electron
+          and Tauri are not measured yet.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'plugins',
+    name: 'Plugins',
+    tone: '#818cf8',
+    tagline: 'Vite, Bun and your editor',
+    body: 'Vite and Bun plugins drive one Rust compiler, so the bundler, the CLI and your editor never disagree about your routes, components and services.',
+    terminal: ['npm i -D @joinbud/vite @joinbud/compiler'],
+    docs: ['Plugin docs', '/docs/plugins'],
+    panel: (
+      <>
+        <p className="text-sm font-semibold">Which one you need</p>
+        <ul className="mt-4 divide-y text-sm">
+          {plugins.map(([name, href, description]) => (
+            <li key={name}>
+              <Link to={href} className="group flex items-baseline gap-4 py-2.5">
+                <span className="w-28 shrink-0 font-medium group-hover:text-fd-primary">
+                  {name}
+                </span>
+                <span className="flex-1 text-fd-muted-foreground">{description}</span>
+                <span className="text-fd-muted-foreground group-hover:text-fd-primary">→</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-8 border-t pt-6 text-sm font-semibold">
+          Rust compute: the same function, two languages
+        </p>
+        <p className="mt-1 text-xs text-fd-muted-foreground">
+          Time per call, lower is better. One bar is the function written in Rust and called through
+          @joinbud/compute as WebAssembly; the other is the same function written in TypeScript.
+        </p>
+        <div className="mt-4 space-y-5">
+          {compute.map((row) => {
+            const max = Math.max(row.ts, row.rust);
+            return (
+              <div key={row.work}>
+                <p className="mb-1 text-xs text-fd-muted-foreground">{row.work}</p>
+                <Bar
+                  label="Rust, compute"
+                  value={row.rust}
+                  max={max}
+                  text={`${row.rust} ${row.unit}`}
+                  tone="var(--color-fd-primary)"
+                  strong
+                />
+                <Bar
+                  label="TypeScript"
+                  value={row.ts}
+                  max={max}
+                  text={`${row.ts} ${row.unit}`}
+                  tone="color-mix(in oklab, var(--color-fd-muted-foreground) 60%, transparent)"
+                />
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-4 text-xs text-fd-muted-foreground">
+          Rust wins on heavy work; for a tiny call, crossing into WebAssembly costs more than the
+          work, so keep those in TypeScript. Bun 1.4.5 on an M5 Max, medians of 30 paired rounds,
+          from the{' '}
+          <a
+            href={`${repository}/blob/main/benchmarks/README.md`}
+            className="underline underline-offset-2 hover:text-fd-foreground"
+          >
+            benchmark archive
+          </a>
+          .
+        </p>
+      </>
+    ),
+  },
+];
+
+/**
+ * All four modules stacked, with a sticky index on wide screens that follows the scroll: the
+ * module crossing the middle of the viewport is the one highlighted.
+ */
+function ModuleSwitcher() {
+  const [current, setCurrent] = useState(modules[0].id);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting) setCurrent(entry.target.id.replace('module-', ''));
+      },
+      // A thin band across the middle of the viewport, so exactly one module is current.
+      { rootMargin: '-45% 0px -54% 0px' },
+    );
+    for (const entry of modules) {
+      const element = document.getElementById(`module-${entry.id}`);
+      if (element) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, []);
+  const jump = (id: string) => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .getElementById(`module-${id}`)
+      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    setCurrent(id);
+  };
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <nav aria-label="Modules" className="hidden lg:block">
+        <ol className="sticky top-24 flex flex-col gap-2">
+          {modules.map((entry, index) => (
+            <li key={entry.id}>
+              <a
+                href={`#module-${entry.id}`}
+                aria-current={entry.id === current ? 'true' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  jump(entry.id);
+                }}
+                className="jb-module-tab group block border p-4 transition"
+                style={{ '--jb-tone': entry.tone } as CSSProperties}
+              >
+                <span className="flex items-baseline gap-3">
+                  <span className="font-mono text-xs" style={{ color: entry.tone }}>
+                    0{index + 1}
+                  </span>
+                  <span className="text-lg font-semibold">{entry.name}</span>
+                </span>
+                <span className="mt-1 block ps-7 text-sm text-fd-muted-foreground">
+                  {entry.tagline}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="grid gap-6">
+        {modules.map((module) => (
+          <section
+            key={module.id}
+            id={`module-${module.id}`}
+            aria-label={`joinbud ${module.name.toLowerCase()}`}
+            className={`jb-module-panel grid scroll-mt-24 grid-cols-[minmax(0,1fr)] overflow-hidden border bg-fd-card ${module.wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}
+            style={{ '--jb-tone': module.tone } as CSSProperties}
+          >
+            <div className="relative p-6 sm:p-8">
+              <h3 className="jb-display text-5xl">
+                joinbud <span style={{ color: module.tone }}>{module.name.toLowerCase()}</span>
+              </h3>
+              <p className="mt-4 text-[15px] leading-relaxed text-fd-muted-foreground">
+                {module.body}
+              </p>
+              <pre className="mt-6 border bg-fd-secondary p-4 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap">
+                {module.terminal.map((line) => (
+                  <div key={line} className="ps-[2ch] -indent-[2ch]">
+                    <span style={{ color: module.tone }}>❯ </span>
+                    {line}
+                  </div>
+                ))}
+              </pre>
+              <Link
+                to={module.docs[1]}
+                className="mt-6 inline-flex items-center gap-2 border px-4 py-2 text-sm font-semibold transition hover:border-current"
+                style={{ color: module.tone }}
+              >
+                {module.docs[0]} →
+              </Link>
+              {module.aside}
+            </div>
+            <div
+              className={`border-t bg-fd-secondary/30 p-6 sm:p-8 ${module.wide ? '' : 'xl:border-t-0 xl:border-s'}`}
+            >
+              {module.panel}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// APIs, as an editor window
+
+function Tokens({ code }: { code: SyntaxToken[] }) {
+  const lines: SyntaxToken[][] = [[]];
+  for (const token of code)
     if (token.text === '\n') lines.push([]);
     else lines.at(-1)?.push(token);
   return (
-    <div className="jb-window overflow-hidden rounded-2xl border bg-fd-card shadow-2xl shadow-fd-primary/10">
-      <div className="flex items-center gap-2 border-b px-4 py-3">
-        <span className="size-3 rounded-full bg-red-400/80" />
-        <span className="size-3 rounded-full bg-amber-400/80" />
-        <span className="size-3 rounded-full bg-emerald-400/80" />
-        <span className="ms-3 font-mono text-xs text-fd-muted-foreground">cart.tsx</span>
-        <Link
-          to={example.url}
-          className="ms-auto text-xs text-fd-muted-foreground hover:text-fd-primary"
-        >
-          Checked in CI →
-        </Link>
+    <code className="grid">
+      {lines.map((line, row) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: Lines of a static listing never reorder.
+        <div key={row} className="flex">
+          <span className="w-10 shrink-0 pe-4 text-end text-fd-muted-foreground/50 select-none">
+            {row + 1}
+          </span>
+          <span>
+            {line.map((token, column) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: Tokens of a static listing never reorder.
+                key={column}
+                style={
+                  { '--shiki-light': token.color, '--shiki-dark': token.dark } as CSSProperties
+                }
+              >
+                {token.text}
+              </span>
+            ))}
+            {line.length === 0 && ' '}
+          </span>
+        </div>
+      ))}
+    </code>
+  );
+}
+
+function BuiltIn({ pages }: { pages: ReferencePage[] }) {
+  const available = apis.filter(([, example]) => pages.some((page) => page.url === example));
+  const [active, setActive] = useState<string | undefined>(available[0]?.[0]);
+  const entry = available.find(([name]) => name === active) ?? available[0];
+  const page = entry && pages.find((candidate) => candidate.url === entry[1]);
+  if (!entry || !page) return null;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <div
+        role="tablist"
+        aria-label="API"
+        aria-orientation="vertical"
+        className="flex overflow-x-auto lg:flex-col"
+      >
+        {available.map(([name, , , label]) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={name === entry[0]}
+            onClick={() => setActive(name)}
+            className={`flex shrink-0 items-center gap-3 px-3 py-2.5 text-start text-sm transition ${
+              name === entry[0]
+                ? 'bg-fd-secondary font-medium text-fd-foreground'
+                : 'text-fd-muted-foreground hover:text-fd-foreground'
+            }`}
+          >
+            <span
+              className={`size-1.5 ${name === entry[0] ? 'bg-fd-primary' : 'bg-fd-muted-foreground/40'}`}
+            />
+            {label}
+          </button>
+        ))}
       </div>
-      <pre className="shiki max-h-[26rem] overflow-auto p-4 text-[13px] leading-6">
-        <code>
-          {lines.map((line, row) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: Lines of a static listing never reorder.
-            <div key={row}>
-              {line.map((token, column) => (
-                <span
-                  // biome-ignore lint/suspicious/noArrayIndexKey: Tokens of a static listing never reorder.
-                  key={column}
-                  style={
-                    { '--shiki-light': token.color, '--shiki-dark': token.dark } as CSSProperties
-                  }
-                >
-                  {token.text}
-                </span>
-              ))}
-              {line.length === 0 && ' '}
-            </div>
-          ))}
-        </code>
-      </pre>
+      <div role="tabpanel" className="min-w-0 border bg-fd-card">
+        <div className="flex items-center gap-4 border-b px-5 py-3 text-sm">
+          <span className="min-w-0 flex-1 truncate text-fd-muted-foreground">
+            {page.description || page.title}
+          </span>
+          <Link to={entry[2]} className="shrink-0 border-b border-current font-medium">
+            Docs →
+          </Link>
+        </div>
+        <div className="border-b px-5 py-2 font-mono text-xs text-fd-muted-foreground">
+          {entry[0]}.tsx
+        </div>
+        <pre className="shiki h-[26rem] overflow-auto py-4 pe-5 text-[13px] leading-6">
+          <Tokens code={page.usage?.code ?? page.code} />
+        </pre>
+        <div className="flex items-center gap-2 border-t px-5 py-2.5 text-xs text-fd-muted-foreground">
+          <span className="size-1.5 bg-fd-primary" />
+          Type-checked and run in CI.
+          <Link
+            to={page.url}
+            className="ms-auto underline underline-offset-2 hover:text-fd-foreground"
+          >
+            Complete example
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// Footer
+
+const footerColumns: Array<[string, Array<[string, string]>]> = [
+  [
+    'Product',
+    [
+      ['Documentation', '/docs'],
+      ['Quick start', '/docs/quick-start'],
+      ['API reference', '/docs/api'],
+      ['Examples', '/docs/examples'],
+      ['Changelog', '/docs/changelog'],
+    ],
+  ],
+  [
+    'Modules',
+    [
+      ['Framework', '/docs'],
+      ['CLI', '/docs/cli'],
+      ['Native', '/docs/native'],
+      ['Plugins', '/docs/plugins'],
+      ['Editors', '/docs/editors'],
+    ],
+  ],
+  [
+    'For agents',
+    [
+      ['Agent guide', '/docs/agents'],
+      ['llms.txt', `${import.meta.env.BASE_URL}llms.txt`],
+      ['llms-full.txt', `${import.meta.env.BASE_URL}llms-full.txt`],
+      ['llms-api.txt', `${import.meta.env.BASE_URL}llms-api.txt`],
+    ],
+  ],
+  [
+    'Community',
+    [
+      ['GitHub', repository],
+      ['Issues', `${repository}/issues`],
+      ['Contributing', '/docs/contributing'],
+      ['Security', `${repository}/blob/main/SECURITY.md`],
+    ],
+  ],
+  [
+    'Company',
+    [
+      ['Knoxpo', company],
+      ['Research projects', company],
+      ['License', `${repository}#license`],
+    ],
+  ],
+];
+
+function FooterLink({ href, children }: { href: string; children: ReactNode }) {
+  const className = 'text-sm text-fd-muted-foreground transition hover:text-fd-foreground';
+  // Plain text files are served beside the app, so they skip the client router.
+  return href.startsWith('/') && !href.endsWith('.txt') ? (
+    <Link to={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  );
+}
+
+function Footer({ version }: { version: string }) {
+  return (
+    <footer className="relative overflow-hidden border-t bg-fd-card/40">
+      <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-10">
+        <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.4fr_repeat(5,1fr)]">
+          <div>
+            <span className="inline-flex items-center gap-2 text-lg font-semibold">
+              <img src={logo} alt="" className="size-8" />
+              Joinbud
+            </span>
+            <p className="mt-4 max-w-xs text-sm text-fd-muted-foreground">
+              One TypeScript stack for web and native. A research project by{' '}
+              <a href={company} className="text-fd-foreground underline underline-offset-2">
+                Knoxpo
+              </a>
+              .
+            </p>
+            <a
+              href={repository}
+              className="mt-5 inline-flex items-center gap-2 text-sm text-fd-muted-foreground hover:text-fd-foreground"
+            >
+              <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" />
+              </svg>
+              knoxpo/joinbud
+            </a>
+          </div>
+          {footerColumns.map(([title, links]) => (
+            <div key={title}>
+              <p className="font-mono text-xs tracking-[0.2em] text-fd-muted-foreground uppercase">
+                {title}
+              </p>
+              <ul className="mt-4 space-y-2.5">
+                {links.map(([label, href]) => (
+                  <li key={label}>
+                    <FooterLink href={href}>{label}</FooterLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <img
+          src={logo}
+          alt=""
+          className="pointer-events-none absolute right-6 bottom-16 hidden w-24 md:block"
+        />
+        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t pt-6 text-xs text-fd-muted-foreground">
+          <p>
+            Baked with <span className="text-fd-primary">♥</span> in India · © 2026{' '}
+            <a href={company} className="hover:text-fd-foreground">
+              Knoxpo Solutions
+            </a>{' '}
+            · MIT or Apache-2.0
+          </p>
+          <p className="font-mono">v{version}</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+const legend: Array<[Mark, string, string]> = [
+  ['yes', 'Built in', 'Ships with the library and works out of the box.'],
+  ['part', 'Build it yourself', 'Possible, but you write the code or add another library.'],
+  ['no', 'Not provided', 'Outside what the library does.'],
+];
+
+function MarkIcon({ mark }: { mark: Mark }) {
+  const label = { yes: 'Built in', part: 'Build it yourself', no: 'Not provided' }[mark];
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`jb-check inline-grid size-6 place-items-center text-xs font-bold jb-check-${mark}`}
+    >
+      {{ yes: '✓', part: '–', no: '×' }[mark]}
+    </span>
+  );
+}
+
+function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="mb-12 grid items-end gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <h2 className="jb-display text-5xl text-balance sm:text-6xl">{children}</h2>
+      {aside && <div className="text-fd-muted-foreground lg:pb-2">{aside}</div>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Page
+
 export function Home({ pages, version }: { pages: ReferencePage[]; version: string }) {
-  const example = pages.find((page) => page.url === '/docs/examples/signals-react');
+  const release = `/docs/changelog#${version.replaceAll('.', '')}`;
   return (
     <HomeLayout
       nav={{
@@ -264,204 +1065,268 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
       githubUrl={repository}
       links={siteLinks}
     >
-      <section className="relative isolate overflow-hidden">
-        <div className="jb-grid absolute inset-0 -z-10" aria-hidden="true" />
-        <div
-          className="jb-glow absolute -top-40 left-1/2 -z-10 h-[36rem] w-[60rem] -translate-x-1/2"
-          aria-hidden="true"
-        />
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 pt-20 pb-16 lg:grid-cols-[1.1fr_1fr] lg:pt-28">
-          <div>
-            <p className="jb-rise inline-flex items-center gap-2 rounded-full border bg-fd-card/70 px-3 py-1 text-xs text-fd-muted-foreground backdrop-blur">
-              <span className="size-1.5 rounded-full bg-fd-primary" />
-              TypeScript application suite · React first · native tooling
-            </p>
-            <h1
-              className="jb-rise mt-6 text-5xl font-semibold tracking-tight text-balance sm:text-6xl"
-              style={{ animationDelay: '80ms' }}
-            >
-              Structure for <span className="jb-gradient-text">serious TypeScript apps.</span>
-            </h1>
-            <p
-              className="jb-rise mt-6 max-w-xl text-lg text-fd-muted-foreground text-pretty"
-              style={{ animationDelay: '160ms' }}
-            >
-              Joinbud gives your app the architecture large projects need: signals, dependency
-              injection, recursive forms, a typed router and server rendering, with a native
-              compiler, CLI and language server. The core is framework-agnostic; React is the first
-              renderer it supports.
-            </p>
-            <div
-              className="jb-rise mt-8 flex flex-wrap items-center gap-3"
-              style={{ animationDelay: '240ms' }}
-            >
+      <div className="jb-home">
+        <section className="relative isolate overflow-hidden border-b">
+          <div
+            className="jb-rings absolute inset-y-0 -right-40 -z-10 w-[70rem] max-w-none"
+            aria-hidden="true"
+          />
+          <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 px-6 py-16 lg:grid-cols-[1fr_minmax(0,1.05fr)] lg:py-24">
+            <div>
               <Link
-                to="/docs/quick-start"
-                className="rounded-xl bg-fd-primary px-5 py-3 text-sm font-medium text-fd-primary-foreground shadow-lg shadow-fd-primary/25 transition hover:opacity-90"
+                to={release}
+                className="jb-rise text-sm text-fd-muted-foreground hover:text-fd-foreground"
               >
-                Get started
+                <strong className="text-fd-foreground">Joinbud v{version}</strong> React in a native
+                window. →
               </Link>
-              <Link
-                to="/docs"
-                className="rounded-xl border bg-fd-card/70 px-5 py-3 text-sm font-medium backdrop-blur transition hover:border-fd-primary/60"
+              <h1
+                className="jb-rise jb-display mt-5 text-6xl sm:text-7xl lg:text-[5.25rem]"
+                style={{ animationDelay: '80ms' }}
               >
-                Read the docs
-              </Link>
+                One TypeScript stack. <em className="jb-accent">Web</em> and{' '}
+                <em className="jb-accent">native.</em>
+              </h1>
+              <p
+                className="jb-rise mt-6 max-w-xl text-lg text-fd-muted-foreground text-pretty"
+                style={{ animationDelay: '160ms' }}
+              >
+                Signals, dependency injection, forms, a typed router and SSR for the browser. The
+                same React in a native GPUI window. A compiler, CLI and language server in Rust.
+              </p>
+              <div className="jb-rise mt-8" style={{ animationDelay: '240ms' }}>
+                <InstallCommand />
+              </div>
+              <div
+                className="jb-rise mt-6 flex flex-wrap gap-3"
+                style={{ animationDelay: '320ms' }}
+              >
+                <Link
+                  to="/docs/quick-start"
+                  className="jb-cut bg-fd-primary px-5 py-3 text-sm font-semibold text-fd-primary-foreground transition hover:opacity-90"
+                >
+                  Quick start →
+                </Link>
+                <a
+                  href="#playground"
+                  className="jb-cut border bg-fd-card px-5 py-3 text-sm font-semibold transition hover:border-fd-primary/60"
+                >
+                  Compare it live
+                </a>
+              </div>
             </div>
-            <div className="jb-rise mt-6" style={{ animationDelay: '320ms' }}>
-              <InstallCommand />
+            <div className="jb-rise flex justify-center" style={{ animationDelay: '200ms' }}>
+              <SignalGraph />
             </div>
           </div>
-          <div className="relative min-h-[22rem] min-w-0">
-            <SignalGraph />
-            <div className="relative lg:translate-y-6">
-              <CodeWindow example={example} />
+        </section>
+
+        <section className="border-b">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-10 gap-y-3 px-6 py-6">
+            <span className="font-mono text-xs tracking-[0.2em] text-fd-muted-foreground uppercase">
+              Built on
+            </span>
+            {builtOn.map(({ name, mark: Mark, href }) => (
+              <a
+                key={name}
+                href={href}
+                className="jb-built flex items-center gap-2.5 text-lg font-semibold text-fd-muted-foreground transition hover:text-fd-foreground"
+              >
+                <span className="size-7 shrink-0">
+                  <Mark />
+                </span>
+                {name}
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-6 py-24">
+          <SectionTitle aside="Each module stands on its own. Add signals to an existing React app, or let the CLI scaffold all of it.">
+            Four modules, one model.{' '}
+            <span className="text-fd-muted-foreground">Adopt one, or all of them.</span>
+          </SectionTitle>
+          <ModuleSwitcher />
+        </section>
+
+        <section id="playground" className="scroll-mt-20 border-y bg-fd-secondary/30">
+          <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
+            <SectionTitle aside="The same apps four ways: plain React, Zustand, Preact Signals and Joinbud, on the real libraries. Each box is a component; it flashes and counts every time React re-renders it.">
+              See what re-renders.
+            </SectionTitle>
+            <Playground />
+            <div className="mt-6 grid gap-6 border bg-fd-card p-6 sm:p-8 lg:grid-cols-[1fr_1.4fr]">
+              <div>
+                <h3 className="jb-display text-4xl">And how long it takes.</h3>
+                <p className="mt-3 text-fd-muted-foreground">
+                  Re-render counts tell half the story. This runs the same list four ways in your
+                  browser and times React's render and commit for one update.
+                </p>
+              </div>
+              <Benchmark />
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-3xl font-semibold tracking-tight">One model, from state to server</h2>
-        <p className="mt-3 max-w-2xl text-fd-muted-foreground">
-          Thirteen focused packages that compose without hidden globals. Pick what you need.
-        </p>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((feature) => (
-            <Link
-              key={feature.title}
-              to={feature.href}
-              className="jb-card group relative overflow-hidden rounded-2xl border bg-fd-card p-6 transition hover:-translate-y-0.5 hover:border-fd-primary/50"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                className="size-9 rounded-lg bg-fd-primary/10 p-2 text-fd-primary"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d={feature.glyph} />
-              </svg>
-              <h3 className="mt-4 font-semibold">{feature.title}</h3>
-              <p className="mt-2 text-sm text-fd-muted-foreground">{feature.body}</p>
-              <span className="mt-4 inline-block text-sm text-fd-primary opacity-0 transition group-hover:opacity-100">
-                Learn more →
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+        <section className="mx-auto max-w-6xl px-6 py-24">
+          <SectionTitle aside="Small packages that share one reactive model. Every listing is a checked example, so it never drifts from the API.">
+            The APIs you need, built in.
+          </SectionTitle>
+          <BuiltIn pages={pages} />
+        </section>
 
-      <section className="border-y bg-fd-secondary/40">
-        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-20 lg:grid-cols-2">
-          <div>
-            <h2 className="text-3xl font-semibold tracking-tight">
-              Build time in Rust. Runtime in TypeScript.
+        <section className="border-y">
+          <div className="mx-auto max-w-6xl px-6 py-24">
+            <h2 className="jb-display text-5xl sm:text-6xl">
+              Joinbud is a
+              <br />
+              complete stack.
             </h2>
-            <p className="mt-3 text-fd-muted-foreground">
-              The native tools read your routes and modules once, then feed the compiler, the CLI
-              and the language server. The browser only ships the small packages you import.
-            </p>
-            <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-sm">
-              <div className="rounded-xl border bg-fd-card p-4">
-                <p className="font-mono text-xs text-fd-primary">native</p>
-                <ul className="mt-2 space-y-1">
-                  <li>Compiler</li>
-                  <li>Analyzer</li>
-                  <li>CLI</li>
-                  <li>Language server</li>
-                </ul>
-              </div>
-              <svg viewBox="0 0 40 24" className="w-10 text-fd-primary" aria-hidden="true">
-                <path
-                  d="M2 12h32m-6-6 6 6-6 6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="jb-flow"
-                />
-              </svg>
-              <div className="rounded-xl border bg-fd-card p-4">
-                <p className="font-mono text-xs text-fd-primary">@joinbud/*</p>
-                <ul className="mt-2 space-y-1">
-                  <li>signals · di · react</li>
-                  <li>forms · resource · store</li>
-                  <li>router · ssr · http</li>
-                  <li>vite · compiler</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-          <div className="rounded-2xl border bg-fd-card font-mono text-sm shadow-xl">
-            <div className="border-b px-4 py-3 text-xs text-fd-muted-foreground">
-              joinbud --help
-            </div>
-            <ul className="divide-y">
-              {commands.map(([command, description]) => (
-                <li key={command} className="flex gap-4 px-4 py-2.5">
-                  <span className="w-20 shrink-0 text-fd-primary">{command}</span>
-                  <span className="text-fd-muted-foreground">{description}</span>
+            <ul
+              aria-label="What the marks mean"
+              className="mt-12 grid gap-px border bg-fd-border text-sm sm:grid-cols-3"
+            >
+              {legend.map(([mark, title, detail]) => (
+                <li key={mark} className="flex items-start gap-3 bg-fd-background p-4">
+                  <MarkIcon mark={mark} />
+                  <span>
+                    <span className="block font-medium">{title}</span>
+                    <span className="block text-xs text-fd-muted-foreground">{detail}</span>
+                  </span>
                 </li>
               ))}
             </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-3xl font-semibold tracking-tight">In your editor</h2>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          {[
-            [
-              'VS Code',
-              'From the Marketplace or Open VSX. Diagnostics, completions and route refactors next to TypeScript.',
-            ],
-            [
-              'Zed',
-              'From the extension gallery. Uses joinbud on your PATH, or downloads the released CLI.',
-            ],
-            [
-              'Any LSP client',
-              'Run joinbud lsp --stdio from Neovim, Helix or anything that speaks the protocol.',
-            ],
-          ].map(([title, body]) => (
-            <div key={title} className="rounded-2xl border bg-fd-card p-6">
-              <h3 className="font-semibold">{title}</h3>
-              <p className="mt-2 text-sm text-fd-muted-foreground">{body}</p>
+            <div className="mt-4 overflow-x-auto border">
+              <table className="w-full min-w-[46rem] text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="px-5 py-4 text-start font-normal text-fd-muted-foreground">
+                      Feature
+                    </th>
+                    {rivals.map((rival, index) => (
+                      <th
+                        key={rival.label}
+                        className={`w-32 px-3 py-4 text-center font-medium ${index === 3 ? 'jb-col border-t-2 border-fd-primary' : 'text-fd-muted-foreground'}`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {index === 3 && <img src={logo} alt="" className="size-5" />}
+                          {rival.label}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                {features.map(([group, rows]) => (
+                  <tbody key={group}>
+                    <tr className="border-b">
+                      <th
+                        colSpan={5}
+                        className="px-5 pt-5 pb-2 text-start font-mono text-xs font-normal tracking-[0.2em] text-fd-muted-foreground uppercase"
+                      >
+                        {group}
+                      </th>
+                    </tr>
+                    {rows.map(([feature, detail, marks]) => (
+                      <tr key={feature} className="border-b last:border-b-0">
+                        <th className="px-5 py-4 text-start font-normal">
+                          <span className="block font-medium">{feature}</span>
+                          <span className="block text-xs text-fd-muted-foreground">{detail}</span>
+                        </th>
+                        {marks.map((mark, index) => (
+                          <td
+                            key={rivals[index].label}
+                            className={`text-center ${index === 3 ? 'jb-col' : ''}`}
+                          >
+                            <MarkIcon mark={mark} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
+              </table>
             </div>
-          ))}
-        </div>
-        <p className="mt-6 text-sm">
-          <Link to="/docs/editors" className="text-fd-primary hover:underline">
-            Editor setup →
-          </Link>
-        </p>
-      </section>
-
-      <section className="relative isolate overflow-hidden border-t">
-        <div
-          className="jb-glow absolute -bottom-48 left-1/2 -z-10 h-[30rem] w-[50rem] -translate-x-1/2"
-          aria-hidden="true"
-        />
-        <div className="mx-auto max-w-3xl px-6 py-24 text-center">
-          <h2 className="text-4xl font-semibold tracking-tight">Start building</h2>
-          <p className="mt-4 text-fd-muted-foreground">
-            Scaffold an app, run it, and open the docs when you need them.
-          </p>
-          <div className="mt-8 flex justify-center">
-            <InstallCommand />
+            <p className="mt-3 text-xs text-fd-muted-foreground">
+              Zustand and Preact Signals are state libraries; the rows beyond state compare what
+              ships with them.{' '}
+              <Link to="/docs/compared" className="underline underline-offset-2">
+                Read the full comparison
+              </Link>
+              .
+            </p>
           </div>
-          <p className="mt-10 text-xs text-fd-muted-foreground">
-            Open source under MIT OR Apache-2.0 ·{' '}
-            <a href={repository} className="hover:text-fd-foreground">
-              GitHub
-            </a>
-          </p>
-        </div>
-      </section>
+        </section>
+
+        <section className="mx-auto grid max-w-6xl gap-12 px-6 py-24 lg:grid-cols-2">
+          <div>
+            <p className="text-sm text-fd-muted-foreground">
+              <strong className="text-fd-foreground">Joinbud v{version}</strong>, December 2026
+            </p>
+            <h2 className="jb-display mt-3 text-5xl sm:text-6xl">React in a native window.</h2>
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <Link
+                to={release}
+                className="jb-cut border bg-fd-card px-5 py-3 text-sm font-semibold transition hover:border-fd-primary/60"
+              >
+                Read the release notes →
+              </Link>
+              <code className="font-mono text-sm">$ npm i -g @joinbud/cli@latest</code>
+            </div>
+          </div>
+          <div>
+            <ul className="divide-y border-y">
+              {highlights.map(([name, text]) => (
+                <li key={name} className="grid grid-cols-[8rem_1fr] gap-4 py-3.5 text-sm">
+                  <span className="font-mono text-fd-primary">{name}</span>
+                  <span>{text}</span>
+                </li>
+              ))}
+            </ul>
+            <Link
+              to="/docs/changelog"
+              className="mt-5 inline-block border-b border-current pb-0.5 text-sm font-medium"
+            >
+              All releases →
+            </Link>
+          </div>
+        </section>
+
+        <section className="jb-band relative isolate overflow-hidden text-neutral-950">
+          <div className="mx-auto max-w-6xl px-6 py-24">
+            <h2 className="jb-display max-w-2xl text-6xl sm:text-7xl">
+              Try it on the app you have open right now.
+            </h2>
+            <p className="mt-6 max-w-xl text-lg">
+              Add <code className="font-mono font-semibold">@joinbud/signals</code> to an existing
+              React app, or scaffold a new web or native one. Your components stay React.
+            </p>
+            <div className="mt-8">
+              <InstallCommand tone="ink" />
+            </div>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/docs/quick-start"
+                className="jb-cut bg-neutral-950 px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90"
+              >
+                Quick start →
+              </Link>
+              <Link
+                to="/docs/installation"
+                className="jb-cut bg-white px-5 py-3 text-sm font-semibold text-neutral-950 transition hover:opacity-90"
+              >
+                Other ways to install
+              </Link>
+            </div>
+          </div>
+          <img
+            src={logo}
+            alt=""
+            className="pointer-events-none absolute -right-16 -bottom-24 -z-10 hidden w-[28rem] md:block"
+          />
+        </section>
+
+        <Footer version={version} />
+      </div>
     </HomeLayout>
   );
 }

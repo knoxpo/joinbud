@@ -46,6 +46,7 @@ export async function packageVscode(options: { dev?: boolean } = {}) {
   for (const file of ['LICENSE-MIT', 'LICENSE-APACHE'])
     copyFileSync(join(root, file), join(stage, file));
   copyFileSync(join(source, 'README.md'), join(stage, 'README.md'));
+  copyFileSync(join(source, manifest.icon), join(stage, manifest.icon));
   writeFileSync(join(stage, '.vscodeignore'), '');
   const vsix = join(out, `${manifest.name}-${label}.vsix`);
   const vsce = Bun.spawnSync(

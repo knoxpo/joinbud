@@ -1,5 +1,9 @@
 {
   "pages": [
+    "---Getting started---",
+    "installation",
+    "concepts",
+    "basic-usage",
     "---Create---",
     "create",
     "---Develop---",

@@ -88,6 +88,7 @@
       },
       "devDependencies": {
         "@microsoft/tsdoc": "0.17.1",
+        "@preact/signals-core": "1.15.0",
         "@shikijs/core": "4.6.1",
         "@shikijs/engine-javascript": "4.6.1",
         "@shikijs/langs": "4.6.1",

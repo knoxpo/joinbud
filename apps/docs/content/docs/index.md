@@ -4,6 +4,17 @@ Joinbud is an application suite for TypeScript: the architecture that large appl
 
 Joinbud is pre-1.0. The first release is 0.1.0, and APIs may change between minor versions.
 
+## Start here
+
+| Step                         | Read                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| Install the CLI and packages | [Installation](installation.md)                                                             |
+| See how the pieces run       | [How it works](how-it-works.md): startup, interaction, data and view lifecycles, diagrammed |
+| Build your first app         | [Quick start](quick-start.md)                                                               |
+| Learn one building block     | The concept pages, starting with [signals](signals/index.md)                                |
+| Ship it                      | [CLI basic usage](cli/basic-usage.md)                                                       |
+| Run it on the desktop        | [Native](native/index.md)                                                                   |
+
 ## Toolchain
 
 Joinbud is built for the JavaScript ecosystem. The `@joinbud/*` packages run on [Node.js](https://nodejs.org) 20 or later and [Bun](https://bun.sh) 1.4 or later, and install with npm, pnpm, Yarn or Bun. The `joinbud` CLI's development commands run TypeScript, Vite and tests through Bun today; see [Installation](installation.md#requirements). The framework targets React 19 and Vite 8.

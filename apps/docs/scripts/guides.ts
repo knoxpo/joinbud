@@ -270,11 +270,15 @@ export function expandPackageManagers(body: string, path: string) {
 
 /** Replace the tab markers rendered as paragraphs with HTML comments the page splits on. */
 export function codeTabs(html: string) {
-  return html
-    .replaceAll('<p>::jb-tabs</p>', '<!--jb-tabs-->')
-    .replace(/<p>::jb-tabs ([\w-]+)<\/p>/g, (_, group: string) => `<!--jb-tabs:${group}-->`)
-    .replaceAll('<p>::jb-end-tabs</p>', '<!--jb-end-tabs-->')
-    .replace(/<p>::jb-tab ([^<]+)<\/p>/g, (_, label: string) => `<!--jb-tab:${label.trim()}-->`);
+  return (
+    html
+      .replaceAll('<p>::jb-tabs</p>', '<!--jb-tabs-->')
+      .replace(/<p>::jb-tabs ([\w-]+)<\/p>/g, (_, group: string) => `<!--jb-tabs:${group}-->`)
+      .replaceAll('<p>::jb-end-tabs</p>', '<!--jb-end-tabs-->')
+      // The live re-render playground from the homepage.
+      .replaceAll('<p>::playground</p>', '<!--jb-playground-->')
+      .replace(/<p>::jb-tab ([^<]+)<\/p>/g, (_, label: string) => `<!--jb-tab:${label.trim()}-->`)
+  );
 }
 
 /**
@@ -415,6 +419,8 @@ export async function guideFiles(): Promise<GuideFile[]> {
           `# ${title}\n${body}`,
         )
         .replace(/^::jb-(?:tabs|end-tabs)[^\n]*\n+/gm, '')
+        // The playground is interactive only; Markdown readers get the code examples instead.
+        .replace(/^::playground\n+/gm, '')
         .replace(/^::jb-tab (.+)$/gm, '**$1**'),
     );
     const html = scrollableTables(

@@ -1,6 +1,15 @@
-# CLI reference
+# CLI
 
-The `joinbud` executable scaffolds applications, runs the development loop, checks and builds projects, packages production output and serves editor features. It is a native binary that works alongside a second executable, `joinbud-compiler`. See [Installation](../installation.md).
+The `joinbud` executable is the one command you need for a Joinbud app, web or desktop. It scaffolds projects, runs the development loop, checks framework rules and TypeScript in one pass, builds and verifies production output, packages a deployable server and serves the same diagnostics to your editor. It is a native binary that works alongside a second executable, `joinbud-compiler`, and starts the Bun, TypeScript and Vite your app already depends on.
+
+## Start here
+
+| Step                              | Read                                                                  |
+| --------------------------------- | --------------------------------------------------------------------- |
+| Install it                        | [Installing the CLI](installation.md)                                 |
+| Understand what each command does | [Concepts](concepts.md): application root, targets, command lifecycle |
+| Use it on a real app              | [Basic usage](basic-usage.md): create, develop, check, build, ship    |
+| Look up a command                 | The table below                                                       |
 
 ## Commands
 
