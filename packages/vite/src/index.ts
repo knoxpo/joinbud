@@ -1,23 +1,31 @@
 /** Build-time integration with Vite's environment-specific plugin hooks. */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
+  type AotOption,
+  aotAreas,
+  aotReport,
   buildComputeEntry,
   type CompilerOptions,
+  type CompilerTransform,
   type ComputeCompileOptions,
   type ComputeCrate,
   type ComputeInterface,
   computeBindings,
   computeDevBindings,
   createCompilerHost,
+  formUnits,
   type ImportUse,
   liveComputeExports,
   type ProviderDecision,
+  routeTableJit,
+  routeUnits,
   type SourceEdit,
   writeComputeContract,
 } from '@joinbud/compiler';
+import { formatDiagnostics, lower as lowerDecorators } from '@joinbud/decorators/lower';
 import MagicString from 'magic-string';
 import { createBuilder, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
 
@@ -56,6 +64,11 @@ export interface JoinbudOptions {
   /** Lower opted-in components and emit a provider decisions report for the production bundle. */
   transforms?: boolean;
   /**
+   * Lower `@decorator` on plain functions with `@joinbud/decorators` before any other step.
+   * Decorated modules fail to parse without it.
+   */
+  decorators?: boolean;
+  /**
    * The application's Rust compute crates, as directories relative to the project root. Each
    * is importable as `virtual:joinbud/compute/<crate name>`. A production build compiles one
    * WebAssembly module for all of them, exporting only the functions that code surviving
@@ -77,6 +90,13 @@ export interface JoinbudOptions {
    * default; when asked for and missing, the build fails.
    */
   computeOptimize?: ComputeCompileOptions['optimize'];
+  /**
+   * Which framework areas a production build compiles ahead of time (ADR-23): `true` (the
+   * default) for all, `false` for none, or `{ router, di, components, forms }` to switch single
+   * areas. The development server always uses the run-time (JIT) path. The build records each
+   * unit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.
+   */
+  aot?: AotOption;
 }
 
 const computePrefix = 'virtual:joinbud/compute/';
@@ -177,6 +197,7 @@ function apply(source: string, edits: readonly SourceEdit[], id: string) {
  * @returns A Vite plugin owning one persistent compiler session per environment.
  */
 export function joinbud(options: JoinbudOptions = {}): Plugin {
+  const aot = aotAreas(options.aot); // Reject a misspelt area when the config loads, not at the end of a build.
   const envs = new Map<string, ReturnType<typeof open>>();
   const watched = new Set<string>();
   let pendingEdit = 0;
@@ -304,6 +325,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       host,
       schedule,
       routeGeneration: null as string | null,
+      routeIds: [] as readonly string[],
       build: host.beginBuild(),
       compute: new Map<string, ComputeCrate>(),
       artifact: undefined as Artifact | undefined,
@@ -311,6 +333,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       expected: undefined as string[] | undefined,
       revisions: new Map<string, number>(),
       report: new Map<string, readonly ProviderDecision[]>(),
+      forms: new Map<string, CompilerTransform['forms']>(),
       // By module id: what it does with its named imports, and the services it exports.
       uses: new Map<string, readonly ImportUse[]>(),
       services: new Map<string, readonly string[]>(),
@@ -329,6 +352,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
     const build = s.build;
     const g = await s.schedule(() => s.host.generateRoutes(root, build));
     s.routeGeneration = g.revision;
+    s.routeIds = g.routes;
     for (const f of g.watch) {
       const p = resolve(root, f);
       watched.add(p);
@@ -392,6 +416,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       s.expected = live;
       s.build = s.host.beginBuild();
       s.revisions.clear();
+      s.forms.clear();
       s.report.clear();
       s.uses.clear();
       s.services.clear();
@@ -468,7 +493,22 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         const inline = state(this.environment.name).artifact?.inline;
         return `export default Uint8Array.from(atob(${JSON.stringify(inline ?? '')}), (c) => c.charCodeAt(0));`;
       }
-      if (!id.startsWith(`\0${computePrefix}`)) return;
+      if (!id.startsWith(`\0${computePrefix}`)) {
+        // Lowered at load, so the 'use joinbud' transform and Vite's TS step see plain TS.
+        if (
+          !options.decorators ||
+          !/^[^?\0]*\.[cm]?[tj]sx?$/.test(id) ||
+          id.includes('/node_modules/')
+        )
+          return;
+        return readFile(id, 'utf8').then((code) => {
+          const out = lowerDecorators(id, code, {
+            module: relative(root, id).split(sep).join('/'),
+          });
+          if (out?.diagnostics.length) throw new Error(formatDiagnostics(id, out.diagnostics));
+          return out && { code: out.code, map: out.map };
+        });
+      }
       const name = id.slice(computePrefix.length + 1);
       const served = dev.get(name);
       if (served) {
@@ -518,8 +558,11 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 : 'const targetPolicies = {};'),
           );
         }
+        // ADR-23: development and a build with the router area off validate routes at run time.
+        const jit = (!aot.router || this.environment.mode === 'dev') && routeTableJit(code);
+        if (jit) source.overwrite(jit.start, jit.end, jit.text);
         if (client && this.environment.mode === 'dev') source.append(routeUpdates);
-        else if (!marker) return null;
+        else if (!marker && !jit) return null;
         return { code: source.toString(), map: source.generateMap({ source: id, hires: true }) };
       }
       if (
@@ -558,7 +601,10 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       s.report.set(sourceId, r.providers);
       s.uses.set(id, r.uses);
       if (r.services.length) s.services.set(id, r.services);
-      return apply(code, r.edits, id);
+      // Form shape plans are AOT output: left out in development and with the area off.
+      const plans = aot.forms && this.environment.mode !== 'dev';
+      if (plans && r.forms.length) s.forms.set(sourceId, r.forms);
+      return apply(code, plans ? [...r.edits, ...r.formPlans] : r.edits, id);
     },
     generateBundle: {
       order: 'post',
@@ -679,6 +725,10 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 generation: state(this.environment.name).build,
                 routeGeneration: state(this.environment.name).routeGeneration,
                 providers,
+                aot: aotReport(options.aot, [
+                  ...routeUnits(state(this.environment.name).routeIds),
+                  ...formUnits(state(this.environment.name).forms.values()),
+                ]),
               },
               null,
               2,

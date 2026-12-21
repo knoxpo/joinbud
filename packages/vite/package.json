@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@joinbud/compiler": "workspace:*",
+    "@joinbud/decorators": "workspace:*",
     "magic-string": "1.4.5"
   },
   "peerDependencies": {

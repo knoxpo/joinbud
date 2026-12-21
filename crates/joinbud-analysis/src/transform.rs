@@ -44,6 +44,11 @@ struct Transform<'s> {
     uses: Vec<Value>,
     /// Exported services whose members could be pruned if the program proves closed.
     services: Vec<String>,
+    /// Edits that wrap constant `group`/`variant` shapes in `formPlan` (ADR-23, A4). Kept apart
+    /// from `edits` so a plugin applies them only in builds with the forms area on.
+    form_plans: Vec<Value>,
+    /// One report unit per `group`/`variant` call: planned (`aot`) or left to run time.
+    forms: Vec<Value>,
 }
 impl Transform<'_> {
     fn bound(&self, expr: &Expression<'_>) -> Option<(&str, &str)> {
@@ -76,6 +81,7 @@ impl Transform<'_> {
             "token",
             "service",
             "createInjector",
+            "override",
         ]
         .into_iter()
         .find(|n| *n == name)
@@ -190,48 +196,46 @@ impl Transform<'_> {
             ));
             return;
         }
-        let Some((Statement::ReturnStatement(ret), lead)) = body.statements.split_last() else {
+        // Leading `const` declarations whose every initializer is `signal`, `inject` or
+        // `computed` become hooks. Everything after them is the render: it may hold more local
+        // bindings, early returns, conditionals and loops, and runs inside one render observer.
+        fn api_of<'b, 'a>(
+            transform: &Transform<'_>,
+            d: &'b VariableDeclarator<'a>,
+        ) -> Option<(&'static str, &'b CallExpression<'a>)> {
+            let Some(Expression::CallExpression(c)) =
+                d.init.as_ref().map(Expression::get_inner_expression)
+            else {
+                return None;
+            };
+            let api = match transform.bound(&c.callee)? {
+                ("@joinbud/signals", "signal") => "useSignal",
+                ("@joinbud/di", "inject") => "useInject",
+                ("@joinbud/signals", "computed") => "useState",
+                _ => return None,
+            };
+            Some((api, c))
+        }
+        let hooks = body
+            .statements
+            .iter()
+            .take_while(|s| matches!(s, Statement::VariableDeclaration(decl) if decl.kind == VariableDeclarationKind::Const && decl.declarations.iter().all(|d| api_of(self, d).is_some())))
+            .count();
+        let (lead, tail) = body.statements.split_at(hooks);
+        if tail.is_empty() {
             self.errors.push(fail(
                 body.span,
                 "component must finish with a render expression",
             ));
             return;
-        };
-        let Some(render) = &ret.argument else {
-            self.errors
-                .push(fail(ret.span, "return a pure render expression"));
-            return;
-        };
+        }
         for statement in lead {
             let Statement::VariableDeclaration(decl) = statement else {
-                self.errors.push(fail(statement.span(),"conditional hooks or statements before the return are unsupported; use explicit hooks"));
-                return;
+                unreachable!()
             };
-            if decl.kind != VariableDeclarationKind::Const {
-                self.errors.push(fail(
-                    decl.span,
-                    "use top-level constant bindings for component state",
-                ));
-                return;
-            }
             for d in &decl.declarations {
-                let Some(Expression::CallExpression(c)) =
-                    d.init.as_ref().map(Expression::get_inner_expression)
-                else {
-                    self.errors.push(fail(
-                        d.span,
-                        "place derived render calculations in the return expression",
-                    ));
-                    return;
-                };
-                let api = match self.bound(&c.callee) {
-                    Some(("@joinbud/signals", "signal")) => "useSignal",
-                    Some(("@joinbud/di", "inject")) => "useInject",
-                    Some(("@joinbud/signals", "computed")) => "useState",
-                    _ => {
-                        self.errors.push(fail(c.span,"local initializer is outside automatic hook lowering; use explicit hooks"));
-                        return;
-                    }
+                let Some((api, c)) = api_of(self, d) else {
+                    unreachable!()
                 };
                 if c.optional
                     || c.arguments.len() != 1
@@ -290,9 +294,25 @@ impl Transform<'_> {
             transform: self,
             prohibited: None,
         };
-        check.visit_expression(render);
+        for statement in tail {
+            check.visit_statement(statement);
+        }
         if let Some(at) = check.prohibited {
             self.errors.push(fail(at,"hooks, injected services and local signal allocation require unconditional top-level bindings"));
+            return;
+        }
+        // Moving the render into an arrow would hide hoisted declarations from the hook
+        // arguments above them.
+        if let Some(hoisted) = tail.iter().find(|s| {
+            matches!(
+                s,
+                Statement::FunctionDeclaration(_) | Statement::ClassDeclaration(_)
+            ) || matches!(s, Statement::VariableDeclaration(d) if d.kind == VariableDeclarationKind::Var)
+        }) {
+            self.errors.push(fail(
+                hoisted.span(),
+                "declare helpers outside the component, or as const bindings",
+            ));
             return;
         }
         // React Compiler cannot infer external signal mutation. Opt only this lowered function
@@ -302,9 +322,21 @@ impl Transform<'_> {
             self.edit(Span::new(at, at), "\n'use no memo';\n");
         }
         let hook = self.hook("useRenderValue");
-        let sp = render.span();
-        self.edit(Span::new(sp.start, sp.start), &format!("{hook}(() => ("));
-        self.edit(Span::new(sp.end, sp.end), "))");
+        if let [Statement::ReturnStatement(ret)] = tail
+            && let Some(render) = &ret.argument
+        {
+            let sp = render.span();
+            self.edit(Span::new(sp.start, sp.start), &format!("{hook}(() => ("));
+            self.edit(Span::new(sp.end, sp.end), "))");
+        } else {
+            let start = tail[0].span().start;
+            let end = tail[tail.len() - 1].span().end;
+            self.edit(
+                Span::new(start, start),
+                &format!("return {hook}(() => {{\n"),
+            );
+            self.edit(Span::new(end, end), "\n});");
+        }
     }
 }
 #[derive(Default)]
@@ -383,6 +415,8 @@ pub fn transform_closed(
     source: &str,
     closed: BTreeMap<String, Vec<String>>,
 ) -> Result<Value, String> {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),
@@ -428,7 +462,24 @@ pub fn transform_closed(
             &format!("\nimport {{ {spec} }} from '@joinbud/react';\n{state}"),
         );
     }
-    Ok(json!({"edits":out.edits,"providers":out.providers,"uses":out.uses,"services":out.services}))
+    if !out.form_plans.is_empty() {
+        let after = program.directives.last().map_or_else(
+            || program.hashbang.as_ref().map_or(0, |h| h.span.end),
+            |d| d.span.end,
+        );
+        let name = unique_name(out.scope, "__joinbud_formPlan");
+        for edit in &mut out.form_plans {
+            let text = edit["text"]
+                .as_str()
+                .unwrap_or_default()
+                .replace("\u{0}", &name);
+            edit["text"] = text.into();
+        }
+        out.form_plans.push(json!({"start":after,"end":after,"text":format!("\nimport {{ formPlan as {name} }} from '@joinbud/forms';\n")}));
+    }
+    Ok(
+        json!({"edits":out.edits,"providers":out.providers,"uses":out.uses,"services":out.services,"formPlans":out.form_plans,"forms":out.forms}),
+    )
 }
 
 /// Run the same rules on an already parsed, symbol-resolved editor snapshot.
@@ -457,6 +508,8 @@ fn inspect<'s>(
         closed,
         uses: vec![],
         services: vec![],
+        form_plans: vec![],
+        forms: vec![],
     };
     for stmt in &program.body {
         if let Statement::ImportDeclaration(i) = stmt
@@ -526,10 +579,28 @@ fn inspect<'s>(
     if out
         .imports
         .values()
+        .any(|(module, _)| module == "@joinbud/forms")
+    {
+        let mut plans = FormPlans {
+            transform: &out,
+            file,
+            edits: vec![],
+            units: vec![],
+        };
+        plans.visit_program(program);
+        let (edits, units) = (plans.edits, plans.units);
+        out.form_plans = edits;
+        out.forms = units;
+    }
+    if out
+        .imports
+        .values()
         .any(|(module, _)| module == "@joinbud/di")
     {
+        let multi = local_multi(&out, program);
         let mut checker = DiCalls {
             transform: &out,
+            multi,
             findings: Vec::new(),
         };
         checker.visit_program(program);
@@ -869,9 +940,213 @@ impl Transform<'_> {
     }
 }
 
+/// Whether each token or service this module declares at top level is multi, when the call
+/// proves it: `token(name)` and `service(...)` are single, `token(name, { multi: true })` multi.
+fn local_multi(out: &Transform<'_>, program: &Program<'_>) -> HashMap<SymbolId, bool> {
+    let mut found = HashMap::new();
+    for stmt in &program.body {
+        let declarations = match stmt {
+            Statement::VariableDeclaration(v) => v,
+            Statement::ExportDeclaration(e) => match &e.declaration {
+                Declaration::VariableDeclaration(v) => v,
+                _ => continue,
+            },
+            _ => continue,
+        };
+        for d in &declarations.declarations {
+            let (BindingPattern::BindingIdentifier(id), Some(Expression::CallExpression(call))) =
+                (&d.id, d.init.as_ref().map(Expression::get_inner_expression))
+            else {
+                continue;
+            };
+            let Some(sym) = id.symbol_id.get() else {
+                continue;
+            };
+            let multi = match out.bound(&call.callee) {
+                Some(("@joinbud/di", "service")) => Some(false),
+                Some(("@joinbud/di", "token")) => match call.arguments.get(1) {
+                    None => Some(false),
+                    Some(arg) => match arg.as_expression().map(Expression::get_inner_expression) {
+                        Some(Expression::ObjectExpression(o)) => {
+                            crate::properties(o).and_then(|f| {
+                                match f.get("multi").map(|e| e.get_inner_expression()) {
+                                    Some(Expression::BooleanLiteral(b)) => Some(b.value),
+                                    _ => None,
+                                }
+                            })
+                        }
+                        _ => None,
+                    },
+                },
+                _ => None,
+            };
+            if let Some(multi) = multi {
+                found.insert(sym, multi);
+            }
+        }
+    }
+    found
+}
+
+/// A name not bound anywhere in the module, starting from `base`.
+fn unique_name(scope: &Scoping, base: &str) -> String {
+    let mut n = base.to_string();
+    while scope.symbol_names().any(|s| s == n)
+        || scope
+            .root_unresolved_references()
+            .keys()
+            .any(|s| s.as_str() == n)
+    {
+        n.push('_');
+    }
+    n
+}
+
+/// Finds `group({...})` and `variant(d, {...})` calls whose member keys are all written out,
+/// and wraps each in `formPlan(shape, 1, [keys])`. `\u{0}` stands for the helper's local name
+/// until the module's free names are known.
+struct FormPlans<'a, 's> {
+    transform: &'a Transform<'s>,
+    file: &'a Path,
+    edits: Vec<Value>,
+    units: Vec<Value>,
+}
+impl<'a> Visit<'a> for FormPlans<'_, '_> {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        let members = match self.transform.bound(&call.callee) {
+            Some(("@joinbud/forms", "group")) if call.arguments.len() == 1 => Some(0),
+            Some(("@joinbud/forms", "variant")) if call.arguments.len() == 2 => Some(1),
+            _ => None,
+        };
+        if let Some(index) = members {
+            let unit = format!("{}#{}", self.file.display(), call.span.start);
+            let keys = match call.arguments[index]
+                .as_expression()
+                .map(Expression::get_inner_expression)
+            {
+                Some(Expression::ObjectExpression(o)) => o
+                    .properties
+                    .iter()
+                    .map(|p| match p {
+                        ObjectPropertyKind::ObjectProperty(f) => match &f.key {
+                            PropertyKey::StaticIdentifier(k) => Some(k.name.to_string()),
+                            PropertyKey::StaticStringLiteral(k) => {
+                                k.value.as_str().map(str::to_string)
+                            }
+                            _ => None,
+                        },
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .filter(|keys| {
+                        // A repeated or `__proto__` key changes what the object holds.
+                        let unique: HashSet<_> = keys.iter().collect();
+                        unique.len() == keys.len() && !keys.iter().any(|k| k == "__proto__")
+                    }),
+                _ => None,
+            };
+            match keys {
+                Some(keys) => {
+                    self.edits.push(json!({"start":call.span.start,"end":call.span.start,"text":"\u{0}("}));
+                    self.edits.push(json!({"start":call.span.end,"end":call.span.end,"text":format!(", 1, {})", serde_json::to_string(&keys).unwrap_or_default())}));
+                    self.units.push(json!({"unit":unit,"mode":"aot","reason":null}));
+                }
+                None => self.units.push(json!({"unit":unit,"mode":"jit","reason":"members are not a literal object of named keys"})),
+            }
+        }
+        walk::walk_call_expression(self, call);
+    }
+}
+
 struct DiCalls<'a, 's> {
     transform: &'a Transform<'s>,
+    /// [`local_multi`] of this module.
+    multi: HashMap<SymbolId, bool>,
     findings: Vec<Problem>,
+}
+impl DiCalls<'_, '_> {
+    fn symbol(&self, expr: &Expression<'_>) -> Option<(SymbolId, String)> {
+        let Expression::Identifier(id) = expr.get_inner_expression() else {
+            return None;
+        };
+        let sym = self
+            .transform
+            .scope
+            .get_reference(id.reference_id.get()?)
+            .symbol_id()?;
+        Some((sym, id.name.to_string()))
+    }
+    /// The key of one provider entry, whether the entry is a multi contribution (`None` when
+    /// not literal) and whether it replaces an earlier one, as `createInjector` reads it.
+    fn entry(
+        &self,
+        expr: &Expression<'_>,
+        replacing: bool,
+    ) -> Option<(SymbolId, String, Option<bool>, bool)> {
+        match expr.get_inner_expression() {
+            Expression::Identifier(_) => {
+                let (sym, name) = self.symbol(expr)?;
+                Some((sym, name, Some(false), replacing))
+            }
+            Expression::ObjectExpression(o) => {
+                let fields = crate::properties(o)?;
+                let (sym, name) = self.symbol(fields.get("provide")?)?;
+                let multi = match fields.get("multi").map(|e| e.get_inner_expression()) {
+                    None => Some(false),
+                    Some(Expression::BooleanLiteral(b)) => Some(b.value),
+                    Some(_) => None,
+                };
+                Some((sym, name, multi, replacing))
+            }
+            Expression::CallExpression(call)
+                if !replacing
+                    && call.arguments.len() == 1
+                    && self.transform.bound(&call.callee) == Some(("@joinbud/di", "override")) =>
+            {
+                self.entry(call.arguments[0].as_expression()?, true)
+            }
+            _ => None,
+        }
+    }
+    /// JB-DI-003 and JB-DI-004: the conflicts `createInjector` throws for a provider list,
+    /// found in the entries the compiler can read. Spreads and computed entries are skipped,
+    /// which can hide a conflict but never invents one.
+    fn conflicts(&mut self, providers: &ArrayExpression<'_>) {
+        let mut seen = HashSet::new();
+        for element in &providers.elements {
+            let Some(expr) = element.as_expression() else {
+                continue;
+            };
+            let Some((sym, name, multi, replacing)) = self.entry(expr, false) else {
+                continue;
+            };
+            let span = expr.span();
+            if replacing && multi == Some(true) {
+                self.findings.push(Problem::new(
+                    "JB-DI-004",
+                    span,
+                    &format!("Cannot override a multi contribution: {name}."),
+                ));
+            } else if let (Some(&declared), Some(multi)) = (self.multi.get(&sym), multi)
+                && declared != multi
+            {
+                self.findings.push(Problem::new(
+                    "JB-DI-004",
+                    span,
+                    &format!("Cannot mix single and multi providers for {name}."),
+                ));
+            } else if !replacing && multi == Some(false) && seen.contains(&sym) {
+                self.findings.push(Problem::new(
+                    "JB-DI-003",
+                    span,
+                    &format!(
+                        "Duplicate provider: {name}. Wrap the later entry in override() to replace the earlier one."
+                    ),
+                ));
+            }
+            seen.insert(sym);
+        }
+    }
 }
 impl<'a> Visit<'a> for DiCalls<'_, '_> {
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
@@ -915,6 +1190,7 @@ impl<'a> Visit<'a> for DiCalls<'_, '_> {
                             self.findings.push(Problem::new("JB-DI-002",def.span,"A provider registration must choose exactly one of useValue, useFactory or useExisting."));
                         }
                     }
+                    self.conflicts(providers);
                 }
             }
             _ => {}

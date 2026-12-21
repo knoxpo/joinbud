@@ -1,20 +1,23 @@
 /** Replace services and configuration in tests with fakes and override, and drive a service's lifecycle by hand. */
 import assert from 'node:assert/strict';
-import { createInjector, inject, onActivate, override, service, token } from '@joinbud/di';
+import { createInjector, inject, injectable, onActivate, override, serviceOf, token } from '@joinbud/di';
 import { signal } from '@joinbud/signals';
 
 // #region fake
 interface InvoiceApi {
   list(): string[];
 }
-const invoiceApi = service<InvoiceApi>(() => ({ list: () => [] /* calls the server */ }), {
-  name: 'InvoiceApi',
-  providedIn: 'root',
-});
-const invoiceList = service(() => ({ rows: inject(invoiceApi).list() }), {
-  name: 'InvoiceList',
-  providedIn: 'root',
-});
+@injectable({ providedIn: 'root' })
+function createInvoiceApi(): InvoiceApi {
+  return { list: () => [] /* calls the server */ };
+}
+const invoiceApi = serviceOf(createInvoiceApi);
+
+@injectable({ providedIn: 'root' })
+function createInvoiceList() {
+  return { rows: inject(invoiceApi).list() };
+}
+const invoiceList = serviceOf(createInvoiceList);
 
 // In a test, provide a fake in a fresh root. The real factory never runs.
 const test = createInjector({
@@ -42,17 +45,16 @@ testRoot.get(ApiUrl); // 'http://localhost:4000'
 // #endregion
 
 // #region lifecycle
-const clock = service(
-  () => {
-    const ticks = signal(0);
-    onActivate(() => {
-      const timer = setInterval(() => ticks.update((n) => n + 1), 1000);
-      return () => clearInterval(timer);
-    });
-    return { ticks };
-  },
-  { name: 'Clock', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createClock() {
+  const ticks = signal(0);
+  onActivate(() => {
+    const timer = setInterval(() => ticks.update((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  });
+  return { ticks };
+}
+const clock = serviceOf(createClock);
 
 const injector = createInjector(); // one root per test keeps tests independent
 const { ticks } = injector.get(clock); // built, but no timer yet

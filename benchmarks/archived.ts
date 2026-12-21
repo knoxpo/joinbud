@@ -308,6 +308,35 @@ function vscodeSession(refactor: boolean) {
 }
 
 export const archivedChecks: Record<string, (archived: Json) => void> = {
+  // B-DESKTOP opens app windows, so it is not rerun here: recompute summaries from raw launches.
+  'benchmarks/desktop/macos-arm64.json': (a) => {
+    assert.equal(a.scenarioSha256, sha(JSON.stringify(a.scenario)));
+    assert.deepEqual(a.source.dirtyInputs, []);
+    sameGitInputs(
+      a.source.gitHead,
+      a.source.sourceSha256,
+      Object.keys(a.source.sourceSha256).length,
+    );
+    const { rounds, clicks } = a.scenario;
+    const variants = Object.keys(a.summaries);
+    assert(rounds >= 10 && clicks === 100);
+    assert.equal(a.raw.length, rounds * variants.length);
+    for (const v of variants) {
+      const rows = a.raw.filter((row: Json) => row.variant === v);
+      assert.equal(rows.length, rounds);
+      assert(rows.every((r: Json) => r.paintMs > 0 && r.clickedMs > r.paintMs));
+      const s = a.summaries[v];
+      assert.equal(s.sizeBytes, a.sizes[v].bytes);
+      assert.deepEqual(s.paintMs, quartiles(rows.map((r: Json) => r.paintMs)), `${v} paint`);
+      for (const phase of ['idle', 'clicked'])
+        for (const unit of ['footprint', 'rss'])
+          assert.deepEqual(
+            s[`${phase}${unit === 'rss' ? 'Rss' : 'Footprint'}Bytes`],
+            quartiles(rows.map((r: Json) => r[phase][`${unit}Bytes`])),
+            `${v} ${phase} ${unit}`,
+          );
+    }
+  },
   'benchmarks/iteration-2.7/compute.json': (a) => {
     assert.equal(a.scenarioSha256, sha(JSON.stringify(a.scenario)));
     assert.deepEqual(a.source.dirtyInputs, []);

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import ts from 'typescript-api';
 import {
@@ -8,6 +8,10 @@ import {
 
 export const docsDir = resolve(import.meta.dir, '..');
 export const root = resolve(docsDir, '../..');
+/** Type-checks sources with `@decorator` functions through the project's own tsc. */
+export const decoratorsCli = join(root, 'packages/decorators/dist/cli.js');
+/** Lowers `@decorator` functions in modules that `bun` runs. */
+export const decoratorsPreload = join(root, 'packages/decorators/dist/register.js');
 export const standaloneExamples = readdirSync(join(docsDir, 'examples'))
   .filter((name) => /\.tsx?$/.test(name))
   .sort()
@@ -44,10 +48,16 @@ export function entryPoints(packages = join(root, 'packages')) {
       const asset = typeof target === 'string' ? target : (target as { default?: string }).default;
       if (key.endsWith('.css') && asset?.endsWith('.css')) continue;
       if (documentedNativePackages.includes(name) && key !== '.') continue;
+      // A manifest or a CommonJS tool entry (such as a tsserver plugin) declares no API.
+      if (typeof target === 'string' && /\.(json|cjs)$/.test(target)) continue;
       const path = typeof target === 'string' ? target : (target as { types?: string }).types;
       if (!path || key.includes('*'))
         throw new Error(`Unresolved public export: ${pkg.name} ${key}`);
-      entries.set(pkg.name + key.slice(1), join(pkgDir, path));
+      // A side-effect entry, such as a preload, has nothing to document.
+      const declared = join(pkgDir, path);
+      const sideEffectOnly = /^\s*export \{\};\s*(\/\/# sourceMappingURL=\S+\s*)?$/;
+      if (existsSync(declared) && sideEffectOnly.test(readFileSync(declared, 'utf8'))) continue;
+      entries.set(pkg.name + key.slice(1), declared);
     }
   }
   return entries;

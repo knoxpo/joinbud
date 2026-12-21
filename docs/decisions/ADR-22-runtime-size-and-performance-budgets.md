@@ -54,7 +54,7 @@ Incremental gzip bytes after the pass: 5,127 for signals + DI + React (4,425 bef
 
 Still open:
 
-- The route trace is 1.7 ms warm and 7.95 ms cold against 0.4 and 1.5 ms for the control. It was the same before this pass (1.7 and 8.2 ms) and has not been profiled.
+- The route trace is 1.7 ms warm and 7.95 ms cold against 0.4 and 1.5 ms for the control. It was the same before this pass (1.7 and 8.2 ms). The December 21 rerun and Chrome profile are in [ADR-23](ADR-23-aot-and-jit-modes.md#evidence): 1.70 ms warm against 0.60, about 0.3 ms of it router JavaScript with no single hotspot.
 - Creation cost and retained memory per signal are about 2.8× and 2× the reference libraries. Each public signal still carries its own bound `peek`, `subscribe`, `set`, `update` and `asReadonly` functions.
 - The archived `benchmarks/iteration-1.9` datasets are unchanged; they are checksummed records of earlier heads.
 
@@ -127,6 +127,19 @@ Paired run (`benchmarks/integration/run.ts`, 30 rounds, minified), median millis
 At 100 fields warm mount is 1.7 ms against 1.0 (2.3 before). Incremental gzip bytes: forms 7,634 (7,554 before), signals + DI + React 5,037 (5,013).
 
 What remains is spread thin. The model allocates roughly 30 objects per node where the control allocates about three per input, which is where the collector time comes from; release walks about ten reverse edges per field on unsubscribe. Neither has a single cause left to remove. Narrowing further means fewer reactive cells per node, for example one state record per node instead of separate signals, which changes how finely a control's signals update.
+
+## Fewer cells per form node, December 21, 2026
+
+Head `e072221` (ADR-23, A4). A field's value is its scalar signal; the inherited mask is built on first use; issues and validation status share one signal. Headless, building the 1,000-row model went from 1.68 to 1.26 ms. Paired run (`benchmarks/integration/run.ts`, 30 rounds, Chrome 159), median milliseconds, before and after on the same machine:
+
+| 1,000 fields | React control | Before | After | Ratio |
+| ------------ | ------------: | -----: | ----: | ----: |
+| Warm mount   |         22.55 |  29.95 | 30.55 |  1.4× |
+| Warm trace   |          1.60 |   2.30 |  2.20 |  1.4× |
+| Warm release |          1.00 |   2.55 |  2.40 |  2.4× |
+| Cold mount   |         29.50 |  42.00 | 40.10 |  1.4× |
+
+The model is no longer where the mount time goes: the remaining gap is React rendering 1,000 bound inputs through one subscription each.
 
 ## Proposed decision
 

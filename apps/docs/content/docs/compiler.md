@@ -55,9 +55,9 @@ With Vite, when a route edit is saved, the plugin regenerates the contract and a
 
 ## Compiled components
 
-With `transforms: true`, put the `'use joinbud'` directive inside the body of a named, top-level, synchronous function component whose body ends by returning its JSX. Inside it, plain `const` declarations can create a signal, inject a service, or derive a value from earlier local signals, and the returned JSX can read signals directly. The compiler lowers these to the explicit React hooks, so React still renders the component.
+With `transforms: true`, put the `'use joinbud'` directive inside the body of a named, top-level, synchronous function component. The body starts with `const` declarations that create a signal, inject a service, or derive a value from earlier local signals; the compiler lowers these to the explicit React hooks, so React still renders the component.
 
-Signal reads in the returned JSX become `useRenderValue` calls. Without the compiler, you write the same thing by hand:
+Everything after those declarations is the render, and it can read signals directly. It can hold more local constants, early returns, `if` and `switch` branches, and loops that build lists, as long as it calls no hooks and declares no `function`, `class` or `var` (keep helpers outside the component or as `const`). The compiler wraps the render in one `useRenderValue` call. Without the compiler, you write the same thing by hand, and it works with React Compiler too:
 
 ::example compiler-build#render-value
 
@@ -65,13 +65,19 @@ Signal reads in the returned JSX become `useRenderValue` calls. Without the comp
 
 ::example compiler-build#capture
 
-Unsupported code, such as conditional state or hooks inside the returned expression, produces the diagnostic `JB-REACT-001` at its source location, in the build, in `joinbud check` and in your editor. Compiled components opt out of React Compiler memoization; other components remain eligible.
+Unsupported code, such as state created after the render has started or a hook inside a branch, produces the diagnostic `JB-REACT-001` at its source location, in the build, in `joinbud check` and in your editor. Compiled components opt out of React Compiler memoization; other components remain eligible.
 
 ## Provider analysis
 
 Creating a top-level token, service or `computed` runs nothing, so the compiler marks the call as pure and the bundler drops it when no retained code refers to it. A descriptor whose arguments have side effects is left alone. For a service that is private to its module and only reached through `inject(...)` followed by a named member, the members nothing asks for are blanked (`prune-member`); anything less certain keeps the whole service. A production build writes the decisions to `joinbud/compiler-report.json` in the output directory, and `joinbud analyze` prints them. Each decision has a `key`, an `action` and a `reason`:
 
 ::example compiler-build#providers
+
+## Ahead-of-time compilation
+
+The `aot` option of the [Vite](vite.md#configure) and [Bun](bun.md) plugins selects which framework areas a production build compiles ahead of time: `router`, `di`, `components` and `forms`. The run-time path every package already has stays the reference, and anything the compiler cannot prove stays on it, unit by unit, with the reason in `joinbud/compiler-report.json` and in [`joinbud analyze`](cli/analyze.md). The strategy is ADR-23 in the repository. Today the router area emits code: the generated [route table](routing/generated-routes.md#what-the-generator-produces), with one report unit per route. For DI the compiler reports provider conflicts in inline `createInjector` lists at build time (`JB-DI-003`, `JB-DI-004`, see [providers](dependency-injection/providers.md)); grouping providers stays at run time, where it costs about 2 µs for 60 providers. The `components` area is the compiled components below. The `forms` area wraps each `group` and `variant` whose members are written out in `formPlan`, with its keys; reading shapes is under 1% of building a form, so this is for the report rather than for speed.
+
+::example compiler-aot#aot
 
 ## Hot service replacement
 

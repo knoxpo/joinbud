@@ -1,5 +1,22 @@
 [
   {
+    "name": "__jbDecorate",
+    "description": "Applies `decorators` to `fn`, last first (TC39 order), and returns the result. Emitted by the\ncompiler; call it by hand only to decorate without the plugin.",
+    "signature": "export declare function __jbDecorate<F extends AnyFunction>(fn: F, decorators: readonly FunctionDecorator<NoInfer<F>>[], site: DecorationSite): F;",
+    "notes": [
+      "@typeParam F - The decorated function's type, inferred from `fn` alone.",
+      "@param fn - The function as written.",
+      "@param decorators - Decorator values in source order.",
+      "@param site - Where the function is declared.",
+      "@returns The decorated function."
+    ],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-runtime"]
+  },
+  {
     "name": "action",
     "description": "Define an explicit mutation with one execution per invocation and no automatic replay.",
     "signature": "export declare function action<I, O>(execute: (input: I, options: ActionOptions) => O | Promise<O>): (input: I, options?: ActionOptions) => Promise<O>;",
@@ -164,6 +181,161 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "AnyFunction",
+    "description": "Any function: the widest shape a decorator can be declared for.",
+    "signature": "export type AnyFunction = (...args: any[]) => any;",
+    "notes": [],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "AotArea",
+    "description": "A part of the framework that can be compiled ahead of time.",
+    "signature": "export type AotArea = 'router' | 'di' | 'components' | 'forms';",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "aotAreaNames",
+    "description": "Every AOT area, in the order ADR-23 rolls them out.",
+    "signature": "aotAreaNames: readonly AotArea[]",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "aotAreas",
+    "description": "Resolve the `aot` plugin option into one switch per area.",
+    "signature": "export declare function aotAreas(option?: AotOption): Record<AotArea, boolean>;",
+    "notes": [
+      "@param option - The option as the application wrote it.",
+      "@throws When the option names an unknown area or a value that is not a boolean."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "aotFormat",
+    "description": "Version of the precompiled definitions a compiler emits. A runtime that does not recognize\nthe version uses its JIT path instead, so a mismatched compiler and runtime still work.",
+    "signature": "aotFormat = 1",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "AotOption",
+    "description": "Which areas a production build compiles ahead of time: `true` (the default) for all of them,\n`false` for none, or an object that turns single areas off or on. An area left out of the\nobject keeps the default, so `{ forms: false }` compiles everything except forms.",
+    "signature": "export type AotOption = boolean | Partial<Record<AotArea, boolean>>;",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "aotReport",
+    "description": "Build the `aot` entry of the compiler report. Units of a disabled area are dropped.",
+    "signature": "export declare function aotReport(option: AotOption | undefined, units?: readonly AotUnit[]): AotReport;",
+    "notes": [
+      "@param option - The `aot` plugin option.",
+      "@param units - The units the enabled areas found."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "AotReport",
+    "description": "The `aot` entry of `joinbud/compiler-report.json`.",
+    "signature": "export interface AotReport {\n    format: number;\n    areas: Record<AotArea, boolean>;\n    units: AotUnit[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "format",
+        "description": "{@link aotFormat} of this compiler.",
+        "signature": "format: number;",
+        "notes": []
+      },
+      {
+        "name": "areas",
+        "description": "Which areas this build compiled ahead of time.",
+        "signature": "areas: Record<AotArea, boolean>;",
+        "notes": []
+      },
+      {
+        "name": "units",
+        "description": "Every unit an enabled area found, sorted by area and then unit.",
+        "signature": "units: AotUnit[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "AotUnit",
+    "description": "How one unit, such as a route tree or a provider list, was built.",
+    "signature": "export interface AotUnit {\n    area: AotArea;\n    unit: string;\n    mode: 'aot' | 'jit';\n    format: number;\n    reason: string | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "area",
+        "description": "The area the unit belongs to.",
+        "signature": "area: AotArea;",
+        "notes": []
+      },
+      {
+        "name": "unit",
+        "description": "Package-relative module and local declaration, for example `src/routes.ts#appRoutes`.",
+        "signature": "unit: string;",
+        "notes": []
+      },
+      {
+        "name": "mode",
+        "description": "`aot` when the build ships a precompiled definition, `jit` when the runtime builds it.",
+        "signature": "mode: 'aot' | 'jit';",
+        "notes": []
+      },
+      {
+        "name": "format",
+        "description": "{@link aotFormat} of the precompiled definition.",
+        "signature": "format: number;",
+        "notes": []
+      },
+      {
+        "name": "reason",
+        "description": "Why the unit stayed on JIT; `null` for an AOT unit.",
+        "signature": "reason: string | null;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/compiler-aot"]
   },
   {
     "name": "ApiErrorCode",
@@ -467,6 +639,28 @@
     "examples": []
   },
   {
+    "name": "backend",
+    "description": "The Node-API addon when one is installed for this platform, otherwise WASM. Set\n`JOINBUD_DECORATORS_BACKEND=wasm` to force WASM.",
+    "signature": "export declare function backend(): Backend;",
+    "notes": ["@returns `native` or `wasm`."],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "Backend",
+    "description": "Which build lowers modules in this process.",
+    "signature": "export type Backend = 'native' | 'wasm';",
+    "notes": [],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "batch",
     "description": "Defer value observers until the outermost synchronous batch completes.",
     "signature": "export declare function batch<T>(change: () => T): T;",
@@ -740,6 +934,12 @@
         "notes": []
       },
       {
+        "name": "decorators",
+        "description": "Lower `@decorator` on plain functions with `@joinbud/decorators` before any other step.\nDecorated modules fail to parse without it.",
+        "signature": "decorators?: boolean;",
+        "notes": []
+      },
+      {
         "name": "root",
         "description": "Application root that holds `joinbud.routes.json` and `.joinbud`. Defaults to the working directory.",
         "signature": "root?: string;",
@@ -761,6 +961,12 @@
         "name": "computeOptimize",
         "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
         "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
+        "notes": []
+      },
+      {
+        "name": "aot",
+        "description": "Which framework areas a production build compiles ahead of time (ADR-23): `true` (the\ndefault) for all, `false` for none, or `{ router, di, components, forms }` to switch single\nareas. Bun's development server always uses the run-time (JIT) path. The build records each\nunit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.",
+        "signature": "aot?: AotOption;",
         "notes": []
       }
     ],
@@ -790,6 +996,52 @@
         "name": "variant",
         "description": "Visual emphasis for the action.",
         "signature": "variant?: 'primary' | 'secondary' | 'ghost' | 'danger';",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "cache",
+    "description": "Caches an async function's results by argument and shares calls already in flight.\n\nThe cache belongs to the function, so it is shared by every caller in the process. On a\nserver that includes every request: include the user in `key`, or do not cache per-user data.",
+    "signature": "export declare function cache<A extends unknown[], R>(options?: CacheOptions<A>): import(\"@joinbud/decorators\").FunctionDecorator<(...args: A) => Promise<R>>;",
+    "notes": [
+      "@typeParam A - The function's parameters, inferred from the decorated function.",
+      "@typeParam R - What its promise resolves to, inferred the same way.",
+      "@param options - Freshness, key and capacity.",
+      "@returns The decorator."
+    ],
+    "packageName": "@joinbud/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-joinbud"]
+  },
+  {
+    "name": "CacheOptions",
+    "description": "How `@cache` keys and keeps results.",
+    "signature": "export interface CacheOptions<A extends unknown[]> {\n    ttl?: number;\n    key?: (...args: A) => string;\n    maxEntries?: number;\n}",
+    "notes": ["@typeParam A - The cached function's parameters."],
+    "packageName": "@joinbud/resource",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "ttl",
+        "description": "Milliseconds a completed result stays fresh. Defaults to forever.",
+        "signature": "ttl?: number;",
+        "notes": []
+      },
+      {
+        "name": "key",
+        "description": "Cache key for one call. Defaults to `JSON.stringify(args)`.",
+        "signature": "key?: (...args: A) => string;",
+        "notes": []
+      },
+      {
+        "name": "maxEntries",
+        "description": "Results kept at once; the oldest completed one is evicted first. Defaults to 128.",
+        "signature": "maxEntries?: number;",
         "notes": []
       }
     ],
@@ -1216,6 +1468,17 @@
     "runtimeEntry": false,
     "members": [],
     "examples": []
+  },
+  {
+    "name": "clearCache",
+    "description": "Drops every cached result of a `@cache` function.",
+    "signature": "export declare function clearCache(fn: (...args: never[]) => unknown): void;",
+    "notes": ["@param fn - A function decorated with {@link cache}."],
+    "packageName": "@joinbud/resource",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-joinbud"]
   },
   {
     "name": "combine",
@@ -1762,7 +2025,7 @@
   {
     "name": "CompilerTransform",
     "description": "Binding-aware native edits and descriptor decisions for one source revision.",
-    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n    uses: readonly ImportUse[];\n    services: readonly string[];\n}",
+    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n    uses: readonly ImportUse[];\n    services: readonly string[];\n    formPlans: readonly SourceEdit[];\n    forms: readonly {\n        unit: string;\n        mode: 'aot' | 'jit';\n        reason: string | null;\n    }[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -1796,6 +2059,18 @@
         "name": "services",
         "description": "Exported services declared here whose members that proof could prune.",
         "signature": "services: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "formPlans",
+        "description": "Edits that wrap constant form shapes in `formPlan` (ADR-23). Apply them together with\n`edits` only when the forms AOT area is on; without them the module is the JIT form.",
+        "signature": "formPlans: readonly SourceEdit[];",
+        "notes": []
+      },
+      {
+        "name": "forms",
+        "description": "One forms AOT report unit per `group` or `variant` call in this module.",
+        "signature": "forms: readonly {\n    unit: string;\n    mode: 'aot' | 'jit';\n    reason: string | null;\n}[];",
         "notes": []
       }
     ],
@@ -2528,6 +2803,7 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/decorators-joinbud",
       "/docs/examples/di-context",
       "/docs/examples/di-hierarchy",
       "/docs/examples/di-lifecycle",
@@ -2535,6 +2811,7 @@
       "/docs/examples/di-react",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/feature",
       "/docs/examples/injector",
       "/docs/examples/native-joinbud",
@@ -2940,6 +3217,227 @@
     "examples": ["/docs/examples/compute-resource"]
   },
   {
+    "name": "Decoration",
+    "description": "What {@link decoratorsOf} returns for a decorated function.",
+    "signature": "export interface Decoration {\n    readonly name: string;\n    readonly module: string;\n    readonly decorators: readonly string[];\n    readonly metadata: Readonly<Record<PropertyKey, unknown>>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "The declared function name, or `default`.",
+        "signature": "readonly name: string;",
+        "notes": []
+      },
+      {
+        "name": "module",
+        "description": "Package-relative module path.",
+        "signature": "readonly module: string;",
+        "notes": []
+      },
+      {
+        "name": "decorators",
+        "description": "Decorator names in source order. An unnamed decorator is listed as `anonymous`.",
+        "signature": "readonly decorators: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "metadata",
+        "description": "What the decorators stored in their context's `metadata`, frozen.",
+        "signature": "readonly metadata: Readonly<Record<PropertyKey, unknown>>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "DecorationSite",
+    "description": "What the compiler passes as the third argument of {@link __jbDecorate}.",
+    "signature": "export interface DecorationSite {\n    kind: 'function';\n    name: string;\n    module: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Always `function`.",
+        "signature": "kind: 'function';",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "The declared function name, or `default`.",
+        "signature": "name: string;",
+        "notes": []
+      },
+      {
+        "name": "module",
+        "description": "Package-relative module path.",
+        "signature": "module: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "DecoratorDiagnostic",
+    "description": "A `JB-DEC-*` problem with a UTF-16 position in the authored source.",
+    "signature": "export interface DecoratorDiagnostic {\n    code: string;\n    message: string;\n    line: number;\n    column: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "code",
+        "description": "`JB-DEC-001` (unsupported target) or `JB-DEC-002` (used before its declaration).",
+        "signature": "code: string;",
+        "notes": []
+      },
+      {
+        "name": "message",
+        "description": "What is wrong.",
+        "signature": "message: string;",
+        "notes": []
+      },
+      { "name": "line", "description": "1-based line.", "signature": "line: number;", "notes": [] },
+      {
+        "name": "column",
+        "description": "1-based UTF-16 column.",
+        "signature": "column: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "decorators",
+    "description": "The Vite plugin. Structural, so this package needs no `vite` dependency.",
+    "signature": "export declare function decorators(options?: DecoratorsPluginOptions): DecoratorsVitePlugin;",
+    "notes": [
+      "@param options - Which modules to lower.",
+      "@returns A plugin that runs before Vite's own TypeScript transform."
+    ],
+    "packageName": "@joinbud/decorators/vite",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "decorators",
+    "description": "The Bun plugin, for `Bun.build` and for `Bun.plugin` at run time.",
+    "signature": "export declare function decorators(options?: DecoratorsPluginOptions): BunPlugin;",
+    "notes": [
+      "@param options - Which modules to lower.",
+      "@returns A plugin that lowers decorated modules as Bun loads them."
+    ],
+    "packageName": "@joinbud/decorators/bun",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "decoratorsOf",
+    "description": "How a function was decorated.",
+    "signature": "export declare function decoratorsOf(fn: AnyFunction): Decoration | undefined;",
+    "notes": [
+      "@param fn - A function returned by {@link __jbDecorate}.",
+      "@returns Its decoration, or `undefined` when it was not decorated."
+    ],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-runtime"]
+  },
+  {
+    "name": "DecoratorsPluginOptions",
+    "description": "Which modules the Vite plugin lowers.",
+    "signature": "export interface DecoratorsPluginOptions {\n    include?: RegExp;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/vite",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "include",
+        "description": "Files to lower. Defaults to TS and JS modules outside `node_modules`.",
+        "signature": "include?: RegExp;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "DecoratorsPluginOptions",
+    "description": "Which modules the Bun plugin lowers.",
+    "signature": "export interface DecoratorsPluginOptions {\n    include?: RegExp;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/bun",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "include",
+        "description": "Files to lower. Defaults to TypeScript modules (`.ts`, `.tsx`, `.mts`, `.cts`).",
+        "signature": "include?: RegExp;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "DecoratorsVitePlugin",
+    "description": "The plugin {@link decorators} returns, typed structurally so this package needs no `vite`.",
+    "signature": "export interface DecoratorsVitePlugin {\n    name: 'joinbud-decorators';\n    enforce: 'pre';\n    config(): {\n        optimizeDeps: {\n            rolldownOptions: {\n                plugins: ScanPlugin[];\n            };\n        };\n    };\n    configResolved(config: {\n        root: string;\n    }): void;\n    transform(code: string, id: string): {\n        code: string;\n        map: SourceMap;\n    } | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/vite",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Name shown in Vite's logs.",
+        "signature": "name: 'joinbud-decorators';",
+        "notes": []
+      },
+      {
+        "name": "enforce",
+        "description": "Runs before Vite's own TypeScript transform.",
+        "signature": "enforce: 'pre';",
+        "notes": []
+      },
+      {
+        "name": "config",
+        "description": "Adds the same lowering to Vite's dependency scan, which parses source without the\nproject's plugins and would otherwise stop at the first `@` on a function.",
+        "signature": "config(): {\n    optimizeDeps: {\n        rolldownOptions: {\n            plugins: ScanPlugin[];\n        };\n    };\n};",
+        "notes": ["@returns Configuration merged into the project's."]
+      },
+      {
+        "name": "configResolved",
+        "description": "Records the project root, so module names in built code are relative to it.",
+        "signature": "configResolved(config: {\n    root: string;\n}): void;",
+        "notes": ["@param config - Vite's resolved configuration."]
+      },
+      {
+        "name": "transform",
+        "description": "Lowers one module.",
+        "signature": "transform(code: string, id: string): {\n    code: string;\n    map: SourceMap;\n} | null;",
+        "notes": [
+          "@param code - Module text.",
+          "@param id - Module id.",
+          "@returns The lowered code and map, or `null` to leave the module alone."
+        ]
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "default",
     "description": "The Joinbud plugin for Bun's development server, with routes and transforms enabled. List it in\n`bunfig.toml` under `[serve.static] plugins`; it uses the compiler the `joinbud` CLI selects.",
     "signature": "_default: Bun.BunPlugin",
@@ -2949,6 +3447,34 @@
     "runtimeEntry": false,
     "members": [],
     "examples": ["/docs/examples/bun-build"]
+  },
+  {
+    "name": "default",
+    "description": "The Vite plugin. Structural, so this package needs no `vite` dependency.",
+    "signature": "export declare function decorators(options?: DecoratorsPluginOptions): DecoratorsVitePlugin;",
+    "notes": [
+      "@param options - Which modules to lower.",
+      "@returns A plugin that runs before Vite's own TypeScript transform."
+    ],
+    "packageName": "@joinbud/decorators/vite",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "default",
+    "description": "The Bun plugin, for `Bun.build` and for `Bun.plugin` at run time.",
+    "signature": "export declare function decorators(options?: DecoratorsPluginOptions): BunPlugin;",
+    "notes": [
+      "@param options - Which modules to lower.",
+      "@returns A plugin that lowers decorated modules as Bun loads them."
+    ],
+    "packageName": "@joinbud/decorators/bun",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
   },
   {
     "name": "DefaultSelect",
@@ -2964,6 +3490,22 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/forms-ui", "/docs/examples/invoice-controls"]
+  },
+  {
+    "name": "defineDecorator",
+    "description": "Names a decorator so {@link decoratorsOf} can report it. For arguments, wrap it in a factory:\n`const cache = (ttl: number) => defineDecorator('cache', (fn) => ...)`.",
+    "signature": "export declare function defineDecorator<F extends AnyFunction = AnyFunction>(name: string, apply: FunctionDecorator<F>): FunctionDecorator<F>;",
+    "notes": [
+      "@typeParam F - The function type the decorator accepts and returns.",
+      "@param name - Name reported by {@link decoratorsOf}.",
+      "@param apply - Receives the function and its context; returns a replacement or nothing.",
+      "@returns The decorator."
+    ],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-runtime"]
   },
   {
     "name": "defineHandler",
@@ -3238,6 +3780,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/compiler-aot",
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
       "/docs/examples/forms-inputs",
@@ -3868,6 +4411,7 @@
       }
     ],
     "examples": [
+      "/docs/examples/compiler-aot",
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
       "/docs/examples/forms-inputs",
@@ -3958,6 +4502,21 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "formatDiagnostics",
+    "description": "Formats diagnostics as `file:line:column CODE message` lines.",
+    "signature": "export declare function formatDiagnostics(file: string, diagnostics: readonly DecoratorDiagnostic[]): string;",
+    "notes": [
+      "@param file - Module path to print.",
+      "@param diagnostics - Diagnostics from {@link lower}.",
+      "@returns One line per diagnostic."
+    ],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
   },
   {
     "name": "FormatResult",
@@ -4285,6 +4844,34 @@
     "examples": []
   },
   {
+    "name": "formPlan",
+    "description": "Attach a build-time plan, the member keys in order, to a `group` or `variant` shape. The\ncompiler wraps constant shapes in this call (ADR-23, A4); a plan of another format, or one\nwhose keys no longer match the shape, is ignored and the keys are read at run time.",
+    "signature": "export declare function formPlan<S extends Shape<unknown>>(shape: S, format: number, keys: readonly string[]): S;",
+    "notes": [
+      "@typeParam S - The shape being planned.",
+      "@param shape - Shape returned by `group` or `variant`.",
+      "@param format - {@link formPlanFormat} of the compiler that wrote the plan.",
+      "@param keys - The shape's member keys in declaration order.",
+      "@returns The same shape."
+    ],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "formPlanFormat",
+    "description": "Version of the shape plans `formPlan` accepts (ADR-23).",
+    "signature": "formPlanFormat = 1",
+    "notes": [],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
     "name": "FormSnapshot",
     "description": "Portable form data containing validated node identities, baselines and interaction metadata.",
     "signature": "export interface FormSnapshot {\n    readonly version: 1;\n    readonly current: unknown;\n    readonly baseline: unknown;\n}",
@@ -4434,6 +5021,17 @@
     "examples": []
   },
   {
+    "name": "formUnits",
+    "description": "Report units for the form shapes a transform found (`CompilerTransform.forms`).",
+    "signature": "export declare function formUnits(units: Iterable<readonly {\n    unit: string;\n    mode: 'aot' | 'jit';\n    reason: string | null;\n}[]>): AotUnit[];",
+    "notes": ["@param units - The units of every transformed module."],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
     "name": "FormWidgets",
     "description": "A replacement component for each built-in widget kind.",
     "signature": "export interface FormWidgets {\n    text: ComponentType<InputWidgetProps<string>>;\n    textarea: ComponentType<InputWidgetProps<string>>;\n    tel: ComponentType<InputWidgetProps<string>>;\n    date: ComponentType<InputWidgetProps<string>>;\n    file: ComponentType<FileWidgetProps>;\n    richText: ComponentType<InputWidgetProps<string>>;\n    number: ComponentType<InputWidgetProps<number | null>>;\n    currency: ComponentType<InputWidgetProps<string | null>>;\n    checkbox: ComponentType<InputWidgetProps<boolean>>;\n    switch: ComponentType<InputWidgetProps<boolean>>;\n    select: ComponentType<SelectWidgetProps>;\n    multiSelect: ComponentType<MultiSelectWidgetProps>;\n    radio: ComponentType<RadioWidgetProps>;\n    matrix: ComponentType<MatrixWidgetProps>;\n}",
@@ -4530,6 +5128,61 @@
     "examples": []
   },
   {
+    "name": "FunctionDecorator",
+    "description": "Returns a replacement function, or nothing to keep the one it was given.",
+    "signature": "export type FunctionDecorator<F extends AnyFunction = AnyFunction> = (fn: F, context: FunctionDecoratorContext) => F | undefined;",
+    "notes": [
+      "@typeParam F - The decorated function's type; a replacement must have the same type."
+    ],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "FunctionDecoratorContext",
+    "description": "What a decorator receives besides the function, modelled on TC39's method decorator context.",
+    "signature": "export interface FunctionDecoratorContext {\n    readonly kind: 'function';\n    readonly name: string;\n    readonly module: string;\n    readonly metadata: Record<PropertyKey, unknown>;\n    addInitializer(initializer: () => void): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Always `function`; class decorators belong to TypeScript.",
+        "signature": "readonly kind: 'function';",
+        "notes": []
+      },
+      {
+        "name": "name",
+        "description": "The declared function name, or `default` for an anonymous default export.",
+        "signature": "readonly name: string;",
+        "notes": []
+      },
+      {
+        "name": "module",
+        "description": "Package-relative module path, for example `src/users.ts`.",
+        "signature": "readonly module: string;",
+        "notes": []
+      },
+      {
+        "name": "metadata",
+        "description": "Shared by every decorator on this function; read later with {@link decoratorsOf}.",
+        "signature": "readonly metadata: Record<PropertyKey, unknown>;",
+        "notes": []
+      },
+      {
+        "name": "addInitializer",
+        "description": "Runs once, after every decorator on this function has been applied.",
+        "signature": "addInitializer(initializer: () => void): void;",
+        "notes": ["@param initializer - Called with no arguments."]
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "group",
     "description": "Describe named, independently addressable child controls.",
     "signature": "export declare function group<const C extends Shapes>(members: C): Group<C>;",
@@ -4543,6 +5196,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/compiler-aot",
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
       "/docs/examples/forms-inputs",
@@ -5105,16 +5759,63 @@
       }
     ],
     "examples": [
+      "/docs/examples/decorators-joinbud",
       "/docs/examples/di-context",
       "/docs/examples/di-hierarchy",
       "/docs/examples/di-lifecycle",
       "/docs/examples/di-providers",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/injector",
       "/docs/examples/rendering-request-scopes",
       "/docs/examples/rendering-server-safe",
       "/docs/examples/state-http-services",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
+    ]
+  },
+  {
+    "name": "injectable",
+    "description": "Marks a zero-argument factory as a service. Read the descriptor with {@link serviceOf}:\n\n```ts",
+    "signature": "export declare function injectable<F extends () => unknown>(settings?: Partial<ServiceOptions>): import(\"@joinbud/decorators\").FunctionDecorator<F>;",
+    "notes": [
+      "@injectable({ providedIn: 'root' })\nexport function createUserApi() {\n  const http = inject(Http);\n  return { get: (id: string) => http.get(`/users/${id}`) };\n}\nconst api = inject(serviceOf(createUserApi));\n```",
+      "@typeParam F - The factory; it takes no arguments.",
+      "@param settings - Display name (defaults to the function name without a leading `create`)\n  and root binding policy.",
+      "@returns The decorator."
+    ],
+    "packageName": "@joinbud/di",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/cart-joinbud",
+      "/docs/examples/decorators-joinbud",
+      "/docs/examples/di-context",
+      "/docs/examples/di-hierarchy",
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-providers",
+      "/docs/examples/di-react-scopes",
+      "/docs/examples/di-react",
+      "/docs/examples/di-testing",
+      "/docs/examples/di-tokens",
+      "/docs/examples/feature",
+      "/docs/examples/injector",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/route-navigation",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react",
       "/docs/examples/state-store-services",
       "/docs/examples/state-store-testing"
     ]
@@ -5132,14 +5833,10 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/cart-joinbud",
       "/docs/examples/di-react",
-      "/docs/examples/feature",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-server-safe",
-      "/docs/examples/resources",
-      "/docs/examples/state-resource-react",
-      "/docs/examples/state-store-services"
+      "/docs/examples/resources"
     ]
   },
   {
@@ -5155,14 +5852,10 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/cart-joinbud",
       "/docs/examples/di-react",
-      "/docs/examples/feature",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-server-safe",
-      "/docs/examples/resources",
-      "/docs/examples/state-resource-react",
-      "/docs/examples/state-store-services"
+      "/docs/examples/resources"
     ]
   },
   {
@@ -5596,7 +6289,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Bun build.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    decorators?: boolean;\n    root?: string;\n    inspect?: boolean;\n    compute?: readonly string[];\n    computeOptimize?: ComputeCompileOptions['optimize'];\n    aot?: AotOption;\n}",
     "notes": [],
     "packageName": "@joinbud/bun",
     "interfaceTable": true,
@@ -5618,6 +6311,12 @@
         "name": "transforms",
         "description": "Lower opted-in components and emit a provider decisions report for the production bundle.",
         "signature": "transforms?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "decorators",
+        "description": "Lower `@decorator` on plain functions with `@joinbud/decorators` before any other step.\nDecorated modules fail to parse without it.",
+        "signature": "decorators?: boolean;",
         "notes": []
       },
       {
@@ -5643,6 +6342,12 @@
         "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. Off by default; when asked for and\nmissing, the build fails.",
         "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
         "notes": []
+      },
+      {
+        "name": "aot",
+        "description": "Which framework areas a production build compiles ahead of time (ADR-23): `true` (the\ndefault) for all, `false` for none, or `{ router, di, components, forms }` to switch single\nareas. Bun's development server always uses the run-time (JIT) path. The build records each\nunit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.",
+        "signature": "aot?: AotOption;",
+        "notes": []
       }
     ],
     "examples": []
@@ -5650,7 +6355,7 @@
   {
     "name": "JoinbudOptions",
     "description": "Select the native compiler and the application features enabled in this Vite project.",
-    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean | {\n        target: string;\n    };\n    computeOptimize?: ComputeCompileOptions['optimize'];\n}",
+    "signature": "export interface JoinbudOptions {\n    compiler?: CompilerOptions;\n    routes?: boolean;\n    transforms?: boolean;\n    decorators?: boolean;\n    compute?: readonly string[];\n    computeProcess?: boolean | {\n        target: string;\n    };\n    computeOptimize?: ComputeCompileOptions['optimize'];\n    aot?: AotOption;\n}",
     "notes": [],
     "packageName": "@joinbud/vite",
     "interfaceTable": true,
@@ -5675,6 +6380,12 @@
         "notes": []
       },
       {
+        "name": "decorators",
+        "description": "Lower `@decorator` on plain functions with `@joinbud/decorators` before any other step.\nDecorated modules fail to parse without it.",
+        "signature": "decorators?: boolean;",
+        "notes": []
+      },
+      {
         "name": "compute",
         "description": "The application's Rust compute crates, as directories relative to the project root. Each\nis importable as `virtual:joinbud/compute/<crate name>`. A production build compiles one\nWebAssembly module for all of them, exporting only the functions that code surviving\nbundling calls; with none, the build contains no compute output at all. Compiling needs\n`cargo` and the `wasm32-unknown-unknown` target.",
         "signature": "compute?: readonly string[];",
@@ -5690,6 +6401,12 @@
         "name": "computeOptimize",
         "description": "Run Binaryen's `wasm-opt -Os` on the linked WebAssembly module: `true` finds `wasm-opt` on\nthe PATH, a string is the path of the executable. The manifest records its version. Off by\ndefault; when asked for and missing, the build fails.",
         "signature": "computeOptimize?: ComputeCompileOptions['optimize'];",
+        "notes": []
+      },
+      {
+        "name": "aot",
+        "description": "Which framework areas a production build compiles ahead of time (ADR-23): `true` (the\ndefault) for all, `false` for none, or `{ router, di, components, forms }` to switch single\nareas. The development server always uses the run-time (JIT) path. The build records each\nunit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.",
+        "signature": "aot?: AotOption;",
         "notes": []
       }
     ],
@@ -6160,6 +6877,88 @@
     "examples": []
   },
   {
+    "name": "lower",
+    "description": "Lowers the `@decorator` functions of one module.",
+    "signature": "export declare function lower(file: string, source: string, options?: LowerOptions): LowerResult | null;",
+    "notes": [
+      "@param file - Module path; its extension picks TS, TSX, JS or JSX parsing.",
+      "@param source - Module text.",
+      "@param options - Runtime (default) or check mode.",
+      "@returns The lowered code and source map, or `null` when the module has no decorated function."
+    ],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "LowerOptions",
+    "description": "How {@link lower} rewrites a module.",
+    "signature": "export interface LowerOptions {\n    mode?: 'runtime' | 'check';\n    module?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "mode",
+        "description": "`runtime` (default) rewrites decorated functions for bundling. `check` leaves them as\nwritten and appends a call that type-checks the decorators, for `tsc` and editors.",
+        "signature": "mode?: 'runtime' | 'check';",
+        "notes": []
+      },
+      {
+        "name": "module",
+        "description": "The module path recorded in each decorated function's metadata, such as `src/users.ts`.\nDefaults to `file`. Bundlers pass a path relative to the project, so local absolute paths\nnever end up in built code.",
+        "signature": "module?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "LowerResult",
+    "description": "What {@link lower} returns.",
+    "signature": "export interface LowerResult {\n    code: string;\n    toSource(position: Position): Position;\n    toGenerated(position: Position): Position;\n    map: SourceMap;\n    diagnostics: DecoratorDiagnostic[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "code",
+        "description": "The lowered module text.",
+        "signature": "code: string;",
+        "notes": []
+      },
+      {
+        "name": "toSource",
+        "description": "Maps a position in `code` back to the authored source.",
+        "signature": "toSource(position: Position): Position;",
+        "notes": ["@param position - A position in `code`.", "@returns The authored position."]
+      },
+      {
+        "name": "toGenerated",
+        "description": "Maps an authored position into `code`. Inside a decorator it lands on that decorator's copy\nin the generated call; elsewhere text keeps its place.",
+        "signature": "toGenerated(position: Position): Position;",
+        "notes": ["@param position - An authored position.", "@returns The position in `code`."]
+      },
+      {
+        "name": "map",
+        "description": "Source map from `code` to the authored module.",
+        "signature": "map: SourceMap;",
+        "notes": []
+      },
+      {
+        "name": "diagnostics",
+        "description": "`JB-DEC-*` problems; a build should fail on any.",
+        "signature": "diagnostics: DecoratorDiagnostic[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "MatrixAxes",
     "description": "Both axes are supplied together so a refresh presents a consistent grid.",
     "signature": "export interface MatrixAxes {\n    readonly rows: readonly ChoiceOption[];\n    readonly columns: readonly ChoiceOption[];\n}",
@@ -6298,6 +7097,20 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "mayHaveDecorators",
+    "description": "A cheap check, so files without `@` never reach the lowering.",
+    "signature": "export declare function mayHaveDecorators(source: string): boolean;",
+    "notes": [
+      "@param source - Module text.",
+      "@returns Whether the text could contain a decorated function."
+    ],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
   },
   {
     "name": "memoryStorage",
@@ -9357,11 +10170,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": [
-      "/docs/examples/di-providers",
-      "/docs/examples/di-testing",
-      "/docs/examples/injector"
-    ]
+    "examples": ["/docs/examples/di-providers", "/docs/examples/di-testing"]
   },
   {
     "name": "OwnerTrail",
@@ -9400,6 +10209,35 @@
     "examples": ["/docs/examples/routing-urls", "/docs/examples/routing"]
   },
   {
+    "name": "path",
+    "description": "Records a URL pattern on a function, such as a handler or a loader. It is metadata only: read\nit with {@link pathOf} where routes or server handlers are assembled.",
+    "signature": "export declare function path<F extends AnyFunction>(value: string): import(\"@joinbud/decorators\").FunctionDecorator<F>;",
+    "notes": [
+      "@typeParam F - The decorated function's type, inferred.",
+      "@param value - The pattern, for example `/users/:id`.",
+      "@returns The decorator."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-joinbud"]
+  },
+  {
+    "name": "pathOf",
+    "description": "The pattern given to `@path`.",
+    "signature": "export declare function pathOf(fn: (...args: never[]) => unknown): string | undefined;",
+    "notes": [
+      "@param fn - Any function.",
+      "@returns The pattern, or `undefined` when the function has none."
+    ],
+    "packageName": "@joinbud/router",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-joinbud"]
+  },
+  {
     "name": "pipeRequest",
     "description": "Stream React HTML to a Node writable and keep services alive through its actual finish or error.",
     "signature": "export declare function pipeRequest(scope: RequestScope, element: ReactNode, destination: Writable, onError?: (error: unknown) => void): Promise<void>;",
@@ -9415,6 +10253,25 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/streaming"]
+  },
+  {
+    "name": "Position",
+    "description": "0-based line and UTF-16 character, as in LSP.",
+    "signature": "export interface Position {\n    line: number;\n    character: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      { "name": "line", "description": "0-based line.", "signature": "line: number;", "notes": [] },
+      {
+        "name": "character",
+        "description": "0-based UTF-16 offset in the line.",
+        "signature": "character: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "preloadFormWidgets",
@@ -10891,6 +11748,19 @@
     "examples": ["/docs/examples/state-resource-transfer"]
   },
   {
+    "name": "rootInjector",
+    "description": "The application root used when no {@link InjectionProvider} is above a component, so an app\nwhose services are all `providedIn: 'root'` needs no provider. It is created on first use and\nlives as long as the page. Browser only: on the server every request needs its own root,\nso server rendering without a provider throws instead of sharing services between requests.",
+    "signature": "export declare function rootInjector(): Injector;",
+    "notes": [
+      "@returns The page's implicit root injector, for code outside React that needs the same one."
+    ],
+    "packageName": "@joinbud/react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-joinbud"]
+  },
+  {
     "name": "RouteDataLoader",
     "description": "Load an approved transfer for one candidate without publishing it.",
     "signature": "export type RouteDataLoader = (plan: import('./model.js').RoutePlan<readonly import('./model.js').RouteDefinition[]>, abortSignal: AbortSignal) => Promise<RouteDataResponse>;",
@@ -11085,7 +11955,7 @@
   {
     "name": "RouteGeneration",
     "description": "Successful publication of a saved route generation.",
-    "signature": "export interface RouteGeneration {\n    revision: string;\n    watch: readonly string[];\n}",
+    "signature": "export interface RouteGeneration {\n    revision: string;\n    watch: readonly string[];\n    routes: readonly string[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -11101,6 +11971,12 @@
         "name": "watch",
         "description": "Package-relative files and directories to watch for regeneration.",
         "signature": "watch: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "routes",
+        "description": "Route IDs in the generated `routeTable` (ADR-23).",
+        "signature": "routes: readonly string[];",
         "notes": []
       }
     ],
@@ -11449,7 +12325,7 @@
   {
     "name": "RouterOptions",
     "description": "Static root identity and optional lazy-route hints for cold ID-based URL construction.",
-    "signature": "export interface RouterOptions {\n    readonly rootId: string;\n    readonly lazyAncestors?: Readonly<Record<string, readonly string[]>>;\n}",
+    "signature": "export interface RouterOptions {\n    readonly rootId: string;\n    readonly lazyAncestors?: Readonly<Record<string, readonly string[]>>;\n    readonly routeTable?: RouteTable;\n}",
     "notes": [],
     "packageName": "@joinbud/router",
     "interfaceTable": true,
@@ -11465,6 +12341,12 @@
         "name": "lazyAncestors",
         "description": "Map each known lazy target to its enclosing lazy declaration IDs, outermost first.",
         "signature": "readonly lazyAncestors?: Readonly<Record<string, readonly string[]>>;",
+        "notes": []
+      },
+      {
+        "name": "routeTable",
+        "description": "Compiler-validated patterns from the generated `routeTable` export (ADR-23). Declarations it\ndoes not list, or whose path changed since generation, are validated at run time.",
+        "signature": "readonly routeTable?: RouteTable;",
         "notes": []
       }
     ],
@@ -11638,6 +12520,44 @@
     "examples": ["/docs/examples/rendering-routes", "/docs/examples/route-server"]
   },
   {
+    "name": "RouteTable",
+    "description": "Route patterns the compiler split and validated ahead of time.",
+    "signature": "export interface RouteTable {\n    readonly format: number;\n    readonly patterns: Readonly<Record<string, readonly string[]>>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/router",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "format",
+        "description": "Table format. The router ignores a table whose format it does not know.",
+        "signature": "readonly format: number;",
+        "notes": []
+      },
+      {
+        "name": "patterns",
+        "description": "Local path segments by route ID.",
+        "signature": "readonly patterns: Readonly<Record<string, readonly string[]>>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "routeTableJit",
+    "description": "Replace the `routeTable` export of a generated `.joinbud/routes.ts` with `undefined`, so the\nrouter validates every route at run time (JIT). Used when the router area is off and in dev.",
+    "signature": "export declare function routeTableJit(code: string): {\n    start: number;\n    end: number;\n    text: string;\n} | undefined;",
+    "notes": [
+      "@param code - The text of `.joinbud/routes.ts`.",
+      "@returns The span to replace and its JIT text, or `undefined` when the module has no table."
+    ],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
     "name": "RouteTarget",
     "description": "Typed navigation inputs for this tree, including inherited path parameters and query codecs.",
     "signature": "export type RouteTarget<Routes extends readonly RouteDefinition[]> = Target<Entry<Routes[number]>>;",
@@ -11689,6 +12609,17 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "routeUnits",
+    "description": "Report units for the routes the compiler emitted in `routeTable`.",
+    "signature": "export declare function routeUnits(ids: readonly string[]): AotUnit[];",
+    "notes": ["@param ids - Route IDs from the route generation."],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
   },
   {
     "name": "RouteUrl",
@@ -11778,6 +12709,34 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
+    "examples": []
+  },
+  {
+    "name": "ScanPlugin",
+    "description": "A Rolldown plugin for Vite's dependency scan, typed structurally like the rest.",
+    "signature": "export interface ScanPlugin {\n    name: 'joinbud-decorators-scan';\n    transform(code: string, id: string): {\n        code: string;\n    } | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/vite",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Name shown in Rolldown's logs.",
+        "signature": "name: 'joinbud-decorators-scan';",
+        "notes": []
+      },
+      {
+        "name": "transform",
+        "description": "Lowers one scanned module.",
+        "signature": "transform(code: string, id: string): {\n    code: string;\n} | null;",
+        "notes": [
+          "@param code - Module text.",
+          "@param id - Module id.",
+          "@returns The lowered code, or `null` to leave the module alone."
+        ]
+      }
+    ],
     "examples": []
   },
   {
@@ -12030,34 +12989,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": [
-      "/docs/examples/cart-joinbud",
-      "/docs/examples/di-context",
-      "/docs/examples/di-hierarchy",
-      "/docs/examples/di-lifecycle",
-      "/docs/examples/di-providers",
-      "/docs/examples/di-react",
-      "/docs/examples/di-testing",
-      "/docs/examples/di-tokens",
-      "/docs/examples/feature",
-      "/docs/examples/injector",
-      "/docs/examples/native-joinbud",
-      "/docs/examples/rendering-client",
-      "/docs/examples/rendering-request-scopes",
-      "/docs/examples/rendering-server-safe",
-      "/docs/examples/resources",
-      "/docs/examples/route-navigation",
-      "/docs/examples/routing-guards",
-      "/docs/examples/routing-lifecycle",
-      "/docs/examples/routing-locations",
-      "/docs/examples/routing-resolvers",
-      "/docs/examples/state-http-services",
-      "/docs/examples/state-overview",
-      "/docs/examples/state-resource-lifecycle",
-      "/docs/examples/state-resource-react",
-      "/docs/examples/state-store-services",
-      "/docs/examples/state-store-testing"
-    ]
+    "examples": ["/docs/examples/di-without-decorators"]
   },
   {
     "name": "Service",
@@ -12100,6 +13032,50 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "serviceOf",
+    "description": "The service descriptor of an `@injectable` factory. Each call returns the same descriptor, so\nit works as a provider and as an injection key.",
+    "signature": "export declare function serviceOf<T>(factory: () => T): Service<T>;",
+    "notes": [
+      "@typeParam T - What the factory returns.",
+      "@param factory - A function decorated with {@link injectable}.",
+      "@returns The service descriptor."
+    ],
+    "packageName": "@joinbud/di",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/cart-joinbud",
+      "/docs/examples/decorators-joinbud",
+      "/docs/examples/di-context",
+      "/docs/examples/di-hierarchy",
+      "/docs/examples/di-lifecycle",
+      "/docs/examples/di-providers",
+      "/docs/examples/di-react-scopes",
+      "/docs/examples/di-react",
+      "/docs/examples/di-testing",
+      "/docs/examples/di-tokens",
+      "/docs/examples/feature",
+      "/docs/examples/injector",
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/route-navigation",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
+    ]
   },
   {
     "name": "ServiceOptions",
@@ -12205,6 +13181,7 @@
       "/docs/examples/di-react",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/feature",
       "/docs/examples/forms-lifecycle",
       "/docs/examples/injector",
@@ -12306,6 +13283,55 @@
         "name": "text",
         "description": "Replacement text to map into the original source.",
         "signature": "text: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "SourceMap",
+    "description": "A v3 source map from the lowered code back to the authored module.",
+    "signature": "export interface SourceMap {\n    version: 3;\n    sources: string[];\n    sourcesContent: string[];\n    names: string[];\n    mappings: string;\n    toString(): string;\n    toUrl(): string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/lower",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      { "name": "version", "description": "Always 3.", "signature": "version: 3;", "notes": [] },
+      {
+        "name": "sources",
+        "description": "The authored module path.",
+        "signature": "sources: string[];",
+        "notes": []
+      },
+      {
+        "name": "sourcesContent",
+        "description": "The authored text.",
+        "signature": "sourcesContent: string[];",
+        "notes": []
+      },
+      {
+        "name": "names",
+        "description": "Always empty.",
+        "signature": "names: string[];",
+        "notes": []
+      },
+      {
+        "name": "mappings",
+        "description": "Base64 VLQ segments.",
+        "signature": "mappings: string;",
+        "notes": []
+      },
+      {
+        "name": "toString",
+        "description": "The map as JSON.",
+        "signature": "toString(): string;",
+        "notes": []
+      },
+      {
+        "name": "toUrl",
+        "description": "The map as a `data:` URL, for a `sourceMappingURL` comment.",
+        "signature": "toUrl(): string;",
         "notes": []
       }
     ],
@@ -12784,13 +13810,14 @@
       }
     ],
     "examples": [
+      "/docs/examples/decorators-joinbud",
       "/docs/examples/di-context",
       "/docs/examples/di-hierarchy",
       "/docs/examples/di-providers",
       "/docs/examples/di-react",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
-      "/docs/examples/injector",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/rendering-request-scopes",
       "/docs/examples/rendering-server-safe",
       "/docs/examples/route-server",
@@ -12920,6 +13947,22 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "trace",
+    "description": "Maps a 0-based generated position to a 1-based source position through a v3 `mappings`.",
+    "signature": "export declare function trace(mappings: string, line: number, column: number): {\n    line: number;\n    column: number;\n} | undefined;",
+    "notes": [
+      "@param mappings - The source map's `mappings` string.",
+      "@param line - Generated line, 0-based.",
+      "@param column - Generated column, 0-based.",
+      "@returns The 1-based source position, or `undefined` when nothing maps there."
+    ],
+    "packageName": "@joinbud/decorators/typecheck",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
   },
   {
     "name": "TransferredRoute",
@@ -13088,6 +14131,74 @@
     "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
   },
   {
+    "name": "typecheck",
+    "description": "Type-checks a project with decorated functions using its own `tsc`.",
+    "signature": "export declare function typecheck(options?: TypecheckOptions): TypecheckResult;",
+    "notes": [
+      "@param options - The tsconfig, working directory and `tsc` to use.",
+      "@returns The exit code and the diagnostics, mapped to the authored files."
+    ],
+    "packageName": "@joinbud/decorators/typecheck",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "TypecheckOptions",
+    "description": "What {@link typecheck} checks and with which `tsc`.",
+    "signature": "export interface TypecheckOptions {\n    project?: string;\n    cwd?: string;\n    tsc?: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/typecheck",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "project",
+        "description": "The tsconfig to check. Defaults to `tsconfig.json` in `cwd`.",
+        "signature": "project?: string;",
+        "notes": []
+      },
+      {
+        "name": "cwd",
+        "description": "Working directory; diagnostics are printed relative to it. Defaults to `process.cwd()`.",
+        "signature": "cwd?: string;",
+        "notes": []
+      },
+      {
+        "name": "tsc",
+        "description": "Path of the `tsc` executable. Defaults to the `typescript` the project resolves.",
+        "signature": "tsc?: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "TypecheckResult",
+    "description": "The outcome of {@link typecheck}.",
+    "signature": "export interface TypecheckResult {\n    exitCode: number;\n    output: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/typecheck",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "exitCode",
+        "description": "The `tsc` exit code, or 1 for a `JB-DEC` problem.",
+        "signature": "exitCode: number;",
+        "notes": []
+      },
+      {
+        "name": "output",
+        "description": "Diagnostics in `file(line,col): error TSxxxx: message` form, pointing at authored files.",
+        "signature": "output: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "untracked",
     "description": "Read signals without adding dependencies to the surrounding evaluation.",
     "signature": "export declare function untracked<T>(read: () => T): T;",
@@ -13149,6 +14260,8 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/decorators-joinbud",
+      "/docs/examples/di-react-scopes",
       "/docs/examples/di-react",
       "/docs/examples/feature",
       "/docs/examples/native-joinbud",
@@ -13175,6 +14288,8 @@
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/decorators-joinbud",
+      "/docs/examples/di-react-scopes",
       "/docs/examples/di-react",
       "/docs/examples/feature",
       "/docs/examples/native-joinbud",
@@ -13687,6 +14802,29 @@
     "runtimeEntry": false,
     "members": [],
     "examples": []
+  },
+  {
+    "name": "withProviders",
+    "description": "Gives a component its own injector, like wrapping it in {@link InjectionProvider}. The\nproviders are fixed when the module loads, so their identity is stable.\n\n```tsx\nexport const ShopPage = withProviders([Cart], function ShopPage() {\n  return <CartBadge />; // useInject(Cart) gets ShopPage's cart\n});\n```",
+    "signature": "export declare function withProviders<P extends object>(providers: readonly Provider[], component: ComponentType<P>): (props: P) => ReactNode;",
+    "notes": [
+      "@typeParam P - The component's props.",
+      "@param providers - Registrations for the component's injector.",
+      "@param component - The component rendered inside it.",
+      "@returns A component with the same props."
+    ],
+    "packageName": "@joinbud/react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/decorators-joinbud",
+      "/docs/examples/di-react-scopes",
+      "/docs/examples/di-react",
+      "/docs/examples/feature",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services"
+    ]
   },
   {
     "name": "Workspace",

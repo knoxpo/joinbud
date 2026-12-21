@@ -72,6 +72,12 @@ console.log(Counter);
     expect(report.providers.map((p: { key: string; action: string }) => [p.key, p.action])).toEqual(
       [['main.tsx#unused', 'pure-descriptor']],
     );
+    // ADR-23: the report names the AOT format and areas; no area emits units before A1.
+    expect(report.aot).toEqual({
+      format: 1,
+      areas: { router: true, di: true, components: true, forms: true },
+      units: [],
+    });
     // A failed build reports Bun's messages and leaves no receipt claiming success.
     writeFileSync(join(root, 'main.tsx'), 'export const broken = ;');
     rmSync(join(root, '.joinbud'), { recursive: true });

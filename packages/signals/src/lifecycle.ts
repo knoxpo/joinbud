@@ -1,4 +1,4 @@
-import { createReaction, untracked } from './graph.js';
+import { Reaction, untracked } from './graph.js';
 
 // A callback may complete without a return statement or return a disposer.
 // biome-ignore lint/suspicious/noConfusingVoidType: void accepts ordinary effect callbacks that return nothing.
@@ -51,9 +51,16 @@ interface Registration {
   stop?: () => void;
 }
 
+// A scheduled job carries its own queued flag so the queue is a plain array: no set hashing
+// or copying on the hot invalidation path.
+interface Job {
+  run(): void;
+  queued: boolean;
+}
+
 interface Scheduler {
-  enqueue(job: () => void): void;
-  cancel(job: () => void): void;
+  enqueue(job: Job): void;
+  cancel(job: Job): void;
   flush(): void;
 }
 
@@ -91,7 +98,7 @@ function runAll(callbacks: Iterable<() => void>) {
 }
 
 function createScheduler(onError?: (error: unknown) => void): Scheduler {
-  const jobs = new Set<() => void>();
+  let queue: Job[] = [];
   let posted = false;
   let flushing = false;
   function flush() {
@@ -99,16 +106,22 @@ function createScheduler(onError?: (error: unknown) => void): Scheduler {
     flushing = true;
     const errors: unknown[] = [];
     try {
-      for (let round = 0; jobs.size; round++) {
+      for (let round = 0; queue.length; round++) {
         if (round === 100) {
-          jobs.clear();
+          for (const job of queue) job.queued = false;
+          queue = [];
           errors.push(new Error('Reactive effect loop exceeded 100 scheduling rounds'));
           break;
         }
-        for (const job of [...jobs]) {
-          if (!jobs.delete(job)) continue;
+        // Jobs queued while this round runs land in the next round.
+        const jobs = queue;
+        queue = [];
+        for (const job of jobs) {
+          // Cancelled since it was queued (or queued twice after a cancel): skip.
+          if (!job.queued) continue;
+          job.queued = false;
           try {
-            job();
+            job.run();
           } catch (error) {
             errors.push(error);
           }
@@ -121,7 +134,9 @@ function createScheduler(onError?: (error: unknown) => void): Scheduler {
   }
   return {
     enqueue(job) {
-      jobs.add(job);
+      if (job.queued) return;
+      job.queued = true;
+      queue.push(job);
       if (posted || flushing) return;
       posted = true;
       void Promise.resolve().then(() => {
@@ -134,7 +149,7 @@ function createScheduler(onError?: (error: unknown) => void): Scheduler {
       });
     },
     cancel(job) {
-      jobs.delete(job);
+      job.queued = false;
     },
     flush,
   };
@@ -260,53 +275,114 @@ export function flushEffects(scope: ReactiveScope): void {
   scheduler.flush();
 }
 
-interface JobContext {
-  track<T>(read: () => T): T;
-  replace(start: () => CleanupResult): void;
+// One object per active period of an effect or watch: it is the scheduler's job, holds the
+// reaction that tracks its reads and the cleanup from its last run. Subclasses decide what a
+// run does; `replace` runs cleanup then the next start, reporting failures together.
+abstract class OwnedJob implements Job {
+  queued = false;
+  protected readonly reaction: Reaction;
+  private first = true;
+  private alive = true;
+  private cleanup: CleanupResult = undefined;
+
+  constructor(scheduler: Scheduler) {
+    this.reaction = new Reaction({ invalidate: () => scheduler.enqueue(this) }, true);
+    scheduler.enqueue(this);
+  }
+
+  run() {
+    if (!this.alive || (!this.first && !this.reaction.changed())) return;
+    this.first = false;
+    this.perform();
+  }
+
+  /** One run: track inputs and call `replace` when the cleanup should turn over. */
+  protected abstract perform(): void;
+  /** Start the next active run and return its cleanup. */
+  protected abstract begin(): CleanupResult;
+
+  protected replace() {
+    let errors: unknown[] | undefined;
+    try {
+      this.release();
+    } catch (error) {
+      errors = [error];
+    }
+    if (this.alive) {
+      try {
+        this.cleanup = this.begin();
+        if (!this.alive) this.release();
+      } catch (error) {
+        errors = errors ? [...errors, error] : [error];
+      }
+    }
+    if (errors) failTogether(errors);
+  }
+
+  private release() {
+    const previous = this.cleanup;
+    this.cleanup = undefined;
+    if (previous) untracked(previous);
+  }
+
+  stop(scheduler: Scheduler) {
+    this.alive = false;
+    scheduler.cancel(this);
+    this.reaction.dispose();
+    this.release();
+  }
 }
 
-function ownedJob(prepare: () => (context: JobContext) => void) {
+class EffectJob extends OwnedJob {
+  constructor(
+    scheduler: Scheduler,
+    private readonly callback: () => CleanupResult,
+  ) {
+    super(scheduler);
+  }
+  protected perform() {
+    this.replace();
+  }
+  protected begin() {
+    return this.reaction.track(this.callback);
+  }
+}
+
+class WatchJob<T> extends OwnedJob {
+  private delivered = false;
+  private previous: T | undefined = undefined;
+  private value: T | undefined = undefined;
+  private before: T | undefined = undefined;
+  constructor(
+    scheduler: Scheduler,
+    private readonly source: () => T,
+    private readonly callback: (value: T, previous: T | undefined) => CleanupResult,
+    private readonly emitInitial: boolean,
+  ) {
+    super(scheduler);
+  }
+  protected perform() {
+    const value = this.reaction.track(this.source);
+    const publish = this.delivered ? !Object.is(this.previous, value) : this.emitInitial;
+    this.before = this.previous;
+    this.previous = value;
+    this.delivered = true;
+    this.value = value;
+    if (publish) this.replace();
+  }
+  protected begin() {
+    return untracked(() => this.callback(this.value as T, this.before));
+  }
+}
+
+function owned(create: (scheduler: Scheduler) => OwnedJob) {
   const owner = currentScope;
   if (!owner) throw new Error('Register reactive work inside scope.run()');
   const scheduler = schedulers.get(owner);
   if (!scheduler) throw new Error('Unknown reactive scope');
   return owner.onActivate(() => {
-    let first = true;
-    let alive = true;
-    let cleanup: CleanupResult;
-    const perform = prepare();
-    const reaction = createReaction(() => scheduler.enqueue(job));
-    function release() {
-      const previous = cleanup;
-      cleanup = undefined;
-      if (previous) untracked(previous);
-    }
-    const context: JobContext = {
-      track: (read) => reaction.track(read),
-      replace(start) {
-        runAll([
-          release,
-          () => {
-            if (alive) {
-              cleanup = start();
-              if (!alive) release();
-            }
-          },
-        ]);
-      },
-    };
-    function job() {
-      if (!alive || (!first && !reaction.changed())) return;
-      first = false;
-      perform(context);
-    }
-    scheduler.enqueue(job);
-    return () => {
-      alive = false;
-      scheduler.cancel(job);
-      reaction.dispose();
-      release();
-    };
+    const job = create(scheduler);
+    return () => job.stop(scheduler);
   });
 }
 
@@ -316,11 +392,7 @@ function ownedJob(prepare: () => (context: JobContext) => void) {
  * @returns An idempotent function that stops the effect.
  */
 export function effect(callback: () => CleanupResult): () => void {
-  return ownedJob(
-    () =>
-      ({ track, replace }) =>
-        replace(() => track(callback)),
-  );
+  return owned((scheduler) => new EffectJob(scheduler, callback));
 }
 
 /**
@@ -336,16 +408,6 @@ export function watch<T>(
   callback: (value: T, previous: T | undefined) => CleanupResult,
   options: WatchOptions = {},
 ): () => void {
-  return ownedJob(() => {
-    let first = true;
-    let previous: T | undefined;
-    return ({ track, replace }) => {
-      const value = track(source);
-      const publish = first ? options.emitInitial : !Object.is(previous, value);
-      const before = previous;
-      previous = value;
-      first = false;
-      if (publish) replace(() => callback(value, before));
-    };
-  });
+  const emitInitial = options.emitInitial === true;
+  return owned((scheduler) => new WatchJob(scheduler, source, callback, emitInitial));
 }

@@ -43,8 +43,9 @@ import {
 } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import { Home } from './home';
-import { withIcons } from './icons';
+import { IconTile, iconNamed, withIcons } from './icons';
 import { markdownPath, type ReferencePage, type SyntaxToken } from './model';
+import { Playground } from './playground';
 import { restoreSearch } from './search';
 import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
 import './style.css';
@@ -166,6 +167,7 @@ function ExampleTabs({
 type GuideSegment =
   | { kind: 'html'; html: string }
   | { kind: 'code'; code: string; lines: number }
+  | { kind: 'playground' }
   | {
       kind: 'tabs';
       group?: string;
@@ -179,11 +181,12 @@ type GuideSegment =
 function guideSegments(html: string): GuideSegment[] {
   const segments: GuideSegment[] = [];
   const pattern =
-    /<!--jb-tabs(?::([\w-]+))?-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>/g;
+    /<!--jb-tabs(?::([\w-]+))?-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>|<!--jb-playground-->/g;
   let last = 0;
   for (const match of html.matchAll(pattern)) {
     if (match.index > last) segments.push({ kind: 'html', html: html.slice(last, match.index) });
-    if (match[2] !== undefined) {
+    if (match[0] === '<!--jb-playground-->') segments.push({ kind: 'playground' });
+    else if (match[2] !== undefined) {
       const panels = match[2].split(/<!--jb-tab:([^>]*?)-->/).slice(1);
       const tabs = [];
       for (let i = 0; i < panels.length; i += 2)
@@ -213,6 +216,13 @@ function GuideBody({ segments }: { segments: GuideSegment[] }) {
     if (segment.kind === 'code')
       // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
       return <GuideCode key={index} code={segment.code} lines={segment.lines} />;
+    if (segment.kind === 'playground')
+      return (
+        // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
+        <div key={index} className="not-prose my-8">
+          <Playground />
+        </div>
+      );
     if (segment.kind === 'html')
       return (
         // biome-ignore lint/security/noDangerouslySetInnerHtml: Static repository Markdown, rendered with raw HTML disabled during the build.
@@ -261,8 +271,12 @@ const isExample = (page: ReferencePage) => page.section === 'Examples';
 
 function toc(page: ReferencePage) {
   if (page.toc) return page.toc;
-  if (page.cards || isExample(page)) return [];
   const entry = (title: string, id: string) => ({ title, url: `#${id}`, depth: 2 });
+  if (page.cards) {
+    const groups = new Set(page.cards.flatMap((card) => (card.group ? [card.group] : [])));
+    return [...groups].map((group) => entry(group, group.toLowerCase().replaceAll(' ', '-')));
+  }
+  if (isExample(page)) return [];
   return [
     entry('Signature', 'signature'),
     ...(page.typeParams?.length ? [entry('Type parameters', 'type-parameters')] : []),
@@ -275,6 +289,36 @@ function toc(page: ReferencePage) {
 }
 
 function Cards({ cards }: { cards: NonNullable<ReferencePage['cards']> }) {
+  const groups = new Map<string, typeof cards>();
+  for (const card of cards)
+    groups.set(card.group ?? '', [...(groups.get(card.group ?? '') ?? []), card]);
+  if (groups.size > 1)
+    return (
+      <>
+        {[...groups].map(([group, entries]) => (
+          <section key={group}>
+            <h2 id={group.toLowerCase().replaceAll(' ', '-')} className="flex items-center gap-2.5">
+              <CardIcon name={group} className="size-7" />
+              {group}
+            </h2>
+            <CardGrid cards={entries} />
+          </section>
+        ))}
+      </>
+    );
+  return <CardGrid cards={cards} />;
+}
+
+function CardIcon({ name, className }: { name: string; className: string }) {
+  const icon = iconNamed(name);
+  return icon ? (
+    <span className={className}>
+      <IconTile icon={icon} />
+    </span>
+  ) : null;
+}
+
+function CardGrid({ cards }: { cards: NonNullable<ReferencePage['cards']> }) {
   return (
     <div className="not-prose grid gap-3 sm:grid-cols-2">
       {cards.map((card) => (
@@ -283,8 +327,11 @@ function Cards({ cards }: { cards: NonNullable<ReferencePage['cards']> }) {
           to={card.url}
           className="group rounded-xl border bg-fd-card p-4 transition-colors hover:border-fd-primary/50 hover:bg-fd-accent/40"
         >
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="font-medium group-hover:text-fd-primary">{card.title}</span>
+          <span className="flex items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <CardIcon name={card.title} className="size-6 shrink-0" />
+              <span className="font-medium group-hover:text-fd-primary">{card.title}</span>
+            </span>
             {card.meta && (
               <span className="shrink-0 text-xs text-fd-muted-foreground">{card.meta}</span>
             )}
@@ -595,7 +642,9 @@ function Documentation({ data }: { data: ReferenceData }) {
           <div {...props} className="flex flex-col gap-2 p-4 pb-2">
             <MobileSectionLinks />
             {children}
-            <VersionMenu version={data.version} versions={data.versions} />
+            {/^\/docs\/(changelog|contributing)(\/|$)/.test(pathname) ? null : (
+              <VersionMenu version={data.version} versions={data.versions} />
+            )}
           </div>
         ),
       }}
@@ -623,6 +672,13 @@ function App({ data }: { data: ReferenceData }) {
     </RootProvider>
   );
 }
+
+// Installable and readable offline. Only built sites register it, so the dev server never
+// serves stale modules from a cache.
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {});
+  });
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing documentation root');

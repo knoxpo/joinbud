@@ -1,6 +1,6 @@
 /** Trace the order of guards and resolvers in a navigation, and see superseded attempts and retired route owners. */
 import assert from 'node:assert/strict';
-import { createInjector, onDispose, service } from '@joinbud/di';
+import { createInjector, injectable, onDispose, serviceOf } from '@joinbud/di';
 import { createNavigation, createRouteMatcher, defineRoutes } from '@joinbud/router';
 
 // #region trace
@@ -93,13 +93,12 @@ stop.abort();
 
 // #region owners
 // A service owned by the checkout route: one instance per visit, disposed when you leave.
-const checkoutDraft = service(
-  () => {
-    onDispose(() => step('checkout draft disposed'));
-    return { coupon: '' };
-  },
-  { name: 'CheckoutDraft', providedIn: null },
-);
+@injectable()
+function createCheckoutDraft() {
+  onDispose(() => step('checkout draft disposed'));
+  return { coupon: '' };
+}
+const checkoutDraft = serviceOf(createCheckoutDraft);
 const shop = createNavigation(
   createRouteMatcher(
     defineRoutes([

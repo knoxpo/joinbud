@@ -7,10 +7,12 @@ A provider tells an injector how to produce the value for a key: use a value, ca
 You need a provider whenever a key has no default binding:
 
 - every `token`, since a token cannot build itself;
-- a service with `providedIn: null`, to choose which injector owns it;
+- a service without `providedIn` (`@injectable()`), to choose which injector owns it;
 - a `providedIn: 'root'` service that a child should own separately, or that a test should replace.
 
 A `providedIn: 'root'` service needs no provider for its default, shared instance.
+
+Provider lists go in `createInjector({ providers })`, `injector.createChild({ providers })`, `<InjectionProvider providers={…}>` and [`withProviders(providers, Component)`](react.md#providers-on-a-component).
 
 ## Provider kinds
 
@@ -45,13 +47,17 @@ Add `multi: true` to contribute one item to a [multi token](tokens-and-services.
 
 ## Overriding
 
-Listing a second single provider for the same key throws `Duplicate provider`. That catches accidental double registration. When you do mean to replace a provider, for example when you reuse a shared providers array, wrap the replacement in `override(...)`:
+Listing a second single provider for the same key throws `Duplicate provider`. That catches accidental double registration. When you do mean to replace a provider, for example when you reuse a shared providers array, wrap the replacement in `override(...)`. When the list is written inline in `createInjector`, the compiler, `joinbud check` and the editor report the same mistake as `JB-DI-003` before the code runs, and a single/multi mix as `JB-DI-004`:
 
 ::example di-providers#override
 
 The replacement must come after the provider it replaces, in the same `providers` array. It is type-checked like any other provider. You cannot override a contribution to a multi token; add or leave out contributions instead.
 
 To provide a different value in a child, you do not need `override`: a child's provider shadows its parent's. See [Injector hierarchy](hierarchy.md).
+
+## Keys that are never provided
+
+[`joinbud check`](../cli/check.md) and the [editor](../editors/index.md) report `JB-DI-005` for an explicit service or token that some code injects, with `inject`, `useInject` or `injector.get`, but no provider list in the app mentions. The check follows imports, re-exports, spread arrays and `serviceOf`. It never reports a `providedIn: 'root'` service, and it stays silent when a provider list is built at run time, because it cannot prove what such a list contains.
 
 ## Pitfalls
 
@@ -65,3 +71,7 @@ To provide a different value in a child, you do not need `override`: a child's p
 - [`Provider`](/docs/api/di/Provider), [`ProviderDefinition`](/docs/api/di/ProviderDefinition)
 - [`override`](/docs/api/di/override)
 - [`InjectorOptions`](/docs/api/di/InjectorOptions), [`createInjector`](/docs/api/di/createInjector)
+
+## Cycles
+
+Two services whose factories inject each other on every call can never be built: resolving either throws `Injection cycle`. `joinbud check`, `joinbud build` and the editor report such a cycle across the whole project as `JB-DI-006`, at the `inject` call that closes it. Only injections a factory always makes count. One inside a nested function, a branch, a loop or a `try`, or one with options such as `{ optional: true }`, is left to run time, and so is a cycle in which any service is registered with `provide:` somewhere, since that registration can replace its factory. Break a real cycle by injecting one side lazily, inside a function that runs later, or by providing it with `useValue` or `useFactory`.

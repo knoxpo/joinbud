@@ -4,9 +4,10 @@
 
 ## When to use it
 
-- Wrap a screen, editor or dialog in an `InjectionProvider` with `providers` when it should have its own instances, created on mount and disposed on unmount. Pass `onError` to receive errors thrown by the effects of services created there; see [Errors from a service's effects](lifecycle.md#errors-from-a-services-effects).
-- Pass an `injector` you created yourself at the top of the tree for an application root or a server request.
-- Call `useInject(key)` in any component below a provider to get a service.
+- Call `useInject(key)` in any component to get a service. In the browser, `providedIn: 'root'` services need no provider at all.
+- Wrap a screen, editor or dialog with `withProviders(providers, Component)` when it should have its own instances, created on mount and disposed on unmount.
+- Use `<InjectionProvider providers={…}>` for the same thing inside a component's JSX, or to pass `onError`, which receives errors thrown by the effects of services created there; see [Errors from a service's effects](lifecycle.md#errors-from-a-services-effects).
+- Pass an `injector` you created yourself for a server request, or for an application root whose configuration you set.
 
 The React-specific API is covered in [React](../react.md). This page focuses on ownership and timing.
 
@@ -15,6 +16,32 @@ The React-specific API is covered in [React](../react.md). This page focuses on 
 ::tabs React=di-react#screen | Without React=di-react#steps
 
 Each mounted `EditorScreen` owns one `EditorDraft`. Its autosave runs only while the screen is mounted, and stops when the screen unmounts. The Without React tab performs the same steps with the injector API, which is also a good way to test a service.
+
+## Providers on a component
+
+`withProviders` gives a component its own injector, as if its body were wrapped in an `InjectionProvider`. Everything the component renders, at any depth, resolves through that injector first and then through its ancestors:
+
+::example di-react-scopes#scoped
+
+The provider list is fixed when the module loads, so it keeps its identity on every render without being defined somewhere else. Each mounted `ShopPage` gets its own cart, and that cart is disposed when the page unmounts. `withProviders` returns a component with the same props, and the inner function keeps its name in React DevTools as `withProviders(ShopPage)`.
+
+## Root services without a provider
+
+A `providedIn: 'root'` service needs no registration, and in the browser it needs no `InjectionProvider` either. A component with no provider above it resolves through one implicit application root, created the first time it is needed and kept for the life of the page:
+
+::example di-react-scopes#root
+
+`rootInjector()` returns that root, for code outside React that should share the same instances. An app that already wraps its tree in an `InjectionProvider` is unaffected: components inside it use that provider's injector as before.
+
+During server rendering there is no implicit root, because one root would share its services between every request. `useInject` with no provider above it throws there; wrap each request in `<InjectionProvider injector={requestInjector}>`. See [Server rendering](../rendering/index.md).
+
+## When a provider is missing
+
+A lookup that no injector can satisfy throws. In development the error names the component that asked and says how to fix it:
+
+::example di-react-scopes#missing
+
+[`joinbud check`](../cli/check.md) and the [editor](../editors/index.md) catch the most common case before anything runs: an explicit service or token that is injected but appears in no `providers` list, `providers={…}` attribute or `withProviders` call in the whole app. They report it as `JB-DI-005`. Root services are never reported. Whether a provider is above a particular component is still checked when it renders.
 
 ## Mount and unmount
 
@@ -108,13 +135,13 @@ React never activates, deactivates or disposes an injector passed this way. Call
 
 - **A new providers array on every render.** The provider compares `providers` by identity and throws `Remount InjectionProvider with a new key to replace its configuration`. Define the array outside the component, and change configuration by giving the provider a new `key`.
 - **Passing both `injector` and `providers`.** That throws; choose one.
-- **`useInject` outside a provider.** It throws `useInject requires an InjectionProvider`.
+- **`useInject` outside a provider during server rendering.** It throws, so requests never share services. In the browser it uses the [implicit root](#root-services-without-a-provider), which only creates `providedIn: 'root'` services: an explicit service still throws `Missing provider`.
 - **Expecting `useInject` to re-render.** Resolving a service does not subscribe the component. Read its signals with the [signal hooks](../react.md#reading-signals).
 - **Side effects in factories.** A thrown-away render can run a factory. Start work in `onActivate`.
 
 ## API reference
 
 - [`InjectionProvider`](/docs/api/react/InjectionProvider), [`InjectionProviderProps`](/docs/api/react/InjectionProviderProps)
-- [`useInject`](/docs/api/react/useInject)
+- [`useInject`](/docs/api/react/useInject), [`withProviders`](/docs/api/react/withProviders), [`rootInjector`](/docs/api/react/rootInjector)
 - [`Injector`](/docs/api/di/Injector), [`Resolution`](/docs/api/di/Resolution)
 - [`onActivate`](/docs/api/di/onActivate), [`onDispose`](/docs/api/di/onDispose)

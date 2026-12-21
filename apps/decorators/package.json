@@ -1,0 +1,17 @@
+{
+  "name": "joinbud-decorators-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@joinbud/decorators": "workspace:*",
+    "@joinbud/di": "workspace:*",
+    "@joinbud/resource": "workspace:*",
+    "@joinbud/router": "workspace:*"
+  },
+  "devDependencies": {
+    "@joinbud/bun": "workspace:*",
+    "@joinbud/vite": "workspace:*",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

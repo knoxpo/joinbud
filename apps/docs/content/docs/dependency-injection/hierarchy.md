@@ -10,7 +10,7 @@ Create a root with `createInjector` once per application, or once per server req
 - a route, which the [router](../routing/index.md) gives its own injector;
 - a dialog, wizard or feature that should clean up when it closes.
 
-In React, each `InjectionProvider` creates a child of the nearest enclosing provider. See [DI in React](react.md).
+In React, each `withProviders` component or `InjectionProvider` creates a child of the nearest enclosing one. See [DI in React](react.md).
 
 ## Parents and children
 
@@ -46,7 +46,7 @@ flowchart TD
 2. If this injector lists a provider for the key, it is the owner. Stop.
 3. If this injector is a root and the key is a `providedIn: 'root'` service, the root binds it and becomes the owner. Stop.
 4. Otherwise move to the parent and repeat. With `self`, stop after the first injector.
-5. If no injector matches, throw `Missing provider: <name>`, or return `undefined` with `optional`.
+5. If no injector matches, throw `Missing provider: <name>` with how to fix it (in React development builds, also the component that asked), or return `undefined` with `optional`.
 
 The owner then returns its cached instance, or runs the factory once and caches the result.
 

@@ -40,6 +40,6 @@ Until step 2 finishes, the user sees whatever the static `index.html` contains. 
 
 ## API reference
 
-- [`createInjector`](/docs/api/di/createInjector), [`Injector`](/docs/api/di/Injector), [`service`](/docs/api/di/service)
+- [`createInjector`](/docs/api/di/createInjector), [`Injector`](/docs/api/di/Injector), [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf)
 - [`createNavigation`](/docs/api/router/createNavigation), [`createBrowserLocation`](/docs/api/router/createBrowserLocation), [`createRouteMatcher`](/docs/api/router/createRouteMatcher), [`defineRoutes`](/docs/api/router/defineRoutes)
 - [`RouterProvider`](/docs/api/react/router/RouterProvider), [`useRoute`](/docs/api/react/router/useRoute), [`useInject`](/docs/api/react/useInject), [`useSignalValue`](/docs/api/react/useSignalValue)

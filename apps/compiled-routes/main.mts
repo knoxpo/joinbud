@@ -1,5 +1,5 @@
 import { createRouteMatcher, defineRoutes } from '@joinbud/router';
-import { lazyAncestors, type NavigationTarget, routes } from './.joinbud/routes.ts';
+import { lazyAncestors, type NavigationTarget, routes, routeTable } from './.joinbud/routes.ts';
 import { route as workspace } from './app/workspaces/[workspaceId]/route.ts';
 import { routes as explicit } from './explicit.mts';
 import { auditPolicies, mayRead } from './policies.mts';
@@ -22,7 +22,7 @@ const manual = defineRoutes([
     ],
   },
 ]);
-const m = createRouteMatcher(routes, { rootId: 'demo', lazyAncestors });
+const m = createRouteMatcher(routes, { rootId: 'demo', lazyAncestors, routeTable });
 if (
   (await m.href({ routeId: 'search', query: { term: 'due today' } })) !== '/search?term=due%20today'
 )

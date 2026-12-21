@@ -138,7 +138,7 @@ fn dispatch(active: &mut Session, request: &Request) -> Result<Value, String> {
                 .map_err(|_| "generateRoutes requires a saved project path")?;
             let g = joinbud_compiler::generate::routes(std::path::Path::new(&root.source), false)
                 .map_err(|e| e.to_string())?;
-            Ok(json!({"revision":g.revision, "watch":g.watch}))
+            Ok(json!({"revision":g.revision, "watch":g.watch, "routes":g.routes}))
         }
         "computeDiscover" => {
             let root: Source = serde_json::from_value(request.payload.clone())

@@ -4,7 +4,17 @@
 
 ## Providing an injector
 
-`InjectionProvider` makes an injector available to its subtree. It works in two modes:
+Most apps need less than this section describes. In the browser, `providedIn: 'root'` services need no provider at all, and `withProviders` gives a component its own injector:
+
+```tsx
+import { withProviders } from '@joinbud/react';
+
+export const InvoiceEditor = withProviders([InvoiceDraft], function InvoiceEditor() {
+  return <InvoiceForm />; // InvoiceForm and everything below share this editor's draft
+});
+```
+
+`withProviders` is built on `InjectionProvider`, which makes an injector available to its subtree. It works in two modes:
 
 - **Owned.** Pass `providers` and the provider creates a child injector of the nearest enclosing provider, or a new root injector at the top of the tree. That injector starts inactive and is activated only after React commits the provider. When the provider unmounts, it deactivates its services immediately and disposes them on the next microtask, unless the same mounted provider is acquired again first, as happens during Strict Mode's development replay.
 - **External.** Pass an `injector` you created yourself, such as an application root or a server request's injector. Its creator stays responsible for activation and disposal.
@@ -14,7 +24,7 @@ Pass one or the other, not both.
 ```tsx
 import { InjectionProvider } from '@joinbud/react';
 
-const editorProviders = [invoiceEditor];
+const editorProviders = [InvoiceDraft];
 
 <InjectionProvider providers={editorProviders}>
   <InvoiceForm />
@@ -23,9 +33,11 @@ const editorProviders = [invoiceEditor];
 
 The provider configuration is fixed for the lifetime of a mount, and it is compared by identity: define the `providers` array outside the component (or memoize it) rather than writing a new array literal on every render, which throws. To switch to different providers, give the `InjectionProvider` a new React `key` so it remounts.
 
+Server rendering needs a provider per request: pass the request's injector. See [DI in React](dependency-injection/react.md#root-services-without-a-provider).
+
 ## Resolving services
 
-`useInject(key)` resolves a token or service from the nearest provider during render. The resolution is staged: React may render a component several times, or not commit it at all, so `useInject` only publishes the resolved services from an effect after commit. A lazily constructed service that is reached in a render React later abandons is dropped without ever activating, even if its provider is already active.
+`useInject(key)` resolves a token or service from the nearest provider during render. When nothing provides it, the error names the requesting component in development builds. The resolution is staged: React may render a component several times, or not commit it at all, so `useInject` only publishes the resolved services from an effect after commit. A lazily constructed service that is reached in a render React later abandons is dropped without ever activating, even if its provider is already active.
 
 Concurrent renders that resolve the same service from the same owner share one candidate instance.
 

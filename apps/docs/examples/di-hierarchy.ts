@@ -1,16 +1,20 @@
 /** Nest injectors so screens share application services, keep their own state and narrow lookups with options. */
 import assert from 'node:assert/strict';
-import { createInjector, inject, service, token } from '@joinbud/di';
+import { createInjector, inject, injectable, serviceOf, token } from '@joinbud/di';
 import { signal } from '@joinbud/signals';
 
 // #region children
-const apiClient = service(() => ({ fetchedAt: Date.now() }), {
-  name: 'ApiClient',
-  providedIn: 'root',
-});
-const editorDraft = service(() => ({ api: inject(apiClient), title: signal('') }), {
-  name: 'EditorDraft',
-});
+@injectable({ providedIn: 'root' })
+function createApiClient() {
+  return { fetchedAt: Date.now() };
+}
+const apiClient = serviceOf(createApiClient);
+
+@injectable()
+function createEditorDraft() {
+  return { api: inject(apiClient), title: signal('') };
+}
+const editorDraft = serviceOf(createEditorDraft);
 
 const app = createInjector();
 const left = app.createChild({ providers: [editorDraft] });
@@ -22,10 +26,11 @@ left.get(editorDraft).api === right.get(editorDraft).api; // true: both reach th
 
 // #region owner
 const Region = token<string>('Region');
-const pricing = service(() => ({ region: inject(Region) }), {
-  name: 'Pricing',
-  providedIn: 'root',
-});
+@injectable({ providedIn: 'root' })
+function createPricing() {
+  return { region: inject(Region) };
+}
+const pricing = serviceOf(createPricing);
 
 const store = createInjector({ providers: [{ provide: Region, useValue: 'eu' }] });
 const usCheckout = store.createChild({ providers: [{ provide: Region, useValue: 'us' }] });

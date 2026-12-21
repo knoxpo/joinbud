@@ -39,7 +39,7 @@ async function verify() {
         (property) => property.name === 'equal' && !property.required && property.type,
       ),
   );
-  const diagrams = published.pages.find((page) => page.title === 'Architecture diagrams');
+  const diagrams = published.pages.find((page) => page.title === 'Architecture');
   assert.ok(diagrams?.html);
   assert.equal(diagrams.html.match(/<img class="jb-figure-light"/g)?.length, galleryCount);
   assert.equal(diagrams.html.match(/<img class="jb-figure-dark"/g)?.length, galleryCount);

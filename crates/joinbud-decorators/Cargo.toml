@@ -1,0 +1,17 @@
+[package]
+name = "joinbud-decorators"
+version = "0.4.0"
+edition.workspace = true
+publish.workspace = true
+
+# Depends only on oxc: this crate also builds to WASM for the standalone `@joinbud/decorators`.
+[dependencies]
+oxc_allocator = "=0.162.0"
+oxc_ast = "=0.162.0"
+oxc_parser = "=0.162.0"
+oxc_semantic = "=0.162.0"
+oxc_span = "=0.162.0"
+
+# cdylib: the wasm32 build that `packages/decorators` loads. Native users link the rlib.
+[lib]
+crate-type = ["rlib", "cdylib"]

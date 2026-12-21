@@ -1,0 +1,75 @@
+{
+  "name": "@joinbud/decorators",
+  "version": "0.4.0",
+  "description": "Decorators on plain functions, for any TypeScript project.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/decorators"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "joinbud",
+    "decorators"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./dist/register.js"
+  ],
+  "main": "./ts-plugin.cjs",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./lower": {
+      "types": "./dist/lower.d.ts",
+      "import": "./dist/lower.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./bun": {
+      "types": "./dist/bun.d.ts",
+      "import": "./dist/bun.js"
+    },
+    "./bun/register": {
+      "types": "./dist/register.d.ts",
+      "import": "./dist/register.js"
+    },
+    "./typecheck": {
+      "types": "./dist/typecheck.d.ts",
+      "import": "./dist/typecheck.js"
+    },
+    "./ts-plugin": "./ts-plugin.cjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "bun scripts/build-wasm.ts && tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "ts-plugin.cjs"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "optionalDependencies": {
+    "@joinbud/decorators-darwin-arm64": "0.4.0",
+    "@joinbud/decorators-darwin-x64": "0.4.0",
+    "@joinbud/decorators-linux-arm64-gnu": "0.4.0",
+    "@joinbud/decorators-linux-x64-gnu": "0.4.0",
+    "@joinbud/decorators-win32-x64": "0.4.0"
+  },
+  "bin": {
+    "joinbud-decorators": "./dist/cli.js"
+  }
+}

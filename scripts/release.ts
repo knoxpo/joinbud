@@ -44,6 +44,7 @@ const dirs = {
 };
 const packages = frameworkPackageNames(join(root, 'packages'));
 const cliPackage = join(root, 'npm/cli');
+const decoratorsPackage = join(root, 'packages/decorators');
 const licenses = ['LICENSE-MIT', 'LICENSE-APACHE'];
 
 /** Release target triples and the npm platform packages that carry them. */
@@ -123,6 +124,11 @@ function versions() {
   found['npm/cli/package.json'] = cli.version;
   for (const [name, version] of Object.entries(cli.optionalDependencies as Record<string, string>))
     found[`npm/cli optionalDependencies ${name}`] = version;
+  const decorators = readJson(join(decoratorsPackage, 'package.json'));
+  for (const [name, version] of Object.entries(
+    decorators.optionalDependencies as Record<string, string>,
+  ))
+    found[`packages/decorators optionalDependencies ${name}`] = version;
   found['editors/vscode/package.json'] = readJson(
     join(root, 'editors/vscode/package.json'),
   ).version;
@@ -152,7 +158,11 @@ function setVersion(version: string) {
   cutReleaseFile(version);
   for (const name of packages) {
     const file = join(root, 'packages', name, 'package.json');
-    writeJson(file, { ...readJson(file), version });
+    const manifest = readJson(file);
+    // @joinbud/decorators pins its Node-API platform packages to the same release.
+    for (const dep of Object.keys(manifest.optionalDependencies ?? {}))
+      manifest.optionalDependencies[dep] = version;
+    writeJson(file, { ...manifest, version });
   }
   const cliFile = join(cliPackage, 'package.json');
   const cli = readJson(cliFile);
@@ -276,6 +286,31 @@ function native() {
   });
   mkdirSync(dirs.npm, { recursive: true });
   console.log(`built ${basename(archive)} and packed ${basename(pack(pkgDir))}`);
+
+  // The decorators Node-API addon, so @joinbud/decorators needs neither this CLI nor WASM here.
+  const addon = 'joinbud-decorators.node';
+  const library =
+    platform.os === 'win32'
+      ? 'joinbud_decorators_napi.dll'
+      : `libjoinbud_decorators_napi.${platform.os === 'darwin' ? 'dylib' : 'so'}`;
+  const addonDir = join(out, 'platform', `decorators-${platform.npm}`);
+  fresh(addonDir);
+  copyFileSync(join(built, library), join(addonDir, addon));
+  for (const file of licenses) copyFileSync(join(root, file), join(addonDir, file));
+  writeJson(join(addonDir, 'package.json'), {
+    name: `@joinbud/decorators-${platform.npm}`,
+    version,
+    description: `The @joinbud/decorators Node-API addon for ${platform.npm}.`,
+    license: 'MIT OR Apache-2.0',
+    repository: { type: 'git', url: 'git+https://github.com/knoxpo/joinbud.git' },
+    os: [platform.os],
+    cpu: [platform.cpu],
+    ...(platform.libc && { libc: [platform.libc] }),
+    main: addon,
+    files: [addon, ...licenses],
+    publishConfig: { access: 'public', provenance: true },
+  });
+  console.log(`packed ${basename(pack(addonDir))}`);
 }
 
 async function editors() {
@@ -371,16 +406,23 @@ function publish() {
   const version = releaseVersion();
   // Platform binaries first, then framework packages, and the launcher that depends on both last.
   const cliTarball = `joinbud-cli-${version}.tgz`;
+  const decoratorsTarball = `joinbud-decorators-${version}.tgz`;
   const rank = (file: string) =>
-    file === cliTarball ? 2 : file.startsWith('joinbud-cli-') ? 0 : 1;
+    file === cliTarball
+      ? 2
+      : file.startsWith('joinbud-cli-') ||
+          (file.startsWith('joinbud-decorators-') && file !== decoratorsTarball)
+        ? 0
+        : 1;
   const sorted = readdirSync(dirs.npm)
     .filter((file) => file.endsWith('.tgz'))
     .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   for (const platform of Object.values(platforms))
-    assert(
-      sorted.includes(`joinbud-cli-${platform.npm}-${version}.tgz`),
-      `Missing platform package for ${platform.npm}; gather every native job first`,
-    );
+    for (const prefix of ['cli', 'decorators'])
+      assert(
+        sorted.includes(`joinbud-${prefix}-${platform.npm}-${version}.tgz`),
+        `Missing ${prefix} platform package for ${platform.npm}; gather every native job first`,
+      );
   const tag = version.includes('-') ? 'next' : 'latest';
   for (const file of sorted) {
     // `joinbud-cli-darwin-arm64-0.1.0.tgz` is `@joinbud/cli-darwin-arm64`. Versions already on npm

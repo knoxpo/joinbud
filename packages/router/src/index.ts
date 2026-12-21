@@ -17,9 +17,11 @@ export {
   type RouteMatchFor,
   type RoutePlan,
   type RouterOptions,
+  type RouteTable,
   type RouteTarget,
 } from './model.js';
 export { createLeaveConfirmation, createNavigation, LEAVE_CONFIRMATION } from './navigation.js';
+export { path, pathOf } from './path.js';
 export type {
   ActiveRoute,
   ConfirmLeaveOptions,

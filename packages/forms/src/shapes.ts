@@ -118,6 +118,48 @@ export type RuntimeShape = Shape<unknown> &
     discriminant: string;
   }>;
 
+/** Version of the shape plans `formPlan` accepts (ADR-23). */
+export const formPlanFormat = 1;
+const plans = new WeakMap<Shape<unknown>, readonly string[]>();
+
+/**
+ * Attach a build-time plan, the member keys in order, to a `group` or `variant` shape. The
+ * compiler wraps constant shapes in this call (ADR-23, A4); a plan of another format, or one
+ * whose keys no longer match the shape, is ignored and the keys are read at run time.
+ * @typeParam S - The shape being planned.
+ * @param shape - Shape returned by `group` or `variant`.
+ * @param format - {@link formPlanFormat} of the compiler that wrote the plan.
+ * @param keys - The shape's member keys in declaration order.
+ * @returns The same shape.
+ */
+export function formPlan<S extends Shape<unknown>>(
+  shape: S,
+  format: number,
+  keys: readonly string[],
+): S {
+  const members = (shape as RuntimeShape).members;
+  if (format !== formPlanFormat || !members) return shape;
+  const actual = Object.keys(members);
+  if (actual.length === keys.length && actual.every((key, i) => key === keys[i]))
+    plans.set(shape, Object.freeze([...keys]));
+  return shape;
+}
+
+/** A shape's member keys in order: its plan when it has one, otherwise read now and kept. */
+export function memberKeys(shape: RuntimeShape): readonly string[] {
+  let keys = plans.get(shape);
+  if (!keys) {
+    keys = Object.freeze(Object.keys(shape.members ?? {}));
+    plans.set(shape, keys);
+  }
+  return keys;
+}
+
+/** Whether a build-time plan or an earlier run-time read already holds the shape's keys. */
+export function planned(shape: Shape<unknown>): boolean {
+  return plans.has(shape);
+}
+
 export const ruleInputs = new WeakMap<Shape<unknown>, readonly (() => unknown)[]>();
 export const rules = new WeakMap<Shape<unknown>, readonly StandardSchemaV1[]>();
 /** Add an independent Standard Schema validation rule to a field, group or collection.

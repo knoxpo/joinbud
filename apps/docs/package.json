@@ -13,10 +13,11 @@
   "dependencies": {
     "@joinbud/bun": "workspace:*",
     "@joinbud/compiler": "workspace:*",
+    "@joinbud/compute": "workspace:*",
+    "@joinbud/decorators": "workspace:*",
     "@joinbud/devtools": "workspace:*",
     "@joinbud/di": "workspace:*",
     "@joinbud/forms": "workspace:*",
-    "@joinbud/compute": "workspace:*",
     "@joinbud/http": "workspace:*",
     "@joinbud/interop": "workspace:*",
     "@joinbud/native-api": "workspace:*",
@@ -43,6 +44,7 @@
   },
   "devDependencies": {
     "@microsoft/tsdoc": "0.17.1",
+    "@preact/signals-core": "1.15.0",
     "@shikijs/core": "4.6.1",
     "@shikijs/engine-javascript": "4.6.1",
     "@shikijs/langs": "4.6.1",

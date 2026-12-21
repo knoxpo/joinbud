@@ -5,6 +5,7 @@ import type {
   RouteMatcher,
   RoutePlan,
   RouterOptions,
+  RouteTable,
   RuntimeTarget,
 } from './model.js';
 import type { RecognitionOptions } from './policy.js';
@@ -28,7 +29,12 @@ interface Declaration {
   codecs: QueryMap;
 }
 
-function compile(route: RouteDefinition, parent?: Declaration): Declaration {
+/** Table format this router reads (ADR-23). */
+export const routeTableFormat = 1;
+
+type Patterns = RouteTable['patterns'] | undefined;
+
+function compile(route: RouteDefinition, parent?: Declaration, saved?: Patterns): Declaration {
   if (!route.id || typeof route.id !== 'string' || typeof route.path !== 'string')
     reject('invalid-route');
   if (
@@ -51,10 +57,13 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
     reject('invalid-outlet-name', route.id);
   if (route.outlet !== undefined && (typeof route.outlet !== 'string' || !route.outlet.trim()))
     reject('invalid-outlet-name', route.id);
-  const pattern = route.path === '' ? [] : route.path.split('/');
+  // AOT: the compiler already split and checked this path. A stale entry falls back to JIT.
+  const ahead = saved && Object.hasOwn(saved, route.id) ? saved[route.id] : undefined;
+  const trusted = ahead !== undefined && ahead.join('/') === route.path;
+  const pattern = trusted ? [...ahead] : route.path === '' ? [] : route.path.split('/');
   const parameters = new Set(parent?.parameters);
   for (const part of pattern) {
-    checkSegment(part);
+    if (!trusted) checkSegment(part);
     if (part === '**' && (pattern.length !== 1 || route.children || route.loadChildren))
       reject('invalid-wildcard', route.id);
     if (part.startsWith(':')) {
@@ -80,7 +89,7 @@ function compile(route: RouteDefinition, parent?: Declaration): Declaration {
 }
 
 // Register a lazy module and all its inline descendants atomically after validating its IDs.
-function registry(routes: readonly RouteDefinition[]) {
+function registry(routes: readonly RouteDefinition[], saved?: Patterns) {
   const byId = new Map<string, Declaration>();
   const byParent = new Map<Declaration | undefined, readonly Declaration[]>();
   const loading = new Map<Declaration, Promise<readonly Declaration[]>>();
@@ -90,7 +99,7 @@ function registry(routes: readonly RouteDefinition[]) {
     function collect(children: readonly RouteDefinition[], owner?: Declaration) {
       if (!Array.isArray(children)) reject('invalid-route-list');
       const result = children.map((route: RouteDefinition) => {
-        const item = compile(route, owner);
+        const item = compile(route, owner, saved);
         if (added.has(route.id) || byId.has(route.id)) reject('duplicate-route-id', route.id);
         added.set(route.id, item);
         if (route.children) collect(route.children, item);
@@ -133,17 +142,55 @@ interface Candidate {
   path: readonly string[];
 }
 
+interface Index {
+  byFirst: Map<string, Declaration[]>;
+  rest: Declaration[];
+}
+const indexes = new WeakMap<readonly Declaration[], Index>();
+
+/**
+ * The siblings that can match a path starting with `segment`, in declaration order: those whose
+ * first segment is that literal, plus every one starting with a parameter, `**` or nothing.
+ * Order is kept, so first-match, guards and backtracking see the same sequence as a full scan.
+ */
+export function candidates(
+  items: readonly Declaration[],
+  segment: string | undefined,
+): readonly Declaration[] {
+  // ponytail: a scan beats a map lookup on short lists; the cut-off is a guess, not measured.
+  if (items.length < 8) return items;
+  let index = indexes.get(items);
+  if (!index) {
+    const byFirst = new Map<string, Declaration[]>();
+    const rest: Declaration[] = [];
+    for (const item of items) {
+      const first = item.pattern[0];
+      if (first === undefined || first === '**' || first.startsWith(':')) {
+        rest.push(item);
+        for (const list of byFirst.values()) list.push(item);
+      } else {
+        const list = byFirst.get(first);
+        if (list) list.push(item);
+        else byFirst.set(first, [...rest, item]);
+      }
+    }
+    index = { byFirst, rest };
+    indexes.set(items, index);
+  }
+  return (segment !== undefined && index.byFirst.get(segment)) || index.rest;
+}
+
 function consume(item: Declaration, remaining: readonly string[], parent?: Candidate) {
   const { pattern, route } = item;
   const all = pattern[0] === '**';
   if (!all && pattern.length > remaining.length) return undefined;
+  if (!all)
+    for (let i = 0; i < pattern.length; i++)
+      if (!pattern[i].startsWith(':') && pattern[i] !== remaining[i]) return undefined;
   const params: Record<string, string> = Object.assign(Object.create(null), parent?.params);
-  if (!all) {
-    for (const [i, literal] of pattern.entries()) {
-      if (literal.startsWith(':')) params[literal.slice(1)] = remaining[i];
-      else if (literal !== remaining[i]) return undefined;
-    }
-  }
+  if (!all)
+    for (let i = 0; i < pattern.length; i++)
+      if (pattern[i].startsWith(':')) params[pattern[i].slice(1)] = remaining[i];
   const length = all ? remaining.length : pattern.length;
   const trail: OwnerTrail = Object.freeze([
     ...(parent?.trail ?? []),
@@ -222,7 +269,12 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
   options: RouterOptions,
 ): RouteMatcher<Routes> {
   if (!options.rootId) reject('invalid-root-id');
-  const tree = registry(routes);
+  const table = options.routeTable;
+  if (table && table.format !== routeTableFormat)
+    console.warn(
+      `Joinbud router ignores route table format ${table.format} and validates routes at run time. Regenerate with this router version.`,
+    );
+  const tree = registry(routes, table?.format === routeTableFormat ? table.patterns : undefined);
   const plans = new WeakSet<RoutePlan<Routes>>();
 
   async function recognize(
@@ -262,7 +314,7 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
       edge: string | null,
       parent?: Candidate,
     ): Promise<Candidate[] | undefined> {
-      for (const item of items) {
+      for (const item of candidates(items, segments[0])) {
         if ((item.route.outlet ?? null) !== edge) continue;
         const match = consume(item, segments, parent);
         if (!match) continue;

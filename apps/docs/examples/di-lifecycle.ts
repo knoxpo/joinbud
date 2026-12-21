@@ -1,6 +1,6 @@
 /** Start and stop a service's external work with its owner, and see the order of activation, deactivation and disposal. */
 import assert from 'node:assert/strict';
-import { createInjector, inject, onActivate, onDispose, service } from '@joinbud/di';
+import { createInjector, inject, injectable, onActivate, onDispose, serviceOf } from '@joinbud/di';
 import { effect, signal } from '@joinbud/signals';
 
 // The regions print what happens; CI collects the lines and checks their order below.
@@ -11,39 +11,37 @@ console.log = (...parts: unknown[]) => {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 // #region hooks
-const presence = service(
-  () => {
-    const online = signal(0);
-    // Construction only allocates. Nothing below runs until the owner is active.
-    onActivate(() => {
-      const timer = setInterval(() => online.set(online() + 1), 30_000);
-      console.log('presence: polling');
-      return () => {
-        clearInterval(timer);
-        console.log('presence: paused');
-      };
-    });
-    onDispose(() => console.log('presence: closed'));
-    // A signal effect created here also waits for activation.
-    effect(() => console.log(`presence: ${online()} online`));
-    return { online };
-  },
-  { name: 'Presence', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createPresence() {
+  const online = signal(0);
+  // Construction only allocates. Nothing below runs until the owner is active.
+  onActivate(() => {
+    const timer = setInterval(() => online.set(online() + 1), 30_000);
+    console.log('presence: polling');
+    return () => {
+      clearInterval(timer);
+      console.log('presence: paused');
+    };
+  });
+  onDispose(() => console.log('presence: closed'));
+  // A signal effect created here also waits for activation.
+  effect(() => console.log(`presence: ${online()} online`));
+  return { online };
+}
+const presence = serviceOf(createPresence);
 // #endregion
 
 // #region injector
-const chat = service(
-  () => {
-    onActivate(() => {
-      console.log('chat: connect');
-      return () => console.log('chat: disconnect');
-    });
-    onDispose(() => console.log('chat: dispose'));
-    return {};
-  },
-  { name: 'Chat', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createChat() {
+  onActivate(() => {
+    console.log('chat: connect');
+    return () => console.log('chat: disconnect');
+  });
+  onDispose(() => console.log('chat: dispose'));
+  return {};
+}
+const chat = serviceOf(createChat);
 
 const app = createInjector(); // inactive
 app.get(chat); // constructed and cached, nothing printed
@@ -61,8 +59,17 @@ const logged = (name: string) => () => {
   });
   onDispose(() => console.log(`dispose ${name}`));
 };
-const http = service(() => logged('http')(), { name: 'Http', providedIn: 'root' });
-const cart = service(() => [inject(http), logged('cart')()], { name: 'Cart' });
+@injectable({ providedIn: 'root' })
+function createHttp() {
+  return logged('http')();
+}
+const http = serviceOf(createHttp);
+
+@injectable()
+function createCart() {
+  return [inject(http), logged('cart')()];
+}
+const cart = serviceOf(createCart);
 
 const shop = createInjector();
 const checkout = shop.createChild({ providers: [cart] });
@@ -73,16 +80,15 @@ shop.dispose(); // children first: stop cart, dispose cart, then stop http, disp
 // #endregion
 
 // #region staged
-const prices = service(
-  () => {
-    onActivate(() => {
-      console.log('prices: subscribe');
-    });
-    onDispose(() => console.log('prices: released'));
-    return { total: 0 };
-  },
-  { name: 'Prices', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createPrices() {
+  onActivate(() => {
+    console.log('prices: subscribe');
+  });
+  onDispose(() => console.log('prices: released'));
+  return { total: 0 };
+}
+const prices = serviceOf(createPrices);
 
 const store = createInjector();
 store.activate();
@@ -97,14 +103,13 @@ next.commit(); // published to its owner, which is active: prices: subscribe
 
 // #region transient
 let uploads = 0;
-const upload = service(
-  () => {
-    const id = ++uploads;
-    onDispose(() => console.log(`upload ${id}: cleaned up`));
-    return { id };
-  },
-  { name: 'Upload' },
-);
+@injectable()
+function createUpload() {
+  const id = ++uploads;
+  onDispose(() => console.log(`upload ${id}: cleaned up`));
+  return { id };
+}
+const upload = serviceOf(createUpload);
 
 const form = createInjector();
 form.construct(upload).id; // 1

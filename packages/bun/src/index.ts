@@ -5,19 +5,27 @@ import { watch } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import {
+  type AotOption,
+  aotAreas,
+  aotReport,
   buildComputeEntry,
   type CompilerHost,
   type CompilerOptions,
+  type CompilerTransform,
   type ComputeCompileOptions,
   type ComputeCrate,
   computeBindings,
   computeDevBindings,
   createCompilerHost,
+  formUnits,
   type ImportUse,
   liveComputeExports,
   type ProviderDecision,
+  routeTableJit,
+  routeUnits,
   writeComputeContract,
 } from '@joinbud/compiler';
+import { formatDiagnostics, lower as lowerDecorators } from '@joinbud/decorators/lower';
 import type { BuildConfig, BuildOutput, BunPlugin, PluginBuilder } from 'bun';
 import { applyEdits, selectRoutePolicies, setInspectFlag } from './transform.ts';
 
@@ -29,6 +37,11 @@ export interface JoinbudOptions {
   routes?: boolean;
   /** Lower opted-in components and emit a provider decisions report for the production bundle. */
   transforms?: boolean;
+  /**
+   * Lower `@decorator` on plain functions with `@joinbud/decorators` before any other step.
+   * Decorated modules fail to parse without it.
+   */
+  decorators?: boolean;
   /** Application root that holds `joinbud.routes.json` and `.joinbud`. Defaults to the working directory. */
   root?: string;
   /**
@@ -51,6 +64,13 @@ export interface JoinbudOptions {
    * missing, the build fails.
    */
   computeOptimize?: ComputeCompileOptions['optimize'];
+  /**
+   * Which framework areas a production build compiles ahead of time (ADR-23): `true` (the
+   * default) for all, `false` for none, or `{ router, di, components, forms }` to switch single
+   * areas. Bun's development server always uses the run-time (JIT) path. The build records each
+   * unit and its mode in `joinbud/compiler-report.json`, which `joinbud analyze` prints.
+   */
+  aot?: AotOption;
 }
 
 const computePrefix = 'virtual:joinbud/compute/';
@@ -148,6 +168,7 @@ export function joinbud(options: JoinbudOptions = {}): BunPlugin {
 }
 
 function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
+  const aot = aotAreas(options.aot); // Reject a misspelt area when the config loads, not at the end of a build.
   return {
     name: 'joinbud',
     setup(builder: PluginBuilder) {
@@ -159,6 +180,8 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
       let host: CompilerHost | undefined;
       let generation = '';
       let routeGeneration: string | null = null;
+      let routeIds: readonly string[] = [];
+      const forms = new Map<string, CompilerTransform['forms']>();
       let inFlight = 0;
       const waiting: (() => void)[] = [];
       const revisions = new Map<string, number>();
@@ -370,7 +393,9 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         }
         if (options.routes) {
           const build = generation;
-          routeGeneration = (await schedule(() => compiler().generateRoutes(root, build))).revision;
+          const g = await schedule(() => compiler().generateRoutes(root, build));
+          routeGeneration = g.revision;
+          routeIds = g.routes;
         }
       });
 
@@ -432,9 +457,13 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         const path = resolve(args.path);
         if (options.routes && path === resolve(root, '.joinbud/routes.ts')) {
           const code = await readFile(path, 'utf8');
-          return { contents: selectRoutePolicies(code, environment), loader: args.loader };
+          let contents = selectRoutePolicies(code, environment);
+          // ADR-23: with the router area off, the router validates routes at run time.
+          const jit = !aot.router && routeTableJit(contents);
+          if (jit) contents = contents.slice(0, jit.start) + jit.text + contents.slice(jit.end);
+          return { contents, loader: args.loader };
         }
-        if (!options.transforms) return undefined;
+        if (!(options.transforms || options.decorators)) return undefined;
         const sourceId = relative(root, path).split(sep).join('/');
         if (
           sourceId.startsWith('../') ||
@@ -442,7 +471,16 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           sourceId.split('/').includes('node_modules')
         )
           return undefined;
-        const code = await readFile(path, 'utf8');
+        let code = await readFile(path, 'utf8');
+        // Bun runs one onLoad per file, so decorators lower here, ahead of the native transform.
+        const lowered = options.decorators
+          ? lowerDecorators(path, code, { module: sourceId })
+          : null;
+        if (lowered?.diagnostics.length)
+          throw new Error(formatDiagnostics(path, lowered.diagnostics));
+        if (lowered) code = lowered.code;
+        if (!options.transforms)
+          return lowered ? { contents: code, loader: args.loader } : undefined;
         const revision = (revisions.get(sourceId) ?? 0) + 1;
         revisions.set(sourceId, revision);
         const build = generation || compiler().beginBuild();
@@ -460,8 +498,12 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         report.set(sourceId, result.providers);
         pass?.uses?.set(path, result.uses);
         if (result.services.length) pass?.services?.set(path, result.services);
+        if (aot.forms && result.forms.length) forms.set(sourceId, result.forms);
         return {
-          contents: setInspectFlag(applyEdits(code, result.edits), inspect),
+          contents: setInspectFlag(
+            applyEdits(code, aot.forms ? [...result.edits, ...result.formPlans] : result.edits),
+            inspect,
+          ),
           loader: args.loader,
         };
       });
@@ -477,7 +519,20 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           await mkdir(resolve(outdir, 'joinbud'), { recursive: true });
           await writeFile(
             reportPath,
-            JSON.stringify({ environment, generation, routeGeneration, providers }, null, 2),
+            JSON.stringify(
+              {
+                environment,
+                generation,
+                routeGeneration,
+                providers,
+                aot: aotReport(options.aot, [
+                  ...routeUnits(routeIds),
+                  ...formUnits(forms.values()),
+                ]),
+              },
+              null,
+              2,
+            ),
           );
           // The same receipt `@joinbud/vite` writes, so `joinbud check`, `analyze` and the
           // language server recognize the completed build.

@@ -11,7 +11,10 @@ Add `joinbud.routes.json` next to your app's `package.json`, pointing at a modul
 - `routes` and `lazyAncestors`, for [`createRouteMatcher`](defining-routes.md#lazy-features) with a stable root ID;
 - the `RouteId` and `NavigationTarget` types, for typed links;
 - `CanActivateFn<Id>`, `CanDeactivateFn<Id>` and `ResolveFn<Id, Value>`, to type a [guard](guards.md) or [resolver](resolvers.md) against one route's params and query;
-- `routeGeneration` and `routeGenerationSignal`, to pass as `generation` and `generationSignal` to `createNavigation`.
+- `routeGeneration` and `routeGenerationSignal`, to pass as `generation` and `generationSignal` to `createNavigation`;
+- `routeTable`, the path patterns the generator already split and checked, to pass as `routeTable` to `createRouteMatcher`.
+
+The generator checks every path the way the router does at run time, so a path such as `docs/../x` fails generation with `JB-ROUTE-003` instead of failing when the router is created. With `routeTable`, the router reuses those checked patterns. The [Vite plugin](../vite.md) replaces the table with `undefined` in development and when the `aot` option turns `router` off; the router then checks every route itself, with the same results. A route whose path changed since generation, or a table from a newer generator, is also checked at run time.
 
 `joinbud routes check` fails when the saved file is missing or stale, so continuous integration catches a route change that was not regenerated.
 

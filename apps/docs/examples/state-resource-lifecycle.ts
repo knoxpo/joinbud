@@ -1,6 +1,6 @@
 /** Follow a user profile resource through its statuses, cancel its work, and own it from a service. */
 import assert from 'node:assert/strict';
-import { createInjector, onActivate, onDispose, service } from '@joinbud/di';
+import { createInjector, injectable, onActivate, onDispose, serviceOf } from '@joinbud/di';
 import { resource } from '@joinbud/resource';
 import { createReactiveScope, signal } from '@joinbud/signals';
 
@@ -53,22 +53,21 @@ scope.dispose(); // stops observing and releases the resource for good
 
 // #region service
 // In an application, a service owns the resource through its lifecycle hooks.
-const orderHistory = service(
-  () => {
-    const page = signal(1);
-    const orders = resource({
-      params: page,
-      loader: async ({ params }) => [`order page ${params}`],
-    });
-    onActivate(() => {
-      orders.activate(); // load while the owner is active
-      return orders.deactivate; // stop and cancel when it deactivates
-    });
-    onDispose(orders.dispose);
-    return { page, orders };
-  },
-  { name: 'OrderHistory', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createOrderHistory() {
+  const page = signal(1);
+  const orders = resource({
+    params: page,
+    loader: async ({ params }) => [`order page ${params}`],
+  });
+  onActivate(() => {
+    orders.activate(); // load while the owner is active
+    return orders.deactivate; // stop and cancel when it deactivates
+  });
+  onDispose(orders.dispose);
+  return { page, orders };
+}
+const orderHistory = serviceOf(createOrderHistory);
 // #endregion
 
 // Verification: CI runs this file, so the snippets above cannot drift from the API.

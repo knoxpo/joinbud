@@ -5,7 +5,7 @@ Put each store in a dependency injection service, so its owner decides who share
 ## When to use which scope
 
 - **App-wide**: one instance for the whole application, such as the cart or the signed-in user's preferences. Use `providedIn: 'root'`.
-- **Per screen**: a fresh instance for each mounted screen, route or dialog, such as the filters of a product list. Use the default, `providedIn: null`, and list the service in the screen's providers.
+- **Per screen**: a fresh instance for each mounted screen, route or dialog, such as the filters of a product list. Use `@injectable()` with no `providedIn`, and list the service with `withProviders` on the screen.
 - **Per server request**: on the server, every request has its own root injector, so `providedIn: 'root'` already means one store per request. See [Request scopes](../rendering/request-scopes.md).
 
 ## An app-wide store
@@ -16,11 +16,11 @@ The service creates the store in its factory and returns selections and actions.
 
 ## A store per screen
 
-A service with `providedIn: null` binds nowhere by default. Each injector that lists it gets its own instance, while services from the root are still shared:
+An `@injectable()` service without `providedIn` binds nowhere by default. Each injector that lists it gets its own instance, while services from the root are still shared:
 
 ::example state-store-services#per-screen
 
-In React, each `InjectionProvider` that lists the service owns one store. Without React, a child injector stands for the screen:
+In React, each component that lists the service with `withProviders` owns one store. Without React, a child injector stands for the screen:
 
 ::tabs React=state-store-services#screen-react | Without React=state-store-services#screen-plain
 
@@ -61,11 +61,11 @@ The store itself keeps working after disposal, because it is plain data. What st
 
 - **Returning the raw store.** Any component could then patch any key. Return selections and named actions.
 - **Starting work in the factory.** A factory can run for a render React later throws away. Start subscriptions, timers and requests in `onActivate`.
-- **A per-screen store with `providedIn: 'root'`.** Every screen would share one instance. Use `providedIn: null` and list it where each screen starts.
-- **Listing the providers array inline.** `InjectionProvider` compares `providers` by identity. Define the array outside the component.
+- **A per-screen store with `providedIn: 'root'`.** Every screen would share one instance. Leave `providedIn` out and list it where each screen starts.
+- **Listing the providers array inline.** `InjectionProvider` compares `providers` by identity. Use `withProviders`, or define the array outside the component.
 
 ## API reference
 
-- [`service`](/docs/api/di/service), [`token`](/docs/api/di/token), [`inject`](/docs/api/di/inject), [`onActivate`](/docs/api/di/onActivate), [`onDispose`](/docs/api/di/onDispose)
-- [`InjectionProvider`](/docs/api/react/InjectionProvider), [`useInject`](/docs/api/react/useInject), [`useSignalValue`](/docs/api/react/useSignalValue)
+- [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf), [`token`](/docs/api/di/token), [`inject`](/docs/api/di/inject), [`onActivate`](/docs/api/di/onActivate), [`onDispose`](/docs/api/di/onDispose)
+- [`withProviders`](/docs/api/react/withProviders), [`InjectionProvider`](/docs/api/react/InjectionProvider), [`useInject`](/docs/api/react/useInject), [`useSignalValue`](/docs/api/react/useSignalValue)
 - [`store`](/docs/api/store/store), [`inspectRuntime`](/docs/api/devtools/inspectRuntime)

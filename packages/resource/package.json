@@ -27,6 +27,7 @@
     "prepack": "bun run build"
   },
   "dependencies": {
+    "@joinbud/decorators": "workspace:*",
     "@joinbud/signals": "workspace:*"
   },
   "files": [

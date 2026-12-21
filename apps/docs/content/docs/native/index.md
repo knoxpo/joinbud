@@ -4,6 +4,15 @@ JoinBud Native builds a React application into a desktop window drawn by GPUI. T
 
 The packages are not on npm yet. They are built and packed from the repository, and every version on these pages is the one the repository tests.
 
+## Start here
+
+| Step                       | Read                                                                                      |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| Install Bun, Node and Rust | [Installation](installation.md)                                                           |
+| Open a first window        | [Quick start](quick-start.md)                                                             |
+| Understand the lifecycle   | [How it works](how-it-works.md): build, startup, interaction, computation and view cycles |
+| Grow it into a real app    | [Basic usage](basic-usage.md): input, effects, windows and Rust                           |
+
 ## How an app runs
 
 A native build has two processes. The GPUI host is a Rust program that owns the window, layout, painting and input. A Node.js worker runs your React components and your npm dependencies. The two exchange one JSON message per line over the worker's standard input and output.

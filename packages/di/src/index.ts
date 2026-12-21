@@ -25,6 +25,7 @@ export {
   type Token,
   token,
 } from './contracts.js';
+export { injectable, serviceOf } from './injectable.js';
 
 interface Binding {
   key: Token<unknown>;
@@ -256,7 +257,12 @@ class Draft implements Resolution {
     check(owner);
     const binding = lookupBinding(owner, key, options);
     if (binding) return this.read(binding).value;
-    if (!options.optional) throw new Error(`Missing provider: ${key.name}`);
+    if (!options.optional) {
+      const fix = isService(key)
+        ? "list it in the providers of this injector or an ancestor, or give it providedIn: 'root'"
+        : 'provide a value for this token in this injector or an ancestor';
+      throw new Error(`Missing provider: ${key.name}. To fix it, ${fix}.`);
+    }
     return undefined;
   }
 

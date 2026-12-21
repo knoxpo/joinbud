@@ -1,13 +1,6 @@
 /** Call inject from factories, from helper functions and from runInInjectionContext, and capture values before an await. */
 import assert from 'node:assert/strict';
-import {
-  createInjector,
-  inject,
-  onActivate,
-  runInInjectionContext,
-  service,
-  token,
-} from '@joinbud/di';
+import { createInjector, inject, injectable, onActivate, runInInjectionContext, serviceOf, token } from '@joinbud/di';
 
 // The example's requests go to this in-memory stand-in, so it runs offline.
 globalThis.fetch = (async (url: string) => Response.json({ url })) as typeof fetch;
@@ -22,7 +15,11 @@ function injectMoney() {
 }
 
 // Inside a factory, the context is already there.
-const receipt = service(() => ({ total: injectMoney() }), { name: 'Receipt', providedIn: 'root' });
+@injectable({ providedIn: 'root' })
+function createReceipt() {
+  return { total: injectMoney() };
+}
+const receipt = serviceOf(createReceipt);
 
 const shop = createInjector({ providers: [{ provide: Currency, useValue: 'USD' }] });
 shop.get(receipt).total(1250); // '$12.50'

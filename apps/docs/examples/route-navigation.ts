@@ -1,6 +1,6 @@
 /** Guard an invoice editor, load its data before it renders and protect unsaved drafts. */
 import assert from 'node:assert/strict';
-import { createInjector, service } from '@joinbud/di';
+import { createInjector, injectable, serviceOf } from '@joinbud/di';
 import {
   createLeaveConfirmation,
   createMemoryLocation,
@@ -14,7 +14,11 @@ import {
 
 // #region policies
 // Each open editor owns one draft, provided by the route's own injector.
-const invoiceDraft = service(() => ({ note: '' }), { name: 'InvoiceDraft', providedIn: null });
+@injectable()
+function createInvoiceDraft() {
+  return { note: '' };
+}
+const invoiceDraft = serviceOf(createInvoiceDraft);
 
 const routes = defineRoutes([
   { id: 'invoices', path: 'invoices' },

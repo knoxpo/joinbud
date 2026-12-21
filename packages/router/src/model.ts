@@ -200,6 +200,17 @@ export interface RouterOptions {
   readonly rootId: string;
   /** Map each known lazy target to its enclosing lazy declaration IDs, outermost first. */
   readonly lazyAncestors?: Readonly<Record<string, readonly string[]>>;
+  /** Compiler-validated patterns from the generated `routeTable` export (ADR-23). Declarations it
+   * does not list, or whose path changed since generation, are validated at run time. */
+  readonly routeTable?: RouteTable;
+}
+
+/** Route patterns the compiler split and validated ahead of time. */
+export interface RouteTable {
+  /** Table format. The router ignores a table whose format it does not know. */
+  readonly format: number;
+  /** Local path segments by route ID. */
+  readonly patterns: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Headless URL recognition and construction bound to one route tree.

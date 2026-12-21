@@ -1,29 +1,28 @@
 /** Show a product list resource in React with loading, error and refreshing states, or drive it without React. */
 import assert from 'node:assert/strict';
-import { createInjector, onActivate, onDispose, service } from '@joinbud/di';
-import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
+import { createInjector, injectable, onActivate, onDispose, serviceOf } from '@joinbud/di';
+import { useInject, useSignalValue, withProviders } from '@joinbud/react';
 import { resource } from '@joinbud/resource';
 import { signal } from '@joinbud/signals';
 import { renderToString } from 'react-dom/server';
 
 // #region service
 // The screen's service owns the parameters and the resource.
-const productList = service(
-  () => {
-    const category = signal('desks');
-    const products = resource({
-      params: category,
-      loader: async ({ params }) => [`${params}: Standing desk`, `${params}: Corner desk`],
-    });
-    onActivate(() => {
-      products.activate();
-      return products.deactivate;
-    });
-    onDispose(products.dispose);
-    return { category, products };
-  },
-  { name: 'ProductList' },
-);
+@injectable()
+function createProductList() {
+  const category = signal('desks');
+  const products = resource({
+    params: category,
+    loader: async ({ params }) => [`${params}: Standing desk`, `${params}: Corner desk`],
+  });
+  onActivate(() => {
+    products.activate();
+    return products.deactivate;
+  });
+  onDispose(products.dispose);
+  return { category, products };
+}
+const productList = serviceOf(createProductList);
 // #endregion
 
 // #region view-react react
@@ -43,15 +42,10 @@ function ProductList() {
 }
 
 // Listing the service here gives each mounted screen its own list.
-// The provider activates it after React commits, which starts the load.
-const screenProviders = [productList];
-export function ProductScreen() {
-  return (
-    <InjectionProvider providers={screenProviders}>
-      <ProductList />
-    </InjectionProvider>
-  );
-}
+// It is activated after React commits the screen, which starts the load.
+export const ProductScreen = withProviders([productList], function ProductScreen() {
+  return <ProductList />;
+});
 // #endregion
 
 // #region view-plain plain

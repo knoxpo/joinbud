@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { digest, prepareRequest, Transport } from './transport.ts';
 
+export * from './aot.ts';
 export * from './compute.ts';
 
 /** Runtime target that owns an independent revision stream for a source. */
@@ -77,6 +78,13 @@ export interface CompilerTransform {
   uses: readonly ImportUse[];
   /** Exported services declared here whose members that proof could prune. */
   services: readonly string[];
+  /**
+   * Edits that wrap constant form shapes in `formPlan` (ADR-23). Apply them together with
+   * `edits` only when the forms AOT area is on; without them the module is the JIT form.
+   */
+  formPlans: readonly SourceEdit[];
+  /** One forms AOT report unit per `group` or `variant` call in this module. */
+  forms: readonly { unit: string; mode: 'aot' | 'jit'; reason: string | null }[];
 }
 /** Successful publication of a saved route generation. */
 export interface RouteGeneration {
@@ -84,6 +92,8 @@ export interface RouteGeneration {
   revision: string;
   /** Package-relative files and directories to watch for regeneration. */
   watch: readonly string[];
+  /** Route IDs in the generated `routeTable` (ADR-23). */
+  routes: readonly string[];
 }
 
 /**
@@ -337,10 +347,19 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
     },
     async transform(input) {
       const { result, transport } = await execute('transform', input);
-      const { edits, providers, cached, uses, services } = result;
+      const { edits, providers, cached, uses, services, formPlans, forms } = result;
+      const isEdit = (e: SourceEdit) =>
+        e &&
+        Number.isSafeInteger(e.start) &&
+        e.start >= 0 &&
+        Number.isSafeInteger(e.end) &&
+        e.end >= e.start &&
+        typeof e.text === 'string';
       if (
         typeof cached !== 'boolean' ||
         !Array.isArray(edits) ||
+        !edits.every(isEdit) ||
+        (formPlans !== undefined && (!Array.isArray(formPlans) || !formPlans.every(isEdit))) ||
         !edits.every(
           (e) =>
             e &&
@@ -369,6 +388,8 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         cached,
         uses: Array.isArray(uses) ? uses : [],
         services: Array.isArray(services) ? services : [],
+        formPlans: formPlans ?? [],
+        forms: Array.isArray(forms) ? forms : [],
       };
     },
     async generateRoutes(root, buildGeneration) {
@@ -379,18 +400,20 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         sourceRevision: 0,
         buildGeneration,
       });
-      const { revision, watch } = result;
+      const { revision, watch, routes } = result;
       if (
         typeof revision !== 'string' ||
         !/^[0-9a-f]{64}$/.test(revision) ||
         !Array.isArray(watch) ||
-        !watch.every((p) => typeof p === 'string')
+        !watch.every((p) => typeof p === 'string') ||
+        !Array.isArray(routes) ||
+        !routes.every((id) => typeof id === 'string')
       ) {
         const error = new Error('Malformed compiler route generation');
         transport.stop(error);
         throw error;
       }
-      return { revision, watch };
+      return { revision, watch, routes };
     },
     async discoverCompute(root, buildGeneration) {
       const { result, transport } = await execute('computeDiscover', {

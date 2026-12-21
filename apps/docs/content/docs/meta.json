@@ -6,7 +6,7 @@
       "sections": [
         {
           "title": "Getting started",
-          "pages": ["index", "installation", "quick-start", "agents", "compared"]
+          "pages": ["index", "installation", "how-it-works", "quick-start", "agents", "compared"]
         },
         {
           "title": "Concepts",
@@ -37,7 +37,8 @@
       "title": "Plugins",
       "description": "Vite, Bun, the compiler and editor extensions",
       "sections": [
-        { "title": "Build", "pages": ["vite", "bun", "compiler"] },
+        { "title": "Getting started", "pages": ["plugins"] },
+        { "title": "Build", "pages": ["vite", "bun", "compiler", "decorators"] },
         { "title": "Compute", "pages": ["compute"] },
         { "title": "Editors", "pages": ["editors"] }
       ]

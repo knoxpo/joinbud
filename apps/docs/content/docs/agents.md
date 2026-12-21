@@ -7,7 +7,7 @@ This page is for coding agents and the people who direct them. It states the men
 ## Mental model
 
 1. **Signals hold all changing state.** Call a signal to read it. Write it with `set` or `update`. Code that reads a signal depends on it, and only that code updates. There are no dependency arrays.
-2. **Services own state and behavior.** A service is a factory registered with dependency injection. An injector builds it once per owner, starts its external work when the owner activates and cleans it up when the owner is disposed. Owners nest: application, screen, route, server request.
+2. **Services own state and behavior.** A service is an `@injectable` function: a factory registered with dependency injection, whose key is `serviceOf(fn)`. An injector builds it once per owner, starts its external work when the owner activates and cleans it up when the owner is disposed. Owners nest: application, screen, route, server request.
 3. **React only renders.** Components resolve services with `useInject` and subscribe to signals with hooks. Resolving a service never subscribes a component. State and logic stay in services and plain modules, so they run and test without React.
 4. **Server data is not client state.** A store holds state the app owns. A resource holds a copy of data that lives on a server, with its loading and error status. An action sends a change to the server.
 
@@ -41,7 +41,7 @@ Signals can live in a module, outside any component. Export the functions that c
 
 ### A service for one screen
 
-Define the service once. `providedIn: null` means each owner that lists it gets its own instance; `providedIn: 'root'` means one shared instance per application:
+Define the service once as an `@injectable` function. Without `providedIn`, each owner that lists it gets its own instance; `providedIn: 'root'` means one shared instance per application, with no provider needed. The decorator needs the [decorators plugin](decorators.md); without it, write the same service with `service(fn, options)`:
 
 ::example feature#service
 
@@ -71,7 +71,8 @@ An action runs once per call and is never retried for you. Refresh the resources
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Read a signal by calling it in render: `<p>{count()}</p>`       | `useSignalValue(count)` or `useRenderValue(() => ...)`. A bare call does not re-render.     |
 | Expect `useInject` to re-render the component                   | Read the service's signals through the signal hooks.                                        |
-| Write `providers={[myService]}` inline in JSX                   | Define the array once outside the component. A new array on each render throws.             |
+| Write `providers={[myService]}` inline in JSX                   | `withProviders([MyService], Component)`, or an array defined once outside the component.    |
+| Wrap the app in an `InjectionProvider` only for root services   | Nothing: in the browser `providedIn: 'root'` services need no provider.                     |
 | Pass both `providers` and `injector` to `InjectionProvider`     | Pass one: `providers` for an owned injector, `injector` for one you created.                |
 | Start a timer, subscription or request in a service factory     | Start it in `onActivate` and return the cleanup.                                            |
 | Call `inject` in a method, callback or after an `await`         | Call `inject` while the factory runs and keep the result in a variable.                     |
@@ -87,23 +88,25 @@ An action runs once per call and is never retried for you. Refresh the resources
 
 ## Which building block
 
-| You need                                                                      | Use                          | Package             |
-| ----------------------------------------------------------------------------- | ---------------------------- | ------------------- |
-| One changing value                                                            | `signal`                     | `@joinbud/signals`  |
-| A value calculated from other signals                                         | `computed`                   | `@joinbud/signals`  |
-| A value that resets from a source but that the user can overwrite             | `linkedSignal`               | `@joinbud/signals`  |
-| State private to one mounted component, such as an open menu or a draft input | `useSignal`                  | `@joinbud/react`    |
-| A client-side object with several fields, derived values and named changes    | `store`                      | `@joinbud/store`    |
-| Many records by id                                                            | `reactiveMap`, `reactiveSet` | `@joinbud/store`    |
-| Data that lives on a server, with loading and error states                    | `resource`                   | `@joinbud/resource` |
-| A write to the server                                                         | `action`                     | `@joinbud/resource` |
-| An editable form with validation                                              | `@joinbud/forms`             | `@joinbud/forms`    |
-| State or behavior with an owner, a lifecycle or dependencies                  | `service`                    | `@joinbud/di`       |
-| A configuration value to inject                                               | `token`                      | `@joinbud/di`       |
+| You need                                                                      | Use                                  | Package             |
+| ----------------------------------------------------------------------------- | ------------------------------------ | ------------------- |
+| One changing value                                                            | `signal`                             | `@joinbud/signals`  |
+| A value calculated from other signals                                         | `computed`                           | `@joinbud/signals`  |
+| A value that resets from a source but that the user can overwrite             | `linkedSignal`                       | `@joinbud/signals`  |
+| State private to one mounted component, such as an open menu or a draft input | `useSignal`                          | `@joinbud/react`    |
+| A client-side object with several fields, derived values and named changes    | `store`                              | `@joinbud/store`    |
+| Many records by id                                                            | `reactiveMap`, `reactiveSet`         | `@joinbud/store`    |
+| Data that lives on a server, with loading and error states                    | `resource`                           | `@joinbud/resource` |
+| A write to the server                                                         | `action`                             | `@joinbud/resource` |
+| An editable form with validation                                              | `@joinbud/forms`                     | `@joinbud/forms`    |
+| State or behavior with an owner, a lifecycle or dependencies                  | `@injectable` and `serviceOf`        | `@joinbud/di`       |
+| A configuration value with a default                                          | a `providedIn: 'root'` `@injectable` | `@joinbud/di`       |
+| A value that something else must supply                                       | `token`                              | `@joinbud/di`       |
+| A component that owns its own services                                        | `withProviders`                      | `@joinbud/react`    |
 
 Two questions settle most cases:
 
-- **Where does the value live?** In one component: `useSignal`. In one screen or route: a service with `providedIn: null`, listed in that screen's `InjectionProvider`. In the whole application: a service with `providedIn: 'root'`. A module-level signal is fine for browser-only state that needs no lifecycle and no replacement in tests.
+- **Where does the value live?** In one component: `useSignal`. In one screen or route: an `@injectable()` service listed with `withProviders` on that screen. In the whole application: `@injectable({ providedIn: 'root' })`, which needs no provider. A module-level signal is fine for browser-only state that needs no lifecycle and no replacement in tests.
 - **Who is the source of truth?** Your app: a `signal` or a `store`. A server: a `resource`. Other signals: `computed`.
 
 A service is not an alternative to a signal, store or resource. It is the owner that holds them.
@@ -114,5 +117,5 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [Signals](signals/index.md), [dependency injection](dependency-injection/index.md) and [React](react.md).
 - [State and data](resources/index.md): stores, resources, actions and the HTTP client.
 - [Forms](forms/index.md), [routing](routing/index.md) and [rendering](rendering/index.md).
-- [Compared with React and Zustand](compared.md): one app built three ways.
-- The API reference has one page per exported symbol, for example [`signal`](/docs/api/signals/signal), [`service`](/docs/api/di/service) and [`resource`](/docs/api/resource/resource).
+- [Comparison](compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
+- The API reference has one page per exported symbol, for example [`signal`](/docs/api/signals/signal), [`injectable`](/docs/api/di/injectable) and [`resource`](/docs/api/resource/resource).

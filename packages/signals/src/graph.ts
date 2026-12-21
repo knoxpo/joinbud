@@ -75,22 +75,67 @@ let depth = 0;
 let settling = false;
 let writeBarrier = 0;
 const evaluating: Computed<unknown>[] = [];
-const pending = new Set<() => void>();
+// Work that runs at the next batch boundary. Entries are the observers themselves, so
+// queueing allocates nothing.
+interface Pending {
+  notify(): void;
+}
+const pending = new Set<Pending>();
 const NONE: never[] = [];
-// Longest dependency list, in slots (two per input), searched linearly for a repeated input.
-const SCAN = 16;
+// Longest dependency list, in slots (three per input), searched linearly for a repeated input.
+const SCAN = 48;
+// Slots per input in a dependency list: node, version, edge.
+const STRIDE = 3;
 
 /** Anything a consumer can depend on: a writable source or a computed value. */
 interface Node {
   version: number;
   /** Bring the value up to date. A source has nothing to do. */
   refresh(): void;
-  observe(observer: Observer): void;
-  forget(observer: Observer): void;
+  /** Start telling `observer` about changes; the returned edge stops it. */
+  observe(observer: Observer): Edge;
+  forget(edge: Edge): void;
 }
 /** Told when an input changed, or may have. */
 interface Observer {
   invalidated(): void;
+}
+
+// One observer's entry in a node's observer list. The list is doubly linked in attach order,
+// so attaching and detaching need no hashing and a node with no observers allocates nothing.
+// Unlinking keeps the entry's own links, so a walk that is standing on it can continue.
+class Edge {
+  prev: Edge | undefined = undefined;
+  next: Edge | undefined = undefined;
+  linked = true;
+  constructor(readonly observer: Observer) {}
+}
+interface ObserverList {
+  head: Edge | undefined;
+  tail: Edge | undefined;
+  count: number;
+}
+function link(list: ObserverList, observer: Observer): Edge {
+  const edge = new Edge(observer);
+  const tail = list.tail;
+  edge.prev = tail;
+  if (tail) tail.next = edge;
+  else list.head = edge;
+  list.tail = edge;
+  list.count++;
+  return edge;
+}
+/** Removes `edge`; false when it was already gone. */
+function unlink(list: ObserverList, edge: Edge): boolean {
+  if (!edge.linked) return false;
+  edge.linked = false;
+  const { prev, next } = edge;
+  if (prev) prev.next = next;
+  else list.head = next;
+  if (next) next.prev = prev;
+  else list.tail = prev;
+  list.count--;
+  return true;
 }
 
 // Tracker and Computed state bits.
@@ -121,10 +166,14 @@ function settle(errors: unknown[]) {
       const jobs = [...pending];
       pending.clear();
       for (const job of jobs) {
+        const parent = collector;
+        collector = undefined;
         try {
-          untracked(job);
+          job.notify();
         } catch (error) {
           errors.push(error);
+        } finally {
+          collector = parent;
         }
       }
     }
@@ -191,15 +240,6 @@ export function batch<T>(change: () => T): T {
   return result as T;
 }
 
-function pure<T>(read: () => T): T {
-  writeBarrier++;
-  try {
-    return sync(read());
-  } finally {
-    writeBarrier--;
-  }
-}
-
 function changeAllowed() {
   if (writeBarrier) throw new Error('Signal write during a computation or comparison');
 }
@@ -211,7 +251,8 @@ function changeAllowed() {
 // Inputs are kept in read order. An evaluation that reads the same inputs in the same
 // order only refreshes versions in place; `next` is allocated when the order diverges.
 abstract class Tracker implements Observer {
-  // Inputs in read order as [node, version, node, version, ...]: one allocation per list.
+  // Inputs in read order as [node, version, edge, node, version, edge, ...]: one allocation
+  // per list. `edge` is this consumer's entry in the input's observer list while attached.
   deps: unknown[] = NONE;
   flags = 0;
   // Epoch at which the inputs were last known to match the recorded versions.
@@ -233,16 +274,16 @@ abstract class Tracker implements Observer {
       const at = this.cursor;
       if (deps[at] === dep) {
         deps[at + 1] = version;
-        this.cursor = at + 2;
+        this.cursor = at + STRIDE;
         return;
       }
       if (at === 0) {
-        this.next = [dep, version];
+        this.next = [dep, version, undefined];
         return;
       }
       // A repeated read keeps the list as it is.
       if (at <= SCAN) {
-        for (let i = at - 2; i >= 0; i -= 2) {
+        for (let i = at - STRIDE; i >= 0; i -= STRIDE) {
           if (deps[i] === dep) {
             deps[i + 1] = version;
             return;
@@ -253,7 +294,7 @@ abstract class Tracker implements Observer {
       this.next = next;
       if (at > SCAN) {
         const index = new Map<Node, number>();
-        for (let i = 0; i < at; i += 2) index.set(next[i] as Node, i);
+        for (let i = 0; i < at; i += STRIDE) index.set(next[i] as Node, i);
         this.index = index;
       }
     }
@@ -265,7 +306,7 @@ abstract class Tracker implements Observer {
         return;
       }
     } else {
-      for (let i = next.length - 2; i >= 0; i -= 2) {
+      for (let i = next.length - STRIDE; i >= 0; i -= STRIDE) {
         if (next[i] === dep) {
           next[i + 1] = version;
           return;
@@ -273,19 +314,19 @@ abstract class Tracker implements Observer {
       }
       if (next.length === SCAN) {
         index = new Map();
-        for (let i = 0; i < SCAN; i += 2) index.set(next[i] as Node, i);
+        for (let i = 0; i < SCAN; i += STRIDE) index.set(next[i] as Node, i);
         this.index = index;
       }
     }
     index?.set(dep, next.length);
-    next.push(dep, version);
+    next.push(dep, version, undefined);
   }
 
   /** Inputs read so far by an evaluation that is still running. */
   eachRead(visit: (dep: Node, version: number) => void) {
     const deps = this.next ?? this.deps;
     const count = this.next ? deps.length : this.cursor;
-    for (let i = 0; i < count; i += 2) visit(deps[i] as Node, deps[i + 1] as number);
+    for (let i = 0; i < count; i += STRIDE) visit(deps[i] as Node, deps[i + 1] as number);
   }
 
   start() {
@@ -305,18 +346,27 @@ abstract class Tracker implements Observer {
       this.next = undefined;
       this.index = undefined;
       if (this.flags & ATTACHED) {
-        // The slots below `cursor` are unchanged and stay attached.
-        for (let i = this.cursor; i < old.length; i += 2) {
+        // The slots below `cursor` are unchanged and keep their edges. An input that moved
+        // carries its edge to its new slot; one no longer read lets go of it.
+        for (let i = this.cursor; i < old.length; i += STRIDE) {
           const dep = old[i] as Node;
-          let kept = index?.has(dep) ?? false;
-          if (!index) for (let j = 0; j < next.length && !kept; j += 2) kept = next[j] === dep;
-          if (!kept) dep.forget(this);
+          let at = index?.get(dep) ?? -1;
+          if (!index)
+            for (let j = this.cursor; j < next.length; j += STRIDE)
+              if (next[j] === dep) {
+                at = j;
+                break;
+              }
+          if (at === -1) dep.forget(old[i + 2] as Edge);
+          else next[at + 2] = old[i + 2];
         }
-        for (let i = this.cursor; i < next.length; i += 2) (next[i] as Node).observe(this);
+        for (let i = this.cursor; i < next.length; i += STRIDE)
+          if (!next[i + 2]) next[i + 2] = (next[i] as Node).observe(this);
       }
     } else if (this.cursor < old.length) {
       if (this.flags & ATTACHED)
-        for (let i = this.cursor; i < old.length; i += 2) (old[i] as Node).forget(this);
+        for (let i = this.cursor; i < old.length; i += STRIDE)
+          (old[i] as Node).forget(old[i + 2] as Edge);
       old.length = this.cursor;
     }
     this.flags |= INITIALIZED;
@@ -336,7 +386,7 @@ abstract class Tracker implements Observer {
   changed(): boolean {
     if (!(this.flags & INITIALIZED)) return true;
     const deps = this.deps;
-    for (let i = 0; i < deps.length; i += 2) {
+    for (let i = 0; i < deps.length; i += STRIDE) {
       const dep = deps[i] as Node;
       dep.refresh();
       if (dep.version !== deps[i + 1]) return true;
@@ -355,19 +405,27 @@ abstract class Tracker implements Observer {
     }
   }
 
+  private observeAll(deps: unknown[]) {
+    for (let i = 0; i < deps.length; i += STRIDE) deps[i + 2] = (deps[i] as Node).observe(this);
+  }
+
   attach(next: boolean) {
     if (next === ((this.flags & ATTACHED) !== 0)) return;
     this.flags ^= ATTACHED;
     const deps = this.deps;
     if (!next) {
-      for (let i = 0; i < deps.length; i += 2) (deps[i] as Node).forget(this);
+      for (let i = 0; i < deps.length; i += STRIDE) {
+        const edge = deps[i + 2] as Edge;
+        deps[i + 2] = undefined;
+        (deps[i] as Node).forget(edge);
+      }
       return;
     }
     if (!deps.length) return;
     if (this.checked === epoch) {
       // Validated since the last write anywhere: nothing can have moved. This is the usual
       // case, a component subscribing in the same tick it rendered.
-      for (let i = 0; i < deps.length; i += 2) (deps[i] as Node).observe(this);
+      this.observeAll(deps);
       return;
     }
     // Inputs may have moved while no reverse edge existed (a write between a
@@ -375,7 +433,7 @@ abstract class Tracker implements Observer {
     // One boundary covers the nested attachments so observers hear about it once.
     depth++;
     try {
-      for (let i = 0; i < deps.length; i += 2) (deps[i] as Node).observe(this);
+      this.observeAll(deps);
       if (this.flags & INITIALIZED && this.changed()) this.invalidated();
     } finally {
       leave();
@@ -383,29 +441,39 @@ abstract class Tracker implements Observer {
   }
 }
 
-// Queues one job when an input changes. Lifecycle owners enqueue their own work;
-// explicit value subscribers deliver synchronously at the batch boundary. Both
-// validate actual upstream changes.
-class Watcher extends Tracker {
-  constructor(readonly job: () => void) {
-    super();
-  }
-  invalidated() {
-    pending.add(this.job);
-  }
+/** What a reaction tells when one of its inputs changed, or may have. Internal. */
+export interface ReactionTarget {
+  invalidate(): void;
 }
 
-class Reaction extends Watcher {
+/**
+ * Tracks one consumer's reads and tells `target` about changes: at the batch boundary, or,
+ * when `direct`, during propagation. A direct target must run no user code (a scheduler's
+ * enqueue), so it cannot observe a torn graph. Internal to the package.
+ *
+ * Value subscribers and lifecycle jobs share this one class on purpose. V8 keeps a call site
+ * fast for up to four receiver shapes, and every tracker class reaches the same hot sites
+ * (`record`, `invalidated`): Computed, Linked, Reaction and Capture use all four.
+ */
+export class Reaction extends Tracker implements Pending {
   private disposed = false;
-  constructor(onInvalidate: () => void) {
-    super(() => {
-      if (!this.disposed) onInvalidate();
-    });
+  constructor(
+    private readonly target: ReactionTarget,
+    private readonly direct: boolean,
+  ) {
+    super();
     this.attach(true);
+  }
+  invalidated() {
+    if (!this.direct) pending.add(this);
+    else if (!this.disposed) this.target.invalidate();
+  }
+  notify() {
+    if (!this.disposed) this.target.invalidate();
   }
   dispose() {
     this.disposed = true;
-    pending.delete(this.job);
+    pending.delete(this);
     this.attach(false);
   }
 }
@@ -431,32 +499,58 @@ export interface ReadCapture<T> {
  * @returns A captured result that may be discarded or subscribed after commit.
  */
 export function captureSignalReads<T>(read: () => T): ReadCapture<T> {
-  const subscribers = new Set<() => void>();
-  const deliver = () => {
-    for (const callback of [...subscribers]) callback();
-  };
-  const watcher = new Watcher(deliver);
-  const value = watcher.track(() => pure(read));
-  return {
-    value,
-    isCurrent: () => !watcher.changed(),
-    subscribe(notify) {
-      const registered = () => notify();
-      subscribers.add(registered);
-      watcher.attach(true);
-      return () => {
-        subscribers.delete(registered);
-        if (!subscribers.size) {
-          watcher.attach(false);
-          pending.delete(deliver);
-        }
-      };
-    },
-  };
+  return new Capture(read);
 }
 
-export function createReaction(onInvalidate: () => void) {
-  return new Reaction(onInvalidate);
+// One render's reads. The common case, one subscriber, allocates the capture, its dependency
+// list and edges, and the release function.
+class Capture<T> extends Tracker implements ReadCapture<T>, Pending {
+  readonly value: T;
+  private subscribers: (() => void)[] = NONE;
+  constructor(read: () => T) {
+    super();
+    const parent = collector;
+    const before = epoch;
+    this.start();
+    writeBarrier++;
+    try {
+      this.value = sync(read());
+    } finally {
+      writeBarrier--;
+      this.finish(parent, before);
+    }
+  }
+  isCurrent() {
+    return !this.changed();
+  }
+  invalidated() {
+    pending.add(this);
+  }
+  notify() {
+    const subscribers = this.subscribers;
+    if (subscribers.length === 1) subscribers[0]();
+    else for (const callback of subscribers.slice()) callback();
+  }
+  // A field, not a method: React's useSyncExternalStore calls it detached from the capture.
+  subscribe = (notify: () => void): (() => void) => {
+    if (this.subscribers === NONE) this.subscribers = [notify];
+    else this.subscribers.push(notify);
+    this.attach(true);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      // `notify` iterates a copy, so editing in place is safe. Equal callbacks are
+      // interchangeable: removing any one of them is enough.
+      const subscribers = this.subscribers;
+      subscribers.splice(subscribers.indexOf(notify), 1);
+      if (!subscribers.length) {
+        this.subscribers = NONE;
+        this.attach(false);
+        pending.delete(this);
+      }
+    };
+  };
 }
 
 // Read once so an unbundled host does not pay for the lookup on every signal.
@@ -478,39 +572,45 @@ function same<T>(equal: Equal<T>, left: T, right: T): boolean {
   }
 }
 
-function publish(observers: Set<Observer> | undefined) {
-  if (observers) for (const observer of observers) observer.invalidated();
+function publish(list: ObserverList) {
+  for (let edge = list.head; edge; edge = edge.next) if (edge.linked) edge.observer.invalidated();
 }
 
 // Delivers one source's changes to one listener at the batch boundary.
-class Listener<T> implements Observer {
+class Listener<T> implements Observer, Pending {
   private active = true;
-  private readonly job = () => {
+  private readonly edge: Edge;
+  constructor(
+    private readonly source: Source<T>,
+    private readonly listener: (value: T) => void,
+    private last: T,
+  ) {
+    this.edge = source.observe(this);
+  }
+  invalidated() {
+    pending.add(this);
+  }
+  notify() {
     if (!this.active) return;
     const value = this.source.value;
     if (same(this.source.equal, this.last, value)) return;
     this.last = value;
     this.listener(value);
-  };
-  constructor(
-    private readonly source: Source<T>,
-    private readonly listener: (value: T) => void,
-    private last: T,
-  ) {}
-  invalidated() {
-    pending.add(this.job);
   }
   stop() {
+    if (!this.active) return;
     this.active = false;
-    pending.delete(this.job);
-    this.source.forget(this);
+    pending.delete(this);
+    this.source.forget(this.edge);
   }
 }
 
 // A writable value. It never tracks, so it carries no dependency list.
-class Source<T> implements Node {
+class Source<T> implements Node, ObserverList {
   version = 0;
-  observers: Set<Observer> | undefined = undefined;
+  head: Edge | undefined = undefined;
+  tail: Edge | undefined = undefined;
+  count = 0;
   constructor(
     public value: T,
     readonly equal: Equal<T>,
@@ -523,16 +623,15 @@ class Source<T> implements Node {
   }
 
   observerCount() {
-    return this.observers?.size ?? 0;
+    return this.count;
   }
 
   observe(observer: Observer) {
-    this.observers ??= new Set();
-    this.observers.add(observer);
+    return link(this, observer);
   }
 
-  forget(observer: Observer) {
-    this.observers?.delete(observer);
+  forget(edge: Edge) {
+    unlink(this, edge);
   }
 
   read(): T {
@@ -546,10 +645,10 @@ class Source<T> implements Node {
     this.value = next;
     this.version++;
     epoch++;
-    if (!this.observers?.size) return;
+    if (!this.count) return;
     depth++;
     try {
-      publish(this.observers);
+      publish(this);
     } finally {
       leave();
     }
@@ -557,7 +656,6 @@ class Source<T> implements Node {
 
   subscribe(listener: (value: T) => void, subscription: SubscribeOptions = {}) {
     const entry = new Listener(this, listener, this.value);
-    this.observe(entry);
     if (subscription.emitInitial) {
       try {
         untracked(() => listener(this.value));
@@ -572,10 +670,12 @@ class Source<T> implements Node {
 
 // A lazily derived value. Unobserved, it retains its inputs for version checks but they
 // do not retain it.
-class Computed<T> extends Tracker implements Node {
+class Computed<T> extends Tracker implements Node, ObserverList {
   version = 0;
   protected value: unknown = undefined;
-  private observers: Set<Observer> | undefined = undefined;
+  head: Edge | undefined = undefined;
+  tail: Edge | undefined = undefined;
+  count = 0;
 
   constructor(
     protected readonly derive: () => T,
@@ -603,11 +703,11 @@ class Computed<T> extends Tracker implements Node {
   invalidated() {
     if (this.flags & DIRTY) return;
     this.flags |= DIRTY;
-    publish(this.observers);
+    publish(this);
   }
 
   refresh() {
-    if (this.checked === epoch || (!(this.flags & DIRTY) && this.observers?.size)) return;
+    if (this.checked === epoch || (!(this.flags & DIRTY) && this.count)) return;
     if (this.flags & COMPUTING) this.cycle();
     this.flags |= COMPUTING;
     evaluating.push(this as Computed<unknown>);
@@ -660,16 +760,13 @@ class Computed<T> extends Tracker implements Node {
   }
 
   observe(observer: Observer) {
-    this.observers ??= new Set();
-    this.observers.add(observer);
+    const edge = link(this, observer);
     this.attach(true);
+    return edge;
   }
 
-  forget(observer: Observer) {
-    const observers = this.observers;
-    if (!observers) return;
-    observers.delete(observer);
-    if (!observers.size) this.attach(false);
+  forget(edge: Edge) {
+    if (unlink(this, edge) && !this.count) this.attach(false);
   }
 
   read(): T {
@@ -692,14 +789,21 @@ class Computed<T> extends Tracker implements Node {
   subscribe(listener: (value: T) => void, subscription: SubscribeOptions = {}) {
     let last: T;
     const read = () => this.read();
-    const reaction = new Reaction(() => {
-      if (!reaction.changed()) return;
-      const value = reaction.track(read);
-      if (!same(this.equal, last, value)) {
-        last = value;
-        listener(value);
-      }
-    });
+    // Closures rather than a subscription class: on V8 the class made deep chains about 25%
+    // slower, measured with benchmarks/signals-compare.ts.
+    const reaction: Reaction = new Reaction(
+      {
+        invalidate: () => {
+          if (!reaction.changed()) return;
+          const value = reaction.track(read);
+          if (!same(this.equal, last, value)) {
+            last = value;
+            listener(value);
+          }
+        },
+      },
+      false,
+    );
     try {
       last = reaction.track(read);
       if (subscription.emitInitial) untracked(() => listener(last));
@@ -712,17 +816,17 @@ class Computed<T> extends Tracker implements Node {
 
   protected written() {
     epoch++;
-    if (!this.observers?.size) return;
+    if (!this.count) return;
     depth++;
     try {
-      publish(this.observers);
+      publish(this);
     } finally {
       leave();
     }
   }
 
   observerCount() {
-    return this.observers?.size ?? 0;
+    return this.count;
   }
 }
 
@@ -958,3 +1062,14 @@ export function mergeSignals<T extends Record<string, unknown>>(
     equal: (a, b) => keys.every((key) => Object.is(a[key], b[key])),
   });
 }
+
+// V8 keeps an object shape (its hidden class) only while some object has it. When the last
+// signal of a shape is collected, every optimized function that embedded the shape is thrown
+// away, and the next graph pays to warm up again. That happens whenever a whole graph dies
+// at once: a finished server request, a test, an unmounted app. On Node it made the hot path
+// 2 to 5 times slower after each full collection. Keeping one live instance of every node,
+// observer and public signal shape stops it. JavaScriptCore is unaffected.
+const shapes = signal(0);
+shapes.subscribe(() => {});
+computed(() => shapes()).subscribe(() => {});
+linkedSignal({ source: shapes, computation: (value) => value }).subscribe(() => {});

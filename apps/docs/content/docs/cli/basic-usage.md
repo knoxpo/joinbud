@@ -1,0 +1,80 @@
+# Basic usage
+
+This page takes one web app from an empty folder to a server you can deploy, using each command in the order you meet it. The native equivalents are at the end.
+
+## Create
+
+```sh
+joinbud create my-app
+cd my-app
+bun install
+```
+
+[`create`](create.md) writes a counter app, a route file, a test, Vite and TypeScript configuration, and `AGENTS.md`. It never touches an existing directory.
+
+## Develop
+
+```sh
+joinbud dev
+```
+
+[`dev`](dev.md) starts Vite with the compiler plugin. Editing a component reloads it; editing a service replaces it in place and keeps the rest of the app running.
+
+## Check as you go
+
+```sh
+joinbud check
+```
+
+[`check`](check.md) regenerates the route contract, runs the framework rules and TypeScript, and prints every error as `file:line:column CODE message`. Run it after each change; your editor shows the same findings through [`joinbud lsp`](lsp.md).
+
+## Test
+
+```sh
+joinbud test
+```
+
+[`test`](test.md) runs the `test` script from `package.json`.
+
+## Build and look
+
+```sh
+joinbud build
+joinbud analyze
+joinbud preview
+```
+
+[`build`](build.md) checks, bundles into `dist` and verifies the result. [`analyze`](analyze.md) lists each file with its size and why it is included. [`preview`](preview.md) serves the build locally.
+
+## Ship
+
+```sh
+joinbud package --target bun --out release
+cd release
+bun server.ts
+```
+
+[`package`](package.md) copies the build into a standalone Bun server that serves your files and falls back to `index.html` for client-side routes.
+
+## The same loop for a desktop app
+
+```sh
+joinbud create my-desk --target native
+cd my-desk
+bun install --ignore-scripts
+joinbud doctor     # Node.js 24, Rust, graphics toolchain
+joinbud dev        # opens the window and watches
+joinbud check      # native analysis and TypeScript
+joinbud build      # a new generation under .joinbud/native
+joinbud run        # opens the last build
+```
+
+See [how a native app works](../native/how-it-works.md) for what each step does inside.
+
+## When something is wrong
+
+```sh
+joinbud doctor
+```
+
+[`doctor`](doctor.md) explains what is missing on this machine. `joinbud doctor --editor` explains why an editor extension does not start.

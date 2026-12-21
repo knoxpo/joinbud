@@ -52,6 +52,21 @@
         "vite": "8.4.2",
       },
     },
+    "apps/decorators": {
+      "name": "joinbud-decorators-fixture",
+      "dependencies": {
+        "@joinbud/decorators": "workspace:*",
+        "@joinbud/di": "workspace:*",
+        "@joinbud/resource": "workspace:*",
+        "@joinbud/router": "workspace:*",
+      },
+      "devDependencies": {
+        "@joinbud/bun": "workspace:*",
+        "@joinbud/vite": "workspace:*",
+        "typescript": "7.0.2",
+        "vite": "8.4.2",
+      },
+    },
     "apps/docs": {
       "name": "@joinbud/docs",
       "version": "0.0.0",
@@ -59,6 +74,7 @@
         "@joinbud/bun": "workspace:*",
         "@joinbud/compiler": "workspace:*",
         "@joinbud/compute": "workspace:*",
+        "@joinbud/decorators": "workspace:*",
         "@joinbud/devtools": "workspace:*",
         "@joinbud/di": "workspace:*",
         "@joinbud/forms": "workspace:*",
@@ -88,6 +104,7 @@
       },
       "devDependencies": {
         "@microsoft/tsdoc": "0.17.1",
+        "@preact/signals-core": "1.15.0",
         "@shikijs/core": "4.6.1",
         "@shikijs/engine-javascript": "4.6.1",
         "@shikijs/langs": "4.6.1",
@@ -178,6 +195,7 @@
       "name": "joinbud-editor",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/decorators": "workspace:*",
         "vscode-languageclient": "12.0.0",
       },
     },
@@ -189,6 +207,7 @@
       },
       "dependencies": {
         "@joinbud/compiler": "workspace:*",
+        "@joinbud/decorators": "workspace:*",
       },
     },
     "packages/compiler": {
@@ -203,6 +222,20 @@
         "@joinbud/signals": "workspace:*",
       },
     },
+    "packages/decorators": {
+      "name": "@joinbud/decorators",
+      "version": "0.4.0",
+      "bin": {
+        "joinbud-decorators": "./dist/cli.js",
+      },
+      "optionalDependencies": {
+        "@joinbud/decorators-darwin-arm64": "0.4.0",
+        "@joinbud/decorators-darwin-x64": "0.4.0",
+        "@joinbud/decorators-linux-arm64-gnu": "0.4.0",
+        "@joinbud/decorators-linux-x64-gnu": "0.4.0",
+        "@joinbud/decorators-win32-x64": "0.4.0",
+      },
+    },
     "packages/devtools": {
       "name": "@joinbud/devtools",
       "version": "0.4.0",
@@ -214,6 +247,7 @@
       "name": "@joinbud/di",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/decorators": "workspace:*",
         "@joinbud/signals": "workspace:*",
       },
     },
@@ -361,6 +395,7 @@
       "devDependencies": {
         "@joinbud/router": "workspace:*",
         "@types/react": "19.3.3",
+        "react-dom": "19.3.1",
       },
       "peerDependencies": {
         "@joinbud/router": "workspace:*",
@@ -374,6 +409,7 @@
       "name": "@joinbud/resource",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/decorators": "workspace:*",
         "@joinbud/signals": "workspace:*",
       },
     },
@@ -381,6 +417,7 @@
       "name": "@joinbud/router",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/decorators": "workspace:*",
         "@joinbud/di": "workspace:*",
       },
     },
@@ -416,6 +453,7 @@
       "version": "0.4.0",
       "dependencies": {
         "@joinbud/compiler": "workspace:*",
+        "@joinbud/decorators": "workspace:*",
         "magic-string": "1.4.5",
       },
       "peerDependencies": {
@@ -637,6 +675,8 @@
     "@joinbud/compiler": ["@joinbud/compiler@workspace:packages/compiler"],
 
     "@joinbud/compute": ["@joinbud/compute@workspace:packages/compute"],
+
+    "@joinbud/decorators": ["@joinbud/decorators@workspace:packages/decorators"],
 
     "@joinbud/devtools": ["@joinbud/devtools@workspace:packages/devtools"],
 
@@ -1483,6 +1523,8 @@
     "jiti": ["jiti@2.7.0", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="],
 
     "joinbud-compiler-consumer-fixture": ["joinbud-compiler-consumer-fixture@workspace:apps/compiled-routes"],
+
+    "joinbud-decorators-fixture": ["joinbud-decorators-fixture@workspace:apps/decorators"],
 
     "joinbud-editor": ["joinbud-editor@workspace:editors/vscode"],
 

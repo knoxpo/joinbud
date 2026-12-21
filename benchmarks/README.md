@@ -32,3 +32,16 @@ What the earlier runs showed, and what was changed. The `b-compute/2` run at `eb
 Browser timings: `bun run test:compute:browser --bench` times calls in each engine named in `COMPUTE_BROWSERS` (`chromium`, `firefox`, `webkit`; Chromium by default), for the Vite and the Bun build, and writes `test-results/compute-browser.json` (scenario `b-compute-browser/1`). It records the first call in milliseconds on a fresh page, and microseconds per call averaged over a loop for a tiny call, an average of 100,000 numbers and 2,000,000 rounds of mixing, each on the thread and in the worker. Browser clocks are too coarse to time one call. It has no raw observations or input hashes. The December 16, 2026 run (Chrome 159, Firefox 162, WebKit 27.2) is [archived](iteration-2.7/compute-browser.json) with a checksum: a tiny call takes 1 to 4 µs on the thread and 17 to 40 µs in the worker; the first call 2 to 6 ms.
 
 Limits: one machine. The paired rounds are Bun only; the browser figures are loop averages.
+
+## Signals against alien-signals and preact
+
+`benchmarks/signals-compare.ts` runs 15 workloads (the Kairo set from js-reactivity-benchmark, cellx, creation and a React-style render churn) on alien-signals, preact and joinbud. joinbud runs twice: through `subscribe`, which is the graph alone, and through a scoped `effect`, which adds the lifecycle scheduler. Every library must report the same checksum for a workload, so a fast wrong answer fails. Libraries interleave within each round; rows show the median of 9 rounds after 2 warm-ups, with the interquartile range as a share of the median.
+
+| Command                                                    | What it does                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `bun run bench:signals:compare`                            | Builds `@joinbud/signals`, prints the tables (JavaScriptCore)                                |
+| `bun run bench:signals:check`                              | Same, then fails if any joinbud/alien ratio exceeds `signals-compare.budget.ts` (runs in CI) |
+| `node --expose-gc benchmarks/signals-compare.ts [--check]` | V8; build the package first                                                                  |
+| `… --json <path>`                                          | Also writes medians and spreads as JSON                                                      |
+
+Budgets are ratios against alien measured in the same process, so machine speed cancels. Each budget is 1.5× the worst ratio of three runs measured on December 21, 2026 (Apple M5 Max, Bun 1.4.5 and Node 24.17.0), with a floor of 1.5×. They catch regressions; tighten them as the gap closes. V8 and JavaScriptCore have separate sections because the same code ranks differently on each. Each sample starts after a full collection, with the previous graph dead, as after a server request. On V8 that once cost joinbud 2–5× on its hot path, because the object shapes its optimized code relied on died with the graph; `graph.ts` now keeps one live instance of each shape.

@@ -1,0 +1,274 @@
+name: CI
+
+# Three checks on every PR: framework, cli and, when native code changes, native. The Windows
+# and Intel-Mac compute checks (platforms) run when compiler or compute code changes, on main,
+# weekly and on demand. A newer push to the same branch cancels the older run.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      native: ${{ steps.paths.outputs.native }}
+      platforms: ${{ steps.paths.outputs.platforms }}
+    steps:
+      - id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then
+            echo "native=true" >> "$GITHUB_OUTPUT"
+            echo "platforms=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only)
+          shared='^(package\.json|bun\.lock|tsconfig\.json|LICENSE-.*|\.github/workflows/ci\.yml)$'
+          native="$shared|^packages/(native[^/]*|di|forms|react|router|signals)/|^scripts/[^/]*native|^tests/(fixtures/)?native/"
+          platforms="$shared|^(Cargo\.(toml|lock)|rust-toolchain\.toml)$|^(compute|crates|editors)/|^packages/compute|^scripts/compute"
+          has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
+          echo "native=$(has "$native")" >> "$GITHUB_OUTPUT"
+          echo "platforms=$(has "$platforms")" >> "$GITHUB_OUTPUT"
+
+  framework:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          # benchmarks/records.ts re-hashes inputs at each dataset's recorded source commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: framework-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'bun.lock', 'rust-toolchain.toml') }}
+          restore-keys: framework-${{ runner.os }}-
+      - name: Install locked JS dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Add the WASM target the compute builds need, and static Linux for the cross-build test
+        run: rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
+      - name: Build baseline and native compiler
+        run: bun run build
+      - name: Format, lint, typecheck, unit tests, benchmark archive, examples and docs (PRD 22.3)
+        run: bun run quality
+      - name: Compiler report
+        run: bun run analyze
+      - name: Generate and recheck route contracts
+        run: bun run routes:generate && bun run routes:check
+      - name: Browser suites in Chrome (React, hydration, forms, routing, streaming, RSC, compiler, compute)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          bun run test:browser
+          bun run test:react
+          bun run test:forms
+          bun run test:routing
+          bun run test:streaming
+          bun run test:rsc
+          bun run test:compiler-browser
+          bun run test:compute:browser
+          bun apps/compiled-routes/verify-route-hmr.mts
+      - name: Compute in Firefox and WebKit
+        run: bun x playwright-core install --with-deps firefox webkit && COMPUTE_BROWSERS=firefox,webkit bun run test:compute:browser
+      - name: Measure incremental browser bundles
+        run: bun run bench:sizes
+      - name: Signal graph within its ratio budget against alien-signals
+        run: bun run bench:signals:check
+      - name: Check workspace cleanliness
+        run: test -z "$(git status --porcelain --untracked-files=all)"
+
+  cli:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cli-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'bun.lock', 'rust-toolchain.toml') }}
+          restore-keys: cli-${{ runner.os }}-
+      - name: Install locked JS dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build baseline and native compiler
+        run: bun run build
+      - name: Verify staged native tools with a clean local consumer
+        run: bun run build:native-tools
+      - name: Install and exercise a local scaffolded consumer
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun run test:cli
+      - name: Check workspace cleanliness
+        run: test -z "$(git status --porcelain --untracked-files=all)"
+
+  native:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.17.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: native-${{ runner.os }}-${{ hashFiles('bun.lock', 'packages/native*/host/Cargo.lock') }}
+          restore-keys: native-${{ runner.os }}-
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - name: Install locked JoinBud workspaces
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Verify the compiler, renderer and editor diagnostics
+        run: bun run test:native
+      - name: Verify packed external consumers and web coexistence (desktop packages)
+        run: bun run verify:native
+      - name: Pack the versioned packages and verify them in desktop and headless consumers
+        run: bun scripts/native-stage3.mjs --destination dist/native/stage3 --verify=all
+      - name: Verify the pinned Rust hosts
+        run: |
+          cargo test --locked --manifest-path packages/native/host/Cargo.toml
+          cargo test --locked --manifest-path packages/native-server/host/Cargo.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: joinbud-native
+          path: dist/native/
+          if-no-files-found: error
+
+  # PRD: Windows is claimed only while native tooling and the process lifecycle pass here.
+  platforms-windows:
+    needs: changes
+    if: needs.changes.outputs.platforms == 'true'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: platforms-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: platforms-${{ runner.os }}-
+      - name: Install locked JS dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Add the WASM target the compute builds need
+        run: rustup target add wasm32-unknown-unknown
+      - name: Build the native compiler and the packages
+        run: cargo build --locked -p joinbud-compiler && bun run build:packages
+      - name: Rust compute crates
+        run: cargo test --locked --manifest-path compute/Cargo.toml
+      - name: Compute contract, build, worker, process, resource and hot replacement
+        run: bun test tests/compute-contract.test.ts tests/compute-build.test.ts tests/compute-worker.test.ts tests/compute-process.test.ts tests/compute-resource.test.ts tests/compute-hmr.test.ts
+
+  # What only a Mac can check: Safari itself, Binaryen's own macOS build, a build for Linux,
+  # and the language server inside VS Code.
+  # The Intel pool, as in the release workflow: Apple-silicon runners are often out of capacity.
+  platforms-macos:
+    needs: changes
+    if: needs.changes.outputs.platforms == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: platforms-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: platforms-${{ runner.os }}-
+      - name: Install locked JS dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Add the WASM target and static Linux as a foreign target
+        run: rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
+      # Homebrew has no bottles for Intel macOS and builds Binaryen from source for half an hour.
+      - name: Install Binaryen
+        run: |
+          file=binaryen-version_134.a-x86_64-macos.tar.gz
+          curl -fsSL -o "$RUNNER_TEMP/$file" "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/$file"
+          echo "d79456af91d338282f04bce729445c84da569442b91fb1f0eab2c94175ed99ac  $RUNNER_TEMP/$file" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/binaryen"
+          tar -xzf "$RUNNER_TEMP/$file" --strip-components=1 -C "$RUNNER_TEMP/binaryen"
+          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/binaryen/bin/wasm-opt" --version
+      - name: Build the native compiler, the CLI and the packages
+        run: cargo build --locked -p joinbud-compiler -p joinbud-cli && bun run build:packages
+      - name: Compute builds with Binaryen and foreign targets; Bun builds
+        run: bun test tests/compute-build.test.ts tests/compiler-bun.test.ts && cargo test --locked -p joinbud-cli compute
+      - name: Exercise compute in Safari
+        run: sudo safaridriver --enable && COMPUTE_BROWSERS=safari bun run test:compute:browser
+      - name: Rust compute diagnostics inside VS Code
+        run: |
+          brew install --cask visual-studio-code
+          # Nobody is at the runner to answer the "downloaded from the Internet" prompt of a first
+          # launch. The download stays signed and notarized; only the prompt is skipped.
+          xattr -dr com.apple.quarantine "/Applications/Visual Studio Code.app"
+          code="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+          "$code" --extensions-dir .tools/editors/vscode-extensions --install-extension biomejs.biome
+          VSCODE_CLI="$code" bun run test:editor:vscode
+      - name: Keep the screen when a step fails
+        if: failure()
+        run: screencapture -x "$RUNNER_TEMP/screen.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: platforms-macos-screen
+          path: ${{ runner.temp }}/screen.png

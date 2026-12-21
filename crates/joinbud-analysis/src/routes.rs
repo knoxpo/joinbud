@@ -35,6 +35,8 @@ pub struct Route {
     pub id: Literal,
     /// Effective pattern including inline parent paths.
     pub path: String,
+    /// Path exactly as authored on this declaration.
+    pub pattern: String,
     /// Parent-owned outlet, defaulting to primary.
     pub outlet: String,
     /// Query keys declared here or inherited from inline parents.
@@ -240,6 +242,7 @@ fn declarations(
             id: id.clone(),
             lazy_ancestors: Vec::new(),
             path: format!("/{path}"),
+            pattern: pattern.value.clone(),
             outlet: field_literal(&fields, "outlet").map_or_else(|| "primary".into(), |v| v.value),
             query: query.clone(),
             docs,
@@ -558,6 +561,8 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
 }
 
 pub(crate) fn inspect(file: &Path, source: &str) -> Module {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),
@@ -853,6 +858,8 @@ pub(crate) fn index(modules: BTreeMap<PathBuf, Module>) -> Catalog {
 /// # Errors
 /// Returns an explanation when syntax, structural ownership or the exported shape cannot be verified.
 pub fn companion_id(file: &Path, source: &str) -> Result<Option<String>, String> {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),
@@ -913,6 +920,8 @@ pub fn companion_id(file: &Path, source: &str) -> Result<Option<String>, String>
 /// # Errors
 /// Fails when the module is invalid or a component loader cannot obtain its default export.
 pub fn check_page(file: &Path, source: &str) -> Result<(), String> {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),

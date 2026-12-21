@@ -32,7 +32,9 @@ writeFileSync(
   join(out, 'tsconfig.json'),
   JSON.stringify({ extends: '../../tsconfig.json', include: ['*.ts', '*.tsx'] }),
 );
-const result = Bun.spawnSync(['bun', 'x', 'tsc', '-p', join(out, 'tsconfig.json')], {
+// The pages show `@decorator` functions, so check them as written through the decorators CLI.
+const cli = join(docs, '../../packages/decorators/dist/cli.js');
+const result = Bun.spawnSync(['bun', cli, 'typecheck', '-p', join(out, 'tsconfig.json')], {
   stdout: 'inherit',
   stderr: 'inherit',
 });
