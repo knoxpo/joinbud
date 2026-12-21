@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "delta-analysis"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",

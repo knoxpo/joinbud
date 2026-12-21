@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/delta-vue",
-  "version": "0.0.0",
+  "version": "0.4.0",
   "description": "Vue bindings for @joinbud/delta: expose Delta signals as read-only Vue refs.",
   "license": "MIT OR Apache-2.0",
   "repository": {

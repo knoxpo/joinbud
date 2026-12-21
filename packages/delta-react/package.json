@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/delta-react",
-  "version": "0.0.0",
+  "version": "0.4.0",
   "description": "React bindings for @joinbud/delta: read signals and collections through useSyncExternalStore.",
   "license": "MIT OR Apache-2.0",
   "repository": {

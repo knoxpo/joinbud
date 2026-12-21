@@ -1,7 +1,7 @@
 import { batch, recorded } from './graph.js';
 
 /**
- * Experimental. Apply synchronous writes atomically: if `change` throws, every signal, store,
+ * Apply synchronous writes atomically: if `change` throws, every signal, store,
  * atom and collection write it made is undone and nothing is published.
  *
  * Writes are applied as they happen, so reads inside see them, including derived values and
@@ -14,6 +14,8 @@ import { batch, recorded } from './graph.js';
  * @typeParam T - Callback result; a thenable is rejected and rolled back.
  * @param change - Synchronous reads and writes. Transactions do not nest.
  * @returns The callback result.
+ * @experimental Shipped and supported, but its contract may still change in a minor release.
+ *   Known limit: after a rollback an effect whose inputs were touched can run once more.
  */
 export function transaction<T>(change: () => T): T {
   return batch(() => {
