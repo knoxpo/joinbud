@@ -55,7 +55,7 @@ Signals are the base layer. Everything that holds changing state, including form
 
 Dependency injection organizes that state into services. An injector owns the services it constructs and gives each one a lifecycle: pure construction first, then activation for external work, then disposal. Injectors nest, so a feature or a route can have its own instances while sharing application-wide ones.
 
-The React adapter connects both to components. `InjectionProvider` creates or exposes an injector, `useInject` resolves services, and `useSignalValue` subscribes a component to exactly the signals it shows.
+The React adapter connects both to components. `withProviders` and `InjectionProvider` give a subtree its own injector, `useInject` resolves services (root services need no provider in the browser), and `useSignalValue` subscribes a component to exactly the signals it shows.
 
 Forms, resources and the router build on these layers. A form is a tree of signal-backed nodes. A resource is a cancellable read that runs only while its owner is active. Each matched route gets a child injector, so route-scoped services live exactly as long as the route.
 

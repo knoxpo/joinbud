@@ -12,6 +12,8 @@ You need a provider whenever a key has no default binding:
 
 A `providedIn: 'root'` service needs no provider for its default, shared instance.
 
+Provider lists go in `createInjector({ providers })`, `injector.createChild({ providers })`, `<InjectionProvider providers={…}>` and [`withProviders(providers, Component)`](react.md#providers-on-a-component).
+
 ## Provider kinds
 
 An injector's `providers` array accepts four forms:
@@ -52,6 +54,10 @@ Listing a second single provider for the same key throws `Duplicate provider`. T
 The replacement must come after the provider it replaces, in the same `providers` array. It is type-checked like any other provider. You cannot override a contribution to a multi token; add or leave out contributions instead.
 
 To provide a different value in a child, you do not need `override`: a child's provider shadows its parent's. See [Injector hierarchy](hierarchy.md).
+
+## Keys that are never provided
+
+[`joinbud check`](../cli/check.md) and the [editor](../editors/index.md) report `JB-DI-005` for an explicit service or token that some code injects, with `inject`, `useInject` or `injector.get`, but no provider list in the app mentions. The check follows imports, re-exports, spread arrays and `serviceOf`. It never reports a `providedIn: 'root'` service, and it stays silent when a provider list is built at run time, because it cannot prove what such a list contains.
 
 ## Pitfalls
 

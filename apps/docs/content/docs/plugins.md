@@ -4,13 +4,14 @@ Joinbud's packages run as plain JavaScript with no build step beyond TypeScript.
 
 ## Which one you need
 
-| You want                                         | Use                                            | Install                                                     |
-| ------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------- |
-| The default web setup, with Fast Refresh and HMR | [Vite plugin](vite.md), `@joinbud/vite`        | `@joinbud/vite @joinbud/compiler vite @vitejs/plugin-react` |
-| One tool for install, test and bundle            | [Bun plugin](bun.md), `@joinbud/bun`           | `@joinbud/bun @joinbud/compiler`                            |
-| To know what the compiler does to your code      | [Compiler](compiler.md)                        | Comes with either plugin                                    |
-| To call Rust from TypeScript                     | [Rust compute](compute.md), `@joinbud/compute` | A Rust toolchain and the `compute` option                   |
-| Diagnostics and completions while you type       | [Editors](editors/index.md)                    | The `joinbud` CLI and an editor extension                   |
+| You want                                         | Use                                                | Install                                                     |
+| ------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------- |
+| The default web setup, with Fast Refresh and HMR | [Vite plugin](vite.md), `@joinbud/vite`            | `@joinbud/vite @joinbud/compiler vite @vitejs/plugin-react` |
+| One tool for install, test and bundle            | [Bun plugin](bun.md), `@joinbud/bun`               | `@joinbud/bun @joinbud/compiler`                            |
+| To know what the compiler does to your code      | [Compiler](compiler.md)                            | Comes with either plugin                                    |
+| To call Rust from TypeScript                     | [Rust compute](compute.md), `@joinbud/compute`     | A Rust toolchain and the `compute` option                   |
+| Decorators on plain functions                    | [Decorators](decorators.md), `@joinbud/decorators` | `@joinbud/decorators`; any Vite or Bun project              |
+| Diagnostics and completions while you type       | [Editors](editors/index.md)                        | The `joinbud` CLI and an editor extension                   |
 
 `joinbud create` writes the Vite setup for you. Pick Bun with `--bundler bun` or `"joinbud": { "bundler": "bun" }` in `package.json`.
 

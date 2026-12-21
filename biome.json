@@ -19,7 +19,22 @@
       "!!benchmarks/desktop/macos-arm64.json",
       "!!benchmarks/routing/macos-arm64.json",
       "!!apps/docs/content/figures/*.svg",
-      "!!apps/decorators/src/users.ts"
+      "!!apps/decorators/src/users.ts",
+      "!!apps/docs/examples/cart-joinbud.tsx",
+      "!!apps/docs/examples/decorators-joinbud.tsx",
+      "!!apps/docs/examples/decorators-runtime.ts",
+      "!!apps/docs/examples/di-context.ts",
+      "!!apps/docs/examples/di-hierarchy.ts",
+      "!!apps/docs/examples/di-lifecycle.ts",
+      "!!apps/docs/examples/di-providers.ts",
+      "!!apps/docs/examples/di-react-scopes.tsx",
+      "!!apps/docs/examples/di-react.tsx",
+      "!!apps/docs/examples/di-testing.ts",
+      "!!apps/docs/examples/di-tokens.ts",
+      "!!apps/docs/examples/feature.tsx",
+      "!!apps/docs/examples/injector.ts",
+      "!!apps/docs/examples/state-store-services.tsx",
+      "!!apps/docs/src/scopes.tsx"
     ]
   },
   "overrides": [

@@ -20,7 +20,7 @@ A service with `providedIn: null` binds nowhere by default. Each injector that l
 
 ::example state-store-services#per-screen
 
-In React, each `InjectionProvider` that lists the service owns one store. Without React, a child injector stands for the screen:
+In React, each component that lists the service with `withProviders` owns one store. Without React, a child injector stands for the screen:
 
 ::tabs React=state-store-services#screen-react | Without React=state-store-services#screen-plain
 
@@ -62,10 +62,10 @@ The store itself keeps working after disposal, because it is plain data. What st
 - **Returning the raw store.** Any component could then patch any key. Return selections and named actions.
 - **Starting work in the factory.** A factory can run for a render React later throws away. Start subscriptions, timers and requests in `onActivate`.
 - **A per-screen store with `providedIn: 'root'`.** Every screen would share one instance. Use `providedIn: null` and list it where each screen starts.
-- **Listing the providers array inline.** `InjectionProvider` compares `providers` by identity. Define the array outside the component.
+- **Listing the providers array inline.** `InjectionProvider` compares `providers` by identity. Use `withProviders`, or define the array outside the component.
 
 ## API reference
 
-- [`service`](/docs/api/di/service), [`token`](/docs/api/di/token), [`inject`](/docs/api/di/inject), [`onActivate`](/docs/api/di/onActivate), [`onDispose`](/docs/api/di/onDispose)
-- [`InjectionProvider`](/docs/api/react/InjectionProvider), [`useInject`](/docs/api/react/useInject), [`useSignalValue`](/docs/api/react/useSignalValue)
+- [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf), [`token`](/docs/api/di/token), [`inject`](/docs/api/di/inject), [`onActivate`](/docs/api/di/onActivate), [`onDispose`](/docs/api/di/onDispose)
+- [`withProviders`](/docs/api/react/withProviders), [`InjectionProvider`](/docs/api/react/InjectionProvider), [`useInject`](/docs/api/react/useInject), [`useSignalValue`](/docs/api/react/useSignalValue)
 - [`store`](/docs/api/store/store), [`inspectRuntime`](/docs/api/devtools/inspectRuntime)

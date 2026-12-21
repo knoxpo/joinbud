@@ -52,7 +52,7 @@ Rendering only builds the service. The load starts when React commits and the `I
 
 ## Sharing and scoping
 
-- List the service in a screen's `InjectionProvider` to give each mounted screen its own resource, as above.
+- List the service with `withProviders` on a screen, or in its `InjectionProvider`, to give each mounted screen its own resource.
 - Use `providedIn: 'root'` to share one resource across the whole app, such as the signed-in user's profile.
 - Every component that resolves the same instance reads the same signals, so the data loads once.
 
@@ -69,7 +69,7 @@ Rendering only builds the service. The load starts when React commits and the `I
 - **Creating a resource in a component.** It would be created again on every render and never owned. Create it in a service.
 - **Starting the load in the factory.** Call `activate()` in `onActivate`, not in the factory, or a discarded render can start a request.
 - **Reading `value()` without subscribing.** `products.value()` in render returns the current value but does not re-render on change. Use `useSignalValue`, or `useRenderValue` for a calculation over several signals.
-- **Inline providers.** Define the providers array outside the component, because `InjectionProvider` compares it by identity.
+- **Inline providers.** `InjectionProvider` compares the providers array by identity. Use `withProviders`, or define the array outside the component.
 
 ## API reference
 

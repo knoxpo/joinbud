@@ -13,10 +13,11 @@
   "dependencies": {
     "@joinbud/bun": "workspace:*",
     "@joinbud/compiler": "workspace:*",
+    "@joinbud/compute": "workspace:*",
+    "@joinbud/decorators": "workspace:*",
     "@joinbud/devtools": "workspace:*",
     "@joinbud/di": "workspace:*",
     "@joinbud/forms": "workspace:*",
-    "@joinbud/compute": "workspace:*",
     "@joinbud/http": "workspace:*",
     "@joinbud/interop": "workspace:*",
     "@joinbud/native-api": "workspace:*",

@@ -41,7 +41,7 @@ const tasks: Record<string, () => void> = {
   typecheck() {
     packages();
     run('bun', 'run', 'tsc', '-p', 'tsconfig.json');
-    run('bun', 'run', 'tsc', '-p', 'apps/docs/tsconfig.json');
+    run('bun', 'packages/decorators/dist/cli.js', 'typecheck', '-p', 'apps/docs/tsconfig.json');
     // Decorated functions are not valid TypeScript; the package's own command checks them.
     run(
       'bun',
@@ -86,10 +86,11 @@ const tasks: Record<string, () => void> = {
   'examples:check'() {
     native();
     packages();
-    run('bun', 'run', 'tsc', '-p', 'apps/docs/tsconfig.json');
+    run('bun', 'packages/decorators/dist/cli.js', 'typecheck', '-p', 'apps/docs/tsconfig.json');
     const files = [...new Bun.Glob('apps/docs/examples/*.{ts,tsx}').scanSync('.')].sort();
     if (files.length === 0) throw new Error('No runnable API examples');
-    for (const file of files) run('bun', file);
+    for (const file of files)
+      run('bun', '--preload', './packages/decorators/dist/register.js', file);
     run('bun', 'apps/docs/scripts/teaching-check.ts');
   },
   'docs:check'() {

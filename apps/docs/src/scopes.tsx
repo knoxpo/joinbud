@@ -1,5 +1,5 @@
-import { createInjector, inject, onActivate, onDispose, service, token } from '@joinbud/di';
-import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
+import { createInjector, inject, injectable, onActivate, onDispose, serviceOf, token } from '@joinbud/di';
+import { InjectionProvider, useInject, useSignalValue, withProviders } from '@joinbud/react';
 import { computed, type ReadonlySignal, signal, type WritableSignal } from '@joinbud/signals';
 import * as preact from '@preact/signals-core';
 import {
@@ -86,48 +86,48 @@ function required<T>(value: T | null): T {
 
 const WorkspaceName = token<WorkspaceId>('WorkspaceName');
 const EditorSlot = token<Slot>('EditorSlot');
-const Workspace = service(
-  () => {
-    const name = inject(WorkspaceName);
-    const drafts = signal<ReadonlySignal<number>[]>([]);
-    const total = computed(() => {
-      bump('joinbud', 'derive');
-      return drafts().reduce((sum, draft) => sum + draft(), 0);
-    });
-    /** Adds a draft's word count to this workspace; returns its removal. */
-    const add = (count: ReadonlySignal<number>) => {
-      drafts.update((list) => [...list, count]);
-      return () => drafts.update((list) => list.filter((entry) => entry !== count));
+// Neither service has `providedIn`: each exists only where a provider lists it.
+@injectable()
+function createWorkspace() {
+  const name = inject(WorkspaceName);
+  const drafts = signal<ReadonlySignal<number>[]>([]);
+  const total = computed(() => {
+    bump('joinbud', 'derive');
+    return drafts().reduce((sum, draft) => sum + draft(), 0);
+  });
+  /** Adds a draft's word count to this workspace; returns its removal. */
+  const add = (count: ReadonlySignal<number>) => {
+    drafts.update((list) => [...list, count]);
+    return () => drafts.update((list) => list.filter((entry) => entry !== count));
+  };
+  return { name, total, add };
+}
+const Workspace = serviceOf(createWorkspace);
+
+@injectable()
+function createDraft() {
+  // Resolved from the nearest injector that provides it: this editor's own workspace.
+  const workspace = inject(Workspace);
+  const slot = inject(EditorSlot);
+  const text = signal('');
+  const count = computed(() => {
+    bump('joinbud', 'derive');
+    return words(text());
+  });
+  onActivate(() => {
+    const leave = workspace.add(count);
+    const stop = input[slot].subscribe((next) => text.set(next));
+    log('joinbud', `Draft ${label(slot)} joined Workspace ${workspace.name}`);
+    return () => {
+      stop();
+      leave();
+      log('joinbud', `Draft ${label(slot)} left Workspace ${workspace.name}`);
     };
-    return { name, total, add };
-  },
-  { name: 'Workspace' },
-);
-const Draft = service(
-  () => {
-    // Resolved from the nearest injector that provides it: this editor's own workspace.
-    const workspace = inject(Workspace);
-    const slot = inject(EditorSlot);
-    const text = signal('');
-    const count = computed(() => {
-      bump('joinbud', 'derive');
-      return words(text());
-    });
-    onActivate(() => {
-      const leave = workspace.add(count);
-      const stop = input[slot].subscribe((next) => text.set(next));
-      log('joinbud', `Draft ${label(slot)} joined Workspace ${workspace.name}`);
-      return () => {
-        stop();
-        leave();
-        log('joinbud', `Draft ${label(slot)} left Workspace ${workspace.name}`);
-      };
-    });
-    onDispose(() => log('joinbud', `Draft ${label(slot)} disposed`));
-    return { text, count };
-  },
-  { name: 'Draft' },
-);
+  });
+  onDispose(() => log('joinbud', `Draft ${label(slot)} disposed`));
+  return { text, count };
+}
+const Draft = serviceOf(createDraft);
 /** The app's own root injector: it provides neither service. */
 const app = createInjector();
 app.activate();
@@ -164,15 +164,23 @@ function JoinbudTotal() {
     </Box>
   );
 }
-function JoinbudWorkspace({ id, children }: { id: WorkspaceId; children: ReactNode }) {
+// One component per workspace and per editor, each with its providers fixed at load. The body
+// reads which workspace or slot it is from the injector that its providers created.
+function JoinbudWorkspaceBody({ children }: { children: ReactNode }) {
   return (
-    <InjectionProvider providers={workspaceProviders[id]}>
-      <Box name={`Workspace ${id}`} className="jb-scope">
-        <JoinbudTotal />
-        {children}
-      </Box>
-    </InjectionProvider>
+    <Box name={`Workspace ${useInject(WorkspaceName)}`} className="jb-scope">
+      <JoinbudTotal />
+      {children}
+    </Box>
   );
+}
+const joinbudWorkspaces = {
+  '1': withProviders(workspaceProviders['1'], JoinbudWorkspaceBody),
+  '2': withProviders(workspaceProviders['2'], JoinbudWorkspaceBody),
+};
+function JoinbudWorkspace({ id, children }: { id: WorkspaceId; children: ReactNode }) {
+  const Scope = joinbudWorkspaces[id];
+  return <Scope>{children}</Scope>;
 }
 function JoinbudText() {
   return (
@@ -188,15 +196,23 @@ function JoinbudCount() {
     </Box>
   );
 }
-function JoinbudEditor({ slot }: { slot: Slot }) {
+function JoinbudEditorBody() {
   return (
-    <InjectionProvider providers={editorProviders[slot]}>
-      <Box name={`Editor ${label(slot)}`} className="jb-scope">
-        <JoinbudText />
-        <JoinbudCount />
-      </Box>
-    </InjectionProvider>
+    <Box name={`Editor ${label(useInject(EditorSlot))}`} className="jb-scope">
+      <JoinbudText />
+      <JoinbudCount />
+    </Box>
   );
+}
+const joinbudEditors = {
+  '1A': withProviders(editorProviders['1A'], JoinbudEditorBody),
+  '1B': withProviders(editorProviders['1B'], JoinbudEditorBody),
+  '2A': withProviders(editorProviders['2A'], JoinbudEditorBody),
+  '2B': withProviders(editorProviders['2B'], JoinbudEditorBody),
+};
+function JoinbudEditor({ slot }: { slot: Slot }) {
+  const Scope = joinbudEditors[slot];
+  return <Scope />;
 }
 function JoinbudRoot({ children }: { children: ReactNode }) {
   return <InjectionProvider injector={app}>{children}</InjectionProvider>;

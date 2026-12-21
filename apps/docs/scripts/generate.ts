@@ -73,8 +73,10 @@ const exampleTopics: Record<string, string[]> = {
     'di-lifecycle',
     'di-context',
     'di-react',
+    'di-react-scopes',
     'di-testing',
   ],
+  Decorators: ['decorators-runtime', 'decorators-tooling', 'decorators-joinbud'],
   Forms: [
     'forms',
     'contact-fields',
@@ -192,7 +194,10 @@ const modules: Record<string, { topics: string[]; packages: string[] }> = {
       'native-vite',
     ],
   },
-  Plugins: { topics: ['Compiler', 'Compute'], packages: ['vite', 'bun', 'compiler', 'compute'] },
+  Plugins: {
+    topics: ['Compiler', 'Compute', 'Decorators'],
+    packages: ['vite', 'bun', 'compiler', 'compute', 'decorators'],
+  },
 };
 const moduleEntries = Object.entries(modules);
 for (const topic of Object.keys(exampleTopics))
@@ -466,6 +471,11 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/vite/hmr': 'Hot replacement descriptors for the Vite plugin.',
   '@joinbud/bun': 'The Bun bundler plugin and production build.',
   '@joinbud/bun/serve': "The plugin for Bun's development server.",
+  '@joinbud/decorators': 'Decorators on plain functions: define, apply and read them.',
+  '@joinbud/decorators/lower': 'Lower decorated functions for a bundler, with a source map.',
+  '@joinbud/decorators/vite': 'The Vite plugin for decorated functions.',
+  '@joinbud/decorators/bun': 'The Bun plugin for decorated functions.',
+  '@joinbud/decorators/typecheck': "Type-check decorated functions with the project's own tsc.",
   '@joinbud/devtools': 'Runtime inspection and hot service replacement.',
   '@joinbud/workspace':
     'Workspaces, split panes and tabs, with history, shortcuts and persistence.',

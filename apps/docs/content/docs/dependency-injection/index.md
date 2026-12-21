@@ -20,22 +20,24 @@ Four ideas build on each other:
 
 | Idea         | What it is                                                                          | Created with                         |
 | ------------ | ----------------------------------------------------------------------------------- | ------------------------------------ |
-| **Token**    | A key that names a value and its type. A service is a token that can build itself.  | `token`, `service`                   |
+| **Token**    | A key that names a value and its type. A service is a token that can build itself.  | `token`; services with `@injectable` |
 | **Provider** | A rule that tells an injector how to produce the value for a key.                   | an entry in `providers`              |
 | **Injector** | A container that looks up providers, builds values and caches them.                 | `createInjector`, `createChild`      |
 | **Owner**    | The injector that registered the provider. It holds the instance and its lifecycle. | the injector where the binding lives |
 
 A request for a key starts at one injector and walks up toward the root until it finds a provider. The injector that holds that provider is the owner: it runs the factory, caches the instance and later starts, stops and disposes it.
 
-Here is an API URL token and a shared API client service:
+A service is a function marked `@injectable`. The injector calls it once per owner and caches what it returns; `serviceOf` gives you the key to ask for it with. With `providedIn: 'root'` a service is shared by the whole application and needs no provider anywhere, which also makes it the natural home for configuration with a default:
 
 ::example injector#define
 
-A service is plain TypeScript, so the same service works in React and without it. Here is a todo list for one screen:
+Decorators on functions need the [decorators plugin](../decorators.md) in your Vite or Bun config. Without it, write the same service with [`service(factory, options)`](tokens-and-services.md#without-the-decorator); the two are interchangeable.
+
+A service is plain TypeScript, so the same service works in React and without it. Here is a todo list for one screen. Without `providedIn`, each screen that lists it gets its own:
 
 ::example feature#service
 
-In React, a screen that lists the service in an `InjectionProvider` gets its own instance, and components below it resolve it with `useInject`. Without React, an injector you create owns the instance:
+In React, `withProviders` gives a component its own injector, and every component it renders resolves the service with `useInject`. Root services need no provider at all in the browser. Without React, an injector you create owns the instance:
 
 ::tabs React=feature#components | Without React=feature#headless
 
@@ -43,7 +45,7 @@ Each mounted `TodoScreen` gets its own `TodoList`. `useInject` never subscribes 
 
 ## A typical hierarchy
 
-An application usually has one root injector and a child injector per screen, route or feature. Shared services live in the root. Per-screen services live in the child that lists them.
+An application has one root injector and a child injector per screen, route or feature. Shared services live in the root, which in the browser exists without you creating it. Per-screen services live in the child that lists them: a `withProviders` component, an `InjectionProvider` or a `createChild` call.
 
 ```mermaid
 flowchart TD
@@ -75,20 +77,22 @@ Resolution is separate from activation. A service can be built without starting 
 - [Injector hierarchy](hierarchy.md): parents and children, where an instance lives, lookup options.
 - [Lifecycle](lifecycle.md): `onActivate`, `onDispose`, staged resolution and disposal order.
 - [Injection context](injection-context.md): where `inject` works, and `runInInjectionContext`.
-- [DI in React](react.md): `InjectionProvider`, `useInject` and component versus service lifecycles.
+- [DI in React](react.md): `withProviders`, `InjectionProvider`, `useInject`, root services without a provider, and component versus service lifecycles.
 - [Testing](testing.md): fakes, `override` and driving lifecycles by hand.
+- [Decorators](../decorators.md): `@injectable` and `serviceOf`, to write a service as a decorated function.
 
 ## Guidelines
 
+- Write services as `@injectable` functions and export their `serviceOf` key next to them.
 - Keep factories pure and synchronous. Do network and timer work in `onActivate`.
 - Call `inject` only during construction. Store what you need on the service instead of injecting later.
-- Use `providedIn: 'root'` for application-wide services and explicit providers for per-screen or per-route instances.
+- Use `providedIn: 'root'` for application-wide services and configuration defaults; they need no provider. Use explicit providers, usually `withProviders`, for per-screen or per-route instances.
 - Give each server request its own root injector. See [Server rendering](../rendering/index.md).
 
 ## API reference
 
 - [`createInjector`](/docs/api/di/createInjector), [`Injector`](/docs/api/di/Injector), [`InjectorOptions`](/docs/api/di/InjectorOptions)
-- [`token`](/docs/api/di/token), [`service`](/docs/api/di/service), [`ServiceOptions`](/docs/api/di/ServiceOptions)
+- [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf), [`token`](/docs/api/di/token), [`service`](/docs/api/di/service), [`ServiceOptions`](/docs/api/di/ServiceOptions)
 - [`inject`](/docs/api/di/inject), [`runInInjectionContext`](/docs/api/di/runInInjectionContext)
 - [`onActivate`](/docs/api/di/onActivate), [`onDispose`](/docs/api/di/onDispose)
 - [`override`](/docs/api/di/override), [`Provider`](/docs/api/di/Provider)

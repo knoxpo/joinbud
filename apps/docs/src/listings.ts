@@ -833,8 +833,8 @@ export default function App() {
 
 const scopes: Record<Strategy, Line[]> = {
   joinbud: listing(`
-import { inject, onActivate, service, token } from '@joinbud/di';
-import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
+import { inject, injectable, onActivate, serviceOf, token } from '@joinbud/di';
+import { useInject, useSignalValue, withProviders } from '@joinbud/react';
 import { computed, type ReadonlySignal, signal } from '@joinbud/signals';
 import { type ReactNode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -843,32 +843,30 @@ const words = (text: string) => text.split(/\\s+/).filter(Boolean).length;
 const WorkspaceName = token<string>('WorkspaceName');
 
 // Neither service is provided at the app root: each lives in the scope that provides it.
-const Workspace = service(
-  () => {
-    const name = inject(WorkspaceName);
-    const drafts = signal<ReadonlySignal<number>[]>([]);
-    const total = computed(() => drafts().reduce((sum, draft) => sum + draft(), 0)); «text»
-    const add = (count: ReadonlySignal<number>) => {
-      drafts.update((list) => [...list, count]);
-      return () => drafts.update((list) => list.filter((entry) => entry !== count));
-    };
-    return { name, total, add };
-  },
-  { name: 'Workspace' },
-);
+@injectable()
+function createWorkspace() {
+  const name = inject(WorkspaceName);
+  const drafts = signal<ReadonlySignal<number>[]>([]);
+  const total = computed(() => drafts().reduce((sum, draft) => sum + draft(), 0)); «text»
+  const add = (count: ReadonlySignal<number>) => {
+    drafts.update((list) => [...list, count]);
+    return () => drafts.update((list) => list.filter((entry) => entry !== count));
+  };
+  return { name, total, add };
+}
+const Workspace = serviceOf(createWorkspace);
 
-const Draft = service(
-  () => {
-    // The nearest Workspace above this editor: its own, never the other one.
-    const workspace = inject(Workspace);
-    const text = signal(''); «text»
-    const count = computed(() => words(text())); «text»
-    // Joins its workspace when the editor mounts; the returned removal runs when it unmounts.
-    onActivate(() => workspace.add(count)); «open»
-    return { text, count };
-  },
-  { name: 'Draft' },
-);
+@injectable()
+function createDraft() {
+  // The nearest Workspace above this editor: its own, never the other one.
+  const workspace = inject(Workspace);
+  const text = signal(''); «text»
+  const count = computed(() => words(text())); «text»
+  // Joins its workspace when the editor mounts; the returned removal runs when it unmounts.
+  onActivate(() => workspace.add(count)); «open»
+  return { text, count };
+}
+const Draft = serviceOf(createDraft);
 
 function Total() {
   const { name, total } = useInject(Workspace);
@@ -885,38 +883,45 @@ function WordCount() {
   return <p>{useSignalValue(useInject(Draft).count)} words</p>; «text»
 }
 
-function Editor() {
-  // A child injector per editor, so each editor gets its own Draft.
+// A child injector per editor, so each editor gets its own Draft.
+const Editor = withProviders([Draft], function Editor() {
   return (
-    <InjectionProvider providers={[Draft]}>
+    <>
       <Text />
       <WordCount />
-    </InjectionProvider>
+    </>
   );
-}
+});
 
-function WorkspaceScope({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <InjectionProvider providers={[{ provide: WorkspaceName, useValue: name }, Workspace]}>
-      <Total />
-      {children}
-    </InjectionProvider>
+// One component per workspace, each with its own name and Workspace.
+const workspaceScope = (name: string) =>
+  withProviders(
+    [{ provide: WorkspaceName, useValue: name }, Workspace],
+    function WorkspaceScope({ children }: { children: ReactNode }) {
+      return (
+        <>
+          <Total />
+          {children}
+        </>
+      );
+    },
   );
-}
+const WorkspaceOne = workspaceScope('1');
+const WorkspaceTwo = workspaceScope('2');
 
 export function App() {
   const [open, setOpen] = useState(true); «open»
   return (
     <>
       <button onClick={() => setOpen(!open)}>{open ? 'Close' : 'Open'} editor 2·B</button>
-      <WorkspaceScope name="1">
+      <WorkspaceOne>
         <Editor />
         <Editor />
-      </WorkspaceScope>
-      <WorkspaceScope name="2">
+      </WorkspaceOne>
+      <WorkspaceTwo>
         <Editor />
         {open && <Editor />} «open»
-      </WorkspaceScope>
+      </WorkspaceTwo>
     </>
   );
 }

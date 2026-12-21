@@ -1,45 +1,42 @@
 /** Provide stores as services: an app-wide cart, a per-screen filter store, and a cart saved while its owner is active. */
 import assert from 'node:assert/strict';
-import { createInjector, inject, onActivate, service, token } from '@joinbud/di';
-import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
+import { createInjector, inject, injectable, onActivate, serviceOf, token } from '@joinbud/di';
+import { useInject, useSignalValue, withProviders } from '@joinbud/react';
 import { store } from '@joinbud/store';
 import { renderToString } from 'react-dom/server';
 
 // #region app-wide
 // One cart for the whole application: `providedIn: 'root'`.
-const cartService = service(
-  () => {
-    const cart = store({ skus: [] as readonly string[] });
-    return {
-      // Expose read-only views and actions, not the store itself.
-      skus: cart.select((state) => state.skus),
-      count: cart.select((state) => state.skus.length),
-      add: (sku: string) => cart.patch((state) => ({ skus: [...state.skus, sku] })),
-      clear: () => cart.patch({ skus: [] }),
-    };
-  },
-  { name: 'Cart', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createCart() {
+  const cart = store({ skus: [] as readonly string[] });
+  return {
+    // Expose read-only views and actions, not the store itself.
+    skus: cart.select((state) => state.skus),
+    count: cart.select((state) => state.skus.length),
+    add: (sku: string) => cart.patch((state) => ({ skus: [...state.skus, sku] })),
+    clear: () => cart.patch({ skus: [] }),
+  };
+}
+const cartService = serviceOf(createCart);
 // #endregion
 
 // #region per-screen
 // One filter store per product list screen: the default, `providedIn: null`.
-const productFilters = service(
-  () => {
-    const filters = store({ query: '', inStockOnly: false });
-    return {
-      state: filters.state,
-      search: (query: string) => filters.patch({ query }),
-      toggleStock: () => filters.patch((state) => ({ inStockOnly: !state.inStockOnly })),
-    };
-  },
-  { name: 'ProductFilters' },
-);
+@injectable()
+function createProductFilters() {
+  const filters = store({ query: '', inStockOnly: false });
+  return {
+    state: filters.state,
+    search: (query: string) => filters.patch({ query }),
+    toggleStock: () => filters.patch((state) => ({ inStockOnly: !state.inStockOnly })),
+  };
+}
+const productFilters = serviceOf(createProductFilters);
 // #endregion
 
 // #region screen-react react
 // Each mounted ProductListScreen gets its own filters; every screen shares the cart.
-const listProviders = [productFilters];
 
 function FilterSummary() {
   const { state } = useInject(productFilters);
@@ -49,13 +46,9 @@ function FilterSummary() {
   return <p>{`Searching "${filters.query}", ${items} in cart`}</p>;
 }
 
-export function ProductListScreen() {
-  return (
-    <InjectionProvider providers={listProviders}>
-      <FilterSummary />
-    </InjectionProvider>
-  );
-}
+export const ProductListScreen = withProviders([productFilters], function ProductListScreen() {
+  return <FilterSummary />;
+});
 // #endregion
 
 // #region screen-plain plain
@@ -77,19 +70,18 @@ interface CartStorage {
 }
 const CartStorage = token<CartStorage>('CartStorage');
 
-const savedCart = service(
-  () => {
-    const storage = inject(CartStorage);
-    const cart = store<{ skus: readonly string[] }>(JSON.parse(storage.read() ?? '{"skus":[]}'));
-    // Save only while the owner is active. The cleanup stops saving.
-    onActivate(() => cart.state.subscribe((state) => storage.write(JSON.stringify(state))));
-    return {
-      state: cart.state,
-      add: (sku: string) => cart.patch((s) => ({ skus: [...s.skus, sku] })),
-    };
-  },
-  { name: 'SavedCart', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createSavedCart() {
+  const storage = inject(CartStorage);
+  const cart = store<{ skus: readonly string[] }>(JSON.parse(storage.read() ?? '{"skus":[]}'));
+  // Save only while the owner is active. The cleanup stops saving.
+  onActivate(() => cart.state.subscribe((state) => storage.write(JSON.stringify(state))));
+  return {
+    state: cart.state,
+    add: (sku: string) => cart.patch((s) => ({ skus: [...s.skus, sku] })),
+  };
+}
+const savedCart = serviceOf(createSavedCart);
 // #endregion
 
 // Verification: CI runs this file, so the snippets above cannot drift from the API.

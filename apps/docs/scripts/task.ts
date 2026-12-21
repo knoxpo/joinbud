@@ -1,4 +1,4 @@
-import { docsDir, root, standaloneExamples } from './program';
+import { decoratorsCli, decoratorsPreload, docsDir, root, standaloneExamples } from './program';
 
 function run(cwd: string, ...cmd: string[]) {
   const result = Bun.spawnSync(cmd, {
@@ -17,9 +17,10 @@ run(docsDir, bun, 'scripts/generate.ts', ...(task === 'generate' ? [] : ['--chec
 if (task === 'generate') process.exit(0);
 if (task === 'dev') run(docsDir, bun, '--bun', 'vite', ...process.argv.slice(3));
 if (task === 'check') {
-  run(docsDir, bun, 'run', 'tsc', '-p', 'tsconfig.json');
+  // Examples use `@decorator` functions: type-check them as written, with the project's tsc.
+  run(docsDir, bun, decoratorsCli, 'typecheck', '-p', 'tsconfig.json');
   run(docsDir, bun, 'test', 'scripts/coverage.test.ts');
-  for (const path of standaloneExamples) run(docsDir, bun, path);
+  for (const path of standaloneExamples) run(docsDir, bun, '--preload', decoratorsPreload, path);
 }
 if (task !== 'dev') {
   run(docsDir, bun, '--bun', 'vite', 'build');

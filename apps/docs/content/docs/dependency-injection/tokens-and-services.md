@@ -4,8 +4,8 @@ Tokens name the values your application depends on, and services are tokens that
 
 ## When to use which
 
-- Use `token<T>(name)` for a value that something else supplies: configuration, a value created at startup, or an interface with several implementations.
-- Use `service(factory, options)` for state and behaviour you write yourself: an API client, a settings store, a per-screen draft.
+- Use `token<T>(name)` for a value that something else supplies: a value created at startup, or an interface with several implementations.
+- Use an `@injectable` function for state and behaviour you write yourself: an API client, a settings store, a per-screen draft. Configuration with a sensible default is a `providedIn: 'root'` service too, so it needs no provider until you want to change it.
 - Use `token<T>(name, { multi: true })` when several providers each contribute one item to a list, such as search sources or menu entries.
 
 ## Tokens
@@ -18,7 +18,7 @@ The `name` appears in error messages such as `Missing provider: ApiUrl` and in c
 
 ## Services
 
-A service bundles a key with a factory. The factory runs the first time something asks for the service, and its result is cached by the injector that owns it:
+A service is a function marked `@injectable`, and `serviceOf(fn)` is its key: the object you list in providers and pass to `inject` and `useInject`. The function runs the first time something asks for the service, and its result is cached by the injector that owns it:
 
 ::example di-tokens#service
 
@@ -28,6 +28,8 @@ A service bundles a key with a factory. The factory runs the first time somethin
 | ---------------- | ----------------------------------------------------------------------- |
 | `'root'`         | Lazily, in each root injector. One instance per application or request. |
 | `null` (default) | Nowhere. An injector must list it in `providers`.                       |
+
+In the browser a React app needs no provider at all for `'root'` services; see [DI in React](react.md#root-services-without-a-provider).
 
 ### Per-screen services
 
@@ -51,6 +53,26 @@ A factory must:
 - **Only allocate.** Create objects and signals; do not start timers, open sockets or send requests. A factory may run during a render that React throws away, and that instance is never started or cleaned up.
 - **Inject during construction.** `inject` works only while the factory runs. See [Injection context](injection-context.md).
 
+## Without the decorator
+
+`@injectable` needs the [decorators plugin](../decorators.md). Without it, or in a library that should not need it, call `service` with the same function and options. These two declarations are the same service:
+
+```ts
+@injectable({ providedIn: 'root' })
+export function createSettings() {
+  return { theme: signal('light') };
+}
+export const Settings = serviceOf(createSettings);
+
+// Without the plugin:
+export const Settings = service(() => ({ theme: signal('light') }), {
+  name: 'Settings',
+  providedIn: 'root',
+});
+```
+
+`@injectable` names the service after its function, without a leading `create`, so `createSettings` appears as `Settings` in errors and cycle paths. Pass `name` to choose another.
+
 ## Multi tokens
 
 A multi token resolves to a frozen array of contributions, in the order they were registered:
@@ -71,3 +93,4 @@ Every provider for a multi token must set `multi: true`, and you cannot mix sing
 - [`token`](/docs/api/di/token)
 - [`service`](/docs/api/di/service), [`ServiceOptions`](/docs/api/di/ServiceOptions)
 - [`inject`](/docs/api/di/inject)
+- [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf)

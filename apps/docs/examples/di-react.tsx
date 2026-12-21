@@ -1,7 +1,7 @@
 /** Scope a service to a mounted React screen and see the injector steps that InjectionProvider and useInject perform. */
 import assert from 'node:assert/strict';
-import { createInjector, onActivate, onDispose, service, token } from '@joinbud/di';
-import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
+import { createInjector, injectable, onActivate, onDispose, serviceOf, token } from '@joinbud/di';
+import { InjectionProvider, useInject, useSignalValue, withProviders } from '@joinbud/react';
 import { signal } from '@joinbud/signals';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -14,22 +14,21 @@ console.log = (...parts: unknown[]) => {
 
 // #region service
 // One draft per editor screen. Its autosave runs only while the screen is mounted.
-const editorDraft = service(
-  () => {
-    const text = signal('');
-    onActivate(() => {
-      const timer = setInterval(() => console.log('saving', text()), 10_000);
-      console.log('autosave: on');
-      return () => {
-        clearInterval(timer);
-        console.log('autosave: off');
-      };
-    });
-    onDispose(() => console.log('draft: discarded'));
-    return { text };
-  },
-  { name: 'EditorDraft' },
-);
+@injectable()
+function createEditorDraft() {
+  const text = signal('');
+  onActivate(() => {
+    const timer = setInterval(() => console.log('saving', text()), 10_000);
+    console.log('autosave: on');
+    return () => {
+      clearInterval(timer);
+      console.log('autosave: off');
+    };
+  });
+  onDispose(() => console.log('draft: discarded'));
+  return { text };
+}
+const editorDraft = serviceOf(createEditorDraft);
 // #endregion
 
 // #region screen react
@@ -39,23 +38,19 @@ function WordCount() {
   return <p>{`${words} words`}</p>;
 }
 
-// Compared by identity: define the providers once, outside the component.
-const editorProviders = [editorDraft];
-
-export function EditorScreen() {
-  // Each mounted EditorScreen owns one EditorDraft.
-  return (
-    <InjectionProvider providers={editorProviders}>
-      <WordCount />
-    </InjectionProvider>
-  );
-}
+// Each mounted EditorScreen owns one EditorDraft: created on first use, activated after
+// React commits the screen, and disposed when it unmounts.
+export const EditorScreen = withProviders([editorDraft], function EditorScreen() {
+  return <WordCount />;
+});
 // #endregion
 
 // #region root react
+// Root services need no provider in the browser. Create the root yourself when you must
+// control it: a server request, or configuration this deployment sets.
 const ApiUrl = token<string>('ApiUrl');
 
-// An injector you create yourself. React never activates or disposes it: you do.
+// React never activates or disposes an injector you pass in: you do.
 const app = createInjector({
   providers: [{ provide: ApiUrl, useValue: 'https://api.example.com' }],
 });

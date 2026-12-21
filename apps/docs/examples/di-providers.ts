@@ -1,6 +1,6 @@
 /** Register values, factories, aliases and services with an injector, and replace a provider deliberately with override. */
 import assert from 'node:assert/strict';
-import { createInjector, inject, onDispose, override, service, token } from '@joinbud/di';
+import { createInjector, inject, injectable, onDispose, override, serviceOf, token } from '@joinbud/di';
 
 // #region kinds
 interface Logger {
@@ -9,14 +9,18 @@ interface Logger {
 const AppLogger = token<Logger>('AppLogger');
 const AuditLogger = token<Logger>('AuditLogger');
 const RetryLimit = token<number>('RetryLimit');
-const session = service(() => ({ userId: 'u-42' }), { name: 'Session' });
+@injectable()
+function createSession() {
+  return { userId: 'u-42' };
+}
+const Session = serviceOf(createSession);
 
 const app = createInjector({
   providers: [
     { provide: RetryLimit, useValue: 3 }, // a value you own: never disposed by the injector
     { provide: AppLogger, useFactory: () => ({ log: console.log }) }, // built once, cached
     { provide: AuditLogger, useExisting: AppLogger }, // an alias: the same instance
-    session, // a service descriptor, built by its own factory
+    Session, // an @injectable service, built by its own function
   ],
 });
 app.get(AuditLogger) === app.get(AppLogger); // true
@@ -59,7 +63,7 @@ impatient.get(Timeout); // 500
 // Verification: CI runs this file, so the snippets above cannot drift from the API.
 assert.equal(app.get(RetryLimit), 3);
 assert.equal(app.get(AuditLogger), app.get(AppLogger));
-assert.equal(app.get(session).userId, 'u-42');
+assert.equal(app.get(Session).userId, 'u-42');
 assert.equal(realtime.get(Socket).url, 'wss://live.example.com/feed');
 assert.equal(impatient.get(Timeout), 500);
 assert.throws(

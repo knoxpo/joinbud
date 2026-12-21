@@ -7,7 +7,7 @@ Written for Joinbud {{version}}.
 ## Mental model
 
 1. **Signals hold all changing state.** Call a signal to read it. Write it with `set` or `update`. Code that reads a signal depends on it, and only that code updates. There are no dependency arrays.
-2. **Services own state and behavior.** A service is a factory registered with dependency injection. An injector builds it once per owner, starts its external work when the owner activates and cleans it up when the owner is disposed. Owners nest: application, screen, route, server request.
+2. **Services own state and behavior.** A service is an `@injectable` function: a factory registered with dependency injection, whose key is `serviceOf(fn)`. An injector builds it once per owner, starts its external work when the owner activates and cleans it up when the owner is disposed. Owners nest: application, screen, route, server request.
 3. **React only renders.** Components resolve services with `useInject` and subscribe to signals with hooks. Resolving a service never subscribes a component. State and logic stay in services and plain modules, so they run and test without React.
 4. **Server data is not client state.** A store holds state the app owns. A resource holds a copy of data that lives on a server, with its loading and error status. An action sends a change to the server.
 
@@ -93,20 +93,20 @@ export function QuantityPicker() {
 
 ### A service for one screen
 
-Define the service once. `providedIn: null` means each owner that lists it gets its own instance; `providedIn: 'root'` means one shared instance per application:
+Define the service once as an `@injectable` function. Without `providedIn`, each owner that lists it gets its own instance; `providedIn: 'root'` means one shared instance per application, with no provider needed. The decorator needs the [decorators plugin](https://joinbud.knoxpo.com/docs/decorators.md); without it, write the same service with `service(fn, options)`:
 
 ```tsx
-// State and behavior for one editor screen.
-const todoList = service(
-  () => {
-    const items = signal(['Write docs', 'Ship 0.1.0']);
-    return {
-      items,
-      add: (text: string) => items.update((list) => [...list, text]),
-    };
-  },
-  { name: 'TodoList', providedIn: null },
-);
+// State and behavior for one todo screen. Without `providedIn`, each screen that lists it
+// gets its own instance.
+@injectable()
+export function createTodoList() {
+  const items = signal(['Write docs', 'Ship 0.1.0']);
+  return {
+    items,
+    add: (text: string) => items.update((list) => [...list, text]),
+  };
+}
+export const TodoList = serviceOf(createTodoList);
 ```
 
 [See the complete example](https://joinbud.knoxpo.com/docs/examples/feature.md)
@@ -114,13 +114,13 @@ const todoList = service(
 ```tsx
 function TodoCount() {
   // useInject resolves the service; useSignalValue subscribes to one of its signals.
-  const { items } = useInject(todoList);
+  const { items } = useInject(TodoList);
   const count = useSignalValue(items).length;
   return <h2>{`${count} todos`}</h2>;
 }
 
 function NewTodo() {
-  const { add } = useInject(todoList);
+  const { add } = useInject(TodoList);
   const text = useSignal('');
   // Signal-tracked effect: runs in the browser after commit, never on the server.
   useSignalEffect(() => {
@@ -133,19 +133,16 @@ function NewTodo() {
   );
 }
 
-// Providers are compared by identity: define the array outside the component.
-const screenProviders = [todoList];
-
-export function TodoScreen() {
-  // Each mounted screen owns one TodoList, created on first use and
-  // disposed when the screen unmounts.
+// Each mounted TodoScreen owns one TodoList, created on first use and disposed when the
+// screen unmounts. Everything rendered inside it shares that list.
+export const TodoScreen = withProviders([TodoList], function TodoScreen() {
   return (
-    <InjectionProvider providers={screenProviders}>
+    <>
       <TodoCount />
       <NewTodo />
-    </InjectionProvider>
+    </>
   );
-}
+});
 ```
 
 [See the complete example](https://joinbud.knoxpo.com/docs/examples/feature.md)
@@ -155,23 +152,22 @@ export function TodoScreen() {
 A factory only allocates. Timers, subscriptions and requests start in `onActivate`, which returns its cleanup:
 
 ```ts
-// `providedIn: null`: not shared. Each screen that lists it gets its own instance.
-export const invoiceDraft = service(
-  () => {
-    const client = inject(api); // shared from the root
-    const total = signal(0); // private to this screen
+// No `providedIn`: not shared. Each screen that lists it gets its own instance.
+@injectable()
+export function createInvoiceDraft() {
+  const client = inject(Api); // shared from the root
+  const total = signal(0); // private to this screen
 
-    // Factories only allocate. Start external work when the screen is active...
-    onActivate(() => {
-      const timer = setInterval(() => console.log('autosave', total()), 5000);
-      return () => clearInterval(timer); // ...and stop it when it is not.
-    });
-    onDispose(() => console.log('draft closed'));
+  // Factories only allocate. Start external work when the screen is active...
+  onActivate(() => {
+    const timer = setInterval(() => console.log('autosave', total()), 5000);
+    return () => clearInterval(timer); // ...and stop it when it is not.
+  });
+  onDispose(() => console.log('draft closed'));
 
-    return { client, total };
-  },
-  { name: 'InvoiceDraft', providedIn: null },
-);
+  return { client, total };
+}
+export const InvoiceDraft = serviceOf(createInvoiceDraft);
 ```
 
 [See the complete example](https://joinbud.knoxpo.com/docs/examples/injector.md)
@@ -263,7 +259,8 @@ async function rename(name: string) {
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Read a signal by calling it in render: `<p>{count()}</p>`       | `useSignalValue(count)` or `useRenderValue(() => ...)`. A bare call does not re-render.     |
 | Expect `useInject` to re-render the component                   | Read the service's signals through the signal hooks.                                        |
-| Write `providers={[myService]}` inline in JSX                   | Define the array once outside the component. A new array on each render throws.             |
+| Write `providers={[myService]}` inline in JSX                   | `withProviders([MyService], Component)`, or an array defined once outside the component.    |
+| Wrap the app in an `InjectionProvider` only for root services   | Nothing: in the browser `providedIn: 'root'` services need no provider.                     |
 | Pass both `providers` and `injector` to `InjectionProvider`     | Pass one: `providers` for an owned injector, `injector` for one you created.                |
 | Start a timer, subscription or request in a service factory     | Start it in `onActivate` and return the cleanup.                                            |
 | Call `inject` in a method, callback or after an `await`         | Call `inject` while the factory runs and keep the result in a variable.                     |
@@ -279,23 +276,25 @@ async function rename(name: string) {
 
 ## Which building block
 
-| You need                                                                      | Use                          | Package             |
-| ----------------------------------------------------------------------------- | ---------------------------- | ------------------- |
-| One changing value                                                            | `signal`                     | `@joinbud/signals`  |
-| A value calculated from other signals                                         | `computed`                   | `@joinbud/signals`  |
-| A value that resets from a source but that the user can overwrite             | `linkedSignal`               | `@joinbud/signals`  |
-| State private to one mounted component, such as an open menu or a draft input | `useSignal`                  | `@joinbud/react`    |
-| A client-side object with several fields, derived values and named changes    | `store`                      | `@joinbud/store`    |
-| Many records by id                                                            | `reactiveMap`, `reactiveSet` | `@joinbud/store`    |
-| Data that lives on a server, with loading and error states                    | `resource`                   | `@joinbud/resource` |
-| A write to the server                                                         | `action`                     | `@joinbud/resource` |
-| An editable form with validation                                              | `@joinbud/forms`             | `@joinbud/forms`    |
-| State or behavior with an owner, a lifecycle or dependencies                  | `service`                    | `@joinbud/di`       |
-| A configuration value to inject                                               | `token`                      | `@joinbud/di`       |
+| You need                                                                      | Use                                  | Package             |
+| ----------------------------------------------------------------------------- | ------------------------------------ | ------------------- |
+| One changing value                                                            | `signal`                             | `@joinbud/signals`  |
+| A value calculated from other signals                                         | `computed`                           | `@joinbud/signals`  |
+| A value that resets from a source but that the user can overwrite             | `linkedSignal`                       | `@joinbud/signals`  |
+| State private to one mounted component, such as an open menu or a draft input | `useSignal`                          | `@joinbud/react`    |
+| A client-side object with several fields, derived values and named changes    | `store`                              | `@joinbud/store`    |
+| Many records by id                                                            | `reactiveMap`, `reactiveSet`         | `@joinbud/store`    |
+| Data that lives on a server, with loading and error states                    | `resource`                           | `@joinbud/resource` |
+| A write to the server                                                         | `action`                             | `@joinbud/resource` |
+| An editable form with validation                                              | `@joinbud/forms`                     | `@joinbud/forms`    |
+| State or behavior with an owner, a lifecycle or dependencies                  | `@injectable` and `serviceOf`        | `@joinbud/di`       |
+| A configuration value with a default                                          | a `providedIn: 'root'` `@injectable` | `@joinbud/di`       |
+| A value that something else must supply                                       | `token`                              | `@joinbud/di`       |
+| A component that owns its own services                                        | `withProviders`                      | `@joinbud/react`    |
 
 Two questions settle most cases:
 
-- **Where does the value live?** In one component: `useSignal`. In one screen or route: a service with `providedIn: null`, listed in that screen's `InjectionProvider`. In the whole application: a service with `providedIn: 'root'`. A module-level signal is fine for browser-only state that needs no lifecycle and no replacement in tests.
+- **Where does the value live?** In one component: `useSignal`. In one screen or route: an `@injectable()` service listed with `withProviders` on that screen. In the whole application: `@injectable({ providedIn: 'root' })`, which needs no provider. A module-level signal is fine for browser-only state that needs no lifecycle and no replacement in tests.
 - **Who is the source of truth?** Your app: a `signal` or a `store`. A server: a `resource`. Other signals: `computed`.
 
 A service is not an alternative to a signal, store or resource. It is the owner that holds them.
@@ -307,4 +306,4 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [State and data](https://joinbud.knoxpo.com/docs/resources.md): stores, resources, actions and the HTTP client.
 - [Forms](https://joinbud.knoxpo.com/docs/forms.md), [routing](https://joinbud.knoxpo.com/docs/routing.md) and [rendering](https://joinbud.knoxpo.com/docs/rendering.md).
 - [Comparison](https://joinbud.knoxpo.com/docs/compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
-- The API reference has one page per exported symbol, for example [`signal`](https://joinbud.knoxpo.com/docs/api/signals/signal.md), [`service`](https://joinbud.knoxpo.com/docs/api/di/service.md) and [`resource`](https://joinbud.knoxpo.com/docs/api/resource/resource.md).
+- The API reference has one page per exported symbol, for example [`signal`](https://joinbud.knoxpo.com/docs/api/signals/signal.md), [`injectable`](https://joinbud.knoxpo.com/docs/api/di/injectable.md) and [`resource`](https://joinbud.knoxpo.com/docs/api/resource/resource.md).

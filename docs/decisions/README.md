@@ -35,6 +35,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [22](ADR-22-runtime-size-and-performance-budgets.md) | Runtime size and performance budgets (§19.5)                          | Proposed                                |
 | [23](ADR-23-aot-and-jit-modes.md)                    | AOT and JIT modes for the framework                                   | Proposed (strategy)                     |
 | [24](ADR-24-native-rust-emitter.md)                  | Rust emitter for JoinBud Native (Phase B)                             | Proposed (B0 measured)                  |
+| [25](ADR-25-function-decorators.md)                  | Decorators on functions                                               | Accepted                                |
 
 ## Changing a decision
 

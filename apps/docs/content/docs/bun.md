@@ -71,7 +71,7 @@ For full control, add the plugin to your own `Bun.build` call. With `compute`, t
 
 ::example bun-build#plugin
 
-The plugin takes the same `routes`, `transforms`, `compiler`, `compute`, `computeOptimize` and `aot` options as the [Vite plugin](vite.md#configure), plus `root` (default: the working directory) and `inspect`, which keeps the development inspection hooks in the bundle (default `false`).
+The plugin takes the same `routes`, `transforms`, `decorators`, `compiler`, `compute`, `computeOptimize` and `aot` options as the [Vite plugin](vite.md#configure), plus `root` (default: the working directory) and `inspect`, which keeps the development inspection hooks in the bundle (default `false`).
 
 ## API reference
 

@@ -2,7 +2,7 @@
 
 - Status: Proposed (A0 done; A1 to A3 in progress; A4 measured and not built)
 - Scope: the `@joinbud/*` framework packages and `joinbud-compiler`. JoinBud Native follows in a later record (see [Native direction](#native-direction)).
-- Related: [ADR-02](ADR-02-reactive-scheduler.md), [ADR-06](ADR-06-native-compiler-protocol.md), [ADR-07](ADR-07-liveness-and-pruning.md), [ADR-08](ADR-08-compute-abi.md), [ADR-10](ADR-10-hmr-generations.md), [ADR-15](ADR-15-route-discovery-and-typegen.md), [ADR-17](ADR-17-router-benchmarks-and-budget.md), [ADR-22](ADR-22-runtime-size-and-performance-budgets.md)
+- Related: [ADR-02](ADR-02-reactive-scheduler.md), [ADR-06](ADR-06-native-compiler-protocol.md), [ADR-07](ADR-07-liveness-and-pruning.md), [ADR-08](ADR-08-compute-abi.md), [ADR-10](ADR-10-hmr-generations.md), [ADR-15](ADR-15-route-discovery-and-typegen.md), [ADR-17](ADR-17-router-benchmarks-and-budget.md), [ADR-22](ADR-22-runtime-size-and-performance-budgets.md), [ADR-25](ADR-25-function-decorators.md)
 
 ## Context
 
@@ -25,7 +25,7 @@ Two measured gaps point at run-time work a compiler could remove: ADR-22 records
 
 ### Two modes, one semantics
 
-- **JIT mode** is the run-time path that exists today. It needs no compiler and is the reference implementation. It must keep working for libraries, tests, plain `tsc` users and any code the compiler cannot prove.
+- **JIT mode** is the run-time path that exists today. It needs no compiler and is the reference implementation. It must keep working for libraries, tests, plain `tsc` users and any code the compiler cannot prove. The one exception is a module that uses `@decorator` functions, which is not valid TypeScript and needs a compiler ([ADR-25](ADR-25-function-decorators.md#jit-parity)).
 - **AOT mode** is an optimization. The compiler emits **precompiled definitions**: plain data or plain JavaScript that a package consumes through a versioned interface instead of building the same structure at run time.
 - **Fallback is per unit.** A route tree, provider array, component or form shape that the compiler cannot prove stays on the JIT path. The rest of the application is unaffected. The fallback is recorded with its reason, in the same style as ADR-07's `pure-descriptor` and `retain` decisions.
 - **Parity rule.** AOT never changes behavior. Every AOT unit ships with a parity suite that runs the same fixtures in JIT and AOT mode and compares outputs, errors and cleanup order. A mismatch is a bug in the AOT path.

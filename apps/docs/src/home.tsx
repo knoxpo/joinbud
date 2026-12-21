@@ -92,6 +92,7 @@ const plugins: Array<[string, string, string]> = [
   ['Bun plugin', '/docs/bun', 'One tool for install, test and bundle'],
   ['Compiler', '/docs/compiler', 'Route contracts, compiled components, provider analysis'],
   ['Rust compute', '/docs/compute', 'Import Rust functions with typed bindings'],
+  ['Decorators', '/docs/decorators', '@injectable, @cache and your own, on plain functions'],
   ['Editors', '/docs/editors', 'The same diagnostics in VS Code, Zed and any LSP client'],
 ];
 
