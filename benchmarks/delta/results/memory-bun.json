@@ -1,0 +1,17 @@
+{
+  "runtime": "bun 1.4.5",
+  "rows": 100000,
+  "bytesPerRow": {
+    "rows only (plain array of objects)": 0,
+    "collection, over its rows": 68,
+    "filter keeping every row": 68,
+    "map to a number": 68,
+    "sum (one group)": 0,
+    "groupBy 50 groups, sum": 0,
+    "min": 0,
+    "sortBy": 79,
+    "join, one match per row": 192,
+    "row() handle subscribed, per row": 604,
+    "subscribeRow, per row": 252
+  }
+}

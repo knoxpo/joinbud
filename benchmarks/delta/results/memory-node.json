@@ -1,0 +1,17 @@
+{
+  "runtime": "node 24.17.0",
+  "rows": 100000,
+  "bytesPerRow": {
+    "rows only (plain array of objects)": 64,
+    "collection, over its rows": 37,
+    "filter keeping every row": 37,
+    "map to a number": 37,
+    "sum (one group)": 0,
+    "groupBy 50 groups, sum": 0,
+    "min": 0,
+    "sortBy": 46,
+    "join, one match per row": 129,
+    "row() handle subscribed, per row": 605,
+    "subscribeRow, per row": 229
+  }
+}

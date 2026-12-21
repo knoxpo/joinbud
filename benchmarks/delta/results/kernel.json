@@ -6,106 +6,106 @@
   },
   "platform": "darwin arm64",
   "repeats": 3,
-  "loadAverage": [3.29736328125, 3.328125, 3.66796875],
+  "loadAverage": [4.71630859375, 3.7861328125, 3.27294921875],
   "report": {
     "bun": {
       "runtime": "bun 1.4.5",
       "ratios": {
         "chain 1,000 deep": {
-          "preact": 1.58,
-          "joinbud·subscribe": 1.72,
-          "delta·subscribe": 1.08,
+          "preact": 1.56,
+          "joinbud·subscribe": 1.86,
+          "delta·subscribe": 1.04,
           "delta·effect": 1.06
         },
         "fan-in 1,000 wide": {
-          "preact": 1.39,
-          "joinbud·subscribe": 0.74,
-          "delta·subscribe": 0.64,
-          "delta·effect": 0.62
+          "preact": 1.33,
+          "joinbud·subscribe": 0.71,
+          "delta·subscribe": 0.63,
+          "delta·effect": 0.61
         },
         "fan-out 1,000 observers": {
-          "preact": 1.3,
-          "joinbud·subscribe": 0.86,
+          "preact": 1.28,
+          "joinbud·subscribe": 0.88,
           "delta·subscribe": 0.38,
-          "delta·effect": 0.83
+          "delta·effect": 0.8
         },
         "deep: chain 50": {
-          "preact": 1.09,
-          "joinbud·subscribe": 1.5,
+          "preact": 1.12,
+          "joinbud·subscribe": 1.49,
           "delta·subscribe": 0.92,
-          "delta·effect": 0.93
-        },
-        "broad: 50 branches": {
-          "preact": 1.25,
-          "joinbud·subscribe": 1.54,
-          "delta·subscribe": 0.9,
-          "delta·effect": 1.11
-        },
-        "diamond: width 5": {
-          "preact": 1.21,
-          "joinbud·subscribe": 1.31,
-          "delta·subscribe": 0.85,
-          "delta·effect": 0.92
-        },
-        "triangle: 10": {
-          "preact": 1.27,
-          "joinbud·subscribe": 1.35,
-          "delta·subscribe": 0.86,
-          "delta·effect": 0.89
-        },
-        "mux: 100 in, 100 out": {
-          "preact": 1.06,
-          "joinbud·subscribe": 1.78,
-          "delta·subscribe": 0.85,
-          "delta·effect": 0.9
-        },
-        "repeated reads: 30": {
-          "preact": 0.93,
-          "joinbud·subscribe": 1.09,
-          "delta·subscribe": 0.76,
-          "delta·effect": 0.82
-        },
-        "unstable: dynamic deps": {
-          "preact": 0.96,
-          "joinbud·subscribe": 1.2,
-          "delta·subscribe": 0.77,
-          "delta·effect": 0.81
-        },
-        "avoidable propagation": {
-          "preact": 0.99,
-          "joinbud·subscribe": 1.2,
-          "delta·subscribe": 1.04,
-          "delta·effect": 1.07
-        },
-        "batch: 1,000 writes": {
-          "preact": 1.06,
-          "joinbud·subscribe": 0.65,
-          "delta·subscribe": 0.63,
-          "delta·effect": 0.59
-        },
-        "cellx: 1,000 layers": {
-          "preact": 1.42,
-          "joinbud·subscribe": 1.34,
-          "delta·subscribe": 0.8,
-          "delta·effect": 0.78
-        },
-        "create: signal+computed+observer": {
-          "preact": 1.69,
-          "joinbud·subscribe": 1.75,
-          "delta·subscribe": 1.39,
-          "delta·effect": 2.53
-        },
-        "render churn: mount, write, unmount": {
-          "preact": 1.34,
-          "joinbud·subscribe": 1.16,
-          "delta·subscribe": 1.01,
           "delta·effect": 0.94
         },
-        "MEDIAN of rows": {
-          "preact": 1.25,
+        "broad: 50 branches": {
+          "preact": 1.26,
+          "joinbud·subscribe": 1.57,
+          "delta·subscribe": 0.88,
+          "delta·effect": 1.1
+        },
+        "diamond: width 5": {
+          "preact": 1.14,
+          "joinbud·subscribe": 1.25,
+          "delta·subscribe": 0.8,
+          "delta·effect": 0.87
+        },
+        "triangle: 10": {
+          "preact": 1.05,
+          "joinbud·subscribe": 1.12,
+          "delta·subscribe": 0.71,
+          "delta·effect": 0.74
+        },
+        "mux: 100 in, 100 out": {
+          "preact": 1.09,
+          "joinbud·subscribe": 1.83,
+          "delta·subscribe": 0.89,
+          "delta·effect": 0.96
+        },
+        "repeated reads: 30": {
+          "preact": 0.84,
+          "joinbud·subscribe": 0.97,
+          "delta·subscribe": 0.7,
+          "delta·effect": 0.79
+        },
+        "unstable: dynamic deps": {
+          "preact": 0.93,
+          "joinbud·subscribe": 1.15,
+          "delta·subscribe": 0.76,
+          "delta·effect": 0.8
+        },
+        "avoidable propagation": {
+          "preact": 0.95,
+          "joinbud·subscribe": 1.2,
+          "delta·subscribe": 1.01,
+          "delta·effect": 1.05
+        },
+        "batch: 1,000 writes": {
+          "preact": 1.08,
+          "joinbud·subscribe": 0.66,
+          "delta·subscribe": 0.63,
+          "delta·effect": 0.58
+        },
+        "cellx: 1,000 layers": {
+          "preact": 1.46,
           "joinbud·subscribe": 1.31,
-          "delta·subscribe": 0.85,
-          "delta·effect": 0.9
+          "delta·subscribe": 0.79,
+          "delta·effect": 0.8
+        },
+        "create: signal+computed+observer": {
+          "preact": 1.63,
+          "joinbud·subscribe": 1.76,
+          "delta·subscribe": 1.41,
+          "delta·effect": 2.6
+        },
+        "render churn: mount, write, unmount": {
+          "preact": 1.4,
+          "joinbud·subscribe": 1.25,
+          "delta·subscribe": 1.08,
+          "delta·effect": 0.96
+        },
+        "MEDIAN of rows": {
+          "preact": 1.14,
+          "joinbud·subscribe": 1.25,
+          "delta·subscribe": 0.8,
+          "delta·effect": 0.87
         }
       }
     },
@@ -113,100 +113,100 @@
       "runtime": "node 24.17.0",
       "ratios": {
         "chain 1,000 deep": {
-          "preact": 2.04,
-          "joinbud·subscribe": 1.89,
+          "preact": 3.35,
+          "joinbud·subscribe": 1.9,
           "delta·subscribe": 1.22,
-          "delta·effect": 1.23
+          "delta·effect": 1.27
         },
         "fan-in 1,000 wide": {
-          "preact": 2.58,
-          "joinbud·subscribe": 0.48,
-          "delta·subscribe": 1.39,
-          "delta·effect": 1.35
+          "preact": 2.56,
+          "joinbud·subscribe": 0.47,
+          "delta·subscribe": 1.33,
+          "delta·effect": 1.34
         },
         "fan-out 1,000 observers": {
-          "preact": 1.6,
-          "joinbud·subscribe": 1.38,
+          "preact": 1.62,
+          "joinbud·subscribe": 1.39,
           "delta·subscribe": 0.52,
-          "delta·effect": 1.25
+          "delta·effect": 1.3
         },
         "deep: chain 50": {
-          "preact": 3.04,
-          "joinbud·subscribe": 1.89,
-          "delta·subscribe": 1.29,
-          "delta·effect": 1.29
+          "preact": 3,
+          "joinbud·subscribe": 1.86,
+          "delta·subscribe": 1.25,
+          "delta·effect": 1.25
         },
         "broad: 50 branches": {
           "preact": 2.03,
           "joinbud·subscribe": 1.9,
-          "delta·subscribe": 1.08,
-          "delta·effect": 1.34
+          "delta·subscribe": 1.07,
+          "delta·effect": 1.32
         },
         "diamond: width 5": {
-          "preact": 1.35,
-          "joinbud·subscribe": 1.48,
-          "delta·subscribe": 1.13,
-          "delta·effect": 1.22
+          "preact": 1.36,
+          "joinbud·subscribe": 1.45,
+          "delta·subscribe": 1.14,
+          "delta·effect": 1.2
         },
         "triangle: 10": {
           "preact": 1.37,
-          "joinbud·subscribe": 1.5,
-          "delta·subscribe": 1.19,
-          "delta·effect": 1.24
+          "joinbud·subscribe": 1.44,
+          "delta·subscribe": 1.21,
+          "delta·effect": 1.25
         },
         "mux: 100 in, 100 out": {
           "preact": 1.28,
-          "joinbud·subscribe": 1.95,
-          "delta·subscribe": 1.26,
-          "delta·effect": 1.34
+          "joinbud·subscribe": 1.88,
+          "delta·subscribe": 1.27,
+          "delta·effect": 1.36
         },
         "repeated reads: 30": {
-          "preact": 1.13,
-          "joinbud·subscribe": 1.18,
-          "delta·subscribe": 0.88,
-          "delta·effect": 0.95
+          "preact": 0.98,
+          "joinbud·subscribe": 1.13,
+          "delta·subscribe": 0.86,
+          "delta·effect": 0.94
         },
         "unstable: dynamic deps": {
-          "preact": 1.1,
-          "joinbud·subscribe": 1.26,
-          "delta·subscribe": 0.91,
-          "delta·effect": 0.93
+          "preact": 0.89,
+          "joinbud·subscribe": 1.12,
+          "delta·subscribe": 0.82,
+          "delta·effect": 0.88
         },
         "avoidable propagation": {
-          "preact": 1.3,
-          "joinbud·subscribe": 1.63,
-          "delta·subscribe": 1.3,
-          "delta·effect": 1.32
+          "preact": 1.36,
+          "joinbud·subscribe": 1.71,
+          "delta·subscribe": 1.32,
+          "delta·effect": 1.41
         },
         "batch: 1,000 writes": {
           "preact": 1.58,
-          "joinbud·subscribe": 0.96,
-          "delta·subscribe": 1.02,
-          "delta·effect": 0.93
+          "joinbud·subscribe": 0.98,
+          "delta·subscribe": 0.96,
+          "delta·effect": 0.95
         },
         "cellx: 1,000 layers": {
-          "preact": 1.6,
-          "joinbud·subscribe": 1.46,
-          "delta·subscribe": 1.19,
+          "preact": 1.67,
+          "joinbud·subscribe": 1.56,
+          "delta·subscribe": 1.21,
           "delta·effect": 1.2
         },
         "create: signal+computed+observer": {
-          "preact": 1.87,
-          "joinbud·subscribe": 1.93,
-          "delta·subscribe": 1.5,
-          "delta·effect": 2.36
+          "preact": 1.83,
+          "joinbud·subscribe": 1.84,
+          "delta·subscribe": 1.55,
+          "delta·effect": 2.37
         },
         "render churn: mount, write, unmount": {
-          "preact": 1.24,
+          "preact": 1.3,
           "joinbud·subscribe": 1.68,
-          "delta·subscribe": 1.28,
-          "delta·effect": 1.35
+          "delta·subscribe": 1.53,
+          "delta·effect": 1.34
         },
         "MEDIAN of rows": {
           "preact": 1.58,
-          "joinbud·subscribe": 1.5,
-          "delta·subscribe": 1.19,
-          "delta·effect": 1.25
+          "joinbud·subscribe": 1.56,
+          "delta·subscribe": 1.21,
+          "delta·effect": 1.27
         }
       }
     }

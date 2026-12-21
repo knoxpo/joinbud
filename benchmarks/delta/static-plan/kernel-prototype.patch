@@ -1,0 +1,99 @@
+--- a/packages/delta/src/graph.ts
++++ b/packages/delta/src/graph.ts
+@@ -58,6 +58,9 @@
+ const DIRTY = 512;
+ // A listener that wants to know that something changed, not what: `observe`.
+ const SILENT = 2048;
++// PROTOTYPE (T-02): a computed whose dependencies are fixed at creation.
++const FIXED = 4096;
++const ARGS = 8192;
+ // A computed whose first and last subscriber are reported to a watcher (collections).
+ const WATCHED = 1024;
+ // Everything a validation clears.
+@@ -354,6 +357,53 @@
+   const previous = context;
+   const outer = run;
+   const flags = node.flags;
++  if (flags & FIXED) {
++    // No collector, no link reconciliation: the links were made once, in `fixed`.
++    context = undefined;
++    const settledFixed = (flags | INIT) & ~(STALE | ERROR);
++    node.flags = settledFixed | RUNNING;
++    deriving++;
++    let fixedValue: unknown;
++    let fixedFailed = false;
++    try {
++      if (flags & ARGS) {
++        // Values are taken from the nodes and passed in: the callback calls no signal.
++        const first = node.deps as Link;
++        const second = first.nextDep;
++        const a = first.dep;
++        if (a.flags & COMPUTED) {
++          refreshIfStale(a as Computed<unknown>);
++          if (a.flags & ERROR) throw a.value;
++        }
++        if (second) {
++          const b = second.dep;
++          if (b.flags & COMPUTED) {
++            refreshIfStale(b as Computed<unknown>);
++            if (b.flags & ERROR) throw b.value;
++          }
++          fixedValue = (node.fn as unknown as (x: unknown, y: unknown) => unknown)(a.value, b.value);
++        } else fixedValue = (node.fn as unknown as (x: unknown) => unknown)(a.value);
++      } else fixedValue = node.fn();
++    } catch (error) {
++      fixedValue = error;
++      fixedFailed = true;
++    }
++    deriving--;
++    context = previous;
++    for (let link = node.deps; link; link = link.nextDep) link.version = link.dep.version;
++    if (fixedFailed) {
++      node.flags = settledFixed | ERROR;
++      node.value = fixedValue;
++      node.version++;
++      return;
++    }
++    node.flags = settledFixed;
++    if (!(flags & INIT) || flags & ERROR || !(node.equal ? node.equal(node.value, fixedValue) : same(node.value, fixedValue))) {
++      node.value = fixedValue;
++      node.version++;
++    }
++    return;
++  }
+   context = node;
+   run = ++runs;
+   node.depsTail = undefined;
+@@ -476,6 +526,10 @@
+   }
+ }
+ 
++function refreshIfStale(node: Computed<unknown>): void {
++  const flags = node.flags;
++  if (flags & RUNNING || !(flags & LIVE ? !(flags & OUTDATED) : node.seen === globalVersion)) refresh(node);
++}
+ function readComputed<T>(node: Computed<T>): T {
+   // Inlined freshness test: the common read of a clean node skips the walk entirely.
+   const flags = node.flags;
+@@ -826,6 +880,21 @@
+       derived && (node.flags & LIVE ? (node.flags & OUTDATED) !== 0 : node.seen !== globalVersion),
+     failed: derived && (node.flags & ERROR) !== 0,
+   };
++}
++
++/** PROTOTYPE (T-02): a computed over a fixed list of dependencies, as a compiler would emit. */
++export function fixed<T>(deps: readonly ReadonlySignal<unknown>[], compute: (...values: never[]) => T, args = false): ReadonlySignal<T> {
++  const node = new Computed(compute as () => T, undefined);
++  node.flags |= args ? FIXED | ARGS : FIXED;
++  let tail: Link | undefined;
++  for (const dep of deps) {
++    const link = new Link(nodeOf<unknown>(dep) as Dep, node as Computed<unknown>, -1, undefined);
++    if (tail) tail.nextDep = link;
++    else node.deps = link;
++    tail = link;
++  }
++  node.depsTail = tail;
++  return bind(() => readComputed(node), node);
+ }
+ 
+ /** Whether a computed, effect or watch is collecting reads right now. Internal. */
