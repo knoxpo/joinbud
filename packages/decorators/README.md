@@ -29,5 +29,19 @@ and installs that skip optional dependencies, falls back to the bundled WASM bui
 `JOINBUD_DECORATORS_BACKEND=wasm` to force WASM, and read `backend()` from
 `@joinbud/decorators/lower` to see which one is in use. Neither path needs the Joinbud CLI.
 
+## Type checking
+
+`tsc` rejects `@` on a function (TS1206). Run the project's own `tsc` through:
+
+```sh
+joinbud-decorators typecheck -p tsconfig.json
+```
+
+It mirrors the program under `node_modules/.cache/joinbud-decorators/typecheck`, with decorated
+files lowered and the rest hard-linked, so imports, `paths` and `rootDir` still resolve. Errors
+are mapped back to the authored files, including a bad decorator argument on its `@` line. It
+works with TS 5/6 and with TS 7 (tsgo), which has no JavaScript API. Project references
+(`tsc -b`) are not supported.
+
 Building the package needs `cargo` with the `wasm32-unknown-unknown` target; `wasm-opt` is
-optional. Type checking and editor support are not done yet.
+optional. Editor support is not done yet.

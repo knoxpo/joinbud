@@ -25,6 +25,9 @@ pub struct Edit {
     pub start: u32,
     pub end: u32,
     pub text: String,
+    /// Parts of `text` copied from the source, as `(offset in text, source start, length)` in
+    /// bytes, so a source map can point at the decorator instead of the insertion point.
+    pub copies: Vec<(u32, u32, u32)>,
 }
 
 #[derive(Debug)]
@@ -115,8 +118,6 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
             }
             (Target::Function, Some((stmt, f, form))) => {
                 let name = f.id.as_ref().map_or("default", |id| id.name.as_str());
-                let decorators: Vec<&str> =
-                    g.decorators.iter().map(|&(s, e)| &source[s..e]).collect();
                 // Keep every byte of the function at its original line and column, so stack
                 // traces stay right even where a bundler ignores source maps (Bun): the prefix
                 // takes the decorators' place, `export ` becomes spaces, the rest goes after.
@@ -137,21 +138,33 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
                             prefix
                         }
                     },
+                    copies: Vec::new(),
                 });
                 if stmt.start < f.span.start {
                     edits.push(Edit {
                         start: stmt.start,
                         end: f.span.start,
                         text: " ".repeat((f.span.start - stmt.start) as usize),
+                        copies: Vec::new(),
                     });
                 }
+                let mut text = String::from(", [");
+                let mut copies = Vec::new();
+                for (i, &(s, e)) in g.decorators.iter().enumerate() {
+                    if i > 0 {
+                        text.push_str(", ");
+                    }
+                    copies.push((text.len() as u32, s as u32, (e - s) as u32));
+                    text.push_str(&source[s..e]);
+                }
+                text.push_str(&format!(
+                    "], {{ kind: 'function', name: '{name}', module: {module} }});"
+                ));
                 edits.push(Edit {
                     start: stmt.end,
                     end: stmt.end,
-                    text: format!(
-                        ", [{}], {{ kind: 'function', name: '{name}', module: {module} }});",
-                        decorators.join(", ")
-                    ),
+                    text,
+                    copies,
                 });
                 lowered_any = true;
                 if let Some(id) = &f.id {
@@ -184,6 +197,7 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
                 start: span.start,
                 end: span.end,
                 text: keep_lines(&source[g.start..g.end]),
+                copies: Vec::new(),
             });
         }
     }
@@ -198,6 +212,7 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
             start: at,
             end: at,
             text,
+            copies: Vec::new(),
         });
     }
     edits.sort_by_key(|e| (e.start, e.end));
@@ -537,7 +552,14 @@ pub fn lower_json(file: &Path, source: &str) -> String {
             e.start, e.end
         ));
         json_quote(&mut json, &e.text);
-        json.push('}');
+        json.push_str(",\"copies\":[");
+        for (i, (at, from, len)) in e.copies.iter().enumerate() {
+            if i > 0 {
+                json.push(',');
+            }
+            json.push_str(&format!("[{at},{from},{len}]"));
+        }
+        json.push_str("]}");
     }
     json.push_str("],\"diagnostics\":[");
     for (i, d) in lowered.diagnostics.iter().enumerate() {

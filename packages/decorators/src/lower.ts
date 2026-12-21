@@ -5,7 +5,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import MagicString, { type SourceMap } from 'magic-string';
 
 /** A `JB-DEC-*` problem with a UTF-16 position in the authored source. */
 export interface DecoratorDiagnostic {
@@ -13,6 +12,17 @@ export interface DecoratorDiagnostic {
   message: string;
   line: number;
   column: number;
+}
+
+/** A v3 source map from the lowered code back to the authored module. */
+export interface SourceMap {
+  version: 3;
+  sources: string[];
+  sourcesContent: string[];
+  names: string[];
+  mappings: string;
+  toString(): string;
+  toUrl(): string;
 }
 
 export interface LowerResult {
@@ -122,32 +132,160 @@ export function lower(file: string, source: string): LowerResult | null {
   const srcBytes = encoder.encode(source);
   const raw = load()(file, source);
   const result: {
-    edits: { start: number; end: number; text: string }[];
+    edits: { start: number; end: number; text: string; copies: [number, number, number][] }[];
     diagnostics: { code: string; start: number; end: number; message: string }[];
   } = JSON.parse(raw);
   if (!result.edits.length && !result.diagnostics.length) return null;
 
-  // The crate reports UTF-8 byte offsets; MagicString and source maps count UTF-16 units.
+  // The crate reports UTF-8 byte offsets; source maps and JS strings count UTF-16 units.
   const index = utf16Offsets(srcBytes, [
-    ...result.edits.flatMap((e) => [e.start, e.end]),
+    ...result.edits.flatMap((e) => [
+      e.start,
+      e.end,
+      ...e.copies.flatMap(([, from, len]) => [from, from + len]),
+    ]),
     ...result.diagnostics.map((d) => d.start),
   ]);
-  const s = new MagicString(source);
+  const map = new MapBuilder(source);
+  let at = 0;
   for (const e of result.edits) {
     const start = index(e.start);
-    const end = index(e.end);
-    if (start === end) s.appendLeft(start, e.text);
-    else s.overwrite(start, end, e.text);
+    map.copy(at, start);
+    // Copied decorators point at themselves; the rest of an insertion at where it was inserted.
+    const textBytes = encoder.encode(e.text);
+    let done = 0;
+    for (const [offset, from, len] of e.copies) {
+      map.insert(decoder.decode(textBytes.subarray(done, offset)), start);
+      map.copyText(decoder.decode(textBytes.subarray(offset, offset + len)), index(from));
+      done = offset + len;
+    }
+    map.insert(decoder.decode(textBytes.subarray(done)), start);
+    at = index(e.end);
   }
+  map.copy(at, source.length);
   return {
-    code: s.toString(),
-    map: s.generateMap({ hires: true, source: file, includeContent: true }),
+    code: map.code,
+    map: map.finish(file),
     diagnostics: result.diagnostics.map((d) => ({
       code: d.code,
       message: d.message,
       ...position(source, index(d.start)),
     })),
   };
+}
+
+const vlqChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function vlq(n: number): string {
+  let v = n < 0 ? (-n << 1) | 1 : n << 1;
+  let out = '';
+  do {
+    let digit = v & 31;
+    v >>>= 5;
+    if (v) digit |= 32;
+    out += vlqChars[digit];
+  } while (v);
+  return out;
+}
+
+/** Builds the lowered text and a v3 map with one segment per copied run and line start. */
+class MapBuilder {
+  code = '';
+  private lines: string[] = [];
+  private line: string[] = [];
+  private column = 0;
+  private prev = { genColumn: 0, srcLine: 0, srcColumn: 0 };
+  private lineStarts: number[] = [0];
+
+  constructor(private readonly source: string) {
+    for (let i = 0; i < source.length; i++) if (source[i] === '\n') this.lineStarts.push(i + 1);
+  }
+
+  private where(offset: number): [number, number] {
+    let lo = 0;
+    let hi = this.lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if ((this.lineStarts[mid] as number) <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    return [lo, offset - (this.lineStarts[lo] as number)];
+  }
+
+  private segment(offset: number) {
+    const [srcLine, srcColumn] = this.where(offset);
+    this.line.push(
+      vlq(this.column - this.prev.genColumn) +
+        'A' +
+        vlq(srcLine - this.prev.srcLine) +
+        vlq(srcColumn - this.prev.srcColumn),
+    );
+    this.prev = { genColumn: this.column, srcLine, srcColumn };
+  }
+
+  private newline() {
+    this.lines.push(this.line.join(','));
+    this.line = [];
+    this.column = 0;
+    this.prev.genColumn = 0;
+  }
+
+  /** Text whose characters correspond one to one with `source` from `offset`. */
+  copyText(text: string, offset: number) {
+    let start = 0;
+    for (let i = 0; i <= text.length; i++) {
+      if (i < text.length && text[i] !== '\n') continue;
+      if (i > start) {
+        this.segment(offset + start);
+        this.code += text.slice(start, i);
+        this.column += i - start;
+      }
+      if (i < text.length) {
+        this.code += '\n';
+        this.newline();
+      }
+      start = i + 1;
+    }
+  }
+
+  copy(from: number, to: number) {
+    this.copyText(this.source.slice(from, to), from);
+  }
+
+  /** Generated text that maps, as a whole, to `offset`. */
+  insert(text: string, offset: number) {
+    const parts = text.split('\n');
+    parts.forEach((part, i) => {
+      if (i) {
+        this.code += '\n';
+        this.newline();
+      }
+      // One segment per character, so a lookup inside the insertion lands on `offset` exactly.
+      for (const ch of part) {
+        this.segment(offset);
+        this.code += ch;
+        this.column += ch.length;
+      }
+    });
+  }
+
+  finish(file: string): SourceMap {
+    const mappings = [...this.lines, this.line.join(',')].join(';');
+    const map = {
+      version: 3 as const,
+      sources: [file],
+      sourcesContent: [this.source],
+      names: [],
+      mappings,
+    };
+    const json = () => JSON.stringify(map);
+    return {
+      ...map,
+      toString: json,
+      toUrl: () =>
+        `data:application/json;charset=utf-8;base64,${Buffer.from(json()).toString('base64')}`,
+    };
+  }
 }
 
 /** Formats diagnostics as `file:line:column CODE message` lines. */

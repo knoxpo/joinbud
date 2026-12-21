@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decorators as bunDecorators } from './bun.ts';
 import { lower } from './lower.ts';
+import { trace } from './typecheck.ts';
 
 const source = `const é = 'ünïcode';
 @twice
@@ -72,4 +73,15 @@ console.log(JSON.stringify([backend(), lower('a.ts', ${JSON.stringify(source)})?
   // A workspace build always has the host addon in native/.
   expect(nativeBackend).toBe('native');
   expect(nativeCode).toBe(wasmCode);
+});
+
+test('the source map points copied decorators back at their `@` line', () => {
+  const out = lower('a.ts', source);
+  const code = out?.code ?? '';
+  const at = code.lastIndexOf('[twice]') + 1;
+  const before = code.slice(0, at);
+  const line = before.split('\n').length - 1;
+  const column = at - (before.lastIndexOf('\n') + 1);
+  // `@twice` is line 2, column 1 in `source`; `twice` starts at column 2.
+  expect(trace(out?.map.mappings ?? '', line, column)).toEqual({ line: 2, column: 2 });
 });
