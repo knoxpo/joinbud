@@ -236,6 +236,10 @@
         "@joinbud/decorators-win32-x64": "0.4.0",
       },
     },
+    "packages/delta": {
+      "name": "@joinbud/delta",
+      "version": "0.0.0",
+    },
     "packages/devtools": {
       "name": "@joinbud/devtools",
       "version": "0.4.0",
@@ -677,6 +681,8 @@
     "@joinbud/compute": ["@joinbud/compute@workspace:packages/compute"],
 
     "@joinbud/decorators": ["@joinbud/decorators@workspace:packages/decorators"],
+
+    "@joinbud/delta": ["@joinbud/delta@workspace:packages/delta"],
 
     "@joinbud/devtools": ["@joinbud/devtools@workspace:packages/devtools"],
 

@@ -1,10 +1,14 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Every published workspace package. They share one version and are released together. */
+/** Every published workspace package. They share one version and are released together.
+ * A package marked `private` is still in development and is neither released nor documented. */
 export function frameworkPackageNames(directory: string): string[] {
   return readdirSync(directory)
-    .filter((name) => existsSync(join(directory, name, 'package.json')))
+    .filter((name) => {
+      const manifest = join(directory, name, 'package.json');
+      return existsSync(manifest) && !JSON.parse(readFileSync(manifest, 'utf8')).private;
+    })
     .sort();
 }
 
