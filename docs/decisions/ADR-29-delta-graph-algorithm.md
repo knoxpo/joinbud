@@ -71,3 +71,7 @@ Nothing blocks M1. Standing limits, all measured:
 - An unobserved chain still uses the stack (its links are not subscribed, so there is no way back through `dep.subs`).
 - The render-churn row for `subscribe` builds a computed per mount because Delta has no render-capture API until its React adapter. The `effect` row uses the same shape as alien's adapter.
 - `benchmarks/signals-compare.ts` run without `--only` shares one process between six libraries; on V8 every library after the first looks slower than it is. Use it for checksums, `bun run bench:delta` for ratios. `--case <text>` runs a subset.
+
+## Noise floor on V8 (measured during M3)
+
+An A/A/B run, 8 process samples per arm, read 1.18 and 1.19 for two identical builds and 1.17 for a build with two extra unused exports. Differences under about 0.03 between `bench:delta` runs are noise. T-01 on V8 should be read as "at the line".
