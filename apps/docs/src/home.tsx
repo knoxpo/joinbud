@@ -457,7 +457,7 @@ function SignalGraph() {
         >
           count.update(n =&gt; n + 1)
         </button>
-        <p className="min-w-0 flex-1 text-xs text-fd-muted-foreground">
+        <p className="min-w-[14rem] flex-1 text-xs text-fd-muted-foreground">
           <strong className="text-fd-foreground">2 of 4</strong> components re-render. Header and
           Controls never do.
         </p>
@@ -732,12 +732,19 @@ const modules: Module[] = [
         <ul className="mt-4 divide-y text-sm">
           {deltaPieces.map(([name, href, description]) => (
             <li key={name}>
-              <Link to={href} className="group flex items-baseline gap-4 py-2.5">
-                <span className="w-32 shrink-0 font-medium group-hover:text-fd-primary">
+              <Link
+                to={href}
+                className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
+              >
+                <span className="font-medium group-hover:text-fd-primary sm:w-32 sm:shrink-0">
                   {name}
                 </span>
-                <span className="flex-1 text-fd-muted-foreground">{description}</span>
-                <span className="text-fd-muted-foreground group-hover:text-fd-primary">→</span>
+                <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
+                  {description}
+                </span>
+                <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
+                  →
+                </span>
               </Link>
             </li>
           ))}
@@ -827,12 +834,19 @@ const modules: Module[] = [
         <ul className="mt-4 divide-y text-sm">
           {plugins.map(([name, href, description]) => (
             <li key={name}>
-              <Link to={href} className="group flex items-baseline gap-4 py-2.5">
-                <span className="w-28 shrink-0 font-medium group-hover:text-fd-primary">
+              <Link
+                to={href}
+                className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
+              >
+                <span className="font-medium group-hover:text-fd-primary sm:w-28 sm:shrink-0">
                   {name}
                 </span>
-                <span className="flex-1 text-fd-muted-foreground">{description}</span>
-                <span className="text-fd-muted-foreground group-hover:text-fd-primary">→</span>
+                <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
+                  {description}
+                </span>
+                <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
+                  →
+                </span>
               </Link>
             </li>
           ))}
@@ -1403,7 +1417,28 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
                 </li>
               ))}
             </ul>
-            <div className="mt-4 overflow-x-auto border">
+            <ul className="mt-4 grid gap-3 sm:hidden">
+              {features.flatMap(([, rows]) =>
+                rows.map(([feature, detail, marks]) => (
+                  <li key={feature} className="border p-4">
+                    <span className="block font-medium">{feature}</span>
+                    <span className="block text-xs text-fd-muted-foreground">{detail}</span>
+                    <span className="mt-3 grid grid-cols-4 gap-1 text-center">
+                      {marks.map((mark, index) => (
+                        <span
+                          key={rivals[index].label}
+                          className={`grid justify-items-center gap-1 py-1.5 text-[10px] leading-tight ${index === 3 ? 'jb-col font-semibold' : 'text-fd-muted-foreground'}`}
+                        >
+                          <MarkIcon mark={mark} />
+                          {rivals[index].label}
+                        </span>
+                      ))}
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
+            <div className="mt-4 hidden overflow-x-auto border sm:block">
               <table className="w-full min-w-[46rem] text-sm">
                 <thead>
                   <tr className="border-b">

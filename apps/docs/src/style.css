@@ -106,6 +106,14 @@ body:has(.jb-home) {
     transparent 3.25rem 6.5rem
   );
 }
+/* On narrow screens the rings sit behind the headline: keep them to the lower part of the
+   hero, behind the demo card, and quieter. */
+@media (max-width: 1023px) {
+  .jb-rings {
+    opacity: 0.35;
+    mask-image: linear-gradient(to bottom, transparent 45%, black 80%);
+  }
+}
 .jb-band {
   background: #2dd4bf;
 }
