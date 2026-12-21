@@ -651,7 +651,7 @@ test('conformance: the committed op-log and its expected outputs are current', (
         groups:
           'filter(row.active) -> groupBy(row.department) -> [department, count, sum(quantity * unitPriceMinor)], sorted by department',
       },
-      note: 'expected[i] is the state after ops[0..i]. Ops are valid in order: insert never repeats a present key, patch never targets an absent one.',
+      note: 'Ops are applied one at a time, except that the op at each index 6, 13, 20, … starts a batch of up to three ops. expected[i] is the state after op i, or after the whole batch that op i belongs to. Ops are valid in order: insert never repeats a present key, patch never targets an absent one.',
       ops,
       expected,
     },

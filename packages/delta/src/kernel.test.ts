@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   batch,
   combine,
@@ -15,6 +15,7 @@ import {
   signal,
   untracked,
   watch,
+  type WritableSignal,
 } from './index';
 import { derive, graphSpec, random, reference } from './testing';
 
@@ -602,4 +603,97 @@ test('§9.1 observe: an adapter is told about values, failures and recoveries al
   stop();
   n.set(5);
   expect(told).toBe(3);
+});
+
+// Kernel op-log for ports: random dynamic graphs, writes, batches, subscriptions and reads,
+// with every node's value and every delivery after each step. Values come from the
+// reference evaluator; deliveries are what this kernel delivered, checked against it.
+type KernelStep =
+  | { op: 'set'; source: number; value: number }
+  | { op: 'batch'; sets: [number, number][] }
+  | { op: 'subscribe' | 'unsubscribe' | 'read'; node: number };
+
+function kernelLog(seed: number) {
+  const rnd = random(seed);
+  const spec = graphSpec(rnd);
+  const values = Array.from({ length: spec.sources }, () => rnd(10));
+  const initial = [...values];
+  const sources = values.map((value) => signal(value));
+  const nodes: ReadonlySignal<number>[] = [...sources];
+  for (const rule of spec.derived)
+    nodes.push(computed(() => derive(rule, (index) => (nodes[index] as ReadonlySignal<number>)())));
+  const stops = new Map<number, () => void>();
+  let delivered: [number, number][] = [];
+  const steps: KernelStep[] = [];
+  const expected: { values: number[]; delivered: [number, number][] }[] = [];
+  for (let index = 0; index < 40; index++) {
+    const action = rnd(10);
+    const node = rnd(nodes.length);
+    let step: KernelStep;
+    if (action < 4) {
+      const source = rnd(spec.sources);
+      step = { op: 'set', source, value: rnd(10) };
+    } else if (action < 5) {
+      step = {
+        op: 'batch',
+        sets: Array.from(
+          { length: 1 + rnd(4) },
+          () => [rnd(spec.sources), rnd(10)] as [number, number],
+        ),
+      };
+    } else if (action < 7 && !stops.has(node)) step = { op: 'subscribe', node };
+    else if (action < 8 && stops.size)
+      step = { op: 'unsubscribe', node: [...stops.keys()][rnd(stops.size)] as number };
+    else step = { op: 'read', node };
+    delivered = [];
+    if (step.op === 'set') {
+      values[step.source] = step.value;
+      (sources[step.source] as WritableSignal<number>).set(step.value);
+    } else if (step.op === 'batch') {
+      const sets = step.sets;
+      batch(() => {
+        for (const [source, value] of sets) {
+          values[source] = value;
+          (sources[source] as WritableSignal<number>).set(value);
+        }
+      });
+    } else if (step.op === 'subscribe') {
+      const at = step.node;
+      stops.set(
+        at,
+        (nodes[at] as ReadonlySignal<number>).subscribe((value) => delivered.push([at, value])),
+      );
+    } else if (step.op === 'unsubscribe') {
+      stops.get(step.node)?.();
+      stops.delete(step.node);
+    } else
+      expect((nodes[step.node] as ReadonlySignal<number>)()).toBe(
+        reference(spec, values, step.node),
+      );
+    const now = nodes.map((_, at) => reference(spec, values, at));
+    for (const [at, value] of delivered) expect(value).toBe(now[at] as number);
+    steps.push(step);
+    expected.push({ values: now, delivered: delivered.toSorted((a, b) => a[0] - b[0]) });
+  }
+  for (const stop of stops.values()) stop();
+  return { sources: initial, derived: spec.derived, steps, expected };
+}
+
+test('conformance: the committed kernel op-log is current', () => {
+  const path = `${import.meta.dir}/../conformance/kernel-v1.json`;
+  const graphs = Array.from({ length: 30 }, (_, index) => kernelLog(20261222 + index));
+  const file = `${JSON.stringify(
+    {
+      format: 'delta-kernel-conformance',
+      version: 1,
+      rule: 'Nodes 0..sources-1 are signals. Derived node k (index sources+k) is a computed of derived[k] = { picks, mod }: read node picks[0]; if its value is odd, visit picks in reverse order, else in order; sum the values read, stopping after the first value divisible by mod (that value included).',
+      semantics:
+        'A subscriber is told after each set, or once after each batch, when its value differs from the last value it was told or saw when it subscribed; subscribing delivers nothing. delivered lists [node, value] for the step, sorted by node.',
+      graphs,
+    },
+    null,
+    1,
+  )}\n`;
+  if (process.env.DELTA_WRITE_CONFORMANCE || !existsSync(path)) writeFileSync(path, file);
+  expect(readFileSync(path, 'utf8')).toBe(file);
 });
