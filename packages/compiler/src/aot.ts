@@ -132,3 +132,20 @@ export function routeUnits(ids: readonly string[]): AotUnit[] {
     reason: null,
   }));
 }
+
+/**
+ * Report units for the form shapes a transform found (`CompilerTransform.forms`).
+ *
+ * @param units - The units of every transformed module.
+ */
+export function formUnits(
+  units: Iterable<readonly { unit: string; mode: 'aot' | 'jit'; reason: string | null }[]>,
+): AotUnit[] {
+  return [...units].flat().map(({ unit, mode, reason }) => ({
+    area: 'forms',
+    unit,
+    mode,
+    format: aotFormat,
+    reason,
+  }));
+}

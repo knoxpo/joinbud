@@ -9,6 +9,7 @@ import {
   type RouteDefinition,
   type RouteTable,
 } from '../packages/router/src/index.ts';
+import { candidates } from '../packages/router/src/matcher.ts';
 import { parityAsync } from './aot-parity.ts';
 
 const page = defineQuery({ page: query.integer({ default: 1, min: 1 }) });
@@ -135,4 +136,41 @@ export const routes = defineRoutes([{ id: 'a', path: ${JSON.stringify(path)}, ch
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('the sibling index offers the same candidates, in order, as a full scan', () => {
+  const firsts = ['a', 'b', ':p', '**', '', 'a', 'c', ':q', 'b', 'd'];
+  const items = firsts.map((first, i) => ({ pattern: first ? [first, 'x'] : [], id: i }));
+  for (const segment of ['a', 'b', 'c', 'd', 'zzz', undefined]) {
+    const expected = items.filter(
+      ({ pattern: [first] }) =>
+        first === undefined || first === '**' || first.startsWith(':') || first === segment,
+    );
+    // biome-ignore lint/suspicious/noExplicitAny: the index only reads `pattern`.
+    expect(candidates(items as any, segment)).toEqual(expected as any);
+  }
+});
+
+test('wide sibling lists keep first-match order, guards and outlets', async () => {
+  const wide = [
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `lit${i}`, path: `lit${i}` })),
+    { id: 'param', path: ':slug' },
+    { id: 'lit3again', path: 'lit3' },
+    { id: 'side', path: 'lit1', outlet: 'side' },
+    { id: 'deep', path: 'lit2/:x' },
+    { id: 'rest', path: '**' },
+  ] satisfies RouteDefinition[];
+  const m = createRouteMatcher(wide, { rootId: 'wide' });
+  const ids = async (href: string, allow?: (id: string) => boolean) =>
+    (await m.recognize(href, allow ? { allow: (match) => allow(match.route.id) } : {})).matches.map(
+      (x) => [x.route.id, x.params],
+    );
+  expect(await ids('/lit3')).toEqual([['lit3', {}]]);
+  expect(await ids('/lit3', (id) => id !== 'lit3')).toEqual([['param', { slug: 'lit3' }]]);
+  expect(await ids('/lit3', (id) => !['lit3', 'param'].includes(id))).toEqual([['lit3again', {}]]);
+  expect(await ids('/lit2/9')).toEqual([['deep', { x: '9' }]]);
+  expect(await ids('/other')).toEqual([['param', { slug: 'other' }]]);
+  expect(await ids('/a/b/c')).toEqual([['rest', {}]]);
+  // `side` shares the first segment but belongs to a named outlet, so the primary skips it.
+  expect(await ids('/lit1', (id) => id !== 'lit1')).toEqual([['param', { slug: 'lit1' }]]);
 });

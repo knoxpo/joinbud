@@ -57,6 +57,8 @@ export type {
 } from './presentation.js';
 export {
   field,
+  formPlan,
+  formPlanFormat,
   group,
   nullable,
   type OptionDataOf,
@@ -247,19 +249,20 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
     );
   }
   function publishIssues(node: State, local: readonly FormIssue[]) {
-    const previous = node.issues.peek();
+    const previous = node.check.peek().issues;
     const drafts = draftIssues(node);
     if (!local.length && !previous.length && !server.length && !drafts) return false;
     const all = [...local, ...server.filter((s) => s.node === node).map((s) => s.issue)];
     if (drafts) all.push(...drafts);
     if (all.length) flagged.add(node);
     if (previous.length !== all.length || all.some((v, i) => v !== previous[i]))
-      node.issues.set(Object.freeze(all));
+      node.check.set({ ...node.check.peek(), issues: Object.freeze(all) });
     return drafts !== undefined;
   }
   function settle(n: State, status: FormStatus) {
     if (status !== 'valid') flagged.add(n);
-    if (n.validation.peek() !== status) n.validation.set(status);
+    const check = n.check.peek();
+    if (check.status !== status) n.check.set({ ...check, status });
   }
   // Root first, then every node that may hold non-default status. Equivalent to visiting the
   // whole tree, because resetting or settling any other node to 'valid' with no issues is a no-op.
@@ -302,9 +305,9 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
         if (node.alive)
           publishIssues(
             node,
-            node.issues
+            node.check
               .peek()
-              .filter(
+              .issues.filter(
                 (issue) =>
                   issue.source !== 'server' &&
                   !(issue.source === 'validator' && issue.code === INPUT_DRAFT_CODE),

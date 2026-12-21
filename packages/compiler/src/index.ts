@@ -78,6 +78,13 @@ export interface CompilerTransform {
   uses: readonly ImportUse[];
   /** Exported services declared here whose members that proof could prune. */
   services: readonly string[];
+  /**
+   * Edits that wrap constant form shapes in `formPlan` (ADR-23). Apply them together with
+   * `edits` only when the forms AOT area is on; without them the module is the JIT form.
+   */
+  formPlans: readonly SourceEdit[];
+  /** One forms AOT report unit per `group` or `variant` call in this module. */
+  forms: readonly { unit: string; mode: 'aot' | 'jit'; reason: string | null }[];
 }
 /** Successful publication of a saved route generation. */
 export interface RouteGeneration {
@@ -340,10 +347,19 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
     },
     async transform(input) {
       const { result, transport } = await execute('transform', input);
-      const { edits, providers, cached, uses, services } = result;
+      const { edits, providers, cached, uses, services, formPlans, forms } = result;
+      const isEdit = (e: SourceEdit) =>
+        e &&
+        Number.isSafeInteger(e.start) &&
+        e.start >= 0 &&
+        Number.isSafeInteger(e.end) &&
+        e.end >= e.start &&
+        typeof e.text === 'string';
       if (
         typeof cached !== 'boolean' ||
         !Array.isArray(edits) ||
+        !edits.every(isEdit) ||
+        (formPlans !== undefined && (!Array.isArray(formPlans) || !formPlans.every(isEdit))) ||
         !edits.every(
           (e) =>
             e &&
@@ -372,6 +388,8 @@ export function createCompilerHost(options: CompilerOptions = {}): CompilerHost 
         cached,
         uses: Array.isArray(uses) ? uses : [],
         services: Array.isArray(services) ? services : [],
+        formPlans: formPlans ?? [],
+        forms: Array.isArray(forms) ? forms : [],
       };
     },
     async generateRoutes(root, buildGeneration) {

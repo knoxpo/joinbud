@@ -99,6 +99,42 @@ try {
       await page.getByRole('button', { name: 'Settle' }).click();
       await both('Settled Owner 12 1');
       await page.locator('#shared').getByText('shared:Settled').waitFor();
+      // A3: statements after the hooks, compiled and by hand, after every signal and prop change.
+      const board = (id: string) => page.locator(`#board-${id}`).innerHTML();
+      async function boards(expected: string) {
+        // Both sides must show `expected` and the same markup; React commits them separately.
+        await page
+          .waitForFunction((text) => {
+            const [a, b] = ['automatic', 'explicit'].map(
+              (id) => document.querySelector(`#board-${id}`)?.innerHTML ?? '',
+            );
+            return a === b && a.includes(text);
+          }, expected)
+          .catch(async (e) => {
+            assert.equal(await board('automatic'), await board('explicit'));
+            throw e;
+          });
+      }
+      async function press(name: string) {
+        for (const id of ['automatic', 'explicit'])
+          await page.locator(`#board-${id}`).getByRole('button', { name, exact: true }).click();
+      }
+      await boards('apple');
+      await press('Add 1');
+      await boards('item1');
+      await page.getByRole('button', { name: 'Filter', exact: true }).click();
+      await boards('Add 2');
+      assert(!(await board('automatic')).includes('apple'), 'the filter hides apple');
+      await press('Mode list');
+      await boards('Mode count');
+      await page.getByRole('button', { name: 'Filter', exact: true }).click();
+      await boards('Hidden 2');
+      await page.getByRole('button', { name: 'Filter', exact: true }).click();
+      await boards('Mode count');
+      await press('Add 2');
+      await boards('Add 3');
+      await press('Mode count');
+      await boards('item2');
       const seen = await page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
       assert(seen.length > 0);
       assert(!seen.some((text) => text.includes('Abandoned')), 'abandoned transition props leaked');
@@ -107,7 +143,7 @@ try {
       console.log(
         mode,
         browser.version(),
-        'verified equivalent explicit and transformed state, DI, fresh props, dynamic reads, Suspense recovery and abandoned-transition isolation; source map and provider decisions verified.',
+        'verified equivalent explicit and transformed state, DI, fresh props, dynamic reads, Suspense recovery, abandoned-transition isolation and statements after the hooks (locals, early return, loop, switch); source map and provider decisions verified.',
       );
     } catch (e) {
       console.error(await page.locator('body').textContent(), errors);

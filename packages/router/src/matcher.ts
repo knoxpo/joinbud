@@ -142,17 +142,55 @@ interface Candidate {
   path: readonly string[];
 }
 
+interface Index {
+  byFirst: Map<string, Declaration[]>;
+  rest: Declaration[];
+}
+const indexes = new WeakMap<readonly Declaration[], Index>();
+
+/**
+ * The siblings that can match a path starting with `segment`, in declaration order: those whose
+ * first segment is that literal, plus every one starting with a parameter, `**` or nothing.
+ * Order is kept, so first-match, guards and backtracking see the same sequence as a full scan.
+ */
+export function candidates(
+  items: readonly Declaration[],
+  segment: string | undefined,
+): readonly Declaration[] {
+  // ponytail: a scan beats a map lookup on short lists; the cut-off is a guess, not measured.
+  if (items.length < 8) return items;
+  let index = indexes.get(items);
+  if (!index) {
+    const byFirst = new Map<string, Declaration[]>();
+    const rest: Declaration[] = [];
+    for (const item of items) {
+      const first = item.pattern[0];
+      if (first === undefined || first === '**' || first.startsWith(':')) {
+        rest.push(item);
+        for (const list of byFirst.values()) list.push(item);
+      } else {
+        const list = byFirst.get(first);
+        if (list) list.push(item);
+        else byFirst.set(first, [...rest, item]);
+      }
+    }
+    index = { byFirst, rest };
+    indexes.set(items, index);
+  }
+  return (segment !== undefined && index.byFirst.get(segment)) || index.rest;
+}
+
 function consume(item: Declaration, remaining: readonly string[], parent?: Candidate) {
   const { pattern, route } = item;
   const all = pattern[0] === '**';
   if (!all && pattern.length > remaining.length) return undefined;
+  if (!all)
+    for (let i = 0; i < pattern.length; i++)
+      if (!pattern[i].startsWith(':') && pattern[i] !== remaining[i]) return undefined;
   const params: Record<string, string> = Object.assign(Object.create(null), parent?.params);
-  if (!all) {
-    for (const [i, literal] of pattern.entries()) {
-      if (literal.startsWith(':')) params[literal.slice(1)] = remaining[i];
-      else if (literal !== remaining[i]) return undefined;
-    }
-  }
+  if (!all)
+    for (let i = 0; i < pattern.length; i++)
+      if (pattern[i].startsWith(':')) params[pattern[i].slice(1)] = remaining[i];
   const length = all ? remaining.length : pattern.length;
   const trail: OwnerTrail = Object.freeze([
     ...(parent?.trail ?? []),
@@ -276,7 +314,7 @@ export function createRouteMatcher<const Routes extends readonly RouteDefinition
       edge: string | null,
       parent?: Candidate,
     ): Promise<Candidate[] | undefined> {
-      for (const item of items) {
+      for (const item of candidates(items, segments[0])) {
         if ((item.route.outlet ?? null) !== edge) continue;
         const match = consume(item, segments, parent);
         if (!match) continue;

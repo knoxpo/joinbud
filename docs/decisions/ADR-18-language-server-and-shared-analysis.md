@@ -15,7 +15,7 @@ LSP-02 requires the compiler, `joinbud check` and the language server to share o
 - Reason: one native binary to distribute and select (`joinbud`), and the CLI already owns `check`, `routes` and `doctor --editor`. The separation LSP-02 asks for (shared code, separate mutable state) holds at the module level. Splitting the modules into a crate later does not change the protocol.
 - Protocol: LSP 3.17 subset, `Content-Length` JSON-RPC on stdio, stdout for protocol, stderr for logs. UTF-16 positions by default, converted against the same text revision.
 - Four generations tracked separately: document revision, analysis generation, generated-contract generation, runtime/build generation. Until `.joinbud/routes.ts` matches saved routes, route completion is withheld and `JB-CONTRACT-PENDING` is reported.
-- Rule codes shared with the compiler and `joinbud check`: `JB-ROUTE-001`, `JB-ROUTE-002`, `JB-DI-001`, `JB-DI-002`, `JB-DI-003`, `JB-DI-004`, `JB-DI-005` (an explicit service or token that is injected but never provided, computed over the whole project graph), `JB-REACT-001`.
+- Rule codes shared with the compiler and `joinbud check`: `JB-ROUTE-001`, `JB-ROUTE-002`, `JB-DI-001`, `JB-DI-002`, `JB-DI-003`, `JB-DI-004`, `JB-DI-005` (an explicit service or token that is injected but never provided, computed over the whole project graph), `JB-DI-006` (services whose factories always inject each other, same graph), `JB-REACT-001`.
 
 ## Alternatives considered
 

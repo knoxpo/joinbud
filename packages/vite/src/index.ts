@@ -9,12 +9,14 @@ import {
   aotReport,
   buildComputeEntry,
   type CompilerOptions,
+  type CompilerTransform,
   type ComputeCompileOptions,
   type ComputeCrate,
   type ComputeInterface,
   computeBindings,
   computeDevBindings,
   createCompilerHost,
+  formUnits,
   type ImportUse,
   liveComputeExports,
   type ProviderDecision,
@@ -331,6 +333,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       expected: undefined as string[] | undefined,
       revisions: new Map<string, number>(),
       report: new Map<string, readonly ProviderDecision[]>(),
+      forms: new Map<string, CompilerTransform['forms']>(),
       // By module id: what it does with its named imports, and the services it exports.
       uses: new Map<string, readonly ImportUse[]>(),
       services: new Map<string, readonly string[]>(),
@@ -413,6 +416,7 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       s.expected = live;
       s.build = s.host.beginBuild();
       s.revisions.clear();
+      s.forms.clear();
       s.report.clear();
       s.uses.clear();
       s.services.clear();
@@ -597,7 +601,10 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
       s.report.set(sourceId, r.providers);
       s.uses.set(id, r.uses);
       if (r.services.length) s.services.set(id, r.services);
-      return apply(code, r.edits, id);
+      // Form shape plans are AOT output: left out in development and with the area off.
+      const plans = aot.forms && this.environment.mode !== 'dev';
+      if (plans && r.forms.length) s.forms.set(sourceId, r.forms);
+      return apply(code, plans ? [...r.edits, ...r.formPlans] : r.edits, id);
     },
     generateBundle: {
       order: 'post',
@@ -718,7 +725,10 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
                 generation: state(this.environment.name).build,
                 routeGeneration: state(this.environment.name).routeGeneration,
                 providers,
-                aot: aotReport(options.aot, routeUnits(state(this.environment.name).routeIds)),
+                aot: aotReport(options.aot, [
+                  ...routeUnits(state(this.environment.name).routeIds),
+                  ...formUnits(state(this.environment.name).forms.values()),
+                ]),
               },
               null,
               2,

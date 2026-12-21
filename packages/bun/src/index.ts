@@ -11,11 +11,13 @@ import {
   buildComputeEntry,
   type CompilerHost,
   type CompilerOptions,
+  type CompilerTransform,
   type ComputeCompileOptions,
   type ComputeCrate,
   computeBindings,
   computeDevBindings,
   createCompilerHost,
+  formUnits,
   type ImportUse,
   liveComputeExports,
   type ProviderDecision,
@@ -179,6 +181,7 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
       let generation = '';
       let routeGeneration: string | null = null;
       let routeIds: readonly string[] = [];
+      const forms = new Map<string, CompilerTransform['forms']>();
       let inFlight = 0;
       const waiting: (() => void)[] = [];
       const revisions = new Map<string, number>();
@@ -495,8 +498,12 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
         report.set(sourceId, result.providers);
         pass?.uses?.set(path, result.uses);
         if (result.services.length) pass?.services?.set(path, result.services);
+        if (aot.forms && result.forms.length) forms.set(sourceId, result.forms);
         return {
-          contents: setInspectFlag(applyEdits(code, result.edits), inspect),
+          contents: setInspectFlag(
+            applyEdits(code, aot.forms ? [...result.edits, ...result.formPlans] : result.edits),
+            inspect,
+          ),
           loader: args.loader,
         };
       });
@@ -518,7 +525,10 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
                 generation,
                 routeGeneration,
                 providers,
-                aot: aotReport(options.aot, routeUnits(routeIds)),
+                aot: aotReport(options.aot, [
+                  ...routeUnits(routeIds),
+                  ...formUnits(forms.values()),
+                ]),
               },
               null,
               2,

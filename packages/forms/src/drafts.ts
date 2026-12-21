@@ -1,6 +1,6 @@
 import { batch } from '@joinbud/signals';
 import type { FieldDraft } from './contracts.js';
-import { DISABLED, type DraftStore, live, READONLY, type State } from './tree.js';
+import { DISABLED, type DraftStore, inheritedOf, live, READONLY, type State } from './tree.js';
 
 interface DraftEditor {
   message?: string;
@@ -56,7 +56,7 @@ export function registerDraft(n: State, onReset: () => void): FieldDraft {
   return {
     setIssue(message) {
       if (!n.alive || !registered.has(editor) || editor.message === message) return;
-      if (message !== undefined && n.inherited.peek() & (DISABLED | READONLY)) return;
+      if (message !== undefined && inheritedOf(n).peek() & (DISABLED | READONLY)) return;
       editor.message = message;
       batch(n.ctx.edit);
     },

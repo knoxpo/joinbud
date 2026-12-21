@@ -219,7 +219,7 @@ impl Request {
                 .filter(|f| f.site.file == file)
                 .map(|f| diagnostic(f, &p, enc))
                 .collect();
-            for f in joinbud_analysis::di_project::never_provided(&p.files) {
+            for f in joinbud_analysis::di_project::findings(&p.files) {
                 let (start, end) = (f.span.start as usize, f.span.end as usize);
                 if f.file == file && text.is_char_boundary(start) && text.get(..end).is_some() {
                     items.push(json!({"source":"joinbud","severity":1,"code":f.code,"message":f.message,
