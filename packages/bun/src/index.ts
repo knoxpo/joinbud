@@ -470,7 +470,9 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           return undefined;
         let code = await readFile(path, 'utf8');
         // Bun runs one onLoad per file, so decorators lower here, ahead of the native transform.
-        const lowered = options.decorators ? lowerDecorators(path, code) : null;
+        const lowered = options.decorators
+          ? lowerDecorators(path, code, { module: sourceId })
+          : null;
         if (lowered?.diagnostics.length)
           throw new Error(formatDiagnostics(path, lowered.diagnostics));
         if (lowered) code = lowered.code;

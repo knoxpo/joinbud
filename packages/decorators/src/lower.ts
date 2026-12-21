@@ -8,39 +8,62 @@ import { fileURLToPath } from 'node:url';
 
 /** A `JB-DEC-*` problem with a UTF-16 position in the authored source. */
 export interface DecoratorDiagnostic {
+  /** `JB-DEC-001` (unsupported target) or `JB-DEC-002` (used before its declaration). */
   code: string;
+  /** What is wrong. */
   message: string;
+  /** 1-based line. */
   line: number;
+  /** 1-based UTF-16 column. */
   column: number;
 }
 
 /** A v3 source map from the lowered code back to the authored module. */
 export interface SourceMap {
+  /** Always 3. */
   version: 3;
+  /** The authored module path. */
   sources: string[];
+  /** The authored text. */
   sourcesContent: string[];
+  /** Always empty. */
   names: string[];
+  /** Base64 VLQ segments. */
   mappings: string;
+  /** The map as JSON. */
   toString(): string;
+  /** The map as a `data:` URL, for a `sourceMappingURL` comment. */
   toUrl(): string;
 }
 
 /** 0-based line and UTF-16 character, as in LSP. */
 export interface Position {
+  /** 0-based line. */
   line: number;
+  /** 0-based UTF-16 offset in the line. */
   character: number;
 }
 
+/** What {@link lower} returns. */
 export interface LowerResult {
+  /** The lowered module text. */
   code: string;
-  /** Maps a position in `code` back to the authored source. */
+  /**
+   * Maps a position in `code` back to the authored source.
+   * @param position - A position in `code`.
+   * @returns The authored position.
+   */
   toSource(position: Position): Position;
   /**
    * Maps an authored position into `code`. Inside a decorator it lands on that decorator's copy
    * in the generated call; elsewhere text keeps its place.
+   * @param position - An authored position.
+   * @returns The position in `code`.
    */
   toGenerated(position: Position): Position;
+  /** Source map from `code` to the authored module. */
   map: SourceMap;
+  /** `JB-DEC-*` problems; a build should fail on any. */
   diagnostics: DecoratorDiagnostic[];
 }
 
@@ -80,6 +103,7 @@ let chosen: Backend | undefined;
 /**
  * The Node-API addon when one is installed for this platform, otherwise WASM. Set
  * `JOINBUD_DECORATORS_BACKEND=wasm` to force WASM.
+ * @returns `native` or `wasm`.
  */
 export function backend(): Backend {
   load();
@@ -132,24 +156,37 @@ function load(): (file: string, source: string, check: boolean) => string {
   return rawLower;
 }
 
-/** A cheap check, so files without `@` never reach the WASM module. */
+/**
+ * A cheap check, so files without `@` never reach the lowering.
+ * @param source - Module text.
+ * @returns Whether the text could contain a decorated function.
+ */
 export function mayHaveDecorators(source: string): boolean {
   return source.includes('@');
 }
 
-/**
- * @param file - Module path; its extension picks TS, TSX, JS or JSX parsing.
- * @param source - Module text.
- * @returns The lowered code and source map, or `null` when the module has no decorated function.
- */
+/** How {@link lower} rewrites a module. */
 export interface LowerOptions {
   /**
    * `runtime` (default) rewrites decorated functions for bundling. `check` leaves them as
    * written and appends a call that type-checks the decorators, for `tsc` and editors.
    */
   mode?: 'runtime' | 'check';
+  /**
+   * The module path recorded in each decorated function's metadata, such as `src/users.ts`.
+   * Defaults to `file`. Bundlers pass a path relative to the project, so local absolute paths
+   * never end up in built code.
+   */
+  module?: string;
 }
 
+/**
+ * Lowers the `@decorator` functions of one module.
+ * @param file - Module path; its extension picks TS, TSX, JS or JSX parsing.
+ * @param source - Module text.
+ * @param options - Runtime (default) or check mode.
+ * @returns The lowered code and source map, or `null` when the module has no decorated function.
+ */
 export function lower(
   file: string,
   source: string,
@@ -157,7 +194,8 @@ export function lower(
 ): LowerResult | null {
   if (!mayHaveDecorators(source)) return null;
   const srcBytes = encoder.encode(source);
-  const raw = load()(file, source, options.mode === 'check');
+  // The crate takes its module name from this path; the source map keeps the real file.
+  const raw = load()(options.module ?? file, source, options.mode === 'check');
   const result: {
     edits: { start: number; end: number; text: string; copies: [number, number, number][] }[];
     diagnostics: { code: string; start: number; end: number; message: string }[];
@@ -358,7 +396,12 @@ class MapBuilder {
   }
 }
 
-/** Formats diagnostics as `file:line:column CODE message` lines. */
+/**
+ * Formats diagnostics as `file:line:column CODE message` lines.
+ * @param file - Module path to print.
+ * @param diagnostics - Diagnostics from {@link lower}.
+ * @returns One line per diagnostic.
+ */
 export function formatDiagnostics(
   file: string,
   diagnostics: readonly DecoratorDiagnostic[],

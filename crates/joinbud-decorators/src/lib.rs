@@ -244,7 +244,11 @@ pub fn lower_with(file: &Path, source: &str, mode: Mode) -> Lowered {
             });
         }
     }
-    if lowered_any {
+    // A module that already imports `__jbDecorate` (to call it by hand) needs no second import.
+    let imported = scoping
+        .find_binding(scoping.root_scope_id(), "__jbDecorate".into())
+        .is_some();
+    if lowered_any && !imported {
         // After the last line: imports hoist, and no authored position moves.
         let at = source.len() as u32;
         edits.push(Edit {

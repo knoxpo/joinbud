@@ -28,4 +28,7 @@ const lib =
     ? 'joinbud_decorators_napi.dll'
     : `libjoinbud_decorators_napi.${process.platform === 'darwin' ? 'dylib' : 'so'}`;
 await $`mkdir -p native`;
+// Replace the file rather than overwrite it: macOS kills a process that loads a signed
+// library modified in place.
+await $`rm -f native/joinbud-decorators.node`;
 await $`cp ${root}target/release/${lib} native/joinbud-decorators.node`;

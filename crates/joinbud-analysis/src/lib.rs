@@ -72,7 +72,8 @@ pub(crate) fn bounded(text: &str) -> &str {
 }
 
 /// `text` with any `@decorator` functions in check mode: decorators blanked to spaces of the same
-/// length and a tail of checking calls, so it parses and every authored offset is unchanged.
+/// UTF-8 length and a tail of checking calls, so it parses and every authored byte offset is
+/// unchanged.
 /// Text without decorated functions is returned as is.
 pub(crate) fn checkable<'t>(path: &Path, text: &'t str) -> Cow<'t, str> {
     if !text.contains('@') {
@@ -80,10 +81,30 @@ pub(crate) fn checkable<'t>(path: &Path, text: &'t str) -> Cow<'t, str> {
     }
     let lowered = joinbud_decorators::lower_with(path, text, joinbud_decorators::Mode::Check);
     if lowered.edits.is_empty() {
-        Cow::Borrowed(text)
-    } else {
-        Cow::Owned(lowered.code)
+        return Cow::Borrowed(text);
     }
+    // Check mode blanks decorators to the same UTF-16 length, for editors. This analyzer reports
+    // UTF-8 offsets into the authored text, so blank by bytes instead: every authored byte offset
+    // then stays valid, even with non-ASCII text inside a decorator.
+    let mut code = String::with_capacity(lowered.code.len());
+    let mut at = 0;
+    for edit in &lowered.edits {
+        let (start, end) = (edit.start as usize, edit.end as usize);
+        code.push_str(&text[at..start]);
+        if start == end {
+            code.push_str(&edit.text);
+        } else {
+            for c in text[start..end].chars() {
+                match c {
+                    '\n' | '\r' => code.push(c),
+                    c => code.extend(std::iter::repeat_n(' ', c.len_utf8())),
+                }
+            }
+        }
+        at = end;
+    }
+    code.push_str(&text[at..]);
+    Cow::Owned(code)
 }
 
 /// Inspect a TS, TSX or JavaScript source without resolving or executing its imports.
@@ -116,6 +137,15 @@ pub fn analyze(path: &Path, text: &str) -> Analysis {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn checkable_keeps_utf8_offsets_with_non_ascii_decorators() {
+        let text = "@path('/café/ü')\nexport function f() {}\nf();\n";
+        let checked = super::checkable(std::path::Path::new("a.ts"), text);
+        let tail = text.find("export").unwrap();
+        assert_eq!(&checked[tail..text.len()], &text[tail..]);
+        assert!(checked[..tail].trim().is_empty());
+    }
+
     use super::*;
 
     #[test]

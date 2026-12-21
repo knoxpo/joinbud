@@ -224,13 +224,13 @@ fn input_graph(root: &Path, entry: Option<&Path>) -> io::Result<Value> {
     // JB-DI-005: explicit services and tokens that are injected but never provided.
     let unprovided: Vec<String> = joinbud_analysis::di_project::never_provided(&project.files)
         .into_iter()
-        .map(|f| {
+        .filter_map(|f| {
             let text = &project.files[&f.file].0;
-            let before = &text[..f.span.start as usize];
+            let before = text.get(..f.span.start as usize)?;
             let line = before.matches('\n').count() + 1;
             let column = before.len() - before.rfind('\n').map_or(0, |i| i + 1) + 1;
             let shown = f.file.strip_prefix(root).unwrap_or(&f.file).display();
-            format!("{shown}:{line}:{column} {} {}", f.code, f.message)
+            Some(format!("{shown}:{line}:{column} {} {}", f.code, f.message))
         })
         .collect();
     if !unprovided.is_empty() {

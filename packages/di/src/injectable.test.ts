@@ -16,7 +16,7 @@ test('@injectable turns a factory into one reusable service descriptor', () => {
   );
   const descriptor = serviceOf(createApi);
   expect(serviceOf(createApi)).toBe(descriptor);
-  expect(descriptor).toMatchObject({ name: 'createApi', providedIn: null });
+  expect(descriptor).toMatchObject({ name: 'Api', providedIn: null });
   const injector = createInjector({
     providers: [{ provide: Url, useValue: 'https://x' }, descriptor],
   });

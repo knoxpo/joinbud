@@ -67,6 +67,18 @@ fn export_forms() {
 }
 
 #[test]
+fn an_existing_jb_decorate_import_is_not_repeated() {
+    let src = "import { __jbDecorate } from '@joinbud/decorators';\n@a function f() {}\n";
+    let out = run(src);
+    assert_eq!(
+        out.code.matches("import { __jbDecorate }").count(),
+        1,
+        "{}",
+        out.code
+    );
+}
+
+#[test]
 fn import_goes_after_the_last_line() {
     let out = run("'use joinbud';\n@a function f() {}");
     assert!(out.code.starts_with("'use joinbud';\n"), "{}", out.code);

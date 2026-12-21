@@ -1,7 +1,10 @@
 import { decoratorsOf, defineDecorator } from '@joinbud/decorators';
 import { acquire, createResourceCache, type ResourceCache } from './cache.js';
 
-/** How `@cache` keys and keeps results. */
+/**
+ * How `@cache` keys and keeps results.
+ * @typeParam A - The cached function's parameters.
+ */
 export interface CacheOptions<A extends unknown[]> {
   /** Milliseconds a completed result stays fresh. Defaults to forever. */
   ttl?: number;
@@ -18,6 +21,10 @@ const stores = Symbol('cache');
  *
  * The cache belongs to the function, so it is shared by every caller in the process. On a
  * server that includes every request: include the user in `key`, or do not cache per-user data.
+ * @typeParam A - The function's parameters, inferred from the decorated function.
+ * @typeParam R - What its promise resolves to, inferred the same way.
+ * @param options - Freshness, key and capacity.
+ * @returns The decorator.
  */
 export function cache<A extends unknown[], R>(options: CacheOptions<A> = {}) {
   const ttl = options.ttl ?? Number.POSITIVE_INFINITY;
@@ -36,7 +43,10 @@ export function cache<A extends unknown[], R>(options: CacheOptions<A> = {}) {
   });
 }
 
-/** Drops every cached result of a `@cache` function. */
+/**
+ * Drops every cached result of a `@cache` function.
+ * @param fn - A function decorated with {@link cache}.
+ */
 export function clearCache(fn: (...args: never[]) => unknown): void {
   const store = decoratorsOf(fn)?.metadata[stores] as ResourceCache<unknown> | undefined;
   if (!store) throw new TypeError(`${fn.name || 'This function'} is not @cache`);

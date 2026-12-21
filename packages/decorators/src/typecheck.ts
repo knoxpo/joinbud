@@ -5,7 +5,7 @@
  *
  * The program is mirrored under `node_modules/.cache/joinbud-decorators/typecheck`: decorated
  * files are written in check mode (the function as written plus a call that checks its
- * decorators), everything else is hard-linked, so relative imports, `paths` and
+ * decorators), other project files are hard-linked and files outside the project are symlinked, so relative imports, `paths` and
  * `rootDir` keep their meaning. Diagnostics are mapped back to the authored files.
  */
 import { spawnSync } from 'node:child_process';
@@ -23,6 +23,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { formatDiagnostics, type LowerResult, lower } from './lower.ts';
 
+/** What {@link typecheck} checks and with which `tsc`. */
 export interface TypecheckOptions {
   /** The tsconfig to check. Defaults to `tsconfig.json` in `cwd`. */
   project?: string;
@@ -32,12 +33,19 @@ export interface TypecheckOptions {
   tsc?: string;
 }
 
+/** The outcome of {@link typecheck}. */
 export interface TypecheckResult {
+  /** The `tsc` exit code, or 1 for a `JB-DEC` problem. */
   exitCode: number;
   /** Diagnostics in `file(line,col): error TSxxxx: message` form, pointing at authored files. */
   output: string;
 }
 
+/**
+ * Type-checks a project with decorated functions using its own `tsc`.
+ * @param options - The tsconfig, working directory and `tsc` to use.
+ * @returns The exit code and the diagnostics, mapped to the authored files.
+ */
 export function typecheck(options: TypecheckOptions = {}): TypecheckResult {
   const cwd = resolve(options.cwd ?? process.cwd());
   const project = resolve(cwd, options.project ?? 'tsconfig.json');
@@ -79,6 +87,11 @@ export function typecheck(options: TypecheckOptions = {}): TypecheckResult {
     if (out) {
       lowered.set(target, out);
       writeFileSync(target, out.code);
+    } else if (!file.startsWith(configDir + sep)) {
+      // Outside the project, such as a workspace package's declarations that are also resolved
+      // through node_modules: a symlink, which tsc resolves to the real file, so it is loaded
+      // once. A second copy would make declaration-identity types stop matching.
+      symlinkSync(file, target);
     } else {
       try {
         linkSync(file, target);
@@ -175,7 +188,13 @@ function mapLine(
 
 const base64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-/** Maps a 0-based generated position to a 1-based source position through a v3 `mappings`. */
+/**
+ * Maps a 0-based generated position to a 1-based source position through a v3 `mappings`.
+ * @param mappings - The source map's `mappings` string.
+ * @param line - Generated line, 0-based.
+ * @param column - Generated column, 0-based.
+ * @returns The 1-based source position, or `undefined` when nothing maps there.
+ */
 export function trace(mappings: string, line: number, column: number) {
   const fields = [0, 0, 0, 0]; // generated column, source, source line, source column
   let best: { line: number; column: number } | undefined;

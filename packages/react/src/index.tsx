@@ -141,6 +141,7 @@ function withRequester(error: unknown): unknown {
  *   return <CartBadge />; // useInject(Cart) gets ShopPage's cart
  * });
  * ```
+ * @typeParam P - The component's props.
  * @param providers - Registrations for the component's injector.
  * @param component - The component rendered inside it.
  * @returns A component with the same props.

@@ -220,7 +220,8 @@ impl Request {
                 .map(|f| diagnostic(f, &p, enc))
                 .collect();
             for f in joinbud_analysis::di_project::never_provided(&p.files) {
-                if f.file == file {
+                let (start, end) = (f.span.start as usize, f.span.end as usize);
+                if f.file == file && text.is_char_boundary(start) && text.get(..end).is_some() {
                     items.push(json!({"source":"joinbud","severity":1,"code":f.code,"message":f.message,
                         "range":{"start":pos(text,f.span.start as usize,enc),"end":pos(text,f.span.end as usize,enc)}}));
                 }

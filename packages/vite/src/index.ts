@@ -498,7 +498,9 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         )
           return;
         return readFile(id, 'utf8').then((code) => {
-          const out = lowerDecorators(id, code);
+          const out = lowerDecorators(id, code, {
+            module: relative(root, id).split(sep).join('/'),
+          });
           if (out?.diagnostics.length) throw new Error(formatDiagnostics(id, out.diagnostics));
           return out && { code: out.code, map: out.map };
         });
