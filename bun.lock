@@ -84,6 +84,13 @@
         "vite": "8.4.2",
       },
     },
+    "apps/delta-docs-examples": {
+      "name": "@joinbud/delta-docs-examples",
+      "version": "0.0.0",
+      "dependencies": {
+        "@joinbud/delta": "workspace:*",
+      },
+    },
     "apps/delta-react-invoice": {
       "name": "@joinbud/delta-react-invoice",
       "version": "0.0.0",
@@ -787,6 +794,8 @@
     "@joinbud/delta-angular": ["@joinbud/delta-angular@workspace:packages/delta-angular"],
 
     "@joinbud/delta-angular-invoice": ["@joinbud/delta-angular-invoice@workspace:apps/delta-angular-invoice"],
+
+    "@joinbud/delta-docs-examples": ["@joinbud/delta-docs-examples@workspace:apps/delta-docs-examples"],
 
     "@joinbud/delta-preact": ["@joinbud/delta-preact@workspace:packages/delta-preact"],
 

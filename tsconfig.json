@@ -30,7 +30,8 @@
     "apps/streaming/**/*.tsx",
     "apps/delta-react-invoice/**/*.ts",
     "apps/delta-react-invoice/**/*.tsx",
-    "apps/delta-angular-invoice/**/*.ts"
+    "apps/delta-angular-invoice/**/*.ts",
+    "apps/delta-docs-examples/**/*.ts"
   ],
   "exclude": ["**/node_modules", "**/dist", "tests/fixtures/native/**"]
 }

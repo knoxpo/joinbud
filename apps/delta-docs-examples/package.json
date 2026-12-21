@@ -1,0 +1,10 @@
+{
+  "name": "@joinbud/delta-docs-examples",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The code shown in docs/delta, type-checked and run by bun test.",
+  "dependencies": {
+    "@joinbud/delta": "workspace:*"
+  }
+}
