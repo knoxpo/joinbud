@@ -64,7 +64,9 @@ export function defineDecorator<F extends AnyFunction = AnyFunction>(
  */
 export function __jbDecorate<F extends AnyFunction>(
   fn: F,
-  decorators: readonly FunctionDecorator<F>[],
+  // Inferred from `fn` alone, so a generic decorator factory (`@cache()`) takes its type
+  // arguments from the function it decorates and never widens it.
+  decorators: readonly FunctionDecorator<NoInfer<F>>[],
   site: DecorationSite,
 ): F {
   const metadata: Record<PropertyKey, unknown> = Object.create(null);

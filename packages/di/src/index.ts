@@ -25,6 +25,7 @@ export {
   type Token,
   token,
 } from './contracts.js';
+export { injectable, serviceOf } from './injectable.js';
 
 interface Binding {
   key: Token<unknown>;

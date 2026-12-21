@@ -52,6 +52,21 @@
         "vite": "8.4.2",
       },
     },
+    "apps/decorators": {
+      "name": "joinbud-decorators-fixture",
+      "dependencies": {
+        "@joinbud/decorators": "workspace:*",
+        "@joinbud/di": "workspace:*",
+        "@joinbud/resource": "workspace:*",
+        "@joinbud/router": "workspace:*",
+      },
+      "devDependencies": {
+        "@joinbud/bun": "workspace:*",
+        "@joinbud/vite": "workspace:*",
+        "typescript": "7.0.2",
+        "vite": "8.4.2",
+      },
+    },
     "apps/docs": {
       "name": "@joinbud/docs",
       "version": "0.0.0",
@@ -231,6 +246,7 @@
       "name": "@joinbud/di",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/decorators": "workspace:*",
         "@joinbud/signals": "workspace:*",
       },
     },
@@ -392,6 +408,7 @@
       "version": "0.4.0",
       "dependencies": {
         "@joinbud/signals": "workspace:*",
+        "@joinbud/decorators": "workspace:*",
       },
     },
     "packages/router": {
@@ -399,6 +416,7 @@
       "version": "0.4.0",
       "dependencies": {
         "@joinbud/di": "workspace:*",
+        "@joinbud/decorators": "workspace:*",
       },
     },
     "packages/signals": {
@@ -1505,6 +1523,8 @@
     "joinbud-compiler-consumer-fixture": ["joinbud-compiler-consumer-fixture@workspace:apps/compiled-routes"],
 
     "joinbud-editor": ["joinbud-editor@workspace:editors/vscode"],
+    "joinbud-decorators-fixture": ["joinbud-decorators-fixture@workspace:apps/decorators"],
+
 
     "js-tokens": ["js-tokens@10.0.2", "", {}, "sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ=="],
 

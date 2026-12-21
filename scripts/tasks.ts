@@ -42,6 +42,14 @@ const tasks: Record<string, () => void> = {
     packages();
     run('bun', 'run', 'tsc', '-p', 'tsconfig.json');
     run('bun', 'run', 'tsc', '-p', 'apps/docs/tsconfig.json');
+    // Decorated functions are not valid TypeScript; the package's own command checks them.
+    run(
+      'bun',
+      'packages/decorators/dist/cli.js',
+      'typecheck',
+      '-p',
+      'apps/decorators/tsconfig.json',
+    );
   },
   lint() {
     biome('lint', '--error-on-warnings', '.');

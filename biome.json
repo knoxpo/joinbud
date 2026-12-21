@@ -18,7 +18,8 @@
       "!!benchmarks/compiler-di/macos-arm64.json",
       "!!benchmarks/desktop/macos-arm64.json",
       "!!benchmarks/routing/macos-arm64.json",
-      "!!apps/docs/content/figures/*.svg"
+      "!!apps/docs/content/figures/*.svg",
+      "!!apps/decorators/src/users.ts"
     ]
   },
   "overrides": [

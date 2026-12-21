@@ -2,6 +2,7 @@ import { batch, computed, type ReactiveScope, type ReadonlySignal, signal } from
 import { abortable, acquire, type ResourceCache } from './cache.js';
 
 export { createResourceCache, type ResourceCache } from './cache.js';
+export { type CacheOptions, cache, clearCache } from './cached.js';
 
 /** Distinguishes initial loading, retained prior data and terminal outcomes. */
 export type ResourceStatus = 'idle' | 'loading' | 'refreshing' | 'success' | 'error' | 'cancelled';
