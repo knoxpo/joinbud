@@ -43,6 +43,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [30](ADR-30-delta-ordered-views-joins-transactions.md) | Delta ordered views, joins and transactions                           | Accepted; `transaction` experimental    |
 | [31](ADR-31-delta-framework-adapters.md)               | Delta framework adapters and devtools                                 | Accepted (React, Angular)               |
 | [32](ADR-32-delta-native-tooling.md)                   | Delta native tooling: diagnostics yes, compiled plans no              | Accepted                                |
+| [33](ADR-33-delta-integration-and-release.md)          | Delta integration with JoinBud, and release readiness                 | Proposed                                |
 
 ## Changing a decision
 

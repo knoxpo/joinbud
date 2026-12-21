@@ -103,7 +103,7 @@ Tests in `packages/delta/src/collections/collections.test.ts`. Engine in `collec
 | Reference comparison                                      | 10,000 seeded operations in five runs, with batches, checked after every commit against `collectionReference` and against a mirror built from `subscribeDelta` | pass  |
 | Conformance op-log                                        | `packages/delta/conformance/collections-v1.json`, regenerated and compared by the "conformance" test (`DELTA_WRITE_CONFORMANCE=1` to rewrite)                  | done  |
 
-Measured (`bun run bench:delta`, `node benchmarks/delta/aggregate.ts`; Apple M1 Max, median of 7):
+Measured (`bun run bench:delta`, `node benchmarks/delta/aggregate.ts`; Apple M5 Max, median of 7):
 
 | Workload                                                            | Bun 1.4.5 | Node 24.17.0 |
 | ------------------------------------------------------------------- | --------: | -----------: |
@@ -168,7 +168,7 @@ Tests in `collections/advanced.test.ts` and `transaction.test.ts`. Decisions in 
 | TX-09 no cross-request state           | TX-09                                                                                                                                                      | pass                                                                                               |
 | Reference comparison                   | 10,000 seeded operations on two collections, checked after every commit: sorted order, a window, a filtered top-1, min, max, distinct, inner and left join | pass                                                                                               |
 
-Measured at 100,000 rows (Apple M1 Max, median of 7):
+Measured at 100,000 rows (Apple M5 Max, median of 7):
 
 | Workload                                                     | Bun 1.4.5 | Node 24.17.0 |
 | ------------------------------------------------------------ | --------: | -----------: |
@@ -334,6 +334,22 @@ Decision and full numbers in [ADR-32](../decisions/ADR-32-delta-native-tooling.m
 
 Commands: `cargo test -p delta-analysis -p joinbud-cli`, `joinbud delta explain crates/delta-analysis/fixtures/invoice.ts`.
 
-## M7
+## M7 — release preparation
 
-Release preparation has not started: documentation site, migration notes, the integration decision for `@joinbud/signals`, licence and name checks.
+Decisions in [ADR-33](../decisions/ADR-33-delta-integration-and-release.md); steps in [docs/delta/release.md](../delta/release.md).
+
+| Deliverable                                 | Where                                                                                                                                     | State                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| A-57 package exports and bundle isolation   | `scripts/delta/pack-smoke.ts`: packed tarballs installed in a fresh project, scalar bundle free of collection, store and transaction code | pass                      |
+| A-58 package and type checks in a fresh app | same script: type-checked under `bundler` and `nodenext`, run in Node                                                                     | pass                      |
+| A-59 numeric and selector documentation     | `docs/delta/README.md`, `collections.md`                                                                                                  | done                      |
+| A-60 raw benchmark reproduction             | `benchmarks/delta/report.ts` regenerates `docs/delta/performance.md` from `benchmarks/delta/results`                                      | done                      |
+| Guides with checked examples                | `docs/delta/*.md`; code in `apps/delta-docs-examples`, run by `bun run test`                                                              | done                      |
+| Migration notes                             | `docs/delta/migration.md`, backed by running `@joinbud/signals`' tests against Delta (14 of 19 pass)                                      | done                      |
+| Integration decision with JoinBud           | ADR-33 §1, recommendation: bridge now, re-implement `@joinbud/signals` on Delta later                                                     | proposed, owner to decide |
+| Licence and dependency review               | ADR-33 §2                                                                                                                                 | done                      |
+| Name check                                  | npm names free, `@joinbud` scope owned; trademark not checked                                                                             | partial, owner            |
+| Changelog                                   | entry text staged in `docs/delta/release.md`, added to `CHANGELOG.md` at release                                                          | staged                    |
+| Release                                     | packages stay `private`                                                                                                                   | waiting on owner          |
+
+Found while preparing: `combine`'s projection took spread arguments where `@joinbud/signals` passes the tuple, and a batch whose callback and listeners both threw dropped the listeners' errors. Both fixed (`kernel.test.ts`). The machine was recorded as Apple M1 Max in earlier Delta records; the results files say Apple M5 Max, and the records now do too.

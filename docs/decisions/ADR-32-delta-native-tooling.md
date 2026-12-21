@@ -16,7 +16,7 @@ Before writing a compiler, the code it would emit was written by hand and timed 
 - **Fixed dependencies.** Links are made once at creation; a recompute sets no collector and reconciles nothing.
 - **Fixed dependencies, values passed in.** As above, and the callback receives the dependency values as arguments, so it calls no signal at all.
 
-Write one input, read the result; median of 21 runs of 200,000 iterations; Apple M1 Max.
+Write one input, read the result; median of 21 runs of 200,000 iterations; Apple M5 Max.
 
 | Workload                                         | Node 24.17.0 | Bun 1.4.5 |
 | ------------------------------------------------ | -----------: | --------: |

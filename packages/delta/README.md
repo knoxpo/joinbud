@@ -38,4 +38,6 @@ Framework bindings: [`@joinbud/delta-react`](../delta-react), [`@joinbud/delta-a
 
 Static checks: `joinbud delta explain <file>...` reports operators created inside computeds, selectors that read signals, async computeds and writes inside computeds, before they fail at run time.
 
+Guides: [docs/delta](../../docs/delta/README.md).
+
 Licensed under either of [MIT](./LICENSE-MIT) or [Apache-2.0](./LICENSE-APACHE) at your option.

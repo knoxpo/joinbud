@@ -18,13 +18,13 @@ function InvoiceTotal({ total }: { total: ReadonlySignal<number> }) {
 
 ## Rendering a list
 
-Measured on a 10,000-row list in production React (see the ledger for 1,000 rows):
+Measured on a 10,000-row list in production React ([all results](../../docs/delta/performance.md)):
 
 | Pattern                                                                         | Server render | Hydrate |  Mount | One-row update (p95) |
 | ------------------------------------------------------------------------------- | ------------: | ------: | -----: | -------------------: |
-| memoised React, no Delta                                                        |       1.16 ms |  4.3 ms | 4.0 ms |               0.9 ms |
-| Parent calls `useDeltaValue(items.snapshot)`, rows are `memo` on the row object |       1.21 ms |  4.6 ms | 3.9 ms |               0.9 ms |
-| Each row calls `useDeltaRow(items, id)`                                         |       1.34 ms |  7.1 ms | 6.4 ms |               0.5 ms |
+| memoised React, no Delta                                                        |       1.06 ms |  4.1 ms | 4.0 ms |               0.9 ms |
+| Parent calls `useDeltaValue(items.snapshot)`, rows are `memo` on the row object |       1.11 ms |  4.6 ms | 4.0 ms |               0.8 ms |
+| Each row calls `useDeltaRow(items, id)`                                         |       1.19 ms |  7.2 ms | 5.9 ms |               0.5 ms |
 
 Rendering from `snapshot` costs what plain React costs at every step: unchanged rows keep their object identity, so `memo` skips them. A row hook per row makes updates about twice as fast and pays React's own price for a subscription per row at hydration and mount. Pick `snapshot` for large lists that are rendered once and rarely edited, row hooks for lists edited row by row. For a long list, render a `sortBy(...).limit(...)` window either way.
 

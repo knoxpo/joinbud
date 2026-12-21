@@ -8,7 +8,7 @@
 
 - A write is synchronous. `subscribe` listeners run after the outermost `batch`, in subscription order, untracked. A listener that writes is settled in a later round of the same flush; 1,000 rounds is an error.
 - A listener sees a value only when it differs from the last one it was given, under the node's own equality. `A -> B -> A` inside one batch publishes nothing (TX-02).
-- A failing listener does not stop the others; the write throws the error, or an `AggregateError` for several. If the batch callback itself throws, its error wins.
+- A failing listener does not stop the others; the write throws the error, or an `AggregateError` for several. If the batch callback itself throws and listeners fail too, an `AggregateError` carries the callback's error first and then the listeners'; nothing is dropped.
 - `effect` and `watch` belong to the scope that was running when they were created. They start on `activate`, stop on `deactivate` or `dispose`, and are delivered by the scope's scheduler: a promise microtask by default, `flushEffects(scope)` for deterministic tests. Tests never await a microtask to observe an effect.
 - A scope with a `parent` is disposed with it and removes its registration when disposed first.
 - Signals and computed values are not registered with a scope. An unobserved computed holds no subscription on its inputs and is reclaimed by the garbage collector.

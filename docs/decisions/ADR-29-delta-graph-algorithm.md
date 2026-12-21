@@ -40,7 +40,7 @@ The cycle path is built as the error unwinds, so no array of running nodes is pu
 
 ## Measurements
 
-Apple M1 Max, one process per library. Each library is run three times, interleaved, and the lowest per-case median kept, because the machine carried other work (load average 3–4). Median over 15 workloads as a multiple of alien-signals 3.2.1; lower is better. Full table in `kernel.json`.
+Apple M5 Max, one process per library. Each library is run three times, interleaved, and the lowest per-case median kept, because the machine carried other work (load average 3–4). Median over 15 workloads as a multiple of alien-signals 3.2.1; lower is better. Full table in `kernel.json`.
 
 | Engine                     | Delta `subscribe` | Delta `effect` | `@joinbud/signals` | Preact Signals 1.15.0 |
 | -------------------------- | ----------------: | -------------: | -----------------: | --------------------: |
