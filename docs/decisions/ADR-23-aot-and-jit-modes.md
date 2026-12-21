@@ -1,6 +1,6 @@
 # ADR-23: AOT and JIT modes for the framework
 
-- Status: Proposed (strategy; no AOT unit implemented under this record yet)
+- Status: Proposed (A0 done; A1 to A3 in progress; A4 measured and not built)
 - Scope: the `@joinbud/*` framework packages and `joinbud-compiler`. JoinBud Native follows in a later record (see [Native direction](#native-direction)).
 - Related: [ADR-02](ADR-02-reactive-scheduler.md), [ADR-06](ADR-06-native-compiler-protocol.md), [ADR-07](ADR-07-liveness-and-pruning.md), [ADR-08](ADR-08-compute-abi.md), [ADR-10](ADR-10-hmr-generations.md), [ADR-15](ADR-15-route-discovery-and-typegen.md), [ADR-17](ADR-17-router-benchmarks-and-budget.md), [ADR-22](ADR-22-runtime-size-and-performance-budgets.md)
 
@@ -72,7 +72,7 @@ A JIT fallback has `"mode": "jit"` and a `reason` such as `"computed route path"
 
 ## Native direction
 
-Not decided here; recorded so the interface stays usable for it.
+Decided in [ADR-24](ADR-24-native-rust-emitter.md): no Rust emission for these units, on measured costs. The direction as first sketched:
 
 - Precompiled definitions are data or JavaScript, so the JoinBud Native worker receives the AOT benefits with no extra work.
 - A later record can add a **Rust emitter** for proven pure units, such as the route matcher, form validators and pure `computed` functions, linked through the compute ABI (ADR-08) into `compute-server` or the host. The worker's JavaScript stays the JIT fallback, and the parity rule applies across languages.

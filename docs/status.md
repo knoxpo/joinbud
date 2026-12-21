@@ -2,7 +2,7 @@
 
 ## Current state on December 20, 2026
 
-Phase 1 shipped in 0.1.0 and 0.1.1. Phase 2 (optional Rust compute, iterations 2.0 to 2.7) merged in [PR 17](https://github.com/knoxpo/joinbud/pull/17) and shipped in 0.2.0. JoinBud Native, its Bun runtime option and Rust compute crates in native apps shipped in 0.3.0 and 0.4.0; see the [changelog](../CHANGELOG.md). Phase 3 (Go) has not started. The AOT and JIT strategy is proposed in [ADR-23](decisions/ADR-23-aot-and-jit-modes.md) and scheduled in the [roadmap](../ROADMAP.md#aot-and-jit-modes). The sections below are dated checkpoints in the order they happened; each describes the tree at that time, and a limit listed in one may be closed in a later one.
+Phase 1 shipped in 0.1.0 and 0.1.1. Phase 2 (optional Rust compute, iterations 2.0 to 2.7) merged in [PR 17](https://github.com/knoxpo/joinbud/pull/17) and shipped in 0.2.0. JoinBud Native, its Bun runtime option and Rust compute crates in native apps shipped in 0.3.0 and 0.4.0; see the [changelog](../CHANGELOG.md). Phase 3 (Go) has not started. The AOT and JIT strategy is proposed in [ADR-23](decisions/ADR-23-aot-and-jit-modes.md), its native follow-up in [ADR-24](decisions/ADR-24-native-rust-emitter.md), and both are scheduled in the [roadmap](../ROADMAP.md#aot-and-jit-modes). The sections below are dated checkpoints in the order they happened; each describes the tree at that time, and a limit listed in one may be closed in a later one.
 
 ## Phase 1 on December 12, 2026
 
