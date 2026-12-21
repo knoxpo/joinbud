@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as preact from '@preact/signals-core';
 import * as alien from 'alien-signals';
+import * as delta from '../packages/delta/dist/index.js';
 import * as joinbud from '../packages/signals/dist/index.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -70,8 +71,42 @@ const jMount = (read: () => void, notify: () => void) =>
   joinbud.captureSignalReads(read).subscribe(notify);
 const scope = joinbud.createReactiveScope();
 scope.activate();
+// @joinbud/delta is a separate kernel (ADR-26), measured through the same two layers.
+const dSignal = <T>(value: T) => {
+  const s = delta.signal(value);
+  return { get: s, set: (next: T) => s.set(next) };
+};
+const dScope = delta.createReactiveScope();
+dScope.activate();
+// Delta has no render-capture API until its React adapter. Through `subscribe`, a computed
+// that never compares equal stands in for one.
+const dMountSubscribe = (read: () => void, notify: () => void) =>
+  delta
+    .computed(() => {
+      read();
+      return {};
+    })
+    .subscribe(notify);
+// Through `effect`: the same shape as the alien and preact adapters.
+const dMount = (read: () => void, notify: () => void) => {
+  let first = true;
+  const stop = dScope.run(() =>
+    delta.effect(() => {
+      read();
+      if (!first) notify();
+      first = false;
+    }),
+  );
+  delta.flushEffects(dScope);
+  return stop;
+};
 
-const libraries: Library[] = [
+const args = process.argv.slice(2);
+// --only <name>: measure one library alone. Sharing a process makes the adapter call sites
+// polymorphic for every library after the first, which V8 penalises heavily.
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
+
+const everyLibrary: Library[] = [
   {
     name: 'alien',
     signal: (value) => {
@@ -150,7 +185,34 @@ const libraries: Library[] = [
     flush: () => joinbud.flushEffects(scope),
     mount: jMount,
   },
+  {
+    name: 'delta·subscribe',
+    signal: dSignal,
+    computed: (read) => ({ get: delta.computed(read) }),
+    observe: (cell, listener) =>
+      (cell.get as delta.ReadonlySignal<never>).subscribe(listener as (value: never) => void, {
+        emitInitial: true,
+      }),
+    batch: (change) => delta.batch(change),
+    flush() {},
+    mount: dMountSubscribe,
+  },
+  {
+    name: 'delta·effect',
+    signal: dSignal,
+    computed: (read) => ({ get: delta.computed(read) }),
+    observe(cell, listener) {
+      const stop = dScope.run(() => delta.effect(() => listener(cell.get())));
+      delta.flushEffects(dScope);
+      return stop;
+    },
+    batch: (change) => delta.batch(change),
+    flush: () => delta.flushEffects(dScope),
+    mount: dMount,
+  },
 ];
+const libraries = only ? everyLibrary.filter((lib) => lib.name === only) : everyLibrary;
+if (!libraries.length) throw new Error(`--only: unknown library ${only}`);
 const names = libraries.map((lib) => lib.name);
 
 // ---------------------------------------------------------------------------------------------
@@ -536,8 +598,11 @@ function measure(c: Case, lib: Library) {
   return { perOp: ns / c.steps / c.ops, checksum };
 }
 
+// --case <text>: run only the cases whose name contains the text (for bisecting a result).
+const wanted = args.includes('--case') ? (args[args.indexOf('--case') + 1] ?? '') : '';
+const selected = cases.filter((c) => c.name.includes(wanted));
 const results: Record<string, Record<string, { median: number; spread: number }>> = {};
-for (const c of cases) {
+for (const c of selected) {
   const samples: Record<string, number[]> = Object.fromEntries(names.map((n) => [n, []]));
   for (let round = 0; round < WARMUP + ROUNDS; round++) {
     const sums = new Map<string, number>();
@@ -546,7 +611,7 @@ for (const c of cases) {
       sums.set(lib.name, checksum);
       if (round >= WARMUP) samples[lib.name].push(perOp);
     }
-    if (round === 0) {
+    if (round === 0 && !only) {
       const expected = sums.get('alien');
       for (const [name, sum] of sums)
         assert.equal(sum, expected, `${c.name}: ${name} saw ${sum}, alien saw ${expected}`);
@@ -583,35 +648,45 @@ function direct(make: (index: number) => unknown) {
 const jSource = joinbud.signal(1);
 const pSource = preact.signal(1);
 const aSource = alien.signal(1);
-const creation = {
-  'signal()': {
-    alien: direct((i) => alien.signal(i)),
-    preact: direct((i) => preact.signal(i)),
-    joinbud: direct((i) => joinbud.signal(i)),
-  },
-  'computed(), unread': {
-    alien: direct(() => alien.computed(() => aSource() + 1)),
-    preact: direct(() => preact.computed(() => pSource.value + 1)),
-    joinbud: direct(() => joinbud.computed(() => jSource() + 1)),
-  },
-  'computed() + first read': {
-    alien: direct(() => {
-      const c = alien.computed(() => aSource() + 1);
-      c();
-      return c;
-    }),
-    preact: direct(() => {
-      const c = preact.computed(() => pSource.value + 1);
-      c.value;
-      return c;
-    }),
-    joinbud: direct(() => {
-      const c = joinbud.computed(() => jSource() + 1);
-      c();
-      return c;
-    }),
-  },
-};
+const dSource = delta.signal(1);
+const creation = only
+  ? {}
+  : {
+      'signal()': {
+        alien: direct((i) => alien.signal(i)),
+        preact: direct((i) => preact.signal(i)),
+        joinbud: direct((i) => joinbud.signal(i)),
+        delta: direct((i) => delta.signal(i)),
+      },
+      'computed(), unread': {
+        alien: direct(() => alien.computed(() => aSource() + 1)),
+        preact: direct(() => preact.computed(() => pSource.value + 1)),
+        joinbud: direct(() => joinbud.computed(() => jSource() + 1)),
+        delta: direct(() => delta.computed(() => dSource() + 1)),
+      },
+      'computed() + first read': {
+        alien: direct(() => {
+          const c = alien.computed(() => aSource() + 1);
+          c();
+          return c;
+        }),
+        preact: direct(() => {
+          const c = preact.computed(() => pSource.value + 1);
+          c.value;
+          return c;
+        }),
+        joinbud: direct(() => {
+          const c = joinbud.computed(() => jSource() + 1);
+          c();
+          return c;
+        }),
+        delta: direct(() => {
+          const c = delta.computed(() => dSource() + 1);
+          c();
+          return c;
+        }),
+      },
+    };
 
 // ---------------------------------------------------------------------------------------------
 // Report, budget check, JSON.
@@ -622,7 +697,7 @@ const ratio = (row: (typeof results)[string], name: string) => row[name].median 
 console.log(`\n${runtime}, ${ROUNDS} rounds after ${WARMUP} warm-up; median ±IQR/median`);
 console.table(
   Object.fromEntries(
-    cases.map((c) => {
+    selected.map((c) => {
       const row = results[c.name];
       return [
         `${c.name} (${c.unit})`,
@@ -630,8 +705,14 @@ console.table(
           ...Object.fromEntries(
             names.map((n) => [n, `${fmt(row[n].median)} ±${(row[n].spread * 100).toFixed(0)}%`]),
           ),
-          'subscribe/alien': `${ratio(row, 'joinbud·subscribe').toFixed(2)}x`,
-          'effect/alien': `${ratio(row, 'joinbud·effect').toFixed(2)}x`,
+          ...(only
+            ? {}
+            : {
+                'subscribe/alien': `${ratio(row, 'joinbud·subscribe').toFixed(2)}x`,
+                'effect/alien': `${ratio(row, 'joinbud·effect').toFixed(2)}x`,
+                'delta/alien': `${ratio(row, 'delta·subscribe').toFixed(2)}x`,
+                'delta·effect/alien': `${ratio(row, 'delta·effect').toFixed(2)}x`,
+              }),
         },
       ];
     }),
@@ -639,7 +720,6 @@ console.table(
 );
 console.table(creation);
 
-const args = process.argv.slice(2);
 const jsonAt = args.indexOf('--json');
 if (jsonAt !== -1) {
   const path = args[jsonAt + 1];
@@ -650,7 +730,7 @@ if (jsonAt !== -1) {
   );
 }
 
-if (args.includes('--check')) {
+if (args.includes('--check') && !only && !wanted) {
   // Budgets are ratios against alien, measured in the same process, so machine speed cancels.
   // They sit well above today's ratios: they catch regressions, not noise.
   // One section per engine: V8 and JavaScriptCore rank the same code differently.

@@ -31,6 +31,7 @@
     "verify:install": "bun scripts/locked-install.ts",
     "bench:signals": "bun scripts/tasks.ts bench:signals",
     "bench:signals:compare": "bun scripts/tasks.ts bench:signals:compare",
+    "bench:delta": "bun scripts/tasks.ts bench:delta",
     "bench:signals:check": "bun scripts/tasks.ts bench:signals:check",
     "build:packages": "bun --filter './packages/*' --filter '!@joinbud/native*' build && bun --filter '@joinbud/native*' build",
     "test:react": "bun scripts/react-browser.ts",

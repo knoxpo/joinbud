@@ -1,0 +1,17 @@
+{
+  "bundler": "bun 1.4.5",
+  "rows": {
+    "scalar": {
+      "raw": 6205,
+      "gzip": 2490,
+      "brotli": 2286,
+      "budget": 5120
+    },
+    "full": {
+      "raw": 10815,
+      "gzip": 4126,
+      "brotli": 3764,
+      "budget": 5120
+    }
+  }
+}
