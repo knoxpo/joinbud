@@ -68,13 +68,21 @@ export interface State {
   /** Own disabled, readonly and hidden bits. Kept apart from `bits` so that an edit, which
    * sets dirty, does not invalidate the inherited mask and every status that reads it. */
   mode: WritableSignal<number>;
-  /** Own disabled, readonly and hidden bits combined with every ancestor's. */
-  inherited: ReadonlySignal<number>;
-  issues: WritableSignal<readonly FormIssue[]>;
-  validation: WritableSignal<FormStatus>;
+  /** Own disabled, readonly and hidden bits combined with every ancestor's. Built on first
+   * use through `inheritedOf`: the root's is `mode` itself. */
+  inherited: ReadonlySignal<number> | undefined;
+  /** This node's own issues and validation status, in one cell. */
+  check: WritableSignal<Check>;
+}
+
+/** A node's own validation result. */
+export interface Check {
+  readonly issues: readonly FormIssue[];
+  readonly status: FormStatus;
 }
 
 const empty = Object.freeze([]);
+const UNCHECKED: Check = Object.freeze({ issues: empty, status: 'valid' });
 
 declare const process: { env: { NODE_ENV?: string } };
 // Value snapshots, child lists and control maps must not be mutated by callers. Outside
@@ -358,7 +366,8 @@ function savedState(n: State, saved: Saved, reset: boolean, changes: Changes) {
       if (!(reset && (key === 'dirty' || key === 'touched')) && saved[key]) bits |= FLAG[key];
     n.bits.set(bits & (DIRTY | TOUCHED));
     n.mode.set(bits & ~(DIRTY | TOUCHED));
-    n.issues.set(empty);
+    const check = n.check.peek();
+    if (check.issues.length) n.check.set({ ...check, issues: empty });
     if (reset) n.base.set(saved);
   });
 }
@@ -444,7 +453,6 @@ function allocate(
   const id = saved?.id ?? `${ctx.prefix}-${++ctx.sequence}`;
   const bits = signal(0);
   const mode = signal(0);
-  const inherited = computed(() => mode() | (parent ? parent.inherited() : 0));
   const n: State = {
     ctx,
     shape,
@@ -461,9 +469,8 @@ function allocate(
     dirty: undefined,
     bits,
     mode,
-    inherited,
-    issues: signal<readonly FormIssue[]>(empty),
-    validation: signal<FormStatus>('valid'),
+    inherited: undefined,
+    check: signal(UNCHECKED),
   };
   fresh.push(n);
   const children = parts(shape, value).map(([key, s, v], i) => ({
@@ -471,7 +478,8 @@ function allocate(
     node: allocate(ctx, s, v, n, saved?.children[i].tree, fresh),
   }));
   if (children.length) n.children.set(children);
-  n.value = computed(() => assembled(n));
+  // A field's value is its scalar; only containers assemble one from their children.
+  n.value = shape.kind === 'field' ? n.scalar : computed(() => assembled(n));
   const control = API[shape.kind];
   if (!control) throw Error(`Form shape "${shape.kind}" was not created by its constructor`);
   n.api = new control(n, id) as unknown as FormNode<unknown>;
@@ -490,6 +498,11 @@ function allocate(
   return n;
 }
 
+export function inheritedOf(n: State): ReadonlySignal<number> {
+  const parent = n.parent;
+  n.inherited ??= parent ? computed(() => n.mode() | inheritedOf(parent)()) : n.mode;
+  return n.inherited;
+}
 function dirtyOf(n: State): ReadonlySignal<boolean> {
   n.dirty ??= computed(
     () => (n.bits() & DIRTY) !== 0 || n.children().some((c) => dirtyOf(c.node)()),
@@ -501,18 +514,19 @@ function statusOf(n: State): ReadonlySignal<FormStatus> {
   return n.status;
 }
 function deriveStatus(n: State): FormStatus {
-  if (n.inherited() & DISABLED) return 'disabled';
+  if (inheritedOf(n)() & DISABLED) return 'disabled';
   const statuses = n.children().map((c) => statusOf(c.node)());
+  const { issues, status } = n.check();
   if (
     statuses.length &&
     statuses.every((s) => s === 'disabled') &&
-    n.validation() === 'valid' &&
-    !n.issues().length
+    status === 'valid' &&
+    !issues.length
   )
     return 'disabled';
-  statuses.push(n.validation());
+  statuses.push(status);
   if (statuses.includes('pending')) return 'pending';
-  if (n.issues().length || statuses.includes('invalid')) return 'invalid';
+  if (issues.length || statuses.includes('invalid')) return 'invalid';
   return statuses.includes('unvalidated') ? 'unvalidated' : 'valid';
 }
 
@@ -523,7 +537,7 @@ const SIGNALS = {
   value: (n) => n.value,
   dirty: dirtyOf,
   status: statusOf,
-  errors: (n) => n.issues,
+  errors: (n) => computed(() => n.check().issues),
   initialValue: (n) => computed(() => n.base().value),
   touched: (n) =>
     computed(() => (n.bits() & TOUCHED) !== 0 || n.children().some((c) => c.node.api.touched())),
@@ -535,9 +549,9 @@ const SIGNALS = {
           .children()
           .some((c, i) => c.node.api.id !== n.base().children[i]?.tree.id || c.node.api.modified()),
     ),
-  disabled: (n) => computed(() => (n.inherited() & DISABLED) !== 0),
-  readonly: (n) => computed(() => (n.inherited() & READONLY) !== 0),
-  hidden: (n) => computed(() => (n.inherited() & HIDDEN) !== 0),
+  disabled: (n) => computed(() => (inheritedOf(n)() & DISABLED) !== 0),
+  readonly: (n) => computed(() => (inheritedOf(n)() & READONLY) !== 0),
+  hidden: (n) => computed(() => (inheritedOf(n)() & HIDDEN) !== 0),
   valid: (n) => computed(() => statusOf(n)() === 'valid'),
   invalid: (n) => computed(() => statusOf(n)() === 'invalid'),
   pending: (n) => computed(() => statusOf(n)() === 'pending'),
@@ -548,13 +562,13 @@ const SIGNALS = {
   binding: (n) =>
     computed<FieldState>(
       () => {
-        const inherited = n.inherited();
+        const inherited = inheritedOf(n)();
         return {
           value: n.value(),
           disabled: (inherited & DISABLED) !== 0,
           readonly: (inherited & READONLY) !== 0,
           hidden: (inherited & HIDDEN) !== 0,
-          issues: n.issues(),
+          issues: n.check().issues,
           invalid: statusOf(n)() === 'invalid',
         };
       },
