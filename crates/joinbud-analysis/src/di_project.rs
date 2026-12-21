@@ -8,6 +8,12 @@
 //!
 //! The check only reports what it can prove. A root service is never reported, and if any
 //! provider list cannot be read statically (a call, a computed `provide`), it reports nothing.
+//!
+//! JB-DI-006: services whose factories inject each other on every call, so resolving any of
+//! them always throws `Injection cycle`. Only injections a factory reaches unconditionally
+//! count (not inside a nested function, branch, loop, `try` or after an early exit), and a
+//! cycle is dropped when any member is registered with `provide:` anywhere, because that
+//! registration can replace its factory.
 use crate::route_project::resolve_module;
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
@@ -79,6 +85,10 @@ struct Facts {
     decls: HashMap<String, Decl>,
     provided: Vec<Item>,
     uses: Vec<(Span, Ref)>,
+    /// Keys named by `provide:` anywhere: a registration that can replace a factory.
+    replaced: Vec<Ref>,
+    /// Top-level factory name → the keys it injects on every call, with each call's span.
+    injects: HashMap<String, Vec<(Span, Ref)>>,
 }
 
 /// Facts per module, reused while its text is the same `Arc`.
@@ -307,6 +317,12 @@ impl Collector<'_> {
                             if self.is(&call.callee, "@joinbud/di", "token") {
                                 Some(Decl::Token)
                             } else if self.is(&call.callee, "@joinbud/di", "service") {
+                                if let Some(f) =
+                                    call.arguments.first().and_then(Argument::as_expression)
+                                {
+                                    let found = self.straight(f);
+                                    self.out.injects.insert(name.clone(), found);
+                                }
                                 Some(Decl::Service(self.policy(call.arguments.get(1))))
                             } else if self.is(&call.callee, "@joinbud/di", "serviceOf") {
                                 match self.key(init) {
@@ -325,14 +341,66 @@ impl Collector<'_> {
                 }
             }
             Declaration::FunctionDeclaration(f) => {
-                if exported && let Some(id) = &f.id {
-                    self.out
-                        .exports
-                        .insert(id.name.to_string(), Export::Local(id.name.to_string()));
+                if let Some(id) = &f.id {
+                    if exported {
+                        self.out
+                            .exports
+                            .insert(id.name.to_string(), Export::Local(id.name.to_string()));
+                    }
+                    // An `@injectable` function is its own factory.
+                    if let Some(body) = &f.body {
+                        let found = self.straight_body(&body.statements);
+                        self.out.injects.insert(id.name.to_string(), found);
+                    }
                 }
             }
             _ => {}
         }
+    }
+    /// The `inject(K)` calls a factory makes on every call.
+    fn straight(&self, factory: &Expression<'_>) -> Vec<(Span, Ref)> {
+        match factory.get_inner_expression() {
+            Expression::ArrowFunctionExpression(f) => match &f.body {
+                ArrowFunctionBody::FunctionBody(body) => self.straight_body(&body.statements),
+                concise => {
+                    let mut v = Straight {
+                        c: self,
+                        found: vec![],
+                    };
+                    if let Some(e) = concise.as_expression() {
+                        v.visit_expression(e);
+                    }
+                    v.found
+                }
+            },
+            Expression::FunctionExpression(f) => f
+                .body
+                .as_ref()
+                .map_or_else(Vec::new, |b| self.straight_body(&b.statements)),
+            _ => vec![],
+        }
+    }
+    fn straight_body(&self, statements: &[Statement<'_>]) -> Vec<(Span, Ref)> {
+        let mut v = Straight {
+            c: self,
+            found: vec![],
+        };
+        for stmt in statements {
+            // Anything after a statement that can branch or leave early may not run.
+            if !matches!(
+                stmt,
+                Statement::VariableDeclaration(_)
+                    | Statement::ExpressionStatement(_)
+                    | Statement::ReturnStatement(_)
+            ) {
+                break;
+            }
+            v.visit_statement(stmt);
+            if matches!(stmt, Statement::ReturnStatement(_)) {
+                break;
+            }
+        }
+        v.found
     }
     /// The check-mode tail `;__jbDecorate(f, [injectable(...)], meta)` of a decorated function.
     fn decorated(&mut self, expr: &Expression<'_>) {
@@ -387,6 +455,11 @@ impl<'a> Visit<'a> for Collector<'_> {
         walk::walk_call_expression(self, call);
     }
     fn visit_object_property(&mut self, p: &ObjectProperty<'a>) {
+        if named(&p.key, "provide")
+            && let Some(key) = self.key(&p.value)
+        {
+            self.out.replaced.push(key);
+        }
         if named(&p.key, "providers") {
             let items = self.items(&p.value);
             self.out.provided.extend(items);
@@ -410,7 +483,43 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 }
 
+/// Collects `inject(K)` calls that run whenever the enclosing code runs: it does not enter
+/// nested functions, the arms of a branch, the right side of `&&`/`||`/`??` or optional calls.
+struct Straight<'c, 's> {
+    c: &'c Collector<'s>,
+    found: Vec<(Span, Ref)>,
+}
+impl<'a> Visit<'a> for Straight<'_, '_> {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        if call.optional {
+            return;
+        }
+        if self.c.is(&call.callee, "@joinbud/di", "inject")
+            && let Some(arg) = call.arguments.first().and_then(Argument::as_expression)
+            && let Some(key) = self.c.key(arg)
+        {
+            // An options object may make it optional or look elsewhere; only a bare call counts.
+            if call.arguments.len() == 1 {
+                self.found.push((arg.span(), key));
+            }
+        }
+        walk::walk_call_expression(self, call);
+    }
+    fn visit_function(&mut self, _: &Function<'a>, _: oxc_semantic::ScopeFlags) {}
+    fn visit_arrow_function_expression(&mut self, _: &ArrowFunctionExpression<'a>) {}
+    fn visit_class(&mut self, _: &Class<'a>) {}
+    fn visit_conditional_expression(&mut self, e: &ConditionalExpression<'a>) {
+        self.visit_expression(&e.test);
+    }
+    fn visit_logical_expression(&mut self, e: &LogicalExpression<'a>) {
+        self.visit_expression(&e.left);
+    }
+    fn visit_chain_expression(&mut self, _: &ChainExpression<'a>) {}
+}
+
 type Key = (PathBuf, String);
+/// Each factory's key → its module and the keys it always injects, with the call spans.
+type Edges = BTreeMap<Key, (PathBuf, Vec<(Span, Key)>)>;
 
 struct Project<'p> {
     files: &'p BTreeMap<PathBuf, Arc<Facts>>,
@@ -501,6 +610,103 @@ impl Project<'_> {
         }
         true
     }
+}
+
+/// JB-DI-005 and JB-DI-006 findings for the loaded project `files`, as `joinbud check`, the
+/// build input graph and the editor report them.
+pub fn findings(files: &BTreeMap<PathBuf, (Arc<str>, Option<i32>)>) -> Vec<NeverProvided> {
+    let mut found = never_provided(files);
+    found.extend(cycles(files));
+    found
+}
+
+/// JB-DI-006 findings: services whose factories always inject each other.
+pub fn cycles(files: &BTreeMap<PathBuf, (Arc<str>, Option<i32>)>) -> Vec<NeverProvided> {
+    let facts: BTreeMap<PathBuf, Arc<Facts>> = files
+        .iter()
+        .map(|(path, (text, _))| (path.clone(), facts(path, text)))
+        .collect();
+    let project = Project { files: &facts };
+    // An unreadable provider list may replace any factory.
+    let mut provided = HashSet::new();
+    for (file, f) in &facts {
+        if !project.provide(file, &f.provided, &mut provided, 0) {
+            return Vec::new();
+        }
+    }
+    let mut replaced = HashSet::new();
+    for (file, f) in &facts {
+        for r in &f.replaced {
+            if let Some((key, _)) = project.reference(file, r) {
+                replaced.insert(key);
+            }
+        }
+    }
+    // key → (file holding the factory, the injections it always makes, resolved).
+    let mut edges: Edges = BTreeMap::new();
+    for (file, f) in &facts {
+        for (name, calls) in &f.injects {
+            let Some((key, _)) = project.key(file, name, 0) else {
+                continue;
+            };
+            if key.0 != *file || replaced.contains(&key) {
+                continue;
+            }
+            let targets = calls
+                .iter()
+                .filter_map(|(span, r)| Some((*span, project.reference(file, r)?.0)))
+                .collect();
+            edges.insert(key, (file.clone(), targets));
+        }
+    }
+    let mut found = Vec::new();
+    let mut reported: HashSet<Key> = HashSet::new();
+    for start in edges.keys() {
+        if reported.contains(start) {
+            continue;
+        }
+        // Depth-first from `start`, following the first injection that leads back to it.
+        let mut path: Vec<(Key, Span)> = vec![];
+        if walk_cycle(&edges, start, start, &mut path, &mut HashSet::new()) {
+            let names: Vec<&str> = path.iter().map(|(k, _)| k.1.as_str()).collect();
+            let (first, span) = &path[0];
+            found.push(NeverProvided {
+                file: edges[first].0.clone(),
+                span: *span,
+                code: "JB-DI-006",
+                message: format!(
+                    "Injection cycle: {} -> {}. These factories inject each other on every call, so resolving any of them fails. Inject one of them lazily, inside a function, or provide one with useValue or useFactory.",
+                    names.join(" -> "),
+                    names[0]
+                ),
+            });
+            reported.extend(path.into_iter().map(|(k, _)| k));
+        }
+    }
+    found
+}
+
+fn walk_cycle(
+    edges: &Edges,
+    start: &Key,
+    at: &Key,
+    path: &mut Vec<(Key, Span)>,
+    seen: &mut HashSet<Key>,
+) -> bool {
+    if !seen.insert(at.clone()) {
+        return false;
+    }
+    let Some((_, targets)) = edges.get(at) else {
+        return false;
+    };
+    for (span, next) in targets {
+        path.push((at.clone(), *span));
+        if next == start || walk_cycle(edges, start, next, path, seen) {
+            return true;
+        }
+        path.pop();
+    }
+    false
 }
 
 /// JB-DI-005 findings for the loaded project `files` (absolute path → authored text).
@@ -648,6 +854,68 @@ inject(Cart); inject(serviceOf(createCart));
                     "JB-DI-005".into()
                 ),
             ]
+        );
+    }
+
+    fn cycles_of(files: &[(&str, &str)]) -> Vec<String> {
+        let map = files
+            .iter()
+            .map(|(p, t)| (PathBuf::from(p), (Arc::<str>::from(*t), None)))
+            .collect();
+        cycles(&map).into_iter().map(|f| f.message).collect()
+    }
+
+    const A: &str = "import { inject, service } from '@joinbud/di';
+import { B } from './b.ts';
+export const A = service(() => ({ b: inject(B) }), { name: 'A', providedIn: 'root' });
+";
+    const B: &str = "import { inject, service } from '@joinbud/di';
+import { A } from './a.ts';
+export const B = service(() => { const a = inject(A); return { a }; }, { name: 'B', providedIn: 'root' });
+";
+
+    #[test]
+    fn services_that_always_inject_each_other_form_a_cycle() {
+        let found = cycles_of(&[("/app/a.ts", A), ("/app/b.ts", B)]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("Injection cycle: A -> B -> A."),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn lazy_conditional_or_replaced_injections_are_not_cycles() {
+        for b in [
+            // Inside a nested function: resolved later, not while constructing.
+            "import { inject, service } from '@joinbud/di';
+import { A } from './a.ts';
+export const B = service(() => ({ a: () => inject(A) }), { name: 'B', providedIn: 'root' });
+",
+            // Behind a branch or after an early exit.
+            "import { inject, service } from '@joinbud/di';
+import { A } from './a.ts';
+export const B = service(() => { if (Math.random()) return {}; return { a: inject(A) }; }, { name: 'B', providedIn: 'root' });
+",
+            "import { inject, service } from '@joinbud/di';
+import { A } from './a.ts';
+export const B = service(() => ({ a: globalThis.flag ? inject(A) : null }), { name: 'B', providedIn: 'root' });
+",
+            // With options: optional or a different lookup.
+            "import { inject, service } from '@joinbud/di';
+import { A } from './a.ts';
+export const B = service(() => ({ a: inject(A, { optional: true }) }), { name: 'B', providedIn: 'root' });
+",
+        ] {
+            assert!(cycles_of(&[("/app/a.ts", A), ("/app/b.ts", b)]).is_empty(), "{b}");
+        }
+        // A registration elsewhere can replace B's factory, as a test would.
+        let test = "import { createInjector } from '@joinbud/di';
+import { B } from './b.ts';
+export const injector = createInjector({ providers: [{ provide: B, useValue: {} }] });
+";
+        assert!(
+            cycles_of(&[("/app/a.ts", A), ("/app/b.ts", B), ("/app/b.test.ts", test)]).is_empty()
         );
     }
 }

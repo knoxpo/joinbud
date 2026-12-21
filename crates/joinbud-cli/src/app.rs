@@ -222,7 +222,7 @@ fn input_graph(root: &Path, entry: Option<&Path>) -> io::Result<Value> {
         &|| false,
     )?;
     // JB-DI-005: explicit services and tokens that are injected but never provided.
-    let unprovided: Vec<String> = joinbud_analysis::di_project::never_provided(&project.files)
+    let unprovided: Vec<String> = joinbud_analysis::di_project::findings(&project.files)
         .into_iter()
         .map(|f| {
             let text = &project.files[&f.file].0;

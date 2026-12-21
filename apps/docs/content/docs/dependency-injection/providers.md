@@ -65,3 +65,7 @@ To provide a different value in a child, you do not need `override`: a child's p
 - [`Provider`](/docs/api/di/Provider), [`ProviderDefinition`](/docs/api/di/ProviderDefinition)
 - [`override`](/docs/api/di/override)
 - [`InjectorOptions`](/docs/api/di/InjectorOptions), [`createInjector`](/docs/api/di/createInjector)
+
+## Cycles
+
+Two services whose factories inject each other on every call can never be built: resolving either throws `Injection cycle`. `joinbud check`, `joinbud build` and the editor report such a cycle across the whole project as `JB-DI-006`, at the `inject` call that closes it. Only injections a factory always makes count. One inside a nested function, a branch, a loop or a `try`, or one with options such as `{ optional: true }`, is left to run time, and so is a cycle in which any service is registered with `provide:` somewhere, since that registration can replace its factory. Break a real cycle by injecting one side lazily, inside a function that runs later, or by providing it with `useValue` or `useFactory`.
