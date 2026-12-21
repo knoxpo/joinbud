@@ -28,7 +28,7 @@
 
 ## Consequences
 
-Two reactive graphs exist in the repository and do not observe each other. A signal from one read inside a computed of the other is not tracked. Replacing or bridging is a Delta M7 decision with its own ADR (PRD §0.1, §12).
+Two reactive graphs exist in the repository and do not observe each other. A signal from one read inside a computed of the other is not tracked. Decided in [ADR-33](ADR-33-delta-integration-and-release.md): the two stay separate with no bridge, and `@joinbud/signals` is later deprecated in favour of Delta.
 
 ## Evidence
 

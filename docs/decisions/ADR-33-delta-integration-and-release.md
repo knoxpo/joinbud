@@ -1,6 +1,6 @@
 # ADR-33: Delta integration with JoinBud, and release readiness
 
-- Status: Proposed. Each decision below is the owner's; this records the evidence and a recommendation.
+- Status: Accepted (owner decisions of 21 December 2026, recorded in §3). Publication waits on trademark clearance.
 - Scope: `@joinbud/delta` and its adapters, `@joinbud/signals`, `@joinbud/store`, `@joinbud/react`
 - Source: Delta PRD §0.1, §12, M7, D-10, D-15
 - Related: [ADR-26](ADR-26-delta-standalone-kernel.md) (Delta is a separate kernel), [ledger](../specification/delta-ledger.md)
@@ -26,7 +26,7 @@ Options:
 | B. Keep both, bridge explicitly                        | A small bridge in each direction                                                                                                                                                                                | No risk to JoinBud; two graphs stay                                                              |
 | C. Keep both, no bridge                                | Nothing                                                                                                                                                                                                         | Nothing                                                                                          |
 
-Recommendation: **B now, A later.** Ship Delta on its own first, as ADR-26 intends. Plan A as its own piece of work once Delta has users, starting with `captureSignalReads`, since that is the only missing capability; the rest is wording and one wrapper.
+Recommendation at the time: B now, A later. **Decided: C now, then replace.** See §3.
 
 ## 2. Is Delta ready to publish?
 
@@ -45,11 +45,28 @@ Not done, and what each would take:
 - Results from a second machine and from Firefox and Safari: the browser fixtures run in Chrome only.
 - An Angular CLI (AOT) build of the example app.
 
-Decisions for the owner before a release:
+## 3. Owner decisions (21 December 2026)
 
-1. Publish at all, and under which names; trademark check of "Delta".
-2. Version: the repository releases every public package at one shared version. The Delta packages are `0.0.0` and would join that version when `private` is removed.
-3. Integration path (section 1).
-4. Whether `transaction` ships as experimental or is held back.
+1. **Publication: after a trademark check.** A first screen is in §4. It does not clear the name; it is the basis for asking a trademark attorney.
+2. **Version: the shared version.** Delta's five packages and the `delta-analysis` crate carry the repository's single version (now 0.4.0) and are bumped with everything else by `scripts/release.ts version`. Setting the crate's version also fixed `scripts/release.ts check`, which had failed since M6 because the crate was at 0.0.0.
+3. **`@joinbud/signals` and Delta stay separate (option C).** No bridge between the two graphs. Later, `@joinbud/signals` is deprecated and Delta becomes JoinBud's reactive core. Before that deprecation: Delta needs a render-time read capture to replace `captureSignalReads` for `@joinbud/react`; detached `set` is either added to Delta or listed as a breaking change; the whole JoinBud suite (forms, router, resources) runs on Delta; and a migration guide ([docs/delta/migration.md](../delta/migration.md)) is published with the deprecation. That is a separate decision record when it starts.
+4. **`transaction` ships, marked experimental**: `@experimental` in its API documentation, "Experimental" in the guides and the changelog entry, with the known limit stated.
+
+## 4. Trademark screen (not legal advice)
+
+A web search on 21 December 2026, not a register search:
+
+- **"DELTA" is a registered mark in computer goods.** Delta Electronics, Inc. holds DELTA (US Reg. 1811435, Class 9, renewed 2024), per a third-party register aggregator ([Trademarkia](https://www.trademarkia.com/delta-74169901)). Delta Air Lines' mark is widely known; whether it covers software classes was not confirmed.
+- **"Delta" is already a name in developer software**, including data software ([Delta Lake](https://delta.io/), whose name is governed by LF Projects' trademark policy) and state management itself: [thoughtbot's Delta](https://github.com/thoughtbot/delta) (Swift, archived) and the npm packages [`delta-state`](https://npmjs.com/package/delta-state) (React state) and [`destam`](https://www.pkgstats.com/pkg:destam) ("delta based state library").
+- **npm**: the `@joinbud/delta*` names are free, and the scope is JoinBud's.
+
+Reading: "Delta" on its own is crowded in exactly this product category and is unlikely to be registrable or safely defensible as a standalone mark. "JoinBud Delta", always used together and published under the `@joinbud` scope, is much more distinctive. Recommendation: ask a trademark attorney for a clearance search of "JoinBud Delta" (and of "JoinBud", the house mark) in Classes 9 and 42 in the markets that matter, and until then use the name only as "JoinBud Delta", never "Delta" alone, in public material. A different product name is the fallback if clearance fails; the npm package names would change with it.
+
+Decisions taken (§3):
+
+1. Publish once a trademark attorney clears the name (§4).
+2. Shared version: done.
+3. Separate now, `@joinbud/signals` deprecated later.
+4. `transaction` ships as experimental.
 
 The steps for a release are in [docs/delta/release.md](../delta/release.md).

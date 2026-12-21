@@ -2,7 +2,7 @@
 
 Delta keeps the shape of `@joinbud/signals`: callable signals with `peek`, `subscribe`, `set`, `update` and `asReadonly`, and the same names for `computed`, `batch`, `untracked`, `linkedSignal`, `combine`, `mergeSignals`, `select`, `effect`, `watch`, `createReactiveScope` and `flushEffects`. Runnable: [`apps/delta-docs-examples/migration.ts`](../../apps/delta-docs-examples/migration.ts).
 
-The two are separate graphs: a `@joinbud/signals` signal read inside a Delta computed is not tracked, and the other way round. Move a feature's state over as a whole.
+`@joinbud/signals` and Delta stay separate for now, with no bridge; `@joinbud/signals` will later be deprecated in favour of Delta ([ADR-33](../decisions/ADR-33-delta-integration-and-release.md)). The two are separate graphs: a `@joinbud/signals` signal read inside a Delta computed is not tracked, and the other way round. Move a feature's state over as a whole.
 
 ## Differences
 

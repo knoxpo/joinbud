@@ -2,7 +2,7 @@
 
 Delta is a reactive computation engine for JavaScript and TypeScript. One small graph holds signals, derived values, effects, structured stores, atoms, resources and keyed collections. Derived results over collections are maintained row by row: changing one line of a 100,000-line invoice updates its total without adding up the other 99,999.
 
-Status: built and tested, **not published**. The packages are `private` until the owner approves a release ([release checklist](release.md)).
+Status: built and tested, **not published**. The packages are `private` until the name is cleared ([release checklist](release.md)). In public material the name is always "JoinBud Delta", never "Delta" alone.
 
 | Package                                               | What it is                                                                                                              |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
