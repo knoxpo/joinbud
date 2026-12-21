@@ -12,7 +12,7 @@
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, extname, join } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type LowerResult, lower, type Position } from './lower.ts';
@@ -81,7 +81,11 @@ function offsetAt(text: string, p: Position) {
   return Math.min(i + p.character, text.length);
 }
 
-/** The TS 7 `tsc` the workspace resolves, or a clear error for TS 5/6 (use the tsserver plugin). */
+/**
+ * The TS 7 `tsc` the workspace resolves, or a clear error for TS 5/6 (use the tsserver plugin).
+ * This runs the workspace's own TypeScript, as tsserver's "workspace version" does: configure
+ * the proxy only for workspaces you trust, or pass `--tsc` to pin a TypeScript you installed.
+ */
 export function workspaceTsc(root: string): string {
   const require = createRequire(join(root, 'package.json'));
   const pkg = require.resolve('typescript/package.json');
@@ -93,7 +97,11 @@ export function workspaceTsc(root: string): string {
     throw new Error(
       `TypeScript ${manifest.version} has a tsserver; add the "@joinbud/decorators" plugin to tsconfig instead of this proxy.`,
     );
-  return join(dirname(pkg), manifest.bin.tsc);
+  // The bin must stay inside the typescript package, not point elsewhere on disk.
+  const dir = dirname(pkg);
+  const tsc = resolve(dir, manifest.bin.tsc);
+  if (!tsc.startsWith(dir + sep)) throw new Error(`typescript's tsc bin points outside ${dir}`);
+  return tsc;
 }
 
 export interface ProxyOptions {

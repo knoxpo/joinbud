@@ -121,7 +121,11 @@ function resolveTsc(from: string): string {
   const require = createRequire(join(from, 'package.json'));
   const pkg = require.resolve('typescript/package.json');
   const manifest = JSON.parse(readFileSync(pkg, 'utf8')) as { bin: { tsc: string } };
-  return join(dirname(pkg), manifest.bin.tsc);
+  // The bin must stay inside the typescript package, not point elsewhere on disk.
+  const dir = dirname(pkg);
+  const tsc = resolve(dir, manifest.bin.tsc);
+  if (!tsc.startsWith(dir + sep)) throw new Error(`typescript's tsc bin points outside ${dir}`);
+  return tsc;
 }
 
 function commonDir(paths: string[]): string {
