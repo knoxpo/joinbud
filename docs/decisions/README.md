@@ -36,6 +36,10 @@ Each record states context, the decision as implemented (with file paths), alter
 | [23](ADR-23-aot-and-jit-modes.md)                    | AOT and JIT modes for the framework                                   | Proposed (strategy)                     |
 | [24](ADR-24-native-rust-emitter.md)                  | Rust emitter for JoinBud Native (Phase B)                             | Proposed (B0 measured)                  |
 | [25](ADR-25-function-decorators.md)                  | Decorators on functions                                               | Accepted                                |
+| [26](ADR-26-delta-standalone-kernel.md)              | Delta is a standalone kernel, written from scratch                    | Accepted                                |
+| [27](ADR-27-delta-numeric-domain.md)                 | Delta numeric domain for incremental aggregates                       | Proposed                                |
+| [28](ADR-28-delta-change-and-ownership-semantics.md) | Delta change, snapshot and ownership semantics                        | Proposed                                |
+| [29](ADR-29-delta-graph-algorithm.md)                | Delta graph algorithm and its measured cost                           | Accepted                                |
 
 ## Changing a decision
 
