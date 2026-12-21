@@ -128,6 +128,19 @@ At 100 fields warm mount is 1.7 ms against 1.0 (2.3 before). Incremental gzip by
 
 What remains is spread thin. The model allocates roughly 30 objects per node where the control allocates about three per input, which is where the collector time comes from; release walks about ten reverse edges per field on unsubscribe. Neither has a single cause left to remove. Narrowing further means fewer reactive cells per node, for example one state record per node instead of separate signals, which changes how finely a control's signals update.
 
+## Fewer cells per form node, December 21, 2026
+
+Head `e072221` (ADR-23, A4). A field's value is its scalar signal; the inherited mask is built on first use; issues and validation status share one signal. Headless, building the 1,000-row model went from 1.68 to 1.26 ms. Paired run (`benchmarks/integration/run.ts`, 30 rounds, Chrome 159), median milliseconds, before and after on the same machine:
+
+| 1,000 fields | React control | Before | After | Ratio |
+| ------------ | ------------: | -----: | ----: | ----: |
+| Warm mount   |         22.55 |  29.95 | 30.55 |  1.4× |
+| Warm trace   |          1.60 |   2.30 |  2.20 |  1.4× |
+| Warm release |          1.00 |   2.55 |  2.40 |  2.4× |
+| Cold mount   |         29.50 |  42.00 | 40.10 |  1.4× |
+
+The model is no longer where the mount time goes: the remaining gap is React rendering 1,000 bound inputs through one subscription each.
+
 ## Proposed decision
 
 Accept the 15 KiB and 20 KiB size budgets as confirmed. Keep the performance budget proposed until the forms gap is explained or fixed.
