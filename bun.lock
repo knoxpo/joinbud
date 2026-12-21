@@ -204,6 +204,10 @@
         "@joinbud/signals": "workspace:*",
       },
     },
+    "packages/decorators": {
+      "name": "@joinbud/decorators",
+      "version": "0.4.0",
+    },
     "packages/devtools": {
       "name": "@joinbud/devtools",
       "version": "0.4.0",
@@ -638,6 +642,8 @@
     "@joinbud/compiler": ["@joinbud/compiler@workspace:packages/compiler"],
 
     "@joinbud/compute": ["@joinbud/compute@workspace:packages/compute"],
+
+    "@joinbud/decorators": ["@joinbud/decorators@workspace:packages/decorators"],
 
     "@joinbud/devtools": ["@joinbud/devtools@workspace:packages/devtools"],
 
