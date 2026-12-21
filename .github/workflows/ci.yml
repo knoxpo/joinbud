@@ -96,6 +96,8 @@ jobs:
         run: bun x playwright-core install --with-deps firefox webkit && COMPUTE_BROWSERS=firefox,webkit bun run test:compute:browser
       - name: Measure incremental browser bundles
         run: bun run bench:sizes
+      - name: Signal graph within its ratio budget against alien-signals
+        run: bun run bench:signals:check
       - name: Check workspace cleanliness
         run: test -z "$(git status --porcelain --untracked-files=all)"
 
