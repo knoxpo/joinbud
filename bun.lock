@@ -394,6 +394,7 @@
       "devDependencies": {
         "@joinbud/router": "workspace:*",
         "@types/react": "19.3.3",
+        "react-dom": "19.3.1",
       },
       "peerDependencies": {
         "@joinbud/router": "workspace:*",
@@ -407,16 +408,16 @@
       "name": "@joinbud/resource",
       "version": "0.4.0",
       "dependencies": {
-        "@joinbud/signals": "workspace:*",
         "@joinbud/decorators": "workspace:*",
+        "@joinbud/signals": "workspace:*",
       },
     },
     "packages/router": {
       "name": "@joinbud/router",
       "version": "0.4.0",
       "dependencies": {
-        "@joinbud/di": "workspace:*",
         "@joinbud/decorators": "workspace:*",
+        "@joinbud/di": "workspace:*",
       },
     },
     "packages/signals": {
@@ -1522,9 +1523,9 @@
 
     "joinbud-compiler-consumer-fixture": ["joinbud-compiler-consumer-fixture@workspace:apps/compiled-routes"],
 
-    "joinbud-editor": ["joinbud-editor@workspace:editors/vscode"],
     "joinbud-decorators-fixture": ["joinbud-decorators-fixture@workspace:apps/decorators"],
 
+    "joinbud-editor": ["joinbud-editor@workspace:editors/vscode"],
 
     "js-tokens": ["js-tokens@10.0.2", "", {}, "sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ=="],
 

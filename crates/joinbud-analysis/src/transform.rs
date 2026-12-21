@@ -410,6 +410,8 @@ pub fn transform_closed(
     source: &str,
     closed: BTreeMap<String, Vec<String>>,
 ) -> Result<Value, String> {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),

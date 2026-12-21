@@ -219,6 +219,12 @@ impl Request {
                 .filter(|f| f.site.file == file)
                 .map(|f| diagnostic(f, &p, enc))
                 .collect();
+            for f in joinbud_analysis::di_project::never_provided(&p.files) {
+                if f.file == file {
+                    items.push(json!({"source":"joinbud","severity":1,"code":f.code,"message":f.message,
+                        "range":{"start":pos(text,f.span.start as usize,enc),"end":pos(text,f.span.end as usize,enc)}}));
+                }
+            }
             // LSP-08: route completion is withheld while the contract is pending; say why, once,
             // on the first route ID this file declares or uses.
             let first = p.catalog.collections.iter().find_map(|c| {

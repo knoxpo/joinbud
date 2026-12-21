@@ -561,6 +561,8 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
 }
 
 pub(crate) fn inspect(file: &Path, source: &str) -> Module {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),
@@ -856,6 +858,8 @@ pub(crate) fn index(modules: BTreeMap<PathBuf, Module>) -> Catalog {
 /// # Errors
 /// Returns an explanation when syntax, structural ownership or the exported shape cannot be verified.
 pub fn companion_id(file: &Path, source: &str) -> Result<Option<String>, String> {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),
@@ -916,6 +920,8 @@ pub fn companion_id(file: &Path, source: &str) -> Result<Option<String>, String>
 /// # Errors
 /// Fails when the module is invalid or a component loader cannot obtain its default export.
 pub fn check_page(file: &Path, source: &str) -> Result<(), String> {
+    let checked = crate::checkable(file, source);
+    let source: &str = &checked;
     let alloc = Allocator::default();
     let parsed = Source::from_str(
         crate::bounded(source),

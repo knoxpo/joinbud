@@ -1549,8 +1549,9 @@ pub fn binding_imports(
     if !text.contains(PREFIX) {
         return (imports, at);
     }
+    let checked = crate::checkable(path, text);
     let alloc = oxc_allocator::Allocator::default();
-    let parsed = oxc_parser::Source::from_str(crate::bounded(text), kind, &alloc).parse();
+    let parsed = oxc_parser::Source::from_str(crate::bounded(&checked), kind, &alloc).parse();
     let semantic = oxc_semantic::SemanticBuilder::new()
         .build(&parsed.program)
         .semantic;

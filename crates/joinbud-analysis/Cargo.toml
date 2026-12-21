@@ -5,6 +5,8 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Check-mode lowering, so modules with `@decorator` functions parse.
+joinbud-decorators = { path = "../joinbud-decorators" }
 oxc_allocator = "=0.162.0"
 oxc_ast = "=0.162.0"
 oxc_parser = "=0.162.0"

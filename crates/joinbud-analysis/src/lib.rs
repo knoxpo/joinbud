@@ -8,6 +8,7 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::Statement;
 use oxc_parser::Source;
 use oxc_span::SourceType;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -70,12 +71,28 @@ pub(crate) fn bounded(text: &str) -> &str {
     }
 }
 
+/// `text` with any `@decorator` functions in check mode: decorators blanked to spaces of the same
+/// length and a tail of checking calls, so it parses and every authored offset is unchanged.
+/// Text without decorated functions is returned as is.
+pub(crate) fn checkable<'t>(path: &Path, text: &'t str) -> Cow<'t, str> {
+    if !text.contains('@') {
+        return Cow::Borrowed(text);
+    }
+    let lowered = joinbud_decorators::lower_with(path, text, joinbud_decorators::Mode::Check);
+    if lowered.edits.is_empty() {
+        Cow::Borrowed(text)
+    } else {
+        Cow::Owned(lowered.code)
+    }
+}
+
 /// Inspect a TS, TSX or JavaScript source without resolving or executing its imports.
 /// Only static import declarations on a syntactically complete module produce confirmed facts.
 pub fn analyze(path: &Path, text: &str) -> Analysis {
     let allocator = Allocator::default();
     let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::tsx());
-    let parsed = Source::from_str(bounded(text), source_type, &allocator).parse();
+    let checked = checkable(path, text);
+    let parsed = Source::from_str(bounded(&checked), source_type, &allocator).parse();
     let imports = parsed.diagnostics.is_empty().then(|| {
         let mut imports = BTreeSet::new();
         for statement in &parsed.program.body {
@@ -128,6 +145,7 @@ mod tests {
 }
 
 pub mod compute;
+pub mod di_project;
 pub mod route_project;
 pub mod routes;
 pub mod transform;

@@ -946,6 +946,76 @@ DI.createInjector({providers:[{provide:key,useFactory:()=>42}]});
 }
 
 #[test]
+fn cli_and_editor_report_decorated_services_that_are_never_provided() {
+    let dir = ProjectDir::new();
+    let main = dir.0.join("main.tsx");
+    fs::write(
+        dir.0.join("package.json"),
+        r#"{"source":"main.tsx","dependencies":{"@joinbud/di":"*","@joinbud/react":"*","@joinbud/decorators":"*"}}"#,
+    )
+    .unwrap();
+    // `@injectable` functions parse through check-mode lowering; the root service is fine.
+    fs::write(
+        dir.0.join("services.ts"),
+        r#"import { injectable, serviceOf } from '@joinbud/di';
+@injectable()
+export function createCart() { return { items: [] }; }
+@injectable({ providedIn: 'root' })
+export function createClock() { return { now: () => 1 }; }
+export const Cart = serviceOf(createCart);
+export const Clock = serviceOf(createClock);
+"#,
+    )
+    .unwrap();
+    let source = r#"import { InjectionProvider, useInject } from '@joinbud/react';
+import { Cart, Clock } from './services.ts';
+function Badge() { useInject(Clock); return <i>{useInject(Cart).items.length}</i>; }
+export const App = () => <InjectionProvider providers={[]}><Badge /></InjectionProvider>;
+"#;
+    fs::write(&main, source).unwrap();
+    let check = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .arg("check")
+        .current_dir(&dir.0)
+        .output()
+        .unwrap();
+    assert!(!check.status.success());
+    let output =
+        String::from_utf8(check.stdout).unwrap() + &String::from_utf8(check.stderr).unwrap();
+    let character = source.lines().nth(2).unwrap().find("Cart)").unwrap();
+    assert!(
+        output.contains(&format!("main.tsx:3:{} JB-DI-005", character + 1)),
+        "{output}"
+    );
+    let mut cli = Client::start();
+    cli.request(
+        "initialize",
+        json!({"rootUri":uri(&dir.0),"capabilities":{}}),
+    );
+    cli.notify("initialized", json!({}));
+    let doc = json!({"textDocument":{"uri":uri(&main)}});
+    cli.open(&uri(&main), source, 1);
+    let result = cli.request("textDocument/diagnostic", doc.clone());
+    let items = result["result"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{result}");
+    assert_eq!(items[0]["code"], "JB-DI-005");
+    assert_eq!(
+        items[0]["range"]["start"],
+        json!({"line":2,"character":character})
+    );
+    // Providing it in the unsaved buffer clears the finding.
+    cli.change(
+        &uri(&main),
+        2,
+        json!([{"text":source.replace("providers={[]}", "providers={[Cart]}")}]),
+    );
+    assert_eq!(
+        cli.request("textDocument/diagnostic", doc)["result"]["items"],
+        json!([])
+    );
+    cli.shutdown();
+}
+
+#[test]
 fn configured_entry_and_unimported_open_consumers_share_one_route_graph() {
     // Regression: the editor ignored `joinbud.routes.json`, so every feature request failed
     // with a JSON-RPC error unless package.json happened to name the route module.

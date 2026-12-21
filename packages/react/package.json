@@ -39,8 +39,9 @@
     "@joinbud/router": "workspace:*"
   },
   "devDependencies": {
+    "@joinbud/router": "workspace:*",
     "@types/react": "19.3.3",
-    "@joinbud/router": "workspace:*"
+    "react-dom": "19.3.1"
   },
   "peerDependenciesMeta": {
     "@joinbud/router": {

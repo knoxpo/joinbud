@@ -148,6 +148,7 @@ pub(crate) fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
     let package = match tool {
         "tsc" => "typescript",
         "joinbud-bun" => "@joinbud/bun",
+        "joinbud-decorators" => "@joinbud/decorators",
         "joinbud-native" => "@joinbud/native",
         "joinbud-native-server" => "@joinbud/native-server",
         other => other,
@@ -180,6 +181,18 @@ fn tsc(root: &Path) -> io::Result<()> {
     if !root.join("tsconfig.json").is_file() {
         return Err(err("Missing tsconfig.json in the application package"));
     }
+    // `tsc` rejects `@decorator` functions; @joinbud/decorators runs the same tsc on a lowered
+    // mirror and maps its errors back, so an app that installs it is checked through it.
+    if let Ok(decorators) = bin(root, "joinbud-decorators") {
+        return succeeded(
+            "TypeScript",
+            bun(root)?
+                .arg("--bun")
+                .arg(decorators)
+                .args(["typecheck", "-p", "tsconfig.json"])
+                .status()?,
+        );
+    }
     succeeded(
         "TypeScript",
         // Run through Bun so a separate Node.js installation is not required.
@@ -208,6 +221,21 @@ fn input_graph(root: &Path, entry: Option<&Path>) -> io::Result<Value> {
         &mut Default::default(),
         &|| false,
     )?;
+    // JB-DI-005: explicit services and tokens that are injected but never provided.
+    let unprovided: Vec<String> = joinbud_analysis::di_project::never_provided(&project.files)
+        .into_iter()
+        .map(|f| {
+            let text = &project.files[&f.file].0;
+            let before = &text[..f.span.start as usize];
+            let line = before.matches('\n').count() + 1;
+            let column = before.len() - before.rfind('\n').map_or(0, |i| i + 1) + 1;
+            let shown = f.file.strip_prefix(root).unwrap_or(&f.file).display();
+            format!("{shown}:{line}:{column} {} {}", f.code, f.message)
+        })
+        .collect();
+    if !unprovided.is_empty() {
+        return Err(err(unprovided.join("\n")));
+    }
     let mut providers = Vec::new();
     let mut modules = Vec::new();
     for (path, (source, _)) in project.files {
