@@ -9,7 +9,7 @@ import { docsDir, root } from './program';
 
 const guide = join(docsDir, 'content/architecture.md');
 const tsdoc = join(root, 'packages/delta/src/graph.ts');
-const tsdocLine = 'Registers an observer for subsequent changes.';
+const tsdocLine = 'Observe changed values after the outermost batch.';
 
 /** Restore edited sources, then rebuild the declarations and reference data derived from them. */
 function restoreDerived() {
@@ -181,9 +181,10 @@ try {
     await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
     await page.goto(`http://127.0.0.1:${address.port}/docs/api`);
     await page.getByRole('heading', { name: 'API reference', level: 1 }).waitFor();
-    // Each package carries its concept's icon in the sidebar, here the Signals icon.
-    assert.ok(await sidebar.locator('svg.lucide-zap').first().isVisible(), 'Package icons');
-    assert.ok(await sidebar.getByText('@joinbud/delta', { exact: true }).first().isVisible());
+    // Each package carries its concept's icon in the sidebar, here Delta's mark.
+    const delta = sidebar.getByRole('button', { name: '@joinbud/delta', exact: true });
+    assert.ok(await delta.first().isVisible());
+    assert.ok(await delta.first().locator('svg').first().isVisible(), 'Package icons');
     assert.equal(await sidebar.getByText('Concepts', { exact: true }).count(), 0);
     // A signature renders one row per source line, not one row per token.
     await page.goto(`http://127.0.0.1:${address.port}/docs/api/compiler/CompilerInput`);
@@ -217,14 +218,14 @@ try {
       return page.getByRole('dialog');
     };
     // API members are searchable by their descriptions.
-    let dialog = await openSearch('registers an observer');
+    let dialog = await openSearch('observe changed values after the outermost batch');
     await dialog
       .getByRole('option')
-      .filter({ hasText: /signalsReadonlySignal$/ })
+      .filter({ hasText: /deltaReadonlySignal$/ })
       .first()
       .click();
     await page.getByRole('heading', { name: 'ReadonlySignal', level: 1 }).waitFor();
-    assert.ok(await page.getByRole('cell', { name: /Registers an observer/ }).isVisible());
+    assert.ok(await page.getByRole('cell', { name: /Observe changed values/ }).isVisible());
     assert.ok((await page.locator('pre span[style]').count()) > 1);
     await page.getByRole('button', { name: 'Copy Text' }).first().click();
     await page.getByRole('button', { name: 'Copied Text' }).first().waitFor();
@@ -309,7 +310,7 @@ try {
       await guidePage.goto(`${base}/docs/architecture`);
       await guidePage.getByRole('heading', { name: 'Architecture' }).waitFor();
       await apiPage.goto(`${base}/docs/api/delta/ReadonlySignal`);
-      await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
+      await apiPage.getByRole('cell', { name: /Observe changed values/ }).waitFor();
       const marker = `Live refresh ${Date.now()}`;
       const shows = (live: Page, text: string, visible = true) =>
         live.waitForFunction(
@@ -326,7 +327,7 @@ try {
       await shows(guidePage, marker, false);
       await shows(apiPage, marker, false);
       // The restored comment comes back through the same refresh, so wait for it.
-      await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
+      await apiPage.getByRole('cell', { name: /Observe changed values/ }).waitFor();
     } finally {
       await dev.close();
       for (const [path, bytes] of originals)
