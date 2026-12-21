@@ -74,6 +74,7 @@ const exampleTopics: Record<string, string[]> = {
     'di-context',
     'di-react',
     'di-react-scopes',
+    'di-without-decorators',
     'di-testing',
   ],
   Decorators: ['decorators-runtime', 'decorators-tooling', 'decorators-joinbud'],

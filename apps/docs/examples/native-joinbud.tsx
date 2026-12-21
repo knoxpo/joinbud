@@ -1,6 +1,6 @@
 /** Run routes, an injected service and a form field in a React tree for a native window. */
 import assert from 'node:assert/strict';
-import { createInjector, service } from '@joinbud/di';
+import { createInjector, injectable, serviceOf } from '@joinbud/di';
 import { field, form } from '@joinbud/forms';
 import {
   InjectionProvider,
@@ -25,7 +25,11 @@ import { signal } from '@joinbud/signals';
 
 // #region model
 // The same services and form models as in a web application. Nothing here knows about the host.
-const orderBook = service(() => ({ savedQuantity: signal(0) }), { name: 'Order book' });
+@injectable({ name: 'Order book' })
+function createOrderBook() {
+  return { savedQuantity: signal(0) };
+}
+const orderBook = serviceOf(createOrderBook);
 
 const quantity = field<number>();
 const draft = form<typeof quantity, number>({

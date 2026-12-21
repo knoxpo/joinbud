@@ -55,21 +55,9 @@ A factory must:
 
 ## Without the decorator
 
-`@injectable` needs the [decorators plugin](../decorators.md). Without it, or in a library that should not need it, call `service` with the same function and options. These two declarations are the same service:
+`@injectable` needs the [decorators plugin](../decorators.md). Without it, or in a library that should not need it, call `service` with the same function and options:
 
-```ts
-@injectable({ providedIn: 'root' })
-export function createSettings() {
-  return { theme: signal('light') };
-}
-export const Settings = serviceOf(createSettings);
-
-// Without the plugin:
-export const Settings = service(() => ({ theme: signal('light') }), {
-  name: 'Settings',
-  providedIn: 'root',
-});
-```
+::example di-without-decorators#equivalent
 
 `@injectable` names the service after its function, without a leading `create`, so `createSettings` appears as `Settings` in errors and cycle paths. Pass `name` to choose another.
 

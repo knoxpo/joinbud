@@ -1,6 +1,6 @@
 /** Start a shop in the browser with one root injector, a navigation on browser history and a React root. */
 import assert from 'node:assert/strict';
-import { createInjector, service } from '@joinbud/di';
+import { createInjector, injectable, serviceOf } from '@joinbud/di';
 import { useInject, useSignalValue } from '@joinbud/react';
 import { RouterOutlet, RouterProvider, useRoute } from '@joinbud/react/router';
 import {
@@ -16,7 +16,11 @@ import { renderToString } from 'react-dom/server';
 
 // #region routes
 // One cart for the whole app: `providedIn: 'root'` binds it to the root injector.
-const cart = service(() => ({ items: signal(0) }), { name: 'Cart', providedIn: 'root' });
+@injectable({ providedIn: 'root' })
+function createCart() {
+  return { items: signal(0) };
+}
+const cart = serviceOf(createCart);
 
 function Shop() {
   const items = useSignalValue(useInject(cart).items);

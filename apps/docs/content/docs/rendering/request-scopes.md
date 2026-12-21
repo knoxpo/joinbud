@@ -62,4 +62,4 @@ A scope created with an already aborted signal goes straight to closing.
 ## API reference
 
 - [`createRequestScope`](/docs/api/ssr/server/createRequestScope), [`RequestScope`](/docs/api/ssr/server/RequestScope)
-- [`service`](/docs/api/di/service), [`token`](/docs/api/di/token), [`createInjector`](/docs/api/di/createInjector), [`Injector`](/docs/api/di/Injector)
+- [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf), [`token`](/docs/api/di/token), [`createInjector`](/docs/api/di/createInjector), [`Injector`](/docs/api/di/Injector)

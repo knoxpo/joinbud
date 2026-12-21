@@ -1,6 +1,6 @@
 /** Load a product before its page renders, share it with a nested reviews page and read it as route data. */
 import assert from 'node:assert/strict';
-import { createInjector, service } from '@joinbud/di';
+import { createInjector, injectable, serviceOf } from '@joinbud/di';
 import { RouterProvider, useRoute } from '@joinbud/react/router';
 import { createNavigation, createRouteMatcher, defineRoutes, RouteError } from '@joinbud/router';
 import { renderToString } from 'react-dom/server';
@@ -12,8 +12,9 @@ interface Product {
 }
 
 // The app's product API. A real one would call fetch(url, { signal }).
-const catalog = service(
-  () => ({
+@injectable({ providedIn: 'root' })
+function createCatalog() {
+  return {
     loads: 0,
     async find(id: string, signal: AbortSignal): Promise<Product> {
       signal.throwIfAborted();
@@ -21,9 +22,9 @@ const catalog = service(
       this.loads++;
       return { id, name: id === 'desk-lamp' ? 'Desk lamp' : 'Oak desk' };
     },
-  }),
-  { name: 'Catalog', providedIn: 'root' },
-);
+  };
+}
+const catalog = serviceOf(createCatalog);
 
 const routes = defineRoutes([
   {

@@ -1,6 +1,6 @@
 /** Move a shop's cart from module state into a per-injector service, so a server can render it once per request without leaks. */
 import assert from 'node:assert/strict';
-import { createInjector, inject, onActivate, service, token } from '@joinbud/di';
+import { createInjector, inject, injectable, onActivate, serviceOf, token } from '@joinbud/di';
 import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
 import { effect, signal } from '@joinbud/signals';
 import { createRequestScope } from '@joinbud/ssr/server';
@@ -21,29 +21,29 @@ function addToSharedCart(productId: string) {
 const CurrentUser = token<string>('CurrentUser');
 
 // One cart per root injector: one per browser tab, one per server request.
-const cart = service(() => ({ owner: inject(CurrentUser), items: signal<string[]>([]) }), {
-  name: 'Cart',
-  providedIn: 'root',
-});
+@injectable({ providedIn: 'root' })
+function createCart() {
+  return { owner: inject(CurrentUser), items: signal<string[]>([]) };
+}
+const cart = serviceOf(createCart);
 // #endregion
 
 // #region browser-only
 // Browser APIs and effects go in onActivate. A server request's injector is
 // never activated, so none of this runs there.
-const savedCart = service(
-  () => {
-    const items = signal<string[]>([]);
-    onActivate(() => {
-      items.set(JSON.parse(localStorage.getItem('cart') ?? '[]'));
-    });
-    // An effect created in the factory also waits for activation.
-    effect(() => {
-      localStorage.setItem('cart', JSON.stringify(items()));
-    });
-    return { items };
-  },
-  { name: 'SavedCart', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createSavedCart() {
+  const items = signal<string[]>([]);
+  onActivate(() => {
+    items.set(JSON.parse(localStorage.getItem('cart') ?? '[]'));
+  });
+  // An effect created in the factory also waits for activation.
+  effect(() => {
+    localStorage.setItem('cart', JSON.stringify(items()));
+  });
+  return { items };
+}
+const savedCart = serviceOf(createSavedCart);
 // #endregion
 
 // #region render

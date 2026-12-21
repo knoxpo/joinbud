@@ -52,4 +52,4 @@ Two users' requests then never share headers or interceptors. In a real server, 
 ## API reference
 
 - [`createHttpClient`](/docs/api/http/createHttpClient), [`HttpClient`](/docs/api/http/HttpClient), [`HttpClientOptions`](/docs/api/http/HttpClientOptions)
-- [`service`](/docs/api/di/service), [`token`](/docs/api/di/token), [`inject`](/docs/api/di/inject), [`createInjector`](/docs/api/di/createInjector)
+- [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf), [`token`](/docs/api/di/token), [`inject`](/docs/api/di/inject), [`createInjector`](/docs/api/di/createInjector)

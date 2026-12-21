@@ -1,6 +1,6 @@
 /** Load a product through a service-owned resource, show it in React, and keep cart state in a store. */
 import assert from 'node:assert/strict';
-import { createInjector, onActivate, onDispose, service } from '@joinbud/di';
+import { createInjector, injectable, onActivate, onDispose, serviceOf } from '@joinbud/di';
 import { createHttpClient } from '@joinbud/http';
 import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
 import { action, createResourceCache, resource } from '@joinbud/resource';
@@ -43,32 +43,31 @@ function parseProduct(data: unknown): Product {
 
 // #region resource
 // The service owns the selected product id and the resource that loads it.
-export const productDetails = service(
-  () => {
-    const productId = signal(7);
-    const cache = createResourceCache<Product>(32); // shared only by resources given this cache
-    const product = resource({
-      params: productId, // reading a signal here: a new id starts a new load
-      loader: ({ params, abortSignal }) =>
-        shop.request(`products/${params}`, {
-          signal: abortSignal, // a superseded load is aborted
-          decode: async (response) => parseProduct(await response.json()),
-        }),
-      policy: { cache: { scope: cache, key: (id) => `product/${id}`, maxAgeMs: 60_000 } },
-    });
-    // Nothing loads until the owner is active.
-    onActivate(() => {
-      product.activate();
-      return product.deactivate;
-    });
-    onDispose(() => {
-      product.dispose();
-      cache.clear();
-    });
-    return { productId, product };
-  },
-  { name: 'ProductDetails', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+export function createProductDetails() {
+  const productId = signal(7);
+  const cache = createResourceCache<Product>(32); // shared only by resources given this cache
+  const product = resource({
+    params: productId, // reading a signal here: a new id starts a new load
+    loader: ({ params, abortSignal }) =>
+      shop.request(`products/${params}`, {
+        signal: abortSignal, // a superseded load is aborted
+        decode: async (response) => parseProduct(await response.json()),
+      }),
+    policy: { cache: { scope: cache, key: (id) => `product/${id}`, maxAgeMs: 60_000 } },
+  });
+  // Nothing loads until the owner is active.
+  onActivate(() => {
+    product.activate();
+    return product.deactivate;
+  });
+  onDispose(() => {
+    product.dispose();
+    cache.clear();
+  });
+  return { productId, product };
+}
+export const productDetails = serviceOf(createProductDetails);
 // #endregion
 
 // #region react react
@@ -82,13 +81,9 @@ function ProductSummary() {
 }
 
 export function App() {
-  // The root provider activates root services after React commits, so a render
-  // that React discards never starts a request.
-  return (
-    <InjectionProvider>
-      <ProductSummary />
-    </InjectionProvider>
-  );
+  // No provider needed: productDetails is a root service. It starts only after React
+  // commits, so a render that React discards never starts a request.
+  return <ProductSummary />;
 }
 // #endregion
 
@@ -159,8 +154,18 @@ function settled() {
   });
 }
 try {
-  // On the server the provider never activates, so nothing is requested.
-  assert.equal(renderToString(<App />), '<p>Loading…</p>');
+  // On the server each request renders with its own injector, which never activates,
+  // so nothing is requested.
+  const request = createInjector();
+  assert.equal(
+    renderToString(
+      <InjectionProvider injector={request}>
+        <App />
+      </InjectionProvider>,
+    ),
+    '<p>Loading…</p>',
+  );
+  request.dispose();
 
   await settled();
   assert.deepEqual(product.value(), { id: 7, name: 'Standing desk', price: 480 });

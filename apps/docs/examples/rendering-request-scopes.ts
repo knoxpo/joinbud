@@ -1,6 +1,6 @@
 /** Give each shop request its own injector, run its database work through the scope, and release it when the response is done. */
 import assert from 'node:assert/strict';
-import { inject, onDispose, service, token } from '@joinbud/di';
+import { inject, injectable, onDispose, serviceOf, token } from '@joinbud/di';
 import { createRequestScope } from '@joinbud/ssr/server';
 
 // #region services
@@ -16,21 +16,20 @@ const db = {
 const CurrentUser = token<string>('CurrentUser');
 
 // A request-wide cache: one per request scope, never shared between users.
-const cartRepository = service(
-  () => {
-    const user = inject(CurrentUser);
-    const cache = new Map<string, string[]>();
-    onDispose(() => cache.clear()); // runs when the request's scope closes
-    return {
-      async items(signal: AbortSignal) {
-        signal.throwIfAborted();
-        if (!cache.has(user)) cache.set(user, await db.cartFor(user, signal));
-        return cache.get(user) ?? [];
-      },
-    };
-  },
-  { name: 'CartRepository', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createCartRepository() {
+  const user = inject(CurrentUser);
+  const cache = new Map<string, string[]>();
+  onDispose(() => cache.clear()); // runs when the request's scope closes
+  return {
+    async items(signal: AbortSignal) {
+      signal.throwIfAborted();
+      if (!cache.has(user)) cache.set(user, await db.cartFor(user, signal));
+      return cache.get(user) ?? [];
+    },
+  };
+}
+const cartRepository = serviceOf(createCartRepository);
 // #endregion
 
 // #region handler

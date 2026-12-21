@@ -5,7 +5,7 @@ Put each store in a dependency injection service, so its owner decides who share
 ## When to use which scope
 
 - **App-wide**: one instance for the whole application, such as the cart or the signed-in user's preferences. Use `providedIn: 'root'`.
-- **Per screen**: a fresh instance for each mounted screen, route or dialog, such as the filters of a product list. Use the default, `providedIn: null`, and list the service in the screen's providers.
+- **Per screen**: a fresh instance for each mounted screen, route or dialog, such as the filters of a product list. Use `@injectable()` with no `providedIn`, and list the service with `withProviders` on the screen.
 - **Per server request**: on the server, every request has its own root injector, so `providedIn: 'root'` already means one store per request. See [Request scopes](../rendering/request-scopes.md).
 
 ## An app-wide store
@@ -16,7 +16,7 @@ The service creates the store in its factory and returns selections and actions.
 
 ## A store per screen
 
-A service with `providedIn: null` binds nowhere by default. Each injector that lists it gets its own instance, while services from the root are still shared:
+An `@injectable()` service without `providedIn` binds nowhere by default. Each injector that lists it gets its own instance, while services from the root are still shared:
 
 ::example state-store-services#per-screen
 
@@ -61,7 +61,7 @@ The store itself keeps working after disposal, because it is plain data. What st
 
 - **Returning the raw store.** Any component could then patch any key. Return selections and named actions.
 - **Starting work in the factory.** A factory can run for a render React later throws away. Start subscriptions, timers and requests in `onActivate`.
-- **A per-screen store with `providedIn: 'root'`.** Every screen would share one instance. Use `providedIn: null` and list it where each screen starts.
+- **A per-screen store with `providedIn: 'root'`.** Every screen would share one instance. Leave `providedIn` out and list it where each screen starts.
 - **Listing the providers array inline.** `InjectionProvider` compares `providers` by identity. Use `withProviders`, or define the array outside the component.
 
 ## API reference

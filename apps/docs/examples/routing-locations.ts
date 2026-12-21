@@ -1,6 +1,6 @@
 /** Connect a shop's navigation to browser history, or to an in-memory history in tests and on the server. */
 import assert from 'node:assert/strict';
-import { createInjector, service } from '@joinbud/di';
+import { createInjector, injectable, serviceOf } from '@joinbud/di';
 import {
   createBrowserLocation,
   createMemoryLocation,
@@ -10,7 +10,11 @@ import {
 } from '@joinbud/router';
 
 // #region routes
-const checkoutForm = service(() => ({ dirty: false }), { name: 'CheckoutForm', providedIn: null });
+@injectable()
+function createCheckoutForm() {
+  return { dirty: false };
+}
+const checkoutForm = serviceOf(createCheckoutForm);
 const matcher = createRouteMatcher(
   defineRoutes([
     { id: 'products', path: 'products' },

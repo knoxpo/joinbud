@@ -1,6 +1,6 @@
 /** Test a cart store on its own, through its service with a fake dependency, and count its notifications. */
 import assert from 'node:assert/strict';
-import { createInjector, inject, onActivate, service, token } from '@joinbud/di';
+import { createInjector, inject, injectable, onActivate, serviceOf, token } from '@joinbud/di';
 import { store } from '@joinbud/store';
 
 // #region unit
@@ -24,20 +24,19 @@ interface Analytics {
   track(event: string): void;
 }
 const Analytics = token<Analytics>('Analytics');
-const wishlist = service(
-  () => {
-    const analytics = inject(Analytics);
-    const list = store({ skus: [] as readonly string[] });
-    onActivate(() =>
-      list.select((s) => s.skus.length).subscribe((n) => analytics.track(`wishlist:${n}`)),
-    );
-    return {
-      state: list.state,
-      add: (sku: string) => list.patch((s) => ({ skus: [...s.skus, sku] })),
-    };
-  },
-  { name: 'Wishlist', providedIn: 'root' },
-);
+@injectable({ providedIn: 'root' })
+function createWishlist() {
+  const analytics = inject(Analytics);
+  const list = store({ skus: [] as readonly string[] });
+  onActivate(() =>
+    list.select((s) => s.skus.length).subscribe((n) => analytics.track(`wishlist:${n}`)),
+  );
+  return {
+    state: list.state,
+    add: (sku: string) => list.patch((s) => ({ skus: [...s.skus, sku] })),
+  };
+}
+const wishlist = serviceOf(createWishlist);
 
 // A fresh root per test, with a fake for the dependency.
 const tracked: string[] = [];

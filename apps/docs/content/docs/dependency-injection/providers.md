@@ -7,7 +7,7 @@ A provider tells an injector how to produce the value for a key: use a value, ca
 You need a provider whenever a key has no default binding:
 
 - every `token`, since a token cannot build itself;
-- a service with `providedIn: null`, to choose which injector owns it;
+- a service without `providedIn` (`@injectable()`), to choose which injector owns it;
 - a `providedIn: 'root'` service that a child should own separately, or that a test should replace.
 
 A `providedIn: 'root'` service needs no provider for its default, shared instance.

@@ -2025,7 +2025,7 @@
   {
     "name": "CompilerTransform",
     "description": "Binding-aware native edits and descriptor decisions for one source revision.",
-    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n    uses: readonly ImportUse[];\n    services: readonly string[];\n}",
+    "signature": "export interface CompilerTransform {\n    cached: boolean;\n    edits: readonly SourceEdit[];\n    providers: readonly ProviderDecision[];\n    uses: readonly ImportUse[];\n    services: readonly string[];\n    formPlans: readonly SourceEdit[];\n    forms: readonly {\n        unit: string;\n        mode: 'aot' | 'jit';\n        reason: string | null;\n    }[];\n}",
     "notes": [],
     "packageName": "@joinbud/compiler",
     "interfaceTable": true,
@@ -2059,6 +2059,18 @@
         "name": "services",
         "description": "Exported services declared here whose members that proof could prune.",
         "signature": "services: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "formPlans",
+        "description": "Edits that wrap constant form shapes in `formPlan` (ADR-23). Apply them together with\n`edits` only when the forms AOT area is on; without them the module is the JIT form.",
+        "signature": "formPlans: readonly SourceEdit[];",
+        "notes": []
+      },
+      {
+        "name": "forms",
+        "description": "One forms AOT report unit per `group` or `variant` call in this module.",
+        "signature": "forms: readonly {\n    unit: string;\n    mode: 'aot' | 'jit';\n    reason: string | null;\n}[];",
         "notes": []
       }
     ],
@@ -2799,6 +2811,7 @@
       "/docs/examples/di-react",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/feature",
       "/docs/examples/injector",
       "/docs/examples/native-joinbud",
@@ -3761,6 +3774,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/compiler-aot",
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
       "/docs/examples/forms-inputs",
@@ -4391,6 +4405,7 @@
       }
     ],
     "examples": [
+      "/docs/examples/compiler-aot",
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
       "/docs/examples/forms-inputs",
@@ -4823,6 +4838,34 @@
     "examples": []
   },
   {
+    "name": "formPlan",
+    "description": "Attach a build-time plan, the member keys in order, to a `group` or `variant` shape. The\ncompiler wraps constant shapes in this call (ADR-23, A4); a plan of another format, or one\nwhose keys no longer match the shape, is ignored and the keys are read at run time.",
+    "signature": "export declare function formPlan<S extends Shape<unknown>>(shape: S, format: number, keys: readonly string[]): S;",
+    "notes": [
+      "@typeParam S - The shape being planned.",
+      "@param shape - Shape returned by `group` or `variant`.",
+      "@param format - {@link formPlanFormat} of the compiler that wrote the plan.",
+      "@param keys - The shape's member keys in declaration order.",
+      "@returns The same shape."
+    ],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
+    "name": "formPlanFormat",
+    "description": "Version of the shape plans `formPlan` accepts (ADR-23).",
+    "signature": "formPlanFormat = 1",
+    "notes": [],
+    "packageName": "@joinbud/forms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
+  },
+  {
     "name": "FormSnapshot",
     "description": "Portable form data containing validated node identities, baselines and interaction metadata.",
     "signature": "export interface FormSnapshot {\n    readonly version: 1;\n    readonly current: unknown;\n    readonly baseline: unknown;\n}",
@@ -4970,6 +5013,17 @@
       }
     ],
     "examples": []
+  },
+  {
+    "name": "formUnits",
+    "description": "Report units for the form shapes a transform found (`CompilerTransform.forms`).",
+    "signature": "export declare function formUnits(units: Iterable<readonly {\n    unit: string;\n    mode: 'aot' | 'jit';\n    reason: string | null;\n}[]>): AotUnit[];",
+    "notes": ["@param units - The units of every transformed module."],
+    "packageName": "@joinbud/compiler",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/compiler-aot"]
   },
   {
     "name": "FormWidgets",
@@ -5136,6 +5190,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/compiler-aot",
       "/docs/examples/contact-fields",
       "/docs/examples/form-controls",
       "/docs/examples/forms-inputs",
@@ -5705,6 +5760,7 @@
       "/docs/examples/di-providers",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/injector",
       "/docs/examples/rendering-request-scopes",
       "/docs/examples/rendering-server-safe",
@@ -5740,7 +5796,22 @@
       "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
-      "/docs/examples/state-store-services"
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/route-navigation",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
     ]
   },
   {
@@ -5759,8 +5830,7 @@
       "/docs/examples/di-react",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-server-safe",
-      "/docs/examples/resources",
-      "/docs/examples/state-resource-react"
+      "/docs/examples/resources"
     ]
   },
   {
@@ -5779,8 +5849,7 @@
       "/docs/examples/di-react",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-server-safe",
-      "/docs/examples/resources",
-      "/docs/examples/state-resource-react"
+      "/docs/examples/resources"
     ]
   },
   {
@@ -12886,23 +12955,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": [
-      "/docs/examples/native-joinbud",
-      "/docs/examples/rendering-client",
-      "/docs/examples/rendering-request-scopes",
-      "/docs/examples/rendering-server-safe",
-      "/docs/examples/resources",
-      "/docs/examples/route-navigation",
-      "/docs/examples/routing-guards",
-      "/docs/examples/routing-lifecycle",
-      "/docs/examples/routing-locations",
-      "/docs/examples/routing-resolvers",
-      "/docs/examples/state-http-services",
-      "/docs/examples/state-overview",
-      "/docs/examples/state-resource-lifecycle",
-      "/docs/examples/state-resource-react",
-      "/docs/examples/state-store-testing"
-    ]
+    "examples": ["/docs/examples/di-without-decorators"]
   },
   {
     "name": "Service",
@@ -12972,7 +13025,22 @@
       "/docs/examples/di-tokens",
       "/docs/examples/feature",
       "/docs/examples/injector",
-      "/docs/examples/state-store-services"
+      "/docs/examples/native-joinbud",
+      "/docs/examples/rendering-client",
+      "/docs/examples/rendering-request-scopes",
+      "/docs/examples/rendering-server-safe",
+      "/docs/examples/resources",
+      "/docs/examples/route-navigation",
+      "/docs/examples/routing-guards",
+      "/docs/examples/routing-lifecycle",
+      "/docs/examples/routing-locations",
+      "/docs/examples/routing-resolvers",
+      "/docs/examples/state-http-services",
+      "/docs/examples/state-overview",
+      "/docs/examples/state-resource-lifecycle",
+      "/docs/examples/state-resource-react",
+      "/docs/examples/state-store-services",
+      "/docs/examples/state-store-testing"
     ]
   },
   {
@@ -13079,6 +13147,7 @@
       "/docs/examples/di-react",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/feature",
       "/docs/examples/forms-lifecycle",
       "/docs/examples/injector",
@@ -13714,6 +13783,7 @@
       "/docs/examples/di-react",
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
+      "/docs/examples/di-without-decorators",
       "/docs/examples/rendering-request-scopes",
       "/docs/examples/rendering-server-safe",
       "/docs/examples/route-server",
@@ -14718,6 +14788,7 @@
       "/docs/examples/di-react-scopes",
       "/docs/examples/di-react",
       "/docs/examples/feature",
+      "/docs/examples/state-resource-react",
       "/docs/examples/state-store-services"
     ]
   },

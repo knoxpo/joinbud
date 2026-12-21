@@ -180,37 +180,36 @@ interface Product {
   name: string;
 }
 
-const catalogue = service(
-  () => {
-    // HTTP client: does the fetching. (The fake transport keeps this example offline.)
-    const http = createHttpClient({
-      baseUrl: 'https://shop.example/api/',
-      fetch: async (request) =>
-        Response.json([{ id: 1, name: `Result for ${new URL(request.url).search}` }]),
-    });
+@injectable({ providedIn: 'root' })
+function createCatalogue() {
+  // HTTP client: does the fetching. (The fake transport keeps this example offline.)
+  const http = createHttpClient({
+    baseUrl: 'https://shop.example/api/',
+    fetch: async (request) =>
+      Response.json([{ id: 1, name: `Result for ${new URL(request.url).search}` }]),
+  });
 
-    // Store: client state you own. The user changes it directly.
-    const filters = store({ query: 'desk', inStockOnly: true });
+  // Store: client state you own. The user changes it directly.
+  const filters = store({ query: 'desk', inStockOnly: true });
 
-    // Resource: server data you fetch. It reads the store, so a filter change reloads it.
-    const products = resource({
-      params: () => filters.state(),
-      loader: ({ params, abortSignal }) =>
-        http.request(`products?q=${encodeURIComponent(params.query)}&stock=${params.inStockOnly}`, {
-          signal: abortSignal,
-          decode: async (response) => (await response.json()) as Product[],
-        }),
-    });
+  // Resource: server data you fetch. It reads the store, so a filter change reloads it.
+  const products = resource({
+    params: () => filters.state(),
+    loader: ({ params, abortSignal }) =>
+      http.request(`products?q=${encodeURIComponent(params.query)}&stock=${params.inStockOnly}`, {
+        signal: abortSignal,
+        decode: async (response) => (await response.json()) as Product[],
+      }),
+  });
 
-    onActivate(() => {
-      products.activate();
-      return products.deactivate;
-    });
-    onDispose(products.dispose);
-    return { filters, products };
-  },
-  { name: 'Catalogue', providedIn: 'root' },
-);
+  onActivate(() => {
+    products.activate();
+    return products.deactivate;
+  });
+  onDispose(products.dispose);
+  return { filters, products };
+}
+const catalogue = serviceOf(createCatalogue);
 ```
 
 [See the complete example](https://joinbud.knoxpo.com/docs/examples/state-overview.md)

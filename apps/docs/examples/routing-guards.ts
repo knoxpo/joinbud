@@ -1,6 +1,6 @@
 /** Keep an account area behind sign-in, hide an admin feature and confirm before leaving unsaved settings. */
 import assert from 'node:assert/strict';
-import { createInjector, service } from '@joinbud/di';
+import { createInjector, injectable, serviceOf } from '@joinbud/di';
 import {
   createLeaveConfirmation,
   createNavigation,
@@ -13,17 +13,22 @@ import {
 
 // #region entry
 // The signed-in user, shared by the whole app.
-const session = service(() => ({ userId: null as string | null, isAdmin: false }), {
-  name: 'Session',
-  providedIn: 'root',
-});
+@injectable({ providedIn: 'root' })
+function createSession() {
+  return { userId: null as string | null, isAdmin: false };
+}
+const session = serviceOf(createSession);
 
 // Entry guard: allow, refuse (false) or send the user elsewhere ({ redirectTo }).
 const signedIn: EntryGuard = (ctx) =>
   ctx.injector.get(session).userId !== null || { redirectTo: '/login' };
 
 // The settings form's state, one instance per visit to the settings page.
-const settingsForm = service(() => ({ dirty: false }), { name: 'SettingsForm', providedIn: null });
+@injectable()
+function createSettingsForm() {
+  return { dirty: false };
+}
+const settingsForm = serviceOf(createSettingsForm);
 // #endregion
 
 // #region leave

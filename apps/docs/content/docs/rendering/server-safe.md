@@ -52,6 +52,6 @@ Each call renders its own user's cart. React never activates an injector passed 
 
 ## API reference
 
-- [`service`](/docs/api/di/service), [`token`](/docs/api/di/token), [`onActivate`](/docs/api/di/onActivate), [`createInjector`](/docs/api/di/createInjector)
+- [`injectable`](/docs/api/di/injectable), [`serviceOf`](/docs/api/di/serviceOf), [`token`](/docs/api/di/token), [`onActivate`](/docs/api/di/onActivate), [`createInjector`](/docs/api/di/createInjector)
 - [`InjectionProvider`](/docs/api/react/InjectionProvider), [`useInject`](/docs/api/react/useInject), [`useSignalEffect`](/docs/api/react/useSignalEffect)
 - [`createRequestScope`](/docs/api/ssr/server/createRequestScope)
