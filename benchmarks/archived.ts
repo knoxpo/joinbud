@@ -307,7 +307,84 @@ function vscodeSession(refactor: boolean) {
   };
 }
 
+// Delta's results (benchmarks/delta) keep every raw sample; benchmarks/delta/report.ts derives the
+// published medians from them. These checks hold each file to the shape that report reads.
+const measured = (values: unknown, count?: number) => {
+  assert(Array.isArray(values) && values.length > 0);
+  if (count !== undefined) assert.equal(values.length, count);
+  assert(values.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0));
+};
+const deltaTimings = (a: Json, groups: Json[]) => {
+  assert(a.runs >= 5 && a.warmup >= 1);
+  for (const group of groups) {
+    assert(Object.keys(group).length > 0);
+    for (const value of Object.values(group))
+      if (Array.isArray(value)) measured(value, a.runs);
+      else for (const series of Object.values(value as Json)) measured(series, a.runs);
+  }
+};
+const deltaAggregate = (a: Json) => {
+  assert.deepEqual(Object.keys(a.samples), ['1000', '10000', '100000']);
+  deltaTimings(a, [a.samples, a.collectionSamples]);
+};
+const deltaTanstack = (a: Json) => {
+  assert.match(a.tanstackDb, /^\d+\.\d+\.\d+/);
+  deltaTimings(a, [a.samples]);
+};
+const deltaMemory = (a: Json) => {
+  assert.equal(a.rows, 100_000);
+  assert(Object.values(a.bytesPerRow).every((v) => Number.isInteger(v) && (v as number) >= 0));
+};
+const deltaHydration = (rows: number) => (a: Json) => {
+  assert.equal(a.rows, rows);
+  for (const phase of ['build', 'ssr', 'hydration']) {
+    assert.deepEqual(Object.keys(a[phase]).sort(), [
+      'delta-row',
+      'delta-snapshot',
+      'floor',
+      'plain',
+    ]);
+    for (const series of Object.values(a[phase])) measured(series);
+  }
+};
+
 export const archivedChecks: Record<string, (archived: Json) => void> = {
+  'benchmarks/delta/results/aggregate-bun.json': deltaAggregate,
+  'benchmarks/delta/results/aggregate-node.json': deltaAggregate,
+  'benchmarks/delta/results/tanstack-bun.json': deltaTanstack,
+  'benchmarks/delta/results/tanstack-node.json': deltaTanstack,
+  'benchmarks/delta/results/memory-bun.json': deltaMemory,
+  'benchmarks/delta/results/memory-node.json': deltaMemory,
+  'benchmarks/delta/results/hydration-1000.json': deltaHydration(1000),
+  'benchmarks/delta/results/hydration-10000.json': deltaHydration(10_000),
+  'benchmarks/delta/results/kernel.json': (a) => {
+    assert(a.repeats >= 3);
+    assert.deepEqual(Object.keys(a.report).sort(), ['bun', 'node']);
+    for (const { ratios } of Object.values(a.report) as Json[])
+      for (const row of Object.values(ratios) as Json[])
+        assert(Object.values(row).every((v) => typeof v === 'number' && v > 0));
+  },
+  'benchmarks/delta/results/size.json': (a) => {
+    for (const { raw, gzip, brotli, budget } of Object.values(a.rows) as Json[])
+      assert(raw > gzip && gzip > brotli && brotli > 0 && budget > 0);
+    // The scalar entry is the one held to the budget.
+    assert(a.rows.scalar.gzip <= a.rows.scalar.budget);
+  },
+  'benchmarks/delta/results/startup.json': (a) => {
+    for (const runtime of Object.values(a.importMs) as Json[])
+      assert(Object.values(runtime).every((v) => typeof v === 'number' && v > 0));
+    assert(Object.values(a.resourceChurnMicroseconds).every((v) => (v as number) > 0));
+  },
+  'benchmarks/delta/results/ui.json': (a) => {
+    assert(a.reactProduction && a.updates > 0);
+    for (const runs of Object.values(a.raw) as Json[][]) {
+      assert(runs.length > 0);
+      for (const run of runs) {
+        assert(run.mountMs >= 0 && run.p50 <= run.p95 && run.p95 <= run.p99);
+        assert(Number.isInteger(run.componentsRenderedPerUpdate));
+      }
+    }
+  },
   // B-DESKTOP opens app windows, so it is not rerun here: recompute summaries from raw launches.
   'benchmarks/desktop/macos-arm64.json': (a) => {
     assert.equal(a.scenarioSha256, sha(JSON.stringify(a.scenario)));

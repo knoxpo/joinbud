@@ -267,6 +267,19 @@ export function createReactiveScope(options: ReactiveScopeOptions = {}): Reactiv
   };
   const detach = options.parent?.onDispose(scope.dispose);
   owners.set(scope, self);
+  // Development instrumentation read by `@joinbud/devtools`' `inspectRuntime`.
+  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+    Object.defineProperty(scope, Symbol.for('joinbud.inspect.v1'), {
+      value: () => ({
+        kind: 'scope',
+        state,
+        registrations: entries.size,
+        cleanups: [...entries].filter((entry) => (entry as { hasCleanup?: boolean }).hasCleanup)
+          .length,
+        finalizers: finalizers.size,
+      }),
+    });
+  }
   return scope;
 }
 
@@ -338,6 +351,10 @@ abstract class Job extends Reaction implements Entry {
       }
     }
     if (errors) fail(errors);
+  }
+  /** Whether its last run left a cleanup to call. Read by development inspection. */
+  get hasCleanup(): boolean {
+    return this.cleanup !== undefined;
   }
   private release(): void {
     const previous = this.cleanup;

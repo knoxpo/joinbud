@@ -38,9 +38,10 @@ jobs:
             echo "platforms=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          files=$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only)
+          # The files API pages; `gh pr diff` refuses pull requests over 300 files.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
           shared='^(package\.json|bun\.lock|tsconfig\.json|LICENSE-.*|\.github/workflows/ci\.yml)$'
-          native="$shared|^packages/(native[^/]*|di|forms|react|router|signals)/|^scripts/[^/]*native|^tests/(fixtures/)?native/"
+          native="$shared|^packages/(native[^/]*|delta|di|forms|react|router|signals)/|^scripts/[^/]*native|^tests/(fixtures/)?native/"
           platforms="$shared|^(Cargo\.(toml|lock)|rust-toolchain\.toml)$|^(compute|crates|editors)/|^packages/compute|^scripts/compute"
           has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
           echo "native=$(has "$native")" >> "$GITHUB_OUTPUT"

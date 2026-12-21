@@ -69,7 +69,12 @@ const share = computed(() => {
   if (divisor() === 0) throw new RangeError('divisor is 0');
   return 100 / divisor();
 });
-assert.throws(() => share(), RangeError); // every read rethrows the cached error
+let failure: unknown;
+try {
+  share(); // every read rethrows the cached error
+} catch (error) {
+  failure = error;
+}
 divisor.set(4); // an input changed: the next read recomputes
 // #endregion
 
@@ -85,6 +90,7 @@ assert.deepEqual(delivered, [2, 3, 5]);
 assert.equal(moves, 1);
 assert.equal(runs, 2);
 assert.equal(due(), 730);
+assert(failure instanceof RangeError);
 assert.equal(share(), 25);
 assert.equal(receipt(), 'Acme: 750');
 customer.set('Globex');

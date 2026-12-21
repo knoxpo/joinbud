@@ -114,7 +114,12 @@ const checked = pricedTasks.map((row) => {
 });
 checked.snapshot(); // build the view
 pricedTasks.upsert({ id: 'b', price: -1 }); // the write succeeds
-assert.throws(() => checked.snapshot(), RangeError); // reading the view throws
+let viewFailure: unknown;
+try {
+  checked.snapshot(); // reading the view throws
+} catch (error) {
+  viewFailure = error;
+}
 pricedTasks.patch('b', { price: 1 }); // the next change recomputes it
 // #endregion
 
@@ -126,4 +131,5 @@ assert.deepEqual(
   [1, 3],
 );
 assert.equal(shipChanges, 1);
+assert(viewFailure instanceof RangeError);
 assert.deepEqual(checked.snapshot(), [2, 1]);

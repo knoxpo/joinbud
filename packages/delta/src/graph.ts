@@ -669,6 +669,18 @@ function bind<S>(read: () => unknown, node: object, writable = false): S {
     view.update = methods.update;
     view.asReadonly = methods.asReadonly;
   }
+  // Development instrumentation read by `@joinbud/devtools`' `inspectRuntime`. The literal check
+  // lets a bundler drop this block from production builds.
+  if ((import.meta as { env?: { JOINBUD_INSPECT?: boolean } }).env?.JOINBUD_INSPECT === true) {
+    const inspected = node as Source<unknown>;
+    Object.defineProperty(view, Symbol.for('joinbud.inspect.v1'), {
+      value: () => {
+        let observers = 0;
+        for (let link = inspected.subs; link; link = link.nextSub) observers++;
+        return { kind: 'signal', revision: inspected.version, observers };
+      },
+    });
+  }
   return view as unknown as S;
 }
 
