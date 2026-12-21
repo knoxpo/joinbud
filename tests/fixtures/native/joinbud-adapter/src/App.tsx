@@ -1,3 +1,4 @@
+import { signal } from '@joinbud/delta';
 import { createInjector, inject, onActivate, onDispose, service } from '@joinbud/di';
 import { field, form } from '@joinbud/forms';
 import {
@@ -17,7 +18,6 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { signal } from '@joinbud/delta';
 import { useEffect, useState } from 'react';
 
 const orderSummary = service(() => ({ savedQuantity: signal(0), releasedDrafts: signal(0) }), {

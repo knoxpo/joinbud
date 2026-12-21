@@ -1,4 +1,3 @@
-import { createInjector, type Injector, type Provider, type Token } from '@joinbud/di';
 import {
   captureReads,
   createReactiveScope,
@@ -7,6 +6,7 @@ import {
   signal,
   type WritableSignal,
 } from '@joinbud/delta';
+import { createInjector, type Injector, type Provider, type Token } from '@joinbud/di';
 import {
   type ComponentType,
   captureOwnerStack,

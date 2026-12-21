@@ -2,8 +2,8 @@ import type * as PageTree from 'fumadocs-core/page-tree';
 import {
   AppWindow,
   ArrowLeftRight,
-  AtSign,
   Atom,
+  AtSign,
   BookOpen,
   Bot,
   Boxes,

@@ -1,13 +1,13 @@
-import { useSignalValue } from '@joinbud/react';
 import { signal } from '@joinbud/delta';
+import { useSignalValue } from '@joinbud/react';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import { Benchmark } from './bench';
+import { iconNamed } from './icons';
 import { builtOn } from './logos';
 import type { ReferencePage, SyntaxToken } from './model';
-import { iconNamed } from './icons';
 import { Playground } from './playground';
 import { siteLinks, VersionBadge } from './site';
 

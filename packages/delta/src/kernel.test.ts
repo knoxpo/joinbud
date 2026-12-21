@@ -14,8 +14,8 @@ import {
   select,
   signal,
   untracked,
-  watch,
   type WritableSignal,
+  watch,
 } from './index';
 import { derive, graphSpec, random, reference } from './testing';
 

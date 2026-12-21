@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
+import { batch, createReactiveScope, signal } from '@joinbud/delta';
 import { type Observer, toObservable, toSignal } from '@joinbud/interop';
 import { toRxObservable } from '@joinbud/interop/rxjs';
-import { batch, createReactiveScope, signal } from '@joinbud/delta';
 import { map, Subject } from 'rxjs';
 
 test('observable subscriptions activate once per generation, ignore late events and surface terminal state', () => {

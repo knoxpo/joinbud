@@ -1,5 +1,5 @@
 import { batch } from '@joinbud/delta';
-import { type App as VueApp, createApp, createSSRApp, nextTick } from 'vue';
+import { createApp, createSSRApp, nextTick, type App as VueApp } from 'vue';
 import { App, calls, fail, items, renders } from './app.ts';
 
 const container = document.getElementById('root') as HTMLElement;

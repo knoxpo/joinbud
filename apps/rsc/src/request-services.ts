@@ -1,6 +1,6 @@
 import 'server-only';
-import { service, token } from '@joinbud/di';
 import { signal } from '@joinbud/delta';
+import { service, token } from '@joinbud/di';
 import { resolveRequestService } from '@joinbud/ssr/rsc';
 import type { RequestScope } from '@joinbud/ssr/server';
 export const viewer = token<string>('rsc viewer');

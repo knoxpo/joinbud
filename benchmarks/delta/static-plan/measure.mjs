@@ -12,7 +12,8 @@
 //   git checkout packages/delta/src
 //
 // Result of 21 December 2026 (Apple M1 Max) is recorded in ADR-32: 1.08x to 1.47x.
-import { signal, computed, fixed } from '../../../packages/delta/dist/index.js';
+import { computed, fixed, signal } from '../../../packages/delta/dist/index.js';
+
 const med = (f) => {
   const t = [];
   for (let r = 0; r < 21; r++) t.push(f());

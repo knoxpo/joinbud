@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { computed as ngComputed, Injector, runInInjectionContext } from '@angular/core';
+import { Injector, computed as ngComputed, runInInjectionContext } from '@angular/core';
 import { batch, computed, signal } from '@joinbud/delta';
 import { collection } from '@joinbud/delta/collections';
 import { toAngularSignal } from './index.ts';

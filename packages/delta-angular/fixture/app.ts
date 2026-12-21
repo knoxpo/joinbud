@@ -21,6 +21,7 @@ const risky = computed(() => {
   if (fail()) throw new Error('derived failure');
   return 'fine';
 });
+
 export { batch };
 
 export const App = Component({

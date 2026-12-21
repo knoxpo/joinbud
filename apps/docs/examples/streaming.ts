@@ -1,8 +1,8 @@
 /** Render a checkout page per request, stream it on Bun or Node, and hand its approved state to the browser. */
 import assert from 'node:assert/strict';
 import { PassThrough, type Writable } from 'node:stream';
-import { token } from '@joinbud/di';
 import { computed, linkedSignal, signal } from '@joinbud/delta';
+import { token } from '@joinbud/di';
 import {
   bigintSlot,
   createHydrationRegistry,
