@@ -75,10 +75,15 @@ let depth = 0;
 let settling = false;
 let writeBarrier = 0;
 const evaluating: Computed<unknown>[] = [];
-const pending = new Set<() => void>();
+// Work that runs at the next batch boundary. Entries are the observers themselves, so
+// queueing allocates nothing.
+interface Pending {
+  notify(): void;
+}
+const pending = new Set<Pending>();
 const NONE: never[] = [];
 // Longest dependency list, in slots (three per input), searched linearly for a repeated input.
-const SCAN = 24;
+const SCAN = 48;
 // Slots per input in a dependency list: node, version, edge.
 const STRIDE = 3;
 
@@ -161,10 +166,14 @@ function settle(errors: unknown[]) {
       const jobs = [...pending];
       pending.clear();
       for (const job of jobs) {
+        const parent = collector;
+        collector = undefined;
         try {
-          untracked(job);
+          job.notify();
         } catch (error) {
           errors.push(error);
+        } finally {
+          collector = parent;
         }
       }
     }
@@ -229,15 +238,6 @@ export function batch<T>(change: () => T): T {
   }
   report(errors);
   return result as T;
-}
-
-function pure<T>(read: () => T): T {
-  writeBarrier++;
-  try {
-    return sync(read());
-  } finally {
-    writeBarrier--;
-  }
 }
 
 function changeAllowed() {
@@ -441,39 +441,39 @@ abstract class Tracker implements Observer {
   }
 }
 
-// Queues one job when an input changes. Lifecycle owners enqueue their own work;
-// explicit value subscribers deliver synchronously at the batch boundary. Both
-// validate actual upstream changes.
-class Watcher extends Tracker {
-  constructor(readonly job: () => void) {
-    super();
-  }
-  invalidated() {
-    pending.add(this.job);
-  }
+/** What a reaction tells when one of its inputs changed, or may have. Internal. */
+export interface ReactionTarget {
+  invalidate(): void;
 }
 
-class Reaction extends Watcher {
+/**
+ * Tracks one consumer's reads and tells `target` about changes: at the batch boundary, or,
+ * when `direct`, during propagation. A direct target must run no user code (a scheduler's
+ * enqueue), so it cannot observe a torn graph. Internal to the package.
+ *
+ * Value subscribers and lifecycle jobs share this one class on purpose. V8 keeps a call site
+ * fast for up to four receiver shapes, and every tracker class reaches the same hot sites
+ * (`record`, `invalidated`): Computed, Linked, Reaction and Capture use all four.
+ */
+export class Reaction extends Tracker implements Pending {
   private disposed = false;
-  // `direct` skips the batch-boundary queue. Only for callbacks that run no user code
-  // (a scheduler's enqueue): calling them mid-propagation cannot observe a torn graph,
-  // and it saves the pending-set round trip on every invalidation.
   constructor(
-    onInvalidate: () => void,
+    private readonly target: ReactionTarget,
     private readonly direct: boolean,
   ) {
-    super(() => {
-      if (!this.disposed) onInvalidate();
-    });
+    super();
     this.attach(true);
   }
-  override invalidated() {
-    if (this.direct) this.job();
-    else pending.add(this.job);
+  invalidated() {
+    if (!this.direct) pending.add(this);
+    else if (!this.disposed) this.target.invalidate();
+  }
+  notify() {
+    if (!this.disposed) this.target.invalidate();
   }
   dispose() {
     this.disposed = true;
-    pending.delete(this.job);
+    pending.delete(this);
     this.attach(false);
   }
 }
@@ -499,32 +499,57 @@ export interface ReadCapture<T> {
  * @returns A captured result that may be discarded or subscribed after commit.
  */
 export function captureSignalReads<T>(read: () => T): ReadCapture<T> {
-  const subscribers = new Set<() => void>();
-  const deliver = () => {
-    for (const callback of [...subscribers]) callback();
-  };
-  const watcher = new Watcher(deliver);
-  const value = watcher.track(() => pure(read));
-  return {
-    value,
-    isCurrent: () => !watcher.changed(),
-    subscribe(notify) {
-      const registered = () => notify();
-      subscribers.add(registered);
-      watcher.attach(true);
-      return () => {
-        subscribers.delete(registered);
-        if (!subscribers.size) {
-          watcher.attach(false);
-          pending.delete(deliver);
-        }
-      };
-    },
-  };
+  return new Capture(read);
 }
 
-export function createReaction(onInvalidate: () => void, direct = false) {
-  return new Reaction(onInvalidate, direct);
+// One render's reads. The common case, one subscriber, allocates the capture, its dependency
+// list and edges, and the release function.
+class Capture<T> extends Tracker implements ReadCapture<T>, Pending {
+  readonly value: T;
+  private subscribers: (() => void)[] = NONE;
+  constructor(read: () => T) {
+    super();
+    const parent = collector;
+    const before = epoch;
+    this.start();
+    writeBarrier++;
+    try {
+      this.value = sync(read());
+    } finally {
+      writeBarrier--;
+      this.finish(parent, before);
+    }
+  }
+  isCurrent() {
+    return !this.changed();
+  }
+  invalidated() {
+    pending.add(this);
+  }
+  notify() {
+    const subscribers = this.subscribers;
+    if (subscribers.length === 1) subscribers[0]();
+    else for (const callback of subscribers.slice()) callback();
+  }
+  subscribe(notify: () => void) {
+    if (this.subscribers === NONE) this.subscribers = [notify];
+    else this.subscribers.push(notify);
+    this.attach(true);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      // `notify` iterates a copy, so editing in place is safe. Equal callbacks are
+      // interchangeable: removing any one of them is enough.
+      const subscribers = this.subscribers;
+      subscribers.splice(subscribers.indexOf(notify), 1);
+      if (!subscribers.length) {
+        this.subscribers = NONE;
+        this.attach(false);
+        pending.delete(this);
+      }
+    };
+  }
 }
 
 // Read once so an unbundled host does not pay for the lookup on every signal.
@@ -551,15 +576,8 @@ function publish(list: ObserverList) {
 }
 
 // Delivers one source's changes to one listener at the batch boundary.
-class Listener<T> implements Observer {
+class Listener<T> implements Observer, Pending {
   private active = true;
-  private readonly job = () => {
-    if (!this.active) return;
-    const value = this.source.value;
-    if (same(this.source.equal, this.last, value)) return;
-    this.last = value;
-    this.listener(value);
-  };
   private readonly edge: Edge;
   constructor(
     private readonly source: Source<T>,
@@ -569,11 +587,19 @@ class Listener<T> implements Observer {
     this.edge = source.observe(this);
   }
   invalidated() {
-    pending.add(this.job);
+    pending.add(this);
+  }
+  notify() {
+    if (!this.active) return;
+    const value = this.source.value;
+    if (same(this.source.equal, this.last, value)) return;
+    this.last = value;
+    this.listener(value);
   }
   stop() {
+    if (!this.active) return;
     this.active = false;
-    pending.delete(this.job);
+    pending.delete(this);
     this.source.forget(this.edge);
   }
 }
@@ -762,14 +788,21 @@ class Computed<T> extends Tracker implements Node, ObserverList {
   subscribe(listener: (value: T) => void, subscription: SubscribeOptions = {}) {
     let last: T;
     const read = () => this.read();
-    const reaction = new Reaction(() => {
-      if (!reaction.changed()) return;
-      const value = reaction.track(read);
-      if (!same(this.equal, last, value)) {
-        last = value;
-        listener(value);
-      }
-    }, false);
+    // Closures rather than a subscription class: on V8 the class made deep chains about 25%
+    // slower, measured with benchmarks/signals-compare.ts.
+    const reaction: Reaction = new Reaction(
+      {
+        invalidate: () => {
+          if (!reaction.changed()) return;
+          const value = reaction.track(read);
+          if (!same(this.equal, last, value)) {
+            last = value;
+            listener(value);
+          }
+        },
+      },
+      false,
+    );
     try {
       last = reaction.track(read);
       if (subscription.emitInitial) untracked(() => listener(last));

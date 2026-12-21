@@ -1,4 +1,4 @@
-import { createReaction, untracked } from './graph.js';
+import { Reaction, untracked } from './graph.js';
 
 // A callback may complete without a return statement or return a disposer.
 // biome-ignore lint/suspicious/noConfusingVoidType: void accepts ordinary effect callbacks that return nothing.
@@ -280,13 +280,13 @@ export function flushEffects(scope: ReactiveScope): void {
 // run does; `replace` runs cleanup then the next start, reporting failures together.
 abstract class OwnedJob implements Job {
   queued = false;
-  protected readonly reaction: ReturnType<typeof createReaction>;
+  protected readonly reaction: Reaction;
   private first = true;
   private alive = true;
   private cleanup: CleanupResult = undefined;
 
   constructor(scheduler: Scheduler) {
-    this.reaction = createReaction(() => scheduler.enqueue(this), true);
+    this.reaction = new Reaction({ invalidate: () => scheduler.enqueue(this) }, true);
     scheduler.enqueue(this);
   }
 
