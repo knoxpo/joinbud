@@ -134,12 +134,13 @@ A2 (DI) is done:
 - Cycles: `JB-DI-006` (`cycles` in the same file) follows the `inject(K)` calls each `service()` factory and `@injectable` function makes on every call (not inside nested functions, branches, loops, `try`, optional chains or after an early exit, and only bare calls without options) across modules. It reports a cycle unless some module registers a member with `provide:`, which could replace its factory, and reports nothing if any provider list cannot be read. `joinbud check`, `joinbud build` (which runs the check first), `joinbud analyze` and the editor share it. A plain `vite build` without the CLI does not run whole-project checks.
 - `cargo test -p joinbud-analysis di_project` covers a two-module cycle and the cases that must stay silent: a lazy inject inside a function, a branch, an early return, an inject with options, and a test module that replaces one member.
 
-A3 (components) is in progress:
+A3 (components) is done:
 
 - `Transform::component` in `crates/joinbud-analysis/src/transform.rs` treats the leading `const` declarations made only of `signal`, `inject` and `computed` as hooks, and everything after them as the render. The render may now hold other local bindings, early returns, `if`/`switch` and loops; the compiler wraps those statements in one `useRenderValue(() => { ... })`, so signal reads anywhere in them are tracked. A body that is just `return expr` keeps the old `useRenderValue(() => (expr))` form.
 - Still `JB-REACT-001`: hooks after the render starts (including inside branches and loops), and top-level `function`, `class` or `var` in the render, which would stop being visible to the hook arguments once moved into the arrow.
 - `bun test tests/aot-components.test.ts` renders six components (locals, lists via `map` and loops, early return, `switch`, destructured props) with React's server renderer, compiled and as the same code without the directive, under two prop sets, and requires equal HTML. A second test pins the rejected cases.
-- Not done: the Chrome run with and without React Compiler that the roadmap names; the server render covers the first render only, not signal-driven updates.
+- Chrome, with and without React Compiler: `bun run test:compiler-browser` (`apps/compiled-routes/verify-browser.mts`) builds the fixture both ways and drives a compiled `Board` (`automatic.tsx`: a local derived from a signal, an early return on a prop, a loop-built list, a `switch`) beside the same body written with `useRenderValue` by hand (`client.tsx`). After each click (adding items, changing the filter prop, cycling the mode) both must show the same markup. Passed in Chrome 159 in both builds.
+- That run found a real bug: React Compiler also compiled `useRenderValue` itself and cached its capture on the identity of `read`. A hand-written component whose `read` closure the compiler had memoized never re-ran after a signal changed. `useRenderValue` now carries `'use no memo'` (`packages/react/src/index.tsx`). Compiled components were not affected, because they pass a new closure each render.
 
 A4 (forms) was measured and not built:
 

@@ -219,6 +219,9 @@ export function useSignalEffect(callback: Parameters<typeof effect>[0]): void {
  * @returns The current calculation result.
  */
 export function useRenderValue<T>(read: () => T): T {
+  // React Compiler would cache the capture on `read`'s identity, and a memoized `read` then
+  // never runs again after a signal changes. Signal reads are invisible to it, so opt out.
+  'use no memo';
   const capture = captureSignalReads(read);
   // A fresh render must produce a different identity after an invalidation, even when
   // its newly captured inputs are already current. A shared boolean lets React bail out.
