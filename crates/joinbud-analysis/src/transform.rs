@@ -381,7 +381,10 @@ impl<'a> Visit<'a> for RenderCalls<'_, '_> {
         };
         if matches!(
             self.transform.bound(&c.callee),
-            Some(("@joinbud/di", "inject") | ("@joinbud/signals" | "@joinbud/delta", "signal" | "computed"))
+            Some(
+                ("@joinbud/di", "inject")
+                    | ("@joinbud/signals" | "@joinbud/delta", "signal" | "computed")
+            )
         ) || self.transform.bound(&c.callee).is_some_and(|(_, n)| {
             n.strip_prefix("use")
                 .and_then(|s| s.chars().next())
