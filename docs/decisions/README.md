@@ -44,6 +44,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [31](ADR-31-delta-framework-adapters.md)               | Delta framework adapters and devtools                                 | Accepted (React, Angular)               |
 | [32](ADR-32-delta-native-tooling.md)                   | Delta native tooling: diagnostics yes, compiled plans no              | Accepted                                |
 | [33](ADR-33-delta-integration-and-release.md)          | Delta integration with JoinBud, and release readiness                 | Proposed                                |
+| [34](ADR-34-delta-rust-port.md)                        | Delta for Rust                                                        | Accepted                                |
 
 ## Changing a decision
 

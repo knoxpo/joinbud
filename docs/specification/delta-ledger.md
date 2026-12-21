@@ -342,10 +342,10 @@ Decisions in [ADR-33](../decisions/ADR-33-delta-integration-and-release.md); ste
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | A-57 package exports and bundle isolation   | `scripts/delta/pack-smoke.ts`: packed tarballs installed in a fresh project, scalar bundle free of collection, store and transaction code | pass                        |
 | A-58 package and type checks in a fresh app | same script: type-checked under `bundler` and `nodenext`, run in Node                                                                     | pass                        |
-| A-59 numeric and selector documentation     | `docs/delta/README.md`, `collections.md`                                                                                                  | done                        |
-| A-60 raw benchmark reproduction             | `benchmarks/delta/report.ts` regenerates `docs/delta/performance.md` from `benchmarks/delta/results`                                      | done                        |
-| Guides with checked examples                | `docs/delta/*.md`; code in `apps/delta-docs-examples`, run by `bun run test`                                                              | done                        |
-| Migration notes                             | `docs/delta/migration.md`, backed by running `@joinbud/signals`' tests against Delta (14 of 19 pass)                                      | done                        |
+| A-59 numeric and selector documentation     | `apps/docs/content/docs/delta/index.md`, `collections.md`                                                                                 | done                        |
+| A-60 raw benchmark reproduction             | `benchmarks/delta/report.ts` regenerates `apps/docs/content/docs/delta/performance.md` from `benchmarks/delta/results`                    | done                        |
+| Guides with checked examples                | `apps/docs/content/docs/delta/*.md` (docs site, module "Delta"); code in `apps/docs/examples/delta-*.ts`, checked by `examples:check`     | done                        |
+| Migration notes                             | `apps/docs/content/docs/delta/migration.md`, backed by running `@joinbud/signals`' tests against Delta (14 of 19 pass)                    | done                        |
 | Integration with JoinBud                    | ADR-33 §3: separate, no bridge; `@joinbud/signals` deprecated later                                                                       | decided                     |
 | Licence and dependency review               | ADR-33 §2                                                                                                                                 | done                        |
 | Name                                        | npm names free, `@joinbud` scope owned; trademark screen in ADR-33 §4: "Delta" alone is crowded, "JoinBud Delta" needs attorney clearance | screened, clearance pending |
@@ -355,3 +355,16 @@ Decisions in [ADR-33](../decisions/ADR-33-delta-integration-and-release.md); ste
 | Release                                     | packages stay `private` until the name is cleared                                                                                         | waiting on clearance        |
 
 Found while preparing: `combine`'s projection took spread arguments where `@joinbud/signals` passes the tuple, and a batch whose callback and listeners both threw dropped the listeners' errors. Both fixed (`kernel.test.ts`). The `delta-analysis` crate at version 0.0.0 had made `scripts/release.ts check` fail since M6; it now carries the shared version. The machine was recorded as Apple M1 Max in earlier Delta records; the results files say Apple M5 Max, and the records now do too.
+
+## After M7 — Rust port
+
+Decision and numbers in [ADR-34](../decisions/ADR-34-delta-rust-port.md).
+
+| Deliverable                                               | Where                                                                                  | State                                                     |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Collection engine in Rust                                 | `crates/joinbud-delta/src/collections.rs`                                              | done                                                      |
+| Kernel in Rust                                            | `crates/joinbud-delta/src/kernel.rs`                                                   | done                                                      |
+| Kernel conformance log                                    | `packages/delta/conformance/kernel-v1.json`, written by `kernel.test.ts` "conformance" | done                                                      |
+| Replay of all three logs                                  | `crates/joinbud-delta/tests/conformance.rs`; mutation-tested                           | pass                                                      |
+| Rust against JavaScript                                   | `cargo run --release -p joinbud-delta --example bench`                                 | faster on collections, between Bun and Node on the kernel |
+| Bindings, effects, scopes, transactions, devtools in Rust |                                                                                        | not started                                               |
