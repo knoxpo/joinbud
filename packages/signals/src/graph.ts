@@ -531,7 +531,8 @@ class Capture<T> extends Tracker implements ReadCapture<T>, Pending {
     if (subscribers.length === 1) subscribers[0]();
     else for (const callback of subscribers.slice()) callback();
   }
-  subscribe(notify: () => void) {
+  // A field, not a method: React's useSyncExternalStore calls it detached from the capture.
+  subscribe = (notify: () => void): (() => void) => {
     if (this.subscribers === NONE) this.subscribers = [notify];
     else this.subscribers.push(notify);
     this.attach(true);
@@ -549,7 +550,7 @@ class Capture<T> extends Tracker implements ReadCapture<T>, Pending {
         pending.delete(this);
       }
     };
-  }
+  };
 }
 
 // Read once so an unbundled host does not pay for the lookup on every signal.

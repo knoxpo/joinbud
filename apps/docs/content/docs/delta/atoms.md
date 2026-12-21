@@ -14,20 +14,20 @@ A signal created at the top of a module is a singleton: every request on a serve
 
 ## The three descriptions
 
-| Function                               | Describes                                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [`atom(initial)`](/docs/api/delta/atoms/atom) | A writable value. Each store's instance starts at `initial`                         |
-| [`atomDerive((get) => ...)`](/docs/api/delta/atoms/atomDerive) | A derived value. `get(atom)` reads other atoms of the same store     |
-| [`atomAction(({ get, set }, ...args) => ...)`](/docs/api/delta/atoms/atomAction) | A write to one or more atoms, run in one batch |
+| Function                                                                         | Describes                                                        |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [`atom(initial)`](/docs/api/delta/atoms/atom)                                    | A writable value. Each store's instance starts at `initial`      |
+| [`atomDerive((get) => ...)`](/docs/api/delta/atoms/atomDerive)                   | A derived value. `get(atom)` reads other atoms of the same store |
+| [`atomAction(({ get, set }, ...args) => ...)`](/docs/api/delta/atoms/atomAction) | A write to one or more atoms, run in one batch                   |
 
 ## Atom stores
 
 [`createAtomStore(options?)`](/docs/api/delta/atoms/createAtomStore) creates a store:
 
-| Member                  | Does                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `bind(atom)`            | The signal holding this store's instance: writable for an atom, read-only for a derived atom. The same signal on every call |
-| `run(action, ...args)`  | Runs an action against this store inside one batch and returns its result                     |
+| Member                 | Does                                                                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `bind(atom)`           | The signal holding this store's instance: writable for an atom, read-only for a derived atom. The same signal on every call |
+| `run(action, ...args)` | Runs an action against this store inside one batch and returns its result                                                   |
 
 The instances are ordinary Delta signals on the shared graph, so a `computed`, an effect or a framework binding reads them like any other signal.
 

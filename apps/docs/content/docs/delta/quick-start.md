@@ -46,14 +46,14 @@ After the batch the effect runs once and prints 28,910. Changing line A recomput
 
 ## What you used
 
-| Building block | For                                               | Read more                       |
-| -------------- | ------------------------------------------------- | ------------------------------- |
-| `store`        | One object with independent fields                | [Stores](stores.md)             |
-| `collection`   | Many keyed rows, with totals maintained per row   | [Collections](collections.md)   |
-| `signal`       | One value                                         | [Signals and computed](signals.md) |
-| `computed`     | A cached value derived from others                | [Signals and computed](signals.md#computed-values) |
-| `effect`, scope | Side effects, started and stopped together       | [Scopes and effects](scopes.md) |
-| `batch`        | One notification for several writes              | [Writes and batches](signals.md#writes-and-batches) |
+| Building block  | For                                             | Read more                                           |
+| --------------- | ----------------------------------------------- | --------------------------------------------------- |
+| `store`         | One object with independent fields              | [Stores](stores.md)                                 |
+| `collection`    | Many keyed rows, with totals maintained per row | [Collections](collections.md)                       |
+| `signal`        | One value                                       | [Signals and computed](signals.md)                  |
+| `computed`      | A cached value derived from others              | [Signals and computed](signals.md#computed-values)  |
+| `effect`, scope | Side effects, started and stopped together      | [Scopes and effects](scopes.md)                     |
+| `batch`         | One notification for several writes             | [Writes and batches](signals.md#writes-and-batches) |
 
 ## Next
 

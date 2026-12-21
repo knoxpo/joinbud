@@ -12,15 +12,15 @@ The devtools module is loaded only when imported, so production bundles that do 
 
 [`inspect(signal)`](/docs/api/delta/devtools/inspect) reports a signal's place in the graph right now, without evaluating it or subscribing to it:
 
-| Field          | Means                                                                       |
-| -------------- | --------------------------------------------------------------------------- |
-| `kind`         | `'signal'` or `'computed'`                                                  |
-| `version`      | How many times its value has changed                                        |
-| `subscribers`  | Direct readers that are observed: computed values, listeners and effects    |
-| `dependencies` | Signals read by its last evaluation                                         |
-| `observed`     | Whether anything is subscribed to it, directly or through other nodes       |
-| `stale`        | A computed that will check its inputs on its next read                      |
-| `failed`       | A computed whose last evaluation threw                                      |
+| Field          | Means                                                                    |
+| -------------- | ------------------------------------------------------------------------ |
+| `kind`         | `'signal'` or `'computed'`                                               |
+| `version`      | How many times its value has changed                                     |
+| `subscribers`  | Direct readers that are observed: computed values, listeners and effects |
+| `dependencies` | Signals read by its last evaluation                                      |
+| `observed`     | Whether anything is subscribed to it, directly or through other nodes    |
+| `stale`        | A computed that will check its inputs on its next read                   |
+| `failed`       | A computed whose last evaluation threw                                   |
 
 ## Walking the graph
 

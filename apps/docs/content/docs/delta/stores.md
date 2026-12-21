@@ -12,12 +12,12 @@ You could keep a whole object in one signal. Then every reader is told about eve
 
 [`store(initial)`](/docs/api/delta/store/store) takes a plain object. It is never mutated, and neither is any snapshot the store returns: a write copies the objects on the written path and shares everything else.
 
-| Member                | Does                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------- |
-| `snapshot`            | A signal of the whole object. It keeps its identity until something changes                       |
-| `field(...path)`      | A writable signal of the value at `path`, typed from the object. The same path returns the same handle |
-| `patch(changes)`      | Replaces the given top-level properties as one change. Not a deep merge                            |
-| `replace(next)`       | Replaces the whole object                                                                         |
+| Member           | Does                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `snapshot`       | A signal of the whole object. It keeps its identity until something changes                            |
+| `field(...path)` | A writable signal of the value at `path`, typed from the object. The same path returns the same handle |
+| `patch(changes)` | Replaces the given top-level properties as one change. Not a deep merge                                |
+| `replace(next)`  | Replaces the whole object                                                                              |
 
 ::example delta-state#store
 

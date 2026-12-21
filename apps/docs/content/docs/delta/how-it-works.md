@@ -6,11 +6,11 @@ JoinBud Delta is one dependency graph. Every piece of state, whether a signal, a
 
 There are three kinds of node:
 
-| Kind        | What it is                                               | Created by                                                                                                                             |
-| ----------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Source**  | Holds a value that you write                             | [`signal`](signals.md#signals), a [store](stores.md) field, an [atom](atoms.md) instance, a [collection](collections.md) row          |
-| **Derived** | Computes a value from other nodes and caches it          | [`computed`](signals.md#computed-values), [`linkedSignal`, `select`, `combine`](derived.md), collection views such as `filter` or `sum` |
-| **Reaction**| Runs code for its side effect when what it read changes  | [`effect`, `watch`](scopes.md#effects), `subscribe`, `observe`, [resources](resources.md) and the framework bindings                   |
+| Kind         | What it is                                              | Created by                                                                                                                              |
+| ------------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Source**   | Holds a value that you write                            | [`signal`](signals.md#signals), a [store](stores.md) field, an [atom](atoms.md) instance, a [collection](collections.md) row            |
+| **Derived**  | Computes a value from other nodes and caches it         | [`computed`](signals.md#computed-values), [`linkedSignal`, `select`, `combine`](derived.md), collection views such as `filter` or `sum` |
+| **Reaction** | Runs code for its side effect when what it read changes | [`effect`, `watch`](scopes.md#effects), `subscribe`, `observe`, [resources](resources.md) and the framework bindings                    |
 
 Edges are never declared. While a derived value or reaction runs, Delta records every node it reads; that list becomes its dependencies. They are recorded again on every run, so a value that reads `discount` only when `member()` is true depends on `discount` only while `member()` is true. This is called dynamic dependency tracking, and it is why there are no dependency arrays.
 
@@ -47,14 +47,14 @@ A plain `computed(() => rows().reduce(...))` adds up every row whenever any row 
 
 Each write to a collection produces a **change set**: the net inserts, updates and removes of the batch, each with the row's previous and current value. Every view built on the collection receives the change set and applies only that:
 
-| View                          | Work for one changed row                                         |
-| ----------------------------- | ---------------------------------------------------------------- |
-| `filter(predicate)`           | Call the predicate on the new row; add, keep or drop it          |
-| `map(project)`                | Call the projection on the new row                               |
-| `sum`, `count`, `average`     | Subtract the old row's contribution, add the new one             |
-| `groupBy(key).sum(...)`       | The same, in the row's old group and its new group               |
-| `sortBy(compare)`             | Binary search for the row's new position                         |
-| `join(other, ...)`            | Visit the matching rows on the other side                        |
+| View                      | Work for one changed row                                |
+| ------------------------- | ------------------------------------------------------- |
+| `filter(predicate)`       | Call the predicate on the new row; add, keep or drop it |
+| `map(project)`            | Call the projection on the new row                      |
+| `sum`, `count`, `average` | Subtract the old row's contribution, add the new one    |
+| `groupBy(key).sum(...)`   | The same, in the row's old group and its new group      |
+| `sortBy(compare)`         | Binary search for the row's new position                |
+| `join(other, ...)`        | Visit the matching rows on the other side               |
 
 Views chain: `items.filter(...).groupBy(...).sum(...)` passes a change set down the chain, each step handing on only what changed for it. So the cost of an edit depends on the number of changed rows, not the number of rows. At 100,000 rows, 2,000 single-row edits with a read of the total took 0.47 ms in Bun against 199.44 ms for a full scan ([Performance](performance.md#collections)).
 
@@ -64,17 +64,17 @@ A view is built on its first read and released a tick after its last reader leav
 
 Everything could be written with signals and computed values. The other building blocks exist because some shapes of state are common, and each has a cheaper or safer way to be held:
 
-| You have                                                  | Use                               | Because                                                                                   |
-| --------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------- |
-| One value: a count, a flag, a selected id                 | [`signal`](signals.md)            | The smallest node: one value, one version                                                 |
-| A value calculated from others                            | [`computed`](signals.md#computed-values) | Cached, lazy and recalculated only when an input changed                           |
-| A writable value that must reset when another changes     | [`linkedSignal`](derived.md#linked-values) | Keeps a user's choice until its source makes it invalid                          |
+| You have                                                  | Use                                               | Because                                                                  |
+| --------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| One value: a count, a flag, a selected id                 | [`signal`](signals.md)                            | The smallest node: one value, one version                                |
+| A value calculated from others                            | [`computed`](signals.md#computed-values)          | Cached, lazy and recalculated only when an input changed                 |
+| A writable value that must reset when another changes     | [`linkedSignal`](derived.md#linked-values)        | Keeps a user's choice until its source makes it invalid                  |
 | One part of a large value, or several values as one       | [`select`, `combine`, `mergeSignals`](derived.md) | Readers are told only when their part changes                            |
-| One structured object with independent fields             | [`store`](stores.md)              | A field write copies one path and notifies only that field's readers                      |
-| The same state needed once per request, test or tab       | [atoms](atoms.md)                 | One description, an independent instance per atom store                                   |
-| Data loaded asynchronously                                | [`resource`](resources.md)        | Loading, error and value as state, with cancellation of superseded loads                  |
-| Many rows of the same shape, with totals, groups or order | [`collection`](collections.md)    | Views maintained per changed row instead of recomputed over every row                     |
-| Writes that must all happen or none                       | [`transaction`](transactions.md)  | Rolls back every Delta write if the callback throws                                       |
-| Side effects: DOM, network, logging                       | [`effect`, `watch`](scopes.md)    | Run after changes, owned and stopped by a scope                                           |
+| One structured object with independent fields             | [`store`](stores.md)                              | A field write copies one path and notifies only that field's readers     |
+| The same state needed once per request, test or tab       | [atoms](atoms.md)                                 | One description, an independent instance per atom store                  |
+| Data loaded asynchronously                                | [`resource`](resources.md)                        | Loading, error and value as state, with cancellation of superseded loads |
+| Many rows of the same shape, with totals, groups or order | [`collection`](collections.md)                    | Views maintained per changed row instead of recomputed over every row    |
+| Writes that must all happen or none                       | [`transaction`](transactions.md)                  | Rolls back every Delta write if the callback throws                      |
+| Side effects: DOM, network, logging                       | [`effect`, `watch`](scopes.md)                    | Run after changes, owned and stopped by a scope                          |
 
 All of them are nodes in the same graph, so they mix freely: a computed can read a store field, a collection sum and an atom, and an effect can follow that computed.

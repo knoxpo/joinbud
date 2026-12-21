@@ -13,8 +13,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const out = join(root, 'dist', 'native', 'stage2');
 const fixtures = join(root, 'tests', 'fixtures', 'native');
 const bun = process.execPath;
-/** What @joinbud/native installs besides the native packages: Rust compute crate support. */
-export const computePackages = ['compiler', 'compute', 'resource', 'signals'];
+/** What @joinbud/native installs besides the native packages: Rust compute crate support (resource needs decorators). */
+export const computePackages = ['compiler', 'compute', 'resource', 'decorators', 'signals'];
 const core = ['native', 'native-react', 'native-types', 'native-compat', ...computePackages];
 const packages = [...core, 'native-vite', 'native-joinbud'];
 const sdk = ['signals', 'di', 'router', 'react', 'forms'];

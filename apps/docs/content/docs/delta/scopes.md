@@ -12,22 +12,22 @@ A reaction that is never stopped keeps its inputs subscribed and keeps running: 
 
 [`createReactiveScope(options?)`](/docs/api/delta/createReactiveScope) creates a scope. A scope moves through three states:
 
-| State        | How it gets there              | Its reactions                                                    |
-| ------------ | ------------------------------ | ---------------------------------------------------------------- |
-| **Inactive** | Just created, or `deactivate()` | Registered but not running                                      |
-| **Active**   | `activate()`                    | Running: they run once, then again whenever their inputs change |
+| State        | How it gets there               | Its reactions                                                      |
+| ------------ | ------------------------------- | ------------------------------------------------------------------ |
+| **Inactive** | Just created, or `deactivate()` | Registered but not running                                         |
+| **Active**   | `activate()`                    | Running: they run once, then again whenever their inputs change    |
 | **Disposed** | `dispose()`, or its parent's    | Stopped for good; final cleanups have run; new registrations throw |
 
 Its methods:
 
-| Method              | Does                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `run(fn)`           | Runs `fn` with this scope as the owner of every effect, watch, resource and collection view it creates; returns what `fn` returns |
-| `activate()`        | Starts the registered work. Does nothing if already active                                           |
-| `deactivate()`      | Stops the active work and runs its cleanups; registrations stay, and a later `activate()` restarts them |
-| `dispose()`         | Stops the work, runs final cleanups in reverse order and refuses further registrations              |
-| `onActivate(start)` | Registers work that starts on each activation; `start` may return its cleanup                        |
-| `onDispose(cleanup)`| Registers final cleanup, run once on dispose                                                         |
+| Method               | Does                                                                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `run(fn)`            | Runs `fn` with this scope as the owner of every effect, watch, resource and collection view it creates; returns what `fn` returns |
+| `activate()`         | Starts the registered work. Does nothing if already active                                                                        |
+| `deactivate()`       | Stops the active work and runs its cleanups; registrations stay, and a later `activate()` restarts them                           |
+| `dispose()`          | Stops the work, runs final cleanups in reverse order and refuses further registrations                                            |
+| `onActivate(start)`  | Registers work that starts on each activation; `start` may return its cleanup                                                     |
+| `onDispose(cleanup)` | Registers final cleanup, run once on dispose                                                                                      |
 
 Create the scope, create its reactions inside `scope.run`, then activate it:
 
@@ -44,11 +44,11 @@ There is one scope type; what makes scopes different is what owns them and the o
 
 The options:
 
-| Option     | Does                                                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------------------- |
-| `parent`   | Disposing `parent` disposes this scope                                                                   |
+| Option     | Does                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `parent`   | Disposing `parent` disposes this scope                                                                        |
 | `onError`  | Receives errors thrown by this scope's effects, after the other effects have run. Defaults to `console.error` |
-| `schedule` | Decides when queued effects run: it receives a `flush` function to call later. Defaults to a microtask   |
+| `schedule` | Decides when queued effects run: it receives a `flush` function to call later. Defaults to a microtask        |
 
 ### Lifecycle work
 
@@ -77,12 +77,12 @@ By default a watch skips the current value and calls back only on changes. `emit
 
 Like `effect`, `watch` returns a stop function (an "unwatch"), and its callback may return a cleanup.
 
-| Use        | When                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| `effect`   | The side effect depends on everything it reads: render this, sync that                     |
-| `watch`    | One value drives the side effect, and you need the previous value or untracked reads inside |
-| `subscribe`| Outside the graph and outside a scope: a logger or a non-reactive library                  |
-| `observe`  | You must also hear about failures: framework adapters                                      |
+| Use         | When                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| `effect`    | The side effect depends on everything it reads: render this, sync that                      |
+| `watch`     | One value drives the side effect, and you need the previous value or untracked reads inside |
+| `subscribe` | Outside the graph and outside a scope: a logger or a non-reactive library                   |
+| `observe`   | You must also hear about failures: framework adapters                                       |
 
 ## Running effects now
 

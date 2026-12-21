@@ -124,7 +124,7 @@ const tasks: Record<string, () => void> = {
     run('bun', 'run', '--cwd', 'packages/delta', 'build');
     run('bun', 'benchmarks/signals-compare.ts');
   },
-  // Fails when a joinbud/alien ratio exceeds benchmarks/signals-compare.budget.json.
+  // Fails when a joinbud/alien ratio exceeds benchmarks/signals-compare.budget.ts.
   'bench:signals:check'() {
     run('bun', 'run', '--cwd', 'packages/signals', 'build');
     run('bun', 'run', '--cwd', 'packages/delta', 'build');

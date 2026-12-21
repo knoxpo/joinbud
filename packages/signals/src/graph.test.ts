@@ -240,3 +240,15 @@ test('a computed first observed after its input changed is revalidated', () => {
   expect(notified).toBe(1);
   release();
 });
+
+test('a capture subscribes when its subscribe is called detached, as React does', () => {
+  const a = signal(0);
+  const { subscribe } = captureSignalReads(() => a());
+  let notified = 0;
+  const release = subscribe(() => notified++);
+  a.set(1);
+  expect(notified).toBe(1);
+  release();
+  a.set(2);
+  expect(notified).toBe(1);
+});

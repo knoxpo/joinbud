@@ -12,20 +12,20 @@ A computed cannot be `async`: it must return its value synchronously. Loading in
 
 [`resource({ source, load })`](/docs/api/delta/resources/resource) must be created inside `scope.run(...)`. It belongs to that scope: it starts loading once the scope is active and cancels its load when the scope stops.
 
-| Option   | What it is                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------- |
-| `source` | A tracked read, such as a signal of an id. A changed value starts a new load and cancels the current one |
+| Option   | What it is                                                                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `source` | A tracked read, such as a signal of an id. A changed value starts a new load and cancels the current one                                                                       |
 | `load`   | `(source, { abortSignal }) => value or promise`, run untracked. Pass `abortSignal` to `fetch` so cancelling stops the request; it is undefined on a host without `AbortSignal` |
 
 ::example delta-state#resource
 
 ## Reading it
 
-| Member     | Gives                                                                                                     |
-| ---------- | --------------------------------------------------------------------------------------------------------- |
-| `state`    | A signal of `{ status, value, error }`, where `status` is `'loading'`, `'ready'` or `'error'`              |
-| `value`    | A signal of the last loaded value, `undefined` until the first load finishes                              |
-| `reload()` | Loads again for the current source, cancelling a load in flight                                           |
+| Member     | Gives                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `state`    | A signal of `{ status, value, error }`, where `status` is `'loading'`, `'ready'` or `'error'` |
+| `value`    | A signal of the last loaded value, `undefined` until the first load finishes                  |
+| `reload()` | Loads again for the current source, cancelling a load in flight                               |
 
 While a new load runs, `state().value` still holds the previous value, so a screen can keep showing old data with a loading indicator instead of going blank. A result that arrives after its load was cancelled is dropped.
 

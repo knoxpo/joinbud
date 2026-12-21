@@ -4,29 +4,29 @@ This page compares JoinBud Delta with five libraries, point by point: what each 
 
 ## Summary
 
-|                                         | JoinBud Delta                           | alien-signals    | Preact Signals          | TanStack DB                     | MobX                         | Zustand                           |
-| --------------------------------------- | --------------------------------------- | ---------------- | ----------------------- | ------------------------------- | ---------------------------- | --------------------------------- |
-| State model                             | Signals on one graph                    | Signals          | Signals                 | Collections and live queries    | Observable objects           | One store object                  |
-| How readers find their dependencies     | Tracked reads                           | Tracked reads    | Tracked reads           | Declared query                  | Tracked property reads       | Selector function                 |
-| Derived values                          | Lazy, cached `computed`                 | Lazy `computed`  | Lazy `computed`         | Live queries                    | `computed`                   | Selectors, rerun on every change  |
-| Totals over many rows                   | Maintained per changed row              | Recomputed       | Recomputed              | Maintained per changed row      | Recomputed                   | Recomputed                        |
-| Sorting, grouping, joins                | Built in, incremental                   | No               | No                      | Built in, incremental           | No                           | No                                |
-| Who owns effects                        | A scope you create and dispose          | Global           | Global                  | n/a                             | Global                       | n/a                               |
-| Per-request state on a server           | A scope or atom store per request       | Hand-written     | Hand-written            | Hand-written                    | Hand-written                 | `createStore` plus a context      |
-| Async data                              | `resource`, with cancellation           | No               | No                      | Sync with a backend             | No                           | No                                |
-| Rollback of failed writes               | `transaction` (experimental)            | No               | No                      | Optimistic mutations            | No                           | No                                |
-| Bindings                                | React, Preact, Vue, Angular             | None             | Preact, React           | Several                         | React and others             | React                             |
+|                                     | JoinBud Delta                     | alien-signals   | Preact Signals  | TanStack DB                  | MobX                   | Zustand                          |
+| ----------------------------------- | --------------------------------- | --------------- | --------------- | ---------------------------- | ---------------------- | -------------------------------- |
+| State model                         | Signals on one graph              | Signals         | Signals         | Collections and live queries | Observable objects     | One store object                 |
+| How readers find their dependencies | Tracked reads                     | Tracked reads   | Tracked reads   | Declared query               | Tracked property reads | Selector function                |
+| Derived values                      | Lazy, cached `computed`           | Lazy `computed` | Lazy `computed` | Live queries                 | `computed`             | Selectors, rerun on every change |
+| Totals over many rows               | Maintained per changed row        | Recomputed      | Recomputed      | Maintained per changed row   | Recomputed             | Recomputed                       |
+| Sorting, grouping, joins            | Built in, incremental             | No              | No              | Built in, incremental        | No                     | No                               |
+| Who owns effects                    | A scope you create and dispose    | Global          | Global          | n/a                          | Global                 | n/a                              |
+| Per-request state on a server       | A scope or atom store per request | Hand-written    | Hand-written    | Hand-written                 | Hand-written           | `createStore` plus a context     |
+| Async data                          | `resource`, with cancellation     | No              | No              | Sync with a backend          | No                     | No                               |
+| Rollback of failed writes           | `transaction` (experimental)      | No              | No              | Optimistic mutations         | No                     | No                               |
+| Bindings                            | React, Preact, Vue, Angular       | None            | Preact, React   | Several                      | React and others       | React                            |
 
 ## Measured figures
 
-| Comparison                                                       | JoinBud Delta | Other                 | Source                                            |
-| ---------------------------------------------------------------- | ------------: | --------------------: | ------------------------------------------------- |
-| Kernel, median of 15 workloads, Bun (× alien-signals)            |         0.80× | Preact Signals: 1.15× | [Kernel](performance.md#kernel)                   |
-| Kernel, median of 15 workloads, Node.js (× alien-signals)        |         1.20× | Preact Signals: 1.61× | [Kernel](performance.md#kernel)                   |
-| `where -> groupBy -> sum`, 100,000 rows, per update, Bun          |       0.38 µs | TanStack DB: 9.26 µs  | [Against TanStack DB](performance.md#against-tanstack-db) |
-| `where -> groupBy -> sum`, 100,000 rows, per update, Node.js      |       0.70 µs | TanStack DB: 18.29 µs | [Against TanStack DB](performance.md#against-tanstack-db) |
-| `orderBy desc -> limit 10`, 100,000 rows, per update, Bun         |      14.42 µs | TanStack DB: 70.58 µs | [Against TanStack DB](performance.md#against-tanstack-db) |
-| `orderBy desc -> limit 10`, 100,000 rows, per update, Node.js     |      13.74 µs | TanStack DB: 61.20 µs | [Against TanStack DB](performance.md#against-tanstack-db) |
+| Comparison                                                    | JoinBud Delta |                 Other | Source                                                    |
+| ------------------------------------------------------------- | ------------: | --------------------: | --------------------------------------------------------- |
+| Kernel, median of 15 workloads, Bun (× alien-signals)         |         0.80× | Preact Signals: 1.15× | [Kernel](performance.md#kernel)                           |
+| Kernel, median of 15 workloads, Node.js (× alien-signals)     |         1.20× | Preact Signals: 1.61× | [Kernel](performance.md#kernel)                           |
+| `where -> groupBy -> sum`, 100,000 rows, per update, Bun      |       0.38 µs |  TanStack DB: 9.26 µs | [Against TanStack DB](performance.md#against-tanstack-db) |
+| `where -> groupBy -> sum`, 100,000 rows, per update, Node.js  |       0.70 µs | TanStack DB: 18.29 µs | [Against TanStack DB](performance.md#against-tanstack-db) |
+| `orderBy desc -> limit 10`, 100,000 rows, per update, Bun     |      14.42 µs | TanStack DB: 70.58 µs | [Against TanStack DB](performance.md#against-tanstack-db) |
+| `orderBy desc -> limit 10`, 100,000 rows, per update, Node.js |      13.74 µs | TanStack DB: 61.20 µs | [Against TanStack DB](performance.md#against-tanstack-db) |
 
 In the kernel benchmark 1.00× is alien-signals and lower is faster. MobX and Zustand were not measured.
 

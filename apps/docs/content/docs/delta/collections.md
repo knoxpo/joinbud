@@ -14,10 +14,10 @@ A collection records what each write changed, and every view applies only that c
 
 [`collection({ key, initial?, strict? })`](/docs/api/delta/collections/collection) creates a writable collection:
 
-| Option    | What it is                                                                                             |
-| --------- | ------------------------------------------------------------------------------------------------------ |
-| `key`     | Extracts a row's key: a string or a finite number. `1` and `'1'` are different keys                    |
-| `initial` | First rows; their keys must be unique                                                                  |
+| Option    | What it is                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------- |
+| `key`     | Extracts a row's key: a string or a finite number. `1` and `'1'` are different keys                        |
+| `initial` | First rows; their keys must be unique                                                                      |
 | `strict`  | Makes every selector of this collection and its views throw if it reads a signal ([Selectors](#selectors)) |
 
 ::example delta-collections#collection
@@ -29,14 +29,14 @@ Two rules hold for every row:
 
 ## Writing
 
-| Call                  | Does                                                                         |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `insert(row)`         | Adds a row; an existing key throws                                           |
-| `upsert(row)`         | Adds the row, or replaces the row with the same key                          |
-| `replace(key, row)`   | Replaces an existing row; a missing key, or a row with a different key, throws |
-| `patch(key, changes)` | Shallow-merges `changes` into an existing row                                |
-| `remove(key)`         | Removes a row; returns whether it existed                                    |
-| `clear()`             | Removes every row                                                            |
+| Call                  | Does                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `insert(row)`         | Adds a row; an existing key throws                                                                              |
+| `upsert(row)`         | Adds the row, or replaces the row with the same key                                                             |
+| `replace(key, row)`   | Replaces an existing row; a missing key, or a row with a different key, throws                                  |
+| `patch(key, changes)` | Shallow-merges `changes` into an existing row                                                                   |
+| `remove(key)`         | Removes a row; returns whether it existed                                                                       |
+| `clear()`             | Removes every row                                                                                               |
 | `replaceAll(rows)`    | Makes the collection exactly `rows`, as the smallest set of changes. Every row is checked before any is applied |
 
 ::example delta-collections#writes
@@ -47,15 +47,15 @@ Wrap several writes in [`batch`](signals.md#writes-and-batches) to notify once, 
 
 A collection, and every view derived from it, can be read in these ways:
 
-| Read                        | Gives                                                                                          |
-| --------------------------- | ---------------------------------------------------------------------------------------------- |
-| `get(key)`                  | The row now, untracked: for event handlers and other code outside the graph                   |
-| `row(key)`                  | A signal of one row, `undefined` while absent                                                   |
-| `field(key, name)`          | A signal of one property of one row                                                             |
-| `size`                      | A signal of the row count                                                                       |
+| Read                        | Gives                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `get(key)`                  | The row now, untracked: for event handlers and other code outside the graph                      |
+| `row(key)`                  | A signal of one row, `undefined` while absent                                                    |
+| `field(key, name)`          | A signal of one property of one row                                                              |
+| `size`                      | A signal of the row count                                                                        |
 | `snapshot`                  | A signal of every row as an array, the same array until something changes. Rebuilding it is O(n) |
-| `subscribeRow(key, notify)` | A callback when one row changes, appears or leaves, with no signal created per row              |
-| `subscribeDelta(listener)`  | The net changes of each batch ([Change sets](#change-sets))                                     |
+| `subscribeRow(key, notify)` | A callback when one row changes, appears or leaves, with no signal created per row               |
+| `subscribeDelta(listener)`  | The net changes of each batch ([Change sets](#change-sets))                                      |
 
 ::example delta-collections#reads
 
@@ -77,14 +77,14 @@ Operators create views. A view is itself a read-only collection, or for aggregat
 
 ### Aggregates
 
-| Operator                | Gives                                                                         | Work per changed row             |
-| ----------------------- | ----------------------------------------------------------------------------- | -------------------------------- |
-| `count()`               | A signal of the row count; the same signal as `size`                          | Constant                         |
-| `sum(contribution)`     | An exact total over safe integers, 0 when empty. Reading it throws `RangeError` on overflow | Subtract old, add new |
-| `sumBig(contribution)`  | A `bigint` total, for values past the safe integer range                      | Subtract old, add new            |
-| `sumFloat(contribution)`| A floating-point total, recomputed from every row each 65,536 changes to bound rounding drift | Subtract old, add new |
-| `average(contribution)` | Total divided by count, `null` when empty                                     | Subtract old, add new            |
-| `min(selector)`, `max(selector)` | The smallest or largest value, `null` when empty                     | Constant, except removing the only row holding the extreme, which rescans |
+| Operator                         | Gives                                                                                         | Work per changed row                                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `count()`                        | A signal of the row count; the same signal as `size`                                          | Constant                                                                  |
+| `sum(contribution)`              | An exact total over safe integers, 0 when empty. Reading it throws `RangeError` on overflow   | Subtract old, add new                                                     |
+| `sumBig(contribution)`           | A `bigint` total, for values past the safe integer range                                      | Subtract old, add new                                                     |
+| `sumFloat(contribution)`         | A floating-point total, recomputed from every row each 65,536 changes to bound rounding drift | Subtract old, add new                                                     |
+| `average(contribution)`          | Total divided by count, `null` when empty                                                     | Subtract old, add new                                                     |
+| `min(selector)`, `max(selector)` | The smallest or largest value, `null` when empty                                              | Constant, except removing the only row holding the extreme, which rescans |
 
 Keep money in integer minor units, such as cents or paise, and use `sum`: it is exact and throws rather than round. Use `sumFloat` only for measurements where rounding is acceptable.
 
@@ -94,10 +94,10 @@ Keep money in integer minor units, such as cents or paise, and use `sum`: it is 
 
 ### Ordering and windows
 
-| Operator               | Gives                                                                    | Work per changed row          |
-| ---------------------- | ------------------------------------------------------------------------ | ----------------------------- |
-| `sortBy(compare)`      | The same rows in `compare` order; ties are broken by key, so the order is total | A binary search and a move |
-| `limit(count, offset?)`| `count` rows from `offset` of a sorted view. Reading it on an unsorted view throws | Rebuilds the window |
+| Operator                | Gives                                                                              | Work per changed row       |
+| ----------------------- | ---------------------------------------------------------------------------------- | -------------------------- |
+| `sortBy(compare)`       | The same rows in `compare` order; ties are broken by key, so the order is total    | A binary search and a move |
+| `limit(count, offset?)` | `count` rows from `offset` of a sorted view. Reading it on an unsorted view throws | Rebuilds the window        |
 
 `sortBy(...).limit(...)` is how to show the top 10, or one page of a long list, without sorting on every change.
 

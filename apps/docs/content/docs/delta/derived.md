@@ -4,12 +4,12 @@ A [`computed`](signals.md#computed-values) covers most derived state. Delta adds
 
 All four are imported from `@joinbud/delta`. The examples are [Linked, selected and combined values](/docs/examples/delta-derived).
 
-| Helper                         | Returns          | Use it for                                                           |
-| ------------------------------ | ---------------- | -------------------------------------------------------------------- |
-| `linkedSignal`                 | Writable signal  | A choice that follows a source but can be overridden                 |
-| `select(source, project)`      | Read-only signal | One part of a value, so readers ignore changes to the rest           |
-| `combine([a, b], project?)`    | Read-only signal | Several values as one tuple, or a projection of them                 |
-| `mergeSignals({ a, b })`       | Read-only signal | Several values as one record                                         |
+| Helper                      | Returns          | Use it for                                                 |
+| --------------------------- | ---------------- | ---------------------------------------------------------- |
+| `linkedSignal`              | Writable signal  | A choice that follows a source but can be overridden       |
+| `select(source, project)`   | Read-only signal | One part of a value, so readers ignore changes to the rest |
+| `combine([a, b], project?)` | Read-only signal | Several values as one tuple, or a projection of them       |
+| `mergeSignals({ a, b })`    | Read-only signal | Several values as one record                               |
 
 ## Linked values
 
@@ -17,11 +17,11 @@ A computed is read-only; a signal never resets. [`linkedSignal`](/docs/api/delta
 
 It takes three options:
 
-| Option        | What it is                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `source`      | A tracked read. When its value changes, the linked value is recomputed                                       |
+| Option        | What it is                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`      | A tracked read. When its value changes, the linked value is recomputed                                                                  |
 | `computation` | `(source, previous) => value`, run untracked. `previous` holds the old source and the value held for it, or is undefined the first time |
-| `equal`       | Equality of linked values, as for `signal`                                                                   |
+| `equal`       | Equality of linked values, as for `signal`                                                                                              |
 
 Because `computation` sees the previous value, it can keep a user's choice when it is still valid and reset it only when it is not:
 

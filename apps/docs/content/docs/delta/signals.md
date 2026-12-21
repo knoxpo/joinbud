@@ -12,14 +12,14 @@ All of it is imported from `@joinbud/delta`. The examples are [Signals, subscrip
 
 A writable signal has these members:
 
-| Member           | Does                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `count()`        | Reads the value. Inside a computed, effect or watch, also makes it depend on `count`                   |
-| `count.peek()`   | Reads the value without creating a dependency                                                          |
-| `count.set(v)`   | Replaces the value                                                                                     |
-| `count.update(f)`| Replaces the value with `f(current)`                                                                   |
-| `count.subscribe(listener, options?)` | Calls `listener` with each new value; returns an unsubscribe function            |
-| `count.asReadonly()` | Returns a read-only view: the same value, without `set` and `update`; the same view on every call |
+| Member                                | Does                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `count()`                             | Reads the value. Inside a computed, effect or watch, also makes it depend on `count`              |
+| `count.peek()`                        | Reads the value without creating a dependency                                                     |
+| `count.set(v)`                        | Replaces the value                                                                                |
+| `count.update(f)`                     | Replaces the value with `f(current)`                                                              |
+| `count.subscribe(listener, options?)` | Calls `listener` with each new value; returns an unsubscribe function                             |
+| `count.asReadonly()`                  | Returns a read-only view: the same value, without `set` and `update`; the same view on every call |
 
 Call the write methods on the signal: `count.set(1)`. Taking a method off the signal, as in `const { set } = count`, throws.
 
@@ -82,12 +82,12 @@ A computed that throws caches the error: every read rethrows it, without running
 
 A computed must be a pure, synchronous function of what it reads. Delta enforces this:
 
-| Inside a computed                     | Result                                                                                    |
-| ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Writing a signal                      | Throws `A reactive computation cannot write a signal`. Write from events, effects or actions |
-| An `async` function, or returning a promise | Throws. Load asynchronous data with a [resource](resources.md)                      |
-| A computed that reads itself, directly or through others | Throws with the path, such as `Reactive cycle: a -> b -> a`            |
-| Creating a collection view            | Throws: the view would be rebuilt on every run. Create views once, outside            |
+| Inside a computed                                        | Result                                                                                       |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Writing a signal                                         | Throws `A reactive computation cannot write a signal`. Write from events, effects or actions |
+| An `async` function, or returning a promise              | Throws. Load asynchronous data with a [resource](resources.md)                               |
+| A computed that reads itself, directly or through others | Throws with the path, such as `Reactive cycle: a -> b -> a`                                  |
+| Creating a collection view                               | Throws: the view would be rebuilt on every run. Create views once, outside                   |
 
 ## Writes and batches
 

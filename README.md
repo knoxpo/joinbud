@@ -31,26 +31,26 @@ joinbud dev
 
 `joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine. The CLI's application commands run TypeScript, Vite and tests through Bun, so they need Bun 1.4 or later on your `PATH`.
 
-To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn or Bun, for example `npm install @joinbud/signals @joinbud/di @joinbud/react`.
+To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn or Bun, for example `npm install @joinbud/delta @joinbud/di @joinbud/react`.
 
 ## Packages
 
-| Package                              | Purpose                                                                                  |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `@joinbud/signals`                   | Fine-grained reactive signals with dynamic dependency tracking and deterministic cleanup |
-| `@joinbud/di`                        | Typed, scoped dependency injection with owner-bound lifetimes                            |
-| `@joinbud/react`                     | React ownership for signals, scoped services and routed views                            |
-| `@joinbud/forms`                     | Recursive signal-backed forms with schema validation                                     |
-| `@joinbud/resource`                  | Cancellable async resources                                                              |
-| `@joinbud/store`                     | Signal-backed stores                                                                     |
-| `@joinbud/router`                    | Typed route model, matching, navigation and server data                                  |
-| `@joinbud/ssr`                       | Per-request rendering, streaming and safe state transfer                                 |
-| `@joinbud/http`                      | Standard Request/Response client with interceptors                                       |
-| `@joinbud/interop`                   | Bridges to RxJS-style observables                                                        |
-| `@joinbud/devtools`                  | Development-time inspection                                                              |
-| `@joinbud/compiler`, `@joinbud/vite` | Native compiler host and Vite integration                                                |
-| `@joinbud/bun`                       | Bun bundler integration with the same compiler features                                  |
-| `@joinbud/compute`                   | Optional runtime for functions written in Rust: codecs, worker, native process           |
+| Package                              | Purpose                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `@joinbud/delta`                     | JoinBud Delta: signals, scopes and incremental collections the framework runs on |
+| `@joinbud/di`                        | Typed, scoped dependency injection with owner-bound lifetimes                    |
+| `@joinbud/react`                     | React ownership for signals, scoped services and routed views                    |
+| `@joinbud/forms`                     | Recursive signal-backed forms with schema validation                             |
+| `@joinbud/resource`                  | Cancellable async resources                                                      |
+| `@joinbud/store`                     | Signal-backed stores                                                             |
+| `@joinbud/router`                    | Typed route model, matching, navigation and server data                          |
+| `@joinbud/ssr`                       | Per-request rendering, streaming and safe state transfer                         |
+| `@joinbud/http`                      | Standard Request/Response client with interceptors                               |
+| `@joinbud/interop`                   | Bridges to RxJS-style observables                                                |
+| `@joinbud/devtools`                  | Development-time inspection                                                      |
+| `@joinbud/compiler`, `@joinbud/vite` | Native compiler host and Vite integration                                        |
+| `@joinbud/bun`                       | Bun bundler integration with the same compiler features                          |
+| `@joinbud/compute`                   | Optional runtime for functions written in Rust: codecs, worker, native process   |
 
 ## Editors
 
