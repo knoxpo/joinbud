@@ -130,4 +130,11 @@ A2 (DI) is in progress:
 - Measured: `createInjector` with 60 providers takes about 2 µs, so pre-grouped provider tables are not worth a format. No DI unit enters the report until something ships precompiled.
 - Not done: missing providers and cycles. Both depend on the parent chain and on overrides in other modules (tests replace services), so a module-local proof would reject valid programs. They need the whole-program view the member-pruning proof already builds.
 
+A3 (components) is in progress:
+
+- `Transform::component` in `crates/joinbud-analysis/src/transform.rs` treats the leading `const` declarations made only of `signal`, `inject` and `computed` as hooks, and everything after them as the render. The render may now hold other local bindings, early returns, `if`/`switch` and loops; the compiler wraps those statements in one `useRenderValue(() => { ... })`, so signal reads anywhere in them are tracked. A body that is just `return expr` keeps the old `useRenderValue(() => (expr))` form.
+- Still `JB-REACT-001`: hooks after the render starts (including inside branches and loops), and top-level `function`, `class` or `var` in the render, which would stop being visible to the hook arguments once moved into the arrow.
+- `bun test tests/aot-components.test.ts` renders six components (locals, lists via `map` and loops, early return, `switch`, destructured props) with React's server renderer, compiled and as the same code without the directive, under two prop sets, and requires equal HTML. A second test pins the rejected cases.
+- Not done: the Chrome run with and without React Compiler that the roadmap names; the server render covers the first render only, not signal-driven updates.
+
 This record becomes Accepted per area when that area's parity suite and benchmark pass.

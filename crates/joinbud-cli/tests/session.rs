@@ -881,7 +881,7 @@ fn cli_and_editor_share_di_and_component_rules_for_a_non_router_project() {
 import * as DI from '@joinbud/di';
 take(key, {self:true,skipSelf:true});
 DI.createInjector({providers:[{provide:key,useValue:42,useExisting:key2}]});
-function Panel(){'use joinbud'; if (flag) return null; return <p/>;}
+function Panel(){'use joinbud'; if (flag) return null; const v = take(key); return <p>{v}</p>;}
 function shadow(take: any){take(key,{self:true,skipSelf:true});}
 take(key, {self:true,...dynamic,skipSelf:true});
 take(key, {self:false,skipSelf:true});
@@ -910,7 +910,7 @@ DI.createInjector({providers:[{provide:key,useFactory:()=>42}]});
     for (finding, (line, needle, code)) in items.iter().zip([
         (2, "{self", "JB-DI-001"),
         (3, "{provide:", "JB-DI-002"),
-        (4, "if (flag)", "JB-REACT-001"),
+        (4, "take(key)", "JB-REACT-001"),
     ]) {
         let character = source.lines().nth(line).unwrap().find(needle).unwrap();
         assert_eq!(finding["code"], code);

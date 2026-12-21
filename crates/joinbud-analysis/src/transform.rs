@@ -191,48 +191,46 @@ impl Transform<'_> {
             ));
             return;
         }
-        let Some((Statement::ReturnStatement(ret), lead)) = body.statements.split_last() else {
+        // Leading `const` declarations whose every initializer is `signal`, `inject` or
+        // `computed` become hooks. Everything after them is the render: it may hold more local
+        // bindings, early returns, conditionals and loops, and runs inside one render observer.
+        fn api_of<'b, 'a>(
+            transform: &Transform<'_>,
+            d: &'b VariableDeclarator<'a>,
+        ) -> Option<(&'static str, &'b CallExpression<'a>)> {
+            let Some(Expression::CallExpression(c)) =
+                d.init.as_ref().map(Expression::get_inner_expression)
+            else {
+                return None;
+            };
+            let api = match transform.bound(&c.callee)? {
+                ("@joinbud/signals", "signal") => "useSignal",
+                ("@joinbud/di", "inject") => "useInject",
+                ("@joinbud/signals", "computed") => "useState",
+                _ => return None,
+            };
+            Some((api, c))
+        }
+        let hooks = body
+            .statements
+            .iter()
+            .take_while(|s| matches!(s, Statement::VariableDeclaration(decl) if decl.kind == VariableDeclarationKind::Const && decl.declarations.iter().all(|d| api_of(self, d).is_some())))
+            .count();
+        let (lead, tail) = body.statements.split_at(hooks);
+        if tail.is_empty() {
             self.errors.push(fail(
                 body.span,
                 "component must finish with a render expression",
             ));
             return;
-        };
-        let Some(render) = &ret.argument else {
-            self.errors
-                .push(fail(ret.span, "return a pure render expression"));
-            return;
-        };
+        }
         for statement in lead {
             let Statement::VariableDeclaration(decl) = statement else {
-                self.errors.push(fail(statement.span(),"conditional hooks or statements before the return are unsupported; use explicit hooks"));
-                return;
+                unreachable!()
             };
-            if decl.kind != VariableDeclarationKind::Const {
-                self.errors.push(fail(
-                    decl.span,
-                    "use top-level constant bindings for component state",
-                ));
-                return;
-            }
             for d in &decl.declarations {
-                let Some(Expression::CallExpression(c)) =
-                    d.init.as_ref().map(Expression::get_inner_expression)
-                else {
-                    self.errors.push(fail(
-                        d.span,
-                        "place derived render calculations in the return expression",
-                    ));
-                    return;
-                };
-                let api = match self.bound(&c.callee) {
-                    Some(("@joinbud/signals", "signal")) => "useSignal",
-                    Some(("@joinbud/di", "inject")) => "useInject",
-                    Some(("@joinbud/signals", "computed")) => "useState",
-                    _ => {
-                        self.errors.push(fail(c.span,"local initializer is outside automatic hook lowering; use explicit hooks"));
-                        return;
-                    }
+                let Some((api, c)) = api_of(self, d) else {
+                    unreachable!()
                 };
                 if c.optional
                     || c.arguments.len() != 1
@@ -291,9 +289,25 @@ impl Transform<'_> {
             transform: self,
             prohibited: None,
         };
-        check.visit_expression(render);
+        for statement in tail {
+            check.visit_statement(statement);
+        }
         if let Some(at) = check.prohibited {
             self.errors.push(fail(at,"hooks, injected services and local signal allocation require unconditional top-level bindings"));
+            return;
+        }
+        // Moving the render into an arrow would hide hoisted declarations from the hook
+        // arguments above them.
+        if let Some(hoisted) = tail.iter().find(|s| {
+            matches!(
+                s,
+                Statement::FunctionDeclaration(_) | Statement::ClassDeclaration(_)
+            ) || matches!(s, Statement::VariableDeclaration(d) if d.kind == VariableDeclarationKind::Var)
+        }) {
+            self.errors.push(fail(
+                hoisted.span(),
+                "declare helpers outside the component, or as const bindings",
+            ));
             return;
         }
         // React Compiler cannot infer external signal mutation. Opt only this lowered function
@@ -303,9 +317,21 @@ impl Transform<'_> {
             self.edit(Span::new(at, at), "\n'use no memo';\n");
         }
         let hook = self.hook("useRenderValue");
-        let sp = render.span();
-        self.edit(Span::new(sp.start, sp.start), &format!("{hook}(() => ("));
-        self.edit(Span::new(sp.end, sp.end), "))");
+        if let [Statement::ReturnStatement(ret)] = tail
+            && let Some(render) = &ret.argument
+        {
+            let sp = render.span();
+            self.edit(Span::new(sp.start, sp.start), &format!("{hook}(() => ("));
+            self.edit(Span::new(sp.end, sp.end), "))");
+        } else {
+            let start = tail[0].span().start;
+            let end = tail[tail.len() - 1].span().end;
+            self.edit(
+                Span::new(start, start),
+                &format!("return {hook}(() => {{\n"),
+            );
+            self.edit(Span::new(end, end), "\n});");
+        }
     }
 }
 #[derive(Default)]

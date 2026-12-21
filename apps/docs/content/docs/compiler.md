@@ -55,9 +55,9 @@ With Vite, when a route edit is saved, the plugin regenerates the contract and a
 
 ## Compiled components
 
-With `transforms: true`, put the `'use joinbud'` directive inside the body of a named, top-level, synchronous function component whose body ends by returning its JSX. Inside it, plain `const` declarations can create a signal, inject a service, or derive a value from earlier local signals, and the returned JSX can read signals directly. The compiler lowers these to the explicit React hooks, so React still renders the component.
+With `transforms: true`, put the `'use joinbud'` directive inside the body of a named, top-level, synchronous function component. The body starts with `const` declarations that create a signal, inject a service, or derive a value from earlier local signals; the compiler lowers these to the explicit React hooks, so React still renders the component.
 
-Signal reads in the returned JSX become `useRenderValue` calls. Without the compiler, you write the same thing by hand:
+Everything after those declarations is the render, and it can read signals directly. It can hold more local constants, early returns, `if` and `switch` branches, and loops that build lists, as long as it calls no hooks and declares no `function`, `class` or `var` (keep helpers outside the component or as `const`). The compiler wraps the render in one `useRenderValue` call. Without the compiler, you write the same thing by hand:
 
 ::example compiler-build#render-value
 
@@ -65,7 +65,7 @@ Signal reads in the returned JSX become `useRenderValue` calls. Without the comp
 
 ::example compiler-build#capture
 
-Unsupported code, such as conditional state or hooks inside the returned expression, produces the diagnostic `JB-REACT-001` at its source location, in the build, in `joinbud check` and in your editor. Compiled components opt out of React Compiler memoization; other components remain eligible.
+Unsupported code, such as state created after the render has started or a hook inside a branch, produces the diagnostic `JB-REACT-001` at its source location, in the build, in `joinbud check` and in your editor. Compiled components opt out of React Compiler memoization; other components remain eligible.
 
 ## Provider analysis
 
