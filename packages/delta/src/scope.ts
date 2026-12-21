@@ -58,6 +58,7 @@ interface Scheduler {
 interface Owner {
   scheduler: Scheduler;
   adopt(entry: Entry): () => void;
+  finally(cleanup: () => void): void;
 }
 
 const owners = new WeakMap<ReactiveScope, Owner>();
@@ -202,6 +203,7 @@ export function createReactiveScope(options: ReactiveScopeOptions = {}): Reactiv
         entry.stop();
       };
     },
+    finally: (cleanup) => void scope.onDispose(cleanup),
   };
   const scope: ReactiveScope = {
     run(callback) {
@@ -259,6 +261,16 @@ export function createReactiveScope(options: ReactiveScopeOptions = {}): Reactiv
   const detach = options.parent?.onDispose(scope.dispose);
   owners.set(scope, self);
   return scope;
+}
+
+/**
+ * Tie `cleanup` to the scope running `scope.run()`, if there is one. Internal: how collection
+ * operators get an owner without the caller passing a scope.
+ * @returns Whether an owner took it.
+ */
+export function owned(cleanup: () => void): boolean {
+  current?.finally(cleanup);
+  return current !== undefined;
 }
 
 /**

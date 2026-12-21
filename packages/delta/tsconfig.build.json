@@ -11,5 +11,13 @@
     "lib": ["ES2023"],
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/index.ts", "src/store.ts", "src/atoms.ts", "src/resource.ts"]
+  "include": [
+    "src/index.ts",
+    "src/store.ts",
+    "src/atoms.ts",
+    "src/resource.ts",
+    "src/collections/index.ts",
+    "src/transaction.ts",
+    "src/devtools.ts"
+  ]
 }

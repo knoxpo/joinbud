@@ -9,6 +9,7 @@ export {
 export {
   batch,
   computed,
+  observe,
   type ReadonlySignal,
   type SignalOptions,
   type SubscribeOptions,

@@ -56,6 +56,10 @@ const LISTENER = 256;
 // Set on the direct subscribers of a written source: one of their inputs has certainly
 // changed, so validation recomputes without comparing versions link by link.
 const DIRTY = 512;
+// A listener that wants to know that something changed, not what: `observe`.
+const SILENT = 2048;
+// A computed whose first and last subscriber are reported to a watcher (collections).
+const WATCHED = 1024;
 // Everything a validation clears.
 const STALE = NOTIFIED | OUTDATED | DIRTY;
 
@@ -188,7 +192,11 @@ let run = 0;
 let runs = 0;
 let globalVersion = 0;
 let depth = 0;
+// Non-zero sends a write down its slow path. Counts running computeds; a transaction adds
+// JOURNAL, so the one test in `write` serves both and a plain write pays for neither.
 let deriving = 0;
+const JOURNAL = 1 << 20;
+let journal: (() => void)[] | undefined;
 let flushing = false;
 // A queue with its own count: truncating an array (`length = 0`) is a slow path in V8 and
 // was 29% of a small write. Slots are cleared as they are delivered.
@@ -230,6 +238,7 @@ function subscribe(first: Link): void {
       const node = dep as Computed<unknown>;
       // Marks it missed while unobserved are unknown, so validate once on the next read.
       node.flags = (node.flags | LIVE | OUTDATED) & ~NOTIFIED;
+      if (node.flags & WATCHED) watchers.get(node)?.(true);
       for (let up = node.deps; up; up = up.nextDep) stack[top++] = up;
     }
     if (top === base) return;
@@ -252,6 +261,7 @@ function unsubscribe(first: Link): void {
     if (!dep.subs && dep.flags & COMPUTED) {
       const node = dep as Computed<unknown>;
       node.flags &= ~LIVE;
+      if (node.flags & WATCHED) watchers.get(node)?.(false);
       for (let up = node.deps; up; up = up.nextDep) stack[top++] = up;
     }
     if (top === base) return;
@@ -477,7 +487,11 @@ function readComputed<T>(node: Computed<T>): T {
 }
 
 function write<T>(node: Source<T>, value: T): void {
-  if (deriving) throw new Error('A reactive computation cannot write a signal');
+  if (deriving) {
+    if (deriving !== JOURNAL) throw new Error('A reactive computation cannot write a signal');
+    const previous = node.value;
+    (journal as (() => void)[]).push(() => write(node, previous));
+  }
   if (node.equal ? node.equal(node.value, value) : same(node.value, value)) return;
   node.value = value;
   node.version++;
@@ -553,9 +567,14 @@ class Listener<T> extends Reaction {
       refresh(dep as Computed<unknown>);
       if (dep.version === link.version) return;
       link.version = dep.version;
-      if (dep.flags & ERROR) throw dep.value;
+      if (dep.flags & ERROR && !(this.flags & SILENT)) throw dep.value;
     } else if (dep.version === link.version) return;
     else link.version = dep.version;
+    if (this.flags & SILENT) {
+      // Told on any change of state, a failure or a recovery included; given nothing.
+      (this.listener as unknown as () => void)();
+      return;
+    }
     const value = dep.value as T;
     // A -> B -> A inside one batch bumps the version twice but publishes nothing.
     const equal = this.equal as Equal<T>;
@@ -681,6 +700,181 @@ export function untracked<T>(read: () => T): T {
   } finally {
     context = previous;
   }
+}
+
+/**
+ * Be told whenever a signal's state changes, without receiving it: a new value, a failure,
+ * or a recovery. What a framework adapter needs to schedule a re-read; `subscribe` delivers
+ * values and says nothing when a computed starts to fail.
+ * @param source - A Delta signal.
+ * @param notify - Called after the outermost batch. Read the signal again to get the state.
+ * @returns Idempotent unsubscribe.
+ */
+export function observe(source: ReadonlySignal<unknown>, notify: () => void): () => void {
+  const reaction = new Listener<unknown>(notify, undefined);
+  reaction.flags |= SILENT;
+  try {
+    reaction.track(source);
+  } catch {
+    // Failing right now: the dependency is linked all the same, so a recovery is reported.
+  }
+  if (!reaction.deps) {
+    reaction.dispose();
+    throw new TypeError('observe needs a Delta signal');
+  }
+  return () => reaction.dispose();
+}
+
+/**
+ * A source signal without write methods, for a value its creator alone may change through
+ * `poke`. One closure and one node: what a collection keeps per observed row. Internal.
+ */
+export function cell<T>(initial: T, equal?: (previous: T, next: T) => boolean): ReadonlySignal<T> {
+  const node = new Source(initial, equal);
+  return bind(() => readSource(node), node);
+}
+
+/** Write a signal created by `cell`. Internal. */
+export function poke<T>(target: ReadonlySignal<T>, value: T): void {
+  write(nodeOf<T>(target) as Source<T>, value);
+}
+
+/** Whether anything is subscribed to a signal right now. Internal. */
+export function subscribed(target: ReadonlySignal<unknown>): boolean {
+  return nodeOf<unknown>(target).subs !== undefined;
+}
+
+/** The undo log of the running transaction, if any. Internal. */
+export function journaling(): (() => void)[] | undefined {
+  return journal;
+}
+
+/**
+ * Run `change` recording an undo step for every signal write. Internal: `transaction.ts`.
+ * @returns What `change` returned and the steps, oldest first; they are not replayed here.
+ */
+export function recorded<T>(change: () => T): {
+  log: (() => void)[];
+  result?: T;
+  error?: unknown;
+  failed: boolean;
+} {
+  if (deriving)
+    throw new Error(
+      journal
+        ? 'Transactions cannot be nested'
+        : 'A reactive computation cannot start a transaction',
+    );
+  const log: (() => void)[] = [];
+  journal = log;
+  deriving = JOURNAL;
+  try {
+    return { log, result: change(), failed: false };
+  } catch (error) {
+    return { log, error, failed: true };
+  } finally {
+    journal = undefined;
+    deriving = 0;
+  }
+}
+
+// Kept beside the graph, not on the node, so watching adds no field to any signal.
+const watchers = new WeakMap<object, (live: boolean) => void>();
+
+/**
+ * Report when a computed gains its first subscriber and loses its last. Internal.
+ * The watcher runs while the graph is being relinked: it may only record the fact.
+ */
+export function onLiveness<T>(target: ReadonlySignal<T>, watcher: (live: boolean) => void): void {
+  const node = (target as unknown as Bound<T>)[NODE] as Computed<T>;
+  node.flags |= WATCHED;
+  watchers.set(node, watcher);
+}
+
+/** What `inspect` in devtools reports about one signal. */
+export interface Inspection {
+  readonly kind: 'signal' | 'computed';
+  /** Times the value has changed. */
+  readonly version: number;
+  /** Direct subscribers: computeds that are themselves observed, listeners and effects. */
+  readonly subscribers: number;
+  /** Signals read by the last evaluation; 0 for a source or a computed never evaluated. */
+  readonly dependencies: number;
+  /** Whether anything is subscribed, directly or through other computeds. */
+  readonly observed: boolean;
+  /** A computed that will check its inputs on its next read: one changed, or it was just observed. */
+  readonly stale: boolean;
+  /** A computed whose last evaluation threw. */
+  readonly failed: boolean;
+}
+
+/** One node of the graph as devtools sees it. Internal: `devtools.ts`. */
+export interface GraphNode {
+  readonly kind: 'signal' | 'computed' | 'listener' | 'effect';
+  /** A computed's function name, when it has one. */
+  readonly name: string;
+  /** Times the value changed; 0 for listeners and effects. */
+  readonly version: number;
+  /** What it reads, in read order. */
+  readonly dependencies: readonly object[];
+  /** What reads it. */
+  readonly subscribers: readonly object[];
+}
+
+/** The node behind a signal, as an opaque identity. Internal: `devtools.ts`. */
+export function nodeHandle(target: ReadonlySignal<unknown>): object {
+  return nodeOf<unknown>(target);
+}
+
+/** Read one node's edges without evaluating anything. Internal: `devtools.ts`. */
+export function graphNode(handle: object): GraphNode {
+  const node = handle as Computed<unknown>;
+  const flags = node.flags;
+  const dependencies: object[] = [];
+  const subscribers: object[] = [];
+  if (flags & (COMPUTED | REACTION))
+    for (let link = node.deps; link; link = link.nextDep) dependencies.push(link.dep);
+  if (!(flags & REACTION))
+    for (let link = node.subs; link; link = link.nextSub) subscribers.push(link.sub);
+  return {
+    kind:
+      flags & REACTION
+        ? flags & LISTENER
+          ? 'listener'
+          : 'effect'
+        : flags & COMPUTED
+          ? 'computed'
+          : 'signal',
+    name: flags & COMPUTED ? node.fn.name : '',
+    version: flags & REACTION ? 0 : node.version,
+    dependencies,
+    subscribers,
+  };
+}
+
+/** Read a signal's graph state without evaluating it. Internal: `devtools.ts`. */
+export function describe(target: ReadonlySignal<unknown>): Inspection {
+  const node = nodeOf<unknown>(target) as Computed<unknown>;
+  const derived = (node.flags & COMPUTED) !== 0;
+  let subscribers = 0;
+  for (let link = node.subs; link; link = link.nextSub) subscribers++;
+  let dependencies = 0;
+  if (derived) for (let link = node.deps; link; link = link.nextDep) dependencies++;
+  return {
+    kind: derived ? 'computed' : 'signal',
+    version: node.version,
+    subscribers,
+    dependencies,
+    observed: subscribers > 0,
+    stale:
+      derived && (node.flags & LIVE ? (node.flags & OUTDATED) !== 0 : node.seen !== globalVersion),
+    failed: derived && (node.flags & ERROR) !== 0,
+  };
+}
+
+/** Whether a computed, effect or watch is collecting reads right now. Internal. */
+export function tracking(): boolean {
+  return context !== undefined;
 }
 
 /**

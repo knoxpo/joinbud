@@ -9,6 +9,7 @@ import {
   flushEffects,
   linkedSignal,
   mergeSignals,
+  observe,
   type ReadonlySignal,
   select,
   signal,
@@ -559,4 +560,27 @@ test('CORE-13: a watch and an effect restart cleanly in each active period', () 
   expect(seen.at(-1)).toEqual([4, 3]);
   expect(runs).toBe(4);
   scope.dispose();
+});
+
+test('§9.1 observe: an adapter is told about values, failures and recoveries alike', () => {
+  const n = signal(1);
+  const risky = computed(() => {
+    if (n() < 0) throw new Error('negative');
+    return n() % 2;
+  });
+  let told = 0;
+  const stop = observe(risky, () => told++);
+  n.set(3);
+  expect(told).toBe(0);
+  n.set(2);
+  expect(told).toBe(1);
+  // A failure does not throw from the write, and the observer is told.
+  n.set(-1);
+  expect(told).toBe(2);
+  expect(() => risky()).toThrow('negative');
+  n.set(4);
+  expect(told).toBe(3);
+  stop();
+  n.set(5);
+  expect(told).toBe(3);
 });
