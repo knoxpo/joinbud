@@ -12,6 +12,6 @@
     "sortBy": 46,
     "join, one match per row": 129,
     "row() handle subscribed, per row": 605,
-    "subscribeRow, per row": 229
+    "subscribeRow, per row": 213
   }
 }

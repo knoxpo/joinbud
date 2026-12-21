@@ -1,19 +1,19 @@
 {
   "importMs": {
     "bun": {
-      "core": 1.71,
-      "collections": 1.89,
-      "devtools": 1.19
+      "core": 2.13,
+      "collections": 2.32,
+      "devtools": 1.55
     },
     "node": {
-      "core": 1.52,
-      "collections": 2.06,
-      "devtools": 1.04
+      "core": 1.57,
+      "collections": 2.1,
+      "devtools": 1.03
     }
   },
   "resourceChurnMicroseconds": {
-    "sync loader": 2.58,
-    "async loader": 2.97
+    "sync loader": 2.4,
+    "async loader": 2.99
   },
   "bun": "1.4.5"
 }
