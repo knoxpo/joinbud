@@ -44,6 +44,11 @@ struct Transform<'s> {
     uses: Vec<Value>,
     /// Exported services whose members could be pruned if the program proves closed.
     services: Vec<String>,
+    /// Edits that wrap constant `group`/`variant` shapes in `formPlan` (ADR-23, A4). Kept apart
+    /// from `edits` so a plugin applies them only in builds with the forms area on.
+    form_plans: Vec<Value>,
+    /// One report unit per `group`/`variant` call: planned (`aot`) or left to run time.
+    forms: Vec<Value>,
 }
 impl Transform<'_> {
     fn bound(&self, expr: &Expression<'_>) -> Option<(&str, &str)> {
@@ -457,7 +462,24 @@ pub fn transform_closed(
             &format!("\nimport {{ {spec} }} from '@joinbud/react';\n{state}"),
         );
     }
-    Ok(json!({"edits":out.edits,"providers":out.providers,"uses":out.uses,"services":out.services}))
+    if !out.form_plans.is_empty() {
+        let after = program.directives.last().map_or_else(
+            || program.hashbang.as_ref().map_or(0, |h| h.span.end),
+            |d| d.span.end,
+        );
+        let name = unique_name(out.scope, "__joinbud_formPlan");
+        for edit in &mut out.form_plans {
+            let text = edit["text"]
+                .as_str()
+                .unwrap_or_default()
+                .replace("\u{0}", &name);
+            edit["text"] = text.into();
+        }
+        out.form_plans.push(json!({"start":after,"end":after,"text":format!("\nimport {{ formPlan as {name} }} from '@joinbud/forms';\n")}));
+    }
+    Ok(
+        json!({"edits":out.edits,"providers":out.providers,"uses":out.uses,"services":out.services,"formPlans":out.form_plans,"forms":out.forms}),
+    )
 }
 
 /// Run the same rules on an already parsed, symbol-resolved editor snapshot.
@@ -486,6 +508,8 @@ fn inspect<'s>(
         closed,
         uses: vec![],
         services: vec![],
+        form_plans: vec![],
+        forms: vec![],
     };
     for stmt in &program.body {
         if let Statement::ImportDeclaration(i) = stmt
@@ -551,6 +575,22 @@ fn inspect<'s>(
                 "place use joinbud inside a supported component function",
             ));
         }
+    }
+    if out
+        .imports
+        .values()
+        .any(|(module, _)| module == "@joinbud/forms")
+    {
+        let mut plans = FormPlans {
+            transform: &out,
+            file,
+            edits: vec![],
+            units: vec![],
+        };
+        plans.visit_program(program);
+        let (edits, units) = (plans.edits, plans.units);
+        out.form_plans = edits;
+        out.forms = units;
     }
     if out
         .imports
@@ -946,6 +986,76 @@ fn local_multi(out: &Transform<'_>, program: &Program<'_>) -> HashMap<SymbolId, 
         }
     }
     found
+}
+
+/// A name not bound anywhere in the module, starting from `base`.
+fn unique_name(scope: &Scoping, base: &str) -> String {
+    let mut n = base.to_string();
+    while scope.symbol_names().any(|s| s == n)
+        || scope
+            .root_unresolved_references()
+            .keys()
+            .any(|s| s.as_str() == n)
+    {
+        n.push('_');
+    }
+    n
+}
+
+/// Finds `group({...})` and `variant(d, {...})` calls whose member keys are all written out,
+/// and wraps each in `formPlan(shape, 1, [keys])`. `\u{0}` stands for the helper's local name
+/// until the module's free names are known.
+struct FormPlans<'a, 's> {
+    transform: &'a Transform<'s>,
+    file: &'a Path,
+    edits: Vec<Value>,
+    units: Vec<Value>,
+}
+impl<'a> Visit<'a> for FormPlans<'_, '_> {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        let members = match self.transform.bound(&call.callee) {
+            Some(("@joinbud/forms", "group")) if call.arguments.len() == 1 => Some(0),
+            Some(("@joinbud/forms", "variant")) if call.arguments.len() == 2 => Some(1),
+            _ => None,
+        };
+        if let Some(index) = members {
+            let unit = format!("{}#{}", self.file.display(), call.span.start);
+            let keys = match call.arguments[index]
+                .as_expression()
+                .map(Expression::get_inner_expression)
+            {
+                Some(Expression::ObjectExpression(o)) => o
+                    .properties
+                    .iter()
+                    .map(|p| match p {
+                        ObjectPropertyKind::ObjectProperty(f) => match &f.key {
+                            PropertyKey::StaticIdentifier(k) => Some(k.name.to_string()),
+                            PropertyKey::StaticStringLiteral(k) => {
+                                k.value.as_str().map(str::to_string)
+                            }
+                            _ => None,
+                        },
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .filter(|keys| {
+                        // A repeated or `__proto__` key changes what the object holds.
+                        let unique: HashSet<_> = keys.iter().collect();
+                        unique.len() == keys.len() && !keys.iter().any(|k| k == "__proto__")
+                    }),
+                _ => None,
+            };
+            match keys {
+                Some(keys) => {
+                    self.edits.push(json!({"start":call.span.start,"end":call.span.start,"text":"\u{0}("}));
+                    self.edits.push(json!({"start":call.span.end,"end":call.span.end,"text":format!(", 1, {})", serde_json::to_string(&keys).unwrap_or_default())}));
+                    self.units.push(json!({"unit":unit,"mode":"aot","reason":null}));
+                }
+                None => self.units.push(json!({"unit":unit,"mode":"jit","reason":"members are not a literal object of named keys"})),
+            }
+        }
+        walk::walk_call_expression(self, call);
+    }
 }
 
 struct DiCalls<'a, 's> {

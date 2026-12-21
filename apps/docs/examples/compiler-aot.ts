@@ -5,9 +5,11 @@ import {
   aotAreas,
   aotFormat,
   aotReport,
+  formUnits,
   routeTableJit,
   routeUnits,
 } from '@joinbud/compiler';
+import { field, form, formPlan, formPlanFormat, group } from '@joinbud/forms';
 
 // #region aot
 // The plugin option, as written in vite.config.ts: everything except forms.
@@ -40,6 +42,19 @@ const jit = routeTableJit(generated);
 const served = jit
   ? generated.slice(0, jit.start) + jit.text + generated.slice(jit.end)
   : generated;
+
+// The forms area wraps each constant group and variant in formPlan with its member keys.
+// A plan whose keys no longer match the shape is ignored and the keys are read at run time.
+const customer = formPlan(
+  group({ name: field<string>(), email: field<string>() }),
+  formPlanFormat,
+  ['name', 'email'],
+);
+const signup = form({ structure: customer, initialValue: () => ({ name: 'Ada', email: '' }) });
+const formReport = aotReport(
+  true,
+  formUnits([[{ unit: 'src/signup.ts#120', mode: 'aot', reason: null }]]),
+);
 // #endregion
 
 assert.deepEqual(areas, { router: true, di: true, components: true, forms: false });
@@ -52,3 +67,6 @@ assert.deepEqual(
 assert.throws(() => aotAreas({ templates: true } as never), /Unknown aot area/);
 assert.equal(routeReport.units.length, 2);
 assert.equal(served, 'export const routeTable = undefined;');
+assert.deepEqual(signup.value(), { name: 'Ada', email: '' });
+signup.dispose();
+assert.equal(formReport.units[0].area, 'forms');

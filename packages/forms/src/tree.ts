@@ -6,7 +6,7 @@ import {
   type WritableSignal,
 } from '@joinbud/signals';
 import type { EditOptions, FormIssue, FormNode, FormStatus } from './contracts.js';
-import type { RuntimeShape, Shape } from './shapes.js';
+import { memberKeys, type RuntimeShape, type Shape } from './shapes.js';
 
 interface Child {
   key: string;
@@ -213,11 +213,11 @@ function parts(shape: RuntimeShape, value: unknown): Part[] {
       const keys = Object.keys(value);
       if (
         shape.members &&
-        (keys.length !== Object.keys(shape.members).length ||
+        (keys.length !== memberKeys(shape).length ||
           keys.some((k) => !Object.hasOwn(shape.members as object, k)))
       )
         throw Error('Incomplete or unknown group fields');
-      return (shape.members ? Object.keys(shape.members) : keys).map((k) => [
+      return (shape.members ? memberKeys(shape) : keys).map((k) => [
         k,
         (shape.item ?? shape.members?.[k]) as Shape<unknown>,
         object[k],

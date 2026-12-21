@@ -57,6 +57,8 @@ export type {
 } from './presentation.js';
 export {
   field,
+  formPlan,
+  formPlanFormat,
   group,
   nullable,
   type OptionDataOf,
@@ -305,8 +307,7 @@ export function form<S extends Shape<unknown>, O = ValueOf<S>>(
             node,
             node.check
               .peek()
-              .issues
-              .filter(
+              .issues.filter(
                 (issue) =>
                   issue.source !== 'server' &&
                   !(issue.source === 'validator' && issue.code === INPUT_DRAFT_CODE),
