@@ -10,10 +10,10 @@
  *   bun run bench:signals:check               # same, then fail if a ratio exceeds its budget
  *   node --expose-gc benchmarks/signals-compare.ts   # V8, after building the package
  *
- * Flags: --check (enforce signals-compare.budget.json), --json <path> (write results).
+ * Flags: --check (enforce signals-compare.budget.ts), --json <path> (write results).
  */
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import * as preact from '@preact/signals-core';
 import * as alien from 'alien-signals';
 import * as joinbud from '../packages/signals/dist/index.js';
@@ -654,14 +654,14 @@ if (args.includes('--check')) {
   // Budgets are ratios against alien, measured in the same process, so machine speed cancels.
   // They sit well above today's ratios: they catch regressions, not noise.
   // One section per engine: V8 and JavaScriptCore rank the same code differently.
-  const budget: Record<string, { subscribe: number; effect: number }> = JSON.parse(
-    readFileSync(new URL('./signals-compare.budget.json', import.meta.url), 'utf8'),
-  )[bun ? 'bun' : 'node'];
+  const budget: Record<string, { subscribe: number; effect: number }> = (
+    await import('./signals-compare.budget.ts')
+  ).default[bun ? 'bun' : 'node'];
   const failures: string[] = [];
   for (const c of cases) {
     const limit = budget[c.name];
     if (!limit) {
-      failures.push(`${c.name}: no budget in signals-compare.budget.json`);
+      failures.push(`${c.name}: no budget in signals-compare.budget.ts`);
       continue;
     }
     const row = results[c.name];

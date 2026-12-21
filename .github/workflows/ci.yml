@@ -160,7 +160,7 @@ jobs:
           key: native-${{ runner.os }}-${{ hashFiles('bun.lock', 'packages/native*/host/Cargo.lock') }}
           restore-keys: native-${{ runner.os }}-
       - name: Install the pinned Rust toolchain
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - name: Install locked JoinBud workspaces
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Verify the compiler, renderer and editor diagnostics

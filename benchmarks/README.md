@@ -37,11 +37,11 @@ Limits: one machine. The paired rounds are Bun only; the browser figures are loo
 
 `benchmarks/signals-compare.ts` runs 15 workloads (the Kairo set from js-reactivity-benchmark, cellx, creation and a React-style render churn) on alien-signals, preact and joinbud. joinbud runs twice: through `subscribe`, which is the graph alone, and through a scoped `effect`, which adds the lifecycle scheduler. Every library must report the same checksum for a workload, so a fast wrong answer fails. Libraries interleave within each round; rows show the median of 9 rounds after 2 warm-ups, with the interquartile range as a share of the median.
 
-| Command                                                    | What it does                                                                                   |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `bun run bench:signals:compare`                            | Builds `@joinbud/signals`, prints the tables (JavaScriptCore)                                  |
-| `bun run bench:signals:check`                              | Same, then fails if any joinbud/alien ratio exceeds `signals-compare.budget.json` (runs in CI) |
-| `node --expose-gc benchmarks/signals-compare.ts [--check]` | V8; build the package first                                                                    |
-| `… --json <path>`                                          | Also writes medians and spreads as JSON                                                        |
+| Command                                                    | What it does                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `bun run bench:signals:compare`                            | Builds `@joinbud/signals`, prints the tables (JavaScriptCore)                                |
+| `bun run bench:signals:check`                              | Same, then fails if any joinbud/alien ratio exceeds `signals-compare.budget.ts` (runs in CI) |
+| `node --expose-gc benchmarks/signals-compare.ts [--check]` | V8; build the package first                                                                  |
+| `… --json <path>`                                          | Also writes medians and spreads as JSON                                                      |
 
 Budgets are ratios against alien measured in the same process, so machine speed cancels. Each budget is 1.5× the worst ratio of three runs measured on December 21, 2026 (Apple M5 Max, Bun 1.4.5 and Node 24.17.0), with a floor of 1.5×. They catch regressions; tighten them as the gap closes. V8 and JavaScriptCore have separate sections because the same code ranks differently on each. Each sample starts after a full collection, with the previous graph dead, as after a server request. On V8 that once cost joinbud 2–5× on its hot path, because the object shapes its optimized code relied on died with the graph; `graph.ts` now keeps one live instance of each shape.

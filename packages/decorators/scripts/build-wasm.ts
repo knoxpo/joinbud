@@ -1,8 +1,9 @@
 // Builds crates/joinbud-decorators to WASM (dist/lower.wasm, the fallback every install gets)
 // and this host's Node-API addon (native/, used only inside the workspace).
+import { fileURLToPath } from 'node:url';
 import { $ } from 'bun';
 
-const root = new URL('../../../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 const target = `${root}target/decorators-wasm`;
 await $`cargo build -q -p joinbud-decorators --target wasm32-unknown-unknown --release`
   .cwd(root)
