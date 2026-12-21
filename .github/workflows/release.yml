@@ -69,6 +69,31 @@ jobs:
             dist/release/npm
           if-no-files-found: error
 
+  # The headless native server on Linux x64. PR CI verifies it on Apple silicon only.
+  native-server-linux:
+    runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.17.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Pack and verify the headless server packages
+        run: |
+          test "$(uname -m)" = x86_64
+          bun run build:native
+          bun scripts/native-stage3.mjs --destination dist/native/stage3 --verify=server
+          cargo test --locked --manifest-path packages/native-server/host/Cargo.toml
+
   editors:
     runs-on: ubuntu-24.04
     steps:
@@ -92,7 +117,7 @@ jobs:
           if-no-files-found: error
 
   assemble:
-    needs: [npm, native, editors]
+    needs: [npm, native, native-server-linux, editors]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
