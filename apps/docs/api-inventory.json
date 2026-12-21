@@ -3394,7 +3394,7 @@
   {
     "name": "DecoratorsVitePlugin",
     "description": "The plugin {@link decorators} returns, typed structurally so this package needs no `vite`.",
-    "signature": "export interface DecoratorsVitePlugin {\n    name: 'joinbud-decorators';\n    enforce: 'pre';\n    configResolved(config: {\n        root: string;\n    }): void;\n    transform(code: string, id: string): {\n        code: string;\n        map: SourceMap;\n    } | null;\n}",
+    "signature": "export interface DecoratorsVitePlugin {\n    name: 'joinbud-decorators';\n    enforce: 'pre';\n    config(): {\n        optimizeDeps: {\n            rolldownOptions: {\n                plugins: ScanPlugin[];\n            };\n        };\n    };\n    configResolved(config: {\n        root: string;\n    }): void;\n    transform(code: string, id: string): {\n        code: string;\n        map: SourceMap;\n    } | null;\n}",
     "notes": [],
     "packageName": "@joinbud/decorators/vite",
     "interfaceTable": true,
@@ -3411,6 +3411,12 @@
         "description": "Runs before Vite's own TypeScript transform.",
         "signature": "enforce: 'pre';",
         "notes": []
+      },
+      {
+        "name": "config",
+        "description": "Adds the same lowering to Vite's dependency scan, which parses source without the\nproject's plugins and would otherwise stop at the first `@` on a function.",
+        "signature": "config(): {\n    optimizeDeps: {\n        rolldownOptions: {\n            plugins: ScanPlugin[];\n        };\n    };\n};",
+        "notes": ["@returns Configuration merged into the project's."]
       },
       {
         "name": "configResolved",
@@ -12703,6 +12709,34 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
+    "examples": []
+  },
+  {
+    "name": "ScanPlugin",
+    "description": "A Rolldown plugin for Vite's dependency scan, typed structurally like the rest.",
+    "signature": "export interface ScanPlugin {\n    name: 'joinbud-decorators-scan';\n    transform(code: string, id: string): {\n        code: string;\n    } | null;\n}",
+    "notes": [],
+    "packageName": "@joinbud/decorators/vite",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "name",
+        "description": "Name shown in Rolldown's logs.",
+        "signature": "name: 'joinbud-decorators-scan';",
+        "notes": []
+      },
+      {
+        "name": "transform",
+        "description": "Lowers one scanned module.",
+        "signature": "transform(code: string, id: string): {\n    code: string;\n} | null;",
+        "notes": [
+          "@param code - Module text.",
+          "@param id - Module id.",
+          "@returns The lowered code, or `null` to leave the module alone."
+        ]
+      }
+    ],
     "examples": []
   },
   {
