@@ -892,8 +892,10 @@ export function batch<T>(change: () => T): T {
   } catch (error) {
     try {
       leave();
-    } catch {
-      // The callback's own failure is the one the caller acts on.
+    } catch (listeners) {
+      // Both failed: report both, the callback's first, as @joinbud/signals does.
+      const more = listeners instanceof AggregateError ? listeners.errors : [listeners];
+      throw new AggregateError([error, ...more], 'batch and its listeners failed');
     }
     throw error;
   }

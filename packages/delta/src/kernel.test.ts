@@ -291,6 +291,25 @@ test('A-09 TX-01: nested batches coalesce; reads see writes; a throw keeps write
   expect(seen).toEqual([3, 12]);
   b.set(3);
   expect(seen).toEqual([3, 12, 13]);
+  // When listeners fail too, nothing is dropped: both errors arrive together.
+  const failing = a.subscribe(() => {
+    throw new Error('listener');
+  });
+  let caught: unknown;
+  try {
+    batch(() => {
+      a.set(11);
+      throw new Error('callback');
+    });
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(AggregateError);
+  expect((caught as AggregateError).errors.map(String)).toEqual([
+    'Error: callback',
+    'Error: listener',
+  ]);
+  failing();
 });
 
 test('A-10: listeners run in subscription order; one failure does not stop the rest', () => {
@@ -376,7 +395,7 @@ test('A-14 CORE-10/12: watch, select, combine and mergeSignals project the same 
   user.set({ name: 'Ada', age: 37 });
   expect(runs).toBe(0);
 
-  const label = combine([name, other], (n, o) => `${n}${o}`);
+  const label = combine([name, other], ([n, o]) => `${n}${o}`);
   expect(label()).toBe('Ada1');
   const merged = mergeSignals({ name, other });
   const first = merged();

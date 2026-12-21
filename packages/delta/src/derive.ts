@@ -95,19 +95,19 @@ function sameItems(left: readonly unknown[], right: readonly unknown[]): boolean
 
 /** Read several signals as one tuple that keeps its identity while every item is unchanged. */
 export function combine<const T extends readonly unknown[]>(sources: Sources<T>): ReadonlySignal<T>;
-/** Project several signals into one value. */
+/** Project several signals into one value; `project` receives the tuple, as in @joinbud/signals. */
 export function combine<const T extends readonly unknown[], R>(
   sources: Sources<T>,
-  project: (...values: T) => R,
+  project: (values: T) => R,
 ): ReadonlySignal<R>;
 export function combine<const T extends readonly unknown[], R>(
   sources: Sources<T>,
-  project?: (...values: T) => R,
+  project?: (values: T) => R,
 ): ReadonlySignal<T | R> {
   const tuple = computed(() => sources.map((source) => source()) as unknown as T, {
     equal: sameItems,
   });
-  return project ? computed(() => project(...tuple())) : tuple;
+  return project ? computed(() => project(tuple())) : tuple;
 }
 
 /**
