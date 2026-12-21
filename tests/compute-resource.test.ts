@@ -10,7 +10,7 @@ import {
   decodeComputeValue,
   encodeComputeValue,
 } from '../packages/compute/dist/resource.js';
-import { createReactiveScope, signal } from '../packages/signals/dist/index.js';
+import { createReactiveScope, signal } from '../packages/delta/dist/index.js';
 import { compileEntry } from './compute-build';
 
 // Iteration 2.4: a compute result as a resource, computed once on the server and reused in

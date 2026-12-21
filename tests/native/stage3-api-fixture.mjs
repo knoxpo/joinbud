@@ -48,7 +48,7 @@ async function desktopWorker(cwd, env) {
     '@joinbud/di',
     '@joinbud/router',
     '@joinbud/forms',
-    '@joinbud/signals',
+    '@joinbud/delta',
   ]) {
     assert(
       !graph.includes(forbidden) && !workerText.includes(forbidden),

@@ -16,9 +16,11 @@ export function inspect(target: ReadonlySignal<unknown>): Inspection {
 
 /** One recorded change of a traced signal. Values are kept only if `values` was requested. */
 export interface TraceEntry {
+  /** The label given to `trace`. */
   readonly label: string;
   /** The signal's change count after this change. */
   readonly version: number;
+  /** The new value, when `values` was requested. */
   readonly value?: unknown;
 }
 
@@ -35,7 +37,12 @@ export function trace(
   target: ReadonlySignal<unknown>,
   label: string,
   options: { limit?: number; values?: boolean } = {},
-): { readonly entries: readonly TraceEntry[]; stop(): void } {
+): {
+  /** Recorded changes, oldest first. */
+  readonly entries: readonly TraceEntry[];
+  /** Unsubscribe and stop recording. */
+  stop(): void;
+} {
   const limit = options.limit ?? 100;
   const entries: TraceEntry[] = [];
   const stop = target.subscribe((value) => {
@@ -54,6 +61,9 @@ const labels = new WeakMap<object, string>();
 /**
  * Give a signal a name for `graph` and `whyUpdated`. Without one, a computed is named after
  * its function and a source is `signal#<n>`.
+ * @typeParam S - Signal type.
+ * @param target - Signal to name.
+ * @param name - Name shown in `graph` and `whyUpdated`.
  * @returns The same signal.
  */
 export function label<S extends ReadonlySignal<unknown>>(target: S, name: string): S {
@@ -77,10 +87,15 @@ function nameOf(node: object): string {
 
 /** One node in a `graph` result. Edges refer to other entries by `id`. */
 export interface GraphEntry {
+  /** Label, function name or generated name, unique within the result. */
   readonly id: string;
+  /** What sort of node it is. */
   readonly kind: 'signal' | 'computed' | 'listener' | 'effect';
+  /** Times the value changed; 0 for listeners and effects. */
   readonly version: number;
+  /** Ids of what it reads, in read order. */
   readonly dependencies: readonly string[];
+  /** Ids of what reads it. */
   readonly subscribers: readonly string[];
 }
 
@@ -124,6 +139,8 @@ export interface UpdateReason {
  * Explain each change of a signal: after every change, report which upstream signals and
  * computeds changed since the previous one. Subscribes while active. Costs a walk of the
  * upstream graph per change, so it is for development.
+ * @param target - Signal to watch.
+ * @param report - Receives the reason after each change.
  * @returns `stop`.
  */
 export function whyUpdated(

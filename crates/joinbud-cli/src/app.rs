@@ -14,7 +14,7 @@ use std::{
 use super::native::{self, Target};
 
 const PACKAGES: &[&str] = &[
-    "signals", "di", "react", "router", "compiler", "vite", "bun",
+    "delta", "di", "react", "router", "compiler", "vite", "bun",
 ];
 /// `native-types`, `native-compat` and the compute packages are dependencies of `native`; listing
 /// them lets a local archive install pin every package of the native graph to one release.
@@ -26,7 +26,7 @@ const NATIVE_PACKAGES: &[&str] = &[
     "compiler",
     "compute",
     "resource",
-    "signals",
+    "delta",
 ];
 const NATIVE_FILES: &[(&str, &str)] = &[
     ("src/App.tsx", include_str!("../templates/native/App.tsx")),

@@ -18,7 +18,7 @@ function InvoiceTotal({ total }: { total: ReadonlySignal<number> }) {
 
 ## Rendering a list
 
-Measured on a 10,000-row list in production React ([all results](../../docs/delta/performance.md)):
+Measured on a 10,000-row list in production React ([all results](../../apps/docs/content/docs/delta/performance.md)):
 
 | Pattern                                                                         | Server render | Hydrate |  Mount | One-row update (p95) |
 | ------------------------------------------------------------------------------- | ------------: | ------: | -----: | -------------------: |

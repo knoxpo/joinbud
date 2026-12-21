@@ -1,4 +1,4 @@
-import { createReactiveScope, type ReactiveScope } from '@joinbud/signals';
+import { createReactiveScope, type ReactiveScope } from '@joinbud/delta';
 import type {
   Injector,
   InjectorOptions,

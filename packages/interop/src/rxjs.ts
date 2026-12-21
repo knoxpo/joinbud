@@ -1,4 +1,4 @@
-import type { ReadonlySignal } from '@joinbud/signals';
+import type { ReadonlySignal } from '@joinbud/delta';
 import { Observable as RxObservable } from 'rxjs';
 import { type ToObservableOptions, toObservable } from './index.js';
 

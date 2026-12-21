@@ -1,10 +1,4 @@
-import {
-  batch,
-  computed,
-  type ReadonlySignal,
-  signal,
-  type WritableSignal,
-} from '@joinbud/signals';
+import { batch, computed, type ReadonlySignal, signal, type WritableSignal } from '@joinbud/delta';
 import type { EditOptions, FormIssue, FormNode, FormStatus } from './contracts.js';
 import { memberKeys, type RuntimeShape, type Shape } from './shapes.js';
 

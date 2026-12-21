@@ -34,10 +34,10 @@
     "apps/compiled-routes": {
       "name": "joinbud-compiler-consumer-fixture",
       "dependencies": {
+        "@joinbud/delta": "workspace:*",
         "@joinbud/di": "workspace:*",
         "@joinbud/react": "workspace:*",
         "@joinbud/router": "workspace:*",
-        "@joinbud/signals": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -84,13 +84,6 @@
         "vite": "8.4.2",
       },
     },
-    "apps/delta-docs-examples": {
-      "name": "@joinbud/delta-docs-examples",
-      "version": "0.0.0",
-      "dependencies": {
-        "@joinbud/delta": "workspace:*",
-      },
-    },
     "apps/delta-react-invoice": {
       "name": "@joinbud/delta-react-invoice",
       "version": "0.0.0",
@@ -109,10 +102,16 @@
       "name": "@joinbud/docs",
       "version": "0.0.0",
       "dependencies": {
+        "@angular/core": "22.3.4",
         "@joinbud/bun": "workspace:*",
         "@joinbud/compiler": "workspace:*",
         "@joinbud/compute": "workspace:*",
         "@joinbud/decorators": "workspace:*",
+        "@joinbud/delta": "workspace:*",
+        "@joinbud/delta-angular": "workspace:*",
+        "@joinbud/delta-preact": "workspace:*",
+        "@joinbud/delta-react": "workspace:*",
+        "@joinbud/delta-vue": "workspace:*",
         "@joinbud/devtools": "workspace:*",
         "@joinbud/di": "workspace:*",
         "@joinbud/forms": "workspace:*",
@@ -127,7 +126,6 @@
         "@joinbud/react": "workspace:*",
         "@joinbud/resource": "workspace:*",
         "@joinbud/router": "workspace:*",
-        "@joinbud/signals": "workspace:*",
         "@joinbud/ssr": "workspace:*",
         "@joinbud/store": "workspace:*",
         "@joinbud/vite": "workspace:*",
@@ -136,9 +134,13 @@
         "fumadocs-core": "16.20.4",
         "fumadocs-ui": "16.20.4",
         "lucide-react": "1.92.0",
+        "preact": "11.3.0",
+        "preact-render-to-string": "6.8.4",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "react-router": "8.5.4",
+        "rxjs": "7.8.2",
+        "vue": "3.5.48",
       },
       "devDependencies": {
         "@microsoft/tsdoc": "0.17.1",
@@ -182,9 +184,9 @@
       "name": "@joinbud/ownership-fixture",
       "version": "0.0.0",
       "dependencies": {
+        "@joinbud/delta": "workspace:*",
         "@joinbud/di": "workspace:*",
         "@joinbud/react": "workspace:*",
-        "@joinbud/signals": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -197,8 +199,8 @@
       "name": "@joinbud/rsc-fixture",
       "version": "0.0.0",
       "dependencies": {
+        "@joinbud/delta": "workspace:*",
         "@joinbud/di": "workspace:*",
-        "@joinbud/signals": "workspace:*",
         "@joinbud/ssr": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -216,8 +218,8 @@
       "name": "@joinbud/streaming-fixture",
       "version": "0.0.0",
       "dependencies": {
+        "@joinbud/delta": "workspace:*",
         "@joinbud/di": "workspace:*",
-        "@joinbud/signals": "workspace:*",
         "@joinbud/ssr": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -256,8 +258,8 @@
       "name": "@joinbud/compute",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/delta": "workspace:*",
         "@joinbud/resource": "workspace:*",
-        "@joinbud/signals": "workspace:*",
       },
     },
     "packages/decorators": {
@@ -276,11 +278,11 @@
     },
     "packages/delta": {
       "name": "@joinbud/delta",
-      "version": "0.0.0",
+      "version": "0.4.0",
     },
     "packages/delta-angular": {
       "name": "@joinbud/delta-angular",
-      "version": "0.0.0",
+      "version": "0.4.0",
       "devDependencies": {
         "@angular/common": "22.3.4",
         "@angular/compiler": "22.3.4",
@@ -298,7 +300,7 @@
     },
     "packages/delta-preact": {
       "name": "@joinbud/delta-preact",
-      "version": "0.0.0",
+      "version": "0.4.0",
       "devDependencies": {
         "@joinbud/delta": "workspace:*",
         "preact": "11.3.0",
@@ -311,7 +313,7 @@
     },
     "packages/delta-react": {
       "name": "@joinbud/delta-react",
-      "version": "0.0.0",
+      "version": "0.4.0",
       "devDependencies": {
         "@joinbud/delta": "workspace:*",
         "@types/react": "19.3.3",
@@ -327,7 +329,7 @@
     },
     "packages/delta-vue": {
       "name": "@joinbud/delta-vue",
-      "version": "0.0.0",
+      "version": "0.4.0",
       "devDependencies": {
         "@joinbud/delta": "workspace:*",
         "vue": "3.5.48",
@@ -349,14 +351,14 @@
       "version": "0.4.0",
       "dependencies": {
         "@joinbud/decorators": "workspace:*",
-        "@joinbud/signals": "workspace:*",
+        "@joinbud/delta": "workspace:*",
       },
     },
     "packages/forms": {
       "name": "@joinbud/forms",
       "version": "0.4.0",
       "dependencies": {
-        "@joinbud/signals": "workspace:*",
+        "@joinbud/delta": "workspace:*",
         "@standard-schema/spec": "1.1.0",
       },
       "devDependencies": {
@@ -381,7 +383,7 @@
       "name": "@joinbud/interop",
       "version": "0.4.0",
       "dependencies": {
-        "@joinbud/signals": "workspace:*",
+        "@joinbud/delta": "workspace:*",
       },
       "devDependencies": {
         "rxjs": "7.8.2",
@@ -490,8 +492,8 @@
       "name": "@joinbud/react",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/delta": "workspace:*",
         "@joinbud/di": "workspace:*",
-        "@joinbud/signals": "workspace:*",
       },
       "devDependencies": {
         "@joinbud/router": "workspace:*",
@@ -511,7 +513,7 @@
       "version": "0.4.0",
       "dependencies": {
         "@joinbud/decorators": "workspace:*",
-        "@joinbud/signals": "workspace:*",
+        "@joinbud/delta": "workspace:*",
       },
     },
     "packages/router": {
@@ -546,7 +548,7 @@
       "name": "@joinbud/store",
       "version": "0.4.0",
       "dependencies": {
-        "@joinbud/signals": "workspace:*",
+        "@joinbud/delta": "workspace:*",
       },
     },
     "packages/vite": {
@@ -794,8 +796,6 @@
     "@joinbud/delta-angular": ["@joinbud/delta-angular@workspace:packages/delta-angular"],
 
     "@joinbud/delta-angular-invoice": ["@joinbud/delta-angular-invoice@workspace:apps/delta-angular-invoice"],
-
-    "@joinbud/delta-docs-examples": ["@joinbud/delta-docs-examples@workspace:apps/delta-docs-examples"],
 
     "@joinbud/delta-preact": ["@joinbud/delta-preact@workspace:packages/delta-preact"],
 

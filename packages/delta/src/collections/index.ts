@@ -29,20 +29,39 @@ import { extreme, limit, sortBy } from './ordered.js';
 export type { Group, Key, RecordChange } from './core.js';
 export { type Joined, joinKey } from './join.js';
 
-/** Net row changes between two committed states of one collection. */
+/**
+ * Net row changes between two committed states of one collection.
+ * @typeParam D - Change type.
+ */
 export interface ChangeSet<D> {
+  /** Revision the changes start from. */
   readonly fromRevision: number;
+  /** Revision the changes lead to. */
   readonly toRevision: number;
+  /** Net change per key, at most one per key. */
   readonly changes: readonly D[];
 }
 
-/** Aggregates of a grouped collection: one row per group, keyed by the group. */
+/**
+ * Aggregates of a grouped collection: one row per group, keyed by the group.
+ * @typeParam T - Row type.
+ * @typeParam G - Group key type.
+ */
 export interface Grouped<T, G extends Key> {
-  /** Row count and exact safe-integer total per group; an overflowed total is `NaN`. */
+  /**
+   * Row count and exact safe-integer total per group; an overflowed total is `NaN`.
+   * @param contribution - A row's addend.
+   */
   sum(contribution: (row: T) => number): ReadonlyCollection<Group<G, number>, G>;
-  /** Row count and `bigint` total per group. */
+  /**
+   * Row count and `bigint` total per group.
+   * @param contribution - A row's addend.
+   */
   sumBig(contribution: (row: T) => bigint): ReadonlyCollection<Group<G, bigint>, G>;
-  /** Row count and floating-point total per group. See `ReadonlyCollection.sumFloat`. */
+  /**
+   * Row count and floating-point total per group. See `ReadonlyCollection.sumFloat`.
+   * @param contribution - A row's addend.
+   */
   sumFloat(contribution: (row: T) => number): ReadonlyCollection<Group<G, number>, G>;
   /** Row count per group; `value` is 0. */
   count(): ReadonlyCollection<Group<G, number>, G>;
@@ -52,63 +71,125 @@ export interface Grouped<T, G extends Key> {
  * A live keyed view. Operators return further views maintained row by row; each belongs to
  * the scope running when it was created, or lives until `dispose()`.
  * Selectors and predicates must be pure functions of the row.
+ * @typeParam T - Row type.
+ * @typeParam K - Key type.
  */
 export interface ReadonlyCollection<T, K extends Key> {
   /** Row count. */
   readonly size: ReadonlySignal<number>;
   /** Tracked array of rows; the same array until a row changes. O(n) to rebuild; do not mutate. */
   readonly snapshot: ReadonlySignal<readonly T[]>;
-  /** Untracked read of one row. */
+  /**
+   * Untracked read of one row.
+   * @param key - Key of the row.
+   */
   get(key: K): T | undefined;
-  /** Tracked read of one row; `undefined` while absent. */
+  /**
+   * Tracked read of one row; `undefined` while absent.
+   * @param key - Key of the row.
+   */
   row(key: K): ReadonlySignal<T | undefined>;
-  /** Tracked read of one property of one row. */
+  /**
+   * Tracked read of one property of one row.
+   * @typeParam P - Property name.
+   * @param key - Key of the row.
+   * @param property - Property to read.
+   */
   field<P extends keyof T>(key: K, property: P): ReadonlySignal<T[P] | undefined>;
   /**
    * Be told, after the outermost batch, that one key's row changed, appeared or left; read it
    * with `get(key)`. The cheapest per-row subscription: no signal is created for the row.
    * For adapters and long lists; `row(key)` is the signal to use in computeds and effects.
+   * @param key - Key of the row.
+   * @param notify - Called after each change to the row.
    * @returns Idempotent unsubscribe.
    */
   subscribeRow(key: K, notify: () => void): () => void;
-  /** Net changes per key after each outermost batch. */
+  /**
+   * Net changes per key after each outermost batch.
+   * @param listener - Receives each change set.
+   * @returns Idempotent unsubscribe.
+   */
   subscribeDelta(listener: (changes: ChangeSet<RecordChange<T, K>>) => void): () => void;
-  /** Rows satisfying `predicate`, in the order they entered the view. */
+  /**
+   * Rows satisfying `predicate`, in the order they entered the view.
+   * @param predicate - Whether a row is kept.
+   */
   filter(predicate: (row: T) => boolean): ReadonlyCollection<T, K>;
-  /** One projected row per row, under the same key. */
+  /**
+   * One projected row per row, under the same key.
+   * @typeParam U - Projected row type.
+   * @param project - Pure projection of a row.
+   */
   map<U>(project: (row: T) => U): ReadonlyCollection<U, K>;
   /** Row count; the same signal as `size`. */
   count(): ReadonlySignal<number>;
-  /** Exact safe-integer total, 0 when empty. Reading it throws a RangeError on overflow. */
+  /**
+   * Exact safe-integer total, 0 when empty. Reading it throws a RangeError on overflow.
+   * @param contribution - A row's addend.
+   */
   sum(contribution: (row: T) => number): ReadonlySignal<number>;
-  /** `bigint` total, 0n when empty. */
+  /**
+   * `bigint` total, 0n when empty.
+   * @param contribution - A row's addend.
+   */
   sumBig(contribution: (row: T) => bigint): ReadonlySignal<bigint>;
-  /** Total divided by count, `null` when empty. */
+  /**
+   * Total divided by count, `null` when empty.
+   * @param contribution - A row's addend.
+   */
   average(contribution: (row: T) => number): ReadonlySignal<number | null>;
   /**
    * Floating-point total: plain addition and subtraction, recomputed from every row each
    * 65,536 changes. Close to, never bit-identical with, a fresh `reduce`; non-finite
    * contributions make it non-finite.
+   * @param contribution - A row's addend.
    */
   sumFloat(contribution: (row: T) => number): ReadonlySignal<number>;
-  /** Smallest selected value, `null` when empty. Removing the only smallest row rescans. */
+  /**
+   * Smallest selected value, `null` when empty. Removing the only smallest row rescans.
+   * @typeParam V - Selected value type.
+   * @param selector - A row's value to compare.
+   */
   min<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;
-  /** Largest selected value, `null` when empty. */
+  /**
+   * Largest selected value, `null` when empty.
+   * @typeParam V - Selected value type.
+   * @param selector - A row's value to compare.
+   */
   max<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;
-  /** Group rows by a primitive key. */
+  /**
+   * Group rows by a primitive key.
+   * @typeParam G - Group key type.
+   * @param group - A row's group key.
+   */
   groupBy<G extends Key>(group: (row: T) => G): Grouped<T, G>;
-  /** One row per distinct selected value, with the number of rows that have it. */
+  /**
+   * One row per distinct selected value, with the number of rows that have it.
+   * @typeParam V - Selected value type.
+   * @param selector - A row's value.
+   */
   distinct<V extends Key>(selector: (row: T) => V): ReadonlyCollection<Group<V, number>, V>;
   /**
    * The same rows in `compare` order; ties are broken by key. `snapshot()` follows the order.
    * @param compare - Pure total order: negative when `left` sorts first.
    */
   sortBy(compare: (left: T, right: T) => number): ReadonlyCollection<T, K>;
-  /** `count` rows starting at `offset` of a sorted view. Reading it on an unsorted one throws. */
+  /**
+   * `count` rows starting at `offset` of a sorted view. Reading it on an unsorted one throws.
+   * @param count - Rows to keep.
+   * @param offset - Rows to skip first. Defaults to 0.
+   */
   limit(count: number, offset?: number): ReadonlyCollection<T, K>;
   /**
    * Inner equijoin: one row per pair with equal join values, keyed by `joinKey(leftKey, rightKey)`.
    * Repeated join values multiply.
+   * @typeParam R - Row type of the other collection.
+   * @typeParam RK - Key type of the other collection.
+   * @typeParam J - Join value type.
+   * @param other - Collection to join with.
+   * @param on - Join value of a row here.
+   * @param otherOn - Join value of a row in `other`.
    */
   join<R, RK extends Key, J extends Key>(
     other: ReadonlyCollection<R, RK>,
@@ -118,6 +199,12 @@ export interface ReadonlyCollection<T, K extends Key> {
   /**
    * Left equijoin: as `join`, plus one row with `right: undefined`, keyed by `joinKey(leftKey)`,
    * for each row here without a match.
+   * @typeParam R - Row type of the other collection.
+   * @typeParam RK - Key type of the other collection.
+   * @typeParam J - Join value type.
+   * @param other - Collection to join with.
+   * @param on - Join value of a row here.
+   * @param otherOn - Join value of a row in `other`.
    */
   leftJoin<R, RK extends Key, J extends Key>(
     other: ReadonlyCollection<R, RK>,
@@ -128,21 +215,46 @@ export interface ReadonlyCollection<T, K extends Key> {
   dispose(): void;
 }
 
-/** A collection that owns its rows. Keys are extracted from rows and never change. */
+/**
+ * A collection that owns its rows. Keys are extracted from rows and never change.
+ * @typeParam T - Row type.
+ * @typeParam K - Key type.
+ */
 export interface WritableCollection<T, K extends Key> extends ReadonlyCollection<T, K> {
-  /** Add a row; an existing key is an error. */
+  /**
+   * Add a row; an existing key is an error.
+   * @param row - Row to add.
+   */
   insert(row: T): void;
-  /** Add or replace a row. */
+  /**
+   * Add or replace a row.
+   * @param row - Row to write.
+   */
   upsert(row: T): void;
-  /** Replace an existing row; a missing key or a different extracted key is an error. */
+  /**
+   * Replace an existing row; a missing key or a different extracted key is an error.
+   * @param key - Key of the row.
+   * @param row - Replacement row.
+   */
   replace(key: K, row: T): void;
-  /** Shallow-merge into an existing row. */
+  /**
+   * Shallow-merge into an existing row.
+   * @param key - Key of the row.
+   * @param changes - Properties to set.
+   */
   patch(key: K, changes: Partial<T>): void;
-  /** Remove a row. @returns Whether it existed. */
+  /**
+   * Remove a row.
+   * @param key - Key of the row.
+   * @returns Whether it existed.
+   */
   remove(key: K): boolean;
   /** Remove every row. */
   clear(): void;
-  /** Become exactly `rows`. All rows are validated before any change is applied. */
+  /**
+   * Become exactly `rows`. All rows are validated before any change is applied.
+   * @param rows - The new rows.
+   */
   replaceAll(rows: Iterable<T>): void;
 }
 

@@ -4,7 +4,7 @@ import {
   type ResourceTransferPolicy,
   resource,
 } from '@joinbud/resource';
-import type { ReactiveScope } from '@joinbud/signals';
+import type { ReactiveScope } from '@joinbud/delta';
 import { type ComputeCallOptions, onComputeGeneration } from './index.js';
 
 /**

@@ -14,7 +14,6 @@
     "signals",
     "preact"
   ],
-  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -42,5 +41,9 @@
     "README.md",
     "LICENSE-MIT",
     "LICENSE-APACHE"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

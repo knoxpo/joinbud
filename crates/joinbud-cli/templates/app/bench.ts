@@ -1,4 +1,4 @@
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 
 const rounds = 8,
   updates = 10000,

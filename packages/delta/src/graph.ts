@@ -9,13 +9,19 @@ export interface SubscribeOptions {
   emitInitial?: boolean;
 }
 
-/** Options shared by sources and derived values. */
+/**
+ * Options shared by sources and derived values.
+ * @typeParam T - Signal value.
+ */
 export interface SignalOptions<T> {
   /** Pure, synchronous comparison; equal values publish nothing. Defaults to `Object.is`. */
   equal?: (previous: T, next: T) => boolean;
 }
 
-/** A tracked read with untracked and subscribed access. */
+/**
+ * A tracked read with untracked and subscribed access.
+ * @typeParam T - Signal value.
+ */
 export interface ReadonlySignal<T> {
   /** Read the value and record a dependency in the surrounding computation. */
   (): T;
@@ -30,11 +36,20 @@ export interface ReadonlySignal<T> {
   subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;
 }
 
-/** A source value that can be replaced. */
+/**
+ * A source value that can be replaced.
+ * @typeParam T - Signal value.
+ */
 export interface WritableSignal<T> extends ReadonlySignal<T> {
-  /** Replace the value. Call as a method: `count.set(1)`. */
+  /**
+   * Replace the value. Call as a method: `count.set(1)`.
+   * @param value - New value.
+   */
   set(value: T): void;
-  /** Replace the value with a function of the current one. */
+  /**
+   * Replace the value with a function of the current one.
+   * @param updater - Receives the current value and returns the next.
+   */
   update(updater: (previous: T) => T): void;
   /** A view of this signal without the write methods; the same view on every call. */
   asReadonly(): ReadonlySignal<T>;
@@ -726,6 +741,76 @@ export function observe(source: ReadonlySignal<unknown>, notify: () => void): ()
 }
 
 /**
+ * One evaluation's reads, kept without subscribing until the consumer commits.
+ * @typeParam T - Value the evaluation returned.
+ */
+export interface ReadCapture<T> {
+  /** Value produced by the evaluation. */
+  readonly value: T;
+  /** Whether every signal read still holds the value seen during the evaluation. */
+  isCurrent(): boolean;
+  /**
+   * Be told when a signal the evaluation read may have changed.
+   * @param notify - Called after the outermost batch; check `isCurrent` or evaluate again.
+   * @returns Idempotent release; the last release detaches from the graph.
+   */
+  subscribe(notify: () => void): () => void;
+}
+
+// Tracks one evaluation while detached, so a discarded render leaves nothing in the graph.
+// Attaches on the first subscriber and detaches, keeping its dependency list, on the last.
+class Capture<T> extends Listener<T> implements ReadCapture<T> {
+  readonly value: T;
+  private subscribers: (() => void)[] = [];
+  constructor(read: () => T) {
+    super(() => {}, undefined);
+    this.flags = REACTION | LISTENER;
+    deriving++;
+    try {
+      this.value = this.track(read);
+    } finally {
+      deriving--;
+    }
+  }
+  isCurrent(): boolean {
+    return !this.changed();
+  }
+  override deliver(): void {
+    if (!(this.flags & LIVE)) return;
+    this.flags &= ~STALE;
+    for (const notify of this.subscribers.slice()) notify();
+  }
+  subscribe = (notify: () => void): (() => void) => {
+    this.subscribers.push(notify);
+    if (this.subscribers.length === 1) {
+      this.flags |= LIVE;
+      for (let link = this.deps; link; link = link.nextDep) subscribe(link);
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.subscribers.splice(this.subscribers.indexOf(notify), 1);
+      if (this.subscribers.length) return;
+      this.flags &= ~LIVE;
+      for (let link = this.deps; link; link = link.nextDep) unsubscribe(link);
+    };
+  };
+}
+
+/**
+ * Evaluate a pure calculation and record the signals it reads, without subscribing to them.
+ * What a renderer needs: a render attempt that React throws away costs nothing, and one it
+ * commits subscribes afterwards. Writing a signal inside `read` throws.
+ * @typeParam T - Value the calculation returns.
+ * @param read - Synchronous calculation; its signal reads are recorded.
+ * @returns The value, a freshness test and a deferred subscription.
+ */
+export function captureReads<T>(read: () => T): ReadCapture<T> {
+  return new Capture(read);
+}
+
+/**
  * A source signal without write methods, for a value its creator alone may change through
  * `poke`. One closure and one node: what a collection keeps per observed row. Internal.
  */
@@ -793,6 +878,7 @@ export function onLiveness<T>(target: ReadonlySignal<T>, watcher: (live: boolean
 
 /** What `inspect` in devtools reports about one signal. */
 export interface Inspection {
+  /** A source signal or a computed. */
   readonly kind: 'signal' | 'computed';
   /** Times the value has changed. */
   readonly version: number;
@@ -810,6 +896,7 @@ export interface Inspection {
 
 /** One node of the graph as devtools sees it. Internal: `devtools.ts`. */
 export interface GraphNode {
+  /** What sort of node it is. */
   readonly kind: 'signal' | 'computed' | 'listener' | 'effect';
   /** A computed's function name, when it has one. */
   readonly name: string;

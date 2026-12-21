@@ -8,8 +8,10 @@ export {
 } from './derive.js';
 export {
   batch,
+  captureReads,
   computed,
   observe,
+  type ReadCapture,
   type ReadonlySignal,
   type SignalOptions,
   type SubscribeOptions,

@@ -1,12 +1,22 @@
 import { computed, type ReadonlySignal, signal, untracked, type WritableSignal } from './graph.js';
 
-/** The source and value a linked signal held before its source changed. */
+/**
+ * The source and value a linked signal held before its source changed.
+ * @typeParam S - Source value.
+ * @typeParam T - Linked value.
+ */
 export interface LinkedPrevious<S, T> {
+  /** The previous source value. */
   source: S;
+  /** The linked value held for that source. */
   value: T;
 }
 
-/** Source and reset policy of a linked signal. */
+/**
+ * Source and reset policy of a linked signal.
+ * @typeParam S - Source value.
+ * @typeParam T - Linked value.
+ */
 export interface LinkedSignalOptions<S, T> {
   /** Tracked read; a changed result resets the linked value. */
   source: () => S;
@@ -93,9 +103,21 @@ function sameItems(left: readonly unknown[], right: readonly unknown[]): boolean
   return left.length === right.length && left.every((item, index) => Object.is(item, right[index]));
 }
 
-/** Read several signals as one tuple that keeps its identity while every item is unchanged. */
+/**
+ * Read several signals as one tuple that keeps its identity while every item is unchanged.
+ * @typeParam T - Tuple of values.
+ * @param sources - One tracked read per item.
+ * @returns A read-only signal of the tuple.
+ */
 export function combine<const T extends readonly unknown[]>(sources: Sources<T>): ReadonlySignal<T>;
-/** Project several signals into one value; `project` receives the tuple, as in @joinbud/signals. */
+/**
+ * Project several signals into one value; `project` receives the tuple, as in `@joinbud/signals`.
+ * @typeParam T - Tuple of values.
+ * @typeParam R - Projection.
+ * @param sources - One tracked read per item.
+ * @param project - Pure projection of the tuple.
+ * @returns A read-only signal of the projection.
+ */
 export function combine<const T extends readonly unknown[], R>(
   sources: Sources<T>,
   project: (values: T) => R,

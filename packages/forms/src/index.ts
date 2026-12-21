@@ -1,4 +1,4 @@
-import { batch, computed, signal } from '@joinbud/signals';
+import { batch, computed, signal } from '@joinbud/delta';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type {
   FormActions,

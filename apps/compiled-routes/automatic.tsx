@@ -1,7 +1,7 @@
 'use client';
 
 import { inject as resolveService } from '@joinbud/di';
-import { computed, signal as state } from '@joinbud/signals';
+import { computed, signal as state } from '@joinbud/delta';
 import { alternate, type CounterProps, primary, titleKey } from './shared';
 // A non-ASCII prefix verifies that native byte offsets reach the right TypeScript positions. 🍎
 export function Automatic({ label, second, suspend }: CounterProps) {

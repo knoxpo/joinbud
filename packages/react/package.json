@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@joinbud/di": "workspace:*",
-    "@joinbud/signals": "workspace:*"
+    "@joinbud/delta": "workspace:*"
   },
   "peerDependencies": {
     "react": "19.3.1",

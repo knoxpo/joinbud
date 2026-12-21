@@ -56,6 +56,10 @@ export function toVueRef<T>(source: ReadonlySignal<T>): Readonly<Ref<T>> {
 /**
  * A read-only Vue ref of one collection row, `undefined` while absent. A map entry per row,
  * no signal per row: the ref for the rows of a list.
+ * @typeParam T - Row type.
+ * @typeParam K - Key type.
+ * @param source - A Delta collection.
+ * @param key - Key of the row.
  */
 export function toVueRow<T, K extends Key>(
   source: ReadonlyCollection<T, K>,

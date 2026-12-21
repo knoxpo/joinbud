@@ -1,6 +1,6 @@
 # ADR-33: Delta integration with JoinBud, and release readiness
 
-- Status: Accepted (owner decisions of 21 December 2026, recorded in §3). Publication waits on trademark clearance.
+- Status: Accepted (owner decisions of 21 December 2026, §3; revised 22 December 2026, §5). Delta is published with the framework, and the framework runs on Delta.
 - Scope: `@joinbud/delta` and its adapters, `@joinbud/signals`, `@joinbud/store`, `@joinbud/react`
 - Source: Delta PRD §0.1, §12, M7, D-10, D-15
 - Related: [ADR-26](ADR-26-delta-standalone-kernel.md) (Delta is a separate kernel), [ledger](../specification/delta-ledger.md)
@@ -15,7 +15,7 @@ Evidence:
   - `captureSignalReads`, which Delta does not export and `@joinbud/react` needs for `useRenderValue`;
   - one test that reads `@joinbud/signals`' private node layout.
     Two real API mismatches found by this run were fixed in Delta before this record: `combine`'s projection now receives the tuple, and a batch whose callback and listeners both throw now reports both as an `AggregateError` instead of dropping the listeners' errors.
-- **Speed.** Median over 15 kernel workloads as a multiple of alien-signals ([performance](../delta/performance.md)): Delta about 0.8× on JavaScriptCore and 1.2× on V8; `@joinbud/signals` about 1.25× and 1.5×.
+- **Speed.** Median over 15 kernel workloads as a multiple of alien-signals ([performance](../../apps/docs/content/docs/delta/performance.md)): Delta about 0.8× on JavaScriptCore and 1.2× on V8; `@joinbud/signals` about 1.25× and 1.5×.
 - **Size.** Delta's scalar entry is about 2.6 KB gzipped.
 
 Options:
@@ -49,7 +49,7 @@ Not done, and what each would take:
 
 1. **Publication: after a trademark check.** A first screen is in §4. It does not clear the name; it is the basis for asking a trademark attorney.
 2. **Version: the shared version.** Delta's five packages and the `delta-analysis` crate carry the repository's single version (now 0.4.0) and are bumped with everything else by `scripts/release.ts version`. Setting the crate's version also fixed `scripts/release.ts check`, which had failed since M6 because the crate was at 0.0.0.
-3. **`@joinbud/signals` and Delta stay separate (option C).** No bridge between the two graphs. Later, `@joinbud/signals` is deprecated and Delta becomes JoinBud's reactive core. Before that deprecation: Delta needs a render-time read capture to replace `captureSignalReads` for `@joinbud/react`; detached `set` is either added to Delta or listed as a breaking change; the whole JoinBud suite (forms, router, resources) runs on Delta; and a migration guide ([docs/delta/migration.md](../delta/migration.md)) is published with the deprecation. That is a separate decision record when it starts.
+3. **`@joinbud/signals` and Delta stay separate (option C).** No bridge between the two graphs. Later, `@joinbud/signals` is deprecated and Delta becomes JoinBud's reactive core. Before that deprecation: Delta needs a render-time read capture to replace `captureSignalReads` for `@joinbud/react`; detached `set` is either added to Delta or listed as a breaking change; the whole JoinBud suite (forms, router, resources) runs on Delta; and a migration guide ([the migration guide](../../apps/docs/content/docs/delta/migration.md)) is published with the deprecation. That is a separate decision record when it starts.
 4. **`transaction` ships, marked experimental**: `@experimental` in its API documentation, "Experimental" in the guides and the changelog entry, with the known limit stated.
 
 ## 4. Trademark screen (not legal advice)
@@ -68,5 +68,13 @@ Decisions taken (§3):
 2. Shared version: done.
 3. Separate now, `@joinbud/signals` deprecated later.
 4. `transaction` ships as experimental.
+
+## 5. Revised decisions (22 December 2026)
+
+The owner revised decisions 1 and 3:
+
+1. **Publication: now, with the framework.** The trademark gate is dropped. Delta's five packages are no longer `private`, are released with every other package by `scripts/release.ts`, and the docs carry no preview notice. The §4 screen still stands as a known risk; "JoinBud Delta" stays the public name.
+2. **The framework runs on Delta (option A, without a compatibility wrapper).** `@joinbud/store`, `di`, `react`, `forms`, `resource`, `interop` and `compute` import `@joinbud/delta`. Delta gained `captureReads`, the render-time read capture `@joinbud/react` needs in place of `captureSignalReads`. Detached `set` is not added: it is a breaking change for code that destructured `set`. The compiler recognises `signal` and `computed` from either package. The CLI scaffolds Delta.
+   `@joinbud/signals` is now `private`: not released, not documented, not in templates. It stays in the repository only as a baseline in Delta's benchmarks, and a later record can delete it.
 
 The steps for a release are in [docs/delta/release.md](../delta/release.md).

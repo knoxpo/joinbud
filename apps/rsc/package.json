@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@joinbud/di": "workspace:*",
-    "@joinbud/signals": "workspace:*",
+    "@joinbud/delta": "workspace:*",
     "@joinbud/ssr": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",

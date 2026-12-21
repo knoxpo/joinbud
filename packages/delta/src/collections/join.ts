@@ -1,13 +1,24 @@
 // Indexed equijoin of the collection engine. Like core.ts: no reactivity.
 import { type Key, type RecordChange, Table } from './core.js';
 
-/** One joined pair. `right` is undefined for a left-join row with no match. */
+/**
+ * One joined pair. `right` is undefined for a left-join row with no match.
+ * @typeParam L - Left row type.
+ * @typeParam R - Right row type.
+ */
 export interface Joined<L, R> {
+  /** Row from the left collection. */
   readonly left: L;
+  /** Matching row from the right collection, if any. */
   readonly right: R | undefined;
 }
 
-/** Composite identity of a joined row: both row keys, or the left key alone for a placeholder. */
+/**
+ * Composite identity of a joined row: both row keys, or the left key alone for a placeholder.
+ * @param left - Key of the left row.
+ * @param right - Key of the right row; omitted for a placeholder.
+ * @returns The joined row's key.
+ */
 export function joinKey(left: Key, right?: Key): string {
   return JSON.stringify(right === undefined ? [left] : [left, right]);
 }

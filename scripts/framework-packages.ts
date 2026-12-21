@@ -26,7 +26,7 @@ export const documentedNativePackages = [
   'native-vite',
 ];
 
-/** Packages whose exports the API reference documents. */
+/** Packages whose exports the API reference documents: every released one with an API. */
 export function documentedPackageNames(directory: string): string[] {
   return frameworkPackageNames(directory).filter((name) => !commandOnlyPackages.has(name));
 }

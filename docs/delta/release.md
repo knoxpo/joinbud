@@ -1,12 +1,12 @@
 # Releasing Delta
 
-Delta's packages are `private`, so `scripts/release.ts` and the docs site skip them, until the name is cleared ([ADR-33](../decisions/ADR-33-delta-integration-and-release.md)). They already carry the shared version.
+Delta's packages are released with every other package, at the shared version ([ADR-33 §5](../decisions/ADR-33-delta-integration-and-release.md)). The framework packages depend on `@joinbud/delta`, so a framework release always ships Delta.
 
 ## Before
 
-- [ ] Trademark clearance of "JoinBud Delta" by a trademark attorney ([ADR-33 §4](../decisions/ADR-33-delta-integration-and-release.md)). Until then, never "Delta" alone in public material.
+- [x] Trademark: the owner dropped the clearance gate (ADR-33 §5). Use "JoinBud Delta" in public material, never "Delta" alone.
 - [x] Version: the packages and the `delta-analysis` crate carry the shared version.
-- [x] Integration: separate from `@joinbud/signals`, no bridge.
+- [x] Integration: the framework runs on Delta; `@joinbud/signals` is private (ADR-33 §5).
 - [x] `transaction` ships, marked experimental.
 - [ ] `bun run test` passes, browser checks included (Chrome or `CHROME_PATH`).
 - [ ] `bun scripts/delta/pack-smoke.ts` passes.
@@ -15,10 +15,8 @@ Delta's packages are `private`, so `scripts/release.ts` and the docs site skip t
 
 ## Release
 
-1. Remove `"private": true` from `packages/delta`, `delta-react`, `delta-angular`, `delta-preact` and `delta-vue`. They already carry the shared version, and `bun scripts/release.ts version <next>` bumps them with every other package.
-2. Move the guides into the docs site: `docs/delta/*.md` into `apps/docs/content/docs/delta/`, add a "Delta" module to `apps/docs/content/docs/meta.json`, and move `apps/delta-docs-examples/*.ts` into `apps/docs/examples` so `examples:check` covers them.
-3. Add the entry below under `## Unreleased` in `CHANGELOG.md`.
-4. Follow [releasing.md](../releasing.md) from "Cut a release".
+1. Add the entry below under `## Unreleased` in `CHANGELOG.md` (already done for the first release).
+2. Follow [releasing.md](../releasing.md) from "Cut a release".
 
 ## Changelog entry
 
@@ -28,4 +26,6 @@ Delta's packages are `private`, so `scripts/release.ts` and the docs site skip t
 - New: `@joinbud/delta`, a reactive computation engine with no dependencies. Signals, `computed`, `batch`, `effect` and `watch` owned by explicit scopes, `linkedSignal`, `combine`, `mergeSignals`, `select` and `observe`. Subpaths: `/collections` (keyed collections whose `filter`, `map`, `sum`, `count`, `average`, `groupBy`, `distinct`, `min`, `max`, `sortBy`, `limit`, `join` and `leftJoin` are maintained one changed row at a time, with exact integer sums), `/store` (field handles), `/atoms`, `/resources`, `/devtools` (`inspect`, `trace`, `graph`, `whyUpdated`) and an experimental `/transaction`. See [Delta](https://joinbud.knoxpo.com/docs/delta/).
 - New: `@joinbud/delta-react`, `@joinbud/delta-preact`, `@joinbud/delta-vue` and `@joinbud/delta-angular` read Delta signals and collection rows in each framework, render on the server without subscribing and hydrate. `fromAngularSignal` feeds Angular signals into Delta.
 - New: `joinbud delta explain` reports collection operators created inside computeds, selectors that read signals, async computeds and writes inside computeds, and explains each computed's dependencies.
+- Changed: `@joinbud/store`, `di`, `react`, `forms`, `resource`, `interop` and `compute` run on `@joinbud/delta`. Breaking: a destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope. `@joinbud/signals` is no longer published; import from `@joinbud/delta`.
+- New: `captureReads` in `@joinbud/delta`, the render-time read capture `@joinbud/react` uses.
 ```

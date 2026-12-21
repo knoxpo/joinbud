@@ -6,31 +6,63 @@ export type AtomGetter = <T>(atom: Atom<T> | DerivedAtom<T>) => T;
 /** Writes a writable atom in the store running the action. */
 export type AtomSetter = <T>(atom: Atom<T>, value: T) => void;
 
-/** Immutable description of a writable value. Holds no value itself. */
+/**
+ * Immutable description of a writable value. Holds no value itself.
+ * @typeParam T - Value.
+ */
 export interface Atom<T> {
+  /** Discriminant. */
   readonly kind: 'atom';
+  /** Value of each new instance. */
   readonly initial: T;
 }
-/** Immutable description of a value derived from other atoms. */
+/**
+ * Immutable description of a value derived from other atoms.
+ * @typeParam T - Value.
+ */
 export interface DerivedAtom<T> {
+  /** Discriminant. */
   readonly kind: 'derived';
+  /** Pure derivation; reads atoms through `get`. */
   readonly read: (get: AtomGetter) => T;
 }
-/** Immutable description of a write that may touch several atoms as one batch. */
+/**
+ * Immutable description of a write that may touch several atoms as one batch.
+ * @typeParam A - Arguments.
+ * @typeParam R - Result.
+ */
 export interface AtomAction<A extends unknown[], R> {
+  /** Discriminant. */
   readonly kind: 'action';
+  /** Performs the write with `get` and `set` for the running store. */
   readonly write: (context: { get: AtomGetter; set: AtomSetter }, ...args: A) => R;
 }
 
-/** Describe a writable value. Each atom store holds its own instance. */
+/**
+ * Describe a writable value. Each atom store holds its own instance.
+ * @typeParam T - Value.
+ * @param initial - Value of each new instance.
+ * @returns The descriptor.
+ */
 export function atom<T>(initial: T): Atom<T> {
   return Object.freeze({ kind: 'atom', initial });
 }
-/** Describe a derived value. It reads only atoms of the store it is bound in. */
+/**
+ * Describe a derived value. It reads only atoms of the store it is bound in.
+ * @typeParam T - Value.
+ * @param read - Pure derivation; reads atoms through `get`.
+ * @returns The descriptor.
+ */
 export function atomDerive<T>(read: (get: AtomGetter) => T): DerivedAtom<T> {
   return Object.freeze({ kind: 'derived', read });
 }
-/** Describe a multi-atom write. */
+/**
+ * Describe a multi-atom write.
+ * @typeParam A - Arguments.
+ * @typeParam R - Result.
+ * @param write - Performs the write with `get` and `set` for the running store.
+ * @returns The descriptor.
+ */
 export function atomAction<A extends unknown[], R>(
   write: (context: { get: AtomGetter; set: AtomSetter }, ...args: A) => R,
 ): AtomAction<A, R> {
@@ -39,10 +71,28 @@ export function atomAction<A extends unknown[], R>(
 
 /** Values of atom descriptors for one owner. */
 export interface AtomStore {
-  /** The signal holding this store's instance of an atom; the same signal on every call. */
+  /**
+   * The signal holding this store's instance of an atom; the same signal on every call.
+   * @typeParam T - Value.
+   * @param atom - Writable atom.
+   * @returns A writable signal.
+   */
   bind<T>(atom: Atom<T>): WritableSignal<T>;
+  /**
+   * The signal holding this store's instance of a derived atom; the same signal on every call.
+   * @typeParam T - Value.
+   * @param atom - Derived atom.
+   * @returns A read-only signal.
+   */
   bind<T>(atom: DerivedAtom<T>): ReadonlySignal<T>;
-  /** Run an action against this store inside one batch. */
+  /**
+   * Run an action against this store inside one batch.
+   * @typeParam A - Arguments.
+   * @typeParam R - Result.
+   * @param action - Action to run.
+   * @param args - Arguments passed to the action.
+   * @returns The action result.
+   */
   run<A extends unknown[], R>(action: AtomAction<A, R>, ...args: A): R;
 }
 

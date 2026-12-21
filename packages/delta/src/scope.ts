@@ -15,15 +15,22 @@ export interface ReactiveScopeOptions {
 
 /** Owns effects, watches and cleanup for one feature, request or application root. */
 export interface ReactiveScope {
-  /** Run synchronous code with this scope as the owner of new effects and watches. */
+  /**
+   * Run synchronous code with this scope as the owner of new effects and watches.
+   * @typeParam T - Callback result.
+   * @param callback - Synchronous code to run.
+   * @returns The callback result.
+   */
   run<T>(callback: () => T): T;
   /**
    * Register work that starts on activation and may return its cleanup.
+   * @param start - Starts the work; may return its cleanup.
    * @returns Removes the registration and cleans up active work.
    */
   onActivate(start: () => CleanupResult): () => void;
   /**
    * Register final cleanup, run once in reverse order on dispose.
+   * @param cleanup - Runs on dispose.
    * @returns Removes the registration.
    */
   onDispose(cleanup: () => void): () => void;

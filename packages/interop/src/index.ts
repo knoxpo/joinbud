@@ -1,4 +1,4 @@
-import { batch, computed, type ReactiveScope, type ReadonlySignal, signal } from '@joinbud/signals';
+import { batch, computed, type ReactiveScope, type ReadonlySignal, signal } from '@joinbud/delta';
 
 /** Structural observer compatible with RxJS-style subscriptions.
  * @typeParam T - Emitted value. */

@@ -277,9 +277,9 @@ async function rename(name: string) {
 
 | You need                                                                      | Use                                  | Package             |
 | ----------------------------------------------------------------------------- | ------------------------------------ | ------------------- |
-| One changing value                                                            | `signal`                             | `@joinbud/signals`  |
-| A value calculated from other signals                                         | `computed`                           | `@joinbud/signals`  |
-| A value that resets from a source but that the user can overwrite             | `linkedSignal`                       | `@joinbud/signals`  |
+| One changing value                                                            | `signal`                             | `@joinbud/delta`    |
+| A value calculated from other signals                                         | `computed`                           | `@joinbud/delta`    |
+| A value that resets from a source but that the user can overwrite             | `linkedSignal`                       | `@joinbud/delta`    |
 | State private to one mounted component, such as an open menu or a draft input | `useSignal`                          | `@joinbud/react`    |
 | A client-side object with several fields, derived values and named changes    | `store`                              | `@joinbud/store`    |
 | Many records by id                                                            | `reactiveMap`, `reactiveSet`         | `@joinbud/store`    |
@@ -305,4 +305,4 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [State and data](https://joinbud.knoxpo.com/docs/resources.md): stores, resources, actions and the HTTP client.
 - [Forms](https://joinbud.knoxpo.com/docs/forms.md), [routing](https://joinbud.knoxpo.com/docs/routing.md) and [rendering](https://joinbud.knoxpo.com/docs/rendering.md).
 - [Comparison](https://joinbud.knoxpo.com/docs/compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
-- The API reference has one page per exported symbol, for example [`signal`](https://joinbud.knoxpo.com/docs/api/signals/signal.md), [`injectable`](https://joinbud.knoxpo.com/docs/api/di/injectable.md) and [`resource`](https://joinbud.knoxpo.com/docs/api/resource/resource.md).
+- The API reference has one page per exported symbol, for example [`signal`](https://joinbud.knoxpo.com/docs/api/delta/signal.md), [`injectable`](https://joinbud.knoxpo.com/docs/api/di/injectable.md) and [`resource`](https://joinbud.knoxpo.com/docs/api/resource/resource.md).

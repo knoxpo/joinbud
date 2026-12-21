@@ -10,7 +10,7 @@ import {
   service,
   token,
 } from '@joinbud/di';
-import { effect, signal } from '@joinbud/signals';
+import { effect, signal } from '@joinbud/delta';
 
 test('A-02 owner caches, independent roots and child overrides', () => {
   const id = token<string>('key');

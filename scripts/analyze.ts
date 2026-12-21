@@ -19,7 +19,7 @@ const assets = apps.flatMap((app) => {
 const inspected = inspectRuntimeDependencies([
   'apps/baseline/package.json',
   'apps/ownership/package.json',
-  'packages/signals/package.json',
+  'packages/delta/package.json',
   'packages/di/package.json',
   'packages/router/package.json',
   'apps/invoice/package.json',

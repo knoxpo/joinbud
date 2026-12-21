@@ -52,6 +52,10 @@ export function useDeltaValue<T>(source: ReadonlySignal<T>): T {
 /**
  * Read one row of a Delta collection; the hook for the rows of a list. A map entry per row,
  * no signal per row.
+ * @typeParam T - Row type.
+ * @typeParam K - Key type.
+ * @param source - A Delta collection.
+ * @param key - Key of the row.
  * @returns The row, or `undefined` while the key is absent.
  */
 export function useDeltaRow<T, K extends Key>(
@@ -65,7 +69,12 @@ export function useDeltaRow<T, K extends Key>(
   );
 }
 
-/** A signal owned by the component, created on first render. */
+/**
+ * A signal owned by the component, created on first render.
+ * @typeParam T - Value.
+ * @param initial - Value on first render; later values are ignored.
+ * @returns The same signal on every render.
+ */
 export function useDeltaSignal<T>(initial: T): WritableSignal<T> {
   return useState(() => signal(initial))[0];
 }
@@ -91,7 +100,10 @@ export function useDeltaScope(): ReactiveScope {
   return holder.scope;
 }
 
-/** Run a Delta effect while the component is mounted. The latest callback is always used. */
+/**
+ * Run a Delta effect while the component is mounted. The latest callback is always used.
+ * @param callback - Effect body; may return its cleanup.
+ */
 // biome-ignore lint/suspicious/noConfusingVoidType: void accepts callbacks that return nothing.
 export function useDeltaEffect(callback: () => void | (() => void)): void {
   const scope = useDeltaScope();

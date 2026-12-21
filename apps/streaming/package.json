@@ -12,7 +12,7 @@
     "@joinbud/ssr": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@joinbud/signals": "workspace:*"
+    "@joinbud/delta": "workspace:*"
   },
   "devDependencies": {
     "vite": "8.4.2",

@@ -1,5 +1,5 @@
 import { service, token } from '@joinbud/di';
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 export interface CounterProps {
   label: string;
   second: boolean;

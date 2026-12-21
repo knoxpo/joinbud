@@ -6,7 +6,7 @@
     "@joinbud/router": "workspace:*",
     "@joinbud/react": "workspace:*",
     "@joinbud/di": "workspace:*",
-    "@joinbud/signals": "workspace:*",
+    "@joinbud/delta": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

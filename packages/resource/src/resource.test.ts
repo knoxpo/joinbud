@@ -5,7 +5,7 @@ import {
   type ResourceTransferPolicy,
   resource,
 } from '@joinbud/resource';
-import { createReactiveScope, signal } from '@joinbud/signals';
+import { createReactiveScope, signal } from '@joinbud/delta';
 
 function deferred<T>() {
   let resolve!: (value: T) => void, reject!: (cause: Error) => void;

@@ -1,5 +1,5 @@
 import { createHotRegistry } from '@joinbud/devtools';
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 import { activity } from './activity';
 import { definition } from './editor.joinbud.ts';
 const registry = createHotRegistry({ application: 'isolated-consumer', environment: 'client' });

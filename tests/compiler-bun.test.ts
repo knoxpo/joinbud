@@ -32,7 +32,7 @@ test('Bun bundles an HTML app with compiled components, a manifest, a compiler r
     );
     writeFileSync(
       join(root, 'main.tsx'),
-      `import { computed, signal } from '@joinbud/signals';
+      `import { computed, signal } from '@joinbud/delta';
 import { token } from '@joinbud/di';
 const unused = token('private');
 export function Counter() {

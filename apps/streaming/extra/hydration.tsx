@@ -1,4 +1,4 @@
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import { createHydrationRegistry, type TransferSchema, type TransferSlot } from '@joinbud/ssr';
 import { Suspense, use, useEffect, useSyncExternalStore } from 'react';
 

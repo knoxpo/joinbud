@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@joinbud/decorators": "workspace:*",
-    "@joinbud/signals": "workspace:*"
+    "@joinbud/delta": "workspace:*"
   },
   "files": [
     "dist",

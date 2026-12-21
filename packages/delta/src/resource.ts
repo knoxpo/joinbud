@@ -6,13 +6,20 @@ export type HostAbortSignal = typeof globalThis extends { AbortSignal: { prototy
   ? S
   : { readonly aborted: boolean };
 
-/** What a resource currently holds. `value` is the last loaded value, kept while reloading. */
+/**
+ * What a resource currently holds. `value` is the last loaded value, kept while reloading.
+ * @typeParam V - Loaded value.
+ */
 export type ResourceState<V> =
   | { readonly status: 'loading'; readonly value: V | undefined; readonly error: undefined }
   | { readonly status: 'ready'; readonly value: V; readonly error: undefined }
   | { readonly status: 'error'; readonly value: V | undefined; readonly error: unknown };
 
-/** Source and loader of a resource. */
+/**
+ * Source and loader of a resource.
+ * @typeParam S - Source value.
+ * @typeParam V - Loaded value.
+ */
 export interface ResourceOptions<S, V> {
   /** Tracked read; a changed result starts a new load and cancels the one in flight. */
   source: () => S;
@@ -20,7 +27,10 @@ export interface ResourceOptions<S, V> {
   load: (source: S, context: { abortSignal: HostAbortSignal | undefined }) => V | PromiseLike<V>;
 }
 
-/** Asynchronous value on the reactive graph. */
+/**
+ * Asynchronous value on the reactive graph.
+ * @typeParam V - Loaded value.
+ */
 export interface Resource<V> {
   /** Status, last value and error as one snapshot. */
   readonly state: ReadonlySignal<ResourceState<V>>;

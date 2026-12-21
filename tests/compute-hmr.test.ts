@@ -12,7 +12,7 @@ import {
   registerCompute,
 } from '../packages/compute/dist/index.js';
 import { computeResource } from '../packages/compute/dist/resource.js';
-import { createReactiveScope } from '../packages/signals/dist/index.js';
+import { createReactiveScope } from '../packages/delta/dist/index.js';
 import { joinbud } from '../packages/vite/src/index';
 import { compileEntry, variantCrate } from './compute-build';
 

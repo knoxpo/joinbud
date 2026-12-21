@@ -115,7 +115,7 @@ impl Transform<'_> {
         };
         let api = match self.bound(&call.callee) {
             Some(("@joinbud/di", api @ ("token" | "service"))) => api,
-            Some(("@joinbud/signals", "computed")) => "computed",
+            Some(("@joinbud/signals" | "@joinbud/delta", "computed")) => "computed",
             _ => return,
         };
         let safe = match api {
@@ -209,9 +209,9 @@ impl Transform<'_> {
                 return None;
             };
             let api = match transform.bound(&c.callee)? {
-                ("@joinbud/signals", "signal") => "useSignal",
+                ("@joinbud/signals" | "@joinbud/delta", "signal") => "useSignal",
                 ("@joinbud/di", "inject") => "useInject",
-                ("@joinbud/signals", "computed") => "useState",
+                ("@joinbud/signals" | "@joinbud/delta", "computed") => "useState",
                 _ => return None,
             };
             Some((api, c))
@@ -381,7 +381,7 @@ impl<'a> Visit<'a> for RenderCalls<'_, '_> {
         };
         if matches!(
             self.transform.bound(&c.callee),
-            Some(("@joinbud/di", "inject") | ("@joinbud/signals", "signal" | "computed"))
+            Some(("@joinbud/di", "inject") | ("@joinbud/signals" | "@joinbud/delta", "signal" | "computed"))
         ) || self.transform.bound(&c.callee).is_some_and(|(_, n)| {
             n.strip_prefix("use")
                 .and_then(|s| s.chars().next())

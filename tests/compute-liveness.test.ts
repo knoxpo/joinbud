@@ -26,7 +26,7 @@ async function bundle(entry: string, library = false, transforms = false) {
     resolve: {
       alias: {
         '@joinbud/compute': runtime,
-        '@joinbud/signals': resolve(import.meta.dirname, '../packages/signals/src/index.ts'),
+        '@joinbud/delta': resolve(import.meta.dirname, '../packages/delta/src/index.ts'),
         '@joinbud/di': resolve(import.meta.dirname, '../packages/di/src/index.ts'),
       },
     },

@@ -17,7 +17,7 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import { useEffect, useState } from 'react';
 
 const orderSummary = service(() => ({ savedQuantity: signal(0), releasedDrafts: signal(0) }), {

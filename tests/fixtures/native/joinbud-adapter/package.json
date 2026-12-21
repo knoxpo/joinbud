@@ -17,7 +17,7 @@
     "@joinbud/native-react": "0.2.0",
     "@joinbud/react": "^0.2.0",
     "@joinbud/router": "^0.2.0",
-    "@joinbud/signals": "^0.2.0",
+    "@joinbud/delta": "^0.2.0",
     "react": "19.3.1"
   },
   "devDependencies": {

@@ -5,7 +5,11 @@
 /** Row identity. Strings and finite numbers; `1` and `'1'` are different keys. */
 export type Key = string | number;
 
-/** One row-level mutation. */
+/**
+ * One row-level mutation.
+ * @typeParam T - Row type.
+ * @typeParam K - Key type.
+ */
 export type RecordChange<T, K> =
   | { readonly type: 'insert'; readonly key: K; readonly current: T }
   | { readonly type: 'remove'; readonly key: K; readonly previous: T }
@@ -318,10 +322,17 @@ export function map<T, U, K extends Key>(
   });
 }
 
-/** One group of a grouped aggregate. `value` is `NaN` when a `number` total left the safe range. */
+/**
+ * One group of a grouped aggregate. `value` is `NaN` when a `number` total left the safe range.
+ * @typeParam G - Group key type.
+ * @typeParam V - Aggregate value type.
+ */
 export interface Group<G, V> {
+  /** Key shared by the group's rows. */
   readonly key: G;
+  /** Rows in the group. */
   readonly count: number;
+  /** Aggregate over the group's rows. */
   readonly value: V;
 }
 

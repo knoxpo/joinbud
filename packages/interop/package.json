@@ -31,7 +31,7 @@
     "prepack": "bun run build"
   },
   "dependencies": {
-    "@joinbud/signals": "workspace:*"
+    "@joinbud/delta": "workspace:*"
   },
   "peerDependencies": {
     "rxjs": "^7.8.2"

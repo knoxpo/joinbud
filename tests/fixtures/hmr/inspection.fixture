@@ -2,7 +2,7 @@ import { inspectRuntime } from '@joinbud/devtools';
 import { createInjector, service, inject } from '@joinbud/di';
 import { group, field, form } from '@joinbud/forms';
 import { resource } from '@joinbud/resource';
-import { createReactiveScope, signal, effect, flushEffects } from '@joinbud/signals';
+import { createReactiveScope, signal, effect, flushEffects } from '@joinbud/delta';
 export async function inspect() {
   const secret = 'redacted-counter-value';
   const input = signal(secret),

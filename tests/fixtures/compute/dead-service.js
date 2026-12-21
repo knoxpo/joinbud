@@ -2,7 +2,7 @@
 
 import { calculateAverage, calculateTotal } from 'virtual:joinbud/compute/accounting';
 import { inject, service } from '@joinbud/di';
-import { computed } from '@joinbud/signals';
+import { computed } from '@joinbud/delta';
 
 const Reports = service(() => ({ average: (values) => calculateAverage(values) }), {
   name: 'reports',

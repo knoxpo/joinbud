@@ -6,7 +6,7 @@ import {
   useSignalEffect,
   useSignalValue,
 } from '@joinbud/react';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import { Suspense, useState } from 'react';
 
 export interface Probe {

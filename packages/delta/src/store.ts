@@ -3,7 +3,10 @@ import { computed, type ReadonlySignal, signal, type WritableSignal } from './gr
 
 type Leaf = ((...args: never[]) => unknown) | Date | RegExp | Map<unknown, unknown> | Set<unknown>;
 
-/** Property paths into a plain object or array model. */
+/**
+ * Property paths into a plain object or array model.
+ * @typeParam T - Model.
+ */
 export type Path<T> = T extends Leaf
   ? never
   : T extends readonly (infer E)[]
@@ -12,7 +15,11 @@ export type Path<T> = T extends Leaf
       ? { [K in keyof T]-?: [K] | [K, ...Path<NonNullable<T[K]>>] }[keyof T]
       : never;
 
-/** The type found at a path. */
+/**
+ * The type found at a path.
+ * @typeParam T - Model.
+ * @typeParam P - Path into the model.
+ */
 export type At<T, P> = P extends [infer K, ...infer Rest]
   ? K extends keyof T
     ? Rest extends []
@@ -21,18 +28,30 @@ export type At<T, P> = P extends [infer K, ...infer Rest]
     : never
   : T;
 
-/** A structured value with reactive references to its fields. */
+/**
+ * A structured value with reactive references to its fields.
+ * @typeParam T - Plain object model.
+ */
 export interface Store<T extends object> {
   /** Tracked read of the whole value. Keeps its identity until a visible change. */
   readonly snapshot: ReadonlySignal<Readonly<T>>;
   /**
    * A reactive reference to one field. The same path returns the same handle.
    * A read through a missing parent is `undefined`; a write through one throws.
+   * @typeParam P - Path to the field.
+   * @param path - Property keys from the root to the field.
+   * @returns A writable signal of the field.
    */
   field<P extends Path<T>>(...path: P): WritableSignal<At<T, P>>;
-  /** Replace changed top-level properties as one change. No deep merge. */
+  /**
+   * Replace changed top-level properties as one change. No deep merge.
+   * @param changes - Top-level properties to set.
+   */
   patch(changes: Partial<T>): void;
-  /** Replace the whole value. */
+  /**
+   * Replace the whole value.
+   * @param next - New value.
+   */
   replace(next: T): void;
 }
 
