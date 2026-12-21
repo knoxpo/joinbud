@@ -150,7 +150,7 @@ test('A-31 across modules in a Bun build: a service every importer only injects 
   const root = scratch('bun-cross-');
   try {
     mkdirSync(join(root, 'node_modules/@joinbud'), { recursive: true });
-    for (const name of ['compute', 'di', 'signals'])
+    for (const name of ['compute', 'di', 'delta'])
       symlinkSync(join(repo, 'packages', name), join(root, 'node_modules/@joinbud', name), 'dir');
     const fixtures = join(repo, 'tests/fixtures/compute');
     for (const file of readdirSync(fixtures))

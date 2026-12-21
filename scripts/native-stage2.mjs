@@ -14,10 +14,10 @@ const out = join(root, 'dist', 'native', 'stage2');
 const fixtures = join(root, 'tests', 'fixtures', 'native');
 const bun = process.execPath;
 /** What @joinbud/native installs besides the native packages: Rust compute crate support (resource needs decorators). */
-export const computePackages = ['compiler', 'compute', 'resource', 'decorators', 'signals'];
+export const computePackages = ['compiler', 'compute', 'resource', 'decorators', 'delta'];
 const core = ['native', 'native-react', 'native-types', 'native-compat', ...computePackages];
 const packages = [...core, 'native-vite', 'native-joinbud'];
-const sdk = ['signals', 'di', 'router', 'react', 'forms'];
+const sdk = ['delta', 'di', 'router', 'react', 'forms'];
 const licenses = ['LICENSE-MIT', 'LICENSE-APACHE'];
 
 export function packedNativeEnv() {

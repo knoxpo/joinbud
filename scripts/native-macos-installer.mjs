@@ -33,7 +33,7 @@ const standalonePackages = [
   'compiler',
   'compute',
   'resource',
-  'signals',
+  'delta',
 ];
 const releasePackages = [
   ...standalonePackages,
