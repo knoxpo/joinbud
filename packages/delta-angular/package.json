@@ -1,0 +1,51 @@
+{
+  "name": "@joinbud/delta-angular",
+  "version": "0.0.0",
+  "description": "Angular bindings for @joinbud/delta: expose a Delta signal as a native Angular signal.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/delta-angular"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "signals",
+    "angular"
+  ],
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build",
+    "test:browser": "bun fixture/run.ts"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.0.0",
+    "@joinbud/delta": "workspace:*"
+  },
+  "devDependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/platform-server": "22.3.4",
+    "@joinbud/delta": "workspace:*",
+    "rxjs": "7.8.2",
+    "zone.js": "0.16.4"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ]
+}

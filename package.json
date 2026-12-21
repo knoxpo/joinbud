@@ -32,6 +32,7 @@
     "bench:signals": "bun scripts/tasks.ts bench:signals",
     "bench:signals:compare": "bun scripts/tasks.ts bench:signals:compare",
     "bench:delta": "bun scripts/tasks.ts bench:delta",
+    "test:delta:browser": "bun scripts/delta/browser-all.ts",
     "bench:signals:check": "bun scripts/tasks.ts bench:signals:check",
     "build:packages": "bun --filter './packages/*' --filter '!@joinbud/native*' build && bun --filter '@joinbud/native*' build",
     "test:react": "bun scripts/react-browser.ts",
@@ -75,6 +76,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@preact/signals-core": "1.15.0",
+    "@tanstack/db": "1.0.0-rc.1.10",
     "@types/bun": "1.4.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

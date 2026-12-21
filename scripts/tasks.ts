@@ -77,6 +77,8 @@ const tasks: Record<string, () => void> = {
     rust('test', '--workspace', '--locked');
     tasks['test:compute']();
     run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests', 'scripts');
+    // Delta adapters and examples in Chrome; DELTA_SKIP_BROWSER=1 skips them, loudly.
+    run('bun', 'scripts/delta/browser-all.ts');
   },
   'test:streaming'() {
     run('bun', 'apps/streaming/test-host.mjs');
@@ -134,6 +136,9 @@ const tasks: Record<string, () => void> = {
     run('bun', 'run', '--cwd', 'packages/delta', 'build');
     run('bun', 'benchmarks/delta/kernel.ts');
     run('bun', 'benchmarks/delta/aggregate.ts');
+    run('bun', 'benchmarks/delta/tanstack.ts');
+    run('bun', 'benchmarks/delta/memory.ts');
+    run('bun', 'benchmarks/delta/startup.ts');
     run('bun', 'benchmarks/delta/size.ts');
   },
   'routes:generate'() {
