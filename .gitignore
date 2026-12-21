@@ -11,6 +11,7 @@ test-results/
 .joinbud/
 graphify-out/
 .claude/worktrees/
+packages/decorators/native/
 packages/*/LICENSE-MIT
 packages/*/LICENSE-APACHE
 npm/*/LICENSE-MIT

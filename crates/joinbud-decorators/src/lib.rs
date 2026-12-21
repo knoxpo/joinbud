@@ -117,20 +117,41 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
                 let name = f.id.as_ref().map_or("default", |id| id.name.as_str());
                 let decorators: Vec<&str> =
                     g.decorators.iter().map(|&(s, e)| &source[s..e]).collect();
-                let call = format!(
-                    "__jbDecorate({}, [{}], {{ kind: 'function', name: '{name}', module: {module} }})",
-                    &blank[f.span.start as usize..f.span.end as usize],
-                    decorators.join(", "),
-                );
-                let text = match form {
-                    Form::Plain => format!("const {name} = {call};"),
-                    Form::Export => format!("export const {name} = {call};"),
-                    Form::Default => format!("export default {call};"),
+                // Keep every byte of the function at its original line and column, so stack
+                // traces stay right even where a bundler ignores source maps (Bun): the prefix
+                // takes the decorators' place, `export ` becomes spaces, the rest goes after.
+                let prefix = match form {
+                    Form::Plain => format!("const {name} = __jbDecorate("),
+                    Form::Export => format!("export const {name} = __jbDecorate("),
+                    Form::Default => "export default __jbDecorate(".to_owned(),
                 };
                 edits.push(Edit {
                     start: span.start,
+                    end: stmt.start,
+                    text: {
+                        let gap = &source[g.start..g.target];
+                        // Same line: the line's columns shift anyway, so add no padding.
+                        if gap.contains('\n') {
+                            prefix + &keep_lines(gap)
+                        } else {
+                            prefix
+                        }
+                    },
+                });
+                if stmt.start < f.span.start {
+                    edits.push(Edit {
+                        start: stmt.start,
+                        end: f.span.start,
+                        text: " ".repeat((f.span.start - stmt.start) as usize),
+                    });
+                }
+                edits.push(Edit {
+                    start: stmt.end,
                     end: stmt.end,
-                    text,
+                    text: format!(
+                        ", [{}], {{ kind: 'function', name: '{name}', module: {module} }});",
+                        decorators.join(", ")
+                    ),
                 });
                 lowered_any = true;
                 if let Some(id) = &f.id {
@@ -162,7 +183,7 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
             edits.push(Edit {
                 start: span.start,
                 end: span.end,
-                text: String::new(),
+                text: keep_lines(&source[g.start..g.end]),
             });
         }
     }
@@ -193,6 +214,17 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
         code,
         edits,
         diagnostics,
+    }
+}
+
+/// Blanks `text` but keeps its line breaks and the width of its last line.
+fn keep_lines(text: &str) -> String {
+    match text.rfind('\n') {
+        Some(last) => {
+            let breaks = text.matches('\n').count();
+            "\n".repeat(breaks) + &" ".repeat(text[last + 1..].chars().count())
+        }
+        None => " ".repeat(text.chars().count()),
     }
 }
 
@@ -490,3 +522,51 @@ fn group(b: &[u8], at: usize) -> Option<Group> {
         kind,
     })
 }
+
+/// [`lower`] as JSON `{edits, diagnostics}` with UTF-8 byte offsets, for the WASM and Node-API
+/// bindings, which both hand it to `packages/decorators/src/lower.ts`.
+pub fn lower_json(file: &Path, source: &str) -> String {
+    let lowered = lower(file, source);
+    let mut json = String::from("{\"edits\":[");
+    for (i, e) in lowered.edits.iter().enumerate() {
+        if i > 0 {
+            json.push(',');
+        }
+        json.push_str(&format!(
+            "{{\"start\":{},\"end\":{},\"text\":",
+            e.start, e.end
+        ));
+        json_quote(&mut json, &e.text);
+        json.push('}');
+    }
+    json.push_str("],\"diagnostics\":[");
+    for (i, d) in lowered.diagnostics.iter().enumerate() {
+        if i > 0 {
+            json.push(',');
+        }
+        json.push_str(&format!(
+            "{{\"code\":\"{}\",\"start\":{},\"end\":{},\"message\":",
+            d.code, d.span.start, d.span.end
+        ));
+        json_quote(&mut json, &d.message);
+        json.push('}');
+    }
+    json.push_str("]}");
+    json
+}
+
+fn json_quote(out: &mut String, s: &str) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm;

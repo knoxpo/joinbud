@@ -190,6 +190,7 @@
       },
       "dependencies": {
         "@joinbud/compiler": "workspace:*",
+        "@joinbud/decorators": "workspace:*",
       },
     },
     "packages/compiler": {
@@ -207,6 +208,16 @@
     "packages/decorators": {
       "name": "@joinbud/decorators",
       "version": "0.4.0",
+      "dependencies": {
+        "magic-string": "1.4.5",
+      },
+      "optionalDependencies": {
+        "@joinbud/decorators-darwin-arm64": "0.4.0",
+        "@joinbud/decorators-darwin-x64": "0.4.0",
+        "@joinbud/decorators-linux-arm64-gnu": "0.4.0",
+        "@joinbud/decorators-linux-x64-gnu": "0.4.0",
+        "@joinbud/decorators-win32-x64": "0.4.0",
+      },
     },
     "packages/devtools": {
       "name": "@joinbud/devtools",
@@ -421,6 +432,7 @@
       "version": "0.4.0",
       "dependencies": {
         "@joinbud/compiler": "workspace:*",
+        "@joinbud/decorators": "workspace:*",
         "magic-string": "1.4.5",
       },
       "peerDependencies": {

@@ -15,15 +15,33 @@
     "decorators"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/register.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./lower": {
+      "types": "./dist/lower.d.ts",
+      "import": "./dist/lower.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./bun": {
+      "types": "./dist/bun.d.ts",
+      "import": "./dist/bun.js"
+    },
+    "./bun/register": {
+      "types": "./dist/register.d.ts",
+      "import": "./dist/register.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "bun scripts/build-wasm.ts && tsc -p tsconfig.build.json",
     "prepack": "bun run build"
   },
   "files": [
@@ -35,5 +53,15 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "dependencies": {
+    "magic-string": "1.4.5"
+  },
+  "optionalDependencies": {
+    "@joinbud/decorators-darwin-arm64": "0.4.0",
+    "@joinbud/decorators-darwin-x64": "0.4.0",
+    "@joinbud/decorators-linux-arm64-gnu": "0.4.0",
+    "@joinbud/decorators-linux-x64-gnu": "0.4.0",
+    "@joinbud/decorators-win32-x64": "0.4.0"
   }
 }

@@ -20,7 +20,7 @@ fn stacked_decorators_keep_source_order() {
     assert_eq!(
         out.code,
         format!(
-            "{IMPORT}export const getUser = __jbDecorate(async function getUser(id: string) {{ return id; }}, [path('/users/:id'), cache({{ ttl: 60 }})], {{ kind: 'function', name: 'getUser', module: 'src/users.ts' }});\n"
+            "{IMPORT}export const getUser = __jbDecorate(\n\n       async function getUser(id: string) {{ return id; }}, [path('/users/:id'), cache({{ ttl: 60 }})], {{ kind: 'function', name: 'getUser', module: 'src/users.ts' }});\n"
         )
     );
 }
@@ -38,21 +38,21 @@ fn export_forms() {
     assert_eq!(
         run("@a.b export function f() {}").code,
         format!(
-            "{IMPORT}export const f = __jbDecorate(function f() {{}}, [a.b], {});",
+            "{IMPORT}export const f = __jbDecorate(       function f() {{}}, [a.b], {});",
             meta("f")
         )
     );
     assert_eq!(
         run("@a() export default function f() {}").code,
         format!(
-            "{IMPORT}export default __jbDecorate(function f() {{}}, [a()], {});",
+            "{IMPORT}export default __jbDecorate(               function f() {{}}, [a()], {});",
             meta("f")
         )
     );
     assert_eq!(
         run("@a export default async function () {}").code,
         format!(
-            "{IMPORT}export default __jbDecorate(async function () {{}}, [a], {});",
+            "{IMPORT}export default __jbDecorate(               async function () {{}}, [a], {});",
             meta("default")
         )
     );
@@ -96,8 +96,30 @@ fn at_inside_strings_comments_templates_and_regex_is_untouched() {
     }
     // A real decorator after them still lowers.
     let out = run("const t = `@x ${`@y`}`; // @z\n@a function f() {}");
-    assert_eq!(out.edits.len(), 2);
+    assert_eq!(out.edits.len(), 3);
     assert!(out.code.contains("[a]"));
+}
+
+#[test]
+fn function_keeps_its_line_and_column() {
+    let src = "const a = 1;\n  @x\n  @y('z')\n  export function f() {\n    throw 1;\n  }\nf();\n";
+    let out = run(src);
+    let line = |code: &str, needle: &str| {
+        let at = code.find(needle).unwrap();
+        let before = &code[..at];
+        (
+            before.matches('\n').count(),
+            at - before.rfind('\n').map_or(0, |i| i + 1),
+        )
+    };
+    for needle in ["function f()", "throw 1;", "f();"] {
+        assert_eq!(
+            line(&out.code, needle),
+            line(src, needle),
+            "{needle}\n{}",
+            out.code
+        );
+    }
 }
 
 #[test]
@@ -127,7 +149,7 @@ fn jb_dec_001_unsupported_targets() {
     assert_eq!(codes("@a export const f = async () => 1;"), ["JB-DEC-001"]);
     // The decorator is dropped so later passes still parse.
     let out = run("@a const f = () => 1;");
-    assert_eq!(out.code, " const f = () => 1;");
+    assert_eq!(out.code, "   const f = () => 1;");
     assert_eq!(out.diagnostics[0].span.start, 0);
 }
 

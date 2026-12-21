@@ -7,9 +7,9 @@
     "sourceMap": true,
     "outDir": "dist",
     "rootDir": "src",
-    "types": [],
+    "types": ["bun"],
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/index.ts"]
+  "include": ["src/index.ts", "src/lower.ts", "src/vite.ts", "src/bun.ts", "src/register.ts"]
 }

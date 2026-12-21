@@ -30,7 +30,8 @@
     "joinbud-bun": "./dist/cli.js"
   },
   "dependencies": {
-    "@joinbud/compiler": "workspace:*"
+    "@joinbud/compiler": "workspace:*",
+    "@joinbud/decorators": "workspace:*"
   },
   "engines": {
     "bun": ">=1.4.0"

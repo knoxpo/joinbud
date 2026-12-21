@@ -23,6 +23,7 @@ import {
   routeUnits,
   writeComputeContract,
 } from '@joinbud/compiler';
+import { formatDiagnostics, lower as lowerDecorators } from '@joinbud/decorators/lower';
 import type { BuildConfig, BuildOutput, BunPlugin, PluginBuilder } from 'bun';
 import { applyEdits, selectRoutePolicies, setInspectFlag } from './transform.ts';
 
@@ -34,6 +35,11 @@ export interface JoinbudOptions {
   routes?: boolean;
   /** Lower opted-in components and emit a provider decisions report for the production bundle. */
   transforms?: boolean;
+  /**
+   * Lower `@decorator` on plain functions with `@joinbud/decorators` before any other step.
+   * Decorated modules fail to parse without it.
+   */
+  decorators?: boolean;
   /** Application root that holds `joinbud.routes.json` and `.joinbud`. Defaults to the working directory. */
   root?: string;
   /**
@@ -454,7 +460,7 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           if (jit) contents = contents.slice(0, jit.start) + jit.text + contents.slice(jit.end);
           return { contents, loader: args.loader };
         }
-        if (!options.transforms) return undefined;
+        if (!(options.transforms || options.decorators)) return undefined;
         const sourceId = relative(root, path).split(sep).join('/');
         if (
           sourceId.startsWith('../') ||
@@ -462,7 +468,14 @@ function create(options: JoinbudOptions, pass?: Pass): BunPlugin {
           sourceId.split('/').includes('node_modules')
         )
           return undefined;
-        const code = await readFile(path, 'utf8');
+        let code = await readFile(path, 'utf8');
+        // Bun runs one onLoad per file, so decorators lower here, ahead of the native transform.
+        const lowered = options.decorators ? lowerDecorators(path, code) : null;
+        if (lowered?.diagnostics.length)
+          throw new Error(formatDiagnostics(path, lowered.diagnostics));
+        if (lowered) code = lowered.code;
+        if (!options.transforms)
+          return lowered ? { contents: code, loader: args.loader } : undefined;
         const revision = (revisions.get(sourceId) ?? 0) + 1;
         revisions.set(sourceId, revision);
         const build = generation || compiler().beginBuild();

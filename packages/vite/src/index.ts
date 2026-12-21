@@ -1,7 +1,7 @@
 /** Build-time integration with Vite's environment-specific plugin hooks. */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import {
   type AotOption,
@@ -23,6 +23,7 @@ import {
   type SourceEdit,
   writeComputeContract,
 } from '@joinbud/compiler';
+import { formatDiagnostics, lower as lowerDecorators } from '@joinbud/decorators/lower';
 import MagicString from 'magic-string';
 import { createBuilder, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
 
@@ -60,6 +61,11 @@ export interface JoinbudOptions {
   routes?: boolean;
   /** Lower opted-in components and emit a provider decisions report for the production bundle. */
   transforms?: boolean;
+  /**
+   * Lower `@decorator` on plain functions with `@joinbud/decorators` before any other step.
+   * Decorated modules fail to parse without it.
+   */
+  decorators?: boolean;
   /**
    * The application's Rust compute crates, as directories relative to the project root. Each
    * is importable as `virtual:joinbud/compute/<crate name>`. A production build compiles one
@@ -483,7 +489,20 @@ export function joinbud(options: JoinbudOptions = {}): Plugin {
         const inline = state(this.environment.name).artifact?.inline;
         return `export default Uint8Array.from(atob(${JSON.stringify(inline ?? '')}), (c) => c.charCodeAt(0));`;
       }
-      if (!id.startsWith(`\0${computePrefix}`)) return;
+      if (!id.startsWith(`\0${computePrefix}`)) {
+        // Lowered at load, so the 'use joinbud' transform and Vite's TS step see plain TS.
+        if (
+          !options.decorators ||
+          !/^[^?\0]*\.[cm]?[tj]sx?$/.test(id) ||
+          id.includes('/node_modules/')
+        )
+          return;
+        return readFile(id, 'utf8').then((code) => {
+          const out = lowerDecorators(id, code);
+          if (out?.diagnostics.length) throw new Error(formatDiagnostics(id, out.diagnostics));
+          return out && { code: out.code, map: out.map };
+        });
+      }
       const name = id.slice(computePrefix.length + 1);
       const served = dev.get(name);
       if (served) {
