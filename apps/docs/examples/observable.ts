@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { toObservable, toSignal } from '@joinbud/interop';
 import { toRxObservable } from '@joinbud/interop/rxjs';
-import { createReactiveScope, signal } from '@joinbud/signals';
+import { createReactiveScope, signal } from '@joinbud/delta';
 
 // #region convert
 // Subscriptions belong to an owner scope and end when it is disposed.

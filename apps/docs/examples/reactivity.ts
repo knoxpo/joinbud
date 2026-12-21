@@ -13,7 +13,7 @@ import {
   signal,
   untracked,
   watch,
-} from '@joinbud/signals';
+} from '@joinbud/delta';
 
 // #region derived
 const quantity = signal(2);

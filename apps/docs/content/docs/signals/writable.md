@@ -91,6 +91,6 @@ TypeScript reports a detached method that you call directly. It cannot report on
 
 ## API reference
 
-- [`signal`](/docs/api/signals/signal)
-- [`WritableSignal`](/docs/api/signals/WritableSignal), [`ReadonlySignal`](/docs/api/signals/ReadonlySignal)
-- [`SignalOptions`](/docs/api/signals/SignalOptions), [`SubscribeOptions`](/docs/api/signals/SubscribeOptions)
+- [`signal`](/docs/api/delta/signal)
+- [`WritableSignal`](/docs/api/delta/WritableSignal), [`ReadonlySignal`](/docs/api/delta/ReadonlySignal)
+- [`SignalOptions`](/docs/api/delta/SignalOptions), [`SubscribeOptions`](/docs/api/delta/SubscribeOptions)

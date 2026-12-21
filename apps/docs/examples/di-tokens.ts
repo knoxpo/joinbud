@@ -1,7 +1,7 @@
 /** Name configuration with tokens, build shared and per-screen state with services, and collect plugins with a multi token. */
 import assert from 'node:assert/strict';
 import { createInjector, inject, injectable, serviceOf, token } from '@joinbud/di';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 // #region token
 // A token names a value and carries its type. It knows nothing about how to build it.

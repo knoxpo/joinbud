@@ -1,6 +1,6 @@
 /** Hold thermostat settings in writable signals with custom equality, peeks and read-only views. */
 import assert from 'node:assert/strict';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 // #region equality
 // A target temperature with half-degree precision. Writes that round to the

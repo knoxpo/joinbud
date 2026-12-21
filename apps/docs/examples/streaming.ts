@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { PassThrough, type Writable } from 'node:stream';
 import { token } from '@joinbud/di';
-import { computed, linkedSignal, signal } from '@joinbud/signals';
+import { computed, linkedSignal, signal } from '@joinbud/delta';
 import {
   bigintSlot,
   createHydrationRegistry,

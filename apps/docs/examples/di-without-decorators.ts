@@ -1,7 +1,7 @@
 /** Write the same services with service(), for projects or libraries without the decorators plugin. */
 import assert from 'node:assert/strict';
 import { createInjector, inject, service, token } from '@joinbud/di';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 // #region equivalent
 // `@injectable({ providedIn: 'root' }) export function createSettings() {...}` is this:

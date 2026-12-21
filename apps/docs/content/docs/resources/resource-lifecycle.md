@@ -91,5 +91,5 @@ The resource loads while the injector that owns the service is active. In React,
 ## API reference
 
 - [`Resource`](/docs/api/resource/Resource), [`ResourceStatus`](/docs/api/resource/ResourceStatus), [`ResourceResult`](/docs/api/resource/ResourceResult)
-- [`ResourceOptions`](/docs/api/resource/ResourceOptions), [`createReactiveScope`](/docs/api/signals/createReactiveScope)
+- [`ResourceOptions`](/docs/api/resource/ResourceOptions), [`createReactiveScope`](/docs/api/delta/createReactiveScope)
 - [`onActivate`](/docs/api/di/onActivate), [`onDispose`](/docs/api/di/onDispose)

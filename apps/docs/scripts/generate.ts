@@ -137,6 +137,20 @@ const exampleTopics: Record<string, string[]> = {
     'rendering-routes',
   ],
   Workspaces: ['workspace-zed', 'workspace-slack'],
+  Delta: [
+    'delta-quick-start',
+    'delta-signals',
+    'delta-collections',
+    'delta-scopes',
+    'delta-derived',
+    'delta-state',
+    'delta-transactions',
+    'delta-devtools',
+    'delta-react',
+    'delta-preact',
+    'delta-vue',
+    'delta-angular',
+  ],
   Compiler: ['compiler-build', 'compiler-aot', 'bun-build', 'native-analysis', 'hot-replacement'],
   Native: [
     'native-mount',
@@ -170,7 +184,6 @@ const modules: Record<string, { topics: string[]; packages: string[] }> = {
       'Workspaces',
     ],
     packages: [
-      'signals',
       'store',
       'di',
       'react',
@@ -194,6 +207,10 @@ const modules: Record<string, { topics: string[]; packages: string[] }> = {
       'native-compat',
       'native-vite',
     ],
+  },
+  Delta: {
+    topics: ['Delta'],
+    packages: ['delta', 'delta-react', 'delta-angular', 'delta-preact', 'delta-vue'],
   },
   Plugins: {
     topics: ['Compiler', 'Compute', 'Decorators'],
@@ -286,6 +303,18 @@ const exampleTitles: Record<string, string> = {
   'native-api': 'Typed API routes and clients',
   'native-compat': 'Import checks and compatibility reports',
   'native-vite': 'Native desktop entry in a Vite project',
+  'delta-quick-start': 'Invoice totals with JoinBud Delta',
+  'delta-signals': 'Signals, subscriptions and computed values',
+  'delta-collections': 'Collections, groups, sorting and joins',
+  'delta-scopes': 'Scopes, effects and watches',
+  'delta-derived': 'Linked, selected and combined values',
+  'delta-state': 'Stores, atoms and resources',
+  'delta-transactions': 'Transactions (experimental)',
+  'delta-devtools': 'Inspecting the graph',
+  'delta-react': 'Delta in React',
+  'delta-preact': 'Delta in Preact',
+  'delta-vue': 'Delta in Vue',
+  'delta-angular': 'Delta and Angular signals',
 };
 const titleOf = (slug: string) =>
   exampleTitles[slug] ?? slug[0].toUpperCase() + slug.slice(1).replaceAll('-', ' ');
@@ -445,7 +474,6 @@ for (const entry of entries) {
   });
 }
 const packageSummaries: Record<string, string> = {
-  '@joinbud/signals': 'Signals, computed values, effects and reactive scopes.',
   '@joinbud/store': 'Reactive objects, maps and sets built on signals.',
   '@joinbud/di': 'Tokens, services, providers and hierarchical injectors.',
   '@joinbud/react': 'Read signals and inject services from React components.',
@@ -488,6 +516,18 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/native-react': 'The React renderer that commits native host snapshots.',
   '@joinbud/native-types': 'Types of native host elements, commits and events.',
   '@joinbud/native-vite': 'The Vite plugin and command runner for a native desktop entry.',
+  '@joinbud/delta': 'Signals, computed values, batches, scopes and effects of the Delta graph.',
+  '@joinbud/delta/collections':
+    'Keyed collections whose filters, sums, groups, sorts and joins update per row.',
+  '@joinbud/delta/store': 'Structured stores with typed field handles.',
+  '@joinbud/delta/atoms': 'Atom descriptions with an independent value per atom store.',
+  '@joinbud/delta/resources': 'Asynchronous data that cancels superseded loads.',
+  '@joinbud/delta/transaction': 'All-or-nothing writes across Delta state (experimental).',
+  '@joinbud/delta/devtools': 'Inspect the graph and explain why a value changed.',
+  '@joinbud/delta-react': 'Read Delta signals and collection rows in React components.',
+  '@joinbud/delta-preact': 'Read Delta signals and collection rows in Preact components.',
+  '@joinbud/delta-vue': 'Delta signals and collection rows as read-only Vue refs.',
+  '@joinbud/delta-angular': 'Bridge Delta signals and Angular signals, one way each.',
 };
 const packageCards = [...packages.keys()].map((name) => {
   const exports = entries.filter((entry) => entry.packageName === name);
@@ -552,7 +592,7 @@ for (const folder of apiFolders)
  */
 async function releases() {
   const { version } = JSON.parse(
-    await readFile(join(root, 'packages/signals/package.json'), 'utf8'),
+    await readFile(join(root, 'packages/delta/package.json'), 'utf8'),
   ) as { version: string };
   const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8');
   const versions = Array.from(

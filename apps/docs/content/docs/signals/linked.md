@@ -76,5 +76,5 @@ Pass `equal` in the options to compare values of the linked signal itself. It ap
 
 ## API reference
 
-- [`linkedSignal`](/docs/api/signals/linkedSignal)
-- [`LinkedSignalOptions`](/docs/api/signals/LinkedSignalOptions), [`LinkedPrevious`](/docs/api/signals/LinkedPrevious)
+- [`linkedSignal`](/docs/api/delta/linkedSignal)
+- [`LinkedSignalOptions`](/docs/api/delta/LinkedSignalOptions), [`LinkedPrevious`](/docs/api/delta/LinkedPrevious)

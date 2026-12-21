@@ -97,7 +97,7 @@ When an effect throws, the other effects in the queue still run. The error then 
 
 ## API reference
 
-- [`effect`](/docs/api/signals/effect), [`watch`](/docs/api/signals/watch)
-- [`untracked`](/docs/api/signals/untracked), [`flushEffects`](/docs/api/signals/flushEffects)
-- [`WatchOptions`](/docs/api/signals/WatchOptions)
+- [`effect`](/docs/api/delta/effect), [`watch`](/docs/api/delta/watch)
+- [`untracked`](/docs/api/delta/untracked), [`flushEffects`](/docs/api/delta/flushEffects)
+- [`WatchOptions`](/docs/api/delta/WatchOptions)
 - [`useSignalEffect`](/docs/api/react/useSignalEffect)

@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
   watch,
-} from '@joinbud/signals';
+} from '@joinbud/delta';
 
 // #region effect
 const draft = signal('');

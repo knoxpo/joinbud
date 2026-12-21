@@ -56,7 +56,7 @@ Pass `onError` to `createReactiveScope` to receive errors thrown by the scope's 
 
 ## Capture reads without subscribing
 
-`captureSignalReads(fn)` runs `fn` and records which signals it read, like a computed value, but does not subscribe to them until you ask. This is the building block for renderer integrations such as `useRenderValue`: a render may be thrown away, so the subscription is added only once the result is used.
+`captureReads(fn)` runs `fn` and records which signals it read, like a computed value, but does not subscribe to them until you ask. This is the building block for renderer integrations such as `useRenderValue`: a render may be thrown away, so the subscription is added only once the result is used.
 
 ::example signals-scopes#capture
 
@@ -66,7 +66,7 @@ The returned object has:
 - `isCurrent()`, which tells you whether every signal it read still has the same value;
 - `subscribe(notify)`, which calls `notify` when one of those signals changes, and returns a release function.
 
-Like a computed value, `fn` must be synchronous and must not write signals. You rarely need `captureSignalReads` in application code.
+Like a computed value, `fn` must be synchronous and must not write signals. You rarely need `captureReads` in application code.
 
 ## How it relates to the other kinds
 
@@ -82,6 +82,6 @@ Like a computed value, `fn` must be synchronous and must not write signals. You 
 
 ## API reference
 
-- [`createReactiveScope`](/docs/api/signals/createReactiveScope), [`ReactiveScope`](/docs/api/signals/ReactiveScope), [`ReactiveScopeOptions`](/docs/api/signals/ReactiveScopeOptions)
-- [`flushEffects`](/docs/api/signals/flushEffects)
-- [`captureSignalReads`](/docs/api/signals/captureSignalReads), [`ReadCapture`](/docs/api/signals/ReadCapture)
+- [`createReactiveScope`](/docs/api/delta/createReactiveScope), [`ReactiveScope`](/docs/api/delta/ReactiveScope), [`ReactiveScopeOptions`](/docs/api/delta/ReactiveScopeOptions)
+- [`flushEffects`](/docs/api/delta/flushEffects)
+- [`captureReads`](/docs/api/delta/captureReads), [`ReadCapture`](/docs/api/delta/ReadCapture)

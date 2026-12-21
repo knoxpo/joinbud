@@ -1,7 +1,7 @@
 /** Start and stop a service's external work with its owner, and see the order of activation, deactivation and disposal. */
 import assert from 'node:assert/strict';
 import { createInjector, inject, injectable, onActivate, onDispose, serviceOf } from '@joinbud/di';
-import { effect, signal } from '@joinbud/signals';
+import { effect, signal } from '@joinbud/delta';
 
 // The regions print what happens; CI collects the lines and checks their order below.
 const printed: string[] = [];

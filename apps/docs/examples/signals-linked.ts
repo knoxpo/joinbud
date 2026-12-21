@@ -1,6 +1,6 @@
 /** Keep a writable page number and shipping choice that reset when the data they depend on changes. */
 import assert from 'node:assert/strict';
-import { linkedSignal, signal } from '@joinbud/signals';
+import { linkedSignal, signal } from '@joinbud/delta';
 
 // #region reset
 const search = signal('');

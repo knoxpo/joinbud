@@ -90,9 +90,9 @@ An action runs once per call and is never retried for you. Refresh the resources
 
 | You need                                                                      | Use                                  | Package             |
 | ----------------------------------------------------------------------------- | ------------------------------------ | ------------------- |
-| One changing value                                                            | `signal`                             | `@joinbud/signals`  |
-| A value calculated from other signals                                         | `computed`                           | `@joinbud/signals`  |
-| A value that resets from a source but that the user can overwrite             | `linkedSignal`                       | `@joinbud/signals`  |
+| One changing value                                                            | `signal`                             | `@joinbud/delta`    |
+| A value calculated from other signals                                         | `computed`                           | `@joinbud/delta`    |
+| A value that resets from a source but that the user can overwrite             | `linkedSignal`                       | `@joinbud/delta`    |
 | State private to one mounted component, such as an open menu or a draft input | `useSignal`                          | `@joinbud/react`    |
 | A client-side object with several fields, derived values and named changes    | `store`                              | `@joinbud/store`    |
 | Many records by id                                                            | `reactiveMap`, `reactiveSet`         | `@joinbud/store`    |
@@ -118,4 +118,4 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [State and data](resources/index.md): stores, resources, actions and the HTTP client.
 - [Forms](forms/index.md), [routing](routing/index.md) and [rendering](rendering/index.md).
 - [Comparison](compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
-- The API reference has one page per exported symbol, for example [`signal`](/docs/api/signals/signal), [`injectable`](/docs/api/di/injectable) and [`resource`](/docs/api/resource/resource).
+- The API reference has one page per exported symbol, for example [`signal`](/docs/api/delta/signal), [`injectable`](/docs/api/di/injectable) and [`resource`](/docs/api/resource/resource).

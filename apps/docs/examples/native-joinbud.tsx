@@ -21,7 +21,7 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 // #region model
 // The same services and form models as in a web application. Nothing here knows about the host.

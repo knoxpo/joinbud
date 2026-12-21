@@ -1,6 +1,6 @@
 /** Create a signal, read and write it, and observe its changes. */
 import assert from 'node:assert/strict';
-import { type ReadonlySignal, signal } from '@joinbud/signals';
+import { type ReadonlySignal, signal } from '@joinbud/delta';
 
 // #region basics
 // A signal holds one value. Call it to read the value.

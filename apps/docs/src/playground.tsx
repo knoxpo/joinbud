@@ -1,5 +1,5 @@
 import { useSignalValue } from '@joinbud/react';
-import { computed, type ReadonlySignal, signal } from '@joinbud/signals';
+import { computed, type ReadonlySignal, signal } from '@joinbud/delta';
 import * as preact from '@preact/signals-core';
 import {
   type CSSProperties,

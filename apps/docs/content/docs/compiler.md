@@ -61,7 +61,7 @@ Everything after those declarations is the render, and it can read signals direc
 
 ::example compiler-build#render-value
 
-`useRenderValue` is built on `captureSignalReads` from `@joinbud/signals`, which you can use directly to integrate signals with another renderer. It evaluates a function once and records what it read. Subscribing is a separate step, so a render that is thrown away never leaves a subscription behind:
+`useRenderValue` is built on `captureReads` from `@joinbud/delta`, which you can use directly to integrate signals with another renderer. It evaluates a function once and records what it read. Subscribing is a separate step, so a render that is thrown away never leaves a subscription behind:
 
 ::example compiler-build#capture
 

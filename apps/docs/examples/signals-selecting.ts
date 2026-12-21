@@ -1,6 +1,6 @@
 /** Project one field of a profile, combine signals into a tuple and merge them into a record. */
 import assert from 'node:assert/strict';
-import { combine, mergeSignals, select, signal } from '@joinbud/signals';
+import { combine, mergeSignals, select, signal } from '@joinbud/delta';
 
 // #region select
 interface Profile {

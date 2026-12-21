@@ -48,4 +48,4 @@ The listener runs only for changes after you subscribe, so an empty record means
 
 - [`store`](/docs/api/store/store), [`Store`](/docs/api/store/Store)
 - [`createInjector`](/docs/api/di/createInjector), [`override`](/docs/api/di/override)
-- [`ReadonlySignal`](/docs/api/signals/ReadonlySignal)
+- [`ReadonlySignal`](/docs/api/delta/ReadonlySignal)

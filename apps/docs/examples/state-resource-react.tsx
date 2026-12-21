@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createInjector, injectable, onActivate, onDispose, serviceOf } from '@joinbud/di';
 import { useInject, useSignalValue, withProviders } from '@joinbud/react';
 import { resource } from '@joinbud/resource';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import { renderToString } from 'react-dom/server';
 
 // #region service

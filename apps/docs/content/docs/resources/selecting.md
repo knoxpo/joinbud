@@ -43,5 +43,5 @@ In React, read a selection with `useSignalValue`. Without React, call it, or sub
 ## API reference
 
 - [`Store`](/docs/api/store/Store), [`store`](/docs/api/store/store)
-- [`computed`](/docs/api/signals/computed), [`select`](/docs/api/signals/select), [`SubscribeOptions`](/docs/api/signals/SubscribeOptions)
+- [`computed`](/docs/api/delta/computed), [`select`](/docs/api/delta/select), [`SubscribeOptions`](/docs/api/delta/SubscribeOptions)
 - [`useSignalValue`](/docs/api/react/useSignalValue)

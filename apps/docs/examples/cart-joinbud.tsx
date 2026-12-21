@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createInjector, injectable, serviceOf } from '@joinbud/di';
 import { useInject, useSignalValue } from '@joinbud/react';
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 import { renderToString } from 'react-dom/server';
 
 // #region state

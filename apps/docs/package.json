@@ -11,10 +11,16 @@
     "test:browser": "bun scripts/browser.ts"
   },
   "dependencies": {
+    "@angular/core": "22.3.4",
     "@joinbud/bun": "workspace:*",
     "@joinbud/compiler": "workspace:*",
     "@joinbud/compute": "workspace:*",
     "@joinbud/decorators": "workspace:*",
+    "@joinbud/delta": "workspace:*",
+    "@joinbud/delta-angular": "workspace:*",
+    "@joinbud/delta-preact": "workspace:*",
+    "@joinbud/delta-react": "workspace:*",
+    "@joinbud/delta-vue": "workspace:*",
     "@joinbud/devtools": "workspace:*",
     "@joinbud/di": "workspace:*",
     "@joinbud/forms": "workspace:*",
@@ -29,7 +35,6 @@
     "@joinbud/react": "workspace:*",
     "@joinbud/resource": "workspace:*",
     "@joinbud/router": "workspace:*",
-    "@joinbud/signals": "workspace:*",
     "@joinbud/ssr": "workspace:*",
     "@joinbud/store": "workspace:*",
     "@joinbud/vite": "workspace:*",
@@ -38,9 +43,13 @@
     "fumadocs-core": "16.20.4",
     "fumadocs-ui": "16.20.4",
     "lucide-react": "1.92.0",
+    "preact": "11.3.0",
+    "preact-render-to-string": "6.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.4"
+    "react-router": "8.5.4",
+    "rxjs": "7.8.2",
+    "vue": "3.5.48"
   },
   "devDependencies": {
     "@microsoft/tsdoc": "0.17.1",

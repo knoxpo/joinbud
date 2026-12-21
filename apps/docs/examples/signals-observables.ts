@@ -1,7 +1,7 @@
 /** Turn a price feed Observable into a signal with a status, and expose a signal as an Observable. */
 import assert from 'node:assert/strict';
 import { type Observable, type Observer, toObservable, toSignal } from '@joinbud/interop';
-import { createReactiveScope, signal } from '@joinbud/signals';
+import { createReactiveScope, signal } from '@joinbud/delta';
 
 // #region to-signal
 // Any object with `subscribe(observer)` works, including RxJS Observables.

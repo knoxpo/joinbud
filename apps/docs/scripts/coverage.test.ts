@@ -162,11 +162,11 @@ test('A-48: guide links reject a missing route and missing anchors', async () =>
 
 test('A-50: a changed comment makes the inventory stale and survives in the shipped .d.ts', () => {
   const dir = mkdtempSync(join(tmpdir(), 'joinbud-comment-'));
-  const pkg = join(dir, 'packages/signals');
-  const summary = 'Creates an independently owned synchronous value and its observation API.';
+  const pkg = join(dir, 'packages/delta');
+  const summary = 'Create a writable source value.';
   try {
     cpSync(join(root, 'tsconfig.json'), join(dir, 'tsconfig.json'));
-    cpSync(join(root, 'packages/signals'), pkg, {
+    cpSync(join(root, 'packages/delta'), pkg, {
       recursive: true,
       filter: (path) => !/dist|node_modules|\.test\.ts$/.test(path),
     });
@@ -174,8 +174,8 @@ test('A-50: a changed comment makes the inventory stale and survives in the ship
     writeFileSync(
       example,
       readFileSync(join(root, 'apps/docs/examples/counter.ts'), 'utf8').replace(
-        "'@joinbud/signals'",
-        "'./packages/signals/dist/index.js'",
+        "'@joinbud/delta'",
+        "'./packages/delta/dist/index.js'",
       ),
     );
     const declarations = join(pkg, 'dist/index.d.ts');
@@ -189,7 +189,7 @@ test('A-50: a changed comment makes the inventory stale and survives in the ship
       expect(tsc.exitCode).toBe(0);
       const entries = inventory(
         createProgram([declarations, example]),
-        new Map([['@joinbud/signals', declarations]]),
+        new Map([['@joinbud/delta', declarations]]),
         [example],
       );
       return inventorySnapshot(entries, (path) => basename(path, '.ts'));
@@ -275,7 +275,7 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
   try {
     const source = [
       "import assert from 'node:assert/strict';",
-      "import { computed, signal } from '@joinbud/signals';",
+      "import { computed, signal } from '@joinbud/delta';",
       '// #region basics',
       '  const count = signal(0);',
       '  count.set(1);',
@@ -295,7 +295,7 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
     expect(embedded).toContain('(/docs/examples/counter)');
     // Whole-example pages and embeds show only the imports the teaching code uses, then the regions.
     expect(teachingCode(source)).toBe(
-      "import { signal } from '@joinbud/signals';\n\nconst count = signal(0);\ncount.set(1);",
+      "import { signal } from '@joinbud/delta';\n\nconst count = signal(0);\ncount.set(1);",
     );
     expect(await embedExamples('::example counter', 'guide.md', dir)).not.toContain('assert');
     expect(() => teachingCode('const x = 1;')).toThrow('has no #region teaching code');
@@ -333,11 +333,11 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
         expandPackageManagers(line, 'guide.md').matchAll(/```sh\n(.+)\n```/g),
         (m) => m[1],
       );
-    expect(commands('::pm add @joinbud/signals @joinbud/react')).toEqual([
-      'npm install @joinbud/signals @joinbud/react',
-      'pnpm add @joinbud/signals @joinbud/react',
-      'yarn add @joinbud/signals @joinbud/react',
-      'bun add @joinbud/signals @joinbud/react',
+    expect(commands('::pm add @joinbud/delta @joinbud/react')).toEqual([
+      'npm install @joinbud/delta @joinbud/react',
+      'pnpm add @joinbud/delta @joinbud/react',
+      'yarn add @joinbud/delta @joinbud/react',
+      'bun add @joinbud/delta @joinbud/react',
     ]);
     expect(commands('::pm add -D @joinbud/vite')).toEqual([
       'npm install -D @joinbud/vite',

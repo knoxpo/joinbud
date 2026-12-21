@@ -46,7 +46,7 @@ export interface ReferencePage {
   typeParams?: Array<{ name: string; description: string }>;
   /** `@returns` text of an API entry. */
   returns?: string;
-  /** Import path of an API entry, for example `@joinbud/signals`. */
+  /** Import path of an API entry, for example `@joinbud/delta`. */
   packageName?: string;
   /** Short checked snippet that uses this API, from one of its examples. */
   usage?: { code: SyntaxToken[]; example: string };

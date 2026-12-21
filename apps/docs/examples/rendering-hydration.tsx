@@ -1,7 +1,7 @@
 /** Send a product's price and stock from the server to the browser, and hydrate the page from the same values. */
 import assert from 'node:assert/strict';
 import { useSignalValue } from '@joinbud/react';
-import { signal, type WritableSignal } from '@joinbud/signals';
+import { signal, type WritableSignal } from '@joinbud/delta';
 import {
   bigintSlot,
   createHydrationRegistry,
