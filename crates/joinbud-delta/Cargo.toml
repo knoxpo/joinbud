@@ -1,0 +1,12 @@
+[package]
+name = "joinbud-delta"
+version = "0.4.0"
+edition.workspace = true
+publish.workspace = true
+description = "JoinBud Delta for Rust: keyed collections maintained row by row, and a reactive kernel. Port of @joinbud/delta, checked against its conformance logs."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
