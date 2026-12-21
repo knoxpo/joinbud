@@ -1,7 +1,7 @@
 use joinbud_decorators::lower;
 use std::path::Path;
 
-const IMPORT: &str = "import { __jbDecorate } from '@joinbud/decorators'; ";
+const IMPORT: &str = "\nimport { __jbDecorate } from '@joinbud/decorators';\n";
 
 fn run(src: &str) -> joinbud_decorators::Lowered {
     lower(Path::new("src/users.ts"), src)
@@ -13,6 +13,7 @@ fn codes(src: &str) -> Vec<&'static str> {
 
 #[test]
 fn stacked_decorators_keep_source_order() {
+    let pad = " ".repeat(19);
     let out = run(
         "@path('/users/:id')\n@cache({ ttl: 60 })\nexport async function getUser(id: string) { return id; }\n",
     );
@@ -20,7 +21,7 @@ fn stacked_decorators_keep_source_order() {
     assert_eq!(
         out.code,
         format!(
-            "{IMPORT}export const getUser = __jbDecorate(\n\n       async function getUser(id: string) {{ return id; }}, [path('/users/:id'), cache({{ ttl: 60 }})], {{ kind: 'function', name: 'getUser', module: 'src/users.ts' }});\n"
+            "export const getUser = __jbDecorate({pad}\n{pad}\n       async function getUser(id: string) {{ return id; }}, [path('/users/:id'), cache({{ ttl: 60 }})], {{ kind: 'function', name: 'getUser', module: 'src/users.ts' }});\n{IMPORT}"
         )
     );
 }
@@ -31,50 +32,79 @@ fn export_forms() {
     assert_eq!(
         run("@a function f() {}").code,
         format!(
-            "{IMPORT}const f = __jbDecorate(function f() {{}}, [a], {});",
+            "const f = __jbDecorate(function f() {{}}, [a], {});{IMPORT}",
             meta("f")
         )
     );
     assert_eq!(
         run("@a.b export function f() {}").code,
         format!(
-            "{IMPORT}export const f = __jbDecorate(       function f() {{}}, [a.b], {});",
+            "export const f = __jbDecorate(       function f() {{}}, [a.b], {});{IMPORT}",
             meta("f")
         )
     );
     assert_eq!(
         run("@a() export default function f() {}").code,
         format!(
-            "{IMPORT}export default __jbDecorate(               function f() {{}}, [a()], {});",
+            "export default __jbDecorate(               function f() {{}}, [a()], {});{IMPORT}",
             meta("f")
         )
     );
     assert_eq!(
         run("@a export default async function () {}").code,
         format!(
-            "{IMPORT}export default __jbDecorate(               async function () {{}}, [a], {});",
+            "export default __jbDecorate(               async function () {{}}, [a], {});{IMPORT}",
             meta("default")
         )
     );
     assert_eq!(
         run("@(x[0]) async function f<T>(v: T): Promise<T> { return v; }").code,
         format!(
-            "{IMPORT}const f = __jbDecorate(async function f<T>(v: T): Promise<T> {{ return v; }}, [(x[0])], {});",
+            "const f = __jbDecorate(async function f<T>(v: T): Promise<T> {{ return v; }}, [(x[0])], {});{IMPORT}",
             meta("f")
         )
     );
 }
 
 #[test]
-fn import_goes_after_directives_on_the_same_line() {
+fn import_goes_after_the_last_line() {
     let out = run("'use joinbud';\n@a function f() {}");
-    assert!(
-        out.code.starts_with(
-            "'use joinbud';;import { __jbDecorate } from '@joinbud/decorators';\nconst f ="
-        ),
-        "{}",
-        out.code
+    assert!(out.code.starts_with("'use joinbud';\n"), "{}", out.code);
+    assert!(out.code.ends_with(IMPORT), "{}", out.code);
+}
+
+#[test]
+fn check_mode_keeps_the_function_as_written() {
+    use joinbud_decorators::{Mode, lower_with};
+    let src = "@path('/u')\n@cache(60)\nexport async function getUser(id: string) { return id; }\n";
+    let out = lower_with(std::path::Path::new("src/users.ts"), src, Mode::Check);
+    assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+    assert_eq!(
+        out.code,
+        format!(
+            "           \n          \nexport async function getUser(id: string) {{ return id; }}\n\n;__jbDecorate(getUser, [path('/u'), cache(60)], {{ kind: 'function', name: 'getUser', module: 'src/users.ts' }});{IMPORT}"
+        )
     );
+    let suffix = out.edits.iter().find(|e| !e.copies.is_empty()).unwrap();
+    for &(at, from, len) in &suffix.copies {
+        let (at, from, len) = (at as usize, from as usize, len as usize);
+        assert_eq!(&suffix.text[at..at + len], &src[from..from + len]);
+    }
+    let anonymous = lower_with(
+        std::path::Path::new("a.ts"),
+        "@a\nexport default function () {}",
+        Mode::Check,
+    );
+    assert!(
+        anonymous
+            .code
+            .contains("export default function () {}\n;[a];"),
+        "{}",
+        anonymous.code
+    );
+    // Every authored byte keeps its offset; only the tail is new.
+    assert!(out.code.starts_with(&format!("{}\n", " ".repeat(11))));
+    assert_eq!(&out.code[22..src.len()], &src[22..]);
 }
 
 #[test]

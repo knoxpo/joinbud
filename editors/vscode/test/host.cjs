@@ -212,7 +212,40 @@ async function verify() {
     compute = Boolean(inTs);
     console.log('Verified Rust compute diagnostics in the Rust file and in its importer');
   }
+  // Decorated functions: the tsserver plugin from @joinbud/decorators, run by the built-in
+  // TypeScript. Without the extension the same file shows TS1206.
+  let decorators = null;
+  const decoratedFolder = vscode.workspace.workspaceFolders[2]?.uri;
+  if (decoratedFolder) {
+    const users = vscode.Uri.joinPath(decoratedFolder, 'users.ts');
+    const usersDoc = await vscode.workspace.openTextDocument(users);
+    await vscode.window.showTextDocument(usersDoc);
+    const code = (d) => String(d.code?.value ?? d.code);
+    const found = await until(() => {
+      const all = vscode.languages.getDiagnostics(users);
+      return all.some((d) => code(d) === '2322') && all;
+    }, 'TypeScript diagnostics in the decorated module');
+    if (enabled) {
+      assert(!found.some((d) => code(d) === '1206'), JSON.stringify(found.map(code)));
+      const bad = found.find((d) => code(d) === '2345');
+      assert(bad, `the bad decorator argument: ${JSON.stringify(found.map(code))}`);
+      assert.deepEqual([bad.range.start.line, bad.range.start.character], [2, 7]);
+      const at = new vscode.Position(2, 2);
+      const hover = await vscode.commands.executeCommand('vscode.executeHoverProvider', users, at);
+      assert(
+        hover.some((h) => h.contents.some((c) => (c.value ?? String(c)).includes('cache'))),
+        'hover on the decorator',
+      );
+    } else
+      assert(
+        found.some((d) => code(d) === '1206'),
+        'control run shows TS1206',
+      );
+    decorators = found.map(code).sort();
+    console.log(`Verified decorated module diagnostics: ${decorators.join(', ')}`);
+  }
   const result = {
+    decorators,
     computeDiagnostics: compute,
     routeRefactorAndNavigation: !!api && mixed,
     mixedWorkspaceAndRestart: !!api && mixed,

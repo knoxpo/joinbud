@@ -85,3 +85,19 @@ test('the source map points copied decorators back at their `@` line', () => {
   // `@twice` is line 2, column 1 in `source`; `twice` starts at column 2.
   expect(trace(out?.map.mappings ?? '', line, column)).toEqual({ line: 2, column: 2 });
 });
+
+test('check mode keeps every authored offset and maps decorators both ways', () => {
+  const out = lower('src/math.ts', source, { mode: 'check' });
+  const code = out?.code ?? '';
+  // The authored text, decorators blanked, then a tail of check calls and the import.
+  expect(code.slice(0, source.length)).toBe(source.replace('@twice', '      '));
+  const lines = code.split('\n');
+  const tail = lines.findIndex((l) => l.startsWith(';__jbDecorate(add, [twice]'));
+  expect(tail).toBeGreaterThan(2);
+  // `twice` on the `@` line maps to its copy in the check call, and back.
+  const generated = out?.toGenerated({ line: 1, character: 3 });
+  expect(generated?.line).toBe(tail);
+  expect(lines[tail]?.slice(generated?.character, (generated?.character ?? 0) + 3)).toBe('ice');
+  expect(out?.toSource(generated ?? { line: 0, character: 0 })).toEqual({ line: 1, character: 3 });
+  expect(out?.toGenerated({ line: 2, character: 16 })).toEqual({ line: 2, character: 16 });
+});

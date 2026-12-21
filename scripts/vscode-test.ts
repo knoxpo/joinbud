@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,7 +98,42 @@ if (!benchmark) {
   mkdirSync(plain, { recursive: true });
   writeFileSync(resolve(plain, 'package.json'), JSON.stringify({ name: 'plain' }));
   writeFileSync(resolve(plain, 'ordinary.ts'), 'export const name = "plain";\n');
-  writeFileSync(workspace, JSON.stringify({ folders: [{ path: fixture }, { path: plain }] }));
+  // Decorated functions, checked through the tsserver plugin from @joinbud/decorators.
+  const decorated = resolve(root, 'test-results/editor-decorators');
+  mkdirSync(resolve(decorated, 'node_modules/@joinbud'), { recursive: true });
+  rmSync(resolve(decorated, 'node_modules/@joinbud/decorators'), { force: true });
+  symlinkSync(
+    resolve(root, 'packages/decorators'),
+    resolve(decorated, 'node_modules/@joinbud/decorators'),
+  );
+  writeFileSync(
+    resolve(decorated, 'package.json'),
+    JSON.stringify({ name: 'decorated', dependencies: { '@joinbud/decorators': '*' } }),
+  );
+  writeFileSync(
+    resolve(decorated, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        module: 'esnext',
+        moduleResolution: 'bundler',
+        allowImportingTsExtensions: true,
+      },
+    }),
+  );
+  writeFileSync(
+    resolve(decorated, 'deco.ts'),
+    "import { defineDecorator } from '@joinbud/decorators';\nexport const cache = (ttl: number) =>\n  defineDecorator('cache', (fn: (id: string) => Promise<string>) => fn);\n",
+  );
+  writeFileSync(
+    resolve(decorated, 'users.ts'),
+    "import { cache } from './deco.ts';\n\n@cache('sixty')\nexport async function getUser(id: string) {\n  const n: number = id;\n  return id;\n}\n",
+  );
+  writeFileSync(
+    workspace,
+    JSON.stringify({ folders: [{ path: fixture }, { path: plain }, { path: decorated }] }),
+  );
 }
 const control = resolve(root, 'test-results/empty-editor-extension');
 mkdirSync(control, { recursive: true });
@@ -214,6 +250,15 @@ if (!benchmark) {
     );
   if (!joinbud.computeDiagnostics)
     throw Error('Rust compute diagnostics were not verified in the real host');
+  console.log(
+    `Decorated module: ${joinbud.decorators} with Joinbud, ${baseline.decorators} without`,
+  );
+  if (!joinbud.decorators?.includes('2345') || joinbud.decorators.includes('1206'))
+    throw Error(
+      `Decorated functions were not checked through the tsserver plugin: ${joinbud.decorators}`,
+    );
+  if (!baseline.decorators?.includes('1206'))
+    throw Error('The control host did not report TS1206, so the decorator check proves nothing');
   if (!joinbud.routeRefactorAndNavigation || !joinbud.mixedWorkspaceAndRestart)
     throw Error('Joinbud route features and restart were not verified in the real host');
 }

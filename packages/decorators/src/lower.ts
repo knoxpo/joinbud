@@ -25,8 +25,21 @@ export interface SourceMap {
   toUrl(): string;
 }
 
+/** 0-based line and UTF-16 character, as in LSP. */
+export interface Position {
+  line: number;
+  character: number;
+}
+
 export interface LowerResult {
   code: string;
+  /** Maps a position in `code` back to the authored source. */
+  toSource(position: Position): Position;
+  /**
+   * Maps an authored position into `code`. Inside a decorator it lands on that decorator's copy
+   * in the generated call; elsewhere text keeps its place.
+   */
+  toGenerated(position: Position): Position;
   map: SourceMap;
   diagnostics: DecoratorDiagnostic[];
 }
@@ -35,7 +48,7 @@ interface Exports {
   memory: WebAssembly.Memory;
   jb_alloc(len: number): number;
   jb_free(ptr: number, len: number): void;
-  jb_lower(file: number, fileLen: number, src: number, srcLen: number): number;
+  jb_lower(file: number, fileLen: number, src: number, srcLen: number, check: number): number;
   jb_out_len(): number;
 }
 
@@ -61,7 +74,7 @@ function platformKey(): string {
   return `${key}-${report?.header?.glibcVersionRuntime ? 'gnu' : 'musl'}`;
 }
 
-let rawLower: ((file: string, source: string) => string) | undefined;
+let rawLower: ((file: string, source: string, check: boolean) => string) | undefined;
 let chosen: Backend | undefined;
 
 /**
@@ -73,7 +86,7 @@ export function backend(): Backend {
   return chosen as Backend;
 }
 
-function load(): (file: string, source: string) => string {
+function load(): (file: string, source: string, check: boolean) => string {
   if (rawLower) return rawLower;
   if (process.env.JOINBUD_DECORATORS_BACKEND !== 'wasm') {
     const require = createRequire(import.meta.url);
@@ -81,7 +94,9 @@ function load(): (file: string, source: string) => string {
     const local = new URL('../native/joinbud-decorators.node', import.meta.url);
     const name = nativePackages[platformKey()];
     try {
-      const addon: { lower(file: string, source: string): string } = existsSync(local)
+      const addon: { lower(file: string, source: string, check: boolean): string } = existsSync(
+        local,
+      )
         ? require(fileURLToPath(local))
         : name
           ? require(name)
@@ -99,7 +114,7 @@ function load(): (file: string, source: string) => string {
     new WebAssembly.Module(readFileSync(new URL('../dist/lower.wasm', import.meta.url))),
   ).exports as unknown as Exports;
   chosen = 'wasm';
-  rawLower = (file, source) => {
+  rawLower = (file, source, check) => {
     const fileBytes = encoder.encode(file);
     const srcBytes = encoder.encode(source);
     const fp = w.jb_alloc(fileBytes.length);
@@ -107,7 +122,7 @@ function load(): (file: string, source: string) => string {
     try {
       new Uint8Array(w.memory.buffer, fp, fileBytes.length).set(fileBytes);
       new Uint8Array(w.memory.buffer, sp, srcBytes.length).set(srcBytes);
-      const out = w.jb_lower(fp, fileBytes.length, sp, srcBytes.length);
+      const out = w.jb_lower(fp, fileBytes.length, sp, srcBytes.length, check ? 1 : 0);
       return decoder.decode(new Uint8Array(w.memory.buffer, out, w.jb_out_len()));
     } finally {
       w.jb_free(fp, fileBytes.length);
@@ -127,10 +142,22 @@ export function mayHaveDecorators(source: string): boolean {
  * @param source - Module text.
  * @returns The lowered code and source map, or `null` when the module has no decorated function.
  */
-export function lower(file: string, source: string): LowerResult | null {
+export interface LowerOptions {
+  /**
+   * `runtime` (default) rewrites decorated functions for bundling. `check` leaves them as
+   * written and appends a call that type-checks the decorators, for `tsc` and editors.
+   */
+  mode?: 'runtime' | 'check';
+}
+
+export function lower(
+  file: string,
+  source: string,
+  options: LowerOptions = {},
+): LowerResult | null {
   if (!mayHaveDecorators(source)) return null;
   const srcBytes = encoder.encode(source);
-  const raw = load()(file, source);
+  const raw = load()(file, source, options.mode === 'check');
   const result: {
     edits: { start: number; end: number; text: string; copies: [number, number, number][] }[];
     diagnostics: { code: string; start: number; end: number; message: string }[];
@@ -165,6 +192,8 @@ export function lower(file: string, source: string): LowerResult | null {
   map.copy(at, source.length);
   return {
     code: map.code,
+    toSource: (p) => map.toSource(p),
+    toGenerated: (p) => map.toGenerated(p),
     map: map.finish(file),
     diagnostics: result.diagnostics.map((d) => ({
       code: d.code,
@@ -212,8 +241,27 @@ class MapBuilder {
     return [lo, offset - (this.lineStarts[lo] as number)];
   }
 
-  private segment(offset: number) {
+  /** Every segment, for position lookups: `copy` runs map one to one, insertions to a point. */
+  private runs: {
+    line: number;
+    column: number;
+    srcLine: number;
+    srcColumn: number;
+    length: number;
+    copy: boolean;
+  }[] = [];
+  private generatedLine = 0;
+
+  private segment(offset: number, length = 1, copy = false) {
     const [srcLine, srcColumn] = this.where(offset);
+    this.runs.push({
+      line: this.generatedLine,
+      column: this.column,
+      srcLine,
+      srcColumn,
+      length,
+      copy,
+    });
     this.line.push(
       vlq(this.column - this.prev.genColumn) +
         'A' +
@@ -226,6 +274,7 @@ class MapBuilder {
   private newline() {
     this.lines.push(this.line.join(','));
     this.line = [];
+    this.generatedLine++;
     this.column = 0;
     this.prev.genColumn = 0;
   }
@@ -236,7 +285,7 @@ class MapBuilder {
     for (let i = 0; i <= text.length; i++) {
       if (i < text.length && text[i] !== '\n') continue;
       if (i > start) {
-        this.segment(offset + start);
+        this.segment(offset + start, i - start, true);
         this.code += text.slice(start, i);
         this.column += i - start;
       }
@@ -267,6 +316,27 @@ class MapBuilder {
         this.column += ch.length;
       }
     });
+  }
+
+  toSource(p: Position): Position {
+    let best: (typeof this.runs)[number] | undefined;
+    for (const r of this.runs) if (r.line === p.line && r.column <= p.character) best = r;
+    if (!best) return p;
+    const into = best.copy ? Math.min(p.character - best.column, best.length) : 0;
+    return { line: best.srcLine, character: best.srcColumn + into };
+  }
+
+  toGenerated(p: Position): Position {
+    let fallback: Position | undefined;
+    for (const r of this.runs) {
+      if (!r.copy || r.srcLine !== p.line) continue;
+      if (p.character < r.srcColumn || p.character > r.srcColumn + r.length) continue;
+      const at = { line: r.line, character: r.column + p.character - r.srcColumn };
+      // A decorator copied after the function beats the blank left in its place.
+      if (r.line !== p.line) return at;
+      fallback ??= at;
+    }
+    return fallback ?? p;
   }
 
   finish(file: string): SourceMap {

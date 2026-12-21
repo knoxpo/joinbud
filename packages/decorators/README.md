@@ -44,4 +44,20 @@ works with TS 5/6 and with TS 7 (tsgo), which has no JavaScript API. Project ref
 (`tsc -b`) are not supported.
 
 Building the package needs `cargo` with the `wasm32-unknown-unknown` target; `wasm-opt` is
-optional. Editor support is not done yet.
+optional.
+
+## Editors
+
+Editors type-check a decorated module in *check mode*. The function stays exactly as written,
+the decorators become spaces of the same length, and a tail of `__jbDecorate(f, [...])` calls
+at the end of the file checks them. Every authored position is unchanged, so only positions
+inside a decorator need mapping. `JB-DEC-*` problems show up as ordinary diagnostics.
+
+| Editor | Setup |
+| --- | --- |
+| VS Code | Install the Joinbud extension. It registers the tsserver plugin with VS Code's built-in TypeScript, for TS 5, 6 and 7 projects alike, and stays off in projects without `@joinbud/decorators`. |
+| tsserver-based editors (vtsls, Sublime, WebStorm…), TS 5/6 | `"compilerOptions": { "plugins": [{ "name": "@joinbud/decorators" }] }` in tsconfig. |
+| tsgo-based editors (TS 7 native preview, any LSP client) | Use `joinbud-decorators lsp --stdio` as the TypeScript language server. It runs the workspace's `tsc --lsp --stdio` and maps between it and the editor. |
+
+Zed is not verified. Through vtsls it should take the tsconfig plugin above. For TS 7, point its
+TypeScript language server at the proxy.

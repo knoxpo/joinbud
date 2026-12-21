@@ -30,6 +30,7 @@ pub unsafe extern "C" fn jb_lower(
     file_len: usize,
     src: *const u8,
     src_len: usize,
+    check: u32,
 ) -> *const u8 {
     let (file, src) = unsafe {
         (
@@ -37,7 +38,15 @@ pub unsafe extern "C" fn jb_lower(
             std::str::from_utf8_unchecked(std::slice::from_raw_parts(src, src_len)),
         )
     };
-    let json = crate::lower_json(Path::new(file), src);
+    let json = crate::lower_json(
+        Path::new(file),
+        src,
+        if check == 1 {
+            crate::Mode::Check
+        } else {
+            crate::Mode::Runtime
+        },
+    );
     // SAFETY: single-threaded wasm; the previous result is no longer read.
     unsafe {
         let out = &mut *std::ptr::addr_of_mut!(OUT);

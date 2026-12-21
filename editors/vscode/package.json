@@ -53,9 +53,16 @@
           "when": "joinbud.active"
         }
       ]
-    }
+    },
+    "typescriptServerPlugins": [
+      {
+        "name": "@joinbud/decorators",
+        "enableForWorkspaceTypeScriptVersions": true
+      }
+    ]
   },
   "dependencies": {
+    "@joinbud/decorators": "workspace:*",
     "vscode-languageclient": "12.0.0"
   }
 }

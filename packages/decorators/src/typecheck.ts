@@ -4,7 +4,8 @@
  * `--listFilesOnly`, including TS 7 (tsgo), which has no JavaScript API to hook into.
  *
  * The program is mirrored under `node_modules/.cache/joinbud-decorators/typecheck`: decorated
- * files are written lowered, everything else is hard-linked, so relative imports, `paths` and
+ * files are written in check mode (the function as written plus a call that checks its
+ * decorators), everything else is hard-linked, so relative imports, `paths` and
  * `rootDir` keep their meaning. Diagnostics are mapped back to the authored files.
  */
 import { spawnSync } from 'node:child_process';
@@ -72,7 +73,7 @@ export function typecheck(options: TypecheckOptions = {}): TypecheckResult {
     mkdirSync(dirname(target), { recursive: true });
     linkNodeModules(dirname(file), root, mirror, linkedModules);
     const text = /\.[cm]?[tj]sx?$/.test(file) ? readFileSync(file, 'utf8') : '';
-    const out = text ? lower(file, text) : null;
+    const out = text ? lower(file, text, { mode: 'check' }) : null;
     if (out?.diagnostics.length)
       problems.push(formatDiagnostics(relative(cwd, file), out.diagnostics));
     if (out) {

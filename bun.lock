@@ -179,6 +179,7 @@
       "name": "joinbud-editor",
       "version": "0.4.0",
       "dependencies": {
+        "@joinbud/decorators": "workspace:*",
         "vscode-languageclient": "12.0.0",
       },
     },
@@ -208,6 +209,9 @@
     "packages/decorators": {
       "name": "@joinbud/decorators",
       "version": "0.4.0",
+      "bin": {
+        "joinbud-decorators": "./dist/cli.js",
+      },
       "optionalDependencies": {
         "@joinbud/decorators-darwin-arm64": "0.4.0",
         "@joinbud/decorators-darwin-x64": "0.4.0",

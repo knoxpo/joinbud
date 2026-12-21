@@ -39,7 +39,23 @@ pub struct Lowered {
 
 const IMPORT: &str = "import { __jbDecorate } from '@joinbud/decorators';";
 
+/// How [`lower_with`] rewrites a decorated function.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// For bundlers: the function becomes `const f = __jbDecorate(function f() {…}, …)`.
+    Runtime,
+    /// For type checkers and editors: the function stays exactly as written (same text,
+    /// positions, hoisting and type, which `FunctionDecorator<F>` keeps), the decorators become
+    /// spaces of the same UTF-16 length, and `;__jbDecorate(f, [...], meta);` lines appended
+    /// at the end of the file check them. Every authored UTF-16 offset is unchanged.
+    Check,
+}
+
 pub fn lower(file: &Path, source: &str) -> Lowered {
+    lower_with(file, source, Mode::Runtime)
+}
+
+pub fn lower_with(file: &Path, source: &str, mode: Mode) -> Lowered {
     let unchanged = || Lowered {
         code: source.to_owned(),
         edits: Vec::new(),
@@ -116,6 +132,41 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
             {
                 Some(unsupported("this function has overload signatures"))
             }
+            (Target::Function, Some((_, f, _))) if mode == Mode::Check => {
+                edits.push(Edit {
+                    start: span.start,
+                    end: span.end,
+                    text: keep_lines(&source[g.start..g.end]),
+                    copies: Vec::new(),
+                });
+                // An anonymous default export has no name to pass; still check the decorators.
+                let (open, close) = match &f.id {
+                    Some(id) => (
+                        format!(";__jbDecorate({}, [", id.name),
+                        format!(
+                            "], {{ kind: 'function', name: '{}', module: {module} }});",
+                            id.name
+                        ),
+                    ),
+                    None => (";[".to_owned(), "];".to_owned()),
+                };
+                // At the end of the file (function declarations hoist), so every authored UTF-16
+                // offset is unchanged; tsserver and LSP clients convert positions through offsets.
+                let (mut text, copies) = decorator_list(source, &g.decorators, &open);
+                text.push_str(&close);
+                let eof = source.len() as u32;
+                edits.push(Edit {
+                    start: eof,
+                    end: eof,
+                    text: format!("\n{text}"),
+                    copies: copies
+                        .into_iter()
+                        .map(|(at, from, len)| (at + 1, from, len))
+                        .collect(),
+                });
+                lowered_any = true;
+                None
+            }
             (Target::Function, Some((stmt, f, form))) => {
                 let name = f.id.as_ref().map_or("default", |id| id.name.as_str());
                 // Keep every byte of the function at its original line and column, so stack
@@ -148,15 +199,7 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
                         copies: Vec::new(),
                     });
                 }
-                let mut text = String::from(", [");
-                let mut copies = Vec::new();
-                for (i, &(s, e)) in g.decorators.iter().enumerate() {
-                    if i > 0 {
-                        text.push_str(", ");
-                    }
-                    copies.push((text.len() as u32, s as u32, (e - s) as u32));
-                    text.push_str(&source[s..e]);
-                }
+                let (mut text, copies) = decorator_list(source, &g.decorators, ", [");
                 text.push_str(&format!(
                     "], {{ kind: 'function', name: '{name}', module: {module} }});"
                 ));
@@ -202,16 +245,12 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
         }
     }
     if lowered_any {
-        // Same line as the prologue, so line numbers stay put.
-        let (at, text) = match (program.directives.last(), &program.hashbang) {
-            (Some(d), _) => (d.span.end, format!(";{IMPORT}")),
-            (None, Some(h)) => (h.span.end, format!("\n{IMPORT}")),
-            (None, None) => (0, format!("{IMPORT} ")),
-        };
+        // After the last line: imports hoist, and no authored position moves.
+        let at = source.len() as u32;
         edits.push(Edit {
             start: at,
             end: at,
-            text,
+            text: format!("\n{IMPORT}\n"),
             copies: Vec::new(),
         });
     }
@@ -232,15 +271,35 @@ pub fn lower(file: &Path, source: &str) -> Lowered {
     }
 }
 
-/// Blanks `text` but keeps its line breaks and the width of its last line.
-fn keep_lines(text: &str) -> String {
-    match text.rfind('\n') {
-        Some(last) => {
-            let breaks = text.matches('\n').count();
-            "\n".repeat(breaks) + &" ".repeat(text[last + 1..].chars().count())
+/// `start` followed by the decorator expressions, comma separated, and where each was copied from.
+fn decorator_list(
+    source: &str,
+    decorators: &[(usize, usize)],
+    start: &str,
+) -> (String, Vec<(u32, u32, u32)>) {
+    let mut text = String::from(start);
+    let mut copies = Vec::new();
+    for (i, &(s, e)) in decorators.iter().enumerate() {
+        if i > 0 {
+            text.push_str(", ");
         }
-        None => " ".repeat(text.chars().count()),
+        copies.push((text.len() as u32, s as u32, (e - s) as u32));
+        text.push_str(&source[s..e]);
     }
+    (text, copies)
+}
+
+/// Blanks `text` to spaces but keeps its line breaks, so every line keeps its width.
+fn keep_lines(text: &str) -> String {
+    text.chars()
+        .flat_map(|c| match c {
+            '\n' | '\r' => [Some(c), None],
+            // Same UTF-16 length, so editors' offsets still line up.
+            c if c.len_utf16() == 2 => [Some(' '), Some(' ')],
+            _ => [Some(' '), None],
+        })
+        .flatten()
+        .collect()
 }
 
 enum Form {
@@ -540,8 +599,8 @@ fn group(b: &[u8], at: usize) -> Option<Group> {
 
 /// [`lower`] as JSON `{edits, diagnostics}` with UTF-8 byte offsets, for the WASM and Node-API
 /// bindings, which both hand it to `packages/decorators/src/lower.ts`.
-pub fn lower_json(file: &Path, source: &str) -> String {
-    let lowered = lower(file, source);
+pub fn lower_json(file: &Path, source: &str, mode: Mode) -> String {
+    let lowered = lower_with(file, source, mode);
     let mut json = String::from("{\"edits\":[");
     for (i, e) in lowered.edits.iter().enumerate() {
         if i > 0 {
