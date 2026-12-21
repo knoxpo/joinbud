@@ -1,4 +1,4 @@
-import type { ReadonlySignal } from '@joinbud/signals';
+import type { ReadonlySignal } from '@joinbud/delta';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { FieldUI } from './presentation.js';
 import type { OptionDataOf, Shape, ValueOf } from './shapes.js';

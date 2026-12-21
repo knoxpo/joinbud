@@ -34,7 +34,7 @@ Every package lives under the `@joinbud` scope and ships as ES modules with Type
 
 | Package             | Purpose                                                                                                  |
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
-| `@joinbud/signals`  | Fine-grained reactive signals with dynamic dependency tracking and deterministic cleanup                 |
+| `@joinbud/delta`    | Fine-grained reactive signals with dynamic dependency tracking and deterministic cleanup                 |
 | `@joinbud/di`       | Typed, scoped dependency injection with owner-bound lifetimes                                            |
 | `@joinbud/react`    | React ownership for signals, scoped services and routed views (`@joinbud/react/router`)                  |
 | `@joinbud/forms`    | Recursive signal-backed forms with schema validation, plus React field bindings (`@joinbud/forms/react`) |
@@ -69,4 +69,4 @@ The native tools sit alongside the runtime. The Vite plugin runs the Rust compil
 - Follow the [quick start](quick-start.md) to create and run an application.
 - Read the concepts, starting with [signals](signals/index.md) and [dependency injection](dependency-injection/index.md).
 - Look up commands in the [CLI reference](cli/index.md) and set up your [editor](editors/index.md).
-- Browse the generated API reference, for example [`signal`](/docs/api/signals/signal) or [`createInjector`](/docs/api/di/createInjector).
+- Browse the generated API reference, for example [`signal`](/docs/api/delta/signal) or [`createInjector`](/docs/api/di/createInjector).

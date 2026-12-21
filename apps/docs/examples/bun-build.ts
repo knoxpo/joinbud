@@ -14,7 +14,7 @@ writeFileSync(
 );
 writeFileSync(
   join(exampleApp, 'main.tsx'),
-  `import { signal } from '@joinbud/signals';
+  `import { signal } from '@joinbud/delta';
 export function Counter() {
   'use joinbud';
   const count = signal(0);

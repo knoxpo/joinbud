@@ -1,7 +1,7 @@
 /** Run the same autosave effect from a React component and from a scope you own. */
 import assert from 'node:assert/strict';
+import { createReactiveScope, effect, flushEffects, signal } from '@joinbud/delta';
 import { useSignalEffect } from '@joinbud/react';
-import { createReactiveScope, effect, flushEffects, signal } from '@joinbud/signals';
 import { renderToString } from 'react-dom/server';
 
 // #region component react

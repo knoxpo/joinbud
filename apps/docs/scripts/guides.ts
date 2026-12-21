@@ -148,7 +148,7 @@ async function sources() {
           data: { title: conceptTitle, defaultOpen: false, pages: nested.pages },
         });
       }
-      if (title === 'Concepts') {
+      if (moduleTitle === 'Framework' && title === 'Concepts') {
         list.push({
           path: join(content, 'architecture.md'),
           page: `${folder}/architecture.md`,
@@ -337,7 +337,7 @@ export async function guideFiles(): Promise<GuideFile[]> {
     await readFile(join(content, 'figures/index.json'), 'utf8'),
   );
   const { version } = JSON.parse(
-    await readFile(join(root, 'packages/signals/package.json'), 'utf8'),
+    await readFile(join(root, 'packages/delta/package.json'), 'utf8'),
   ) as { version: string };
   const output = join(docsDir, '.source/figures');
   await mkdir(output, { recursive: true });

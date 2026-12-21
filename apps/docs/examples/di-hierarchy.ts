@@ -1,7 +1,7 @@
 /** Nest injectors so screens share application services, keep their own state and narrow lookups with options. */
 import assert from 'node:assert/strict';
 import { createInjector, inject, injectable, serviceOf, token } from '@joinbud/di';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 // #region children
 @injectable({ providedIn: 'root' })

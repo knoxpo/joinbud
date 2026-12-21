@@ -1,7 +1,7 @@
 /** Select slices of a cart store, compare selections, and read them from React or plain code. */
 import assert from 'node:assert/strict';
+import { computed } from '@joinbud/delta';
 import { useSignalValue } from '@joinbud/react';
-import { computed } from '@joinbud/signals';
 import { store } from '@joinbud/store';
 import { renderToString } from 'react-dom/server';
 

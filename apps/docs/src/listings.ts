@@ -21,7 +21,7 @@ const listing = (source: string): Line[] =>
 const counter: Record<Strategy, Line[]> = {
   joinbud: listing(`
 import { useSignalValue } from '@joinbud/react';
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 import { createRoot } from 'react-dom/client';
 
 const count = signal(0); «count»
@@ -207,7 +207,7 @@ createRoot(document.getElementById('root')!).render(<App />);
 const cart: Record<Strategy, Line[]> = {
   joinbud: listing(`
 import { useSignalValue } from '@joinbud/react';
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 import { createRoot } from 'react-dom/client';
 
 // One signal per row, so changing a quantity touches only that row.
@@ -450,7 +450,7 @@ createRoot(document.getElementById('root')!).render(<App />);
 const form: Record<Strategy, Line[]> = {
   joinbud: listing(`
 import { useSignalValue } from '@joinbud/react';
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 import { createRoot } from 'react-dom/client';
 
 const validate = (text: string) =>
@@ -638,7 +638,7 @@ const native: Record<Strategy, Line[]> = {
   joinbud: listing(`
 // src/App.tsx: \`joinbud dev\` mounts the default export in a native GPUI window.
 import { useSignalValue } from '@joinbud/react';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import type { ReactNode } from 'react';
 import './theme.css';
 
@@ -835,7 +835,7 @@ const scopes: Record<Strategy, Line[]> = {
   joinbud: listing(`
 import { inject, injectable, onActivate, serviceOf, token } from '@joinbud/di';
 import { useInject, useSignalValue, withProviders } from '@joinbud/react';
-import { computed, type ReadonlySignal, signal } from '@joinbud/signals';
+import { computed, type ReadonlySignal, signal } from '@joinbud/delta';
 import { type ReactNode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 

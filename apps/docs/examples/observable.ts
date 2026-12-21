@@ -1,8 +1,8 @@
 /** Convert between signals and Observables, including native RxJS Observables. */
 import assert from 'node:assert/strict';
+import { createReactiveScope, signal } from '@joinbud/delta';
 import { toObservable, toSignal } from '@joinbud/interop';
 import { toRxObservable } from '@joinbud/interop/rxjs';
-import { createReactiveScope, signal } from '@joinbud/signals';
 
 // #region convert
 // Subscriptions belong to an owner scope and end when it is disposed.

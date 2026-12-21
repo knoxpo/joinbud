@@ -26,21 +26,82 @@
     {
       "title": "CLI",
       "description": "Create, run, build and check apps",
-      "sections": [{ "title": "Command line", "pages": ["cli"] }]
+      "sections": [
+        {
+          "title": "Command line",
+          "pages": ["cli"]
+        }
+      ]
     },
     {
       "title": "Native",
       "description": "React apps in a native GPUI window",
-      "sections": [{ "title": "Desktop", "pages": ["native"] }]
+      "sections": [
+        {
+          "title": "Desktop",
+          "pages": ["native"]
+        }
+      ]
+    },
+    {
+      "title": "Delta",
+      "description": "Incremental state for any framework",
+      "sections": [
+        {
+          "title": "Getting started",
+          "pages": [
+            "delta/index",
+            "delta/installation",
+            "delta/how-it-works",
+            "delta/quick-start",
+            "delta/agents",
+            "delta/compared"
+          ]
+        },
+        {
+          "title": "Concepts",
+          "pages": [
+            "delta/signals",
+            "delta/scopes",
+            "delta/derived",
+            "delta/stores",
+            "delta/atoms",
+            "delta/resources",
+            "delta/collections",
+            "delta/transactions",
+            "delta/devtools"
+          ]
+        },
+        {
+          "title": "Frameworks",
+          "pages": ["delta/react", "delta/preact", "delta/vue", "delta/angular"]
+        },
+        {
+          "title": "Reference",
+          "pages": ["delta/migration", "delta/performance"]
+        }
+      ]
     },
     {
       "title": "Plugins",
       "description": "Vite, Bun, the compiler and editor extensions",
       "sections": [
-        { "title": "Getting started", "pages": ["plugins"] },
-        { "title": "Build", "pages": ["vite", "bun", "compiler", "decorators"] },
-        { "title": "Compute", "pages": ["compute"] },
-        { "title": "Editors", "pages": ["editors"] }
+        {
+          "title": "Getting started",
+          "pages": ["plugins"]
+        },
+        {
+          "title": "Build",
+          "pages": ["vite", "bun", "compiler", "decorators"]
+        },
+        {
+          "title": "Compute",
+          "pages": ["compute"]
+        },
+        {
+          "title": "Editors",
+          "pages": ["editors"]
+        }
       ]
     }
   ]

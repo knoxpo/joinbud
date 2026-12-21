@@ -1,0 +1,15 @@
+[package]
+name = "delta-analysis"
+version = "0.4.0"
+edition.workspace = true
+publish.workspace = true
+description = "Static checks and plan explanations for code that uses @joinbud/delta. Optional tooling: nothing here is compiled into applications."
+
+[dependencies]
+oxc_allocator = "=0.162.0"
+oxc_ast = "=0.162.0"
+oxc_parser = "=0.162.0"
+oxc_span = "=0.162.0"
+oxc_ast_visit = "=0.162.0"
+oxc_semantic = "=0.162.0"
+serde = { version = "1", features = ["derive"] }

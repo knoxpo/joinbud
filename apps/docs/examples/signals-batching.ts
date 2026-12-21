@@ -1,6 +1,6 @@
 /** Change a delivery address in one batch so observers see one settled update instead of two. */
 import assert from 'node:assert/strict';
-import { batch, computed, signal } from '@joinbud/signals';
+import { batch, computed, signal } from '@joinbud/delta';
 
 // #region batch
 const street = signal('1 Main Street');

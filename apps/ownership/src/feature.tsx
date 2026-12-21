@@ -1,3 +1,4 @@
+import { signal } from '@joinbud/delta';
 import { onActivate, onDispose, service, token } from '@joinbud/di';
 import {
   InjectionProvider,
@@ -6,7 +7,6 @@ import {
   useSignalEffect,
   useSignalValue,
 } from '@joinbud/react';
-import { signal } from '@joinbud/signals';
 import { Suspense, useState } from 'react';
 
 export interface Probe {

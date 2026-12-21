@@ -1,7 +1,7 @@
 /** Follow an order form's state through the tree, validate it with node rules and submit it to a server that can reject it. */
 import assert from 'node:assert/strict';
+import { signal } from '@joinbud/delta';
 import { array, field, form, group, validateWith } from '@joinbud/forms';
-import { signal } from '@joinbud/signals';
 
 // #region tree
 // group → array → group → fields: every level is a node with its own state.

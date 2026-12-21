@@ -1,0 +1,23 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": [],
+    "lib": ["ES2023"],
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "src/index.ts",
+    "src/store.ts",
+    "src/atoms.ts",
+    "src/resource.ts",
+    "src/collections/index.ts",
+    "src/transaction.ts",
+    "src/devtools.ts"
+  ]
+}

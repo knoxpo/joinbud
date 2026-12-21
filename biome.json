@@ -15,6 +15,7 @@
       "!!**/target",
       "!!**/node_modules",
       "!!benchmarks/iteration-*/**/*.json",
+      "!!packages/delta/conformance/*.json",
       "!!benchmarks/compiler-di/macos-arm64.json",
       "!!benchmarks/desktop/macos-arm64.json",
       "!!benchmarks/routing/macos-arm64.json",

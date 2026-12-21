@@ -1,0 +1,7819 @@
+{
+ "format": "delta-ordered-joins-conformance",
+ "version": 1,
+ "pipeline": {
+  "items": "keyed by row.id",
+  "departments": "keyed by row.id",
+  "sorted": "item ids ordered by unitPriceMinor descending, ties by id ascending, space separated",
+  "page": "sorted, offset 2, limit 5",
+  "cheapest": "first id of: active items ordered by unitPriceMinor ascending, ties by id",
+  "min": "smallest item quantity, null when there are no items",
+  "max": "largest item department (string order), null when there are no items",
+  "distinct": "department=count per distinct item department, sorted",
+  "inner": "itemId:departmentId:floor per pair with item.department === department.name, sorted",
+  "left": "inner, plus itemId:-: for each item without a match, sorted"
+ },
+ "note": "Each step applies its item op then its department op as one batch; expected[i] is the state after steps[0..i].",
+ "steps": [
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K17",
+     "quantity": 12,
+     "unitPriceMinor": 500,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K39"
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K16"
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D1",
+     "name": "trim",
+     "floor": 1
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K27"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K10",
+     "quantity": 15,
+     "unitPriceMinor": 39700,
+     "department": "dye",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K20"
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D6",
+     "name": "dye",
+     "floor": 2
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K9"
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K13"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K8",
+     "quantity": 8,
+     "unitPriceMinor": 40900,
+     "department": "dye",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K21",
+     "quantity": 16,
+     "unitPriceMinor": 49400,
+     "department": "trim",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K11",
+     "quantity": 12,
+     "unitPriceMinor": 13500,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K25",
+     "quantity": 2,
+     "unitPriceMinor": 5000,
+     "department": "dye",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K26"
+   },
+   "department": {
+    "op": "remove",
+    "key": "D6"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K14",
+     "quantity": 12,
+     "unitPriceMinor": 38600,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K34",
+     "quantity": 8,
+     "unitPriceMinor": 4000,
+     "department": "thread",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "remove",
+    "key": "D5"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K33",
+     "quantity": 10,
+     "unitPriceMinor": 12100,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K27",
+     "quantity": 9,
+     "unitPriceMinor": 13300,
+     "department": "fabric",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D0",
+     "name": "fabric",
+     "floor": 2
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K11",
+     "quantity": 4,
+     "unitPriceMinor": 21600,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K33",
+     "quantity": 4,
+     "unitPriceMinor": 17200,
+     "department": "dye",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D1",
+     "name": "dye",
+     "floor": 0
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K27",
+     "quantity": 10,
+     "unitPriceMinor": 35400,
+     "department": "thread",
+     "active": false
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D1",
+     "name": "dye",
+     "floor": 3
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K14"
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K6"
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K29"
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K21",
+     "quantity": 15,
+     "unitPriceMinor": 25400,
+     "department": "thread",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D7",
+     "name": "none",
+     "floor": 2
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K13",
+     "quantity": 1,
+     "unitPriceMinor": 20300,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K17"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K0",
+     "quantity": 4,
+     "unitPriceMinor": 29200,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K24",
+     "quantity": 8,
+     "unitPriceMinor": 46200,
+     "department": "trim",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K37",
+     "quantity": 19,
+     "unitPriceMinor": 24200,
+     "department": "trim",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K30",
+     "quantity": 11,
+     "unitPriceMinor": 44500,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K33",
+    "changes": {
+     "quantity": 0
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D2",
+     "name": "thread",
+     "floor": 1
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K1",
+     "quantity": 16,
+     "unitPriceMinor": 48700,
+     "department": "fabric",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D4",
+     "name": "fabric",
+     "floor": 4
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K10",
+     "quantity": 7,
+     "unitPriceMinor": 42500,
+     "department": "trim",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D7",
+     "name": "thread",
+     "floor": 2
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K29"
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K14",
+     "quantity": 14,
+     "unitPriceMinor": 23900,
+     "department": "trim",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "remove",
+    "key": "D0"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K32",
+     "quantity": 12,
+     "unitPriceMinor": 37600,
+     "department": "dye",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D7",
+     "name": "fabric",
+     "floor": 2
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K28"
+   },
+   "department": {
+    "op": "remove",
+    "key": "D5"
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K21",
+     "quantity": 1,
+     "unitPriceMinor": 14800,
+     "department": "fabric",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K28",
+     "quantity": 13,
+     "unitPriceMinor": 49300,
+     "department": "thread",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D2",
+     "name": "dye",
+     "floor": 0
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K27",
+    "changes": {
+     "department": "fabric"
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K37"
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D6",
+     "name": "trim",
+     "floor": 1
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K9",
+     "quantity": 17,
+     "unitPriceMinor": 35000,
+     "department": "dye",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K8",
+    "changes": {
+     "quantity": 16
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K25"
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D5",
+     "name": "thread",
+     "floor": 4
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K13",
+    "changes": {
+     "quantity": 0
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K0",
+     "quantity": 5,
+     "unitPriceMinor": 41300,
+     "department": "fabric",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K12",
+     "quantity": 3,
+     "unitPriceMinor": 46200,
+     "department": "fabric",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K17",
+     "quantity": 1,
+     "unitPriceMinor": 33400,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K25",
+     "quantity": 5,
+     "unitPriceMinor": 15900,
+     "department": "trim",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K11",
+    "changes": {
+     "unitPriceMinor": 28100,
+     "quantity": 11
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K36",
+     "quantity": 0,
+     "unitPriceMinor": 9800,
+     "department": "fabric",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K28",
+     "quantity": 8,
+     "unitPriceMinor": 16200,
+     "department": "thread",
+     "active": false
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D1",
+     "name": "trim",
+     "floor": 4
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K38",
+     "quantity": 0,
+     "unitPriceMinor": 43600,
+     "department": "fabric",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K35",
+     "quantity": 5,
+     "unitPriceMinor": 47400,
+     "department": "trim",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K11",
+    "changes": {
+     "active": false
+    }
+   },
+   "department": {
+    "op": "remove",
+    "key": "D6"
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K23",
+     "quantity": 3,
+     "unitPriceMinor": 20100,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K22",
+     "quantity": 13,
+     "unitPriceMinor": 4000,
+     "department": "dye",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "replaceAll",
+    "rows": [
+     {
+      "id": "K27",
+      "quantity": 5,
+      "unitPriceMinor": 600,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K29",
+      "quantity": 14,
+      "unitPriceMinor": 40000,
+      "department": "fabric",
+      "active": false
+     },
+     {
+      "id": "K0",
+      "quantity": 17,
+      "unitPriceMinor": 40900,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K3",
+      "quantity": 9,
+      "unitPriceMinor": 31100,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K25",
+      "quantity": 0,
+      "unitPriceMinor": 35600,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K19",
+      "quantity": 8,
+      "unitPriceMinor": 1900,
+      "department": "thread",
+      "active": false
+     },
+     {
+      "id": "K4",
+      "quantity": 11,
+      "unitPriceMinor": 8300,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K35",
+      "quantity": 7,
+      "unitPriceMinor": 39200,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K38",
+      "quantity": 2,
+      "unitPriceMinor": 800,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K12",
+      "quantity": 12,
+      "unitPriceMinor": 41800,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K14",
+      "quantity": 1,
+      "unitPriceMinor": 12400,
+      "department": "trim",
+      "active": false
+     },
+     {
+      "id": "K22",
+      "quantity": 12,
+      "unitPriceMinor": 1100,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K34",
+      "quantity": 15,
+      "unitPriceMinor": 44000,
+      "department": "fabric",
+      "active": false
+     }
+    ]
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K10",
+     "quantity": 18,
+     "unitPriceMinor": 36100,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K9"
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K33",
+     "quantity": 11,
+     "unitPriceMinor": 39400,
+     "department": "fabric",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K19",
+    "changes": {
+     "unitPriceMinor": 44200,
+     "quantity": 14
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D1",
+     "name": "none",
+     "floor": 0
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K37"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K13",
+     "quantity": 19,
+     "unitPriceMinor": 20700,
+     "department": "trim",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "replaceAll",
+    "rows": [
+     {
+      "id": "K24",
+      "quantity": 3,
+      "unitPriceMinor": 8900,
+      "department": "thread",
+      "active": false
+     },
+     {
+      "id": "K25",
+      "quantity": 7,
+      "unitPriceMinor": 48600,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K17",
+      "quantity": 7,
+      "unitPriceMinor": 34900,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K31",
+      "quantity": 13,
+      "unitPriceMinor": 36700,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K32",
+      "quantity": 4,
+      "unitPriceMinor": 18400,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K35",
+      "quantity": 3,
+      "unitPriceMinor": 5600,
+      "department": "trim",
+      "active": false
+     },
+     {
+      "id": "K2",
+      "quantity": 2,
+      "unitPriceMinor": 3600,
+      "department": "dye",
+      "active": true
+     },
+     {
+      "id": "K33",
+      "quantity": 3,
+      "unitPriceMinor": 35900,
+      "department": "dye",
+      "active": false
+     },
+     {
+      "id": "K5",
+      "quantity": 11,
+      "unitPriceMinor": 2300,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K21",
+      "quantity": 6,
+      "unitPriceMinor": 42400,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K27",
+      "quantity": 3,
+      "unitPriceMinor": 25700,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K20",
+      "quantity": 8,
+      "unitPriceMinor": 44700,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K37",
+      "quantity": 16,
+      "unitPriceMinor": 21300,
+      "department": "fabric",
+      "active": true
+     }
+    ]
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K23"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K30",
+     "quantity": 9,
+     "unitPriceMinor": 35200,
+     "department": "trim",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K20",
+    "changes": {
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K10",
+     "quantity": 14,
+     "unitPriceMinor": 10300,
+     "department": "fabric",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D5",
+     "name": "fabric",
+     "floor": 1
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K4"
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K32"
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D4",
+     "name": "dye",
+     "floor": 3
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K39",
+     "quantity": 3,
+     "unitPriceMinor": 40800,
+     "department": "fabric",
+     "active": false
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D7",
+     "name": "none",
+     "floor": 2
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K14",
+     "quantity": 18,
+     "unitPriceMinor": 30900,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K11"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K19",
+     "quantity": 1,
+     "unitPriceMinor": 6900,
+     "department": "fabric",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K39",
+     "quantity": 1,
+     "unitPriceMinor": 19900,
+     "department": "dye",
+     "active": false
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D7",
+     "name": "fabric",
+     "floor": 0
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K24",
+     "quantity": 12,
+     "unitPriceMinor": 4100,
+     "department": "trim",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "remove",
+    "key": "D4"
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K18",
+     "quantity": 0,
+     "unitPriceMinor": 26400,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K25",
+    "changes": {
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D1",
+     "name": "dye",
+     "floor": 4
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K25",
+    "changes": {
+     "quantity": 19
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D4",
+     "name": "trim",
+     "floor": 0
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K27"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K3",
+     "quantity": 10,
+     "unitPriceMinor": 44300,
+     "department": "dye",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K17",
+    "changes": {
+     "department": "trim"
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D5",
+     "name": "dye",
+     "floor": 4
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K25",
+     "quantity": 8,
+     "unitPriceMinor": 41000,
+     "department": "fabric",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "replaceAll",
+    "rows": [
+     {
+      "id": "K0",
+      "quantity": 9,
+      "unitPriceMinor": 22800,
+      "department": "dye",
+      "active": true
+     },
+     {
+      "id": "K14",
+      "quantity": 18,
+      "unitPriceMinor": 46800,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K33",
+      "quantity": 9,
+      "unitPriceMinor": 40100,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K35",
+      "quantity": 9,
+      "unitPriceMinor": 22300,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K16",
+      "quantity": 3,
+      "unitPriceMinor": 21100,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K7",
+      "quantity": 7,
+      "unitPriceMinor": 32900,
+      "department": "thread",
+      "active": true
+     },
+     {
+      "id": "K11",
+      "quantity": 14,
+      "unitPriceMinor": 20600,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K17",
+      "quantity": 4,
+      "unitPriceMinor": 42900,
+      "department": "dye",
+      "active": true
+     },
+     {
+      "id": "K3",
+      "quantity": 4,
+      "unitPriceMinor": 35800,
+      "department": "fabric",
+      "active": false
+     },
+     {
+      "id": "K34",
+      "quantity": 16,
+      "unitPriceMinor": 31700,
+      "department": "trim",
+      "active": true
+     },
+     {
+      "id": "K38",
+      "quantity": 18,
+      "unitPriceMinor": 46200,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K28",
+      "quantity": 6,
+      "unitPriceMinor": 12500,
+      "department": "fabric",
+      "active": false
+     },
+     {
+      "id": "K36",
+      "quantity": 1,
+      "unitPriceMinor": 17100,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K29",
+      "quantity": 15,
+      "unitPriceMinor": 34100,
+      "department": "fabric",
+      "active": true
+     },
+     {
+      "id": "K25",
+      "quantity": 0,
+      "unitPriceMinor": 40800,
+      "department": "fabric",
+      "active": true
+     }
+    ]
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K12",
+     "quantity": 14,
+     "unitPriceMinor": 20400,
+     "department": "trim",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K7"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K6",
+     "quantity": 5,
+     "unitPriceMinor": 49400,
+     "department": "trim",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K4",
+     "quantity": 11,
+     "unitPriceMinor": 34900,
+     "department": "fabric",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D7",
+     "name": "thread",
+     "floor": 3
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K28",
+    "changes": {
+     "quantity": 3
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K39",
+     "quantity": 10,
+     "unitPriceMinor": 47400,
+     "department": "thread",
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D6",
+     "name": "fabric",
+     "floor": 4
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K32",
+     "quantity": 3,
+     "unitPriceMinor": 27600,
+     "department": "fabric",
+     "active": false
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K26"
+   },
+   "department": {
+    "op": "remove",
+    "key": "D2"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K23",
+     "quantity": 16,
+     "unitPriceMinor": 48600,
+     "department": "thread",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K6",
+    "changes": {
+     "active": true
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D6",
+     "name": "trim",
+     "floor": 4
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K16"
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K23"
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D2",
+     "name": "thread",
+     "floor": 1
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K0",
+    "changes": {
+     "unitPriceMinor": 4000,
+     "quantity": 5
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K38",
+     "quantity": 0,
+     "unitPriceMinor": 40200,
+     "department": "dye",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K16",
+     "quantity": 5,
+     "unitPriceMinor": 48000,
+     "department": "fabric",
+     "active": false
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D7",
+     "name": "none",
+     "floor": 3
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K15"
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K11",
+    "changes": {
+     "department": "thread"
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K4",
+    "changes": {
+     "quantity": 12
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K10",
+     "quantity": 7,
+     "unitPriceMinor": 38000,
+     "department": "trim",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K39",
+    "changes": {
+     "department": "trim"
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K0",
+    "changes": {
+     "quantity": 10
+    }
+   },
+   "department": {
+    "op": "remove",
+    "key": "D3"
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K4"
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K14",
+    "changes": {
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K25",
+    "changes": {
+     "unitPriceMinor": 26700,
+     "quantity": 13
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K29"
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K14",
+    "changes": {
+     "department": "fabric"
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K4",
+     "quantity": 18,
+     "unitPriceMinor": 19700,
+     "department": "fabric",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "remove",
+    "key": "K19"
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K38",
+    "changes": {
+     "department": "dye"
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K2",
+     "quantity": 19,
+     "unitPriceMinor": 18400,
+     "department": "fabric",
+     "active": true
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K39",
+    "changes": {
+     "unitPriceMinor": 16800,
+     "quantity": 0
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "patch",
+    "key": "K39",
+    "changes": {
+     "unitPriceMinor": 6700,
+     "quantity": 15
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K23",
+     "quantity": 11,
+     "unitPriceMinor": 18900,
+     "department": "thread",
+     "active": false
+    }
+   },
+   "department": {
+    "op": "upsert",
+    "row": {
+     "id": "D0",
+     "name": "none",
+     "floor": 2
+    }
+   }
+  },
+  {
+   "item": {
+    "op": "upsert",
+    "row": {
+     "id": "K26",
+     "quantity": 11,
+     "unitPriceMinor": 43100,
+     "department": "dye",
+     "active": false
+    }
+   },
+   "department": {
+    "op": "remove",
+    "key": "D4"
+   }
+  },
+  {
+   "item": {
+    "op": "insert",
+    "row": {
+     "id": "K15",
+     "quantity": 13,
+     "unitPriceMinor": 5300,
+     "department": "thread",
+     "active": true
+    }
+   }
+  }
+ ],
+ "expected": [
+  {
+   "sorted": "K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "thread=1"
+   ],
+   "inner": [],
+   "left": [
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "thread=1"
+   ],
+   "inner": [],
+   "left": [
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "thread=1"
+   ],
+   "inner": [],
+   "left": [
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "thread=1"
+   ],
+   "inner": [],
+   "left": [
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K10 K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "dye=1",
+    "thread=1"
+   ],
+   "inner": [],
+   "left": [
+    "K10:-:",
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K10 K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "dye=1",
+    "thread=1"
+   ],
+   "inner": [
+    "K10:D6:2"
+   ],
+   "left": [
+    "K10:D6:2",
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K10 K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "dye=1",
+    "thread=1"
+   ],
+   "inner": [
+    "K10:D6:2"
+   ],
+   "left": [
+    "K10:D6:2",
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K10 K17",
+   "page": "",
+   "cheapest": "K17",
+   "min": 12,
+   "max": "thread",
+   "distinct": [
+    "dye=1",
+    "thread=1"
+   ],
+   "inner": [
+    "K10:D6:2"
+   ],
+   "left": [
+    "K10:D6:2",
+    "K17:-:"
+   ]
+  },
+  {
+   "sorted": "K8 K10 K17",
+   "page": "K17",
+   "cheapest": "K17",
+   "min": 8,
+   "max": "thread",
+   "distinct": [
+    "dye=2",
+    "thread=1"
+   ],
+   "inner": [
+    "K10:D6:2",
+    "K8:D6:2"
+   ],
+   "left": [
+    "K10:D6:2",
+    "K17:-:",
+    "K8:D6:2"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K17",
+   "page": "K10 K17",
+   "cheapest": "K17",
+   "min": 8,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "thread=1",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D6:2",
+    "K21:D1:1",
+    "K8:D6:2"
+   ],
+   "left": [
+    "K10:D6:2",
+    "K17:-:",
+    "K21:D1:1",
+    "K8:D6:2"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K11 K17",
+   "page": "K10 K11 K17",
+   "cheapest": "K17",
+   "min": 8,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "thread=2",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D6:2",
+    "K21:D1:1",
+    "K8:D6:2"
+   ],
+   "left": [
+    "K10:D6:2",
+    "K11:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K8:D6:2"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K11 K25 K17",
+   "page": "K10 K11 K25 K17",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "thread=2",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D6:2",
+    "K21:D1:1",
+    "K25:D6:2",
+    "K8:D6:2"
+   ],
+   "left": [
+    "K10:D6:2",
+    "K11:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K25:D6:2",
+    "K8:D6:2"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K11 K25 K17",
+   "page": "K10 K11 K25 K17",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "thread=2",
+    "trim=1"
+   ],
+   "inner": [
+    "K21:D1:1"
+   ],
+   "left": [
+    "K10:-:",
+    "K11:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K25:-:",
+    "K8:-:"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K14 K11 K25 K17",
+   "page": "K10 K14 K11 K25 K17",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "thread=3",
+    "trim=1"
+   ],
+   "inner": [
+    "K21:D1:1"
+   ],
+   "left": [
+    "K10:-:",
+    "K11:-:",
+    "K14:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K25:-:",
+    "K8:-:"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K14 K11 K25 K34 K17",
+   "page": "K10 K14 K11 K25 K34",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "thread=4",
+    "trim=1"
+   ],
+   "inner": [
+    "K21:D1:1"
+   ],
+   "left": [
+    "K10:-:",
+    "K11:-:",
+    "K14:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K25:-:",
+    "K34:-:",
+    "K8:-:"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K14 K11 K33 K25 K34 K17",
+   "page": "K10 K14 K11 K33 K25",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "thread=5",
+    "trim=1"
+   ],
+   "inner": [
+    "K21:D1:1"
+   ],
+   "left": [
+    "K10:-:",
+    "K11:-:",
+    "K14:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K25:-:",
+    "K33:-:",
+    "K34:-:",
+    "K8:-:"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K14 K11 K27 K33 K25 K34 K17",
+   "page": "K10 K14 K11 K27 K33",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=1",
+    "thread=5",
+    "trim=1"
+   ],
+   "inner": [
+    "K21:D1:1",
+    "K27:D0:2"
+   ],
+   "left": [
+    "K10:-:",
+    "K11:-:",
+    "K14:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K25:-:",
+    "K27:D0:2",
+    "K33:-:",
+    "K34:-:",
+    "K8:-:"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K14 K11 K27 K33 K25 K34 K17",
+   "page": "K10 K14 K11 K27 K33",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=1",
+    "thread=5",
+    "trim=1"
+   ],
+   "inner": [
+    "K21:D1:1",
+    "K27:D0:2"
+   ],
+   "left": [
+    "K10:-:",
+    "K11:-:",
+    "K14:-:",
+    "K17:-:",
+    "K21:D1:1",
+    "K25:-:",
+    "K27:D0:2",
+    "K33:-:",
+    "K34:-:",
+    "K8:-:"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K14 K11 K33 K27 K25 K34 K17",
+   "page": "K10 K14 K11 K33 K27",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=1",
+    "thread=4",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D1:0",
+    "K25:D1:0",
+    "K27:D0:2",
+    "K33:D1:0",
+    "K8:D1:0"
+   ],
+   "left": [
+    "K10:D1:0",
+    "K11:-:",
+    "K14:-:",
+    "K17:-:",
+    "K21:-:",
+    "K25:D1:0",
+    "K27:D0:2",
+    "K33:D1:0",
+    "K34:-:",
+    "K8:D1:0"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K14 K27 K11 K33 K25 K34 K17",
+   "page": "K10 K14 K27 K11 K33",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=5",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K10:D1:3",
+    "K11:-:",
+    "K14:-:",
+    "K17:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K27 K11 K33 K25 K34 K17",
+   "page": "K10 K27 K11 K33 K25",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=4",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K10:D1:3",
+    "K11:-:",
+    "K17:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K27 K11 K33 K25 K34 K17",
+   "page": "K10 K27 K11 K33 K25",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=4",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K10:D1:3",
+    "K11:-:",
+    "K17:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K21 K8 K10 K27 K11 K33 K25 K34 K17",
+   "page": "K10 K27 K11 K33 K25",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=4",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K10:D1:3",
+    "K11:-:",
+    "K17:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K8 K10 K27 K21 K11 K33 K25 K34 K17",
+   "page": "K27 K21 K11 K33 K25",
+   "cheapest": "K17",
+   "min": 2,
+   "max": "thread",
+   "distinct": [
+    "dye=4",
+    "thread=5"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K10:D1:3",
+    "K11:-:",
+    "K17:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K8 K10 K27 K21 K11 K13 K33 K25 K34 K17",
+   "page": "K27 K21 K11 K13 K33",
+   "cheapest": "K17",
+   "min": 1,
+   "max": "thread",
+   "distinct": [
+    "dye=4",
+    "thread=6"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K10:D1:3",
+    "K11:-:",
+    "K13:-:",
+    "K17:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K8 K10 K27 K21 K11 K13 K33 K25 K34",
+   "page": "K27 K21 K11 K13 K33",
+   "cheapest": "K34",
+   "min": 1,
+   "max": "thread",
+   "distinct": [
+    "dye=4",
+    "thread=5"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K10:D1:3",
+    "K11:-:",
+    "K13:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K8 K10 K27 K0 K21 K11 K13 K33 K25 K34",
+   "page": "K27 K0 K21 K11 K13",
+   "cheapest": "K34",
+   "min": 1,
+   "max": "thread",
+   "distinct": [
+    "dye=4",
+    "thread=6"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:D1:3",
+    "K11:-:",
+    "K13:-:",
+    "K21:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K24 K8 K10 K27 K0 K21 K11 K13 K33 K25 K34",
+   "page": "K10 K27 K0 K21 K11",
+   "cheapest": "K34",
+   "min": 1,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=6",
+    "trim=1"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:D1:3",
+    "K11:-:",
+    "K13:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K24 K8 K10 K27 K0 K21 K37 K11 K13 K33 K25 K34",
+   "page": "K10 K27 K0 K21 K37",
+   "cheapest": "K34",
+   "min": 1,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=6",
+    "trim=2"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:D1:3",
+    "K11:-:",
+    "K13:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K24 K30 K8 K10 K27 K0 K21 K37 K11 K13 K33 K25 K34",
+   "page": "K8 K10 K27 K0 K21",
+   "cheapest": "K34",
+   "min": 1,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=7",
+    "trim=2"
+   ],
+   "inner": [
+    "K10:D1:3",
+    "K25:D1:3",
+    "K33:D1:3",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:D1:3",
+    "K11:-:",
+    "K13:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:-:",
+    "K30:-:",
+    "K33:D1:3",
+    "K34:-:",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K24 K30 K8 K10 K27 K0 K21 K37 K11 K13 K33 K25 K34",
+   "page": "K8 K10 K27 K0 K21",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "thread=7",
+    "trim=2"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K10:D1:3",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K21:D2:1",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K10:D1:3",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K21:D2:1",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K1 K24 K30 K8 K10 K27 K0 K21 K37 K11 K13 K33 K25 K34",
+   "page": "K30 K8 K10 K27 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=1",
+    "thread=7",
+    "trim=2"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K10:D1:3",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K1:D0:2",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K10:D1:3",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K1:D0:2",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K1 K24 K30 K10 K8 K27 K0 K21 K37 K11 K13 K33 K25 K34",
+   "page": "K30 K10 K8 K27 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=1",
+    "thread=7",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K0:D7:2",
+    "K11:D2:1",
+    "K11:D7:2",
+    "K13:D2:1",
+    "K13:D7:2",
+    "K1:D0:2",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K21:D7:2",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K27:D7:2",
+    "K30:D2:1",
+    "K30:D7:2",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K34:D7:2",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K0:D7:2",
+    "K10:-:",
+    "K11:D2:1",
+    "K11:D7:2",
+    "K13:D2:1",
+    "K13:D7:2",
+    "K1:D0:2",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K21:D7:2",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K27:D7:2",
+    "K30:D2:1",
+    "K30:D7:2",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K34:D7:2",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K1 K24 K30 K10 K8 K27 K0 K21 K37 K11 K13 K33 K25 K34",
+   "page": "K30 K10 K8 K27 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=1",
+    "thread=7",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K0:D7:2",
+    "K11:D2:1",
+    "K11:D7:2",
+    "K13:D2:1",
+    "K13:D7:2",
+    "K1:D0:2",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K21:D7:2",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K27:D7:2",
+    "K30:D2:1",
+    "K30:D7:2",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K34:D7:2",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K0:D7:2",
+    "K10:-:",
+    "K11:D2:1",
+    "K11:D7:2",
+    "K13:D2:1",
+    "K13:D7:2",
+    "K1:D0:2",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K21:D7:2",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K27:D7:2",
+    "K30:D2:1",
+    "K30:D7:2",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K34:D7:2",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K1 K24 K30 K10 K8 K27 K0 K21 K37 K14 K11 K13 K33 K25 K34",
+   "page": "K30 K10 K8 K27 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=1",
+    "thread=7",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K0:D7:2",
+    "K11:D2:1",
+    "K11:D7:2",
+    "K13:D2:1",
+    "K13:D7:2",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K21:D7:2",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K27:D7:2",
+    "K30:D2:1",
+    "K30:D7:2",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K34:D7:2",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K0:D7:2",
+    "K10:-:",
+    "K11:D2:1",
+    "K11:D7:2",
+    "K13:D2:1",
+    "K13:D7:2",
+    "K14:-:",
+    "K1:D4:4",
+    "K21:D2:1",
+    "K21:D7:2",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K27:D7:2",
+    "K30:D2:1",
+    "K30:D7:2",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K34:D7:2",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K1 K24 K30 K10 K8 K32 K27 K0 K21 K37 K14 K11 K13 K33 K25 K34",
+   "page": "K30 K10 K8 K32 K27",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=1",
+    "thread=7",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D2:1",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K32:D1:3",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K10:-:",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K14:-:",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D2:1",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K32:D1:3",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K1 K24 K30 K10 K8 K32 K27 K0 K21 K37 K14 K11 K13 K33 K25 K34",
+   "page": "K30 K10 K8 K32 K27",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=1",
+    "thread=7",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D2:1",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K32:D1:3",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K10:-:",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K14:-:",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D2:1",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K32:D1:3",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K1 K24 K30 K10 K8 K32 K27 K0 K37 K14 K11 K13 K33 K21 K25 K34",
+   "page": "K30 K10 K8 K32 K27",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=2",
+    "thread=6",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D2:1",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K32:D1:3",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K8:D1:3"
+   ],
+   "left": [
+    "K0:D2:1",
+    "K10:-:",
+    "K11:D2:1",
+    "K13:D2:1",
+    "K14:-:",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:-:",
+    "K25:D1:3",
+    "K27:D2:1",
+    "K30:D2:1",
+    "K32:D1:3",
+    "K33:D1:3",
+    "K34:D2:1",
+    "K37:-:",
+    "K8:D1:3"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K8 K32 K27 K0 K37 K14 K11 K13 K33 K21 K25 K34",
+   "page": "K24 K30 K10 K8 K32",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=2",
+    "thread=7",
+    "trim=4"
+   ],
+   "inner": [
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K8:D1:3",
+    "K8:D2:0"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:-:",
+    "K11:-:",
+    "K13:-:",
+    "K14:-:",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:-:",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:-:",
+    "K28:-:",
+    "K30:-:",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:-:",
+    "K37:-:",
+    "K8:D1:3",
+    "K8:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K8 K32 K27 K0 K37 K14 K11 K13 K33 K21 K25 K34",
+   "page": "K24 K30 K10 K8 K32",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=3",
+    "thread=6",
+    "trim=4"
+   ],
+   "inner": [
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K8:D1:3",
+    "K8:D2:0"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:-:",
+    "K11:-:",
+    "K13:-:",
+    "K14:-:",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:-:",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:-:",
+    "K30:-:",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:-:",
+    "K37:-:",
+    "K8:D1:3",
+    "K8:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K8 K32 K27 K0 K14 K11 K13 K33 K21 K25 K34",
+   "page": "K24 K30 K10 K8 K32",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=3",
+    "thread=6",
+    "trim=3"
+   ],
+   "inner": [
+    "K10:D6:1",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K8:D1:3",
+    "K8:D2:0"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:D6:1",
+    "K11:-:",
+    "K13:-:",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:-:",
+    "K30:-:",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:-:",
+    "K8:D1:3",
+    "K8:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K8 K32 K27 K9 K0 K14 K11 K13 K33 K21 K25 K34",
+   "page": "K24 K30 K10 K8 K32",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=5",
+    "fabric=3",
+    "thread=6",
+    "trim=3"
+   ],
+   "inner": [
+    "K10:D6:1",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:D6:1",
+    "K11:-:",
+    "K13:-:",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:-:",
+    "K30:-:",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:-:",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K8 K32 K27 K9 K0 K14 K11 K13 K33 K21 K25 K34",
+   "page": "K24 K30 K10 K8 K32",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=5",
+    "fabric=3",
+    "thread=6",
+    "trim=3"
+   ],
+   "inner": [
+    "K10:D6:1",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:-:",
+    "K10:D6:1",
+    "K11:-:",
+    "K13:-:",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D1:3",
+    "K25:D2:0",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:-:",
+    "K30:-:",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:-:",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K8 K32 K27 K9 K0 K14 K11 K13 K33 K21 K34",
+   "page": "K24 K30 K10 K8 K32",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=3",
+    "thread=6",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D5:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D5:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K8 K32 K27 K9 K0 K14 K11 K13 K33 K21 K34",
+   "page": "K24 K30 K10 K8 K32",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=3",
+    "thread=6",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D5:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D5:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K24 K30 K10 K0 K8 K32 K27 K9 K14 K11 K13 K33 K21 K34",
+   "page": "K24 K30 K10 K0 K8",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=4",
+    "thread=5",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K12 K24 K30 K10 K0 K8 K32 K27 K9 K14 K11 K13 K33 K21 K34",
+   "page": "K12 K24 K30 K10 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=5",
+    "thread=5",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K12 K24 K30 K10 K0 K8 K32 K27 K9 K17 K14 K11 K13 K33 K21 K34",
+   "page": "K12 K24 K30 K10 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=5",
+    "thread=6",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K12 K24 K30 K10 K0 K8 K32 K27 K9 K17 K14 K11 K13 K33 K25 K21 K34",
+   "page": "K12 K24 K30 K10 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=5",
+    "thread=6",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K12 K24 K30 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K33 K25 K21 K34",
+   "page": "K12 K24 K30 K10 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=5",
+    "thread=6",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K28 K1 K12 K24 K30 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K33 K25 K21 K36 K34",
+   "page": "K12 K24 K30 K10 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=6",
+    "thread=6",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D6:1",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D1:3",
+    "K32:D2:0",
+    "K33:D1:3",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K8:D1:3",
+    "K8:D2:0",
+    "K9:D1:3",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K1 K12 K24 K30 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K33 K28 K25 K21 K36 K34",
+   "page": "K24 K30 K10 K0 K8",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=6",
+    "thread=6",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K24:D6:1",
+    "K25:D1:4",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K24:D6:1",
+    "K25:D1:4",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K1 K12 K24 K30 K38 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K33 K28 K25 K21 K36 K34",
+   "page": "K24 K30 K38 K10 K0",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=7",
+    "thread=6",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K24:D6:1",
+    "K25:D1:4",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K24:D6:1",
+    "K25:D1:4",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K1 K35 K12 K24 K30 K38 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K33 K28 K25 K21 K36 K34",
+   "page": "K12 K24 K30 K38 K10",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=7",
+    "thread=6",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K24:D6:1",
+    "K25:D1:4",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K35:D6:1",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K10:D6:1",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K14:D6:1",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K24:D6:1",
+    "K25:D1:4",
+    "K25:D6:1",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K35:D6:1",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K1 K35 K12 K24 K30 K38 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K33 K28 K25 K21 K36 K34",
+   "page": "K12 K24 K30 K38 K10",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=7",
+    "thread=6",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K25:D1:4",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K24:D1:4",
+    "K25:D1:4",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K1 K35 K12 K24 K30 K38 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K23 K33 K28 K25 K21 K36 K34",
+   "page": "K12 K24 K30 K38 K10",
+   "cheapest": "K34",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=7",
+    "thread=7",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K23:D5:4",
+    "K24:D1:4",
+    "K25:D1:4",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K23:D5:4",
+    "K24:D1:4",
+    "K25:D1:4",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K1 K35 K12 K24 K30 K38 K10 K0 K8 K32 K27 K9 K17 K11 K14 K13 K23 K33 K28 K25 K21 K36 K22 K34",
+   "page": "K12 K24 K30 K38 K10",
+   "cheapest": "K22",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=5",
+    "fabric=7",
+    "thread=7",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K22:D2:0",
+    "K23:D5:4",
+    "K24:D1:4",
+    "K25:D1:4",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D1:4",
+    "K11:D5:4",
+    "K12:D4:4",
+    "K12:D7:2",
+    "K13:D5:4",
+    "K14:D1:4",
+    "K17:D5:4",
+    "K1:D4:4",
+    "K1:D7:2",
+    "K21:D4:4",
+    "K21:D7:2",
+    "K22:D2:0",
+    "K23:D5:4",
+    "K24:D1:4",
+    "K25:D1:4",
+    "K27:D4:4",
+    "K27:D7:2",
+    "K28:D5:4",
+    "K30:D5:4",
+    "K32:D2:0",
+    "K33:D2:0",
+    "K34:D5:4",
+    "K35:D1:4",
+    "K36:D4:4",
+    "K36:D7:2",
+    "K38:D4:4",
+    "K38:D7:2",
+    "K8:D2:0",
+    "K9:D2:0"
+   ]
+  },
+  {
+   "sorted": "K34 K12 K0 K29 K35 K25 K3 K14 K4 K19 K22 K38 K27",
+   "page": "K0 K29 K35 K25 K3",
+   "cheapest": "K27",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "fabric=3",
+    "thread=4",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ]
+  },
+  {
+   "sorted": "K34 K12 K0 K29 K35 K10 K25 K3 K14 K4 K19 K22 K38 K27",
+   "page": "K0 K29 K35 K10 K25",
+   "cheapest": "K27",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "fabric=3",
+    "thread=5",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ]
+  },
+  {
+   "sorted": "K34 K12 K0 K29 K35 K10 K25 K3 K14 K4 K19 K22 K38 K27",
+   "page": "K0 K29 K35 K10 K25",
+   "cheapest": "K27",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "fabric=3",
+    "thread=5",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ]
+  },
+  {
+   "sorted": "K34 K12 K0 K29 K33 K35 K10 K25 K3 K14 K4 K19 K22 K38 K27",
+   "page": "K0 K29 K33 K35 K10",
+   "cheapest": "K27",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "fabric=4",
+    "thread=5",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:D1:4",
+    "K19:D5:4",
+    "K22:D1:4",
+    "K25:D1:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:D1:4",
+    "K3:D1:4",
+    "K4:D1:4"
+   ]
+  },
+  {
+   "sorted": "K19 K34 K12 K0 K29 K33 K35 K10 K25 K3 K14 K4 K22 K38 K27",
+   "page": "K12 K0 K29 K33 K35",
+   "cheapest": "K27",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "fabric=4",
+    "thread=5",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K19:D5:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:-:",
+    "K19:D5:4",
+    "K22:-:",
+    "K25:-:",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:-:",
+    "K3:-:",
+    "K4:-:"
+   ]
+  },
+  {
+   "sorted": "K19 K34 K12 K0 K29 K33 K35 K10 K25 K3 K14 K4 K22 K38 K27",
+   "page": "K12 K0 K29 K33 K35",
+   "cheapest": "K27",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "fabric=4",
+    "thread=5",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K19:D5:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K14:-:",
+    "K19:D5:4",
+    "K22:-:",
+    "K25:-:",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:-:",
+    "K3:-:",
+    "K4:-:"
+   ]
+  },
+  {
+   "sorted": "K19 K34 K12 K0 K29 K33 K35 K10 K25 K3 K13 K14 K4 K22 K38 K27",
+   "page": "K12 K0 K29 K33 K35",
+   "cheapest": "K27",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "fabric=4",
+    "thread=5",
+    "trim=7"
+   ],
+   "inner": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K19:D5:4",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4"
+   ],
+   "left": [
+    "K0:D4:4",
+    "K0:D7:2",
+    "K10:D5:4",
+    "K12:D5:4",
+    "K13:-:",
+    "K14:-:",
+    "K19:D5:4",
+    "K22:-:",
+    "K25:-:",
+    "K27:D5:4",
+    "K29:D4:4",
+    "K29:D7:2",
+    "K33:D4:4",
+    "K33:D7:2",
+    "K34:D4:4",
+    "K34:D7:2",
+    "K35:D5:4",
+    "K38:-:",
+    "K3:-:",
+    "K4:-:"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K17 K27 K37 K32 K24 K35 K2 K5",
+   "page": "K21 K31 K33 K17 K27",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=3",
+    "thread=5",
+    "trim=3"
+   ],
+   "inner": [
+    "K17:D5:4",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ],
+   "left": [
+    "K17:D5:4",
+    "K20:-:",
+    "K21:-:",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K17 K27 K37 K32 K24 K35 K2 K5",
+   "page": "K21 K31 K33 K17 K27",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=3",
+    "thread=5",
+    "trim=3"
+   ],
+   "inner": [
+    "K17:D5:4",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ],
+   "left": [
+    "K17:D5:4",
+    "K20:-:",
+    "K21:-:",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K27 K37 K32 K24 K35 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=3",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K17:D5:4",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ],
+   "left": [
+    "K17:D5:4",
+    "K20:-:",
+    "K21:-:",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K30:-:",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K27 K37 K32 K24 K35 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=3",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K17:D5:4",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ],
+   "left": [
+    "K17:D5:4",
+    "K20:-:",
+    "K21:-:",
+    "K24:D5:4",
+    "K25:D4:4",
+    "K25:D7:2",
+    "K27:D5:4",
+    "K2:D2:0",
+    "K30:-:",
+    "K31:D5:4",
+    "K32:D5:4",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D4:4",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D7:2"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K27 K37 K32 K10 K24 K35 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=4",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D4:4",
+    "K10:D5:1",
+    "K10:D7:2",
+    "K25:D4:4",
+    "K25:D5:1",
+    "K25:D7:2",
+    "K2:D2:0",
+    "K33:D2:0",
+    "K37:D4:4",
+    "K37:D5:1",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D5:1",
+    "K5:D7:2"
+   ],
+   "left": [
+    "K10:D4:4",
+    "K10:D5:1",
+    "K10:D7:2",
+    "K17:-:",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D4:4",
+    "K25:D5:1",
+    "K25:D7:2",
+    "K27:-:",
+    "K2:D2:0",
+    "K30:-:",
+    "K31:-:",
+    "K32:-:",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D4:4",
+    "K37:D5:1",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D5:1",
+    "K5:D7:2"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K27 K37 K32 K10 K24 K35 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=4",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D4:4",
+    "K10:D5:1",
+    "K10:D7:2",
+    "K25:D4:4",
+    "K25:D5:1",
+    "K25:D7:2",
+    "K2:D2:0",
+    "K33:D2:0",
+    "K37:D4:4",
+    "K37:D5:1",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D5:1",
+    "K5:D7:2"
+   ],
+   "left": [
+    "K10:D4:4",
+    "K10:D5:1",
+    "K10:D7:2",
+    "K17:-:",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D4:4",
+    "K25:D5:1",
+    "K25:D7:2",
+    "K27:-:",
+    "K2:D2:0",
+    "K30:-:",
+    "K31:-:",
+    "K32:-:",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D4:4",
+    "K37:D5:1",
+    "K37:D7:2",
+    "K5:D4:4",
+    "K5:D5:1",
+    "K5:D7:2"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K27 K37 K10 K24 K35 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=4",
+    "thread=4",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:2",
+    "K25:D5:1",
+    "K25:D7:2",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K37:D5:1",
+    "K37:D7:2",
+    "K5:D5:1",
+    "K5:D7:2"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:2",
+    "K17:-:",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K25:D7:2",
+    "K27:-:",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K35:-:",
+    "K37:D5:1",
+    "K37:D7:2",
+    "K5:D5:1",
+    "K5:D7:2"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K39 K31 K33 K30 K17 K27 K37 K10 K24 K35 K2 K5",
+   "page": "K21 K39 K31 K33 K30",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=5",
+    "thread=4",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K25:D5:1",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K17:-:",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K27:-:",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K35:-:",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K39 K31 K33 K30 K17 K14 K27 K37 K10 K24 K35 K2 K5",
+   "page": "K21 K39 K31 K33 K30",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=5",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K25:D5:1",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K14:-:",
+    "K17:-:",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K27:-:",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K35:-:",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K39 K31 K33 K30 K17 K14 K27 K37 K10 K24 K35 K2 K5",
+   "page": "K21 K39 K31 K33 K30",
+   "cheapest": "K5",
+   "min": 2,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=5",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K25:D5:1",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K14:-:",
+    "K17:-:",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K27:-:",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K35:-:",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K39 K31 K33 K30 K17 K14 K27 K37 K10 K24 K19 K35 K2 K5",
+   "page": "K21 K39 K31 K33 K30",
+   "cheapest": "K5",
+   "min": 1,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=6",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K19:D5:1",
+    "K25:D5:1",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K14:-:",
+    "K17:-:",
+    "K19:D5:1",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K27:-:",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K35:-:",
+    "K37:D5:1",
+    "K39:D5:1",
+    "K5:D5:1"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K14 K27 K37 K39 K10 K24 K19 K35 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 1,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=5",
+    "thread=5",
+    "trim=4"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D2:0",
+    "K39:D4:3",
+    "K5:D5:1",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K14:-:",
+    "K17:-:",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K27:-:",
+    "K2:D2:0",
+    "K2:D4:3",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K33:D4:3",
+    "K35:-:",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D2:0",
+    "K39:D4:3",
+    "K5:D5:1",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K14 K27 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 1,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=5",
+    "thread=4",
+    "trim=5"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D2:0",
+    "K33:D2:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K14:-:",
+    "K17:-:",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K27:-:",
+    "K2:D2:0",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K14 K18 K27 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=5",
+    "thread=5",
+    "trim=5"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D2:0",
+    "K33:D2:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K14:-:",
+    "K17:-:",
+    "K18:-:",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K27:-:",
+    "K2:D2:0",
+    "K30:-:",
+    "K31:-:",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K14 K18 K27 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=5",
+    "thread=5",
+    "trim=5"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K14:-:",
+    "K17:-:",
+    "K18:-:",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:-:",
+    "K21:-:",
+    "K24:-:",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K27:-:",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K30:-:",
+    "K31:-:",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K35:-:",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K14 K18 K27 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=5",
+    "thread=5",
+    "trim=5"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K30:D4:0",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K35:D4:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K14:-:",
+    "K17:-:",
+    "K18:-:",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K27:-:",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K30:D4:0",
+    "K31:-:",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K35:D4:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K21 K31 K33 K30 K17 K14 K18 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K21 K31 K33 K30 K17",
+   "cheapest": "K5",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=5",
+    "thread=4",
+    "trim=5"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K30:D4:0",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K35:D4:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K14:-:",
+    "K17:-:",
+    "K18:-:",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K30:D4:0",
+    "K31:-:",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K35:D4:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K3 K21 K31 K33 K30 K17 K14 K18 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K3 K21 K31 K33 K30",
+   "cheapest": "K5",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=5",
+    "thread=4",
+    "trim=5"
+   ],
+   "inner": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K30:D4:0",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K35:D4:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K3:D1:4",
+    "K3:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D5:1",
+    "K10:D7:0",
+    "K14:-:",
+    "K17:-:",
+    "K18:-:",
+    "K19:D5:1",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D5:1",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K30:D4:0",
+    "K31:-:",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K35:D4:0",
+    "K37:D5:1",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K3:D1:4",
+    "K3:D2:0",
+    "K5:D5:1",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K25 K20 K3 K21 K31 K33 K30 K17 K14 K18 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K3 K21 K31 K33 K30",
+   "cheapest": "K5",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=5",
+    "thread=3",
+    "trim=6"
+   ],
+   "inner": [
+    "K10:D7:0",
+    "K17:D4:0",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K2:D5:4",
+    "K30:D4:0",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K33:D5:4",
+    "K35:D4:0",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K39:D5:4",
+    "K3:D1:4",
+    "K3:D2:0",
+    "K3:D5:4",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D7:0",
+    "K14:-:",
+    "K17:D4:0",
+    "K18:-:",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K2:D5:4",
+    "K30:D4:0",
+    "K31:-:",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K33:D5:4",
+    "K35:D4:0",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K39:D5:4",
+    "K3:D1:4",
+    "K3:D2:0",
+    "K3:D5:4",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K20 K3 K21 K25 K31 K33 K30 K17 K14 K18 K37 K39 K10 K19 K35 K24 K2 K5",
+   "page": "K21 K25 K31 K33 K30",
+   "cheapest": "K5",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=5",
+    "thread=3",
+    "trim=6"
+   ],
+   "inner": [
+    "K10:D7:0",
+    "K17:D4:0",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K2:D5:4",
+    "K30:D4:0",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K33:D5:4",
+    "K35:D4:0",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K39:D5:4",
+    "K3:D1:4",
+    "K3:D2:0",
+    "K3:D5:4",
+    "K5:D7:0"
+   ],
+   "left": [
+    "K10:D7:0",
+    "K14:-:",
+    "K17:D4:0",
+    "K18:-:",
+    "K19:D7:0",
+    "K20:D4:0",
+    "K21:D4:0",
+    "K24:D4:0",
+    "K25:D7:0",
+    "K2:D1:4",
+    "K2:D2:0",
+    "K2:D5:4",
+    "K30:D4:0",
+    "K31:-:",
+    "K33:D1:4",
+    "K33:D2:0",
+    "K33:D5:4",
+    "K35:D4:0",
+    "K37:D7:0",
+    "K39:D1:4",
+    "K39:D2:0",
+    "K39:D5:4",
+    "K3:D1:4",
+    "K3:D2:0",
+    "K3:D5:4",
+    "K5:D7:0"
+   ]
+  },
+  {
+   "sorted": "K14 K38 K17 K25 K33 K3 K29 K7 K34 K0 K35 K16 K11 K36 K28",
+   "page": "K17 K25 K33 K3 K29",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=8",
+    "thread=2",
+    "trim=3"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K14:-:",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0",
+    "K7:-:"
+   ]
+  },
+  {
+   "sorted": "K14 K38 K17 K25 K33 K3 K29 K7 K34 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K17 K25 K33 K3 K29",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=8",
+    "thread=2",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:-:",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0",
+    "K7:-:"
+   ]
+  },
+  {
+   "sorted": "K14 K38 K17 K25 K33 K3 K29 K34 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K17 K25 K33 K3 K29",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=8",
+    "thread=1",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:-:",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0"
+   ]
+  },
+  {
+   "sorted": "K6 K14 K38 K17 K25 K33 K3 K29 K34 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K38 K17 K25 K33 K3",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=8",
+    "thread=1",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0",
+    "K6:D4:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:-:",
+    "K16:D7:0",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D7:0",
+    "K28:D7:0",
+    "K29:D7:0",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D7:0",
+    "K36:D7:0",
+    "K38:D7:0",
+    "K3:D7:0",
+    "K6:D4:0"
+   ]
+  },
+  {
+   "sorted": "K6 K14 K38 K17 K25 K33 K3 K4 K29 K34 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K38 K17 K25 K33 K3",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=9",
+    "thread=1",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K6:D4:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:-:",
+    "K36:-:",
+    "K38:-:",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0"
+   ]
+  },
+  {
+   "sorted": "K6 K14 K38 K17 K25 K33 K3 K4 K29 K34 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K38 K17 K25 K33 K3",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=9",
+    "thread=1",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K6:D4:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:-:",
+    "K36:-:",
+    "K38:-:",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0"
+   ]
+  },
+  {
+   "sorted": "K6 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K14 K38 K17 K25 K33",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=9",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ]
+  },
+  {
+   "sorted": "K6 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K32 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K14 K38 K17 K25 K33",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=10",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K32:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D2:0",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D2:0",
+    "K17:D5:4",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K32:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ]
+  },
+  {
+   "sorted": "K6 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K32 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K14 K38 K17 K25 K33",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=10",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K32:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K32:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ]
+  },
+  {
+   "sorted": "K6 K23 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K32 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K39 K14 K38 K17 K25",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=10",
+    "thread=3",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D7:3",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K32:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K12:D4:0",
+    "K14:D7:3",
+    "K16:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D7:3",
+    "K25:D6:4",
+    "K28:D6:4",
+    "K29:D6:4",
+    "K32:D6:4",
+    "K33:D4:0",
+    "K34:D4:0",
+    "K35:D6:4",
+    "K36:D6:4",
+    "K38:D6:4",
+    "K39:D7:3",
+    "K3:D6:4",
+    "K4:D6:4",
+    "K6:D4:0"
+   ]
+  },
+  {
+   "sorted": "K6 K23 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K32 K0 K35 K16 K11 K12 K36 K28",
+   "page": "K39 K14 K38 K17 K25",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=10",
+    "thread=3",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D7:3",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K39:D7:3",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D7:3",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D7:3",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:-:",
+    "K39:D7:3",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K23 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K32 K0 K35 K11 K12 K36 K28",
+   "page": "K39 K14 K38 K17 K25",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=9",
+    "thread=3",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D7:3",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K39:D7:3",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D7:3",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:-:",
+    "K39:D7:3",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K32 K0 K35 K11 K12 K36 K28",
+   "page": "K14 K38 K17 K25 K33",
+   "cheapest": "K36",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=9",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K39:D2:1",
+    "K39:D7:3",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:-:",
+    "K39:D2:1",
+    "K39:D7:3",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K39 K14 K38 K17 K25 K33 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K14 K38 K17 K25 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=2",
+    "fabric=9",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K39:D2:1",
+    "K39:D7:3",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:-:",
+    "K39:D2:1",
+    "K39:D7:3",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K39 K14 K17 K25 K38 K33 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K14 K17 K25 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=8",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K39:D7:3",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K14:D7:3",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K39:D7:3",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=2",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D4:0",
+    "K11:D6:4",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=3",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=3",
+    "trim=4"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K10 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=3",
+    "trim=5"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D2:1",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K10 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K10 K3 K4 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K10 K3 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=8",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K25 K38 K33 K10 K3 K29 K34 K32 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K25 K38",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=8",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K38 K33 K10 K3 K29 K34 K32 K25 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=8",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K29:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=7",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K36 K28 K0",
+   "page": "K39 K14 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=8",
+    "thread=1",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K36 K28 K0",
+   "page": "K39 K14 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=1",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K36 K28 K0",
+   "page": "K39 K14 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=1",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K36 K28 K0",
+   "page": "K39 K14 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=9",
+    "thread=1",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K39 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K2 K36 K28 K0",
+   "page": "K39 K14 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=10",
+    "thread=1",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K2:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K2 K36 K39 K28 K0",
+   "page": "K14 K17 K38 K33 K10",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=10",
+    "thread=1",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K2:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K2 K36 K28 K39 K0",
+   "page": "K14 K17 K38 K33 K10",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=10",
+    "thread=1",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K25:-:",
+    "K28:-:",
+    "K2:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K14 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K23 K2 K36 K28 K39 K0",
+   "page": "K14 K17 K38 K33 K10",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=3",
+    "fabric=10",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D2:1",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K6:D4:0",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D4:0",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D4:0",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D2:1",
+    "K25:-:",
+    "K28:-:",
+    "K2:-:",
+    "K32:-:",
+    "K33:D4:0",
+    "K33:D6:4",
+    "K34:D4:0",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D4:0",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D4:0",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K14 K26 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K23 K2 K36 K28 K39 K0",
+   "page": "K14 K26 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=10",
+    "thread=2",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D6:4",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D2:1",
+    "K26:D1:4",
+    "K26:D5:4",
+    "K33:D6:4",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D6:4",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D6:4",
+    "K14:-:",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D2:1",
+    "K25:-:",
+    "K26:D1:4",
+    "K26:D5:4",
+    "K28:-:",
+    "K2:-:",
+    "K32:-:",
+    "K33:D6:4",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D6:4"
+   ]
+  },
+  {
+   "sorted": "K6 K16 K14 K26 K17 K38 K33 K10 K3 K34 K32 K25 K35 K11 K12 K4 K23 K2 K36 K28 K39 K15 K0",
+   "page": "K14 K26 K17 K38 K33",
+   "cheapest": "K0",
+   "min": 0,
+   "max": "trim",
+   "distinct": [
+    "dye=4",
+    "fabric=10",
+    "thread=3",
+    "trim=6"
+   ],
+   "inner": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D6:4",
+    "K15:D2:1",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D2:1",
+    "K26:D1:4",
+    "K26:D5:4",
+    "K33:D6:4",
+    "K34:D6:4",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D6:4",
+    "K6:D6:4"
+   ],
+   "left": [
+    "K0:D1:4",
+    "K0:D5:4",
+    "K10:D6:4",
+    "K11:D2:1",
+    "K12:D6:4",
+    "K14:-:",
+    "K15:D2:1",
+    "K16:-:",
+    "K17:D1:4",
+    "K17:D5:4",
+    "K23:D2:1",
+    "K25:-:",
+    "K26:D1:4",
+    "K26:D5:4",
+    "K28:-:",
+    "K2:-:",
+    "K32:-:",
+    "K33:D6:4",
+    "K34:D6:4",
+    "K35:-:",
+    "K36:-:",
+    "K38:D1:4",
+    "K38:D5:4",
+    "K39:D6:4",
+    "K3:-:",
+    "K4:-:",
+    "K6:D6:4"
+   ]
+  }
+ ]
+}

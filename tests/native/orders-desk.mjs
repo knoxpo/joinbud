@@ -68,7 +68,7 @@ export async function verifyOrdersDeskWorker({ cwd, env }) {
         '@joinbud/native-joinbud',
         '@joinbud/router',
         '@joinbud/di',
-        '@joinbud/signals',
+        '@joinbud/delta',
         '@joinbud/forms',
       ].includes(name),
     ),

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createInjector, injectable, onActivate, onDispose, serviceOf } from '@joinbud/di';
 import { resource } from '@joinbud/resource';
-import { createReactiveScope, signal } from '@joinbud/signals';
+import { createReactiveScope, signal } from '@joinbud/delta';
 
 // #region statuses
 const userId = signal('u1');

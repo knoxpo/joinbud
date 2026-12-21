@@ -76,6 +76,6 @@ If the calculation throws, the computed value stores the error. Reading it rethr
 
 ## API reference
 
-- [`computed`](/docs/api/signals/computed)
-- [`untracked`](/docs/api/signals/untracked)
-- [`SignalOptions`](/docs/api/signals/SignalOptions), [`ReadonlySignal`](/docs/api/signals/ReadonlySignal)
+- [`computed`](/docs/api/delta/computed)
+- [`untracked`](/docs/api/delta/untracked)
+- [`SignalOptions`](/docs/api/delta/SignalOptions), [`ReadonlySignal`](/docs/api/delta/ReadonlySignal)

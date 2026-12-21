@@ -39,7 +39,7 @@ const root = resolve('compute/target/tests/browser');
 rmSync(root, { recursive: true, force: true });
 // The application has the runtime installed, as a real one would.
 mkdirSync(join(root, 'node_modules/@joinbud'), { recursive: true });
-for (const name of ['compute', 'resource', 'signals'])
+for (const name of ['compute', 'resource', 'delta'])
   symlinkSync(resolve('packages', name), join(root, 'node_modules/@joinbud', name), 'dir');
 // Shared by the server and the page: the same resource definition on both sides.
 writeFileSync(
@@ -74,7 +74,7 @@ writeFileSync(
 writeFileSync(
   join(root, 'main.js'),
   `import { calculateAverage, scale, spin } from 'virtual:joinbud/compute/accounting';
-import { createReactiveScope } from '@joinbud/signals';
+import { createReactiveScope } from '@joinbud/delta';
 import { big, failure, invoice } from './shared.js';
 globalThis.joinbudCompute = {
   async hydrate() {

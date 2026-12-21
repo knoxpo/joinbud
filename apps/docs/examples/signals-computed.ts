@@ -1,6 +1,6 @@
 /** Derive temperature readings with lazy, cached computed values that track their reads dynamically. */
 import assert from 'node:assert/strict';
-import { computed, signal } from '@joinbud/signals';
+import { computed, signal } from '@joinbud/delta';
 
 // #region lazy
 const celsius = signal(20);
@@ -74,4 +74,4 @@ sensor.set(19);
 assert.equal(reading(), 19);
 
 const write = computed(() => sensor.set(1));
-assert.throws(() => write(), /write during/);
+assert.throws(() => write(), /cannot write a signal/);

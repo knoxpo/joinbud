@@ -9,6 +9,7 @@ name = "joinbud"
 path = "src/main.rs"
 
 [dependencies]
+delta-analysis = { path = "../delta-analysis" }
 joinbud-analysis = { path = "../joinbud-analysis" }
 joinbud-compiler = { path = "../joinbud-compiler" }
 serde = { version = "1", features = ["derive"] }

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { computed } from '@joinbud/signals';
+import { computed } from '@joinbud/delta';
 import { reactiveMap, reactiveSet, store } from '@joinbud/store';
 
 test('structured patches retain unrelated objects and a batched action publishes one selected value', () => {

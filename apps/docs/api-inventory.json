@@ -628,6 +628,177 @@
     "examples": []
   },
   {
+    "name": "At",
+    "description": "The type found at a path.",
+    "signature": "export type At<T, P> = P extends [\n    infer K,\n    ...infer Rest\n] ? K extends keyof T ? Rest extends [\n] ? T[K] : At<NonNullable<T[K]>, Rest> : never : T;",
+    "notes": ["@typeParam T - Model.", "@typeParam P - Path into the model."],
+    "packageName": "@joinbud/delta/store",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "atom",
+    "description": "Describe a writable value. Each atom store holds its own instance.",
+    "signature": "export declare function atom<T>(initial: T): Atom<T>;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param initial - Value of each new instance.",
+      "@returns The descriptor."
+    ],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-state"]
+  },
+  {
+    "name": "Atom",
+    "description": "Immutable description of a writable value. Holds no value itself.",
+    "signature": "export interface Atom<T> {\n    readonly kind: 'atom';\n    readonly initial: T;\n}",
+    "notes": ["@typeParam T - Value."],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant.",
+        "signature": "readonly kind: 'atom';",
+        "notes": []
+      },
+      {
+        "name": "initial",
+        "description": "Value of each new instance.",
+        "signature": "readonly initial: T;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "atomAction",
+    "description": "Describe a multi-atom write.",
+    "signature": "export declare function atomAction<A extends unknown[], R>(write: (context: {\n    get: AtomGetter;\n    set: AtomSetter;\n}, ...args: A) => R): AtomAction<A, R>;",
+    "notes": [
+      "@typeParam A - Arguments.",
+      "@typeParam R - Result.",
+      "@param write - Performs the write with `get` and `set` for the running store.",
+      "@returns The descriptor."
+    ],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-state"]
+  },
+  {
+    "name": "AtomAction",
+    "description": "Immutable description of a write that may touch several atoms as one batch.",
+    "signature": "export interface AtomAction<A extends unknown[], R> {\n    readonly kind: 'action';\n    readonly write: (context: {\n        get: AtomGetter;\n        set: AtomSetter;\n    }, ...args: A) => R;\n}",
+    "notes": ["@typeParam A - Arguments.", "@typeParam R - Result."],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant.",
+        "signature": "readonly kind: 'action';",
+        "notes": []
+      },
+      {
+        "name": "write",
+        "description": "Performs the write with `get` and `set` for the running store.",
+        "signature": "readonly write: (context: {\n    get: AtomGetter;\n    set: AtomSetter;\n}, ...args: A) => R;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "atomDerive",
+    "description": "Describe a derived value. It reads only atoms of the store it is bound in.",
+    "signature": "export declare function atomDerive<T>(read: (get: AtomGetter) => T): DerivedAtom<T>;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param read - Pure derivation; reads atoms through `get`.",
+      "@returns The descriptor."
+    ],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-state"]
+  },
+  {
+    "name": "AtomGetter",
+    "description": "Reads the value an atom has in the store being evaluated.",
+    "signature": "export type AtomGetter = <T>(atom: Atom<T> | DerivedAtom<T>) => T;",
+    "notes": [],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "AtomSetter",
+    "description": "Writes a writable atom in the store running the action.",
+    "signature": "export type AtomSetter = <T>(atom: Atom<T>, value: T) => void;",
+    "notes": [],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "AtomStore",
+    "description": "Values of atom descriptors for one owner.",
+    "signature": "export interface AtomStore {\n    bind<T>(atom: Atom<T>): WritableSignal<T>;\n    bind<T>(atom: DerivedAtom<T>): ReadonlySignal<T>;\n    run<A extends unknown[], R>(action: AtomAction<A, R>, ...args: A): R;\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "bind",
+        "description": "The signal holding this store's instance of an atom; the same signal on every call.",
+        "signature": "bind<T>(atom: Atom<T>): WritableSignal<T>;",
+        "notes": [
+          "@typeParam T - Value.",
+          "@param atom - Writable atom.",
+          "@returns A writable signal."
+        ]
+      },
+      {
+        "name": "bind",
+        "description": "The signal holding this store's instance of a derived atom; the same signal on every call.",
+        "signature": "bind<T>(atom: DerivedAtom<T>): ReadonlySignal<T>;",
+        "notes": [
+          "@typeParam T - Value.",
+          "@param atom - Derived atom.",
+          "@returns A read-only signal."
+        ]
+      },
+      {
+        "name": "run",
+        "description": "Run an action against this store inside one batch.",
+        "signature": "run<A extends unknown[], R>(action: AtomAction<A, R>, ...args: A): R;",
+        "notes": [
+          "@typeParam A - Arguments.",
+          "@typeParam R - Result.",
+          "@param action - Action to run.",
+          "@param args - Arguments passed to the action.",
+          "@returns The action result."
+        ]
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "AuthorizationContext",
     "description": "Request context passed to the registry's `authorize` callback, with the route's permission.",
     "signature": "export type AuthorizationContext = RequestContext & {\n    readonly permission: string;\n};",
@@ -662,18 +833,23 @@
   },
   {
     "name": "batch",
-    "description": "Defer value observers until the outermost synchronous batch completes.",
+    "description": "Apply writes immediately and deliver subscriptions once, after the outermost batch.\nNot a transaction: writes made before a throw remain.",
     "signature": "export declare function batch<T>(change: () => T): T;",
     "notes": [
-      "@typeParam T - Synchronous callback result.",
-      "@param change - Writes and explicit reads to perform in one notification boundary.",
-      "@returns The callback result after queued observers settle."
+      "@typeParam T - Callback result; a thenable is rejected.",
+      "@param change - Synchronous writes and reads.",
+      "@returns The callback result."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-batching"]
+    "examples": [
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-signals",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-batching"
+    ]
   },
   {
     "name": "bigintSlot",
@@ -1116,19 +1292,53 @@
     "examples": ["/docs/examples/compute-errors"]
   },
   {
-    "name": "captureSignalReads",
-    "description": "Evaluate against a private dependency set without attaching subscriptions during rendering.",
-    "signature": "export declare function captureSignalReads<T>(read: () => T): ReadCapture<T>;",
+    "name": "captureReads",
+    "description": "Evaluate a pure calculation and record the signals it reads, without subscribing to them.\nWhat a renderer needs: a render attempt that React throws away costs nothing, and one it\ncommits subscribes afterwards. Writing a signal inside `read` throws.",
+    "signature": "export declare function captureReads<T>(read: () => T): ReadCapture<T>;",
     "notes": [
-      "@typeParam T - Synchronous render result.",
-      "@param read - Pure render calculation whose dynamic signal dependencies will be recorded.",
-      "@returns A captured result that may be discarded or subscribed after commit."
+      "@typeParam T - Value the calculation returns.",
+      "@param read - Synchronous calculation; its signal reads are recorded.",
+      "@returns The value, a freshness test and a deferred subscription."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/compiler-build", "/docs/examples/signals-scopes"]
+    "examples": [
+      "/docs/examples/compiler-build",
+      "/docs/examples/delta-scopes",
+      "/docs/examples/signals-scopes"
+    ]
+  },
+  {
+    "name": "ChangeSet",
+    "description": "Net row changes between two committed states of one collection.",
+    "signature": "export interface ChangeSet<D> {\n    readonly fromRevision: number;\n    readonly toRevision: number;\n    readonly changes: readonly D[];\n}",
+    "notes": ["@typeParam D - Change type."],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "fromRevision",
+        "description": "Revision the changes start from.",
+        "signature": "readonly fromRevision: number;",
+        "notes": []
+      },
+      {
+        "name": "toRevision",
+        "description": "Revision the changes lead to.",
+        "signature": "readonly toRevision: number;",
+        "notes": []
+      },
+      {
+        "name": "changes",
+        "description": "Net change per key, at most one per key.",
+        "signature": "readonly changes: readonly D[];",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "checkboxInput",
@@ -1481,42 +1691,70 @@
     "examples": ["/docs/examples/decorators-joinbud"]
   },
   {
+    "name": "collection",
+    "description": "Create a keyed in-memory collection owned by the running scope, if any.",
+    "signature": "export declare function collection<T, K extends Key>(options: {\n    key: (row: T) => K;\n    initial?: Iterable<T>;\n    strict?: boolean;\n}): WritableCollection<T, K>;",
+    "notes": [
+      "@typeParam T - Row.",
+      "@typeParam K - Key: string or finite number.",
+      "@param options - `key` extracts a row's immutable key; `initial` rows must have unique keys.\n  `strict` makes every operator of this collection and of the views derived from it fail\n  when a selector or predicate reads a signal. Costs about 10 ns per selector call:\n  unmeasurable per update, up to 30% on the first build of a large view.",
+      "@returns The collection."
+    ],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": [
+      "/docs/examples/delta-angular",
+      "/docs/examples/delta-collections",
+      "/docs/examples/delta-preact",
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-react",
+      "/docs/examples/delta-transactions",
+      "/docs/examples/delta-vue"
+    ]
+  },
+  {
     "name": "combine",
-    "description": "Combine a tuple of signals into one stable tuple snapshot.",
+    "description": "Read several signals as one tuple that keeps its identity while every item is unchanged.",
     "signature": "export declare function combine<const T extends readonly unknown[]>(sources: Sources<T>): ReadonlySignal<T>;",
     "notes": [
-      "@typeParam T - Tuple of values corresponding to the input signals.",
-      "@param sources - Signals in tuple order.",
-      "@returns A derived tuple of their latest values."
+      "@typeParam T - Tuple of values.",
+      "@param sources - One tracked read per item.",
+      "@returns A read-only signal of the tuple."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [
       {
         "name": "combine",
-        "description": "Combine a tuple of signals into one stable tuple snapshot.",
+        "description": "Read several signals as one tuple that keeps its identity while every item is unchanged.",
         "signature": "export declare function combine<const T extends readonly unknown[]>(sources: Sources<T>): ReadonlySignal<T>;",
         "notes": [
-          "@typeParam T - Tuple of values corresponding to the input signals.",
-          "@param sources - Signals in tuple order.",
-          "@returns A derived tuple of their latest values."
+          "@typeParam T - Tuple of values.",
+          "@param sources - One tracked read per item.",
+          "@returns A read-only signal of the tuple."
         ]
       },
       {
         "name": "combine",
-        "description": "Project a tuple of signal values into one derived snapshot.",
-        "signature": "export declare function combine<const T extends readonly unknown[], R>(sources: Sources<T>, projection: (values: T) => R): ReadonlySignal<R>;",
+        "description": "Project several signals into one value; `project` receives the tuple, as in `@joinbud/signals`.",
+        "signature": "export declare function combine<const T extends readonly unknown[], R>(sources: Sources<T>, project: (values: T) => R): ReadonlySignal<R>;",
         "notes": [
-          "@typeParam T - Tuple of values corresponding to the input signals.",
-          "@typeParam R - Projection result type.",
-          "@param sources - Signals in tuple order.",
-          "@param projection - Synchronous projection of the values tuple.",
-          "@returns The projected signal."
+          "@typeParam T - Tuple of values.",
+          "@typeParam R - Projection.",
+          "@param sources - One tracked read per item.",
+          "@param project - Pure projection of the tuple.",
+          "@returns A read-only signal of the projection."
         ]
       }
     ],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
+    "examples": [
+      "/docs/examples/delta-derived",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-selecting"
+    ]
   },
   {
     "name": "CompatibilityCapability",
@@ -2207,20 +2445,26 @@
   },
   {
     "name": "computed",
-    "description": "Cache a read-only derivation with dependencies discovered on each evaluation.",
-    "signature": "export declare function computed<T>(derive: () => T, options?: SignalOptions<T>): ReadonlySignal<T>;",
+    "description": "Create a lazy cached value derived from other signals.",
+    "signature": "export declare function computed<T>(compute: () => T, options?: SignalOptions<T>): ReadonlySignal<T>;",
     "notes": [
-      "@typeParam T - Value produced by the computation.",
-      "@param derive - Synchronous pure function that reads the current dependencies.",
-      "@param options - Optional comparator for retaining equivalent results.",
-      "@returns A lazy read-only signal."
+      "@typeParam T - Derived value.",
+      "@param compute - Pure synchronous derivation; a thrown error is cached until an input changes.",
+      "@param options - Equality policy; an equal result notifies nobody.",
+      "@returns A read-only callable signal."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
       "/docs/examples/cart-joinbud",
+      "/docs/examples/delta-angular",
+      "/docs/examples/delta-devtools",
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-react",
+      "/docs/examples/delta-scopes",
+      "/docs/examples/delta-signals",
       "/docs/examples/reactivity",
       "/docs/examples/signals-batching",
       "/docs/examples/signals-computed",
@@ -2646,6 +2890,20 @@
     "examples": []
   },
   {
+    "name": "createAtomStore",
+    "description": "Create an atom store. Instances are ordinary signals on the shared graph; the store adds\nno scheduler.",
+    "signature": "export declare function createAtomStore(options?: {\n    scope?: ReactiveScope;\n}): AtomStore;",
+    "notes": [
+      "@param options - `scope`: release every instance when it is disposed.",
+      "@returns The store."
+    ],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-state"]
+  },
+  {
     "name": "createBrowserLocation",
     "description": "Adapt an explicitly supplied browser window. Only an initial empty history state is adopted.",
     "signature": "export declare function createBrowserLocation(host: BrowserLocationHost, rootId: string): LocationAdapter;",
@@ -2932,18 +3190,18 @@
   },
   {
     "name": "createReactiveScope",
-    "description": "Creates an inactive scope. Activation and disposal belong to its creator.",
+    "description": "Create an inactive scope. Its creator activates and disposes it.",
     "signature": "export declare function createReactiveScope(options?: ReactiveScopeOptions): ReactiveScope;",
-    "notes": [
-      "@param options - Policy for reporting errors from scheduled work.",
-      "@returns An independent owner with a scope-local effect queue."
-    ],
-    "packageName": "@joinbud/signals",
+    "notes": ["@param options - Parent, error and scheduling policy.", "@returns The scope."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
       "/docs/examples/compute-resource",
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-scopes",
+      "/docs/examples/delta-state",
       "/docs/examples/observable",
       "/docs/examples/reactivity",
       "/docs/examples/signals-effects",
@@ -3588,6 +3846,30 @@
     ]
   },
   {
+    "name": "DerivedAtom",
+    "description": "Immutable description of a value derived from other atoms.",
+    "signature": "export interface DerivedAtom<T> {\n    readonly kind: 'derived';\n    readonly read: (get: AtomGetter) => T;\n}",
+    "notes": ["@typeParam T - Value."],
+    "packageName": "@joinbud/delta/atoms",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "Discriminant.",
+        "signature": "readonly kind: 'derived';",
+        "notes": []
+      },
+      {
+        "name": "read",
+        "description": "Pure derivation; reads atoms through `get`.",
+        "signature": "readonly read: (get: AtomGetter) => T;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "DispatchRequest",
     "description": "One request handed to a registry by a transport.",
     "signature": "export interface DispatchRequest extends RequestOptions {\n    readonly requestId?: string;\n    readonly routeId: string;\n    readonly input: unknown;\n    readonly transport: TransportKind;\n}",
@@ -3672,17 +3954,19 @@
   },
   {
     "name": "effect",
-    "description": "Schedules tracked work in the current scope and cleans it up before a rerun or deactivation.",
+    "description": "Run a callback and again after any signal it read changes.\nRuns are deduplicated and delivered by the owning scope's scheduler.",
     "signature": "export declare function effect(callback: () => CleanupResult): () => void;",
     "notes": [
-      "@param callback - Synchronous work that may return a cleanup function.",
-      "@returns An idempotent function that stops the effect."
+      "@param callback - Synchronous work; may return a cleanup run before the next run and on stop.",
+      "@returns Stops the effect."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-scopes",
       "/docs/examples/di-lifecycle",
       "/docs/examples/reactivity",
       "/docs/examples/rendering-server-safe",
@@ -3843,15 +4127,21 @@
         "notes": []
       },
       {
-        "name": "node.disabled",
-        "description": "Effective interaction policy inherited from ancestors.",
-        "signature": "disabled: ReadonlySignal<boolean>;",
-        "notes": []
-      },
-      {
         "name": "node.id",
         "description": "Stable logical identity; safe to use as a React key.",
         "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "node.hidden",
+        "description": "Visibility metadata; values and validation remain present.",
+        "signature": "hidden: ReadonlySignal<boolean>;",
+        "notes": []
+      },
+      {
+        "name": "node.disabled",
+        "description": "Effective interaction policy inherited from ancestors.",
+        "signature": "disabled: ReadonlySignal<boolean>;",
         "notes": []
       },
       {
@@ -3864,12 +4154,6 @@
         "name": "node.readonly",
         "description": "Blocks editing through UI bindings.",
         "signature": "readonly: ReadonlySignal<boolean>;",
-        "notes": []
-      },
-      {
-        "name": "node.hidden",
-        "description": "Visibility metadata; values and validation remain present.",
-        "signature": "hidden: ReadonlySignal<boolean>;",
         "notes": []
       },
       {
@@ -4347,14 +4631,17 @@
   },
   {
     "name": "flushEffects",
-    "description": "Settles the scope's scheduled jobs immediately and reports accumulated failures to the caller.",
+    "description": "Run a scope's queued effects and watches now. Deterministic alternative to awaiting.",
     "signature": "export declare function flushEffects(scope: ReactiveScope): void;",
-    "notes": ["@param scope - Owning scope whose queue should be drained."],
-    "packageName": "@joinbud/signals",
+    "notes": ["@param scope - Scope whose queue to drain."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-scopes",
+      "/docs/examples/delta-state",
       "/docs/examples/reactivity",
       "/docs/examples/signals-effects",
       "/docs/examples/signals-react-effect"
@@ -5128,6 +5415,22 @@
     "examples": []
   },
   {
+    "name": "fromAngularSignal",
+    "description": "Expose an Angular signal as a read-only Delta signal, for Delta computeds, effects and\ncollections. One-way: Angular owns the value.\n\nUpdates arrive when Angular runs its effects (during change detection, or a microtask\nlater), not synchronously with the Angular write: Angular offers no public synchronous\nsubscription. Read the Delta signal after Angular has settled, as a template does.\nThe bridge ends with the surrounding injection context, or with `options.injector`.",
+    "signature": "export declare function fromAngularSignal<T>(source: Signal<T>, options?: ToAngularSignalOptions): ReadonlySignal<T>;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param source - Any Angular signal.",
+      "@param options - Injector to use outside an injection context.",
+      "@returns A Delta signal holding the latest value Angular delivered."
+    ],
+    "packageName": "@joinbud/delta-angular",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-angular"]
+  },
+  {
     "name": "FunctionDecorator",
     "description": "Returns a replacement function, or nothing to keep the one it was given.",
     "signature": "export type FunctionDecorator<F extends AnyFunction = AnyFunction> = (fn: F, context: FunctionDecoratorContext) => F | undefined;",
@@ -5183,6 +5486,62 @@
     "examples": []
   },
   {
+    "name": "graph",
+    "description": "Every node connected to `roots`, upstream and downstream, as plain data. Reads edges only;\nevaluates nothing and subscribes to nothing. The kernel keeps no registry of all nodes\n(it would cost on every signal created), so a graph is always found from where you start.",
+    "signature": "export declare function graph(roots: readonly ReadonlySignal<unknown>[], limit?: number): GraphEntry[];",
+    "notes": [
+      "@param roots - Signals to start from.",
+      "@param limit - Stop after this many nodes (default 10,000)."
+    ],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-devtools"]
+  },
+  {
+    "name": "GraphEntry",
+    "description": "One node in a `graph` result. Edges refer to other entries by `id`.",
+    "signature": "export interface GraphEntry {\n    readonly id: string;\n    readonly kind: 'signal' | 'computed' | 'listener' | 'effect';\n    readonly version: number;\n    readonly dependencies: readonly string[];\n    readonly subscribers: readonly string[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "id",
+        "description": "Label, function name or generated name, unique within the result.",
+        "signature": "readonly id: string;",
+        "notes": []
+      },
+      {
+        "name": "kind",
+        "description": "What sort of node it is.",
+        "signature": "readonly kind: 'signal' | 'computed' | 'listener' | 'effect';",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "Times the value changed; 0 for listeners and effects.",
+        "signature": "readonly version: number;",
+        "notes": []
+      },
+      {
+        "name": "dependencies",
+        "description": "Ids of what it reads, in read order.",
+        "signature": "readonly dependencies: readonly string[];",
+        "notes": []
+      },
+      {
+        "name": "subscribers",
+        "description": "Ids of what reads it.",
+        "signature": "readonly subscribers: readonly string[];",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "group",
     "description": "Describe named, independently addressable child controls.",
     "signature": "export declare function group<const C extends Shapes>(members: C): Group<C>;",
@@ -5205,6 +5564,72 @@
       "/docs/examples/forms-ui",
       "/docs/examples/forms"
     ]
+  },
+  {
+    "name": "Group",
+    "description": "One group of a grouped aggregate. `value` is `NaN` when a `number` total left the safe range.",
+    "signature": "export interface Group<G, V> {\n    readonly key: G;\n    readonly count: number;\n    readonly value: V;\n}",
+    "notes": ["@typeParam G - Group key type.", "@typeParam V - Aggregate value type."],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "key",
+        "description": "Key shared by the group's rows.",
+        "signature": "readonly key: G;",
+        "notes": []
+      },
+      {
+        "name": "count",
+        "description": "Rows in the group.",
+        "signature": "readonly count: number;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "Aggregate over the group's rows.",
+        "signature": "readonly value: V;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "Grouped",
+    "description": "Aggregates of a grouped collection: one row per group, keyed by the group.",
+    "signature": "export interface Grouped<T, G extends Key> {\n    sum(contribution: (row: T) => number): ReadonlyCollection<Group<G, number>, G>;\n    sumBig(contribution: (row: T) => bigint): ReadonlyCollection<Group<G, bigint>, G>;\n    sumFloat(contribution: (row: T) => number): ReadonlyCollection<Group<G, number>, G>;\n    count(): ReadonlyCollection<Group<G, number>, G>;\n}",
+    "notes": ["@typeParam T - Row type.", "@typeParam G - Group key type."],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "sum",
+        "description": "Row count and exact safe-integer total per group; an overflowed total is `NaN`.",
+        "signature": "sum(contribution: (row: T) => number): ReadonlyCollection<Group<G, number>, G>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "sumBig",
+        "description": "Row count and `bigint` total per group.",
+        "signature": "sumBig(contribution: (row: T) => bigint): ReadonlyCollection<Group<G, bigint>, G>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "sumFloat",
+        "description": "Row count and floating-point total per group. See `ReadonlyCollection.sumFloat`.",
+        "signature": "sumFloat(contribution: (row: T) => number): ReadonlyCollection<Group<G, number>, G>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "count",
+        "description": "Row count per group; `value` is 0.",
+        "signature": "count(): ReadonlyCollection<Group<G, number>, G>;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "GuardDecision",
@@ -5254,6 +5679,17 @@
       "/docs/examples/forms-ui",
       "/docs/examples/invoice-controls"
     ]
+  },
+  {
+    "name": "HostAbortSignal",
+    "description": "The host's `AbortSignal` where one exists, otherwise its readable part.",
+    "signature": "export type HostAbortSignal = typeof globalThis extends {\n    AbortSignal: {\n        prototype: infer S;\n    };\n} ? S : {\n    readonly aborted: boolean;\n};",
+    "notes": [],
+    "packageName": "@joinbud/delta/resources",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "hostTags",
@@ -6173,6 +6609,71 @@
     "examples": []
   },
   {
+    "name": "inspect",
+    "description": "A signal's place in the graph right now: kind, change count, subscribers, dependencies and\nwhether it is observed, stale or failed. Does not evaluate or subscribe.",
+    "signature": "export declare function inspect(target: ReadonlySignal<unknown>): Inspection;",
+    "notes": ["@param target - Any Delta signal."],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-devtools"]
+  },
+  {
+    "name": "Inspection",
+    "description": "What `inspect` in devtools reports about one signal.",
+    "signature": "export interface Inspection {\n    readonly kind: 'signal' | 'computed';\n    readonly version: number;\n    readonly subscribers: number;\n    readonly dependencies: number;\n    readonly observed: boolean;\n    readonly stale: boolean;\n    readonly failed: boolean;\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "kind",
+        "description": "A source signal or a computed.",
+        "signature": "readonly kind: 'signal' | 'computed';",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "Times the value has changed.",
+        "signature": "readonly version: number;",
+        "notes": []
+      },
+      {
+        "name": "subscribers",
+        "description": "Direct subscribers: computeds that are themselves observed, listeners and effects.",
+        "signature": "readonly subscribers: number;",
+        "notes": []
+      },
+      {
+        "name": "dependencies",
+        "description": "Signals read by the last evaluation; 0 for a source or a computed never evaluated.",
+        "signature": "readonly dependencies: number;",
+        "notes": []
+      },
+      {
+        "name": "observed",
+        "description": "Whether anything is subscribed, directly or through other computeds.",
+        "signature": "readonly observed: boolean;",
+        "notes": []
+      },
+      {
+        "name": "stale",
+        "description": "A computed that will check its inputs on its next read: one changed, or it was just observed.",
+        "signature": "readonly stale: boolean;",
+        "notes": []
+      },
+      {
+        "name": "failed",
+        "description": "A computed whose last evaluation threw.",
+        "signature": "readonly failed: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "inspectRuntime",
     "description": "Inspect a single framework object created with Vite development instrumentation enabled.",
     "signature": "export declare function inspectRuntime(target: object): RuntimeInspection | undefined;",
@@ -6413,11 +6914,61 @@
     "examples": ["/docs/examples/compiler-build"]
   },
   {
+    "name": "Joined",
+    "description": "One joined pair. `right` is undefined for a left-join row with no match.",
+    "signature": "export interface Joined<L, R> {\n    readonly left: L;\n    readonly right: R | undefined;\n}",
+    "notes": ["@typeParam L - Left row type.", "@typeParam R - Right row type."],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "left",
+        "description": "Row from the left collection.",
+        "signature": "readonly left: L;",
+        "notes": []
+      },
+      {
+        "name": "right",
+        "description": "Matching row from the right collection, if any.",
+        "signature": "readonly right: R | undefined;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "joinKey",
+    "description": "Composite identity of a joined row: both row keys, or the left key alone for a placeholder.",
+    "signature": "export declare function joinKey(left: Key, right?: Key): string;",
+    "notes": [
+      "@param left - Key of the left row.",
+      "@param right - Key of the right row; omitted for a placeholder.",
+      "@returns The joined row's key."
+    ],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-collections"]
+  },
+  {
     "name": "JSX",
     "description": "JSX contract for a native-only TypeScript entry.",
     "signature": "export declare namespace JSX {\n    type Element = ReactJSX.Element;\n    type ElementType = keyof IntrinsicElements | ReactJSX.ElementType;\n    type ElementClass = ReactJSX.ElementClass;\n    type LibraryManagedAttributes<Component, Props> = ReactJSX.LibraryManagedAttributes<Component, Props>;\n    type IntrinsicAttributes = ReactJSX.IntrinsicAttributes;\n    type IntrinsicClassAttributes<Component> = ReactJSX.IntrinsicClassAttributes<Component>;\n    type ElementAttributesProperty = ReactJSX.ElementAttributesProperty;\n    type ElementChildrenAttribute = ReactJSX.ElementChildrenAttribute;\n    interface IntrinsicElements extends HtmlElements {\n        'native-surface': NativeSurfaceProps;\n        'native-split': NativeSplitProps;\n        'native-filter': NativeFilterProps;\n        'native-table': NativeTableProps;\n        'native-timeline': NativeTimelineProps;\n        'native-window': NativeWindowProps;\n        'native-webview': NativeWebViewProps;\n        'native-tabs': NativeTabsProps;\n    }\n}",
     "notes": [],
     "packageName": "@joinbud/native-types",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "Key",
+    "description": "Row identity. Strings and finite numbers; `1` and `'1'` are different keys.",
+    "signature": "export type Key = string | number;",
+    "notes": [],
+    "packageName": "@joinbud/delta/collections",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -6475,6 +7026,22 @@
     "runtimeEntry": false,
     "members": [],
     "examples": []
+  },
+  {
+    "name": "label",
+    "description": "Give a signal a name for `graph` and `whyUpdated`. Without one, a computed is named after\nits function and a source is `signal#<n>`.",
+    "signature": "export declare function label<S extends ReadonlySignal<unknown>>(target: S, name: string): S;",
+    "notes": [
+      "@typeParam S - Signal type.",
+      "@param target - Signal to name.",
+      "@param name - Name shown in `graph` and `whyUpdated`.",
+      "@returns The same signal."
+    ],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-devtools"]
   },
   {
     "name": "LazyWidgetKind",
@@ -6611,22 +7178,22 @@
   },
   {
     "name": "LinkedPrevious",
-    "description": "Last successful source snapshot and the effective value before a linked reset.",
+    "description": "The source and value a linked signal held before its source changed.",
     "signature": "export interface LinkedPrevious<S, T> {\n    source: S;\n    value: T;\n}",
-    "notes": ["@typeParam S - Source value type.", "@typeParam T - Linked signal value type."],
-    "packageName": "@joinbud/signals",
+    "notes": ["@typeParam S - Source value.", "@typeParam T - Linked value."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "source",
-        "description": "Source snapshot used by the previous computation.",
+        "description": "The previous source value.",
         "signature": "source: S;",
         "notes": []
       },
       {
         "name": "value",
-        "description": "Value immediately before the source changed, including manual writes.",
+        "description": "The linked value held for that source.",
         "signature": "value: T;",
         "notes": []
       }
@@ -6635,19 +7202,20 @@
   },
   {
     "name": "linkedSignal",
-    "description": "Create a writable derived value whose manual updates persist until its source changes.",
+    "description": "Writable state that resets when its source changes. A manual write holds until then.",
     "signature": "export declare function linkedSignal<S, T>(options: LinkedSignalOptions<S, T>): WritableSignal<T>;",
     "notes": [
-      "@typeParam S - Type read from the source.",
-      "@typeParam T - Writable derived value type.",
-      "@param options - Source, reset computation and output equality.",
-      "@returns A writable signal independent of its source's write API."
+      "@typeParam S - Source value.",
+      "@typeParam T - Linked value.",
+      "@param options - Source, computation and equality.",
+      "@returns A writable signal."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
+      "/docs/examples/delta-derived",
       "/docs/examples/reactivity",
       "/docs/examples/signals-linked",
       "/docs/examples/streaming"
@@ -6655,32 +7223,29 @@
   },
   {
     "name": "LinkedSignalOptions",
-    "description": "Configure a writable value that can be reset or preserved when its source changes.",
-    "signature": "export interface LinkedSignalOptions<S, T> {\n    source: () => S;\n    computation: (source: S, previous: LinkedPrevious<S, T> | undefined) => T;\n    equal?: (left: T, right: T) => boolean;\n}",
-    "notes": [
-      "@typeParam S - Value tracked to decide when to recompute.",
-      "@typeParam T - Value produced by a reset and accepted by manual writes."
-    ],
-    "packageName": "@joinbud/signals",
+    "description": "Source and reset policy of a linked signal.",
+    "signature": "export interface LinkedSignalOptions<S, T> {\n    source: () => S;\n    computation: (source: S, previous: LinkedPrevious<S, T> | undefined) => T;\n    equal?: (previous: T, next: T) => boolean;\n}",
+    "notes": ["@typeParam S - Source value.", "@typeParam T - Linked value."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "source",
-        "description": "Read the dependencies that determine when the value may reset.",
+        "description": "Tracked read; a changed result resets the linked value.",
         "signature": "source: () => S;",
         "notes": []
       },
       {
         "name": "computation",
-        "description": "Choose a value using the new source and, after initialization, the previous state.",
+        "description": "Untracked; derives the value for a new source, optionally preserving the previous one.",
         "signature": "computation: (source: S, previous: LinkedPrevious<S, T> | undefined) => T;",
         "notes": []
       },
       {
         "name": "equal",
-        "description": "Decide whether to retain the previous output reference after a write or reset.",
-        "signature": "equal?: (left: T, right: T) => boolean;",
+        "description": "Equality of linked values. Defaults to `Object.is`.",
+        "signature": "equal?: (previous: T, next: T) => boolean;",
         "notes": []
       }
     ],
@@ -7125,18 +7690,22 @@
   },
   {
     "name": "mergeSignals",
-    "description": "Collect named signals into one stable object snapshot.",
-    "signature": "export declare function mergeSignals<T extends Record<string, unknown>>(sources: Sources<T>): ReadonlySignal<T>;",
+    "description": "Read a record of signals as one object that keeps its identity while every value is unchanged.\nA snapshot projection, not an event-stream merge.",
+    "signature": "export declare function mergeSignals<T extends Record<string, unknown>>(sources: {\n    readonly [K in keyof T]: () => T[K];\n}): ReadonlySignal<T>;",
     "notes": [
-      "@typeParam T - Record of values corresponding to the named inputs.",
-      "@param sources - Record of source signals, keyed by snapshot property.",
-      "@returns A read-only signal that retains its snapshot across equivalent values."
+      "@typeParam T - Record of values.",
+      "@param sources - One tracked read per key.",
+      "@returns A read-only signal of the record."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
+    "examples": [
+      "/docs/examples/delta-derived",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-selecting"
+    ]
   },
   {
     "name": "mount",
@@ -9400,15 +9969,27 @@
         "notes": []
       },
       {
-        "name": "className",
-        "description": "Style classes passed to the host unchanged.",
-        "signature": "className?: string;",
+        "name": "height",
+        "description": "Initial content height in pixels.",
+        "signature": "height?: number;",
         "notes": []
       },
       {
-        "name": "accessibilityLabel",
-        "description": "Accessible name passed to the host.",
-        "signature": "accessibilityLabel?: string;",
+        "name": "width",
+        "description": "Initial content width in pixels.",
+        "signature": "width?: number;",
+        "notes": []
+      },
+      {
+        "name": "onBlur",
+        "description": "Runs when the window stops being the active window.",
+        "signature": "onBlur?: () => void;",
+        "notes": []
+      },
+      {
+        "name": "onFocus",
+        "description": "Runs when the window becomes the active window.",
+        "signature": "onFocus?: () => void;",
         "notes": []
       },
       {
@@ -9418,15 +9999,15 @@
         "notes": ["@param event - `width` and `height` of the content in pixels."]
       },
       {
-        "name": "width",
-        "description": "Initial content width in pixels.",
-        "signature": "width?: number;",
+        "name": "className",
+        "description": "Style classes passed to the host unchanged.",
+        "signature": "className?: string;",
         "notes": []
       },
       {
-        "name": "height",
-        "description": "Initial content height in pixels.",
-        "signature": "height?: number;",
+        "name": "accessibilityLabel",
+        "description": "Accessible name passed to the host.",
+        "signature": "accessibilityLabel?: string;",
         "notes": []
       },
       {
@@ -9451,18 +10032,6 @@
         "name": "tabbingId",
         "description": "Windows with the same ID open as tabs of one window on macOS. Ignored elsewhere.",
         "signature": "tabbingId?: string;",
-        "notes": []
-      },
-      {
-        "name": "onFocus",
-        "description": "Runs when the window becomes the active window.",
-        "signature": "onFocus?: () => void;",
-        "notes": []
-      },
-      {
-        "name": "onBlur",
-        "description": "Runs when the window stops being the active window.",
-        "signature": "onBlur?: () => void;",
         "notes": []
       }
     ],
@@ -9959,9 +10528,9 @@
     "members": [
       {
         "name": "()",
-        "description": "Reads the current value.",
+        "description": "Read the value and record a dependency in the surrounding computation.",
         "signature": "(): T;",
-        "notes": ["@returns The most recently accepted value."]
+        "notes": []
       },
       {
         "name": "status",
@@ -9977,26 +10546,37 @@
       },
       {
         "name": "peek",
-        "description": "Reads without registering a dependency. Call it on the signal (`count.peek()`):\nsignal methods are shared and do not work once detached from it.",
-        "signature": "peek(this: ReadonlySignal<T>): T;",
-        "notes": [
-          "@param this - The signal the method is called on.",
-          "@returns The current value by reference."
-        ]
+        "description": "Read the value without recording a dependency.",
+        "signature": "peek(): T;",
+        "notes": []
       },
       {
         "name": "subscribe",
-        "description": "Registers an observer for subsequent changes. Call it on the signal.",
-        "signature": "subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "description": "Observe changed values after the outermost batch.",
+        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
         "notes": [
-          "@param this - The signal the method is called on.",
-          "@param listener - Receives each published value.",
-          "@param options - Controls synchronous initial delivery.",
-          "@returns An idempotent function that removes this subscription."
+          "@param listener - Receives each new value.",
+          "@param options - First-delivery policy.",
+          "@returns Idempotent unsubscribe."
         ]
       }
     ],
     "examples": []
+  },
+  {
+    "name": "observe",
+    "description": "Be told whenever a signal's state changes, without receiving it: a new value, a failure,\nor a recovery. What a framework adapter needs to schedule a re-read; `subscribe` delivers\nvalues and says nothing when a computed starts to fail.",
+    "signature": "export declare function observe(source: ReadonlySignal<unknown>, notify: () => void): () => void;",
+    "notes": [
+      "@param source - A Delta signal.",
+      "@param notify - Called after the outermost batch. Read the signal again to get the state.",
+      "@returns Idempotent unsubscribe."
+    ],
+    "packageName": "@joinbud/delta",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-scopes"]
   },
   {
     "name": "Observer",
@@ -10222,6 +10802,17 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/decorators-joinbud"]
+  },
+  {
+    "name": "Path",
+    "description": "Property paths into a plain object or array model.",
+    "signature": "export type Path<T> = T extends Leaf ? never : T extends readonly (infer E)[] ? [\n    number\n] | [\n    number,\n    ...Path<E>\n] : T extends object ? {\n    [K in keyof T]-?: [\n        K\n    ] | [\n        K,\n        ...Path<NonNullable<T[K]>>\n    ];\n}[keyof T] : never;",
+    "notes": ["@typeParam T - Model."],
+    "packageName": "@joinbud/delta/store",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "pathOf",
@@ -10743,56 +11334,53 @@
   },
   {
     "name": "ReactiveScope",
-    "description": "Owns restartable external work and final disposal callbacks.",
+    "description": "Owns effects, watches and cleanup for one feature, request or application root.",
     "signature": "export interface ReactiveScope {\n    run<T>(callback: () => T): T;\n    onActivate(start: () => CleanupResult): () => void;\n    onDispose(cleanup: () => void): () => void;\n    activate(): void;\n    deactivate(): void;\n    dispose(): void;\n}",
     "notes": [],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "run",
-        "description": "Runs synchronous code with this scope as the owner for new effects and watches.",
+        "description": "Run synchronous code with this scope as the owner of new effects and watches.",
         "signature": "run<T>(callback: () => T): T;",
         "notes": [
-          "@typeParam T - Callback return type.",
-          "@param callback - Work performed within the synchronous registration context.",
-          "@returns The result of the callback. Async continuations require explicit scope entry."
+          "@typeParam T - Callback result.",
+          "@param callback - Synchronous code to run.",
+          "@returns The callback result."
         ]
       },
       {
         "name": "onActivate",
-        "description": "Registers work that starts on activation and may return a matching cleanup.",
+        "description": "Register work that starts on activation and may return its cleanup.",
         "signature": "onActivate(start: () => CleanupResult): () => void;",
         "notes": [
-          "@param start - Called once per active period and immediately for an already active scope.",
-          "@returns A function to remove the registration and clean up active work."
+          "@param start - Starts the work; may return its cleanup.",
+          "@returns Removes the registration and cleans up active work."
         ]
       },
       {
         "name": "onDispose",
-        "description": "Registers final cleanup in reverse registration order.",
+        "description": "Register final cleanup, run once in reverse order on dispose.",
         "signature": "onDispose(cleanup: () => void): () => void;",
-        "notes": [
-          "@param cleanup - Callback invoked once when the scope is disposed.",
-          "@returns A function to release the registration before disposal."
-        ]
+        "notes": ["@param cleanup - Runs on dispose.", "@returns Removes the registration."]
       },
       {
         "name": "activate",
-        "description": "Starts registered work. Repeated calls while active have no effect.",
+        "description": "Start registered work. No effect while already active.",
         "signature": "activate(): void;",
         "notes": []
       },
       {
         "name": "deactivate",
-        "description": "Stops active work and allows a later activation to restart it.",
+        "description": "Stop active work; a later activation restarts it.",
         "signature": "deactivate(): void;",
         "notes": []
       },
       {
         "name": "dispose",
-        "description": "Stops active work, invokes final cleanup, and closes the registration context.",
+        "description": "Stop active work, run final cleanup and refuse further registration.",
         "signature": "dispose(): void;",
         "notes": []
       }
@@ -10801,17 +11389,29 @@
   },
   {
     "name": "ReactiveScopeOptions",
-    "description": "Configures error delivery from a scope's scheduled effects.",
-    "signature": "export interface ReactiveScopeOptions {\n    onError?: (error: unknown) => void;\n}",
+    "description": "Ownership and scheduling policy of a scope.",
+    "signature": "export interface ReactiveScopeOptions {\n    parent?: ReactiveScope;\n    onError?: (error: unknown) => void;\n    schedule?: (flush: () => void) => void;\n}",
     "notes": [],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
+        "name": "parent",
+        "description": "Disposing the parent disposes this scope.",
+        "signature": "parent?: ReactiveScope;",
+        "notes": []
+      },
+      {
         "name": "onError",
-        "description": "Receives failures after unrelated jobs finish. Without a handler the error is reported to the\npage's global error event, or logged where no document exists. It never ends the process.",
+        "description": "Receives effect failures after unrelated effects have run. Defaults to `console.error`.",
         "signature": "onError?: (error: unknown) => void;",
+        "notes": []
+      },
+      {
+        "name": "schedule",
+        "description": "Requests a later `flush()`. Defaults to a promise microtask.",
+        "signature": "schedule?: (flush: () => void) => void;",
         "notes": []
       }
     ],
@@ -10882,70 +11482,250 @@
   },
   {
     "name": "ReadCapture",
-    "description": "One immutable render evaluation with subscriptions deferred until the consumer commits.",
+    "description": "One evaluation's reads, kept without subscribing until the consumer commits.",
     "signature": "export interface ReadCapture<T> {\n    readonly value: T;\n    isCurrent(): boolean;\n    subscribe(notify: () => void): () => void;\n}",
-    "notes": ["@typeParam T - Value returned by the synchronous render calculation."],
-    "packageName": "@joinbud/signals",
+    "notes": ["@typeParam T - Value the evaluation returned."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "value",
-        "description": "Value produced during this evaluation.",
+        "description": "Value produced by the evaluation.",
         "signature": "readonly value: T;",
         "notes": []
       },
       {
         "name": "isCurrent",
-        "description": "Whether every dependency still matches the version seen in this evaluation.",
+        "description": "Whether every signal read still holds the value seen during the evaluation.",
         "signature": "isCurrent(): boolean;",
         "notes": []
       },
       {
         "name": "subscribe",
-        "description": "Subscribe to invalidations affecting this evaluation and release them on cleanup.",
+        "description": "Be told when a signal the evaluation read may have changed.",
         "signature": "subscribe(notify: () => void): () => void;",
         "notes": [
-          "@param notify - Callback used to recheck the snapshot.",
-          "@returns An idempotent release for this subscription."
+          "@param notify - Called after the outermost batch; check `isCurrent` or evaluate again.",
+          "@returns Idempotent release; the last release detaches from the graph."
         ]
       }
     ],
     "examples": []
   },
   {
+    "name": "ReadonlyCollection",
+    "description": "A live keyed view. Operators return further views maintained row by row; each belongs to\nthe scope running when it was created, or lives until `dispose()`.\nSelectors and predicates must be pure functions of the row.",
+    "signature": "export interface ReadonlyCollection<T, K extends Key> {\n    readonly size: ReadonlySignal<number>;\n    readonly snapshot: ReadonlySignal<readonly T[]>;\n    get(key: K): T | undefined;\n    row(key: K): ReadonlySignal<T | undefined>;\n    field<P extends keyof T>(key: K, property: P): ReadonlySignal<T[P] | undefined>;\n    subscribeRow(key: K, notify: () => void): () => void;\n    subscribeDelta(listener: (changes: ChangeSet<RecordChange<T, K>>) => void): () => void;\n    filter(predicate: (row: T) => boolean): ReadonlyCollection<T, K>;\n    map<U>(project: (row: T) => U): ReadonlyCollection<U, K>;\n    count(): ReadonlySignal<number>;\n    sum(contribution: (row: T) => number): ReadonlySignal<number>;\n    sumBig(contribution: (row: T) => bigint): ReadonlySignal<bigint>;\n    average(contribution: (row: T) => number): ReadonlySignal<number | null>;\n    sumFloat(contribution: (row: T) => number): ReadonlySignal<number>;\n    min<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;\n    max<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;\n    groupBy<G extends Key>(group: (row: T) => G): Grouped<T, G>;\n    distinct<V extends Key>(selector: (row: T) => V): ReadonlyCollection<Group<V, number>, V>;\n    sortBy(compare: (left: T, right: T) => number): ReadonlyCollection<T, K>;\n    limit(count: number, offset?: number): ReadonlyCollection<T, K>;\n    join<R, RK extends Key, J extends Key>(other: ReadonlyCollection<R, RK>, on: (row: T) => J, otherOn: (row: R) => J): ReadonlyCollection<Joined<T, R>, string>;\n    leftJoin<R, RK extends Key, J extends Key>(other: ReadonlyCollection<R, RK>, on: (row: T) => J, otherOn: (row: R) => J): ReadonlyCollection<Joined<T, R>, string>;\n    dispose(): void;\n}",
+    "notes": ["@typeParam T - Row type.", "@typeParam K - Key type."],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "size",
+        "description": "Row count.",
+        "signature": "readonly size: ReadonlySignal<number>;",
+        "notes": []
+      },
+      {
+        "name": "snapshot",
+        "description": "Tracked array of rows; the same array until a row changes. O(n) to rebuild; do not mutate.",
+        "signature": "readonly snapshot: ReadonlySignal<readonly T[]>;",
+        "notes": []
+      },
+      {
+        "name": "get",
+        "description": "Untracked read of one row.",
+        "signature": "get(key: K): T | undefined;",
+        "notes": ["@param key - Key of the row."]
+      },
+      {
+        "name": "row",
+        "description": "Tracked read of one row; `undefined` while absent.",
+        "signature": "row(key: K): ReadonlySignal<T | undefined>;",
+        "notes": ["@param key - Key of the row."]
+      },
+      {
+        "name": "field",
+        "description": "Tracked read of one property of one row.",
+        "signature": "field<P extends keyof T>(key: K, property: P): ReadonlySignal<T[P] | undefined>;",
+        "notes": [
+          "@typeParam P - Property name.",
+          "@param key - Key of the row.",
+          "@param property - Property to read."
+        ]
+      },
+      {
+        "name": "subscribeRow",
+        "description": "Be told, after the outermost batch, that one key's row changed, appeared or left; read it\nwith `get(key)`. The cheapest per-row subscription: no signal is created for the row.\nFor adapters and long lists; `row(key)` is the signal to use in computeds and effects.",
+        "signature": "subscribeRow(key: K, notify: () => void): () => void;",
+        "notes": [
+          "@param key - Key of the row.",
+          "@param notify - Called after each change to the row.",
+          "@returns Idempotent unsubscribe."
+        ]
+      },
+      {
+        "name": "subscribeDelta",
+        "description": "Net changes per key after each outermost batch.",
+        "signature": "subscribeDelta(listener: (changes: ChangeSet<RecordChange<T, K>>) => void): () => void;",
+        "notes": ["@param listener - Receives each change set.", "@returns Idempotent unsubscribe."]
+      },
+      {
+        "name": "filter",
+        "description": "Rows satisfying `predicate`, in the order they entered the view.",
+        "signature": "filter(predicate: (row: T) => boolean): ReadonlyCollection<T, K>;",
+        "notes": ["@param predicate - Whether a row is kept."]
+      },
+      {
+        "name": "map",
+        "description": "One projected row per row, under the same key.",
+        "signature": "map<U>(project: (row: T) => U): ReadonlyCollection<U, K>;",
+        "notes": [
+          "@typeParam U - Projected row type.",
+          "@param project - Pure projection of a row."
+        ]
+      },
+      {
+        "name": "count",
+        "description": "Row count; the same signal as `size`.",
+        "signature": "count(): ReadonlySignal<number>;",
+        "notes": []
+      },
+      {
+        "name": "sum",
+        "description": "Exact safe-integer total, 0 when empty. Reading it throws a RangeError on overflow.",
+        "signature": "sum(contribution: (row: T) => number): ReadonlySignal<number>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "sumBig",
+        "description": "`bigint` total, 0n when empty.",
+        "signature": "sumBig(contribution: (row: T) => bigint): ReadonlySignal<bigint>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "average",
+        "description": "Total divided by count, `null` when empty.",
+        "signature": "average(contribution: (row: T) => number): ReadonlySignal<number | null>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "sumFloat",
+        "description": "Floating-point total: plain addition and subtraction, recomputed from every row each\n65,536 changes. Close to, never bit-identical with, a fresh `reduce`; non-finite\ncontributions make it non-finite.",
+        "signature": "sumFloat(contribution: (row: T) => number): ReadonlySignal<number>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "min",
+        "description": "Smallest selected value, `null` when empty. Removing the only smallest row rescans.",
+        "signature": "min<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;",
+        "notes": [
+          "@typeParam V - Selected value type.",
+          "@param selector - A row's value to compare."
+        ]
+      },
+      {
+        "name": "max",
+        "description": "Largest selected value, `null` when empty.",
+        "signature": "max<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;",
+        "notes": [
+          "@typeParam V - Selected value type.",
+          "@param selector - A row's value to compare."
+        ]
+      },
+      {
+        "name": "groupBy",
+        "description": "Group rows by a primitive key.",
+        "signature": "groupBy<G extends Key>(group: (row: T) => G): Grouped<T, G>;",
+        "notes": ["@typeParam G - Group key type.", "@param group - A row's group key."]
+      },
+      {
+        "name": "distinct",
+        "description": "One row per distinct selected value, with the number of rows that have it.",
+        "signature": "distinct<V extends Key>(selector: (row: T) => V): ReadonlyCollection<Group<V, number>, V>;",
+        "notes": ["@typeParam V - Selected value type.", "@param selector - A row's value."]
+      },
+      {
+        "name": "sortBy",
+        "description": "The same rows in `compare` order; ties are broken by key. `snapshot()` follows the order.",
+        "signature": "sortBy(compare: (left: T, right: T) => number): ReadonlyCollection<T, K>;",
+        "notes": ["@param compare - Pure total order: negative when `left` sorts first."]
+      },
+      {
+        "name": "limit",
+        "description": "`count` rows starting at `offset` of a sorted view. Reading it on an unsorted one throws.",
+        "signature": "limit(count: number, offset?: number): ReadonlyCollection<T, K>;",
+        "notes": [
+          "@param count - Rows to keep.",
+          "@param offset - Rows to skip first. Defaults to 0."
+        ]
+      },
+      {
+        "name": "join",
+        "description": "Inner equijoin: one row per pair with equal join values, keyed by `joinKey(leftKey, rightKey)`.\nRepeated join values multiply.",
+        "signature": "join<R, RK extends Key, J extends Key>(other: ReadonlyCollection<R, RK>, on: (row: T) => J, otherOn: (row: R) => J): ReadonlyCollection<Joined<T, R>, string>;",
+        "notes": [
+          "@typeParam R - Row type of the other collection.",
+          "@typeParam RK - Key type of the other collection.",
+          "@typeParam J - Join value type.",
+          "@param other - Collection to join with.",
+          "@param on - Join value of a row here.",
+          "@param otherOn - Join value of a row in `other`."
+        ]
+      },
+      {
+        "name": "leftJoin",
+        "description": "Left equijoin: as `join`, plus one row with `right: undefined`, keyed by `joinKey(leftKey)`,\nfor each row here without a match.",
+        "signature": "leftJoin<R, RK extends Key, J extends Key>(other: ReadonlyCollection<R, RK>, on: (row: T) => J, otherOn: (row: R) => J): ReadonlyCollection<Joined<T, R>, string>;",
+        "notes": [
+          "@typeParam R - Row type of the other collection.",
+          "@typeParam RK - Key type of the other collection.",
+          "@typeParam J - Join value type.",
+          "@param other - Collection to join with.",
+          "@param on - Join value of a row here.",
+          "@param otherOn - Join value of a row in `other`."
+        ]
+      },
+      {
+        "name": "dispose",
+        "description": "Stop maintaining this view and release its state. Views derived from it stop too.",
+        "signature": "dispose(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "ReadonlySignal",
-    "description": "Provides synchronous reads and observation of one value.",
-    "signature": "export interface ReadonlySignal<T> {\n    (): T;\n    peek(this: ReadonlySignal<T>): T;\n    subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;\n}",
-    "notes": ["@typeParam T - Value delivered to readers and observers."],
-    "packageName": "@joinbud/signals",
+    "description": "A tracked read with untracked and subscribed access.",
+    "signature": "export interface ReadonlySignal<T> {\n    (): T;\n    peek(): T;\n    subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;\n}",
+    "notes": ["@typeParam T - Signal value."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "()",
-        "description": "Reads the current value.",
+        "description": "Read the value and record a dependency in the surrounding computation.",
         "signature": "(): T;",
-        "notes": ["@returns The most recently accepted value."]
+        "notes": []
       },
       {
         "name": "peek",
-        "description": "Reads without registering a dependency. Call it on the signal (`count.peek()`):\nsignal methods are shared and do not work once detached from it.",
-        "signature": "peek(this: ReadonlySignal<T>): T;",
-        "notes": [
-          "@param this - The signal the method is called on.",
-          "@returns The current value by reference."
-        ]
+        "description": "Read the value without recording a dependency.",
+        "signature": "peek(): T;",
+        "notes": []
       },
       {
         "name": "subscribe",
-        "description": "Registers an observer for subsequent changes. Call it on the signal.",
-        "signature": "subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "description": "Observe changed values after the outermost batch.",
+        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
         "notes": [
-          "@param this - The signal the method is called on.",
-          "@param listener - Receives each published value.",
-          "@param options - Controls synchronous initial delivery.",
-          "@returns An idempotent function that removes this subscription."
+          "@param listener - Receives each new value.",
+          "@param options - First-delivery policy.",
+          "@returns Idempotent unsubscribe."
         ]
       }
     ],
@@ -11000,6 +11780,17 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/contact-fields", "/docs/examples/forms-shapes"]
+  },
+  {
+    "name": "RecordChange",
+    "description": "One row-level mutation.",
+    "signature": "export type RecordChange<T, K> = {\n    readonly type: 'insert';\n    readonly key: K;\n    readonly current: T;\n} | {\n    readonly type: 'remove';\n    readonly key: K;\n    readonly previous: T;\n} | {\n    readonly type: 'update';\n    readonly key: K;\n    readonly previous: T;\n    readonly current: T;\n};",
+    "notes": ["@typeParam T - Row type.", "@typeParam K - Key type."],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
   },
   {
     "name": "registerCompute",
@@ -11374,6 +12165,22 @@
   },
   {
     "name": "resource",
+    "description": "Create a resource owned by the running scope: it loads once the scope is active and is\ncancelled when the scope stops. No cache, retry or persistence.",
+    "signature": "export declare function resource<S, V>(options: ResourceOptions<S, V>): Resource<V>;",
+    "notes": [
+      "@typeParam S - Source value.",
+      "@typeParam V - Loaded value.",
+      "@param options - Source and loader.",
+      "@returns The resource. Must be created inside `scope.run()`."
+    ],
+    "packageName": "@joinbud/delta/resources",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-state"]
+  },
+  {
+    "name": "resource",
     "description": "Construct a resource. Unowned resources wait for activation or explicit preload.",
     "signature": "export declare function resource<P, V>(options: ResourceOptions<P, V>): Resource<V>;",
     "notes": [
@@ -11397,6 +12204,36 @@
       "/docs/examples/state-resource-transfer",
       "/docs/examples/state-resource"
     ]
+  },
+  {
+    "name": "Resource",
+    "description": "Asynchronous value on the reactive graph.",
+    "signature": "export interface Resource<V> {\n    readonly state: ReadonlySignal<ResourceState<V>>;\n    readonly value: ReadonlySignal<V | undefined>;\n    reload(): void;\n}",
+    "notes": ["@typeParam V - Loaded value."],
+    "packageName": "@joinbud/delta/resources",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "state",
+        "description": "Status, last value and error as one snapshot.",
+        "signature": "readonly state: ReadonlySignal<ResourceState<V>>;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "The last loaded value.",
+        "signature": "readonly value: ReadonlySignal<V | undefined>;",
+        "notes": []
+      },
+      {
+        "name": "reload",
+        "description": "Load again for the current source, cancelling a load in flight.",
+        "signature": "reload(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "Resource",
@@ -11547,6 +12384,30 @@
   },
   {
     "name": "ResourceOptions",
+    "description": "Source and loader of a resource.",
+    "signature": "export interface ResourceOptions<S, V> {\n    source: () => S;\n    load: (source: S, context: {\n        abortSignal: HostAbortSignal | undefined;\n    }) => V | PromiseLike<V>;\n}",
+    "notes": ["@typeParam S - Source value.", "@typeParam V - Loaded value."],
+    "packageName": "@joinbud/delta/resources",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "source",
+        "description": "Tracked read; a changed result starts a new load and cancels the one in flight.",
+        "signature": "source: () => S;",
+        "notes": []
+      },
+      {
+        "name": "load",
+        "description": "Runs outside dependency tracking. `abortSignal` is undefined on a host without one.",
+        "signature": "load: (source: S, context: {\n    abortSignal: HostAbortSignal | undefined;\n}) => V | PromiseLike<V>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "ResourceOptions",
     "description": "Defines a pure resource description and its optional committed owner.",
     "signature": "export interface ResourceOptions<P, V> {\n    params: () => P;\n    loader: (context: LoaderContext<P>) => V | Promise<V>;\n    owner?: ReactiveScope;\n    policy?: ResourcePolicy<P, V>;\n    transfer?: ResourceTransferPolicy<P, V>;\n}",
     "notes": [
@@ -11638,6 +12499,17 @@
     "signature": "export type ResourceResult<V> = {\n    status: 'success';\n    value: V;\n} | {\n    status: 'error';\n    error: unknown;\n} | {\n    status: 'cancelled';\n};",
     "notes": ["@typeParam V - Successfully loaded value."],
     "packageName": "@joinbud/resource",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "ResourceState",
+    "description": "What a resource currently holds. `value` is the last loaded value, kept while reloading.",
+    "signature": "export type ResourceState<V> = {\n    readonly status: 'loading';\n    readonly value: V | undefined;\n    readonly error: undefined;\n} | {\n    readonly status: 'ready';\n    readonly value: V;\n    readonly error: undefined;\n} | {\n    readonly status: 'error';\n    readonly value: V | undefined;\n    readonly error: unknown;\n};",
+    "notes": ["@typeParam V - Loaded value."],
+    "packageName": "@joinbud/delta/resources",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -12783,21 +13655,25 @@
   },
   {
     "name": "select",
-    "description": "Select a portion of a signal and publish only distinct projected values.",
-    "signature": "export declare function select<S, T>(source: ReadonlySignal<S>, selector: (value: S) => T, equal?: (a: T, b: T) => boolean): ReadonlySignal<T>;",
+    "description": "Project one signal; an equal projection notifies nobody.",
+    "signature": "export declare function select<S, T>(source: () => S, project: (value: S) => T, equal?: (previous: T, next: T) => boolean): ReadonlySignal<T>;",
     "notes": [
-      "@typeParam S - Source value type.",
-      "@typeParam T - Selected value type.",
-      "@param source - Signal to project.",
-      "@param selector - Synchronous projection of the input.",
-      "@param equal - Comparator for selected values, defaulting to Object.is.",
-      "@returns A read-only selection."
+      "@typeParam S - Source value.",
+      "@typeParam T - Projection.",
+      "@param source - Tracked read.",
+      "@param project - Pure projection.",
+      "@param equal - Projection equality. Defaults to `Object.is`.",
+      "@returns A read-only signal of the projection."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-selecting"]
+    "examples": [
+      "/docs/examples/delta-derived",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-selecting"
+    ]
   },
   {
     "name": "selectInput",
@@ -13159,15 +14035,15 @@
   },
   {
     "name": "signal",
-    "description": "Creates an independently owned synchronous value and its observation API.",
+    "description": "Create a writable source value.",
     "signature": "export declare function signal<T>(initial: T, options?: SignalOptions<T>): WritableSignal<T>;",
     "notes": [
-      "@typeParam T - Type of the initial and subsequent values.",
-      "@param initial - Starting value, retained by reference.",
-      "@param options - Optional value equality policy.",
-      "@returns A callable writable signal."
+      "@typeParam T - Stored value.",
+      "@param initial - First value.",
+      "@param options - Equality policy.",
+      "@returns A callable signal with `set`, `update`, `peek`, `subscribe` and `asReadonly`."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
@@ -13176,6 +14052,12 @@
       "/docs/examples/compiler-build",
       "/docs/examples/compute-resource",
       "/docs/examples/counter",
+      "/docs/examples/delta-derived",
+      "/docs/examples/delta-devtools",
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-scopes",
+      "/docs/examples/delta-signals",
+      "/docs/examples/delta-state",
       "/docs/examples/di-hierarchy",
       "/docs/examples/di-lifecycle",
       "/docs/examples/di-react",
@@ -13242,17 +14124,17 @@
   },
   {
     "name": "SignalOptions",
-    "description": "Configures how writes are compared before publication.",
-    "signature": "export interface SignalOptions<T> {\n    equal?: (left: T, right: T) => boolean;\n}",
-    "notes": ["@typeParam T - Stored value type."],
-    "packageName": "@joinbud/signals",
+    "description": "Options shared by sources and derived values.",
+    "signature": "export interface SignalOptions<T> {\n    equal?: (previous: T, next: T) => boolean;\n}",
+    "notes": ["@typeParam T - Signal value."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "equal",
-        "description": "Treat two values as equivalent. The default comparator is Object.is.",
-        "signature": "equal?: (left: T, right: T) => boolean;",
+        "description": "Pure, synchronous comparison; equal values publish nothing. Defaults to `Object.is`.",
+        "signature": "equal?: (previous: T, next: T) => boolean;",
         "notes": []
       }
     ],
@@ -13452,6 +14334,21 @@
   },
   {
     "name": "store",
+    "description": "Create a structured store. The input and every returned snapshot are treated as immutable:\nwrites copy the containers on the written path and share the rest.",
+    "signature": "export declare function store<T extends object>(initial: T): Store<T>;",
+    "notes": [
+      "@typeParam T - Plain object model.",
+      "@param initial - First value; never mutated.",
+      "@returns The store."
+    ],
+    "packageName": "@joinbud/delta/store",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-quick-start", "/docs/examples/delta-state"]
+  },
+  {
+    "name": "store",
     "description": "Create an independent structured store over the signal graph.",
     "signature": "export declare function store<T extends object>(initial: T): Store<T>;",
     "notes": [
@@ -13472,6 +14369,46 @@
       "/docs/examples/state-store-testing",
       "/docs/examples/state-store"
     ]
+  },
+  {
+    "name": "Store",
+    "description": "A structured value with reactive references to its fields.",
+    "signature": "export interface Store<T extends object> {\n    readonly snapshot: ReadonlySignal<Readonly<T>>;\n    field<P extends Path<T>>(...path: P): WritableSignal<At<T, P>>;\n    patch(changes: Partial<T>): void;\n    replace(next: T): void;\n}",
+    "notes": ["@typeParam T - Plain object model."],
+    "packageName": "@joinbud/delta/store",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "snapshot",
+        "description": "Tracked read of the whole value. Keeps its identity until a visible change.",
+        "signature": "readonly snapshot: ReadonlySignal<Readonly<T>>;",
+        "notes": []
+      },
+      {
+        "name": "field",
+        "description": "A reactive reference to one field. The same path returns the same handle.\nA read through a missing parent is `undefined`; a write through one throws.",
+        "signature": "field<P extends Path<T>>(...path: P): WritableSignal<At<T, P>>;",
+        "notes": [
+          "@typeParam P - Path to the field.",
+          "@param path - Property keys from the root to the field.",
+          "@returns A writable signal of the field."
+        ]
+      },
+      {
+        "name": "patch",
+        "description": "Replace changed top-level properties as one change. No deep merge.",
+        "signature": "patch(changes: Partial<T>): void;",
+        "notes": ["@param changes - Top-level properties to set."]
+      },
+      {
+        "name": "replace",
+        "description": "Replace the whole value.",
+        "signature": "replace(next: T): void;",
+        "notes": ["@param next - New value."]
+      }
+    ],
+    "examples": []
   },
   {
     "name": "Store",
@@ -13530,16 +14467,16 @@
   },
   {
     "name": "SubscribeOptions",
-    "description": "Controls initial delivery to a new value observer.",
+    "description": "Controls the first delivery of a subscription.",
     "signature": "export interface SubscribeOptions {\n    emitInitial?: boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "emitInitial",
-        "description": "Deliver the current value synchronously on subscription. Defaults to false.",
+        "description": "Deliver the current value on subscribe. Defaults to false.",
         "signature": "emitInitial?: boolean;",
         "notes": []
       }
@@ -13775,6 +14712,40 @@
     "examples": ["/docs/examples/workspace-slack", "/docs/examples/workspace-zed"]
   },
   {
+    "name": "toAngularSignal",
+    "description": "Expose a Delta signal as a read-only Angular signal, for templates, `computed` and `effect`.\nOne-way: Delta is the owner, Angular follows. Angular's own change detection (zoneless or\nzone-based) decides when templates update.\n\nThe subscription ends with the surrounding injection context (a component, directive or\nservice), or with `options.injector`.",
+    "signature": "export declare function toAngularSignal<T>(source: ReadonlySignal<T>, options?: ToAngularSignalOptions): Signal<T>;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param source - Any Delta signal: a signal, computed, store field or collection aggregate.",
+      "@param options - Injector to use outside an injection context.",
+      "@returns An Angular signal. Reading it rethrows the error of a failing Delta computed."
+    ],
+    "packageName": "@joinbud/delta-angular",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-angular"]
+  },
+  {
+    "name": "ToAngularSignalOptions",
+    "description": "Where the bridge lives when it is not created in an injection context.",
+    "signature": "export interface ToAngularSignalOptions {\n    injector?: Injector;\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta-angular",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "injector",
+        "description": "Injector whose destruction ends the subscription. Defaults to the current context.",
+        "signature": "injector?: Injector;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "token",
     "description": "Create a key for a single value.",
     "signature": "export declare function token<T>(name: string): Token<T>;",
@@ -13949,6 +14920,36 @@
     "examples": []
   },
   {
+    "name": "toVueRef",
+    "description": "A read-only Vue ref that follows a Delta signal: use it in templates, `computed` and\n`watch`. One-way; Delta owns the value. Reading it rethrows the error of a failing computed.\nThe subscription ends with the current Vue scope (a component's setup or an `effectScope`).",
+    "signature": "export declare function toVueRef<T>(source: ReadonlySignal<T>): Readonly<Ref<T>>;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param source - A signal, computed, store field or collection aggregate."
+    ],
+    "packageName": "@joinbud/delta-vue",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-vue"]
+  },
+  {
+    "name": "toVueRow",
+    "description": "A read-only Vue ref of one collection row, `undefined` while absent. A map entry per row,\nno signal per row: the ref for the rows of a list.",
+    "signature": "export declare function toVueRow<T, K extends Key>(source: ReadonlyCollection<T, K>, key: K): Readonly<Ref<T | undefined>>;",
+    "notes": [
+      "@typeParam T - Row type.",
+      "@typeParam K - Key type.",
+      "@param source - A Delta collection.",
+      "@param key - Key of the row."
+    ],
+    "packageName": "@joinbud/delta-vue",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-vue"]
+  },
+  {
     "name": "trace",
     "description": "Maps a 0-based generated position to a 1-based source position through a v3 `mappings`.",
     "signature": "export declare function trace(mappings: string, line: number, column: number): {\n    line: number;\n    column: number;\n} | undefined;",
@@ -13963,6 +14964,81 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "trace",
+    "description": "Record a signal's changes into a bounded log. Subscribes, so it keeps the signal observed\nuntil stopped.",
+    "signature": "export declare function trace(target: ReadonlySignal<unknown>, label: string, options?: {\n    limit?: number;\n    values?: boolean;\n}): {\n    readonly entries: readonly TraceEntry[];\n    stop(): void;\n};",
+    "notes": [
+      "@param target - Signal to follow.",
+      "@param label - Name used in the log.",
+      "@param options - `limit`: entries kept, oldest dropped first (default 100). `values`: also\n  keep each value; off by default so sensitive data is not retained by accident.",
+      "@returns `entries` (live array) and `stop`."
+    ],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [
+      {
+        "name": "return.entries",
+        "description": "Recorded changes, oldest first.",
+        "signature": "readonly entries: readonly TraceEntry[];",
+        "notes": []
+      },
+      {
+        "name": "return.stop",
+        "description": "Unsubscribe and stop recording.",
+        "signature": "stop(): void;",
+        "notes": []
+      }
+    ],
+    "examples": ["/docs/examples/delta-devtools"]
+  },
+  {
+    "name": "TraceEntry",
+    "description": "One recorded change of a traced signal. Values are kept only if `values` was requested.",
+    "signature": "export interface TraceEntry {\n    readonly label: string;\n    readonly version: number;\n    readonly value?: unknown;\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "label",
+        "description": "The label given to `trace`.",
+        "signature": "readonly label: string;",
+        "notes": []
+      },
+      {
+        "name": "version",
+        "description": "The signal's change count after this change.",
+        "signature": "readonly version: number;",
+        "notes": []
+      },
+      {
+        "name": "value",
+        "description": "The new value, when `values` was requested.",
+        "signature": "readonly value?: unknown;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "transaction",
+    "description": "Apply synchronous writes atomically: if `change` throws, every signal, store,\natom and collection write it made is undone and nothing is published.\n\nWrites are applied as they happen, so reads inside see them, including derived values and\naggregates. Subscribers and effects run once after a successful commit. After a rollback\n`subscribe` and `subscribeDelta` listeners are told nothing; an effect or watch whose inputs\nwere touched may run once more, with the restored values. Nothing ever observes a staged\nvalue. Only Delta state is restored: I/O, promises and values that escaped are not.\nA rollback restores values and collection order; revision counters and snapshot array\nidentities still advance.",
+    "signature": "export declare function transaction<T>(change: () => T): T;",
+    "notes": [
+      "@typeParam T - Callback result; a thenable is rejected and rolled back.",
+      "@param change - Synchronous reads and writes. Transactions do not nest.",
+      "@returns The callback result.",
+      "@experimental Shipped and supported, but its contract may still change in a minor release.\n  Known limit: after a rollback an effect whose inputs were touched can run once more."
+    ],
+    "packageName": "@joinbud/delta/transaction",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-transactions"]
   },
   {
     "name": "TransferredRoute",
@@ -14200,18 +15276,47 @@
   },
   {
     "name": "untracked",
-    "description": "Read signals without adding dependencies to the surrounding evaluation.",
+    "description": "Read signals without adding dependencies to the surrounding computation.",
     "signature": "export declare function untracked<T>(read: () => T): T;",
     "notes": [
-      "@typeParam T - Synchronous callback result.",
-      "@param read - Operation whose reads should be isolated from the caller.",
+      "@typeParam T - Callback result.",
+      "@param read - Reads to isolate.",
       "@returns The callback result."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-effects"]
+    "examples": [
+      "/docs/examples/delta-quick-start",
+      "/docs/examples/delta-signals",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-effects"
+    ]
+  },
+  {
+    "name": "UpdateReason",
+    "description": "Why a watched signal changed: the nodes upstream of it whose value changed since last time.",
+    "signature": "export interface UpdateReason {\n    readonly version: number;\n    readonly changed: readonly string[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "version",
+        "description": "The watched signal's change count.",
+        "signature": "readonly version: number;",
+        "notes": []
+      },
+      {
+        "name": "changed",
+        "description": "Changed upstream nodes, sources first, then the computeds between them and the target.",
+        "signature": "readonly changed: readonly string[];",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "useActiveTab",
@@ -14223,6 +15328,145 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/workspace-slack"]
+  },
+  {
+    "name": "useDeltaEffect",
+    "description": "Run a Delta effect while the component is mounted. The latest callback is always used.",
+    "signature": "export declare function useDeltaEffect(callback: () => void | (() => void)): void;",
+    "notes": ["@param callback - Effect body; may return its cleanup."],
+    "packageName": "@joinbud/delta-preact",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-preact"]
+  },
+  {
+    "name": "useDeltaEffect",
+    "description": "Run a Delta effect for as long as the component is mounted. It re-runs when a signal it\nread changes, not when the component re-renders; the latest `callback` is always used.",
+    "signature": "export declare function useDeltaEffect(callback: () => void | (() => void)): void;",
+    "notes": ["@param callback - Synchronous work; may return a cleanup."],
+    "packageName": "@joinbud/delta-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-react"]
+  },
+  {
+    "name": "useDeltaRow",
+    "description": "Read one row of a Delta collection; the hook for the rows of a list. A map entry per row,\nno signal per row.",
+    "signature": "export declare function useDeltaRow<T, K extends Key>(source: ReadonlyCollection<T, K>, key: K): T | undefined;",
+    "notes": [
+      "@typeParam T - Row type.",
+      "@typeParam K - Key type.",
+      "@param source - A Delta collection.",
+      "@param key - Key of the row.",
+      "@returns The row, or `undefined` while the key is absent."
+    ],
+    "packageName": "@joinbud/delta-preact",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-preact"]
+  },
+  {
+    "name": "useDeltaRow",
+    "description": "Read one row of a Delta collection and re-render when that row changes, appears or leaves.\nThe hook for the rows of a list: it costs a map entry per row, where\n`useDeltaValue(items.row(key))` creates a signal per row.",
+    "signature": "useDeltaRow: typeof useClientRow",
+    "notes": [
+      "@typeParam T - Row.",
+      "@typeParam K - Key.",
+      "@param source - A collection or any view of one.",
+      "@param key - The row's key.",
+      "@returns The row, or `undefined` while the key is absent."
+    ],
+    "packageName": "@joinbud/delta-react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/delta-react"]
+  },
+  {
+    "name": "useDeltaScope",
+    "description": "A Delta scope active while the component is mounted; create views and resources inside\n`scope.run(...)`. Disposed when the component's state is garbage collected.",
+    "signature": "export declare function useDeltaScope(): ReactiveScope;",
+    "notes": [],
+    "packageName": "@joinbud/delta-preact",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-preact"]
+  },
+  {
+    "name": "useDeltaScope",
+    "description": "A Delta scope tied to the component: create collection views, effects and resources inside\n`scope.run(...)` (typically in a `useState` initialiser).\n\nThe scope is active while the component is mounted. It is created inactive during render,\nactivated on commit and deactivated on unmount, so Strict Mode's extra mount and a hidden\nsubtree that is shown again both work. It is disposed when the component's state is\ngarbage collected, which also covers a render React abandoned.",
+    "signature": "export declare function useDeltaScope(): ReactiveScope;",
+    "notes": ["@returns The same scope on every render."],
+    "packageName": "@joinbud/delta-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-react"]
+  },
+  {
+    "name": "useDeltaSignal",
+    "description": "A signal owned by the component, created on first render.",
+    "signature": "export declare function useDeltaSignal<T>(initial: T): WritableSignal<T>;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param initial - Value on first render; later values are ignored.",
+      "@returns The same signal on every render."
+    ],
+    "packageName": "@joinbud/delta-preact",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-preact"]
+  },
+  {
+    "name": "useDeltaSignal",
+    "description": "A signal owned by the component: created on first render and kept for its lifetime.\nRead it with `useDeltaValue`; pass it to children or Delta code freely.",
+    "signature": "export declare function useDeltaSignal<T>(initial: T): WritableSignal<T>;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param initial - First value; ignored after the first render.",
+      "@returns The same writable signal on every render."
+    ],
+    "packageName": "@joinbud/delta-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-react"]
+  },
+  {
+    "name": "useDeltaValue",
+    "description": "Read a Delta signal in a component and re-render when its state changes. A failing\ncomputed throws during render, to the nearest error boundary.",
+    "signature": "export declare function useDeltaValue<T>(source: ReadonlySignal<T>): T;",
+    "notes": [
+      "@typeParam T - Value.",
+      "@param source - A signal, computed, store field or collection aggregate.",
+      "@returns The current value."
+    ],
+    "packageName": "@joinbud/delta-preact",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-preact"]
+  },
+  {
+    "name": "useDeltaValue",
+    "description": "Read a Delta signal in a component and re-render when its value changes.\nWorks for anything signal-shaped: a signal, a computed, a store field, a collection's\n`size`, `snapshot`, `row(key)` or aggregate.\n\nReact owns rendering: the value is read with `peek()` as an external-store snapshot and the\nsubscription is made after commit, so an abandoned render subscribes to nothing.",
+    "signature": "useDeltaValue: typeof useClientValue",
+    "notes": [
+      "@typeParam T - Value. Must keep its identity while unchanged, as every Delta signal does.",
+      "@param source - The signal to read.",
+      "@param getServerSnapshot - Value used for server rendering and hydration; defaults to the\n  current value.",
+      "@returns The current value."
+    ],
+    "packageName": "@joinbud/delta-react",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": ["/docs/examples/delta-react"]
   },
   {
     "name": "useField",
@@ -14748,38 +15992,57 @@
   },
   {
     "name": "watch",
-    "description": "Observes explicit source reads. Reads inside the callback do not add dependencies.",
+    "description": "Observe an explicit source; the callback's own reads are not tracked.",
     "signature": "export declare function watch<T>(source: () => T, callback: (value: T, previous: T | undefined) => CleanupResult, options?: WatchOptions): () => void;",
     "notes": [
-      "@typeParam T - Snapshot returned by the source.",
-      "@param source - Synchronous reader of the values to observe.",
-      "@param callback - Receives the latest and previous snapshot and may return cleanup.",
-      "@param options - Initial delivery policy.",
-      "@returns An idempotent function to stop this watch."
+      "@typeParam T - Source value.",
+      "@param source - Tracked read.",
+      "@param callback - Receives the new and previous value; may return a cleanup.",
+      "@param options - First-delivery policy.",
+      "@returns Stops the watch."
     ],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/reactivity", "/docs/examples/signals-effects"]
+    "examples": [
+      "/docs/examples/delta-scopes",
+      "/docs/examples/reactivity",
+      "/docs/examples/signals-effects"
+    ]
   },
   {
     "name": "WatchOptions",
-    "description": "Controls the first callback delivery for a watch in each active period.",
+    "description": "Controls the first delivery of a watch in each active period.",
     "signature": "export interface WatchOptions {\n    emitInitial?: boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/signals",
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "emitInitial",
-        "description": "Deliver the first source snapshot with an undefined previous value. Defaults to false.",
+        "description": "Deliver the first value with an undefined previous value. Defaults to false.",
         "signature": "emitInitial?: boolean;",
         "notes": []
       }
     ],
     "examples": []
+  },
+  {
+    "name": "whyUpdated",
+    "description": "Explain each change of a signal: after every change, report which upstream signals and\ncomputeds changed since the previous one. Subscribes while active. Costs a walk of the\nupstream graph per change, so it is for development.",
+    "signature": "export declare function whyUpdated(target: ReadonlySignal<unknown>, report: (reason: UpdateReason) => void): () => void;",
+    "notes": [
+      "@param target - Signal to watch.",
+      "@param report - Receives the reason after each change.",
+      "@returns `stop`."
+    ],
+    "packageName": "@joinbud/delta/devtools",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-devtools"]
   },
   {
     "name": "widgetTags",
@@ -15400,62 +16663,278 @@
     "examples": []
   },
   {
+    "name": "WritableCollection",
+    "description": "A collection that owns its rows. Keys are extracted from rows and never change.",
+    "signature": "export interface WritableCollection<T, K extends Key> extends ReadonlyCollection<T, K> {\n    insert(row: T): void;\n    upsert(row: T): void;\n    replace(key: K, row: T): void;\n    patch(key: K, changes: Partial<T>): void;\n    remove(key: K): boolean;\n    clear(): void;\n    replaceAll(rows: Iterable<T>): void;\n}",
+    "notes": ["@typeParam T - Row type.", "@typeParam K - Key type."],
+    "packageName": "@joinbud/delta/collections",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "insert",
+        "description": "Add a row; an existing key is an error.",
+        "signature": "insert(row: T): void;",
+        "notes": ["@param row - Row to add."]
+      },
+      {
+        "name": "upsert",
+        "description": "Add or replace a row.",
+        "signature": "upsert(row: T): void;",
+        "notes": ["@param row - Row to write."]
+      },
+      {
+        "name": "replace",
+        "description": "Replace an existing row; a missing key or a different extracted key is an error.",
+        "signature": "replace(key: K, row: T): void;",
+        "notes": ["@param key - Key of the row.", "@param row - Replacement row."]
+      },
+      {
+        "name": "patch",
+        "description": "Shallow-merge into an existing row.",
+        "signature": "patch(key: K, changes: Partial<T>): void;",
+        "notes": ["@param key - Key of the row.", "@param changes - Properties to set."]
+      },
+      {
+        "name": "remove",
+        "description": "Remove a row.",
+        "signature": "remove(key: K): boolean;",
+        "notes": ["@param key - Key of the row.", "@returns Whether it existed."]
+      },
+      {
+        "name": "clear",
+        "description": "Remove every row.",
+        "signature": "clear(): void;",
+        "notes": []
+      },
+      {
+        "name": "replaceAll",
+        "description": "Become exactly `rows`. All rows are validated before any change is applied.",
+        "signature": "replaceAll(rows: Iterable<T>): void;",
+        "notes": ["@param rows - The new rows."]
+      },
+      {
+        "name": "size",
+        "description": "Row count.",
+        "signature": "readonly size: ReadonlySignal<number>;",
+        "notes": []
+      },
+      {
+        "name": "snapshot",
+        "description": "Tracked array of rows; the same array until a row changes. O(n) to rebuild; do not mutate.",
+        "signature": "readonly snapshot: ReadonlySignal<readonly T[]>;",
+        "notes": []
+      },
+      {
+        "name": "get",
+        "description": "Untracked read of one row.",
+        "signature": "get(key: K): T | undefined;",
+        "notes": ["@param key - Key of the row."]
+      },
+      {
+        "name": "row",
+        "description": "Tracked read of one row; `undefined` while absent.",
+        "signature": "row(key: K): ReadonlySignal<T | undefined>;",
+        "notes": ["@param key - Key of the row."]
+      },
+      {
+        "name": "field",
+        "description": "Tracked read of one property of one row.",
+        "signature": "field<P extends keyof T>(key: K, property: P): ReadonlySignal<T[P] | undefined>;",
+        "notes": [
+          "@typeParam P - Property name.",
+          "@param key - Key of the row.",
+          "@param property - Property to read."
+        ]
+      },
+      {
+        "name": "subscribeRow",
+        "description": "Be told, after the outermost batch, that one key's row changed, appeared or left; read it\nwith `get(key)`. The cheapest per-row subscription: no signal is created for the row.\nFor adapters and long lists; `row(key)` is the signal to use in computeds and effects.",
+        "signature": "subscribeRow(key: K, notify: () => void): () => void;",
+        "notes": [
+          "@param key - Key of the row.",
+          "@param notify - Called after each change to the row.",
+          "@returns Idempotent unsubscribe."
+        ]
+      },
+      {
+        "name": "subscribeDelta",
+        "description": "Net changes per key after each outermost batch.",
+        "signature": "subscribeDelta(listener: (changes: ChangeSet<RecordChange<T, K>>) => void): () => void;",
+        "notes": ["@param listener - Receives each change set.", "@returns Idempotent unsubscribe."]
+      },
+      {
+        "name": "filter",
+        "description": "Rows satisfying `predicate`, in the order they entered the view.",
+        "signature": "filter(predicate: (row: T) => boolean): ReadonlyCollection<T, K>;",
+        "notes": ["@param predicate - Whether a row is kept."]
+      },
+      {
+        "name": "map",
+        "description": "One projected row per row, under the same key.",
+        "signature": "map<U>(project: (row: T) => U): ReadonlyCollection<U, K>;",
+        "notes": [
+          "@typeParam U - Projected row type.",
+          "@param project - Pure projection of a row."
+        ]
+      },
+      {
+        "name": "count",
+        "description": "Row count; the same signal as `size`.",
+        "signature": "count(): ReadonlySignal<number>;",
+        "notes": []
+      },
+      {
+        "name": "sum",
+        "description": "Exact safe-integer total, 0 when empty. Reading it throws a RangeError on overflow.",
+        "signature": "sum(contribution: (row: T) => number): ReadonlySignal<number>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "sumBig",
+        "description": "`bigint` total, 0n when empty.",
+        "signature": "sumBig(contribution: (row: T) => bigint): ReadonlySignal<bigint>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "average",
+        "description": "Total divided by count, `null` when empty.",
+        "signature": "average(contribution: (row: T) => number): ReadonlySignal<number | null>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "sumFloat",
+        "description": "Floating-point total: plain addition and subtraction, recomputed from every row each\n65,536 changes. Close to, never bit-identical with, a fresh `reduce`; non-finite\ncontributions make it non-finite.",
+        "signature": "sumFloat(contribution: (row: T) => number): ReadonlySignal<number>;",
+        "notes": ["@param contribution - A row's addend."]
+      },
+      {
+        "name": "min",
+        "description": "Smallest selected value, `null` when empty. Removing the only smallest row rescans.",
+        "signature": "min<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;",
+        "notes": [
+          "@typeParam V - Selected value type.",
+          "@param selector - A row's value to compare."
+        ]
+      },
+      {
+        "name": "max",
+        "description": "Largest selected value, `null` when empty.",
+        "signature": "max<V extends number | string | bigint>(selector: (row: T) => V): ReadonlySignal<V | null>;",
+        "notes": [
+          "@typeParam V - Selected value type.",
+          "@param selector - A row's value to compare."
+        ]
+      },
+      {
+        "name": "groupBy",
+        "description": "Group rows by a primitive key.",
+        "signature": "groupBy<G extends Key>(group: (row: T) => G): Grouped<T, G>;",
+        "notes": ["@typeParam G - Group key type.", "@param group - A row's group key."]
+      },
+      {
+        "name": "distinct",
+        "description": "One row per distinct selected value, with the number of rows that have it.",
+        "signature": "distinct<V extends Key>(selector: (row: T) => V): ReadonlyCollection<Group<V, number>, V>;",
+        "notes": ["@typeParam V - Selected value type.", "@param selector - A row's value."]
+      },
+      {
+        "name": "sortBy",
+        "description": "The same rows in `compare` order; ties are broken by key. `snapshot()` follows the order.",
+        "signature": "sortBy(compare: (left: T, right: T) => number): ReadonlyCollection<T, K>;",
+        "notes": ["@param compare - Pure total order: negative when `left` sorts first."]
+      },
+      {
+        "name": "limit",
+        "description": "`count` rows starting at `offset` of a sorted view. Reading it on an unsorted one throws.",
+        "signature": "limit(count: number, offset?: number): ReadonlyCollection<T, K>;",
+        "notes": [
+          "@param count - Rows to keep.",
+          "@param offset - Rows to skip first. Defaults to 0."
+        ]
+      },
+      {
+        "name": "join",
+        "description": "Inner equijoin: one row per pair with equal join values, keyed by `joinKey(leftKey, rightKey)`.\nRepeated join values multiply.",
+        "signature": "join<R, RK extends Key, J extends Key>(other: ReadonlyCollection<R, RK>, on: (row: T) => J, otherOn: (row: R) => J): ReadonlyCollection<Joined<T, R>, string>;",
+        "notes": [
+          "@typeParam R - Row type of the other collection.",
+          "@typeParam RK - Key type of the other collection.",
+          "@typeParam J - Join value type.",
+          "@param other - Collection to join with.",
+          "@param on - Join value of a row here.",
+          "@param otherOn - Join value of a row in `other`."
+        ]
+      },
+      {
+        "name": "leftJoin",
+        "description": "Left equijoin: as `join`, plus one row with `right: undefined`, keyed by `joinKey(leftKey)`,\nfor each row here without a match.",
+        "signature": "leftJoin<R, RK extends Key, J extends Key>(other: ReadonlyCollection<R, RK>, on: (row: T) => J, otherOn: (row: R) => J): ReadonlyCollection<Joined<T, R>, string>;",
+        "notes": [
+          "@typeParam R - Row type of the other collection.",
+          "@typeParam RK - Key type of the other collection.",
+          "@typeParam J - Join value type.",
+          "@param other - Collection to join with.",
+          "@param on - Join value of a row here.",
+          "@param otherOn - Join value of a row in `other`."
+        ]
+      },
+      {
+        "name": "dispose",
+        "description": "Stop maintaining this view and release its state. Views derived from it stop too.",
+        "signature": "dispose(): void;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "WritableSignal",
-    "description": "Adds value replacement and updates to a readable signal.",
-    "signature": "export interface WritableSignal<T> extends ReadonlySignal<T> {\n    set(value: T): void;\n    update(this: WritableSignal<T>, updater: (value: T) => T): void;\n    asReadonly(this: WritableSignal<T>): ReadonlySignal<T>;\n}",
-    "notes": ["@typeParam T - Stored value type."],
-    "packageName": "@joinbud/signals",
+    "description": "A source value that can be replaced.",
+    "signature": "export interface WritableSignal<T> extends ReadonlySignal<T> {\n    set(value: T): void;\n    update(updater: (previous: T) => T): void;\n    asReadonly(): ReadonlySignal<T>;\n}",
+    "notes": ["@typeParam T - Signal value."],
+    "packageName": "@joinbud/delta",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "()",
-        "description": "Reads the current value.",
+        "description": "Read the value and record a dependency in the surrounding computation.",
         "signature": "(): T;",
-        "notes": ["@returns The most recently accepted value."]
+        "notes": []
       },
       {
         "name": "set",
-        "description": "Publishes a replacement when the equality comparator detects a change. Unlike the other\nmethods it is bound to its signal, so it can be passed as a callback: `onChange={draft.set}`.",
+        "description": "Replace the value. Call as a method: `count.set(1)`.",
         "signature": "set(value: T): void;",
-        "notes": ["@param value - Candidate replacement."]
+        "notes": ["@param value - New value."]
       },
       {
         "name": "update",
-        "description": "Applies a synchronous update to the current value. Call it on the signal.",
-        "signature": "update(this: WritableSignal<T>, updater: (value: T) => T): void;",
-        "notes": [
-          "@param this - The signal the method is called on.",
-          "@param updater - Computes a replacement from the last accepted value."
-        ]
+        "description": "Replace the value with a function of the current one.",
+        "signature": "update(updater: (previous: T) => T): void;",
+        "notes": ["@param updater - Receives the current value and returns the next."]
       },
       {
         "name": "asReadonly",
-        "description": "Returns a stable read-only view of this signal. Call it on the signal.",
-        "signature": "asReadonly(this: WritableSignal<T>): ReadonlySignal<T>;",
-        "notes": [
-          "@param this - The signal the method is called on.",
-          "@returns A callable view sharing the underlying value and subscriptions."
-        ]
+        "description": "A view of this signal without the write methods; the same view on every call.",
+        "signature": "asReadonly(): ReadonlySignal<T>;",
+        "notes": []
       },
       {
         "name": "peek",
-        "description": "Reads without registering a dependency. Call it on the signal (`count.peek()`):\nsignal methods are shared and do not work once detached from it.",
-        "signature": "peek(this: ReadonlySignal<T>): T;",
-        "notes": [
-          "@param this - The signal the method is called on.",
-          "@returns The current value by reference."
-        ]
+        "description": "Read the value without recording a dependency.",
+        "signature": "peek(): T;",
+        "notes": []
       },
       {
         "name": "subscribe",
-        "description": "Registers an observer for subsequent changes. Call it on the signal.",
-        "signature": "subscribe(this: ReadonlySignal<T>, listener: (value: T) => void, options?: SubscribeOptions): () => void;",
+        "description": "Observe changed values after the outermost batch.",
+        "signature": "subscribe(listener: (value: T) => void, options?: SubscribeOptions): () => void;",
         "notes": [
-          "@param this - The signal the method is called on.",
-          "@param listener - Receives each published value.",
-          "@param options - Controls synchronous initial delivery.",
-          "@returns An idempotent function that removes this subscription."
+          "@param listener - Receives each new value.",
+          "@param options - First-delivery policy.",
+          "@returns Idempotent unsubscribe."
         ]
       }
     ],

@@ -24,8 +24,7 @@ async function bundle(entry: string) {
 export async function routeControls(browser: Browser) {
   const plain = await bundle('no-router.ts');
   const modules = Object.keys(plain.modules).join('\n');
-  for (const name of ['forms', 'di', 'signals'])
-    assert(modules.includes(`/packages/${name}/dist/`));
+  for (const name of ['forms', 'di', 'delta']) assert(modules.includes(`/packages/${name}/dist/`));
   assert.doesNotMatch(modules, /react-router|\/packages\/router\/|\.joinbud\/|\/server\.js/);
   const page = await browser.newPage();
   await page.route('http://127.0.0.1/**', (route) =>

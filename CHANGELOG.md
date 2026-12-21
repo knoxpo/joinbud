@@ -4,6 +4,18 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+### Breaking changes
+
+- The framework runs on `@joinbud/delta`. `@joinbud/signals` is no longer published: import `signal`, `computed`, `effect`, `batch` and `createReactiveScope` from `@joinbud/delta`. A destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope (`scope.run`).
+
+### Delta
+
+- New: `@joinbud/delta`, a reactive computation engine with no dependencies. Signals, `computed`, `batch`, `effect` and `watch` owned by explicit scopes, `linkedSignal`, `combine`, `mergeSignals`, `select` and `observe`. Subpaths: `/collections` (keyed collections whose `filter`, `map`, `sum`, `count`, `average`, `groupBy`, `distinct`, `min`, `max`, `sortBy`, `limit`, `join` and `leftJoin` are maintained one changed row at a time, with exact integer sums), `/store` (field handles), `/atoms`, `/resources`, `/devtools` (`inspect`, `trace`, `graph`, `whyUpdated`) and an experimental `/transaction`. See [Delta](https://joinbud.knoxpo.com/docs/delta/).
+- New: `@joinbud/delta-react`, `@joinbud/delta-preact`, `@joinbud/delta-vue` and `@joinbud/delta-angular` read Delta signals and collection rows in each framework, render on the server without subscribing and hydrate. `fromAngularSignal` feeds Angular signals into Delta.
+- New: `joinbud delta explain` reports collection operators created inside computeds, selectors that read signals, async computeds and writes inside computeds, and explains each computed's dependencies.
+- Changed: `@joinbud/store`, `di`, `react`, `forms`, `resource`, `interop` and `compute` run on `@joinbud/delta`. Breaking: a destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope. `@joinbud/signals` is no longer published; import from `@joinbud/delta`.
+- New: `captureReads` in `@joinbud/delta`, the render-time read capture `@joinbud/react` uses.
+
 ### Packages
 
 - New: `@joinbud/workspace` structures desktop-style apps as workspaces with split panes and tabs. Workspaces nest to any depth, so one model covers an editor with several projects (like Zed) and a chat app with organisations and channels (like Slack). Tabs open, focus, close, move between groups, reorder and pin; panes split, resize and close; workspaces are added, removed, switched and renamed; back and forward history follows focus. Each top-level workspace is saved to `localStorage`, or a storage you pass, and restored on the next start. Keyboard shortcuts cover `Mod+T`, `Mod+W`, `Mod+Tab`, `Mod+Shift+Tab` and `Mod+1` to `Mod+9`. `@joinbud/workspace/react` adds `WorkspaceProvider`, `useWorkspace`, `useTabs`, `useActiveTab` and `registerTabKind`; `@joinbud/workspace/ui` adds a replaceable `WorkspaceView`, `WorkspaceSwitcher`, `TabBar`, `TabPanel` and `SplitView` built from HTML elements and Tailwind classes, for the browser and JoinBud Native. See [Workspaces](https://joinbud.knoxpo.com/docs/workspaces/).

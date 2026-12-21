@@ -1,4 +1,4 @@
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import { Button, type Counters } from './leaf-view';
 export function CompiledLeaf({ counts }: { counts: Counters }) {
   'use joinbud';

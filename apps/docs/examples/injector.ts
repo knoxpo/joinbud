@@ -9,7 +9,7 @@ import {
   runInInjectionContext,
   serviceOf,
 } from '@joinbud/di';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 // #region define
 // Configuration with a default. A `providedIn: 'root'` service needs no provider anywhere:

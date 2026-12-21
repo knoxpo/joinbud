@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createInjector, injectable, onActivate, onDispose, serviceOf, token } from '@joinbud/di';
 import { InjectionProvider, useInject, useSignalValue, withProviders } from '@joinbud/react';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 

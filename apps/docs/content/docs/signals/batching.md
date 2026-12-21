@@ -66,4 +66,4 @@ The callback must be synchronous. Passing an async function throws a `TypeError`
 
 ## API reference
 
-- [`batch`](/docs/api/signals/batch)
+- [`batch`](/docs/api/delta/batch)

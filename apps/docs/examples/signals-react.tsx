@@ -1,7 +1,7 @@
 /** Share signals between React components, derive values and keep local signal state. */
 import assert from 'node:assert/strict';
+import { computed, signal } from '@joinbud/delta';
 import { useRenderValue, useSignal, useSignalValue } from '@joinbud/react';
-import { computed, signal } from '@joinbud/signals';
 import { renderToString } from 'react-dom/server';
 
 // #region state

@@ -27,7 +27,7 @@
     "prepack": "bun run build"
   },
   "dependencies": {
-    "@joinbud/signals": "workspace:*"
+    "@joinbud/delta": "workspace:*"
   },
   "files": [
     "dist",

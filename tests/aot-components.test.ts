@@ -10,7 +10,7 @@ const fromReact = createRequire(resolve('packages/react/package.json'));
 const modules: Record<string, string> = {
   react: fromReact.resolve('react'),
   '@joinbud/react': resolve('packages/react/src/index.tsx'),
-  '@joinbud/signals': resolve('packages/signals/src/index.ts'),
+  '@joinbud/delta': resolve('packages/delta/src/index.ts'),
 };
 const { createElement } = await import(modules.react);
 // packages/react has no react-dom; packages/workspace links the same React build with one.
@@ -36,7 +36,7 @@ async function load(code: string) {
 const html = (View: unknown, props: object) =>
   (renderToString(createElement(View, props)) as string).replaceAll('<!-- -->', '');
 
-const imports = "import {signal,computed} from '@joinbud/signals';";
+const imports = "import {signal,computed} from '@joinbud/delta';";
 // Bodies after the directive. A3 adds everything after the hook bindings: more locals, early
 // returns, branches and loops.
 const bodies = [

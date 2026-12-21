@@ -1,7 +1,7 @@
 /** Create a product list resource whose parameters come from signals, and read its value, status and error. */
 import assert from 'node:assert/strict';
+import { createReactiveScope, signal } from '@joinbud/delta';
 import { resource } from '@joinbud/resource';
-import { createReactiveScope, signal } from '@joinbud/signals';
 
 // #region create
 interface Product {

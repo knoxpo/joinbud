@@ -409,7 +409,7 @@ test('blur and debounced change trigger under an active owner and cancel when de
 });
 
 test('rule dependencies invalidate active checks; replacing the schema supersedes an older transform', async () => {
-  const { signal } = await import('@joinbud/signals');
+  const { signal } = await import('@joinbud/delta');
   const strict = signal(false);
   const open = deferred<StandardSchemaV1.Result<string>>();
   const doc = form({

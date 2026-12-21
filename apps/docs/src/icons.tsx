@@ -3,6 +3,7 @@ import {
   AppWindow,
   ArrowLeftRight,
   Atom,
+  AtSign,
   BookOpen,
   Bot,
   Boxes,
@@ -60,7 +61,60 @@ import {
   type SVGProps,
 } from 'react';
 
-export type Icon = [LucideIcon, tone: string];
+export type Icon = [LucideIcon | ComponentType<SVGProps<SVGSVGElement>>, tone: string];
+
+/** Shared frame for the product marks: a 24×24 Lucide-style stroke glyph. */
+function Mark({ children, ...props }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Framework: a layer plate over a second layer whose edge drops into a "J". */
+export function FrameworkMark(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Mark {...props}>
+      <path d="m12 2 8 4-8 4-8-4z" />
+      <path d="m4 10 8 4 8-4" />
+      <path d="M17 10v6a5 5 0 0 1-10 0" />
+    </Mark>
+  );
+}
+
+/** Native: a window frame with a GPU chip set into its notch. */
+export function NativeMark(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Mark {...props}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M3 8h18M8 8v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V8" />
+      <path d="M10 13v3M14 13v3" />
+    </Mark>
+  );
+}
+
+/** Delta: a Δ with a tick inside, one changed row. */
+export function DeltaMark(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Mark {...props}>
+      <path d="M10.3 3.9a2 2 0 0 1 3.4 0l7.8 13.6a2 2 0 0 1-1.7 3H4.2a2 2 0 0 1-1.7-3z" />
+      <path d="m9 15 2 2 4-4" />
+    </Mark>
+  );
+}
 
 /** One icon and colour per concept, shared by its guide, its API package and its example topic. */
 const concepts: Record<string, Icon> = {
@@ -93,6 +147,12 @@ const concepts: Record<string, Icon> = {
   'native-react': [Atom, '#0d9488'],
   'native-types': [FileType, '#0d9488'],
   'native-vite': [Plug, '#0d9488'],
+  decorators: [AtSign, '#d946ef'],
+  delta: [DeltaMark, '#f43f5e'],
+  'delta-react': [Atom, '#f43f5e'],
+  'delta-preact': [Atom, '#f43f5e'],
+  'delta-vue': [Component, '#f43f5e'],
+  'delta-angular': [Shapes, '#f43f5e'],
   compared: [Scale, '#64748b'],
   'compared-with-react': [Scale, '#64748b'],
   comparison: [Scale, '#64748b'],
@@ -183,6 +243,27 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/docs/native/editor': Code,
   '/docs/native/protocol': Network,
   '/docs/native/packaging': Package,
+  '/docs/delta': BookOpen,
+  '/docs/delta/installation': Download,
+  '/docs/delta/how-it-works': Workflow,
+  '/docs/delta/quick-start': Rocket,
+  '/docs/delta/agents': Bot,
+  '/docs/delta/compared': Scale,
+  '/docs/delta/signals': Zap,
+  '/docs/delta/scopes': Boxes,
+  '/docs/delta/derived': Cable,
+  '/docs/delta/stores': Database,
+  '/docs/delta/atoms': Package,
+  '/docs/delta/resources': CloudDownload,
+  '/docs/delta/collections': Layers,
+  '/docs/delta/transactions': ShieldCheck,
+  '/docs/delta/devtools': Bug,
+  '/docs/delta/react': Atom,
+  '/docs/delta/preact': Atom,
+  '/docs/delta/vue': Component,
+  '/docs/delta/angular': Shapes,
+  '/docs/delta/migration': ArrowLeftRight,
+  '/docs/delta/performance': ChartColumn,
   '/docs/changelog': History,
   '/docs/contributing': GitPullRequest,
   '/docs/contributing/development': Wrench,
@@ -191,9 +272,10 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
 
 /** Root folders: the Docs modules and the other sections, by name, drawn as coloured tiles. */
 const sections: Record<string, Icon> = {
-  Framework: [Layers, '#10b981'],
+  Framework: [FrameworkMark, '#10b981'],
   CLI: [SquareTerminal, '#f59e0b'],
-  Native: [AppWindow, '#0d9488'],
+  Native: [NativeMark, '#0d9488'],
+  Delta: [DeltaMark, '#f43f5e'],
   Plugins: [Puzzle, '#8b5cf6'],
   Changelog: [History, '#0ea5e9'],
   Reference: [Braces, '#3b82f6'],

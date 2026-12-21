@@ -77,6 +77,8 @@ const tasks: Record<string, () => void> = {
     rust('test', '--workspace', '--locked');
     tasks['test:compute']();
     run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests', 'scripts');
+    // Delta adapters and examples in Chrome; DELTA_SKIP_BROWSER=1 skips them, loudly.
+    run('bun', 'scripts/delta/browser-all.ts');
   },
   'test:streaming'() {
     run('bun', 'apps/streaming/test-host.mjs');
@@ -119,12 +121,25 @@ const tasks: Record<string, () => void> = {
   },
   'bench:signals:compare'() {
     run('bun', 'run', '--cwd', 'packages/signals', 'build');
+    run('bun', 'run', '--cwd', 'packages/delta', 'build');
     run('bun', 'benchmarks/signals-compare.ts');
   },
   // Fails when a joinbud/alien ratio exceeds benchmarks/signals-compare.budget.ts.
   'bench:signals:check'() {
     run('bun', 'run', '--cwd', 'packages/signals', 'build');
+    run('bun', 'run', '--cwd', 'packages/delta', 'build');
     run('bun', 'benchmarks/signals-compare.ts', '--check');
+  },
+  // One process per library and engine; see benchmarks/delta/kernel.ts.
+  'bench:delta'() {
+    run('bun', 'run', '--cwd', 'packages/signals', 'build');
+    run('bun', 'run', '--cwd', 'packages/delta', 'build');
+    run('bun', 'benchmarks/delta/kernel.ts');
+    run('bun', 'benchmarks/delta/aggregate.ts');
+    run('bun', 'benchmarks/delta/tanstack.ts');
+    run('bun', 'benchmarks/delta/memory.ts');
+    run('bun', 'benchmarks/delta/startup.ts');
+    run('bun', 'benchmarks/delta/size.ts');
   },
   'routes:generate'() {
     routes('generate');

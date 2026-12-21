@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
+import { createReactiveScope, signal } from '@joinbud/delta';
 import {
   action,
   createResourceCache,
   type ResourceTransferPolicy,
   resource,
 } from '@joinbud/resource';
-import { createReactiveScope, signal } from '@joinbud/signals';
 
 function deferred<T>() {
   let resolve!: (value: T) => void, reject!: (cause: Error) => void;

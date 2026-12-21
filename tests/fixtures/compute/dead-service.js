@@ -1,8 +1,8 @@
 // A-30: a service and a lazy computed that no retained code reaches.
 
 import { calculateAverage, calculateTotal } from 'virtual:joinbud/compute/accounting';
+import { computed } from '@joinbud/delta';
 import { inject, service } from '@joinbud/di';
-import { computed } from '@joinbud/signals';
 
 const Reports = service(() => ({ average: (values) => calculateAverage(values) }), {
   name: 'reports',

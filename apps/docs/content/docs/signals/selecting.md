@@ -50,6 +50,6 @@ The keys are read once, when you call `mergeSignals`. To add or remove keys late
 
 ## API reference
 
-- [`select`](/docs/api/signals/select)
-- [`combine`](/docs/api/signals/combine)
-- [`mergeSignals`](/docs/api/signals/mergeSignals)
+- [`select`](/docs/api/delta/select)
+- [`combine`](/docs/api/delta/combine)
+- [`mergeSignals`](/docs/api/delta/mergeSignals)

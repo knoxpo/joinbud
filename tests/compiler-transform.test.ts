@@ -11,7 +11,7 @@ test('native transform rejects unsupported hooks, props in a computed capture an
       environment: 'ssr' | 'client' = 'client',
     ) => ({ source, sourceRevision, sourceId: 'view.tsx', environment, buildGeneration });
     const source =
-      "import {signal as local,computed} from '@joinbud/signals'; export function View(){'use joinbud';const n=local(1); const twice=computed(()=>n()*2);return <b>{twice()}</b>}";
+      "import {signal as local,computed} from '@joinbud/delta'; export function View(){'use joinbud';const n=local(1); const twice=computed(()=>n()*2);return <b>{twice()}</b>}";
     const first = await host.transform(src(source, 1));
     expect(first.cached).toBe(false);
     expect(first.edits.some((e) => e.text.includes('useState'))).toBe(true);
@@ -29,10 +29,7 @@ test('native transform rejects unsupported hooks, props in a computed capture an
     ]) {
       await expect(
         host.transform(
-          src(
-            `import {signal as local,computed} from '@joinbud/signals';${declaration}`,
-            ++version,
-          ),
+          src(`import {signal as local,computed} from '@joinbud/delta';${declaration}`, ++version),
         ),
       ).rejects.toThrow('JB-REACT-001');
     }

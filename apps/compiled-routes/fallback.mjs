@@ -1,7 +1,8 @@
 // Explicit application code executes when no Joinbud build integration is installed.
+
+import { signal } from '@joinbud/delta';
 import { createInjector, token } from '@joinbud/di';
 import { createRouteMatcher, defineRoutes } from '@joinbud/router';
-import { signal } from '@joinbud/signals';
 
 const key = token('price');
 const value = signal(10);

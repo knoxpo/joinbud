@@ -1,7 +1,7 @@
 /** Replace services and configuration in tests with fakes and override, and drive a service's lifecycle by hand. */
 import assert from 'node:assert/strict';
 import { createInjector, inject, injectable, onActivate, override, serviceOf, token } from '@joinbud/di';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 // #region fake
 interface InvoiceApi {

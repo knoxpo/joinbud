@@ -1,5 +1,17 @@
 {
   "benchmarks/compiler-di/macos-arm64.json": "93f5bf3463c10b4d2a3d52288512e026ba104a4382920367ae95f6059ec64179",
+  "benchmarks/delta/results/aggregate-bun.json": "df273641dafd53d600b552f46ad8d5a180ade8aac9bc1ec9cd9feaa6407b219e",
+  "benchmarks/delta/results/aggregate-node.json": "1351782b310ce920516feb7f651e17cbc3c09b11488ec77dc2878c3b87fc2ffc",
+  "benchmarks/delta/results/hydration-1000.json": "00cc9704616d65698630a23a7edb12b8d45d134440b038e667226bab066a9ac5",
+  "benchmarks/delta/results/hydration-10000.json": "f6a7f77b2a2d194cadb13f7279dfa688982c6d2fcaaa8748035fa7bcac0e5747",
+  "benchmarks/delta/results/kernel.json": "4fec48c37a13d60296810f276494d03fa83b53809d31e741a178feb34f3f4e59",
+  "benchmarks/delta/results/memory-bun.json": "11594f66ce1ef0ca2bf0edacb56921bf3a7285fb86602cf52fe93bfd8b0d7f4e",
+  "benchmarks/delta/results/memory-node.json": "72ca53786358c238b19684e26e15202df8fd60c0bbeec481664842398eb9d943",
+  "benchmarks/delta/results/size.json": "32918c51f1b159a3288f76902f3ea8833da1a38702406952539d1709ee60f443",
+  "benchmarks/delta/results/startup.json": "1a4dc41c0bce408a05209d6dd712f908ab70ce2470cf2d6c7387f25bd4e5804b",
+  "benchmarks/delta/results/tanstack-bun.json": "241a3525ee0f9ce3dcd8c45367b854af5b09b3b78a5b04027ee9623c4bfb4887",
+  "benchmarks/delta/results/tanstack-node.json": "372574f2176f5e2329a52d64f742fd03eac510fb7471d51dd9ddb459337fd7ae",
+  "benchmarks/delta/results/ui.json": "463bc5d6bc3d76496933bf8713100f559e905edcff113cc6b8f364bbb3b2f687",
   "benchmarks/desktop/macos-arm64.json": "40c4d7433c20a1b0bab994a8934129987171ad8f57465df9385c7f2a3579a7d7",
   "benchmarks/iteration-1.0/react-baseline.json": "d9f32c4524cd0deb0aef0cae959357b2bdff4d9b4198630832d1e69c100f7b2b",
   "benchmarks/iteration-1.1/signals.json": "a949227341d783be0722bf1fa803827a9c5d3bbcddf1ed8fd174ecb4472948c9",
@@ -28,8 +40,8 @@
   "benchmarks/iteration-1.L4/zed-mixed-restart.json": "ef6ca858e53a42d345f44d17c01b4bd3f41b9cde059e553c1da99790bb15805c",
   "benchmarks/iteration-1.L4/zed-navigate.json": "71cc1158748ab6204dca1030148d5fbe7a76c316c0d836a675e182542fd3610a",
   "benchmarks/iteration-1.L4/zed-refactor-restart.json": "13f45560eefb88185dba0d77ce11573414b199c1b4e35c732cf7c8b61de2bace",
+  "benchmarks/iteration-2.7/compute-browser.json": "0f96eab219e8ac6c34fff5edeacd474319c7fdbf98cfbc334a08f00f73c7226c",
   "benchmarks/iteration-2.7/compute.json": "f069998e1a9d0c9ba1456591a289fe60dd88fb4aaea43a5db89ee405f5afa2b4",
   "benchmarks/routing/macos-arm64-ssr.json": "4e2b88de6d3c78bb42b79fc7c091edfc891f5a7fa6b9d7aba48a7b792fdc53b5",
-  "benchmarks/routing/macos-arm64.json": "129be5130fd8273f8a6c79c0b9d0fcdc61ce7d9a10d8443918573db2f7623e68",
-  "benchmarks/iteration-2.7/compute-browser.json": "0f96eab219e8ac6c34fff5edeacd474319c7fdbf98cfbc334a08f00f73c7226c"
+  "benchmarks/routing/macos-arm64.json": "129be5130fd8273f8a6c79c0b9d0fcdc61ce7d9a10d8443918573db2f7623e68"
 }

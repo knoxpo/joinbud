@@ -83,4 +83,4 @@ Every update produces a new snapshot. Selections then decide, one by one, whethe
 ## API reference
 
 - [`store`](/docs/api/store/store), [`Store`](/docs/api/store/Store)
-- [`batch`](/docs/api/signals/batch), [`computed`](/docs/api/signals/computed)
+- [`batch`](/docs/api/delta/batch), [`computed`](/docs/api/delta/computed)

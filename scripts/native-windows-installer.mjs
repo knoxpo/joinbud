@@ -39,7 +39,7 @@ const standalone = [
   'compiler',
   'compute',
   'resource',
-  'signals',
+  'delta',
 ];
 const releasePackages = [
   ...standalone,

@@ -10,7 +10,7 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 

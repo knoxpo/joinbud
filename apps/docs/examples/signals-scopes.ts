@@ -1,6 +1,6 @@
 /** Own a live price panel's timers and effects with a reactive scope, and capture render reads. */
 import assert from 'node:assert/strict';
-import { captureSignalReads, createReactiveScope, effect, signal } from '@joinbud/signals';
+import { captureReads, createReactiveScope, effect, signal } from '@joinbud/delta';
 
 // #region create
 const price = signal(100);
@@ -42,7 +42,7 @@ panel.dispose(); // stop for good: cleanups, then onDispose callbacks
 const currency = signal('EUR');
 
 // Run a calculation and record which signals it read, without subscribing yet.
-const reads = captureSignalReads(() => `${currency()} ${price()}`);
+const reads = captureReads(() => `${currency()} ${price()}`);
 console.log(reads.value); // "EUR 100"
 
 // Subscribe later, for example once a renderer has committed the result.
@@ -79,7 +79,7 @@ assert.deepEqual(events, [
   'first registered',
 ]);
 
-const capture = captureSignalReads(() => `${currency()} ${price()}`);
+const capture = captureReads(() => `${currency()} ${price()}`);
 let notified = 0;
 const off = capture.subscribe(() => notified++);
 assert.equal(capture.isCurrent(), true);

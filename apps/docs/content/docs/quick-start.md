@@ -23,7 +23,7 @@ joinbud dev
 
 `joinbud create` writes a new directory and never touches an existing one: if `my-app` already exists, the command stops with an error. The directory name becomes the package name, so use letters, digits, dashes and underscores.
 
-The new project depends on `@joinbud/signals`, `@joinbud/di`, `@joinbud/react` and `@joinbud/router`, with `@joinbud/vite` and `@joinbud/compiler` as development dependencies. Their version range matches your CLI version.
+The new project depends on `@joinbud/delta`, `@joinbud/di`, `@joinbud/react` and `@joinbud/router`, with `@joinbud/vite` and `@joinbud/compiler` as development dependencies. Their version range matches your CLI version.
 
 `joinbud dev` starts the Vite development server with the Joinbud plugin and prints the local URL. Open it to see the counter. Arguments after `dev` go to Vite, so `joinbud dev --port 4000` works as expected.
 
@@ -53,7 +53,7 @@ The first `joinbud dev` or `joinbud check` also writes `.joinbud/routes.ts`, the
 The state lives in `src/counter.ts`. It keeps a writable signal private and exports a read-only view plus a function that changes it:
 
 ```ts
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 
 const value = signal(0);
 export const count = value.asReadonly();

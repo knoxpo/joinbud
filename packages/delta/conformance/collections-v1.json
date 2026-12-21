@@ -1,0 +1,11013 @@
+{
+ "format": "delta-collections-conformance",
+ "version": 1,
+ "pipeline": {
+  "key": "row.id",
+  "total": "sum(row.quantity * row.unitPriceMinor) over all rows",
+  "activeCount": "count of rows where row.active",
+  "groups": "filter(row.active) -> groupBy(row.department) -> [department, count, sum(quantity * unitPriceMinor)], sorted by department"
+ },
+ "note": "Ops are applied one at a time, except that the op at each index 6, 13, 20, … starts a batch of up to three ops. expected[i] is the state after op i, or after the whole batch that op i belongs to. Ops are valid in order: insert never repeats a present key, patch never targets an absent one.",
+ "ops": [
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K17",
+    "quantity": 12,
+    "unitPriceMinor": 500,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K39"
+  },
+  {
+   "op": "remove",
+   "key": "K16"
+  },
+  {
+   "op": "remove",
+   "key": "K27"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K10",
+    "quantity": 15,
+    "unitPriceMinor": 39700,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K20"
+  },
+  {
+   "op": "remove",
+   "key": "K9"
+  },
+  {
+   "op": "remove",
+   "key": "K13"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K8",
+    "quantity": 8,
+    "unitPriceMinor": 40900,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K21",
+    "quantity": 16,
+    "unitPriceMinor": 49400,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K11",
+    "quantity": 12,
+    "unitPriceMinor": 13500,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K25",
+    "quantity": 2,
+    "unitPriceMinor": 5000,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K26"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K14",
+    "quantity": 12,
+    "unitPriceMinor": 38600,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K34",
+    "quantity": 8,
+    "unitPriceMinor": 4000,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K33",
+    "quantity": 10,
+    "unitPriceMinor": 12100,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K27",
+    "quantity": 9,
+    "unitPriceMinor": 13300,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K11",
+    "quantity": 4,
+    "unitPriceMinor": 21600,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K33",
+    "quantity": 4,
+    "unitPriceMinor": 17200,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K27",
+    "quantity": 10,
+    "unitPriceMinor": 35400,
+    "department": "thread",
+    "active": false
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K14"
+  },
+  {
+   "op": "remove",
+   "key": "K6"
+  },
+  {
+   "op": "remove",
+   "key": "K29"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K21",
+    "quantity": 15,
+    "unitPriceMinor": 25400,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K13",
+    "quantity": 1,
+    "unitPriceMinor": 20300,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K17"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K0",
+    "quantity": 4,
+    "unitPriceMinor": 29200,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K24",
+    "quantity": 8,
+    "unitPriceMinor": 46200,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K37",
+    "quantity": 19,
+    "unitPriceMinor": 24200,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K30",
+    "quantity": 11,
+    "unitPriceMinor": 44500,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K33",
+   "changes": {
+    "quantity": 0
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K1",
+    "quantity": 16,
+    "unitPriceMinor": 48700,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K10",
+    "quantity": 7,
+    "unitPriceMinor": 42500,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K29"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K14",
+    "quantity": 14,
+    "unitPriceMinor": 23900,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K32",
+    "quantity": 12,
+    "unitPriceMinor": 37600,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K28"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K21",
+    "quantity": 1,
+    "unitPriceMinor": 14800,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K28",
+    "quantity": 13,
+    "unitPriceMinor": 49300,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K27",
+   "changes": {
+    "department": "fabric"
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K37"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K9",
+    "quantity": 17,
+    "unitPriceMinor": 35000,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K8",
+   "changes": {
+    "quantity": 16
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K25"
+  },
+  {
+   "op": "patch",
+   "key": "K13",
+   "changes": {
+    "quantity": 0
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K0",
+    "quantity": 5,
+    "unitPriceMinor": 41300,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K12",
+    "quantity": 3,
+    "unitPriceMinor": 46200,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K17",
+    "quantity": 1,
+    "unitPriceMinor": 33400,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K25",
+    "quantity": 5,
+    "unitPriceMinor": 15900,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K11",
+   "changes": {
+    "unitPriceMinor": 28100,
+    "quantity": 11
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K36",
+    "quantity": 0,
+    "unitPriceMinor": 9800,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K28",
+    "quantity": 8,
+    "unitPriceMinor": 16200,
+    "department": "thread",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K38",
+    "quantity": 0,
+    "unitPriceMinor": 43600,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K35",
+    "quantity": 5,
+    "unitPriceMinor": 47400,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K11",
+   "changes": {
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K23",
+    "quantity": 3,
+    "unitPriceMinor": 20100,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K22",
+    "quantity": 13,
+    "unitPriceMinor": 4000,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K27",
+     "quantity": 5,
+     "unitPriceMinor": 600,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K29",
+     "quantity": 14,
+     "unitPriceMinor": 40000,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K0",
+     "quantity": 17,
+     "unitPriceMinor": 40900,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K3",
+     "quantity": 9,
+     "unitPriceMinor": 31100,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K25",
+     "quantity": 0,
+     "unitPriceMinor": 35600,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K19",
+     "quantity": 8,
+     "unitPriceMinor": 1900,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K4",
+     "quantity": 11,
+     "unitPriceMinor": 8300,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K35",
+     "quantity": 7,
+     "unitPriceMinor": 39200,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K38",
+     "quantity": 2,
+     "unitPriceMinor": 800,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K12",
+     "quantity": 12,
+     "unitPriceMinor": 41800,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K14",
+     "quantity": 1,
+     "unitPriceMinor": 12400,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K22",
+     "quantity": 12,
+     "unitPriceMinor": 1100,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K34",
+     "quantity": 15,
+     "unitPriceMinor": 44000,
+     "department": "fabric",
+     "active": false
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K10",
+    "quantity": 18,
+    "unitPriceMinor": 36100,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K9"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K33",
+    "quantity": 11,
+    "unitPriceMinor": 39400,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K19",
+   "changes": {
+    "unitPriceMinor": 44200,
+    "quantity": 14
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K37"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K13",
+    "quantity": 19,
+    "unitPriceMinor": 20700,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K24",
+     "quantity": 3,
+     "unitPriceMinor": 8900,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K25",
+     "quantity": 7,
+     "unitPriceMinor": 48600,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K17",
+     "quantity": 7,
+     "unitPriceMinor": 34900,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K31",
+     "quantity": 13,
+     "unitPriceMinor": 36700,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K32",
+     "quantity": 4,
+     "unitPriceMinor": 18400,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K35",
+     "quantity": 3,
+     "unitPriceMinor": 5600,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K2",
+     "quantity": 2,
+     "unitPriceMinor": 3600,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K33",
+     "quantity": 3,
+     "unitPriceMinor": 35900,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K5",
+     "quantity": 11,
+     "unitPriceMinor": 2300,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K21",
+     "quantity": 6,
+     "unitPriceMinor": 42400,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K27",
+     "quantity": 3,
+     "unitPriceMinor": 25700,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K20",
+     "quantity": 8,
+     "unitPriceMinor": 44700,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K37",
+     "quantity": 16,
+     "unitPriceMinor": 21300,
+     "department": "fabric",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "remove",
+   "key": "K23"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K30",
+    "quantity": 9,
+    "unitPriceMinor": 35200,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K20",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K10",
+    "quantity": 14,
+    "unitPriceMinor": 10300,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K4"
+  },
+  {
+   "op": "remove",
+   "key": "K32"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K39",
+    "quantity": 3,
+    "unitPriceMinor": 40800,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K14",
+    "quantity": 18,
+    "unitPriceMinor": 30900,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K11"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K19",
+    "quantity": 1,
+    "unitPriceMinor": 6900,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K39",
+    "quantity": 1,
+    "unitPriceMinor": 19900,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K24",
+    "quantity": 12,
+    "unitPriceMinor": 4100,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K18",
+    "quantity": 0,
+    "unitPriceMinor": 26400,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K25",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K25",
+   "changes": {
+    "quantity": 19
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K27"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K3",
+    "quantity": 10,
+    "unitPriceMinor": 44300,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K17",
+   "changes": {
+    "department": "trim"
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K25",
+    "quantity": 8,
+    "unitPriceMinor": 41000,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K0",
+     "quantity": 9,
+     "unitPriceMinor": 22800,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K14",
+     "quantity": 18,
+     "unitPriceMinor": 46800,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K33",
+     "quantity": 9,
+     "unitPriceMinor": 40100,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K35",
+     "quantity": 9,
+     "unitPriceMinor": 22300,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K16",
+     "quantity": 3,
+     "unitPriceMinor": 21100,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K7",
+     "quantity": 7,
+     "unitPriceMinor": 32900,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K11",
+     "quantity": 14,
+     "unitPriceMinor": 20600,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K17",
+     "quantity": 4,
+     "unitPriceMinor": 42900,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K3",
+     "quantity": 4,
+     "unitPriceMinor": 35800,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K34",
+     "quantity": 16,
+     "unitPriceMinor": 31700,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K38",
+     "quantity": 18,
+     "unitPriceMinor": 46200,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K28",
+     "quantity": 6,
+     "unitPriceMinor": 12500,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K36",
+     "quantity": 1,
+     "unitPriceMinor": 17100,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K29",
+     "quantity": 15,
+     "unitPriceMinor": 34100,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K25",
+     "quantity": 0,
+     "unitPriceMinor": 40800,
+     "department": "fabric",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K12",
+    "quantity": 14,
+    "unitPriceMinor": 20400,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K7"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K6",
+    "quantity": 5,
+    "unitPriceMinor": 49400,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K4",
+    "quantity": 11,
+    "unitPriceMinor": 34900,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K28",
+   "changes": {
+    "quantity": 3
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K39",
+    "quantity": 10,
+    "unitPriceMinor": 47400,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K32",
+    "quantity": 3,
+    "unitPriceMinor": 27600,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K26"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K23",
+    "quantity": 16,
+    "unitPriceMinor": 48600,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K6",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K16"
+  },
+  {
+   "op": "remove",
+   "key": "K23"
+  },
+  {
+   "op": "patch",
+   "key": "K0",
+   "changes": {
+    "unitPriceMinor": 4000,
+    "quantity": 5
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K38",
+    "quantity": 0,
+    "unitPriceMinor": 40200,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K16",
+    "quantity": 5,
+    "unitPriceMinor": 48000,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K15"
+  },
+  {
+   "op": "patch",
+   "key": "K11",
+   "changes": {
+    "department": "thread"
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K4",
+   "changes": {
+    "quantity": 12
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K10",
+    "quantity": 7,
+    "unitPriceMinor": 38000,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K39",
+   "changes": {
+    "department": "trim"
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K0",
+   "changes": {
+    "quantity": 10
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K4"
+  },
+  {
+   "op": "patch",
+   "key": "K14",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K25",
+   "changes": {
+    "unitPriceMinor": 26700,
+    "quantity": 13
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K29"
+  },
+  {
+   "op": "patch",
+   "key": "K14",
+   "changes": {
+    "department": "fabric"
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K4",
+    "quantity": 18,
+    "unitPriceMinor": 19700,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K19"
+  },
+  {
+   "op": "patch",
+   "key": "K38",
+   "changes": {
+    "department": "dye"
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K2",
+    "quantity": 19,
+    "unitPriceMinor": 18400,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K39",
+   "changes": {
+    "unitPriceMinor": 16800,
+    "quantity": 0
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K39",
+   "changes": {
+    "unitPriceMinor": 6700,
+    "quantity": 15
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K23",
+    "quantity": 11,
+    "unitPriceMinor": 18900,
+    "department": "thread",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K26",
+    "quantity": 11,
+    "unitPriceMinor": 43100,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K15",
+    "quantity": 13,
+    "unitPriceMinor": 5300,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K29"
+  },
+  {
+   "op": "remove",
+   "key": "K4"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K24",
+    "quantity": 16,
+    "unitPriceMinor": 12800,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K19"
+  },
+  {
+   "op": "patch",
+   "key": "K35",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K8",
+     "quantity": 0,
+     "unitPriceMinor": 32100,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K36",
+     "quantity": 4,
+     "unitPriceMinor": 20500,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K0",
+     "quantity": 3,
+     "unitPriceMinor": 25600,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K4",
+     "quantity": 0,
+     "unitPriceMinor": 46900,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K12",
+     "quantity": 14,
+     "unitPriceMinor": 15100,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K22",
+     "quantity": 6,
+     "unitPriceMinor": 15200,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K30",
+     "quantity": 3,
+     "unitPriceMinor": 17000,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K21",
+     "quantity": 10,
+     "unitPriceMinor": 26400,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K9",
+     "quantity": 13,
+     "unitPriceMinor": 5500,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K28",
+     "quantity": 11,
+     "unitPriceMinor": 36400,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K25",
+     "quantity": 5,
+     "unitPriceMinor": 14600,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K27",
+     "quantity": 18,
+     "unitPriceMinor": 17800,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K11",
+     "quantity": 14,
+     "unitPriceMinor": 20700,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K3",
+     "quantity": 17,
+     "unitPriceMinor": 3500,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K10",
+     "quantity": 12,
+     "unitPriceMinor": 17500,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K37",
+     "quantity": 7,
+     "unitPriceMinor": 31900,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K2",
+     "quantity": 7,
+     "unitPriceMinor": 48000,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K19",
+     "quantity": 16,
+     "unitPriceMinor": 36800,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K14",
+     "quantity": 7,
+     "unitPriceMinor": 27100,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K16",
+     "quantity": 18,
+     "unitPriceMinor": 40100,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K26",
+     "quantity": 13,
+     "unitPriceMinor": 42600,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K18",
+     "quantity": 2,
+     "unitPriceMinor": 34400,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K31",
+     "quantity": 5,
+     "unitPriceMinor": 27900,
+     "department": "dye",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K18",
+    "quantity": 19,
+    "unitPriceMinor": 19500,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K29",
+    "quantity": 9,
+    "unitPriceMinor": 26900,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K7"
+  },
+  {
+   "op": "remove",
+   "key": "K20"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K15",
+    "quantity": 1,
+    "unitPriceMinor": 2400,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K16",
+   "changes": {
+    "department": "thread"
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K20"
+  },
+  {
+   "op": "patch",
+   "key": "K36",
+   "changes": {
+    "quantity": 9
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K16"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K10",
+    "quantity": 11,
+    "unitPriceMinor": 34000,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K22",
+   "changes": {
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K20",
+    "quantity": 12,
+    "unitPriceMinor": 9800,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K21",
+   "changes": {
+    "quantity": 2
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K4"
+  },
+  {
+   "op": "remove",
+   "key": "K7"
+  },
+  {
+   "op": "remove",
+   "key": "K17"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K10",
+    "quantity": 11,
+    "unitPriceMinor": 48600,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K34"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K29",
+    "quantity": 8,
+    "unitPriceMinor": 900,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K37"
+  },
+  {
+   "op": "remove",
+   "key": "K30"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K22",
+    "quantity": 1,
+    "unitPriceMinor": 34800,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K17",
+    "quantity": 18,
+    "unitPriceMinor": 6900,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K11"
+  },
+  {
+   "op": "patch",
+   "key": "K2",
+   "changes": {
+    "department": "fabric"
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K26"
+  },
+  {
+   "op": "patch",
+   "key": "K0",
+   "changes": {
+    "unitPriceMinor": 21800,
+    "quantity": 19
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K16",
+    "quantity": 12,
+    "unitPriceMinor": 5700,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K1",
+    "quantity": 12,
+    "unitPriceMinor": 9700,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K31",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K23"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K35",
+    "quantity": 5,
+    "unitPriceMinor": 500,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K28",
+   "changes": {
+    "quantity": 19
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K6",
+    "quantity": 9,
+    "unitPriceMinor": 4600,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K9",
+   "changes": {
+    "quantity": 0
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K6",
+   "changes": {
+    "quantity": 10
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K23",
+    "quantity": 13,
+    "unitPriceMinor": 33300,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K5",
+    "quantity": 5,
+    "unitPriceMinor": 43100,
+    "department": "thread",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K8",
+   "changes": {
+    "department": "fabric"
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K36",
+     "quantity": 18,
+     "unitPriceMinor": 37000,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K15",
+     "quantity": 10,
+     "unitPriceMinor": 31200,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K22",
+     "quantity": 15,
+     "unitPriceMinor": 4700,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K33",
+     "quantity": 0,
+     "unitPriceMinor": 30100,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K3",
+     "quantity": 2,
+     "unitPriceMinor": 3600,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K14",
+     "quantity": 8,
+     "unitPriceMinor": 43200,
+     "department": "dye",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "remove",
+   "key": "K34"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K21",
+    "quantity": 6,
+    "unitPriceMinor": 41000,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K8",
+    "quantity": 19,
+    "unitPriceMinor": 32700,
+    "department": "thread",
+    "active": false
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K8",
+     "quantity": 16,
+     "unitPriceMinor": 32100,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K20",
+     "quantity": 9,
+     "unitPriceMinor": 22500,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K33",
+     "quantity": 11,
+     "unitPriceMinor": 28700,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K31",
+     "quantity": 9,
+     "unitPriceMinor": 4700,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K7",
+     "quantity": 18,
+     "unitPriceMinor": 16400,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K15",
+     "quantity": 11,
+     "unitPriceMinor": 36300,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K30",
+     "quantity": 8,
+     "unitPriceMinor": 41400,
+     "department": "fabric",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K0",
+    "quantity": 4,
+    "unitPriceMinor": 16800,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K4",
+    "quantity": 18,
+    "unitPriceMinor": 30900,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K27"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K25",
+    "quantity": 4,
+    "unitPriceMinor": 39900,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K39",
+    "quantity": 9,
+    "unitPriceMinor": 42800,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K7",
+    "quantity": 0,
+    "unitPriceMinor": 49200,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K19",
+    "quantity": 15,
+    "unitPriceMinor": 44600,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K30",
+    "quantity": 14,
+    "unitPriceMinor": 49800,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K5"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K6",
+    "quantity": 4,
+    "unitPriceMinor": 15700,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K0"
+  },
+  {
+   "op": "patch",
+   "key": "K33",
+   "changes": {
+    "department": "thread"
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K37",
+    "quantity": 5,
+    "unitPriceMinor": 2900,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K15",
+     "quantity": 16,
+     "unitPriceMinor": 11300,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K16",
+     "quantity": 19,
+     "unitPriceMinor": 1900,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K33",
+     "quantity": 6,
+     "unitPriceMinor": 20800,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K10",
+     "quantity": 13,
+     "unitPriceMinor": 5400,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K22",
+     "quantity": 16,
+     "unitPriceMinor": 39200,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K34",
+     "quantity": 5,
+     "unitPriceMinor": 9400,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K38",
+     "quantity": 2,
+     "unitPriceMinor": 12400,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K2",
+     "quantity": 16,
+     "unitPriceMinor": 11700,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K23",
+     "quantity": 11,
+     "unitPriceMinor": 10300,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K37",
+     "quantity": 3,
+     "unitPriceMinor": 4000,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K21",
+     "quantity": 17,
+     "unitPriceMinor": 17700,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K39",
+     "quantity": 5,
+     "unitPriceMinor": 43600,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K35",
+     "quantity": 5,
+     "unitPriceMinor": 42200,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K17",
+     "quantity": 7,
+     "unitPriceMinor": 47600,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K24",
+     "quantity": 1,
+     "unitPriceMinor": 19100,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K28",
+     "quantity": 18,
+     "unitPriceMinor": 20400,
+     "department": "fabric",
+     "active": false
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K8",
+    "quantity": 6,
+    "unitPriceMinor": 28200,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K2",
+     "quantity": 16,
+     "unitPriceMinor": 8000,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K26",
+     "quantity": 16,
+     "unitPriceMinor": 19800,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K35",
+     "quantity": 11,
+     "unitPriceMinor": 42800,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K27",
+     "quantity": 1,
+     "unitPriceMinor": 9700,
+     "department": "fabric",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "remove",
+   "key": "K13"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K12",
+    "quantity": 2,
+    "unitPriceMinor": 34600,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K0",
+    "quantity": 17,
+    "unitPriceMinor": 23900,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K33"
+  },
+  {
+   "op": "patch",
+   "key": "K27",
+   "changes": {
+    "department": "dye"
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K17",
+     "quantity": 3,
+     "unitPriceMinor": 36700,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K39",
+     "quantity": 15,
+     "unitPriceMinor": 22600,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K2",
+     "quantity": 5,
+     "unitPriceMinor": 36800,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K0",
+     "quantity": 2,
+     "unitPriceMinor": 44400,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K9",
+     "quantity": 7,
+     "unitPriceMinor": 8000,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K5",
+     "quantity": 3,
+     "unitPriceMinor": 3900,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K24",
+     "quantity": 0,
+     "unitPriceMinor": 10300,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K37",
+     "quantity": 5,
+     "unitPriceMinor": 44400,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K1",
+     "quantity": 10,
+     "unitPriceMinor": 19700,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K29",
+     "quantity": 16,
+     "unitPriceMinor": 20300,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K33",
+     "quantity": 14,
+     "unitPriceMinor": 26600,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K36",
+     "quantity": 8,
+     "unitPriceMinor": 9000,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K8",
+     "quantity": 8,
+     "unitPriceMinor": 24400,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K12",
+     "quantity": 9,
+     "unitPriceMinor": 32500,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K13",
+     "quantity": 16,
+     "unitPriceMinor": 35500,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K26",
+     "quantity": 13,
+     "unitPriceMinor": 12600,
+     "department": "dye",
+     "active": false
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K22",
+    "quantity": 12,
+    "unitPriceMinor": 36200,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K18",
+    "quantity": 16,
+    "unitPriceMinor": 17000,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K3",
+    "quantity": 8,
+    "unitPriceMinor": 42500,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K26",
+   "changes": {
+    "department": "dye"
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K4",
+    "quantity": 5,
+    "unitPriceMinor": 44500,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K39"
+  },
+  {
+   "op": "remove",
+   "key": "K25"
+  },
+  {
+   "op": "remove",
+   "key": "K12"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K31",
+    "quantity": 14,
+    "unitPriceMinor": 44400,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K14",
+    "quantity": 14,
+    "unitPriceMinor": 17400,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K14",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K16"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K38",
+    "quantity": 14,
+    "unitPriceMinor": 15100,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K21",
+    "quantity": 10,
+    "unitPriceMinor": 16000,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K0"
+  },
+  {
+   "op": "remove",
+   "key": "K39"
+  },
+  {
+   "op": "patch",
+   "key": "K8",
+   "changes": {
+    "unitPriceMinor": 1500,
+    "quantity": 18
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K33"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K25",
+    "quantity": 1,
+    "unitPriceMinor": 36300,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K34",
+    "quantity": 2,
+    "unitPriceMinor": 49900,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K32"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K39",
+    "quantity": 13,
+    "unitPriceMinor": 12600,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K17"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K21",
+    "quantity": 3,
+    "unitPriceMinor": 39800,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K11",
+    "quantity": 18,
+    "unitPriceMinor": 43700,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K22",
+   "changes": {
+    "unitPriceMinor": 36900,
+    "quantity": 14
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K38",
+     "quantity": 10,
+     "unitPriceMinor": 48300,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K21",
+     "quantity": 9,
+     "unitPriceMinor": 9700,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K36",
+     "quantity": 6,
+     "unitPriceMinor": 22900,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K20",
+     "quantity": 18,
+     "unitPriceMinor": 43700,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K31",
+     "quantity": 0,
+     "unitPriceMinor": 3600,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K8",
+     "quantity": 0,
+     "unitPriceMinor": 24700,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K22",
+     "quantity": 8,
+     "unitPriceMinor": 16800,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K26",
+     "quantity": 5,
+     "unitPriceMinor": 49800,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K4",
+     "quantity": 11,
+     "unitPriceMinor": 22200,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K14",
+     "quantity": 14,
+     "unitPriceMinor": 9200,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K32",
+     "quantity": 2,
+     "unitPriceMinor": 18700,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K18",
+     "quantity": 7,
+     "unitPriceMinor": 1000,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K23",
+     "quantity": 15,
+     "unitPriceMinor": 45900,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K25",
+     "quantity": 14,
+     "unitPriceMinor": 900,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K7",
+     "quantity": 10,
+     "unitPriceMinor": 25900,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K1",
+     "quantity": 8,
+     "unitPriceMinor": 28100,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K2",
+     "quantity": 18,
+     "unitPriceMinor": 10100,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K15",
+     "quantity": 15,
+     "unitPriceMinor": 12200,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K17",
+     "quantity": 4,
+     "unitPriceMinor": 21900,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K11",
+     "quantity": 8,
+     "unitPriceMinor": 13700,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K35",
+     "quantity": 14,
+     "unitPriceMinor": 37000,
+     "department": "thread",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K28",
+    "quantity": 1,
+    "unitPriceMinor": 37700,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K34",
+    "quantity": 2,
+    "unitPriceMinor": 18100,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K14"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K24",
+    "quantity": 19,
+    "unitPriceMinor": 15300,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K20",
+    "quantity": 4,
+    "unitPriceMinor": 22000,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K31"
+  },
+  {
+   "op": "remove",
+   "key": "K21"
+  },
+  {
+   "op": "remove",
+   "key": "K16"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K29",
+    "quantity": 19,
+    "unitPriceMinor": 42000,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K29",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K19"
+  },
+  {
+   "op": "patch",
+   "key": "K34",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K8",
+   "changes": {
+    "unitPriceMinor": 30700,
+    "quantity": 13
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K31",
+    "quantity": 16,
+    "unitPriceMinor": 40400,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K30",
+     "quantity": 5,
+     "unitPriceMinor": 48400,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K17",
+     "quantity": 8,
+     "unitPriceMinor": 20600,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K2",
+     "quantity": 13,
+     "unitPriceMinor": 13700,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K32",
+     "quantity": 8,
+     "unitPriceMinor": 47400,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K10",
+     "quantity": 12,
+     "unitPriceMinor": 10900,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K15",
+     "quantity": 3,
+     "unitPriceMinor": 28000,
+     "department": "dye",
+     "active": false
+    },
+    {
+     "id": "K3",
+     "quantity": 9,
+     "unitPriceMinor": 1800,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K18",
+     "quantity": 7,
+     "unitPriceMinor": 12700,
+     "department": "trim",
+     "active": false
+    },
+    {
+     "id": "K28",
+     "quantity": 8,
+     "unitPriceMinor": 5800,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K36",
+     "quantity": 11,
+     "unitPriceMinor": 27500,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K19",
+     "quantity": 1,
+     "unitPriceMinor": 15900,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K6",
+     "quantity": 15,
+     "unitPriceMinor": 40600,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K8",
+     "quantity": 9,
+     "unitPriceMinor": 11900,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K14",
+     "quantity": 14,
+     "unitPriceMinor": 13000,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K20",
+     "quantity": 8,
+     "unitPriceMinor": 40600,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K11",
+     "quantity": 12,
+     "unitPriceMinor": 9700,
+     "department": "fabric",
+     "active": true
+    },
+    {
+     "id": "K5",
+     "quantity": 1,
+     "unitPriceMinor": 4800,
+     "department": "trim",
+     "active": true
+    },
+    {
+     "id": "K34",
+     "quantity": 12,
+     "unitPriceMinor": 22400,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K33",
+     "quantity": 11,
+     "unitPriceMinor": 39800,
+     "department": "fabric",
+     "active": false
+    },
+    {
+     "id": "K1",
+     "quantity": 10,
+     "unitPriceMinor": 42500,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K9",
+     "quantity": 10,
+     "unitPriceMinor": 11100,
+     "department": "thread",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K4",
+    "quantity": 13,
+    "unitPriceMinor": 40300,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K34",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K5",
+   "changes": {
+    "unitPriceMinor": 25700,
+    "quantity": 5
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K7"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K29",
+    "quantity": 8,
+    "unitPriceMinor": 20900,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K14",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K37",
+    "quantity": 4,
+    "unitPriceMinor": 400,
+    "department": "thread",
+    "active": false
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K22",
+    "quantity": 9,
+    "unitPriceMinor": 4200,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K31",
+    "quantity": 6,
+    "unitPriceMinor": 25800,
+    "department": "fabric",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K28",
+   "changes": {
+    "unitPriceMinor": 37300,
+    "quantity": 19
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K28",
+   "changes": {
+    "quantity": 7
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K16",
+    "quantity": 13,
+    "unitPriceMinor": 46900,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K20",
+   "changes": {
+    "department": "trim"
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K34",
+    "quantity": 4,
+    "unitPriceMinor": 25100,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K28",
+   "changes": {
+    "unitPriceMinor": 34900,
+    "quantity": 19
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K29",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K17",
+   "changes": {
+    "unitPriceMinor": 24600,
+    "quantity": 19
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K21",
+    "quantity": 0,
+    "unitPriceMinor": 30100,
+    "department": "thread",
+    "active": false
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K0"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K0",
+    "quantity": 3,
+    "unitPriceMinor": 28800,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K26",
+    "quantity": 4,
+    "unitPriceMinor": 20000,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K30",
+   "changes": {
+    "quantity": 8
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K16",
+   "changes": {
+    "unitPriceMinor": 29700,
+    "quantity": 3
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K8"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K24",
+    "quantity": 2,
+    "unitPriceMinor": 900,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K17",
+   "changes": {
+    "quantity": 16
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K24"
+  },
+  {
+   "op": "patch",
+   "key": "K11",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K9",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K3",
+    "quantity": 17,
+    "unitPriceMinor": 24000,
+    "department": "dye",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K17",
+   "changes": {
+    "department": "dye"
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K31",
+    "quantity": 6,
+    "unitPriceMinor": 7600,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K3",
+   "changes": {
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K22",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K4",
+   "changes": {
+    "unitPriceMinor": 47500,
+    "quantity": 10
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K6",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K7",
+    "quantity": 5,
+    "unitPriceMinor": 27700,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K37"
+  },
+  {
+   "op": "patch",
+   "key": "K4",
+   "changes": {
+    "unitPriceMinor": 25400,
+    "quantity": 11
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K29"
+  },
+  {
+   "op": "remove",
+   "key": "K2"
+  },
+  {
+   "op": "patch",
+   "key": "K9",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K28"
+  },
+  {
+   "op": "patch",
+   "key": "K3",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K21",
+    "quantity": 14,
+    "unitPriceMinor": 40500,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K27",
+    "quantity": 15,
+    "unitPriceMinor": 18900,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K20",
+    "quantity": 16,
+    "unitPriceMinor": 12700,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K11",
+    "quantity": 13,
+    "unitPriceMinor": 3800,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K24",
+    "quantity": 1,
+    "unitPriceMinor": 700,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "replaceAll",
+   "rows": [
+    {
+     "id": "K2",
+     "quantity": 7,
+     "unitPriceMinor": 21000,
+     "department": "thread",
+     "active": true
+    },
+    {
+     "id": "K29",
+     "quantity": 3,
+     "unitPriceMinor": 2600,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K19",
+     "quantity": 11,
+     "unitPriceMinor": 23400,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K21",
+     "quantity": 16,
+     "unitPriceMinor": 32200,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K15",
+     "quantity": 2,
+     "unitPriceMinor": 18300,
+     "department": "thread",
+     "active": false
+    },
+    {
+     "id": "K1",
+     "quantity": 16,
+     "unitPriceMinor": 47600,
+     "department": "dye",
+     "active": true
+    },
+    {
+     "id": "K28",
+     "quantity": 11,
+     "unitPriceMinor": 25000,
+     "department": "dye",
+     "active": true
+    }
+   ]
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K37",
+    "quantity": 10,
+    "unitPriceMinor": 16000,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K9",
+    "quantity": 4,
+    "unitPriceMinor": 26900,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "patch",
+   "key": "K1",
+   "changes": {
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K8",
+    "quantity": 18,
+    "unitPriceMinor": 21900,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K35",
+    "quantity": 10,
+    "unitPriceMinor": 37100,
+    "department": "trim",
+    "active": false
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K31",
+    "quantity": 16,
+    "unitPriceMinor": 48700,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K33"
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K0",
+    "quantity": 11,
+    "unitPriceMinor": 10500,
+    "department": "dye",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K13"
+  },
+  {
+   "op": "clear"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K7",
+    "quantity": 3,
+    "unitPriceMinor": 46900,
+    "department": "trim",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K21",
+    "quantity": 7,
+    "unitPriceMinor": 26300,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "remove",
+   "key": "K32"
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K1",
+    "quantity": 8,
+    "unitPriceMinor": 40900,
+    "department": "thread",
+    "active": true
+   }
+  },
+  {
+   "op": "insert",
+   "row": {
+    "id": "K4",
+    "quantity": 2,
+    "unitPriceMinor": 300,
+    "department": "fabric",
+    "active": true
+   }
+  },
+  {
+   "op": "upsert",
+   "row": {
+    "id": "K24",
+    "quantity": 7,
+    "unitPriceMinor": 24000,
+    "department": "trim",
+    "active": true
+   }
+  }
+ ],
+ "expected": [
+  {
+   "size": 1,
+   "total": 6000,
+   "activeCount": 1,
+   "groups": [
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 1,
+   "total": 6000,
+   "activeCount": 1,
+   "groups": [
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 1,
+   "total": 6000,
+   "activeCount": 1,
+   "groups": [
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 1,
+   "total": 6000,
+   "activeCount": 1,
+   "groups": [
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 2,
+   "total": 601500,
+   "activeCount": 2,
+   "groups": [
+    [
+     "dye",
+     1,
+     595500
+    ],
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 2,
+   "total": 601500,
+   "activeCount": 2,
+   "groups": [
+    [
+     "dye",
+     1,
+     595500
+    ],
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 3,
+   "total": 928700,
+   "activeCount": 3,
+   "groups": [
+    [
+     "dye",
+     2,
+     922700
+    ],
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 3,
+   "total": 928700,
+   "activeCount": 3,
+   "groups": [
+    [
+     "dye",
+     2,
+     922700
+    ],
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 3,
+   "total": 928700,
+   "activeCount": 3,
+   "groups": [
+    [
+     "dye",
+     2,
+     922700
+    ],
+    [
+     "thread",
+     1,
+     6000
+    ]
+   ]
+  },
+  {
+   "size": 4,
+   "total": 1719100,
+   "activeCount": 4,
+   "groups": [
+    [
+     "dye",
+     2,
+     922700
+    ],
+    [
+     "thread",
+     1,
+     6000
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 5,
+   "total": 1881100,
+   "activeCount": 5,
+   "groups": [
+    [
+     "dye",
+     2,
+     922700
+    ],
+    [
+     "thread",
+     2,
+     168000
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 6,
+   "total": 1891100,
+   "activeCount": 6,
+   "groups": [
+    [
+     "dye",
+     3,
+     932700
+    ],
+    [
+     "thread",
+     2,
+     168000
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 6,
+   "total": 1891100,
+   "activeCount": 6,
+   "groups": [
+    [
+     "dye",
+     3,
+     932700
+    ],
+    [
+     "thread",
+     2,
+     168000
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2507300,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     3,
+     932700
+    ],
+    [
+     "thread",
+     5,
+     784200
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2507300,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     3,
+     932700
+    ],
+    [
+     "thread",
+     5,
+     784200
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2507300,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     3,
+     932700
+    ],
+    [
+     "thread",
+     5,
+     784200
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 10,
+   "total": 2627000,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     3,
+     932700
+    ],
+    [
+     "fabric",
+     1,
+     119700
+    ],
+    [
+     "thread",
+     5,
+     784200
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 10,
+   "total": 2551400,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     3,
+     932700
+    ],
+    [
+     "fabric",
+     1,
+     119700
+    ],
+    [
+     "thread",
+     5,
+     708600
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 10,
+   "total": 2499200,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "fabric",
+     1,
+     119700
+    ],
+    [
+     "thread",
+     4,
+     587600
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 10,
+   "total": 2733500,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     4,
+     587600
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2270300,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     3,
+     124400
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2270300,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     3,
+     124400
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2270300,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     3,
+     124400
+    ],
+    [
+     "trim",
+     1,
+     790400
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 1860900,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     4,
+     505400
+    ]
+   ]
+  },
+  {
+   "size": 10,
+   "total": 1881200,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     5,
+     525700
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 1875200,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     4,
+     519700
+    ]
+   ]
+  },
+  {
+   "size": 10,
+   "total": 1992000,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     5,
+     636500
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3310900,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3310900,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3310900,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     4,
+     1001500
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3242100,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     4,
+     932700
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ]
+   ]
+  },
+  {
+   "size": 14,
+   "total": 4021300,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     4,
+     932700
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ]
+   ]
+  },
+  {
+   "size": 14,
+   "total": 3723300,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     3,
+     337200
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ],
+    [
+     "trim",
+     1,
+     297500
+    ]
+   ]
+  },
+  {
+   "size": 14,
+   "total": 3723300,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     3,
+     337200
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ],
+    [
+     "trim",
+     1,
+     297500
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4509100,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     788400
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4509100,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     788400
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4509100,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     788400
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1126000
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4142900,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     4,
+     788400
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     5,
+     745000
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 4783800,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     788400
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1385900
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 4783800,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     788400
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1385900
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4324000,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     788400
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1385900
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 5236200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1385900
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 5236200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1385900
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 5236200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1385900
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 5215900,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     6,
+     1365600
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 5305600,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     2,
+     985700
+    ],
+    [
+     "thread",
+     5,
+     1248800
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 5444200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     2,
+     985700
+    ],
+    [
+     "thread",
+     5,
+     1248800
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 5477600,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     2,
+     985700
+    ],
+    [
+     "thread",
+     6,
+     1282200
+    ],
+    [
+     "trim",
+     2,
+     632100
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 5779800,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     2,
+     985700
+    ],
+    [
+     "thread",
+     6,
+     1504900
+    ],
+    [
+     "trim",
+     3,
+     711600
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 5779800,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     2,
+     985700
+    ],
+    [
+     "thread",
+     6,
+     1504900
+    ],
+    [
+     "trim",
+     3,
+     711600
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 5779800,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     2,
+     985700
+    ],
+    [
+     "thread",
+     6,
+     1504900
+    ],
+    [
+     "trim",
+     3,
+     711600
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 5268500,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     2,
+     985700
+    ],
+    [
+     "thread",
+     5,
+     864000
+    ],
+    [
+     "trim",
+     3,
+     711600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 5268500,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     3,
+     985700
+    ],
+    [
+     "thread",
+     5,
+     864000
+    ],
+    [
+     "trim",
+     3,
+     711600
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 5505500,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     3,
+     985700
+    ],
+    [
+     "thread",
+     5,
+     864000
+    ],
+    [
+     "trim",
+     4,
+     948600
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 5505500,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     1700600
+    ],
+    [
+     "fabric",
+     3,
+     985700
+    ],
+    [
+     "thread",
+     4,
+     554900
+    ],
+    [
+     "trim",
+     4,
+     948600
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3107900,
+   "activeCount": 9,
+   "groups": [
+    [
+     "fabric",
+     1,
+     695300
+    ],
+    [
+     "thread",
+     3,
+     779000
+    ],
+    [
+     "trim",
+     5,
+     386000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3107900,
+   "activeCount": 9,
+   "groups": [
+    [
+     "fabric",
+     1,
+     695300
+    ],
+    [
+     "thread",
+     3,
+     779000
+    ],
+    [
+     "trim",
+     5,
+     386000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3107900,
+   "activeCount": 9,
+   "groups": [
+    [
+     "fabric",
+     1,
+     695300
+    ],
+    [
+     "thread",
+     3,
+     779000
+    ],
+    [
+     "trim",
+     5,
+     386000
+    ]
+   ]
+  },
+  {
+   "size": 14,
+   "total": 3757700,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     1,
+     695300
+    ],
+    [
+     "thread",
+     4,
+     1428800
+    ],
+    [
+     "trim",
+     5,
+     386000
+    ]
+   ]
+  },
+  {
+   "size": 14,
+   "total": 3757700,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     1,
+     695300
+    ],
+    [
+     "thread",
+     4,
+     1428800
+    ],
+    [
+     "trim",
+     5,
+     386000
+    ]
+   ]
+  },
+  {
+   "size": 15,
+   "total": 4191100,
+   "activeCount": 11,
+   "groups": [
+    [
+     "fabric",
+     2,
+     1128700
+    ],
+    [
+     "thread",
+     4,
+     1428800
+    ],
+    [
+     "trim",
+     5,
+     386000
+    ]
+   ]
+  },
+  {
+   "size": 15,
+   "total": 4794700,
+   "activeCount": 11,
+   "groups": [
+    [
+     "fabric",
+     2,
+     1128700
+    ],
+    [
+     "thread",
+     4,
+     1428800
+    ],
+    [
+     "trim",
+     5,
+     386000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 2348800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     3,
+     706300
+    ],
+    [
+     "thread",
+     4,
+     872100
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 2348800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     3,
+     706300
+    ],
+    [
+     "thread",
+     4,
+     872100
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 2348800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     3,
+     706300
+    ],
+    [
+     "thread",
+     4,
+     872100
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 2348800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     3,
+     706300
+    ],
+    [
+     "thread",
+     4,
+     872100
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 14,
+   "total": 2665600,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     3,
+     706300
+    ],
+    [
+     "thread",
+     4,
+     872100
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 14,
+   "total": 2665600,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     3,
+     706300
+    ],
+    [
+     "thread",
+     4,
+     872100
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 15,
+   "total": 2809800,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     4,
+     850500
+    ],
+    [
+     "thread",
+     4,
+     872100
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 15,
+   "total": 2858600,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     4,
+     850500
+    ],
+    [
+     "thread",
+     3,
+     798500
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 15,
+   "total": 2858600,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     4,
+     850500
+    ],
+    [
+     "thread",
+     3,
+     798500
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 15,
+   "total": 2858600,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     4,
+     850500
+    ],
+    [
+     "thread",
+     3,
+     798500
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 3414800,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     4,
+     850500
+    ],
+    [
+     "thread",
+     4,
+     1354700
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 3414800,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     4,
+     850500
+    ],
+    [
+     "thread",
+     4,
+     1354700
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 3421700,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     5,
+     857400
+    ],
+    [
+     "thread",
+     4,
+     1354700
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 3319200,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     5,
+     857400
+    ],
+    [
+     "thread",
+     4,
+     1354700
+    ],
+    [
+     "trim",
+     2,
+     612000
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 3341700,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     5,
+     857400
+    ],
+    [
+     "thread",
+     5,
+     1354700
+    ],
+    [
+     "trim",
+     3,
+     661200
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 3341700,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     5,
+     857400
+    ],
+    [
+     "thread",
+     5,
+     1354700
+    ],
+    [
+     "trim",
+     3,
+     661200
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 3341700,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     5,
+     857400
+    ],
+    [
+     "thread",
+     5,
+     1354700
+    ],
+    [
+     "trim",
+     3,
+     661200
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 3924900,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     5,
+     1440600
+    ],
+    [
+     "thread",
+     5,
+     1354700
+    ],
+    [
+     "trim",
+     3,
+     661200
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 3847800,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     1,
+     7200
+    ],
+    [
+     "fabric",
+     5,
+     1440600
+    ],
+    [
+     "thread",
+     4,
+     1277600
+    ],
+    [
+     "trim",
+     3,
+     661200
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 4290800,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     2,
+     450200
+    ],
+    [
+     "fabric",
+     5,
+     1440600
+    ],
+    [
+     "thread",
+     4,
+     1277600
+    ],
+    [
+     "trim",
+     3,
+     661200
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 4290800,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     2,
+     450200
+    ],
+    [
+     "fabric",
+     5,
+     1440600
+    ],
+    [
+     "thread",
+     3,
+     1033300
+    ],
+    [
+     "trim",
+     4,
+     905500
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4734000,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     6,
+     1624200
+    ],
+    [
+     "thread",
+     2,
+     1072700
+    ],
+    [
+     "trim",
+     3,
+     1156500
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4734000,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     6,
+     1624200
+    ],
+    [
+     "thread",
+     2,
+     1072700
+    ],
+    [
+     "trim",
+     3,
+     1156500
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4734000,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     6,
+     1624200
+    ],
+    [
+     "thread",
+     2,
+     1072700
+    ],
+    [
+     "trim",
+     3,
+     1156500
+    ]
+   ]
+  },
+  {
+   "size": 15,
+   "total": 4503700,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     6,
+     1624200
+    ],
+    [
+     "thread",
+     1,
+     842400
+    ],
+    [
+     "trim",
+     3,
+     1156500
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 4750700,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     6,
+     1624200
+    ],
+    [
+     "thread",
+     1,
+     842400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 5134600,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     7,
+     2008100
+    ],
+    [
+     "thread",
+     1,
+     842400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 5097100,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     7,
+     2008100
+    ],
+    [
+     "thread",
+     1,
+     842400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 5653900,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     7,
+     2008100
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 5653900,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     7,
+     2008100
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 5653900,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     7,
+     2008100
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 6431500,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     7,
+     2008100
+    ],
+    [
+     "thread",
+     3,
+     2094000
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 6431500,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     7,
+     2008100
+    ],
+    [
+     "thread",
+     3,
+     2094000
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 6368200,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     6,
+     1944800
+    ],
+    [
+     "thread",
+     3,
+     2094000
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 5590600,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     2,
+     376800
+    ],
+    [
+     "fabric",
+     6,
+     1944800
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4813800,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     191600
+    ],
+    [
+     "fabric",
+     5,
+     1113200
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4813800,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     191600
+    ],
+    [
+     "fabric",
+     5,
+     1113200
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4813800,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     191600
+    ],
+    [
+     "fabric",
+     5,
+     1113200
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4813800,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     191600
+    ],
+    [
+     "fabric",
+     5,
+     1113200
+    ],
+    [
+     "thread",
+     2,
+     1316400
+    ],
+    [
+     "trim",
+     4,
+     1403500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4813800,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     191600
+    ],
+    [
+     "fabric",
+     5,
+     1113200
+    ],
+    [
+     "thread",
+     3,
+     1604800
+    ],
+    [
+     "trim",
+     3,
+     1115100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4848700,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     191600
+    ],
+    [
+     "fabric",
+     5,
+     1148100
+    ],
+    [
+     "thread",
+     3,
+     1604800
+    ],
+    [
+     "trim",
+     3,
+     1115100
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 5114700,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     3,
+     191600
+    ],
+    [
+     "fabric",
+     5,
+     1148100
+    ],
+    [
+     "thread",
+     3,
+     1604800
+    ],
+    [
+     "trim",
+     4,
+     1381100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4715900,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     4,
+     729300
+    ],
+    [
+     "thread",
+     2,
+     1130800
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4715900,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     4,
+     729300
+    ],
+    [
+     "thread",
+     2,
+     1130800
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4715900,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     4,
+     729300
+    ],
+    [
+     "thread",
+     2,
+     1130800
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4715900,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     4,
+     729300
+    ],
+    [
+     "thread",
+     2,
+     1130800
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 5063000,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     4,
+     1076400
+    ],
+    [
+     "thread",
+     2,
+     1130800
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 4551500,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     3,
+     564900
+    ],
+    [
+     "thread",
+     2,
+     1130800
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 4551500,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     4,
+     1407300
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4906100,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     5,
+     1761900
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4906100,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     5,
+     1761900
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4906100,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     5,
+     1761900
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 5255700,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     6,
+     2111500
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1855100
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 4781700,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     6,
+     2111500
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1381100
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 4882200,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     6,
+     2111500
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 5090100,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     6,
+     2111500
+    ],
+    [
+     "thread",
+     1,
+     288400
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5633100,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     6,
+     2111500
+    ],
+    [
+     "thread",
+     2,
+     357300
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5633100,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     6,
+     2111500
+    ],
+    [
+     "thread",
+     2,
+     357300
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5633100,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     6,
+     2111500
+    ],
+    [
+     "thread",
+     2,
+     357300
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 5278500,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     5,
+     1756900
+    ],
+    [
+     "thread",
+     2,
+     357300
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5483300,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     5,
+     1756900
+    ],
+    [
+     "thread",
+     3,
+     562100
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5483300,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     5,
+     1756900
+    ],
+    [
+     "thread",
+     3,
+     562100
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5483300,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     211600
+    ],
+    [
+     "fabric",
+     5,
+     1756900
+    ],
+    [
+     "thread",
+     3,
+     562100
+    ],
+    [
+     "trim",
+     5,
+     1481600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5566500,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     5,
+     1195300
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5566500,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     5,
+     1195300
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5566500,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     5,
+     1195300
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5566500,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     5,
+     1195300
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5566500,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     5,
+     1195300
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 25,
+   "total": 5568900,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 25,
+   "total": 5568900,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 4949600,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 4949600,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 4949600,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     6,
+     1102700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5113600,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     5,
+     892700
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5113600,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     4,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 25,
+   "total": 5231200,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     4,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 25,
+   "total": 5020000,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     4,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5020000,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     3,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5020000,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     3,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5020000,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     3,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     2,
+     366600
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5180600,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     3,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     3,
+     901200
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5180600,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     3,
+     801500
+    ],
+    [
+     "thread",
+     4,
+     613500
+    ],
+    [
+     "trim",
+     3,
+     901200
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 4945700,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     3,
+     801500
+    ],
+    [
+     "thread",
+     3,
+     371400
+    ],
+    [
+     "trim",
+     4,
+     908400
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4722400,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     3,
+     801500
+    ],
+    [
+     "thread",
+     3,
+     371400
+    ],
+    [
+     "trim",
+     4,
+     908400
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4739200,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     4,
+     836300
+    ],
+    [
+     "thread",
+     2,
+     320400
+    ],
+    [
+     "trim",
+     4,
+     908400
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4739200,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     4,
+     836300
+    ],
+    [
+     "thread",
+     2,
+     320400
+    ],
+    [
+     "trim",
+     4,
+     908400
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4739200,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     4,
+     836300
+    ],
+    [
+     "thread",
+     2,
+     320400
+    ],
+    [
+     "trim",
+     4,
+     908400
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4449400,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     6,
+     1197700
+    ],
+    [
+     "fabric",
+     4,
+     836300
+    ],
+    [
+     "thread",
+     2,
+     320400
+    ],
+    [
+     "trim",
+     3,
+     618600
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4449400,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     2,
+     320400
+    ],
+    [
+     "trim",
+     3,
+     618600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 3895600,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     2,
+     320400
+    ],
+    [
+     "trim",
+     3,
+     618600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4233000,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     2,
+     320400
+    ],
+    [
+     "trim",
+     3,
+     956000
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4417800,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     3,
+     436800
+    ],
+    [
+     "trim",
+     3,
+     956000
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4417800,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     3,
+     436800
+    ],
+    [
+     "trim",
+     3,
+     956000
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4417800,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     3,
+     436800
+    ],
+    [
+     "trim",
+     3,
+     956000
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4417800,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     3,
+     436800
+    ],
+    [
+     "trim",
+     3,
+     956000
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 4420300,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1172300
+    ],
+    [
+     "thread",
+     3,
+     436800
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 4711500,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1463500
+    ],
+    [
+     "thread",
+     3,
+     436800
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 25,
+   "total": 4752900,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     5,
+     861700
+    ],
+    [
+     "fabric",
+     5,
+     1463500
+    ],
+    [
+     "thread",
+     4,
+     478200
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5118900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     5,
+     790200
+    ],
+    [
+     "fabric",
+     6,
+     1896400
+    ],
+    [
+     "thread",
+     4,
+     482800
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5118900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     5,
+     790200
+    ],
+    [
+     "fabric",
+     6,
+     1896400
+    ],
+    [
+     "thread",
+     4,
+     482800
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5118900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     5,
+     790200
+    ],
+    [
+     "fabric",
+     6,
+     1896400
+    ],
+    [
+     "thread",
+     4,
+     482800
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 5334400,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     5,
+     790200
+    ],
+    [
+     "fabric",
+     6,
+     1896400
+    ],
+    [
+     "thread",
+     4,
+     482800
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 5334400,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     5,
+     790200
+    ],
+    [
+     "fabric",
+     7,
+     1896400
+    ],
+    [
+     "thread",
+     3,
+     482800
+    ],
+    [
+     "trim",
+     4,
+     958500
+    ]
+   ]
+  },
+  {
+   "size": 6,
+   "total": 1401300,
+   "activeCount": 4,
+   "groups": [
+    [
+     "dye",
+     4,
+     664800
+    ]
+   ]
+  },
+  {
+   "size": 6,
+   "total": 1401300,
+   "activeCount": 4,
+   "groups": [
+    [
+     "dye",
+     4,
+     664800
+    ]
+   ]
+  },
+  {
+   "size": 7,
+   "total": 2099800,
+   "activeCount": 7,
+   "groups": [
+    [
+     "fabric",
+     1,
+     331200
+    ],
+    [
+     "thread",
+     2,
+     716100
+    ],
+    [
+     "trim",
+     4,
+     1052500
+    ]
+   ]
+  },
+  {
+   "size": 7,
+   "total": 2099800,
+   "activeCount": 7,
+   "groups": [
+    [
+     "fabric",
+     1,
+     331200
+    ],
+    [
+     "thread",
+     2,
+     716100
+    ],
+    [
+     "trim",
+     4,
+     1052500
+    ]
+   ]
+  },
+  {
+   "size": 7,
+   "total": 2099800,
+   "activeCount": 7,
+   "groups": [
+    [
+     "fabric",
+     1,
+     331200
+    ],
+    [
+     "thread",
+     2,
+     716100
+    ],
+    [
+     "trim",
+     4,
+     1052500
+    ]
+   ]
+  },
+  {
+   "size": 8,
+   "total": 2167000,
+   "activeCount": 8,
+   "groups": [
+    [
+     "fabric",
+     1,
+     331200
+    ],
+    [
+     "thread",
+     3,
+     783300
+    ],
+    [
+     "trim",
+     4,
+     1052500
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2723200,
+   "activeCount": 9,
+   "groups": [
+    [
+     "fabric",
+     2,
+     887400
+    ],
+    [
+     "thread",
+     3,
+     783300
+    ],
+    [
+     "trim",
+     4,
+     1052500
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2723200,
+   "activeCount": 9,
+   "groups": [
+    [
+     "fabric",
+     2,
+     887400
+    ],
+    [
+     "thread",
+     3,
+     783300
+    ],
+    [
+     "trim",
+     4,
+     1052500
+    ]
+   ]
+  },
+  {
+   "size": 10,
+   "total": 2882800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     2,
+     887400
+    ],
+    [
+     "thread",
+     4,
+     942900
+    ],
+    [
+     "trim",
+     4,
+     1052500
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 3641800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     2,
+     887400
+    ],
+    [
+     "thread",
+     4,
+     942900
+    ],
+    [
+     "trim",
+     4,
+     1142500
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 3641800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     2,
+     887400
+    ],
+    [
+     "thread",
+     4,
+     942900
+    ],
+    [
+     "trim",
+     4,
+     1142500
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 3641800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     2,
+     887400
+    ],
+    [
+     "thread",
+     4,
+     942900
+    ],
+    [
+     "trim",
+     4,
+     1142500
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 4007800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     1,
+     556200
+    ],
+    [
+     "thread",
+     4,
+     942900
+    ],
+    [
+     "trim",
+     5,
+     1839700
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 4007800,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     1,
+     556200
+    ],
+    [
+     "thread",
+     4,
+     942900
+    ],
+    [
+     "trim",
+     5,
+     1839700
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 4070600,
+   "activeCount": 11,
+   "groups": [
+    [
+     "fabric",
+     2,
+     619000
+    ],
+    [
+     "thread",
+     4,
+     942900
+    ],
+    [
+     "trim",
+     5,
+     1839700
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 4003400,
+   "activeCount": 10,
+   "groups": [
+    [
+     "fabric",
+     2,
+     619000
+    ],
+    [
+     "thread",
+     3,
+     875700
+    ],
+    [
+     "trim",
+     5,
+     1839700
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 2872800,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     2,
+     352300
+    ],
+    [
+     "fabric",
+     3,
+     415000
+    ],
+    [
+     "thread",
+     2,
+     845200
+    ],
+    [
+     "trim",
+     4,
+     672800
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 2872800,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     2,
+     352300
+    ],
+    [
+     "fabric",
+     3,
+     415000
+    ],
+    [
+     "thread",
+     2,
+     845200
+    ],
+    [
+     "trim",
+     4,
+     672800
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 2872800,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     2,
+     352300
+    ],
+    [
+     "fabric",
+     3,
+     415000
+    ],
+    [
+     "thread",
+     2,
+     845200
+    ],
+    [
+     "trim",
+     4,
+     672800
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 3042000,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     2,
+     352300
+    ],
+    [
+     "fabric",
+     3,
+     415000
+    ],
+    [
+     "thread",
+     2,
+     845200
+    ],
+    [
+     "trim",
+     5,
+     842000
+    ]
+   ]
+  },
+  {
+   "size": 4,
+   "total": 925300,
+   "activeCount": 2,
+   "groups": [
+    [
+     "fabric",
+     1,
+     9700
+    ],
+    [
+     "thread",
+     1,
+     128000
+    ]
+   ]
+  },
+  {
+   "size": 4,
+   "total": 925300,
+   "activeCount": 2,
+   "groups": [
+    [
+     "fabric",
+     1,
+     9700
+    ],
+    [
+     "thread",
+     1,
+     128000
+    ]
+   ]
+  },
+  {
+   "size": 5,
+   "total": 994500,
+   "activeCount": 3,
+   "groups": [
+    [
+     "fabric",
+     1,
+     9700
+    ],
+    [
+     "thread",
+     1,
+     128000
+    ],
+    [
+     "trim",
+     1,
+     69200
+    ]
+   ]
+  },
+  {
+   "size": 6,
+   "total": 1400800,
+   "activeCount": 3,
+   "groups": [
+    [
+     "dye",
+     1,
+     9700
+    ],
+    [
+     "thread",
+     1,
+     128000
+    ],
+    [
+     "trim",
+     1,
+     69200
+    ]
+   ]
+  },
+  {
+   "size": 6,
+   "total": 1400800,
+   "activeCount": 3,
+   "groups": [
+    [
+     "dye",
+     1,
+     9700
+    ],
+    [
+     "thread",
+     1,
+     128000
+    ],
+    [
+     "trim",
+     1,
+     69200
+    ]
+   ]
+  },
+  {
+   "size": 6,
+   "total": 1400800,
+   "activeCount": 3,
+   "groups": [
+    [
+     "dye",
+     1,
+     9700
+    ],
+    [
+     "thread",
+     1,
+     128000
+    ],
+    [
+     "trim",
+     1,
+     69200
+    ]
+   ]
+  },
+  {
+   "size": 16,
+   "total": 3197300,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     4,
+     766500
+    ],
+    [
+     "fabric",
+     1,
+     222000
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 17,
+   "total": 3631700,
+   "activeCount": 11,
+   "groups": [
+    [
+     "dye",
+     4,
+     766500
+    ],
+    [
+     "fabric",
+     2,
+     656400
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 3903700,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     2,
+     656400
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4243700,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     2,
+     656400
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4127200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     3,
+     878900
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4127200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     3,
+     878900
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4127200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     3,
+     878900
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4127200,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     3,
+     878900
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     476500
+    ]
+   ]
+  },
+  {
+   "size": 18,
+   "total": 3834700,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     3,
+     878900
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     1,
+     184000
+    ]
+   ]
+  },
+  {
+   "size": 19,
+   "total": 4456300,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     3,
+     878900
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     805600
+    ]
+   ]
+  },
+  {
+   "size": 20,
+   "total": 4699900,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     2,
+     805600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4911300,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4911300,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4911300,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     3,
+     533500
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 5071300,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     5,
+     1038500
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     4,
+     693500
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4982500,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     949700
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     4,
+     693500
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4982500,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     949700
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     4,
+     693500
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4814300,
+   "activeCount": 15,
+   "groups": [
+    [
+     "dye",
+     4,
+     781500
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     4,
+     693500
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4578000,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     409100
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     6,
+     829600
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4578000,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     409100
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     6,
+     829600
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4578000,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     409100
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     6,
+     829600
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4578000,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     3,
+     409100
+    ],
+    [
+     "fabric",
+     4,
+     1122500
+    ],
+    [
+     "thread",
+     6,
+     829600
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4741800,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     3,
+     409100
+    ],
+    [
+     "fabric",
+     5,
+     1286300
+    ],
+    [
+     "thread",
+     6,
+     829600
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4631700,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     2,
+     299000
+    ],
+    [
+     "fabric",
+     5,
+     1286300
+    ],
+    [
+     "thread",
+     6,
+     829600
+    ],
+    [
+     "trim",
+     3,
+     1017000
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4591100,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     2,
+     299000
+    ],
+    [
+     "fabric",
+     5,
+     1286300
+    ],
+    [
+     "thread",
+     5,
+     669600
+    ],
+    [
+     "trim",
+     4,
+     1136400
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4560000,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     2,
+     358600
+    ],
+    [
+     "thread",
+     5,
+     1175900
+    ],
+    [
+     "trim",
+     4,
+     766400
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4560000,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     2,
+     358600
+    ],
+    [
+     "thread",
+     5,
+     1175900
+    ],
+    [
+     "trim",
+     4,
+     766400
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4560000,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     2,
+     358600
+    ],
+    [
+     "thread",
+     5,
+     1175900
+    ],
+    [
+     "trim",
+     4,
+     766400
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4597700,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     2,
+     358600
+    ],
+    [
+     "thread",
+     5,
+     1175900
+    ],
+    [
+     "trim",
+     4,
+     766400
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4633900,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     3,
+     394800
+    ],
+    [
+     "thread",
+     5,
+     1175900
+    ],
+    [
+     "trim",
+     4,
+     766400
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4505100,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     3,
+     394800
+    ],
+    [
+     "thread",
+     5,
+     1175900
+    ],
+    [
+     "trim",
+     3,
+     637600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 4795800,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     3,
+     394800
+    ],
+    [
+     "thread",
+     6,
+     1466600
+    ],
+    [
+     "trim",
+     3,
+     637600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4009900,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     4,
+     1379300
+    ],
+    [
+     "trim",
+     3,
+     637600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4009900,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     4,
+     1379300
+    ],
+    [
+     "trim",
+     3,
+     637600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4009900,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     4,
+     1379300
+    ],
+    [
+     "trim",
+     3,
+     637600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4009900,
+   "activeCount": 12,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     4,
+     1379300
+    ],
+    [
+     "trim",
+     3,
+     637600
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4807900,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     4,
+     1379300
+    ],
+    [
+     "trim",
+     4,
+     1435600
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4807900,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     4,
+     1379300
+    ],
+    [
+     "trim",
+     4,
+     1435600
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4807900,
+   "activeCount": 13,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     4,
+     1379300
+    ],
+    [
+     "trim",
+     4,
+     1435600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5853400,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     5,
+     2025700
+    ],
+    [
+     "trim",
+     4,
+     1435600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5853400,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     5,
+     2025700
+    ],
+    [
+     "trim",
+     4,
+     1435600
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5853400,
+   "activeCount": 14,
+   "groups": [
+    [
+     "dye",
+     1,
+     183000
+    ],
+    [
+     "fabric",
+     4,
+     482800
+    ],
+    [
+     "thread",
+     5,
+     2025700
+    ],
+    [
+     "trim",
+     4,
+     1435600
+    ]
+   ]
+  },
+  {
+   "size": 21,
+   "total": 4235500,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     7,
+     1516200
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     4800
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4759400,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     7,
+     1516200
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     4800
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4759400,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     7,
+     1516200
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     4800
+    ]
+   ]
+  },
+  {
+   "size": 22,
+   "total": 4883100,
+   "activeCount": 16,
+   "groups": [
+    [
+     "dye",
+     7,
+     1516200
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     128500
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5050300,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     8,
+     1683400
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     128500
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5050300,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     8,
+     1683400
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     128500
+    ]
+   ]
+  },
+  {
+   "size": 23,
+   "total": 5050300,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     8,
+     1683400
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     128500
+    ]
+   ]
+  },
+  {
+   "size": 24,
+   "total": 5051900,
+   "activeCount": 17,
+   "groups": [
+    [
+     "dye",
+     8,
+     1683400
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     1,
+     128500
+    ]
+   ]
+  },
+  {
+   "size": 25,
+   "total": 5089700,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     8,
+     1683400
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5244500,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     8,
+     1683400
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5906800,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     8,
+     2345700
+    ],
+    [
+     "fabric",
+     4,
+     552700
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6068900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     1898100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6068900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     1898100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6068900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     1898100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     4,
+     923800
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 5900500,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     1898100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     4,
+     755400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6302500,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     4,
+     755400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6302500,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     4,
+     755400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6605100,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     4,
+     1058000
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6691500,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     5,
+     1144400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6691500,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     5,
+     1144400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6691500,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     5,
+     1144400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 30,
+   "total": 6771500,
+   "activeCount": 21,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1162400
+    ],
+    [
+     "thread",
+     6,
+     1224400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 30,
+   "total": 6916700,
+   "activeCount": 21,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     1307600
+    ],
+    [
+     "thread",
+     6,
+     1224400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 30,
+   "total": 6396100,
+   "activeCount": 21,
+   "groups": [
+    [
+     "dye",
+     8,
+     2300100
+    ],
+    [
+     "fabric",
+     5,
+     787000
+    ],
+    [
+     "thread",
+     6,
+     1224400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6289000,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     7,
+     2193000
+    ],
+    [
+     "fabric",
+     5,
+     787000
+    ],
+    [
+     "thread",
+     6,
+     1224400
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6215200,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     7,
+     2193000
+    ],
+    [
+     "fabric",
+     5,
+     787000
+    ],
+    [
+     "thread",
+     6,
+     1150600
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6215200,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     7,
+     2193000
+    ],
+    [
+     "fabric",
+     5,
+     787000
+    ],
+    [
+     "thread",
+     6,
+     1150600
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6215200,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     7,
+     2193000
+    ],
+    [
+     "fabric",
+     5,
+     787000
+    ],
+    [
+     "thread",
+     6,
+     1150600
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6215200,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     7,
+     2193000
+    ],
+    [
+     "fabric",
+     5,
+     787000
+    ],
+    [
+     "thread",
+     6,
+     1150600
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6215200,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     7,
+     2193000
+    ],
+    [
+     "fabric",
+     5,
+     787000
+    ],
+    [
+     "thread",
+     6,
+     1150600
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6607000,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     7,
+     2193000
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     6,
+     1150600
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6607000,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2586600
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6497800,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     9,
+     2632200
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6497800,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     9,
+     2632200
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6497800,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     9,
+     2632200
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6448900,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     9,
+     2632200
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6448900,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     9,
+     2632200
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     2,
+     166300
+    ]
+   ]
+  },
+  {
+   "size": 30,
+   "total": 6587400,
+   "activeCount": 21,
+   "groups": [
+    [
+     "dye",
+     9,
+     2632200
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 29,
+   "total": 6585800,
+   "activeCount": 21,
+   "groups": [
+    [
+     "dye",
+     9,
+     2632200
+    ],
+    [
+     "fabric",
+     4,
+     770800
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6044900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2465000
+    ],
+    [
+     "fabric",
+     3,
+     592700
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6044900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2465000
+    ],
+    [
+     "fabric",
+     3,
+     592700
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6044900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2465000
+    ],
+    [
+     "fabric",
+     3,
+     592700
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6044900,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2465000
+    ],
+    [
+     "fabric",
+     3,
+     592700
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5381800,
+   "activeCount": 18,
+   "groups": [
+    [
+     "dye",
+     7,
+     1801900
+    ],
+    [
+     "fabric",
+     3,
+     592700
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5381800,
+   "activeCount": 19,
+   "groups": [
+    [
+     "dye",
+     8,
+     2209900
+    ],
+    [
+     "fabric",
+     3,
+     592700
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 26,
+   "total": 5948800,
+   "activeCount": 20,
+   "groups": [
+    [
+     "dye",
+     9,
+     2776900
+    ],
+    [
+     "fabric",
+     3,
+     592700
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     3,
+     304800
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6043700,
+   "activeCount": 22,
+   "groups": [
+    [
+     "dye",
+     11,
+     3109800
+    ],
+    [
+     "fabric",
+     2,
+     476300
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     4,
+     508000
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6043700,
+   "activeCount": 22,
+   "groups": [
+    [
+     "dye",
+     11,
+     3109800
+    ],
+    [
+     "fabric",
+     2,
+     476300
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     4,
+     508000
+    ]
+   ]
+  },
+  {
+   "size": 27,
+   "total": 6043700,
+   "activeCount": 22,
+   "groups": [
+    [
+     "dye",
+     11,
+     3109800
+    ],
+    [
+     "fabric",
+     2,
+     476300
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     4,
+     508000
+    ]
+   ]
+  },
+  {
+   "size": 28,
+   "total": 6044400,
+   "activeCount": 23,
+   "groups": [
+    [
+     "dye",
+     11,
+     3109800
+    ],
+    [
+     "fabric",
+     3,
+     477000
+    ],
+    [
+     "thread",
+     5,
+     757000
+    ],
+    [
+     "trim",
+     4,
+     508000
+    ]
+   ]
+  },
+  {
+   "size": 7,
+   "total": 2000600,
+   "activeCount": 6,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "thread",
+     1,
+     147000
+    ]
+   ]
+  },
+  {
+   "size": 8,
+   "total": 2160600,
+   "activeCount": 7,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "thread",
+     1,
+     147000
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 9,
+   "total": 2268200,
+   "activeCount": 7,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "thread",
+     1,
+     147000
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 11,
+   "total": 3033400,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "thread",
+     2,
+     541200
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 11,
+   "total": 3033400,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "thread",
+     2,
+     541200
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 11,
+   "total": 3033400,
+   "activeCount": 8,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "thread",
+     2,
+     541200
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 3812600,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     2,
+     541200
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 12,
+   "total": 3812600,
+   "activeCount": 9,
+   "groups": [
+    [
+     "dye",
+     5,
+     1817000
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     2,
+     541200
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3928100,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     6,
+     1932500
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     2,
+     541200
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 13,
+   "total": 3928100,
+   "activeCount": 10,
+   "groups": [
+    [
+     "dye",
+     6,
+     1932500
+    ],
+    [
+     "fabric",
+     1,
+     779200
+    ],
+    [
+     "thread",
+     2,
+     541200
+    ],
+    [
+     "trim",
+     1,
+     160000
+    ]
+   ]
+  },
+  {
+   "size": 2,
+   "total": 324800,
+   "activeCount": 2,
+   "groups": [
+    [
+     "thread",
+     1,
+     184100
+    ],
+    [
+     "trim",
+     1,
+     140700
+    ]
+   ]
+  },
+  {
+   "size": 2,
+   "total": 324800,
+   "activeCount": 2,
+   "groups": [
+    [
+     "thread",
+     1,
+     184100
+    ],
+    [
+     "trim",
+     1,
+     140700
+    ]
+   ]
+  },
+  {
+   "size": 2,
+   "total": 324800,
+   "activeCount": 2,
+   "groups": [
+    [
+     "thread",
+     1,
+     184100
+    ],
+    [
+     "trim",
+     1,
+     140700
+    ]
+   ]
+  },
+  {
+   "size": 2,
+   "total": 324800,
+   "activeCount": 2,
+   "groups": [
+    [
+     "thread",
+     1,
+     184100
+    ],
+    [
+     "trim",
+     1,
+     140700
+    ]
+   ]
+  },
+  {
+   "size": 3,
+   "total": 652000,
+   "activeCount": 3,
+   "groups": [
+    [
+     "thread",
+     2,
+     511300
+    ],
+    [
+     "trim",
+     1,
+     140700
+    ]
+   ]
+  },
+  {
+   "size": 4,
+   "total": 652600,
+   "activeCount": 4,
+   "groups": [
+    [
+     "fabric",
+     1,
+     600
+    ],
+    [
+     "thread",
+     2,
+     511300
+    ],
+    [
+     "trim",
+     1,
+     140700
+    ]
+   ]
+  },
+  {
+   "size": 5,
+   "total": 820600,
+   "activeCount": 5,
+   "groups": [
+    [
+     "fabric",
+     1,
+     600
+    ],
+    [
+     "thread",
+     2,
+     511300
+    ],
+    [
+     "trim",
+     2,
+     308700
+    ]
+   ]
+  }
+ ]
+}

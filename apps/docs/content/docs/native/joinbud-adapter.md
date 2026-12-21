@@ -8,7 +8,7 @@ Services, signals, route definitions and form models are the same objects you wo
 
 The adapter uses your app's copies of the framework packages, so the React contexts are shared:
 
-::pm add @joinbud/signals @joinbud/di @joinbud/react @joinbud/router @joinbud/forms
+::pm add @joinbud/delta @joinbud/di @joinbud/react @joinbud/router @joinbud/forms
 
 Add `@joinbud/native-joinbud` from the packed tarballs as described in [installation](installation.md).
 

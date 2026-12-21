@@ -8,13 +8,13 @@ import { galleryAdditions, galleryCount } from './figures';
 import { docsDir, root } from './program';
 
 const guide = join(docsDir, 'content/architecture.md');
-const tsdoc = join(root, 'packages/signals/src/graph.ts');
-const tsdocLine = 'Registers an observer for subsequent changes.';
+const tsdoc = join(root, 'packages/delta/src/graph.ts');
+const tsdocLine = 'Observe changed values after the outermost batch.';
 
 /** Restore edited sources, then rebuild the declarations and reference data derived from them. */
 function restoreDerived() {
   for (const [cwd, ...cmd] of [
-    [join(root, 'packages/signals'), 'run', 'build'],
+    [join(root, 'packages/delta'), 'run', 'build'],
     [docsDir, 'scripts/generate.ts', '--live'],
   ]) {
     const result = Bun.spawnSync([process.execPath, ...cmd], { cwd, stderr: 'inherit' });
@@ -66,7 +66,7 @@ try {
     const sidebar = page.locator('#nd-sidebar');
     for (const group of ['Getting started', 'Concepts'])
       assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
-    assert.equal(await sidebar.getByText('@joinbud/signals', { exact: true }).count(), 0);
+    assert.equal(await sidebar.getByText('@joinbud/delta', { exact: true }).count(), 0);
     // One header row: section links, the current one marked, and the version badge.
     const sections = page.getByRole('navigation', { name: 'Sections' });
     for (const tab of ['Docs', 'Reference', 'Examples', 'Changelog', 'Contributing'])
@@ -121,7 +121,7 @@ try {
     await page.getByRole('link', { name: 'VS Code', exact: true }).first().click();
     await page.getByRole('heading', { name: 'VS Code', level: 1 }).waitFor();
     await page.goto(`http://127.0.0.1:${address.port}/docs/installation`);
-    await page.getByText('pnpm add @joinbud/signals @joinbud/di @joinbud/react').waitFor();
+    await page.getByText('pnpm add @joinbud/delta @joinbud/di @joinbud/react').waitFor();
     // Concepts with their own pages open as folders: only the current concept is expanded,
     // and its lifecycle diagrams are drawn.
     await page.goto(`http://127.0.0.1:${address.port}/docs/routing/navigation-lifecycle`);
@@ -181,9 +181,10 @@ try {
     await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
     await page.goto(`http://127.0.0.1:${address.port}/docs/api`);
     await page.getByRole('heading', { name: 'API reference', level: 1 }).waitFor();
-    // Each package carries its concept's icon in the sidebar, here the Signals icon.
-    assert.ok(await sidebar.locator('svg.lucide-zap').first().isVisible(), 'Package icons');
-    assert.ok(await sidebar.getByText('@joinbud/signals', { exact: true }).first().isVisible());
+    // Each package carries its concept's icon in the sidebar, here Delta's mark.
+    const delta = sidebar.getByRole('button', { name: '@joinbud/delta', exact: true });
+    assert.ok(await delta.first().isVisible());
+    assert.ok(await delta.first().locator('svg').first().isVisible(), 'Package icons');
     assert.equal(await sidebar.getByText('Concepts', { exact: true }).count(), 0);
     // A signature renders one row per source line, not one row per token.
     await page.goto(`http://127.0.0.1:${address.port}/docs/api/compiler/CompilerInput`);
@@ -217,14 +218,14 @@ try {
       return page.getByRole('dialog');
     };
     // API members are searchable by their descriptions.
-    let dialog = await openSearch('registers an observer');
+    let dialog = await openSearch('observe changed values after the outermost batch');
     await dialog
       .getByRole('option')
-      .filter({ hasText: /signalsReadonlySignal$/ })
+      .filter({ hasText: /deltaReadonlySignal$/ })
       .first()
       .click();
     await page.getByRole('heading', { name: 'ReadonlySignal', level: 1 }).waitFor();
-    assert.ok(await page.getByRole('cell', { name: /Registers an observer/ }).isVisible());
+    assert.ok(await page.getByRole('cell', { name: /Observe changed values/ }).isVisible());
     assert.ok((await page.locator('pre span[style]').count()) > 1);
     await page.getByRole('button', { name: 'Copy Text' }).first().click();
     await page.getByRole('button', { name: 'Copied Text' }).first().waitFor();
@@ -308,8 +309,8 @@ try {
         live.on('pageerror', (e) => devErrors.push(e.message));
       await guidePage.goto(`${base}/docs/architecture`);
       await guidePage.getByRole('heading', { name: 'Architecture' }).waitFor();
-      await apiPage.goto(`${base}/docs/api/signals/ReadonlySignal`);
-      await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
+      await apiPage.goto(`${base}/docs/api/delta/ReadonlySignal`);
+      await apiPage.getByRole('cell', { name: /Observe changed values/ }).waitFor();
       const marker = `Live refresh ${Date.now()}`;
       const shows = (live: Page, text: string, visible = true) =>
         live.waitForFunction(
@@ -326,7 +327,7 @@ try {
       await shows(guidePage, marker, false);
       await shows(apiPage, marker, false);
       // The restored comment comes back through the same refresh, so wait for it.
-      await apiPage.getByRole('cell', { name: /Registers an observer/ }).waitFor();
+      await apiPage.getByRole('cell', { name: /Observe changed values/ }).waitFor();
     } finally {
       await dev.close();
       for (const [path, bytes] of originals)

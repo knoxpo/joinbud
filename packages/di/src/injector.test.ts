@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { effect, signal } from '@joinbud/delta';
 import {
   createInjector,
   type Injector,
@@ -10,7 +11,6 @@ import {
   service,
   token,
 } from '@joinbud/di';
-import { effect, signal } from '@joinbud/signals';
 
 test('A-02 owner caches, independent roots and child overrides', () => {
   const id = token<string>('key');

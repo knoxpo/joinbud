@@ -1,6 +1,6 @@
 # Signals
 
-A signal is a value that tells the code that reads it when it changes, so derived values and effects stay up to date on their own. `@joinbud/signals` is the reactive core of Joinbud: form fields, resource status, stores and route state are all built from signals, so what you learn here applies everywhere.
+A signal is a value that tells the code that reads it when it changes, so derived values and effects stay up to date on their own. `@joinbud/delta` is the reactive core of Joinbud: form fields, resource status, stores and route state are all built from signals, so what you learn here applies everywhere.
 
 The idea in one sentence: **read a signal and you depend on it; write it and exactly its readers update.** There are no dependency arrays and no selectors to keep in sync.
 
@@ -96,16 +96,16 @@ Effects connect signals to the outside world: logging, timers, network requests.
 
 ## Pages in this section
 
-| Page                                    | Covers                                                     |
-| --------------------------------------- | ---------------------------------------------------------- |
-| [Writable signals](writable.md)         | `signal`, `set`, `update`, equality, read-only views       |
-| [Computed values](computed.md)          | `computed`: laziness, caching, dynamic dependencies        |
-| [Linked signals](linked.md)             | `linkedSignal`: writable values that reset with a source   |
-| [Selecting and combining](selecting.md) | `select`, `combine`, `mergeSignals`                        |
-| [Effects and watchers](effects.md)      | `effect`, `watch`, cleanup, `untracked`, `flushEffects`    |
-| [Batching](batching.md)                 | `batch`: one notification for several writes               |
-| [Scopes and ownership](scopes.md)       | `createReactiveScope`, `captureSignalReads`, the lifecycle |
-| [Observables and RxJS](observables.md)  | `toSignal`, `toObservable`, `toRxObservable`               |
+| Page                                    | Covers                                                   |
+| --------------------------------------- | -------------------------------------------------------- |
+| [Writable signals](writable.md)         | `signal`, `set`, `update`, equality, read-only views     |
+| [Computed values](computed.md)          | `computed`: laziness, caching, dynamic dependencies      |
+| [Linked signals](linked.md)             | `linkedSignal`: writable values that reset with a source |
+| [Selecting and combining](selecting.md) | `select`, `combine`, `mergeSignals`                      |
+| [Effects and watchers](effects.md)      | `effect`, `watch`, cleanup, `untracked`, `flushEffects`  |
+| [Batching](batching.md)                 | `batch`: one notification for several writes             |
+| [Scopes and ownership](scopes.md)       | `createReactiveScope`, `captureReads`, the lifecycle     |
+| [Observables and RxJS](observables.md)  | `toSignal`, `toObservable`, `toRxObservable`             |
 
 ## Related packages
 
@@ -114,8 +114,8 @@ Effects connect signals to the outside world: logging, timers, network requests.
 
 ## API reference
 
-- [`signal`](/docs/api/signals/signal), [`computed`](/docs/api/signals/computed), [`linkedSignal`](/docs/api/signals/linkedSignal)
-- [`select`](/docs/api/signals/select), [`combine`](/docs/api/signals/combine), [`mergeSignals`](/docs/api/signals/mergeSignals)
-- [`batch`](/docs/api/signals/batch), [`untracked`](/docs/api/signals/untracked), [`captureSignalReads`](/docs/api/signals/captureSignalReads)
-- [`createReactiveScope`](/docs/api/signals/createReactiveScope), [`effect`](/docs/api/signals/effect), [`watch`](/docs/api/signals/watch), [`flushEffects`](/docs/api/signals/flushEffects)
+- [`signal`](/docs/api/delta/signal), [`computed`](/docs/api/delta/computed), [`linkedSignal`](/docs/api/delta/linkedSignal)
+- [`select`](/docs/api/delta/select), [`combine`](/docs/api/delta/combine), [`mergeSignals`](/docs/api/delta/mergeSignals)
+- [`batch`](/docs/api/delta/batch), [`untracked`](/docs/api/delta/untracked), [`captureReads`](/docs/api/delta/captureReads)
+- [`createReactiveScope`](/docs/api/delta/createReactiveScope), [`effect`](/docs/api/delta/effect), [`watch`](/docs/api/delta/watch), [`flushEffects`](/docs/api/delta/flushEffects)
 - [`useSignalValue`](/docs/api/react/useSignalValue), [`useRenderValue`](/docs/api/react/useRenderValue), [`useSignal`](/docs/api/react/useSignal), [`useSignalEffect`](/docs/api/react/useSignalEffect)

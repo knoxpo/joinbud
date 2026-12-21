@@ -1,5 +1,5 @@
+import type { ReadonlySignal } from '@joinbud/delta';
 import { useSignalValue } from '@joinbud/react';
-import type { ReadonlySignal } from '@joinbud/signals';
 import {
   type ChangeEvent,
   type CompositionEvent,

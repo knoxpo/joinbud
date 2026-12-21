@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createCompilerHost } from '@joinbud/compiler';
+import { captureReads, signal } from '@joinbud/delta';
 import { useRenderValue } from '@joinbud/react';
-import { captureSignalReads, signal } from '@joinbud/signals';
 import { type JoinbudOptions, joinbud } from '@joinbud/vite';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -64,9 +64,9 @@ function CartBadge() {
 // #endregion
 
 // #region capture
-// useRenderValue is built on captureSignalReads: evaluate once, remember what was
+// useRenderValue is built on captureReads: evaluate once, remember what was
 // read, and subscribe only if the result is kept (in React, after commit).
-const capture = captureSignalReads(() => itemCount() * 2);
+const capture = captureReads(() => itemCount() * 2);
 console.log(capture.value); // 6
 
 const release = capture.subscribe(() => console.log('stale: evaluate again'));
@@ -89,7 +89,7 @@ assert(annotations.some((edit) => edit.start === edit.end));
 assert.equal(capture.value, 6);
 assert.equal(capture.isCurrent(), false);
 let notified = 0;
-const verifyCapture = captureSignalReads(() => itemCount());
+const verifyCapture = captureReads(() => itemCount());
 const off = verifyCapture.subscribe(() => notified++);
 itemCount.set(5);
 off();

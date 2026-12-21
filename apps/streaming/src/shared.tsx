@@ -1,4 +1,4 @@
-import { signal, type WritableSignal } from '@joinbud/signals';
+import { signal, type WritableSignal } from '@joinbud/delta';
 import type { HydrationSnapshot, TransferSchema, TransferSlot } from '@joinbud/ssr';
 import { Suspense, use, useCallback, useEffect, useSyncExternalStore } from 'react';
 export const revision: TransferSlot<number> = {

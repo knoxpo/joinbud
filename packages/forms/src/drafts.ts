@@ -1,4 +1,4 @@
-import { batch } from '@joinbud/signals';
+import { batch } from '@joinbud/delta';
 import type { FieldDraft } from './contracts.js';
 import { DISABLED, type DraftStore, inheritedOf, live, READONLY, type State } from './tree.js';
 

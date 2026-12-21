@@ -1,7 +1,7 @@
 /** Save a user profile with an action, refresh the resource that reads it, and add a wishlist item optimistically. */
 import assert from 'node:assert/strict';
+import { computed } from '@joinbud/delta';
 import { action, resource } from '@joinbud/resource';
-import { computed } from '@joinbud/signals';
 import { store } from '@joinbud/store';
 
 // #region action

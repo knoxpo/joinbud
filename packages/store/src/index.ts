@@ -1,10 +1,4 @@
-import {
-  batch,
-  computed,
-  type ReadonlySignal,
-  signal,
-  type WritableSignal,
-} from '@joinbud/signals';
+import { batch, computed, type ReadonlySignal, signal, type WritableSignal } from '@joinbud/delta';
 
 /** Immutable snapshot facade for a named object model.
  * @typeParam T - Store model, including ordinary interface declarations. */

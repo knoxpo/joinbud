@@ -1,4 +1,4 @@
-import { batch, computed, type ReactiveScope, type ReadonlySignal, signal } from '@joinbud/signals';
+import { batch, computed, type ReactiveScope, type ReadonlySignal, signal } from '@joinbud/delta';
 import { abortable, acquire, type ResourceCache } from './cache.js';
 
 export { createResourceCache, type ResourceCache } from './cache.js';

@@ -1,7 +1,7 @@
 /** Debounce a product search, retry a flaky stock check, and share product loads through a cache. */
 import assert from 'node:assert/strict';
+import { signal } from '@joinbud/delta';
 import { createResourceCache, resource } from '@joinbud/resource';
-import { signal } from '@joinbud/signals';
 
 // #region debounce
 const query = signal('');

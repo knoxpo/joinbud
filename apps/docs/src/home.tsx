@@ -1,10 +1,11 @@
+import { signal } from '@joinbud/delta';
 import { useSignalValue } from '@joinbud/react';
-import { signal } from '@joinbud/signals';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import logo from '../../../assets/logo.svg';
 import { Benchmark } from './bench';
+import { iconNamed } from './icons';
 import { builtOn } from './logos';
 import type { ReferencePage, SyntaxToken } from './model';
 import { Playground } from './playground';
@@ -46,6 +47,64 @@ const compute = [
   { work: '2,000,000 rounds of 64-bit mixing', ts: 84.8, rust: 2.34, unit: 'ms' },
   { work: '1,000,000 f64 in and out', ts: 3.73, rust: 0.965, unit: 'ms' },
   { work: 'A tiny call', ts: 0.05, rust: 0.27, unit: 'µs' },
+];
+
+/** JoinBud Delta at 100,000 rows, from docs/delta/performance (Bun 1.4.5, M5 Max, medians). */
+const deltaRows = [
+  {
+    work: 'Change one row, read the total',
+    rows: [
+      ['JoinBud Delta', 0.24, '0.24 µs'],
+      ['Full re-sum', 99.7, '99.7 µs'],
+    ],
+  },
+  {
+    work: 'Change one row, read a grouped, filtered sum',
+    rows: [
+      ['JoinBud Delta', 0.38, '0.38 µs'],
+      ['TanStack DB', 9.26, '9.26 µs'],
+    ],
+  },
+  {
+    work: 'Change one row, read the top 10 by amount',
+    rows: [
+      ['JoinBud Delta', 14.4, '14.4 µs'],
+      ['TanStack DB', 70.6, '70.6 µs'],
+    ],
+  },
+] as const;
+
+/** Median over 15 kernel workloads as a multiple of alien-signals' time, from the
+ * performance page (M5 Max, medians). */
+const deltaKernel = [
+  {
+    work: 'Bun 1.4.5',
+    rows: [
+      ['JoinBud Delta', 0.8, '0.80×'],
+      ['alien-signals', 1, '1.00×'],
+      ['Preact Signals', 1.15, '1.15×'],
+    ],
+  },
+  {
+    work: 'Node 24.17',
+    rows: [
+      ['alien-signals', 1, '1.00×'],
+      ['JoinBud Delta', 1.2, '1.20×'],
+      ['Preact Signals', 1.61, '1.61×'],
+    ],
+  },
+] as const;
+
+/** What a Delta graph holds, for the Delta module panel. */
+const deltaPieces: Array<[string, string, string]> = [
+  ['Signals', '/docs/delta/signals', 'signal, computed, effect and watch owned by scopes'],
+  [
+    'Collections',
+    '/docs/delta/collections',
+    'filter, groupBy, sum, sortBy and joins, kept current per row',
+  ],
+  ['Stores and atoms', '/docs/delta/stores', 'Field handles, scoped atoms, cancellable resources'],
+  ['Bindings', '/docs/delta/react', 'React, Preact, Vue and Angular'],
 ];
 
 /** Joinbud Native, Electron and Tauri, from each project's documented architecture. */
@@ -324,7 +383,7 @@ function SignalGraph() {
       <div className="flex items-center gap-2 text-xs">
         <span className="size-2 animate-pulse rounded-full bg-fd-primary" />
         <span className="font-medium">Live dependency graph</span>
-        <span className="ms-auto font-mono text-fd-muted-foreground">@joinbud/signals</span>
+        <span className="ms-auto font-mono text-fd-muted-foreground">@joinbud/delta</span>
       </div>
       <svg
         viewBox="0 0 470 300"
@@ -398,7 +457,7 @@ function SignalGraph() {
         >
           count.update(n =&gt; n + 1)
         </button>
-        <p className="min-w-0 flex-1 text-xs text-fd-muted-foreground">
+        <p className="min-w-[14rem] flex-1 text-xs text-fd-muted-foreground">
           <strong className="text-fd-foreground">2 of 4</strong> components re-render. Header and
           Controls never do.
         </p>
@@ -431,10 +490,47 @@ const layers: Array<[layer: string, packages: string[], note: string]> = [
   ['React bindings', ['react', 'forms', 'ssr'], 'Hooks, providers, streaming'],
   ['Structure', ['di', 'router'], 'Scopes, lifecycles, typed routes'],
   ['State', ['store', 'resource', 'http', 'interop'], 'Objects, async data, requests'],
-  ['Reactivity', ['signals'], 'signal · computed · effect'],
+  ['Reactivity', ['delta'], 'signal · computed · effect · scope'],
+];
+
+/** The Delta packages as layers, the same way. */
+const deltaLayers: Array<[layer: string, packages: string[], note: string]> = [
+  [
+    'Bindings',
+    ['delta-react', 'delta-preact', 'delta-vue', 'delta-angular'],
+    'Hooks, refs, signals',
+  ],
+  ['State', ['delta/store', 'delta/atoms', 'delta/resources'], 'Fields, atoms, async data'],
+  ['Collections', ['delta/collections', 'delta/transaction'], 'Kept current per row'],
+  ['Kernel', ['delta'], 'signal · computed · effect · scope'],
 ];
 
 function FrameworkLayers() {
+  return (
+    <Layers
+      layers={layers}
+      app
+      footer="compiled by the Rust compiler, inspected by @joinbud/devtools"
+    />
+  );
+}
+
+function DeltaLayers() {
+  return (
+    <Layers layers={deltaLayers} footer="no dependencies, inspected by @joinbud/delta/devtools" />
+  );
+}
+
+function Layers({
+  layers,
+  footer,
+  app = false,
+}: {
+  layers: Array<[layer: string, packages: string[], note: string]>;
+  footer: string;
+  /** The top layer is the user's own app, named without a package scope. */
+  app?: boolean;
+}) {
   return (
     <figure className="mt-8 border-t pt-6">
       <figcaption className="text-sm font-semibold">How the packages compose</figcaption>
@@ -458,7 +554,7 @@ function FrameworkLayers() {
                   key={name}
                   className="border bg-fd-background/60 px-1.5 py-0.5 font-mono text-[11px]"
                 >
-                  {index === 0 ? name : `@joinbud/${name}`}
+                  {app && index === 0 ? name : `@joinbud/${name}`}
                 </code>
               ))}
             </span>
@@ -467,11 +563,19 @@ function FrameworkLayers() {
       </ol>
       <p className="mt-3 flex items-center gap-2 text-[11px] text-fd-muted-foreground">
         <span className="h-px flex-1 bg-fd-border" />
-        compiled by the Rust compiler, inspected by @joinbud/devtools
+        {footer}
         <span className="h-px flex-1 bg-fd-border" />
       </p>
     </figure>
   );
+}
+
+/** A module's product mark, in the module's own tone. */
+function ModuleMark({ name, tone, className }: { name: string; tone: string; className: string }) {
+  const icon = iconNamed(name);
+  if (!icon) return null;
+  const [Glyph] = icon;
+  return <Glyph aria-hidden className={className} style={{ color: tone }} />;
 }
 
 const modules: Module[] = [
@@ -479,10 +583,10 @@ const modules: Module[] = [
     id: 'framework',
     name: 'Framework',
     tone: '#2dd4bf',
-    tagline: 'Signals, DI, forms, router, SSR',
-    body: 'Signals, scoped dependency injection, recursive forms, a typed router and streaming SSR. A framework-agnostic core, with React as the first renderer.',
+    tagline: 'Delta state, DI, forms, router, SSR',
+    body: 'Reactive state on JoinBud Delta, scoped dependency injection, recursive forms, a typed router and streaming SSR. A framework-agnostic core, with React as the first renderer.',
     terminal: [
-      'npm i @joinbud/signals @joinbud/react',
+      'npm i @joinbud/delta @joinbud/react',
       'npm i @joinbud/di @joinbud/forms @joinbud/router',
     ],
     docs: ['Framework docs', '/docs'],
@@ -614,6 +718,109 @@ const modules: Module[] = [
     ),
   },
   {
+    id: 'delta',
+    name: 'Delta',
+    tone: '#fb7185',
+    tagline: 'Incremental state for any framework',
+    body: 'One small graph for signals, stores, atoms, resources and keyed collections. Totals, groups, sorted views and joins stay current one changed row at a time, in React, Preact, Vue, Angular or plain TypeScript.',
+    terminal: ['npm i @joinbud/delta', 'npm i @joinbud/delta-react'],
+    docs: ['Delta docs', '/docs/delta'],
+    aside: <DeltaLayers />,
+    panel: (
+      <>
+        <p className="text-sm font-semibold">What it holds</p>
+        <ul className="mt-4 divide-y text-sm">
+          {deltaPieces.map(([name, href, description]) => (
+            <li key={name}>
+              <Link
+                to={href}
+                className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
+              >
+                <span className="font-medium group-hover:text-fd-primary sm:w-32 sm:shrink-0">
+                  {name}
+                </span>
+                <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
+                  {description}
+                </span>
+                <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
+                  →
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-8 border-t pt-6 text-sm font-semibold">
+          One changed row in 100,000, time per update
+        </p>
+        <p className="mt-1 text-xs text-fd-muted-foreground">Lower is better.</p>
+        <div className="mt-4 space-y-5">
+          {deltaRows.map((row) => {
+            const max = Math.max(...row.rows.map(([, value]) => value));
+            return (
+              <div key={row.work}>
+                <p className="mb-1 text-xs text-fd-muted-foreground">{row.work}</p>
+                {row.rows.map(([label, value, text], index) => (
+                  <Bar
+                    key={label}
+                    label={label}
+                    value={value}
+                    max={max}
+                    text={text}
+                    tone={
+                      index === 0
+                        ? 'var(--color-fd-primary)'
+                        : 'color-mix(in oklab, var(--color-fd-muted-foreground) 60%, transparent)'
+                    }
+                    strong={index === 0}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-8 border-t pt-6 text-sm font-semibold">
+          Kernel speed against other signal libraries
+        </p>
+        <p className="mt-1 text-xs text-fd-muted-foreground">
+          Median over 15 workloads, as a multiple of alien-signals' time. Lower is better.
+        </p>
+        <div className="mt-4 space-y-5">
+          {deltaKernel.map((row) => (
+            <div key={row.work}>
+              <p className="mb-1 text-xs text-fd-muted-foreground">{row.work}</p>
+              {row.rows.map(([label, value, text]) => (
+                <Bar
+                  key={label}
+                  label={label}
+                  value={value}
+                  max={1.61}
+                  text={text}
+                  tone={
+                    label === 'JoinBud Delta'
+                      ? 'var(--color-fd-primary)'
+                      : 'color-mix(in oklab, var(--color-fd-muted-foreground) 60%, transparent)'
+                  }
+                  strong={label === 'JoinBud Delta'}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-fd-muted-foreground">
+          M5 Max, medians; TanStack DB 1.0.0-rc.1.10 with the index it recommends. All figures and
+          their commands are on the{' '}
+          <Link
+            to="/docs/delta/performance"
+            className="underline underline-offset-2 hover:text-fd-foreground"
+          >
+            performance page
+          </Link>
+          .
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'plugins',
     name: 'Plugins',
     tone: '#818cf8',
@@ -627,12 +834,19 @@ const modules: Module[] = [
         <ul className="mt-4 divide-y text-sm">
           {plugins.map(([name, href, description]) => (
             <li key={name}>
-              <Link to={href} className="group flex items-baseline gap-4 py-2.5">
-                <span className="w-28 shrink-0 font-medium group-hover:text-fd-primary">
+              <Link
+                to={href}
+                className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
+              >
+                <span className="font-medium group-hover:text-fd-primary sm:w-28 sm:shrink-0">
                   {name}
                 </span>
-                <span className="flex-1 text-fd-muted-foreground">{description}</span>
-                <span className="text-fd-muted-foreground group-hover:text-fd-primary">→</span>
+                <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
+                  {description}
+                </span>
+                <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
+                  →
+                </span>
               </Link>
             </li>
           ))}
@@ -687,7 +901,7 @@ const modules: Module[] = [
 ];
 
 /**
- * All four modules stacked, with a sticky index on wide screens that follows the scroll: the
+ * All five modules stacked, with a sticky index on wide screens that follows the scroll: the
  * module crossing the middle of the viewport is the one highlighted.
  */
 function ModuleSwitcher() {
@@ -734,7 +948,10 @@ function ModuleSwitcher() {
                   <span className="font-mono text-xs" style={{ color: entry.tone }}>
                     0{index + 1}
                   </span>
-                  <span className="text-lg font-semibold">{entry.name}</span>
+                  <span className="flex items-center gap-2 text-lg font-semibold">
+                    <ModuleMark name={entry.name} tone={entry.tone} className="size-4" />
+                    {entry.name}
+                  </span>
                 </span>
                 <span className="mt-1 block ps-7 text-sm text-fd-muted-foreground">
                   {entry.tagline}
@@ -754,6 +971,7 @@ function ModuleSwitcher() {
             style={{ '--jb-tone': module.tone } as CSSProperties}
           >
             <div className="relative p-6 sm:p-8">
+              <ModuleMark name={module.name} tone={module.tone} className="mb-3 size-8" />
               <h3 className="jb-display text-5xl">
                 joinbud <span style={{ color: module.tone }}>{module.name.toLowerCase()}</span>
               </h3>
@@ -909,6 +1127,7 @@ const footerColumns: Array<[string, Array<[string, string]>]> = [
       ['Framework', '/docs'],
       ['CLI', '/docs/cli'],
       ['Native', '/docs/native'],
+      ['Delta', '/docs/delta'],
       ['Plugins', '/docs/plugins'],
       ['Editors', '/docs/editors'],
     ],
@@ -1092,8 +1311,9 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
                 className="jb-rise mt-6 max-w-xl text-lg text-fd-muted-foreground text-pretty"
                 style={{ animationDelay: '160ms' }}
               >
-                Signals, dependency injection, forms, a typed router and SSR for the browser. The
-                same React in a native GPUI window. A compiler, CLI and language server in Rust.
+                Incremental state, dependency injection, forms, a typed router and SSR for the
+                browser. The same React in a native GPUI window. A compiler, CLI and language server
+                in Rust.
               </p>
               <div className="jb-rise mt-8" style={{ animationDelay: '240ms' }}>
                 <InstallCommand />
@@ -1143,8 +1363,8 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-24">
-          <SectionTitle aside="Each module stands on its own. Add signals to an existing React app, or let the CLI scaffold all of it.">
-            Four modules, one model.{' '}
+          <SectionTitle aside="Each module stands on its own. Add Delta to an existing React app, or let the CLI scaffold all of it.">
+            Five modules, one model.{' '}
             <span className="text-fd-muted-foreground">Adopt one, or all of them.</span>
           </SectionTitle>
           <ModuleSwitcher />
@@ -1197,7 +1417,28 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
                 </li>
               ))}
             </ul>
-            <div className="mt-4 overflow-x-auto border">
+            <ul className="mt-4 grid gap-3 sm:hidden">
+              {features.flatMap(([, rows]) =>
+                rows.map(([feature, detail, marks]) => (
+                  <li key={feature} className="border p-4">
+                    <span className="block font-medium">{feature}</span>
+                    <span className="block text-xs text-fd-muted-foreground">{detail}</span>
+                    <span className="mt-3 grid grid-cols-4 gap-1 text-center">
+                      {marks.map((mark, index) => (
+                        <span
+                          key={rivals[index].label}
+                          className={`grid justify-items-center gap-1 py-1.5 text-[10px] leading-tight ${index === 3 ? 'jb-col font-semibold' : 'text-fd-muted-foreground'}`}
+                        >
+                          <MarkIcon mark={mark} />
+                          {rivals[index].label}
+                        </span>
+                      ))}
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
+            <div className="mt-4 hidden overflow-x-auto border sm:block">
               <table className="w-full min-w-[46rem] text-sm">
                 <thead>
                   <tr className="border-b">
@@ -1298,7 +1539,7 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
               Try it on the app you have open right now.
             </h2>
             <p className="mt-6 max-w-xl text-lg">
-              Add <code className="font-mono font-semibold">@joinbud/signals</code> to an existing
+              Add <code className="font-mono font-semibold">@joinbud/delta</code> to an existing
               React app, or scaffold a new web or native one. Your components stay React.
             </p>
             <div className="mt-8">

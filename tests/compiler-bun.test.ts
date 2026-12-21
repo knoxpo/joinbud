@@ -32,7 +32,7 @@ test('Bun bundles an HTML app with compiled components, a manifest, a compiler r
     );
     writeFileSync(
       join(root, 'main.tsx'),
-      `import { computed, signal } from '@joinbud/signals';
+      `import { computed, signal } from '@joinbud/delta';
 import { token } from '@joinbud/di';
 const unused = token('private');
 export function Counter() {
@@ -150,7 +150,7 @@ test('A-31 across modules in a Bun build: a service every importer only injects 
   const root = scratch('bun-cross-');
   try {
     mkdirSync(join(root, 'node_modules/@joinbud'), { recursive: true });
-    for (const name of ['compute', 'di', 'signals'])
+    for (const name of ['compute', 'di', 'delta'])
       symlinkSync(join(repo, 'packages', name), join(root, 'node_modules/@joinbud', name), 'dir');
     const fixtures = join(repo, 'tests/fixtures/compute');
     for (const file of readdirSync(fixtures))

@@ -4,7 +4,7 @@ import { createInjector, injectable, onActivate, onDispose, serviceOf } from '@j
 import { createHttpClient } from '@joinbud/http';
 import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
 import { action, createResourceCache, resource } from '@joinbud/resource';
-import { signal } from '@joinbud/signals';
+import { signal } from '@joinbud/delta';
 import { reactiveMap, reactiveSet, store } from '@joinbud/store';
 import { renderToString } from 'react-dom/server';
 

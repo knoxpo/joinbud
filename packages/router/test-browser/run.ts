@@ -8,7 +8,7 @@ const assets = new Map<string, string>();
 for (const [prefix, relative] of [
   ['dist', '../dist'],
   ['di', '../../di/dist'],
-  ['signals', '../../signals/dist'],
+  ['delta', '../../delta/dist'],
   ['decorators', '../../decorators/dist'],
 ]) {
   const directory = join(import.meta.dir, relative);
@@ -24,8 +24,7 @@ const server = Bun.serve({
     if (path.startsWith('/wire/') || path === '/wire-data') return wireRequest(request);
     const asset = assets.get(path);
     if (asset) return new Response(Bun.file(asset));
-    if (/^\/(?:dist|di|signals|decorators)\//.test(path))
-      return new Response(null, { status: 404 });
+    if (/^\/(?:dist|di|delta|decorators)\//.test(path)) return new Response(null, { status: 404 });
     return new Response(
       Bun.file(
         join(import.meta.dir, path.startsWith('/guard/') ? 'navigation.html' : 'index.html'),

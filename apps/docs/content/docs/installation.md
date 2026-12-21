@@ -99,7 +99,7 @@ Inside an application, `joinbud doctor` checks the compiler handshake and the lo
 
 `joinbud create` writes a project with the core packages already listed. To add Joinbud to an existing project, or to add more packages, install them with your package manager:
 
-::pm add @joinbud/signals @joinbud/di @joinbud/react
+::pm add @joinbud/delta @joinbud/di @joinbud/react
 
 Forms, resources and the router are separate packages:
 
@@ -111,7 +111,7 @@ The Vite plugin and the compiler are build tools, so add them as development dep
 
 Keep every `@joinbud/*` package on the same version as each other and as the CLI. `joinbud create` writes `^<cli version>` ranges for this reason.
 
-The packages are independent. `@joinbud/signals` has no framework dependencies, so you can use it in any TypeScript project on Node.js or Bun. The React adapters need React and React DOM 19.
+The packages are independent. `@joinbud/delta` has no framework dependencies, so you can use it in any TypeScript project on Node.js or Bun. The React adapters need React and React DOM 19.
 
 ## Development builds
 

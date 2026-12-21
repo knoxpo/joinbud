@@ -1,0 +1,22 @@
+{
+  "name": "@joinbud/delta-angular-invoice",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --bun vite",
+    "build": "bun --bun vite build"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@joinbud/delta": "workspace:*",
+    "@joinbud/delta-angular": "workspace:*",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}

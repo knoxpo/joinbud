@@ -1,7 +1,7 @@
 /** Preload a product resource on the server, transfer its value, and seed the browser's resource so it skips the first load. */
 import assert from 'node:assert/strict';
+import { signal } from '@joinbud/delta';
 import { type ResourceTransferPolicy, resource } from '@joinbud/resource';
-import { signal } from '@joinbud/signals';
 
 // #region policy
 interface Product {

@@ -1,6 +1,6 @@
 import { createInjector, inject, injectable, onActivate, onDispose, serviceOf, token } from '@joinbud/di';
 import { InjectionProvider, useInject, useSignalValue, withProviders } from '@joinbud/react';
-import { computed, type ReadonlySignal, signal, type WritableSignal } from '@joinbud/signals';
+import { computed, type ReadonlySignal, signal, type WritableSignal } from '@joinbud/delta';
 import * as preact from '@preact/signals-core';
 import {
   type ComponentType,

@@ -14,7 +14,7 @@ use std::{
 use super::native::{self, Target};
 
 const PACKAGES: &[&str] = &[
-    "signals",
+    "delta",
     "decorators",
     "di",
     "react",
@@ -34,7 +34,7 @@ const NATIVE_PACKAGES: &[&str] = &[
     "compute",
     "resource",
     "decorators",
-    "signals",
+    "delta",
 ];
 const NATIVE_FILES: &[(&str, &str)] = &[
     ("src/App.tsx", include_str!("../templates/native/App.tsx")),

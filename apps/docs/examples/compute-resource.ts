@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import type { ComputeCallOptions } from '@joinbud/compute';
 import { computeResource, decodeComputeValue, encodeComputeValue } from '@joinbud/compute/resource';
-import { createReactiveScope, signal } from '@joinbud/signals';
+import { createReactiveScope, signal } from '@joinbud/delta';
 
 // #region binding
 // Stands in for a generated binding such as `calculateTotal` from
