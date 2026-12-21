@@ -25,7 +25,7 @@ const scenarios: Scenario[] = [
   {
     name: 'Explicit React ownership',
     entry: 'apps/ownership/src/client.tsx',
-    included: ['@joinbud/react', '@joinbud/di', '@joinbud/signals'],
+    included: ['@joinbud/react', '@joinbud/di', '@joinbud/delta'],
     budgetKiB: 15,
     absent: routerCode,
   },
