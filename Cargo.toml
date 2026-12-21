@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/joinbud-analysis", "crates/joinbud-cli", "crates/joinbud-compiler", "crates/joinbud-decorators", "crates/joinbud-decorators-napi"]
+members = ["crates/delta-analysis", "crates/joinbud-analysis", "crates/joinbud-cli", "crates/joinbud-compiler", "crates/joinbud-decorators", "crates/joinbud-decorators-napi"]
 resolver = "3"
 
 [workspace.package]

@@ -107,6 +107,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "delta-analysis"
+version = "0.0.0"
+dependencies = [
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_semantic",
+ "oxc_span",
+ "serde",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -442,6 +455,7 @@ dependencies = [
 name = "joinbud-cli"
 version = "0.4.0"
 dependencies = [
+ "delta-analysis",
  "joinbud-analysis",
  "joinbud-compiler",
  "serde",

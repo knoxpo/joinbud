@@ -2,6 +2,7 @@
 #![deny(missing_docs, rustdoc::broken_intra_doc_links)]
 mod app;
 mod compute;
+mod delta;
 mod doctor;
 mod documents;
 mod editor;
@@ -43,6 +44,7 @@ fn run() -> ExitCode {
         ["doctor", "--editor"] => doctor::run(),
         ["compute", rest @ ..] => compute::run(rest),
         ["forms", rest @ ..] => forms::run(rest),
+        ["delta", rest @ ..] => delta::run(rest),
         ["--version"] => {
             println!(
                 "joinbud {} (analyzer {}, {} {})",
