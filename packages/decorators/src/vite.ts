@@ -18,6 +18,14 @@ export interface DecoratorsVitePlugin {
   /** Runs before Vite's own TypeScript transform. */
   enforce: 'pre';
   /**
+   * Adds the same lowering to Vite's dependency scan, which parses source without the
+   * project's plugins and would otherwise stop at the first `@` on a function.
+   * @returns Configuration merged into the project's.
+   */
+  config(): {
+    optimizeDeps: { rolldownOptions: { plugins: ScanPlugin[] } };
+  };
+  /**
    * Records the project root, so module names in built code are relative to it.
    * @param config - Vite's resolved configuration.
    */
@@ -33,6 +41,19 @@ export interface DecoratorsVitePlugin {
 
 const defaultInclude = /^[^?\0]*\.[cm]?[tj]sx?$/;
 
+/** A Rolldown plugin for Vite's dependency scan, typed structurally like the rest. */
+export interface ScanPlugin {
+  /** Name shown in Rolldown's logs. */
+  name: 'joinbud-decorators-scan';
+  /**
+   * Lowers one scanned module.
+   * @param code - Module text.
+   * @param id - Module id.
+   * @returns The lowered code, or `null` to leave the module alone.
+   */
+  transform(code: string, id: string): { code: string } | null;
+}
+
 /**
  * The Vite plugin. Structural, so this package needs no `vite` dependency.
  * @param options - Which modules to lower.
@@ -44,6 +65,20 @@ export function decorators(options: DecoratorsPluginOptions = {}): DecoratorsVit
   return {
     name: 'joinbud-decorators',
     enforce: 'pre',
+    config() {
+      const scan: ScanPlugin = {
+        name: 'joinbud-decorators-scan',
+        transform(code, id) {
+          if (!include.test(id) || id.includes('/node_modules/')) return null;
+          const out = lower(id, code, { module: relative(root, id).split(sep).join('/') });
+          // The scan only collects imports. A module that fails to lower is reported by the
+          // real transform when it is requested, with full diagnostics.
+          if (!out || out.diagnostics.length) return null;
+          return { code: out.code };
+        },
+      };
+      return { optimizeDeps: { rolldownOptions: { plugins: [scan] } } };
+    },
     configResolved(config: { root: string }) {
       root = config.root;
     },
