@@ -127,7 +127,7 @@ A2 (DI) is in progress:
 
 - The shared DI rules (`DiCalls::conflicts` in `crates/joinbud-analysis/src/transform.rs`) read inline `createInjector({ providers: [...] })` lists and report what `createInjector` would throw: `JB-DI-003` for a second single provider of a key without `override`, `JB-DI-004` for a single/multi mix or an override of a multi contribution. Multi is known for tokens and services declared in the same module. Spreads, computed entries and non-literal `multi` are skipped, so a check can miss a conflict but never invents one. The rules fail the build, `joinbud check` and the editor alike, whatever `aot.di` says.
 - `bun test tests/aot-di.test.ts` runs each fixture through the compiler and through `createInjector` and requires that the build rejects exactly the lists the run time rejects; a second test pins the skipped cases.
-- Measured: `createInjector` with 60 providers takes about 2 µs, so pre-grouped provider tables are not worth a format. No DI unit enters the report until something ships precompiled.
+- Measured (`NODE_ENV=production bun benchmarks/aot-share.ts`): `createInjector` with 60 providers takes about 2 µs, so pre-grouped provider tables are not worth a format. No DI unit enters the report until something ships precompiled.
 - Not done: missing providers and cycles. Both depend on the parent chain and on overrides in other modules (tests replace services), so a module-local proof would reject valid programs. They need the whole-program view the member-pruning proof already builds.
 
 A3 (components) is in progress:
@@ -136,5 +136,10 @@ A3 (components) is in progress:
 - Still `JB-REACT-001`: hooks after the render starts (including inside branches and loops), and top-level `function`, `class` or `var` in the render, which would stop being visible to the hook arguments once moved into the arrow.
 - `bun test tests/aot-components.test.ts` renders six components (locals, lists via `map` and loops, early return, `switch`, destructured props) with React's server renderer, compiled and as the same code without the directive, under two prop sets, and requires equal HTML. A second test pins the rejected cases.
 - Not done: the Chrome run with and without React Compiler that the roadmap names; the server render covers the first render only, not signal-driven updates.
+
+A4 (forms) was measured and not built:
+
+- `benchmarks/aot-share.ts` builds the ADR-22 invoice shape with 1,000 rows. `form()` takes about 1.9 ms including disposal; walking the same value through the shapes, which is everything a precompiled shape tree would replace, takes about 15 µs, under 1%. Rule lookup is one `WeakMap` check per node. The ADR-22 profile puts the remaining gap in reactive cells per node and React's own work, which no shape precompile touches.
+- Decision: the forms area emits nothing, reports no units and keeps its switch so a later format can use it. The paired invoice trace was not rerun because no forms code changed. The lever ADR-22 names, one state record per node instead of separate signals, is a run-time change for both modes.
 
 This record becomes Accepted per area when that area's parity suite and benchmark pass.
