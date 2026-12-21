@@ -1,0 +1,492 @@
+//! Lowers `@decorator` syntax on plain functions, which TypeScript, Oxc and esbuild reject, to a
+//! runtime `__jbDecorate(fn, decorators, meta)` call from `@joinbud/decorators`.
+//!
+//! A byte scanner finds decorator groups that precede a function and blanks them to spaces, so
+//! Oxc can parse the text with every offset unchanged. Each group then attaches to the top-level
+//! function statement that starts where the group's lookahead ended.
+use oxc_allocator::Allocator;
+use oxc_ast::{AstKind, ast::*};
+use oxc_parser::Source;
+use oxc_semantic::SemanticBuilder;
+use oxc_span::{GetSpan, SourceType, Span};
+use std::{collections::HashSet, path::Path};
+
+/// A diagnostic in the shape of `joinbud-analysis`'s `Problem`; offsets refer to the original text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub code: &'static str,
+    pub span: Span,
+    pub message: String,
+}
+
+/// Replace `start..end` of the original text with `text`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edit {
+    pub start: u32,
+    pub end: u32,
+    pub text: String,
+}
+
+#[derive(Debug)]
+pub struct Lowered {
+    pub code: String,
+    pub edits: Vec<Edit>,
+    pub diagnostics: Vec<Problem>,
+}
+
+const IMPORT: &str = "import { __jbDecorate } from '@joinbud/decorators';";
+
+pub fn lower(file: &Path, source: &str) -> Lowered {
+    let unchanged = || Lowered {
+        code: source.to_owned(),
+        edits: Vec::new(),
+        diagnostics: Vec::new(),
+    };
+    let groups = scan(source.as_bytes());
+    if groups.is_empty() {
+        return unchanged();
+    }
+    let mut blank = source.as_bytes().to_vec();
+    for g in &groups {
+        for b in &mut blank[g.start..g.end] {
+            if *b != b'\n' {
+                *b = b' ';
+            }
+        }
+    }
+    // Only ASCII ranges that start and end on ASCII bytes were blanked whole, so this holds.
+    let blank = String::from_utf8(blank).expect("blanking keeps UTF-8");
+
+    let alloc = Allocator::default();
+    let kind = SourceType::from_path(file).unwrap_or_else(|_| SourceType::tsx());
+    let parsed = Source::from_str(&blank, kind, &alloc).parse();
+    if !parsed.diagnostics.is_empty() {
+        // ponytail: the downstream parser reports the syntax error on the untouched text.
+        return unchanged();
+    }
+    let program = &parsed.program;
+    let semantic = SemanticBuilder::new()
+        .with_build_nodes(true)
+        .build(program)
+        .semantic;
+    let (scoping, nodes) = (semantic.scoping(), semantic.nodes());
+
+    let overloaded: HashSet<&str> = program
+        .body
+        .iter()
+        .filter_map(|s| top_function(s).map(|(f, _)| f))
+        .filter(|f| f.body.is_none() && !f.declare)
+        .filter_map(|f| f.id.as_ref().map(|id| id.name.as_str()))
+        .collect();
+
+    let module = quote(&file.to_string_lossy());
+    let mut edits = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut lowered_any = false;
+    for g in &groups {
+        let span = Span::new(g.start as u32, g.end as u32);
+        let unsupported = |why: &str| Problem {
+            code: "JB-DEC-001",
+            span,
+            message: format!(
+                "A decorator can only apply to a top-level function with a body; {why}."
+            ),
+        };
+        let found = program
+            .body
+            .iter()
+            .find(|s| s.span().start as usize == g.target)
+            .and_then(|s| top_function(s).map(|(f, form)| (s.span(), f, form)));
+        let problem = match (&g.kind, found) {
+            (Target::Variable, _) => Some(unsupported("this is a variable or arrow function")),
+            (Target::Function, None) => Some(unsupported("this function is nested")),
+            (Target::Function, Some((_, f, _))) if f.declare => {
+                Some(unsupported("this is a `declare function`"))
+            }
+            (Target::Function, Some((_, f, _))) if f.body.is_none() => {
+                Some(unsupported("this is an overload signature"))
+            }
+            (Target::Function, Some((_, f, _)))
+                if f.id
+                    .as_ref()
+                    .is_some_and(|id| overloaded.contains(id.name.as_str())) =>
+            {
+                Some(unsupported("this function has overload signatures"))
+            }
+            (Target::Function, Some((stmt, f, form))) => {
+                let name = f.id.as_ref().map_or("default", |id| id.name.as_str());
+                let decorators: Vec<&str> =
+                    g.decorators.iter().map(|&(s, e)| &source[s..e]).collect();
+                let call = format!(
+                    "__jbDecorate({}, [{}], {{ kind: 'function', name: '{name}', module: {module} }})",
+                    &blank[f.span.start as usize..f.span.end as usize],
+                    decorators.join(", "),
+                );
+                let text = match form {
+                    Form::Plain => format!("const {name} = {call};"),
+                    Form::Export => format!("export const {name} = {call};"),
+                    Form::Default => format!("export default {call};"),
+                };
+                edits.push(Edit {
+                    start: span.start,
+                    end: stmt.end,
+                    text,
+                });
+                lowered_any = true;
+                if let Some(id) = &f.id {
+                    for r in scoping.get_resolved_references(id.symbol_id()) {
+                        let node = nodes.get_node(r.node_id());
+                        let at = node.kind().span();
+                        let deferred = scoping
+                            .scope_ancestors(node.scope_id())
+                            .any(|s| scoping.scope_flags(s).is_function());
+                        let exported =
+                            matches!(nodes.parent_kind(r.node_id()), AstKind::ExportSpecifier(_));
+                        if at.start < span.start && !r.is_type() && !deferred && !exported {
+                            diagnostics.push(Problem {
+                                code: "JB-DEC-002",
+                                span: at,
+                                message: format!(
+                                    "`{name}` is used before its declaration; a decorated function does not hoist."
+                                ),
+                            });
+                        }
+                    }
+                }
+                None
+            }
+        };
+        if let Some(p) = problem {
+            diagnostics.push(p);
+            // Drop the decorators so the rest of the pipeline parses; the diagnostic fails the build.
+            edits.push(Edit {
+                start: span.start,
+                end: span.end,
+                text: String::new(),
+            });
+        }
+    }
+    if lowered_any {
+        // Same line as the prologue, so line numbers stay put.
+        let (at, text) = match (program.directives.last(), &program.hashbang) {
+            (Some(d), _) => (d.span.end, format!(";{IMPORT}")),
+            (None, Some(h)) => (h.span.end, format!("\n{IMPORT}")),
+            (None, None) => (0, format!("{IMPORT} ")),
+        };
+        edits.push(Edit {
+            start: at,
+            end: at,
+            text,
+        });
+    }
+    edits.sort_by_key(|e| (e.start, e.end));
+    let mut code = String::with_capacity(source.len() + 128);
+    let mut at = 0;
+    for e in &edits {
+        code.push_str(&source[at..e.start as usize]);
+        code.push_str(&e.text);
+        at = e.end as usize;
+    }
+    code.push_str(&source[at..]);
+    diagnostics.sort_by_key(|p| p.span.start);
+    Lowered {
+        code,
+        edits,
+        diagnostics,
+    }
+}
+
+enum Form {
+    Plain,
+    Export,
+    Default,
+}
+
+fn top_function<'a, 'b>(s: &'b Statement<'a>) -> Option<(&'b Function<'a>, Form)> {
+    match s {
+        Statement::FunctionDeclaration(f) => Some((f, Form::Plain)),
+        Statement::ExportDeclaration(e) => match &e.declaration {
+            Declaration::FunctionDeclaration(f) => Some((f, Form::Export)),
+            _ => None,
+        },
+        Statement::ExportDefaultDeclaration(e) => match &e.declaration {
+            ExportDefaultDeclarationKind::FunctionDeclaration(f) => Some((f, Form::Default)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn quote(s: &str) -> String {
+    let mut out = String::from("'");
+    for c in s.chars() {
+        match c {
+            '\\' | '\'' => {
+                out.push('\\');
+                out.push(c);
+            }
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            _ => out.push(c),
+        }
+    }
+    out.push('\'');
+    out
+}
+
+// ---- scanner -------------------------------------------------------------------------------
+
+#[derive(Debug)]
+enum Target {
+    Function,
+    Variable,
+}
+
+#[derive(Debug)]
+struct Group {
+    start: usize,
+    end: usize,
+    /// Expression ranges, without the `@`, in source order.
+    decorators: Vec<(usize, usize)>,
+    /// First byte of the declaration the group decorates.
+    target: usize,
+    kind: Target,
+}
+
+/// Words after which `/` starts a regex rather than a division.
+const BEFORE_REGEX: &[&str] = &[
+    "return",
+    "typeof",
+    "case",
+    "do",
+    "else",
+    "in",
+    "of",
+    "new",
+    "delete",
+    "void",
+    "throw",
+    "yield",
+    "await",
+    "instanceof",
+];
+
+fn is_ident(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || b >= 0x80
+}
+
+fn ident_end(b: &[u8], mut i: usize) -> usize {
+    while i < b.len() && is_ident(b[i]) {
+        i += 1;
+    }
+    i
+}
+
+/// Skips whitespace and comments.
+fn trivia(b: &[u8], mut i: usize) -> usize {
+    loop {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        match (b.get(i), b.get(i + 1)) {
+            (Some(b'/'), Some(b'/')) => i = line_end(b, i),
+            (Some(b'/'), Some(b'*')) => i = block_end(b, i),
+            _ => return i,
+        }
+    }
+}
+
+fn line_end(b: &[u8], i: usize) -> usize {
+    b[i..]
+        .iter()
+        .position(|&c| c == b'\n')
+        .map_or(b.len(), |p| i + p)
+}
+
+fn block_end(b: &[u8], i: usize) -> usize {
+    b[i + 2..]
+        .windows(2)
+        .position(|w| w == b"*/")
+        .map_or(b.len(), |p| i + 2 + p + 2)
+}
+
+fn string_end(b: &[u8], mut i: usize) -> usize {
+    let q = b[i];
+    i += 1;
+    while i < b.len() {
+        match b[i] {
+            b'\\' => i += 2,
+            b'\n' => return i,
+            c if c == q => return i + 1,
+            _ => i += 1,
+        }
+    }
+    b.len()
+}
+
+/// From inside a template, returns the index after its closing backtick, or after a `${`, which
+/// pushes a brace counter.
+fn template_end(b: &[u8], mut i: usize, stack: &mut Vec<u32>) -> usize {
+    while i < b.len() {
+        match b[i] {
+            b'\\' => i += 2,
+            b'`' => return i + 1,
+            b'$' if b.get(i + 1) == Some(&b'{') => {
+                stack.push(0);
+                return i + 2;
+            }
+            _ => i += 1,
+        }
+    }
+    b.len()
+}
+
+fn regex_end(b: &[u8], mut i: usize) -> usize {
+    let mut class = false;
+    i += 1;
+    while i < b.len() {
+        match b[i] {
+            b'\\' => i += 2,
+            b'[' => (class, i) = (true, i + 1),
+            b']' => (class, i) = (false, i + 1),
+            b'/' if !class => return ident_end(b, i + 1),
+            b'\n' => return i,
+            _ => i += 1,
+        }
+    }
+    b.len()
+}
+
+/// From an opening `(`, returns the index after its matching `)`.
+fn parens_end(b: &[u8], mut i: usize) -> Option<usize> {
+    let mut depth = 0u32;
+    while i < b.len() {
+        match b[i] {
+            b'(' | b'[' | b'{' => (depth, i) = (depth + 1, i + 1),
+            b')' | b']' | b'}' => {
+                depth -= 1;
+                i += 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            b'\'' | b'"' => i = string_end(b, i),
+            // ponytail: a template in decorator args ends at its next backtick; nested `${`…`}` templates there are not followed.
+            b'`' => {
+                i = b[i + 1..]
+                    .iter()
+                    .position(|&c| c == b'`')
+                    .map(|p| i + p + 2)?
+            }
+            b'/' if b.get(i + 1) == Some(&b'/') => i = line_end(b, i),
+            b'/' if b.get(i + 1) == Some(&b'*') => i = block_end(b, i),
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+fn scan(b: &[u8]) -> Vec<Group> {
+    let mut groups = Vec::new();
+    let mut templates: Vec<u32> = Vec::new();
+    let mut regex_ok = true;
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        match c {
+            b'/' if b.get(i + 1) == Some(&b'/') => i = line_end(b, i),
+            b'/' if b.get(i + 1) == Some(&b'*') => i = block_end(b, i),
+            b'/' if regex_ok => (i, regex_ok) = (regex_end(b, i), false),
+            b'\'' | b'"' => (i, regex_ok) = (string_end(b, i), false),
+            b'`' => (i, regex_ok) = (template_end(b, i + 1, &mut templates), false),
+            b'{' => {
+                if let Some(t) = templates.last_mut() {
+                    *t += 1;
+                }
+                (i, regex_ok) = (i + 1, true);
+            }
+            b'}' if templates.last() == Some(&0) => {
+                templates.pop();
+                (i, regex_ok) = (template_end(b, i + 1, &mut templates), false);
+            }
+            b'}' => {
+                if let Some(t) = templates.last_mut() {
+                    *t -= 1;
+                }
+                (i, regex_ok) = (i + 1, true);
+            }
+            b'@' => {
+                match group(b, i) {
+                    Some(g) => {
+                        i = g.end;
+                        groups.push(g);
+                    }
+                    None => i += 1,
+                }
+                regex_ok = true;
+            }
+            b')' | b']' => (i, regex_ok) = (i + 1, false),
+            c if is_ident(c) => {
+                let e = ident_end(b, i);
+                regex_ok = BEFORE_REGEX.contains(&std::str::from_utf8(&b[i..e]).unwrap_or(""));
+                i = e;
+            }
+            c if c.is_ascii_whitespace() => i += 1,
+            _ => (i, regex_ok) = (i + 1, true),
+        }
+    }
+    groups
+}
+
+/// A run of `@expr` decorators at `at`, if it precedes a declaration this crate handles.
+/// Decorators before anything else (classes, members, parameters) are left for TypeScript.
+fn group(b: &[u8], at: usize) -> Option<Group> {
+    let mut decorators = Vec::new();
+    let mut i = at;
+    while b.get(i) == Some(&b'@') {
+        let s = trivia(b, i + 1);
+        let mut j;
+        if b.get(s) == Some(&b'(') {
+            j = parens_end(b, s)?;
+        } else {
+            j = ident_end(b, s);
+            if j == s {
+                return None;
+            }
+            loop {
+                let k = trivia(b, j);
+                if b.get(k) != Some(&b'.') {
+                    break;
+                }
+                let k = trivia(b, k + 1);
+                j = ident_end(b, k);
+                if j == k {
+                    return None;
+                }
+            }
+            let k = trivia(b, j);
+            if b.get(k) == Some(&b'(') {
+                j = parens_end(b, k)?;
+            }
+        }
+        decorators.push((s, j));
+        i = trivia(b, j);
+    }
+    let target = i;
+    let kind = loop {
+        let e = ident_end(b, i);
+        match &b[i..e] {
+            b"export" | b"default" | b"declare" | b"async" => i = trivia(b, e),
+            b"function" => break Target::Function,
+            b"const" | b"let" | b"var" => break Target::Variable,
+            _ => return None,
+        }
+    };
+    Some(Group {
+        start: at,
+        end: decorators.last()?.1,
+        decorators,
+        target,
+        kind,
+    })
+}
