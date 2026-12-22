@@ -589,7 +589,14 @@ export interface HttpResponse {
   /** Status code. */
   readonly status: number;
   /** Response headers. */
-  readonly headers: { get(name: string): string | null };
+  readonly headers: {
+    /**
+     * Read one header.
+     * @param name - Header name.
+     * @returns Its value, or null.
+     */
+    get(name: string): string | null;
+  };
   /** Read the body. */
   text(): Promise<string>;
 }
@@ -616,7 +623,8 @@ export interface HttpProviderOptions {
  * @param options - Address and transport.
  * @returns A provider for {@link connect}.
  */
-export function httpProvider({ url, fetch }: HttpProviderOptions): ConfigurationProvider {
+export function httpProvider(options: HttpProviderOptions): ConfigurationProvider {
+  const { url, fetch } = options;
   /** Entity tag of the last document each connection received. */
   const tags = new WeakMap<Cancellation, string>();
   return {

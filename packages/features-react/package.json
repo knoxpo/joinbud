@@ -1,7 +1,6 @@
 {
   "name": "@joinbud/features-react",
   "version": "0.4.0",
-  "private": true,
   "description": "React bindings for @joinbud/features: components follow feature decisions.",
   "license": "MIT OR Apache-2.0",
   "repository": {

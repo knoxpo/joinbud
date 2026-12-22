@@ -1,7 +1,6 @@
 {
   "name": "@joinbud/features-svelte",
   "version": "0.4.0",
-  "private": true,
   "description": "Svelte stores for @joinbud/features decisions.",
   "license": "MIT OR Apache-2.0",
   "repository": {

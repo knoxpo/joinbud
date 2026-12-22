@@ -206,23 +206,59 @@ export interface ClientReport {
  * without escaping. `@joinbud/features-server/testing` checks an implementation.
  */
 export interface ControlStore {
-  /** Last audit entry of a scope. */
+  /**
+   * Last audit entry of a scope.
+   * @param scope - Project, environment and optional tenant.
+   */
   last(scope: ControlScope): Promise<AuditEntry | undefined>;
-  /** Up to `limit` audit entries after `seq`, in order. */
+  /**
+   * Up to `limit` audit entries after `seq`, in order.
+   * @param scope - Project, environment and optional tenant.
+   * @param seq - Only entries with a larger number.
+   * @param limit - Largest number of results.
+   */
   audit(scope: ControlScope, seq: number, limit: number): Promise<readonly AuditEntry[]>;
-  /** One revision, or the newest. */
+  /**
+   * One revision, or the newest.
+   * @param scope - Project, environment and optional tenant.
+   * @param revision - Revision number. Without it, the newest.
+   */
   revision(scope: ControlScope, revision?: number): Promise<Revision | undefined>;
-  /** Up to `limit` revisions older than `before`, newest first. */
+  /**
+   * Up to `limit` revisions older than `before`, newest first.
+   * @param scope - Project, environment and optional tenant.
+   * @param before - Only revisions with a smaller number.
+   * @param limit - Largest number of results.
+   */
   revisions(scope: ControlScope, before: number, limit: number): Promise<readonly Revision[]>;
-  /** One draft. */
+  /**
+   * One draft.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
+   */
   draft(scope: ControlScope, id: string): Promise<Draft | undefined>;
-  /** Drafts with status `open`. */
+  /**
+   * Drafts with status `open`.
+   * @param scope - Project, environment and optional tenant.
+   */
   drafts(scope: ControlScope): Promise<readonly Draft[]>;
-  /** Store everything, or return false when `audit.seq` is not the next one. */
+  /**
+   * Store everything, or return false when `audit.seq` is not the next one.
+   * @param scope - Project, environment and optional tenant.
+   * @param commit - Audit entry, and what changes with it.
+   */
   commit(scope: ControlScope, commit: Commit): Promise<boolean>;
-  /** Keep the newest report of each client. May forget old ones. */
+  /**
+   * Keep the newest report of each client. May forget old ones.
+   * @param scope - Project, environment and optional tenant.
+   * @param report - State and revision of one client.
+   */
   report(scope: ControlScope, report: ClientReport): Promise<void>;
-  /** Reports made at `sinceMs` or later. */
+  /**
+   * Reports made at `sinceMs` or later.
+   * @param scope - Project, environment and optional tenant.
+   * @param sinceMs - Unix milliseconds.
+   */
   reports(scope: ControlScope, sinceMs: number): Promise<readonly ClientReport[]>;
 }
 
@@ -339,25 +375,64 @@ export type AuditVerification =
 
 /** Governance of feature configuration. Every method checks the caller's permission first. */
 export interface ControlPlane {
-  /** Definitions of the scope. Needs `read`. */
+  /**
+   * Definitions of the scope. Needs `read`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   */
   manifest(by: Principal, scope: ControlScope): Promise<FeatureManifest>;
-  /** One revision, or the newest. Needs `read`. */
+  /**
+   * One revision, or the newest. Needs `read`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param revision - Revision number. Without it, the newest.
+   */
   revision(by: Principal, scope: ControlScope, revision?: number): Promise<Revision>;
-  /** Newest configuration without the policies clients must not see. Needs `client`. */
+  /**
+   * Newest configuration without the policies clients must not see. Needs `client`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   */
   client(by: Principal, scope: ControlScope): Promise<Revision['config']>;
-  /** Up to 100 revisions older than `before`, newest first. Needs `read`. */
+  /**
+   * Up to 100 revisions older than `before`, newest first. Needs `read`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param before - Only revisions with a smaller number.
+   */
   revisions(by: Principal, scope: ControlScope, before?: number): Promise<readonly Revision[]>;
-  /** The newest 100 audit entries, or up to 100 after `seq`, in order. Needs `audit`. */
+  /**
+   * The newest 100 audit entries, or up to 100 after `seq`, in order. Needs `audit`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param seq - Only entries with a larger number.
+   */
   audit(by: Principal, scope: ControlScope, seq?: number): Promise<readonly AuditEntry[]>;
-  /** Recompute the audit chain. Needs `audit`. */
+  /**
+   * Recompute the audit chain. Needs `audit`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   */
   verifyAudit(by: Principal, scope: ControlScope): Promise<AuditVerification>;
-  /** One draft. Needs `read`. */
+  /**
+   * One draft. Needs `read`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
+   */
   draft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;
-  /** Open drafts. Needs `read`. */
+  /**
+   * Open drafts. Needs `read`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   */
   drafts(by: Principal, scope: ControlScope): Promise<readonly Draft[]>;
   /**
    * Propose the complete policies of the next revision. Needs `draft`. A scope holds at most 100
    * open drafts. Kill switches are not part of a draft; see {@link ControlPlane.emergency}.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param content - Policies by feature.
    * @param base - `contentRevision` of the revision the content was made from, 0 for none. If
    * newer content was published since, the draft is refused with `conflict` instead of undoing it.
    */
@@ -365,7 +440,11 @@ export interface ControlPlane {
   /**
    * Replace the content of an open draft, starting from the newest content. Removes approvals
    * and the schedule. Needs `draft`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
    * @param digest - Digest of the content the caller saw.
+   * @param content - Policies by feature.
    * @param base - As for {@link ControlPlane.createDraft}.
    */
   updateDraft(
@@ -376,11 +455,19 @@ export interface ControlPlane {
     content: unknown,
     base?: number,
   ): Promise<Draft>;
-  /** Close a draft without publishing it. Needs `draft`. */
+  /**
+   * Close a draft without publishing it. Needs `draft`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
+   */
   archiveDraft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;
   /**
    * Check a draft against the current definitions, which may have changed since it was
    * written, and compare it with the newest content. Needs `read`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
    */
   validate(
     by: Principal,
@@ -391,6 +478,9 @@ export interface ControlPlane {
    * Show which decisions a draft would change. Nothing is stored. Needs `simulate`. The scope
    * sets the environment, and the tenant of a tenant scope. Decisions reveal policy, so this also
    * needs `read` in the project for a tenant scope, and in every tenant the contexts name.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
    * @param contexts - At most 100 contexts, with identities of at most 256 characters.
    */
   simulate(
@@ -401,7 +491,11 @@ export interface ControlPlane {
   ): Promise<readonly DecisionChange[]>;
   /**
    * Approve exactly the content that was reviewed. Needs `approve`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
    * @param digest - Digest of the reviewed content.
+   * @param note - Remark for the audit log.
    */
   approve(
     by: Principal,
@@ -412,7 +506,11 @@ export interface ControlPlane {
   ): Promise<Draft>;
   /**
    * Publish an approved draft. Needs `publish`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
    * @param expectedRevision - Newest revision the caller knows. 0 means none.
+   * @param reason - Reason for the audit log.
    * @param digest - Digest of the content the caller saw. Without it, other content that was
    * approved in the meantime is published.
    */
@@ -427,6 +525,11 @@ export interface ControlPlane {
   /**
    * Publish an approved draft later, or cancel that with `atMs` undefined. Needs `publish`.
    * An emergency in the meantime does not prevent it; other publications do.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param id - Draft identifier.
+   * @param atMs - When to publish, in Unix milliseconds.
+   * @param reason - Reason for the audit log.
    */
   schedule(
     by: Principal,
@@ -439,11 +542,17 @@ export interface ControlPlane {
    * Publish the drafts that are due. The host calls this from a timer or cron job; it is not
    * offered over HTTP. Checks the permission of whoever scheduled each draft again. A draft
    * that cannot be published loses its schedule, which the audit log records as failed.
+   * @param scope - Project, environment and optional tenant.
    */
   runDue(scope: ControlScope): Promise<readonly Published[]>;
   /**
    * Publish the content of an earlier revision again. Kill switches stay as they are now.
    * Needs `rollback`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param to - Revision whose content to publish.
+   * @param expectedRevision - Newest revision the caller knows.
+   * @param reason - Reason for the audit log.
    */
   rollback(
     by: Principal,
@@ -455,6 +564,9 @@ export interface ControlPlane {
   /**
    * Switch a feature off at once, or lift that again, without review. Needs `emergency`. In a
    * tenant scope it denies the feature to that tenant.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param action - Feature and what to do with it.
    */
   emergency(
     by: Principal,
@@ -470,9 +582,19 @@ export interface ControlPlane {
       readonly untilMs?: number;
     },
   ): Promise<Published>;
-  /** Store what a client says about itself. Needs `report`. */
+  /**
+   * Store what a client says about itself. Needs `report`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param report - State and revision of one client.
+   */
   report(by: Principal, scope: ControlScope, report: Omit<ClientReport, 'atMs'>): Promise<void>;
-  /** Summarize the reports of the last `periodMs`. Needs `read`. */
+  /**
+   * Summarize the reports of the last `periodMs`. Needs `read`.
+   * @param by - Caller.
+   * @param scope - Project, environment and optional tenant.
+   * @param periodMs - Length of the period in milliseconds. Default five minutes.
+   */
   propagation(by: Principal, scope: ControlScope, periodMs?: number): Promise<Propagation>;
 }
 

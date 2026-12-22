@@ -1,6 +1,6 @@
 # @joinbud/features-vue
 
-Vue bindings for [`@joinbud/features`](../features): decisions as read-only refs. Not published.
+Vue bindings for [`@joinbud/features`](../features): decisions as read-only refs.
 
 ```ts
 import { createFeatures, defineFeatures } from '@joinbud/features';

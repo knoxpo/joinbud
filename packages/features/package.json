@@ -1,7 +1,6 @@
 {
   "name": "@joinbud/features",
   "version": "0.4.0",
-  "private": true,
   "description": "Standalone feature management engine: typed flags, targeting, rollouts, dependencies, Labs preferences and lazy feature modules.",
   "license": "MIT OR Apache-2.0",
   "repository": {

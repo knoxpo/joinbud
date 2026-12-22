@@ -16,10 +16,8 @@ export type { ProviderOptions } from './map.ts';
  * @param options - Engine and context function.
  * @returns A provider for `OpenFeature.setProviderAndWait`.
  */
-export function createServerProvider<D extends FeatureMap>({
-  engine,
-  context,
-}: ProviderOptions<D>): Provider {
+export function createServerProvider<D extends FeatureMap>(options: ProviderOptions<D>): Provider {
+  const { engine, context } = options;
   const resolver =
     <T>(...kinds: FeatureDefinition['kind'][]) =>
     async (key: string, _fallback: unknown, of: OpenFeatureContext, logger: Logger) =>

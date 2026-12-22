@@ -83,6 +83,64 @@
       ]
     },
     {
+      "title": "Features",
+      "description": "Feature flags, rollouts and Labs for any app",
+      "sections": [
+        {
+          "title": "Getting started",
+          "pages": [
+            "features/index",
+            "features/installation",
+            "features/how-it-works",
+            "features/quick-start"
+          ]
+        },
+        {
+          "title": "Concepts",
+          "pages": [
+            "features/definitions",
+            "features/authority",
+            "features/targeting",
+            "features/configuration",
+            "features/tenants",
+            "features/labs",
+            "features/orchestration",
+            "features/testing"
+          ]
+        },
+        {
+          "title": "Delivery",
+          "pages": ["features/providers", "features/server", "features/build"]
+        },
+        {
+          "title": "Governance",
+          "pages": [
+            "features/control-plane",
+            "features/http",
+            "features/admin",
+            "features/cli",
+            "features/lifecycle"
+          ]
+        },
+        {
+          "title": "Frameworks",
+          "pages": [
+            "features/react",
+            "features/angular",
+            "features/vue",
+            "features/svelte",
+            "features/delta",
+            "features/joinbud",
+            "features/openfeature"
+          ]
+        },
+        {
+          "title": "Reference",
+          "pages": ["features/security"]
+        }
+      ]
+    },
+    {
       "title": "Plugins",
       "description": "Vite, Bun, the compiler and editor extensions",
       "sections": [

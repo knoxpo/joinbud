@@ -18,10 +18,8 @@ export type { ProviderOptions } from './map.ts';
  * @param options - Engine and context function.
  * @returns A provider for `OpenFeature.setProviderAndWait`, for one domain.
  */
-export function createWebProvider<D extends FeatureMap>({
-  engine,
-  context,
-}: ProviderOptions<D>): Provider {
+export function createWebProvider<D extends FeatureMap>(options: ProviderOptions<D>): Provider {
+  const { engine, context } = options;
   const events = new OpenFeatureEventEmitter();
   const keys = Object.keys(engine.manifest.features) as (keyof D & string)[];
   let open = false;

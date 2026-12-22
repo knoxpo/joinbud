@@ -1,6 +1,6 @@
 # @joinbud/features-openfeature
 
-[OpenFeature](https://openfeature.dev) providers backed by a [`@joinbud/features`](../features) engine. Not published. Install the SDK you use: `@openfeature/web-sdk` or `@openfeature/server-sdk`.
+[OpenFeature](https://openfeature.dev) providers backed by a [`@joinbud/features`](../features) engine. Install the SDK you use: `@openfeature/web-sdk` or `@openfeature/server-sdk`.
 
 ```ts
 import { configured, createFeatures } from '@joinbud/features';
@@ -38,7 +38,7 @@ await client.getBooleanValue('app.export', false, { targetingKey: 'u-1', plan: '
 | Decision                                                     | Reason            | Error code       | Value                |
 | ------------------------------------------------------------ | ----------------- | ---------------- | -------------------- |
 | Definition default, or a variant the client cannot run       | `DEFAULT`         |                  | The decision's value |
-| Rule or preference                                           | `TARGETING_MATCH` |                  | The decision's value |
+| Rule                                                         | `TARGETING_MATCH` |                  | The decision's value |
 | Rollout                                                      | `SPLIT`           |                  | The decision's value |
 | Static, override, enforced, environment or tenant assignment | `STATIC`          |                  | The decision's value |
 | Unavailable, for example by a kill switch                    | `DISABLED`        |                  | The safe default     |
@@ -48,7 +48,7 @@ await client.getBooleanValue('app.export', false, { targetingKey: 'u-1', plan: '
 
 - The SDKs return the caller's default whenever there is an error code. A denial therefore has none, so the provider never lets `getBooleanValue(key, true)` defeat a kill switch.
 - A variant feature is a string flag. A JSON feature is an object flag, whatever its schema.
-- `flagMetadata` has `status`, `available`, `reason`, `source`, `revision` and, for a rule, `ruleId`. After a failure it has only `status` and `available`.
+- `flagMetadata` has `status`, `available`, `reason`, `source`, `revision` and, for a rule, `ruleId`. Without a valid context it has only `status` and `available`.
 
 ## Context
 

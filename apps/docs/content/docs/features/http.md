@@ -1,0 +1,100 @@
+# HTTP handler
+
+[`createFeaturesHandler`](/docs/api/features-server/handler/createFeaturesHandler) offers a [control plane](control-plane.md) over HTTP. This page shows how to mount it, lists its routes, and says what remains your responsibility. You need it for the [admin client and console](admin.md), and for engines in browsers or other services that load their configuration from your server.
+
+The code on this page is the checked example [Control plane over HTTP](/docs/examples/features-http).
+
+## Mount it
+
+The handler is a function from a web `Request` to a promise of a `Response`. Bun, Deno, edge runtimes and many server frameworks accept such a function directly. For Node's `http` module, convert the request and the response first.
+
+::example features-http#handler
+
+| Option         | Purpose                                                                         |
+| -------------- | ------------------------------------------------------------------------------- |
+| `control`      | The control plane to offer                                                      |
+| `authenticate` | Returns the caller as `{ id }`, or `null` for somebody unknown                  |
+| `basePath`     | Path before `/projects`. The default is empty                                   |
+| `maxBodyBytes` | Largest accepted body. The default is 1 MiB. Raise it if your drafts are larger |
+| `onError`      | Receives failures that are answered with status 500. The answer has no detail   |
+
+The promise never rejects. The scope comes from the URL and the caller from `authenticate`, never from a body.
+
+## Authentication
+
+The handler has no sign-in of its own. `authenticate` runs before anything else, and must verify a session, a token or a client certificate. What the caller may do is then decided by the `authorize` function of the control plane.
+
+### Requests from other sites
+
+A browser sends your cookies along with requests that another site's page starts, unless the cookie's `SameSite` setting prevents it. The handler adds one protection: every request except `GET` needs the content type `application/json`, which a page of another origin cannot send without permission from your server. `GET` requests change nothing.
+
+If callers sign in with cookies, also **check the `Origin` header** in `authenticate`, as above, and do not allow foreign origins with credentials in your CORS settings. The handler sets no CORS headers. Callers that send a token in the `Authorization` header do not have this problem.
+
+## Routes
+
+All paths start with `<basePath>/projects/<project>/environments/<environment>/`, followed by `tenants/<tenant>/` for a tenant scope. Encode each part, for example with `encodeURIComponent`.
+
+| Route                       | Permission  | Body or query                                     | Answer                            |
+| --------------------------- | ----------- | ------------------------------------------------- | --------------------------------- |
+| `GET manifest`              | `read`      |                                                   | Definitions                       |
+| `GET config`                | `read`      |                                                   | Newest configuration              |
+| `GET client-config`         | `client`    |                                                   | Its part for clients              |
+| `GET revisions`             | `read`      | `?before=<revision>`                              | Up to 100 revisions, newest first |
+| `GET revisions/<revision>`  | `read`      |                                                   | One revision                      |
+| `GET audit`                 | `audit`     | `?after=<seq>`; without it, the newest            | Up to 100 entries, oldest first   |
+| `GET audit/verification`    | `audit`     |                                                   | Result of checking the log        |
+| `GET propagation`           | `read`      | `?periodMs=<ms>`                                  | Counts of client reports          |
+| `GET drafts`                | `read`      |                                                   | Open drafts                       |
+| `POST drafts`               | `draft`     | `features`, optional `base`                       | The new draft                     |
+| `GET drafts/<id>`           | `read`      |                                                   | One draft                         |
+| `PUT drafts/<id>`           | `draft`     | `digest`, `features`, optional `base`             | The changed draft                 |
+| `POST drafts/<id>/validate` | `read`      | `{}`                                              | Problems and differences          |
+| `POST drafts/<id>/simulate` | `simulate`  | `contexts`                                        | Decisions that would change       |
+| `POST drafts/<id>/approve`  | `approve`   | `digest`, optional `note`                         | The approved draft                |
+| `POST drafts/<id>/publish`  | `publish`   | `expectedRevision`, `reason`, optional `digest`   | The new revision and `issues`     |
+| `POST drafts/<id>/schedule` | `publish`   | `reason`, `atMs`; without `atMs` it cancels       | The changed draft                 |
+| `POST drafts/<id>/archive`  | `draft`     | `{}`                                              | The closed draft                  |
+| `POST rollback`             | `rollback`  | `to`, `expectedRevision`, `reason`                | The new revision and `issues`     |
+| `POST emergency`            | `emergency` | `feature`, `killed`, `reason`, optional `untilMs` | The new revision and `issues`     |
+| `POST reports`              | `report`    | `client`, `state`, optional `revision`            | 204, empty                        |
+
+Every request that is not a `GET` needs a JSON object as its body, even an empty one. `simulate` can need further permissions, see [Permissions and roles](control-plane.md). There is no route for `runDue`: call it in your server.
+
+::example features-http#call
+
+## Errors
+
+A refusal is JSON of the form `{ "error": { "code": "...", "issues": [...] } }`. `issues` is present when a document has problems, and gives a `path` and a `code` for each.
+
+::example features-http#errors
+
+| Status | Codes                                    | Meaning                                                                    |
+| ------ | ---------------------------------------- | -------------------------------------------------------------------------- |
+| 400    | `invalid-json`, `invalid-path`           | The body is not a JSON object, or repeats a field, or the URL is malformed |
+| 401    | `unauthenticated`                        | `authenticate` returned `null`                                             |
+| 403    | `denied`, `own-draft`                    | No permission, or an author tried to approve                               |
+| 404    | `not-found`                              | No such route, method, project, revision or draft                          |
+| 409    | `conflict`, `approval-required`, `limit` | The state does not allow it, see [Control plane](control-plane.md)         |
+| 413    | `too-large`                              | The body exceeds `maxBodyBytes`                                            |
+| 415    | `unsupported-media-type`                 | The content type is not `application/json`                                 |
+| 422    | `invalid`                                | An argument or a policy is not valid                                       |
+| 500    | `internal`                               | Something failed. `onError` has the cause                                  |
+
+## Load configuration into an engine
+
+`config` and `client-config` answer with an `ETag`. A client that sends it back as `If-None-Match` receives status 304 without a body while nothing has changed. [`httpProvider`](providers.md) does this for you:
+
+::example features-http#engine
+
+Use `client-config` for browsers and apps. It contains only the policies of features marked `client-resolved`, and those are then public, including their rules. Servers you trust can load `config` with the `read` permission. Until something is published, both answer 404. `client-config` answers 500 when a `client-resolved` feature requires a feature that is not, or shares an exclusion group with one, because clients could then decide differently than the server. Publishing does not check this, so test it with your definitions.
+
+All answers have `Cache-Control: private, no-cache`, because they depend on the caller. Do not let a shared cache store them.
+
+## What the host must do
+
+- **Authenticate** every request, and check the origin when you use cookies.
+- **Authorize by scope.** The project, environment and tenant in the URL are whatever the caller wrote.
+- **Limit rates.** The handler does not count requests. Verifying a long audit log and simulating many contexts take work, and a caller with `report` can invent client names.
+- **Use TLS**, and set a time limit for requests in your server.
+- **Watch** `onError` and the control plane's `onDenied`.
+- **Call `runDue`** if you use schedules.

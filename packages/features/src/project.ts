@@ -62,9 +62,20 @@ export interface Change {
 export interface Project {
   /** Project whose configuration is accepted. */
   readonly id: string;
-  /** @internal */
+  /**
+   * Policy evaluation, for the engine.
+   * @internal
+   */
   readonly policies: Policies;
-  /** @internal */
+  /**
+   * Check a configuration and derive the next state, for the engine.
+   * @internal
+   * @param graph - Checked definitions.
+   * @param environment - Environment of the engine.
+   * @param read - Reads the state in effect.
+   * @param input - Configuration of the project or of a tenant.
+   * @param tenantId - Tenant it is for.
+   */
   admit(
     graph: Compiled,
     environment: string,
@@ -72,7 +83,12 @@ export interface Project {
     input: unknown,
     tenantId?: string,
   ): Change;
-  /** @internal */
+  /**
+   * Drop the configuration of a tenant, for the engine.
+   * @internal
+   * @param state - State in effect.
+   * @param tenantId - Tenant to forget.
+   */
   forget(state: State, tenantId: string): State | undefined;
 }
 

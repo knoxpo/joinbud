@@ -205,13 +205,23 @@ export interface Lifecycle<T, I> {
   /**
    * Create an instance without making it visible. Must not have effects that `dispose` cannot
    * undo, because the instance is discarded if the selection changes meanwhile.
+   * @param loaded - Implementation and the decision that selected it.
    */
   prepare(loaded: Loaded<T>): I | Promise<I>;
-  /** Make an instance current. */
+  /**
+   * Make an instance current.
+   * @param instance - What `prepare` returned.
+   */
   activate?(instance: I): void | Promise<void>;
-  /** Stop an instance from being current. */
+  /**
+   * Stop an instance from being current.
+   * @param instance - What `prepare` returned.
+   */
   deactivate?(instance: I): void | Promise<void>;
-  /** Release an instance. Called exactly once for each prepared instance. */
+  /**
+   * Release an instance. Called exactly once for each prepared instance.
+   * @param instance - What `prepare` returned.
+   */
   dispose?(instance: I): void | Promise<void>;
 }
 

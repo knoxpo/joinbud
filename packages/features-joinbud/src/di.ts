@@ -36,7 +36,12 @@ export interface FeatureImplementations<T> {
 export function provideFeature<T>(
   provide: Token<T>,
   options: FeatureImplementations<NoInfer<T>>,
-): { readonly provide: Token<T>; readonly useFactory: () => T } {
+): {
+  /** The token. */
+  readonly provide: Token<T>;
+  /** Creates the chosen implementation. */
+  readonly useFactory: () => T;
+} {
   const { feature, implementations, fallback } = options;
   return {
     provide,

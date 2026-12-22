@@ -1,6 +1,6 @@
 # @joinbud/features-angular
 
-Angular bindings for [`@joinbud/features`](../features): decisions as Angular signals. Not published.
+Angular bindings for [`@joinbud/features`](../features): decisions as Angular signals.
 
 ```ts
 import { Component } from '@angular/core';

@@ -1,6 +1,6 @@
 # @joinbud/features-svelte
 
-Svelte stores for [`@joinbud/features`](../features) decisions. Not published.
+Svelte stores for [`@joinbud/features`](../features) decisions.
 
 ```svelte
 <script>

@@ -1,7 +1,6 @@
 {
   "name": "@joinbud/features-joinbud",
   "version": "0.4.0",
-  "private": true,
   "description": "JoinBud Router guards and DI providers driven by @joinbud/features.",
   "license": "MIT OR Apache-2.0",
   "repository": {

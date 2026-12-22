@@ -22,10 +22,8 @@ export interface FeatureGuardOptions {
  * @param options - Wanted value and redirect.
  * @returns A guard that reads `FEATURES` from the injector of the route.
  */
-export function featureGuard(
-  key: string,
-  { equals = true, redirectTo }: FeatureGuardOptions = {},
-): EntryGuard {
+export function featureGuard(key: string, options: FeatureGuardOptions = {}): EntryGuard {
+  const { equals = true, redirectTo } = options;
   return ({ injector }) => {
     const { available, value } = injector.get(FEATURES).evaluate(key);
     if (available && value === equals) return true;

@@ -1,7 +1,6 @@
 {
   "name": "@joinbud/features-vue",
   "version": "0.4.0",
-  "private": true,
   "description": "Vue bindings for @joinbud/features: decisions as read-only refs.",
   "license": "MIT OR Apache-2.0",
   "repository": {

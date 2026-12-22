@@ -1,7 +1,6 @@
 {
   "name": "@joinbud/features-server",
   "version": "0.4.0",
-  "private": true,
   "description": "Server side of @joinbud/features: projections for hydration, and an optional control plane.",
   "license": "MIT OR Apache-2.0",
   "repository": {
