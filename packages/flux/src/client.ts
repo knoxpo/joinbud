@@ -103,6 +103,11 @@ interface NativeResponse {
   body: Buffer<ArrayBuffer>;
 }
 
+interface NativeOutcome {
+  response?: NativeResponse;
+  failure?: { code: string; message: string; mayHaveExecuted: boolean };
+}
+
 interface NativeClient {
   readonly maxRequestBytes: number;
   readonly maxInFlight: number;
@@ -110,10 +115,8 @@ interface NativeClient {
   send(
     request: { method: string; url: string; headers: NativeHeader[]; body: Buffer },
     cancel: NativeCancellation,
-  ): Promise<{
-    response?: NativeResponse;
-    failure?: { code: string; message: string; mayHaveExecuted: boolean };
-  }>;
+  ): Promise<NativeOutcome>;
+  sendGet(url: string): Promise<NativeOutcome>;
   close(): void;
 }
 
@@ -251,6 +254,17 @@ function checkOrigin(url: URL, origin: string) {
   if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) {
     throw new FluxError('POLICY_VIOLATION', 'Flux requests must use the configured HTTPS origin');
   }
+}
+
+function resolveDirectUrl(input: string | URL, origin: string): string {
+  let url: URL;
+  try {
+    url = new URL(input, origin);
+  } catch {
+    throw new FluxError('INVALID_REQUEST', 'Flux could not create the request');
+  }
+  checkOrigin(url, origin);
+  return url.href;
 }
 
 function encodeHeader(name: string, value: string): NativeHeader {
@@ -451,6 +465,29 @@ function makeDirectResponse(
   return makeFluxResponse(response.status, body, () => nativeResponseHeaders(response));
 }
 
+function readOutcome(
+  { response, failure }: NativeOutcome,
+  mayHaveExecuted: boolean,
+  timedOut = false,
+): NativeResponse {
+  if (failure) {
+    if (failure.code === 'ABORTED' && timedOut) {
+      throw new FluxError('TIMEOUT', 'Flux request exceeded its deadline', failure.mayHaveExecuted);
+    }
+    throw new FluxError(failure.code, failure.message, failure.mayHaveExecuted);
+  }
+  if (!response) {
+    throw new FluxError('INVALID_RESPONSE', 'Flux received no response', mayHaveExecuted);
+  }
+  return response;
+}
+
+function nativeRejection(mayHaveExecuted: boolean): FluxError {
+  return mayHaveExecuted
+    ? new FluxError('OUTCOME_UNKNOWN', 'Flux request outcome is unknown', true)
+    : new FluxError('NETWORK', 'Flux request failed');
+}
+
 export async function toFluxResponse(
   response: Response,
   limit: number,
@@ -546,14 +583,43 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
     }
   }
 
+  function checkAdmission() {
+    if (active >= maxInFlight) {
+      throw new FluxError('RESOURCE_LIMIT', 'Flux request concurrency limit reached');
+    }
+  }
+
+  async function dispatchGet(url: string): Promise<FluxResponse> {
+    checkAdmission();
+    if (lifetime.signal.aborted) {
+      throw new FluxError('ABORTED', 'Flux request was cancelled');
+    }
+    active += 1;
+    try {
+      let pending: Promise<NativeOutcome>;
+      try {
+        pending = native.sendGet(url);
+      } catch {
+        throw new FluxError('INVALID_REQUEST', 'Flux could not dispatch the request');
+      }
+      let outcome: NativeOutcome;
+      try {
+        outcome = await pending;
+      } catch {
+        throw nativeRejection(false);
+      }
+      return makeDirectResponse(readOutcome(outcome, false), 'GET', false);
+    } finally {
+      active -= 1;
+    }
+  }
+
   async function dispatch<T>(
     request: DispatchRequest,
     finish: (response: NativeResponse, method: string, mayHaveExecuted: boolean) => T,
     call?: InterceptedCall,
   ): Promise<T> {
-    if (active >= maxInFlight) {
-      throw new FluxError('RESOURCE_LIMIT', 'Flux request concurrency limit reached');
-    }
+    checkAdmission();
     const cancellation = new addon.NativeCancellation();
     const timeout = new AbortController();
     const expiresAt = performance.now() + totalTimeoutMs;
@@ -578,7 +644,7 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
       const prepared = request.prepare(signal, checkDeadline);
       const { body, headers } = prepared instanceof Promise ? await prepared : prepared;
       checkDeadline();
-      let pending: ReturnType<NativeClient['send']>;
+      let pending: Promise<NativeOutcome>;
       try {
         pending = native.send(
           { method: request.method, url: request.url, headers, body },
@@ -587,26 +653,17 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
       } catch {
         throw new FluxError('INVALID_REQUEST', 'Flux could not dispatch the request');
       }
-      const { response, failure } = await pending.catch(() => {
-        if (mayHaveExecuted) {
-          throw new FluxError('OUTCOME_UNKNOWN', 'Flux request outcome is unknown', true);
-        }
-        throw new FluxError('NETWORK', 'Flux request failed');
-      });
-      if (failure) {
-        if (failure.code === 'ABORTED' && timeout.signal.aborted) {
-          throw new FluxError(
-            'TIMEOUT',
-            'Flux request exceeded its deadline',
-            failure.mayHaveExecuted,
-          );
-        }
-        throw new FluxError(failure.code, failure.message, failure.mayHaveExecuted);
+      let outcome: NativeOutcome;
+      try {
+        outcome = await pending;
+      } catch {
+        throw nativeRejection(mayHaveExecuted);
       }
-      if (!response) {
-        throw new FluxError('INVALID_RESPONSE', 'Flux received no response', mayHaveExecuted);
-      }
-      return finish(response, request.method, mayHaveExecuted);
+      return finish(
+        readOutcome(outcome, mayHaveExecuted, timeout.signal.aborted),
+        request.method,
+        mayHaveExecuted,
+      );
     } finally {
       signal.removeEventListener('abort', stop);
       clearTimeout(timer);
@@ -692,6 +749,79 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
     }
   }
 
+  async function requestWithOptions(input: string | URL, options?: FluxRequestInit) {
+    const init = normalizeDirectInit(options);
+    if (lifetime.signal.aborted || init.signal?.aborted) {
+      throw new FluxError('ABORTED', 'Flux request was cancelled');
+    }
+    const { body, headers, method, signal } = init;
+    const direct =
+      body == null ||
+      typeof body === 'string' ||
+      body instanceof ArrayBuffer ||
+      ArrayBuffer.isView(body);
+    if (intercept || !direct) {
+      const deadline = AbortSignal.timeout(totalTimeoutMs);
+      const abort = AbortSignal.any(
+        signal ? [lifetime.signal, deadline, signal] : [lifetime.signal, deadline],
+      );
+      const request = createDirectWebRequest(input, origin, { ...init, signal: abort });
+      const observed = { mayHaveExecuted: !isSafeMethod(method) };
+      let response: Response;
+      checkRequest(request);
+      try {
+        response = intercept
+          ? await dispatchIntercepted(intercept, request, observed)
+          : await dispatchWeb(request);
+      } catch (error) {
+        if (deadline.aborted && error instanceof FluxError && error.code === 'ABORTED') {
+          throw new FluxError(
+            'TIMEOUT',
+            'Flux request exceeded its deadline',
+            error.mayHaveExecuted,
+          );
+        }
+        throw error;
+      }
+      try {
+        return await toFluxResponse(response, maxResponseBytes, abort);
+      } catch (error) {
+        if (error instanceof FluxError) {
+          if (deadline.aborted && error.code === 'ABORTED') {
+            throw new FluxError(
+              'TIMEOUT',
+              'Flux request exceeded its deadline',
+              observed.mayHaveExecuted,
+            );
+          }
+          if (observed.mayHaveExecuted && !error.mayHaveExecuted) {
+            throw new FluxError(error.code, error.message, true);
+          }
+        }
+        throw error;
+      }
+    }
+
+    return dispatch(
+      {
+        method,
+        url: resolveDirectUrl(input, origin),
+        signal,
+        prepare() {
+          const wireHeaders = directHeaders(headers);
+          if (
+            typeof body === 'string' &&
+            !wireHeaders.some((header) => header.name === 'content-type')
+          ) {
+            wireHeaders.push(encodeHeader('content-type', 'text/plain;charset=UTF-8'));
+          }
+          return { body: directBody(body, maxRequestBytes), headers: wireHeaders };
+        },
+      },
+      makeDirectResponse,
+    );
+  }
+
   const client: FluxClient = {
     async fetch(input: string | URL | Request, init?: RequestInit) {
       const request =
@@ -701,84 +831,17 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
       checkRequest(request);
       return intercept ? dispatchIntercepted(intercept, request) : dispatchWeb(request);
     },
-    async request(input, options) {
-      const init = normalizeDirectInit(options);
-      if (lifetime.signal.aborted || init.signal?.aborted) {
-        throw new FluxError('ABORTED', 'Flux request was cancelled');
-      }
-      const { body, headers, method, signal } = init;
-      const direct =
-        body == null ||
-        typeof body === 'string' ||
-        body instanceof ArrayBuffer ||
-        ArrayBuffer.isView(body);
-      if (intercept || !direct) {
-        const deadline = AbortSignal.timeout(totalTimeoutMs);
-        const abort = AbortSignal.any(
-          signal ? [lifetime.signal, deadline, signal] : [lifetime.signal, deadline],
-        );
-        const request = createDirectWebRequest(input, origin, { ...init, signal: abort });
-        const observed = { mayHaveExecuted: !isSafeMethod(method) };
-        let response: Response;
-        checkRequest(request);
-        try {
-          response = intercept
-            ? await dispatchIntercepted(intercept, request, observed)
-            : await dispatchWeb(request);
-        } catch (error) {
-          if (deadline.aborted && error instanceof FluxError && error.code === 'ABORTED') {
-            throw new FluxError(
-              'TIMEOUT',
-              'Flux request exceeded its deadline',
-              error.mayHaveExecuted,
-            );
-          }
-          throw error;
-        }
-        try {
-          return await toFluxResponse(response, maxResponseBytes, abort);
-        } catch (error) {
-          if (error instanceof FluxError) {
-            if (deadline.aborted && error.code === 'ABORTED') {
-              throw new FluxError(
-                'TIMEOUT',
-                'Flux request exceeded its deadline',
-                observed.mayHaveExecuted,
-              );
-            }
-            if (observed.mayHaveExecuted && !error.mayHaveExecuted) {
-              throw new FluxError(error.code, error.message, true);
-            }
-          }
-          throw error;
-        }
-      }
-
-      let url: URL;
+    request(input, options) {
+      if (intercept || options !== undefined) return requestWithOptions(input, options);
       try {
-        url = new URL(input, origin);
-      } catch {
-        throw new FluxError('INVALID_REQUEST', 'Flux could not create the request');
+        if (lifetime.signal.aborted) {
+          throw new FluxError('ABORTED', 'Flux request was cancelled');
+        }
+        const url = resolveDirectUrl(input, origin);
+        return dispatchGet(url);
+      } catch (error) {
+        return Promise.reject(error);
       }
-      checkOrigin(url, origin);
-      return dispatch(
-        {
-          method,
-          url: url.href,
-          signal,
-          prepare() {
-            const wireHeaders = directHeaders(headers);
-            if (
-              typeof body === 'string' &&
-              !wireHeaders.some((header) => header.name === 'content-type')
-            ) {
-              wireHeaders.push(encodeHeader('content-type', 'text/plain;charset=UTF-8'));
-            }
-            return { body: directBody(body, maxRequestBytes), headers: wireHeaders };
-          },
-        },
-        makeDirectResponse,
-      );
     },
     close() {
       lifetime.abort();

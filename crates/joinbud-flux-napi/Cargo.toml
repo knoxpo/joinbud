@@ -15,6 +15,7 @@ joinbud-flux = { path = "../joinbud-flux" }
 napi = { version = "3", default-features = false, features = ["async", "tokio_time"] }
 napi-derive = "3"
 openssl-sys = { version = "0.9", optional = true, features = ["vendored"] }
+tokio = { version = "1", features = ["time"] }
 
 [build-dependencies]
 napi-build = "2"

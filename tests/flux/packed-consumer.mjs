@@ -578,6 +578,40 @@ async function verifyInterceptorObjects(options, count) {
   }
 }
 
+async function verifyPlainGetLifetime(options, count) {
+  for (const tlsProvider of ['aws-lc', 'openssl']) {
+    const timed = createFluxClient({ ...options, tlsProvider, totalTimeoutMs: 250 });
+    const closing = createFluxClient({ ...options, tlsProvider, maxInFlight: 2 });
+    try {
+      assert.equal((await timed.request('/ok')).text(), 'flux ok');
+      await Promise.all([
+        assert.rejects(timed.request('/stall'), { code: 'TIMEOUT', mayHaveExecuted: false }),
+        assert.rejects(timed.request('/ok'), { code: 'RESOURCE_LIMIT' }),
+        assert.rejects(timed.fetch('/ok'), { code: 'RESOURCE_LIMIT' }),
+      ]);
+      assert.equal((await timed.request('/ok')).text(), 'flux ok');
+
+      const before = await count('/stall-body');
+      const abort = { code: 'ABORTED', mayHaveExecuted: false };
+      await Promise.all([
+        assert.rejects(closing.request('/stall?first'), abort),
+        assert.rejects(closing.request('/stall?second'), abort),
+        (async () => {
+          try {
+            await waitForFixtureCount(count, '/stall-body', before + 2);
+          } finally {
+            closing.close();
+          }
+        })(),
+      ]);
+      await assert.rejects(closing.request('/ok'), abort);
+    } finally {
+      timed.close();
+      closing.close();
+    }
+  }
+}
+
 async function verifyDirectRequest(options, client, count) {
   const requestDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Request');
   const headersDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Headers');
@@ -856,6 +890,7 @@ async function verify({ protocol, origin, caPem }) {
     await verifyClusterInterceptors(options, count);
     await verifyInterceptorObjects(options, count);
     await verifyDirectRequest(options, client, count);
+    await verifyPlainGetLifetime(options, count);
     await verifyDirectCluster(options, count);
     await verifyTlsProviders(options, protocol);
   } finally {

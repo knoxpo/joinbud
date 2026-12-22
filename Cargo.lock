@@ -969,6 +969,7 @@ dependencies = [
  "napi-build",
  "napi-derive",
  "openssl-sys",
+ "tokio",
 ]
 
 [[package]]

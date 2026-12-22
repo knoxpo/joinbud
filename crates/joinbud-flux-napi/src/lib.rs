@@ -1,10 +1,11 @@
 use std::sync::Arc;
 #[cfg(feature = "openssl")]
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use joinbud_flux::{
-    Bytes, CancellationToken, FluxClient, FluxConfig, FluxError, Request, TlsProvider,
+    Bytes, CancellationToken, FluxClient, FluxConfig, FluxError, FluxErrorKind, Request, Response,
+    TlsProvider,
 };
 use napi::bindgen_prelude::{Buffer, Env, Error, PromiseRaw, Result, Status};
 use napi_derive::napi;
@@ -92,6 +93,7 @@ impl Default for NativeCancellation {
 #[napi]
 pub struct NativeClient {
     client: Option<Arc<FluxClient>>,
+    lifetime: CancellationToken,
     max_request_bytes: u32,
     max_in_flight: u32,
     total_timeout_ms: u32,
@@ -146,6 +148,7 @@ impl NativeClient {
         let client = FluxClient::new(config).map_err(invalid_config)?;
         Ok(Self {
             client: Some(Arc::new(client)),
+            lifetime: CancellationToken::new(),
             max_request_bytes,
             max_in_flight,
             total_timeout_ms,
@@ -169,6 +172,7 @@ impl NativeClient {
 
     #[napi]
     pub fn close(&mut self) {
+        self.lifetime.cancel();
         self.client.take();
     }
 
@@ -179,18 +183,13 @@ impl NativeClient {
         request: NativeRequest,
         cancellation: &NativeCancellation,
     ) -> Result<PromiseRaw<'env, NativeOutcome>> {
-        let client = self
-            .client
-            .as_ref()
-            .cloned()
-            .ok_or_else(|| Error::new(Status::Closing, "Flux client is closed"))?;
+        let client = self.open_client()?;
         if request.body.len() > self.max_request_bytes as usize {
             return Err(Error::new(
                 Status::InvalidArg,
                 "Flux request body exceeds its byte limit",
             ));
         }
-        let cancel = cancellation.token.clone();
         let mut builder = Request::builder()
             .method(request.method.as_str())
             .uri(request.url);
@@ -199,47 +198,115 @@ impl NativeClient {
         }
         let request = builder
             .body(Bytes::copy_from_slice(&request.body))
-            .map_err(|_| Error::new(Status::InvalidArg, "Invalid Flux request"))?;
+            .map_err(|_| invalid_request())?;
+        let cancel = cancellation.token.clone();
+        env.spawn_future(
+            async move { Ok(native_outcome(client.send_buffered(request, cancel).await)) },
+        )
+    }
+
+    #[napi]
+    pub fn send_get<'env>(
+        &self,
+        env: &'env Env,
+        url: String,
+    ) -> Result<PromiseRaw<'env, NativeOutcome>> {
+        let deadline = Instant::now() + Duration::from_millis(self.total_timeout_ms.into());
+        let client = self.open_client()?;
+        let cancel = self.lifetime.clone();
+        let request = Request::builder()
+            .method("GET")
+            .uri(url)
+            .body(Bytes::new())
+            .map_err(|_| invalid_request())?;
         env.spawn_future(async move {
-            let outcome = match client.send_buffered(request, cancel).await {
-                Ok(response) => {
-                    let (parts, body) = response.into_parts();
-                    NativeOutcome {
-                        response: Some(NativeResponse {
-                            status: parts.status.as_u16().into(),
-                            headers: parts
-                                .headers
-                                .iter()
-                                .map(|(name, value)| NativeResponseHeader {
-                                    name: name.as_str().to_owned(),
-                                    value: match value.to_str() {
-                                        Ok(text) => text.to_owned(),
-                                        // Web Headers use ByteString and preserve each wire byte.
-                                        Err(_) => value
-                                            .as_bytes()
-                                            .iter()
-                                            .copied()
-                                            .map(char::from)
-                                            .collect(),
-                                    },
-                                })
-                                .collect(),
-                            body: Vec::from(body).into(),
-                        }),
-                        failure: None,
-                    }
-                }
-                Err(error) => NativeOutcome {
-                    response: None,
-                    failure: Some(NativeFailure {
-                        code: error.kind().as_str().to_owned(),
-                        message: error.to_string(),
-                        may_have_executed: error.may_have_executed(),
-                    }),
-                },
-            };
-            Ok(outcome)
+            if cancel.is_cancelled() {
+                return Ok(native_failure(
+                    FluxErrorKind::Aborted,
+                    "Request was cancelled",
+                    false,
+                ));
+            }
+            // A task which starts after its deadline must not begin a network request.
+            if Instant::now() >= deadline {
+                return Ok(get_timed_out());
+            }
+            let result = tokio::time::timeout_at(
+                tokio::time::Instant::from_std(deadline),
+                client.send_buffered(request, cancel),
+            )
+            .await;
+            Ok(match result {
+                Ok(result) if Instant::now() < deadline => native_outcome(result),
+                _ => get_timed_out(),
+            })
         })
+    }
+}
+
+fn invalid_request() -> Error {
+    Error::new(Status::InvalidArg, "Invalid Flux request")
+}
+
+impl NativeClient {
+    fn open_client(&self) -> Result<Arc<FluxClient>> {
+        self.client
+            .as_ref()
+            .cloned()
+            .ok_or_else(|| Error::new(Status::Closing, "Flux client is closed"))
+    }
+}
+
+fn native_failure(
+    kind: FluxErrorKind,
+    message: impl Into<String>,
+    may_have_executed: bool,
+) -> NativeOutcome {
+    NativeOutcome {
+        response: None,
+        failure: Some(NativeFailure {
+            code: kind.as_str().to_owned(),
+            message: message.into(),
+            may_have_executed,
+        }),
+    }
+}
+
+fn get_timed_out() -> NativeOutcome {
+    native_failure(
+        FluxErrorKind::Timeout,
+        "Flux request exceeded its deadline",
+        false,
+    )
+}
+
+fn native_outcome(result: std::result::Result<Response<Bytes>, FluxError>) -> NativeOutcome {
+    match result {
+        Ok(response) => {
+            let (parts, body) = response.into_parts();
+            NativeOutcome {
+                response: Some(NativeResponse {
+                    status: parts.status.as_u16().into(),
+                    headers: parts
+                        .headers
+                        .iter()
+                        .map(|(name, value)| NativeResponseHeader {
+                            name: name.as_str().to_owned(),
+                            value: match value.to_str() {
+                                Ok(text) => text.to_owned(),
+                                // Web Headers use ByteString and preserve each wire byte.
+                                Err(_) => {
+                                    value.as_bytes().iter().copied().map(char::from).collect()
+                                }
+                            },
+                        })
+                        .collect(),
+                    body: Vec::from(body).into(),
+                }),
+                failure: None,
+            }
+        }
+        Err(error) => native_failure(error.kind(), error.to_string(), error.may_have_executed()),
     }
 }
 
