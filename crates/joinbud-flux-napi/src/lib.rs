@@ -188,7 +188,7 @@ impl NativeClient {
                                     value: value.as_bytes().to_vec().into(),
                                 })
                                 .collect(),
-                            body: body.to_vec().into(),
+                            body: Vec::from(body).into(),
                         }),
                         failure: None,
                     }

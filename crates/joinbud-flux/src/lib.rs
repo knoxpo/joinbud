@@ -255,11 +255,22 @@ impl FluxClient {
         cancel: CancellationToken,
     ) -> Result<Response<Bytes>, FluxError> {
         let mut result = self.send(request, cancel).await?;
-        let mut body = BytesMut::new();
-        while let Some(chunk) = result.next_chunk().await? {
-            body.extend_from_slice(&chunk);
-        }
-        let mut response = Response::new(body.freeze());
+        let body = if let Some(first) = result.next_chunk().await? {
+            if let Some(second) = result.next_chunk().await? {
+                let mut buffer = BytesMut::with_capacity(first.len() + second.len());
+                buffer.extend_from_slice(&first);
+                buffer.extend_from_slice(&second);
+                while let Some(chunk) = result.next_chunk().await? {
+                    buffer.extend_from_slice(&chunk);
+                }
+                buffer.freeze()
+            } else {
+                first
+            }
+        } else {
+            Bytes::new()
+        };
+        let mut response = Response::new(body);
         *response.status_mut() = result.status;
         *response.version_mut() = result.version;
         *response.headers_mut() = result.headers;

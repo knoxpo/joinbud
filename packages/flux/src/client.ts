@@ -77,7 +77,7 @@ interface NativeCancellation {
 interface NativeResponse {
   status: number;
   headers: NativeHeader[];
-  body: Buffer;
+  body: Buffer<ArrayBuffer>;
 }
 
 interface NativeClient {
@@ -109,6 +109,7 @@ interface InterceptedCall {
 type Dispatch = (request: Request, call: InterceptedCall) => Promise<Response>;
 
 const require = createRequire(import.meta.url);
+const emptyBody = Buffer.alloc(0);
 const numericOptions = [
   'connectTimeoutMs',
   'readTimeoutMs',
@@ -189,7 +190,7 @@ async function readRequestBody(
   signal: AbortSignal,
   checkDeadline: () => void,
 ): Promise<Buffer> {
-  if (!request.body) return Buffer.alloc(0);
+  if (!request.body) return emptyBody;
   if (request.bodyUsed || request.body.locked) {
     throw new FluxError('INVALID_REQUEST', 'Flux requires an unread request body');
   }
@@ -199,7 +200,7 @@ async function readRequestBody(
   };
   signal.addEventListener('abort', stop, { once: true });
   try {
-    let buffer = Buffer.alloc(0);
+    let buffer = emptyBody;
     let length = 0;
     for (;;) {
       const { value, done } = await reader.read();
@@ -248,7 +249,7 @@ function makeResponse(
     for (const header of response.headers)
       headers.append(header.name, header.value.toString('latin1'));
     const bodyless = method === 'HEAD' || [204, 205, 304].includes(response.status);
-    return new Response(bodyless ? null : new Uint8Array(response.body), {
+    return new Response(bodyless ? null : response.body, {
       status: response.status,
       headers,
     });
@@ -322,6 +323,7 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
     );
   }
   const origin = new URL(transportOptions.origin).origin;
+  const { maxInFlight, maxRequestBytes, totalTimeoutMs } = native;
   const credentials = new Request(origin).credentials;
   const lifetime = new AbortController();
   let active = 0;
@@ -334,14 +336,14 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
   }
 
   async function dispatch(request: Request, call?: InterceptedCall): Promise<Response> {
-    if (active >= native.maxInFlight) {
+    if (active >= maxInFlight) {
       throw new FluxError('RESOURCE_LIMIT', 'Flux request concurrency limit reached');
     }
     active += 1;
     const cancellation = new addon.NativeCancellation();
     const timeout = new AbortController();
-    const expiresAt = performance.now() + native.totalTimeoutMs;
-    const timer = setTimeout(() => timeout.abort(), native.totalTimeoutMs);
+    const expiresAt = performance.now() + totalTimeoutMs;
+    const timer = setTimeout(() => timeout.abort(), totalTimeoutMs);
     const signal = AbortSignal.any([
       request.signal,
       call?.callerSignal ?? request.signal,
@@ -359,7 +361,10 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
     const mayHaveExecuted = !isSafeMethod(request.method);
     if (call) call.mayHaveExecuted = mayHaveExecuted;
     try {
-      const body = await readRequestBody(request, native.maxRequestBytes, signal, checkDeadline);
+      const body =
+        request.body === null && (request.method === 'GET' || request.method === 'HEAD')
+          ? emptyBody
+          : await readRequestBody(request, maxRequestBytes, signal, checkDeadline);
       checkDeadline();
       const headers = requestHeaders(request.headers);
       let pending: ReturnType<NativeClient['send']>;
