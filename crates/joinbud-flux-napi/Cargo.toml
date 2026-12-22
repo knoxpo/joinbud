@@ -1,0 +1,16 @@
+[package]
+name = "joinbud-flux-napi"
+version = "0.4.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+joinbud-flux = { path = "../joinbud-flux" }
+napi = { version = "3", default-features = false, features = ["async", "tokio_time"] }
+napi-derive = "3"
+
+[build-dependencies]
+napi-build = "2"
