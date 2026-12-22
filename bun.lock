@@ -358,6 +358,13 @@
       "name": "@joinbud/features",
       "version": "0.4.0",
     },
+    "packages/features-server": {
+      "name": "@joinbud/features-server",
+      "version": "0.4.0",
+      "dependencies": {
+        "@joinbud/features": "workspace:*",
+      },
+    },
     "packages/forms": {
       "name": "@joinbud/forms",
       "version": "0.4.0",
@@ -816,6 +823,8 @@
     "@joinbud/docs": ["@joinbud/docs@workspace:apps/docs"],
 
     "@joinbud/features": ["@joinbud/features@workspace:packages/features"],
+
+    "@joinbud/features-server": ["@joinbud/features-server@workspace:packages/features-server"],
 
     "@joinbud/forms": ["@joinbud/forms@workspace:packages/forms"],
 

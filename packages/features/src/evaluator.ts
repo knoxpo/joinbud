@@ -48,10 +48,19 @@ export type DecisionReason =
   | 'incompatible-client'
   | 'prerequisite'
   | 'conflict'
-  | 'unknown-feature';
+  | 'unknown-feature'
+  /** A server decided it, and this client only shows the result. */
+  | 'projected';
 
 /** Who determined a decision. */
-export type DecisionSource = 'definition' | 'build' | 'host' | 'policy' | 'tenant' | 'user';
+export type DecisionSource =
+  | 'definition'
+  | 'build'
+  | 'host'
+  | 'policy'
+  | 'tenant'
+  | 'user'
+  | 'server';
 
 /**
  * Immutable result of evaluating one feature.

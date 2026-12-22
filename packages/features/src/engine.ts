@@ -12,6 +12,7 @@ import {
   spread,
   text,
 } from './definitions.js';
+import { createDelivery } from './delivery.js';
 import {
   type Decision,
   type EvaluationContext,
@@ -76,14 +77,13 @@ export interface ScopeOptions {
 }
 
 /**
- * Evaluates features for one context.
+ * Reads and observes decisions. Scopes and hydrated features have these methods, so framework
+ * adapters and feature modules accept either.
  * @typeParam D - Feature definitions.
  */
-export interface FeatureScope<D extends FeatureMap = FeatureMap> {
-  /** Context in effect. */
-  readonly context: EvaluationContext;
-  /** Preferences in effect, including ignored ones. */
-  readonly preferences: { readonly [key: string]: JsonValue };
+export interface FeatureReader<D extends FeatureMap = FeatureMap> {
+  /** Definitions of the features. */
+  readonly manifest: FeatureManifest<D>;
   /**
    * Whether a Boolean feature is available and true.
    * @typeParam K - Feature key.
@@ -113,6 +113,36 @@ export interface FeatureScope<D extends FeatureMap = FeatureMap> {
    */
   evaluate<K extends keyof D & string>(key: K): Decision<FeatureValue<D[K]>>;
   /**
+   * Decision whose identity changes only when value or availability changes. Its revision may
+   * therefore lag. Keeps working after disposal, so a final render does not fail.
+   * @typeParam K - Feature key.
+   * @param key - Feature key.
+   * @returns A stable frozen decision.
+   */
+  getSnapshot<K extends keyof D & string>(key: K): Decision<FeatureValue<D[K]>>;
+  /**
+   * Observe changes of value or availability. Not called initially.
+   * @typeParam K - Feature key.
+   * @param key - Feature key.
+   * @param listener - Receives the new decision after the whole change is in effect.
+   * @returns Stops observing. Safe to call twice.
+   */
+  subscribe<K extends keyof D & string>(
+    key: K,
+    listener: (decision: Decision<FeatureValue<D[K]>>) => void,
+  ): () => void;
+}
+
+/**
+ * Evaluates features for one context.
+ * @typeParam D - Feature definitions.
+ */
+export interface FeatureScope<D extends FeatureMap = FeatureMap> extends FeatureReader<D> {
+  /** Context in effect. */
+  readonly context: EvaluationContext;
+  /** Preferences in effect, including ignored ones. */
+  readonly preferences: { readonly [key: string]: JsonValue };
+  /**
    * Decide several features at one revision and time.
    * @typeParam K - Feature keys.
    * @param keys - Feature keys.
@@ -135,25 +165,6 @@ export interface FeatureScope<D extends FeatureMap = FeatureMap> {
    */
   explain<K extends keyof D & string>(key: K): Explanation;
   /**
-   * Decision whose identity changes only when value or availability changes. Its revision may
-   * therefore lag. Keeps working after disposal, so a final render does not fail.
-   * @typeParam K - Feature key.
-   * @param key - Feature key.
-   * @returns A stable frozen decision.
-   */
-  getSnapshot<K extends keyof D & string>(key: K): Decision<FeatureValue<D[K]>>;
-  /**
-   * Observe changes of value or availability. Not called initially.
-   * @typeParam K - Feature key.
-   * @param key - Feature key.
-   * @param listener - Receives the new decision after the whole change is in effect.
-   * @returns Stops observing. Safe to call twice.
-   */
-  subscribe<K extends keyof D & string>(
-    key: K,
-    listener: (decision: Decision<FeatureValue<D[K]>>) => void,
-  ): () => void;
-  /**
    * Replace the context.
    * @param context - New context, for the same environment.
    */
@@ -170,6 +181,12 @@ export interface FeatureScope<D extends FeatureMap = FeatureMap> {
    * @returns Whether the choice took effect, and why not.
    */
   setPreference(key: string, value: JsonValue | undefined): PreferenceResult;
+  /**
+   * Replace all preferences, for example when stored ones arrive. Like those given to
+   * `scope()`, they are not tested: ineligible ones are kept but ignored.
+   * @param preferences - Stored user preferences by feature key.
+   */
+  replacePreferences(preferences: { readonly [key: string]: JsonValue }): void;
   /** Drop subscriptions. Later evaluation throws; {@link FeatureScope.getSnapshot} still works. */
   dispose(): void;
 }
@@ -323,11 +340,7 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
       'overrides-forbidden',
       'Overrides need a development, local or test environment',
     );
-  const surface = (error: unknown) => {
-    void Promise.reject(error);
-  };
-  const { onError = surface } = options;
-
+  const manifest = graph.manifest as FeatureManifest<D>;
   let state: State = {
     tenants: new Map(),
     floors: new Map(),
@@ -342,29 +355,7 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
 
   // Deliveries wait until every affected decision is known, and a change made by a listener
   // is delivered after the current round, so listeners always see changes in commit order.
-  const queue: (() => void)[] = [];
-  let delivering = false;
-  const deliver = (jobs: (() => void)[]) => {
-    for (const job of jobs) queue.push(job);
-    if (delivering) return;
-    delivering = true;
-    try {
-      for (let job = queue.shift(); job; job = queue.shift()) {
-        try {
-          job();
-        } catch (error) {
-          try {
-            onError(error);
-          } catch (failure) {
-            surface(failure);
-          }
-        }
-      }
-    } finally {
-      delivering = false;
-    }
-  };
-
+  const deliver = createDelivery(options.onError);
   const commit = (next: State, affected?: ReadonlySet<number>) => {
     state = next;
     deliver([...observers].flatMap((observer) => observer.collect(affected)));
@@ -506,6 +497,7 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
     type Loose = any;
 
     const scope: FeatureScope<D> = {
+      manifest,
       get context() {
         return context;
       },
@@ -600,6 +592,12 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
       refreshTime(nowMs) {
         scope.updateContext({ ...context, nowMs });
       },
+      replacePreferences(next) {
+        open();
+        preferences = plain(next, 'preferences');
+        version++;
+        refresh();
+      },
       setPreference(key, value) {
         open();
         const i = graph.index.get(key);
@@ -658,7 +656,7 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
       );
   }
   return Object.freeze({
-    manifest: graph.manifest as FeatureManifest<D>,
+    manifest,
     get config() {
       return state.config;
     },

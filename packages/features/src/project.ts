@@ -28,6 +28,8 @@ export type ApplyResult =
       readonly code: 'invalid' | 'scope-mismatch' | 'stale-revision';
       /** Problems found, when the configuration is invalid. */
       readonly issues: readonly Issue[];
+      /** Revision in effect instead, when a stale one was refused. */
+      readonly revision?: number;
     };
 
 /** One tenant's configuration in effect. */
@@ -213,7 +215,7 @@ export function configured(id: string): Project {
     policies,
     admit(graph, environment, read, input, tenantId) {
       const refuse = (
-        code: 'invalid' | 'scope-mismatch' | 'stale-revision',
+        code: 'invalid' | 'scope-mismatch',
         issues: readonly Issue[] = [],
       ): Change => ({ result: { ok: false, code, issues } });
       const checked = checkConfig(input, graph, tenantId !== undefined);
@@ -231,7 +233,10 @@ export function configured(id: string): Project {
       const old = 'tenantId' in config ? tenant?.config : state.config;
       // A forgotten tenant's last revision may be loaded again, but nothing older.
       const floor = old ? old.revision + 1 : tenantId && state.floors.get(tenantId);
-      if (floor && config.revision < floor) return refuse('stale-revision');
+      if (floor && config.revision < floor)
+        return {
+          result: { ok: false, code: 'stale-revision', issues: [], revision: old?.revision },
+        };
       const changed = difference(
         graph,
         old?.features as unknown as JsonObject,

@@ -52,6 +52,10 @@ try {
     `import { configured, createFeatures, defineFeatures } from '@joinbud/features';
 import { parseConfig } from '@joinbud/features/schema';
 import { createTestFeatures } from '@joinbud/features/testing';
+import { featureModule } from '@joinbud/features/orchestration';
+import { connect } from '@joinbud/features/providers';
+import { listLabs } from '@joinbud/features/labs';
+import { hydrateFeatures } from '@joinbud/features/hydration';
 
 const definitions = defineFeatures({
   'app.export': { kind: 'boolean', default: false, safeDefault: false },
@@ -85,8 +89,16 @@ const results = [
   engine.scope(context).isEnabled('app.export'),
   forced.scope.variant('app.home'),
   typeof missing,
+  listLabs(engine.scope(context)).length,
+  typeof hydrateFeatures,
 ];
-if (results.join() !== 'false,classic,true,modern,function') throw new Error(results.join());
+if (results.join() !== 'false,classic,true,modern,function,0,function') throw new Error(results.join());
+const module = featureModule(local, 'app.home', { variants: { classic: () => 1, modern: () => 2 } });
+if ((await module.load()).implementation !== 1) throw new Error('module');
+const connection = connect(engine, { load: async () => ({ ...parsed.value, revision: 2 }) });
+await connection.settled;
+if (connection.status.revision !== 2) throw new Error('provider');
+await connection.close();
 `,
   );
   const compile = (module: string, resolution: string) =>

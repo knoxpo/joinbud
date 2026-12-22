@@ -135,14 +135,14 @@ This is not cryptographic. A rollout must not be used as an access control.
 
 ## 9. Decisions
 
-| Field              | Meaning                                                                    |
-| ------------------ | -------------------------------------------------------------------------- |
-| `status`           | `resolved`, `fallback`, `unavailable`, or `error` for an undefined feature |
-| `available`        | true for `resolved` and `fallback`                                         |
-| `reason`, `source` | from the tables above; `incompatible-variant` has source `definition`      |
-| `revision`         | project revision in effect, 0 before the first                             |
-| `tenantRevision`   | tenant revision in effect, when there is one                               |
-| `ruleId`           | the rule that supplied the value                                           |
+| Field              | Meaning                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`           | `resolved`, `fallback`, `unavailable`, or `error` for an undefined feature                                                                      |
+| `available`        | true for `resolved` and `fallback`                                                                                                              |
+| `reason`, `source` | from the tables above; `incompatible-variant` has source `definition`; a client that shows a server's decision reports `projected` and `server` |
+| `revision`         | project revision in effect, 0 before the first                                                                                                  |
+| `tenantRevision`   | tenant revision in effect, when there is one                                                                                                    |
+| `ruleId`           | the rule that supplied the value                                                                                                                |
 
 Denials have source `policy`, except `tenant-denied` and an expired tenant configuration (`tenant`), and `not-ready`, `incompatible-client`, `prerequisite` and `conflict` (`definition`).
 

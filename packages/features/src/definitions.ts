@@ -434,7 +434,7 @@ export const oneOf =
   (value, path, check) => {
     if (typeof value !== 'string' || !accepted.includes(value)) check.report(path, 'invalid-value');
   };
-const listOf =
+export const listOf =
   (item: FieldCheck): FieldCheck =>
   (value, path, check) => {
     if (!Array.isArray(value)) return check.report(path, 'type');
@@ -449,7 +449,7 @@ const shaped =
   (value, path, check) =>
     void checkShape(value, path, shape, check);
 /** An object with any field names. */
-const recordOf =
+export const recordOf =
   (item: FieldCheck): FieldCheck =>
   (value, path, check) => {
     if (!isObject(value)) return check.report(path, 'type');

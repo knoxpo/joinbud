@@ -48,6 +48,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [35](ADR-35-features-standalone-engine.md)             | Standalone feature engine                                             | Accepted (core)                         |
 | [36](ADR-36-features-bucketing.md)                     | Rollout bucketing                                                     | Accepted                                |
 | [37](ADR-37-features-invalidation.md)                  | Feature caching, conflicts and notification                           | Accepted                                |
+| [38](ADR-38-features-delivery.md)                      | Feature providers, modules and projections                            | Accepted                                |
 
 ## Changing a decision
 

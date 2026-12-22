@@ -35,6 +35,13 @@ features.apply(await loadConfiguration());
 - The engine reads no clock. Call `scope.refreshTime(Date.now())` when a window or an expiry may have passed.
 - A rollout is not an access control. Authorize on the server.
 
-`@joinbud/features/schema` parses and validates untrusted JSON. `@joinbud/features/testing` creates isolated engines with forced values.
+| Entry                             | Use                                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@joinbud/features/providers`     | Keep an engine supplied from HTTP, a push channel or your own source, with retries, a cache and a status |
+| `@joinbud/features/orchestration` | Load only the implementation a feature selects, and replace it safely                                    |
+| `@joinbud/features/labs`          | List what a user may try, and store their choices                                                        |
+| `@joinbud/features/hydration`     | Start a client from the decisions a server made                                                          |
+| `@joinbud/features/schema`        | Parse and validate untrusted JSON                                                                        |
+| `@joinbud/features/testing`       | Isolated engines with forced values                                                                      |
 
 Behavior is defined by [the specification](https://github.com/knoxpo/joinbud/blob/main/spec/features/v1/semantics.md).

@@ -55,6 +55,7 @@ export {
 export {
   createFeatures,
   type Explanation,
+  type FeatureReader,
   type FeatureScope,
   type Features,
   type FeaturesOptions,

@@ -217,6 +217,7 @@ export type FeaturesErrorCode =
   | 'unknown-feature'
   | 'wrong-kind'
   | 'load-failed'
+  | 'invalid-projection'
   | 'disposed';
 
 /** Failure raised for a programming or validation error. */
