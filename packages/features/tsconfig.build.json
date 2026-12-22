@@ -19,6 +19,7 @@
     "src/orchestration.ts",
     "src/providers.ts",
     "src/hydration.ts",
-    "src/analysis.ts"
+    "src/analysis.ts",
+    "src/build.ts"
   ]
 }

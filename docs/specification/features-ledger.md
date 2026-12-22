@@ -2,7 +2,7 @@
 
 Maps each goal and acceptance criterion of the JoinBud Features PRD to the check that proves it. A phase closes only when every row it owns names a passing check. Test names refer to `packages/features/src/features.test.ts` unless noted.
 
-Decisions: [ADR-35](../decisions/ADR-35-features-standalone-engine.md), [ADR-36](../decisions/ADR-36-features-bucketing.md), [ADR-37](../decisions/ADR-37-features-invalidation.md), [ADR-38](../decisions/ADR-38-features-delivery.md), [ADR-39](../decisions/ADR-39-features-integrations.md), [ADR-40](../decisions/ADR-40-features-control-plane.md). Behavior: [semantics](../../spec/features/v1/semantics.md).
+Decisions: [ADR-35](../decisions/ADR-35-features-standalone-engine.md), [ADR-36](../decisions/ADR-36-features-bucketing.md), [ADR-37](../decisions/ADR-37-features-invalidation.md), [ADR-38](../decisions/ADR-38-features-delivery.md), [ADR-39](../decisions/ADR-39-features-integrations.md), [ADR-40](../decisions/ADR-40-features-control-plane.md), [ADR-41](../decisions/ADR-41-features-build-exclusion.md). Behavior: [semantics](../../spec/features/v1/semantics.md).
 
 ## Acceptance criteria
 
@@ -21,7 +21,7 @@ Decisions: [ADR-35](../decisions/ADR-35-features-standalone-engine.md), [ADR-36]
 | A-11 | Failure behavior                  | A-11, also in `runtime.test.ts`; expiry and identity cases in the fixtures                      | pass          |
 | A-12 | Framework integration             | `scripts/features/browser.ts`; unit tests of each adapter package                               | pass          |
 | A-13 | Governance                        | A-13 in `packages/features-server/src/control.test.ts`; `analysis.test.ts`                      | pass          |
-| A-14 | Static exclusion                  |                                                                                                 | open, phase 7 |
+| A-14 | Static exclusion                  | `tests/features-build.test.ts` with Vite and Bun; `build.test.ts`                               | pass          |
 | A-15 | Budgets and benchmarks            | A-15 for size; `benchmarks/features/results/evaluate.json`, checked by `benchmarks/archived.ts` | pass          |
 | A-16 | Cross-language conformance        |                                                                                                 | open, phase 7 |
 

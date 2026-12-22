@@ -51,6 +51,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [38](ADR-38-features-delivery.md)                      | Feature providers, modules and projections                            | Accepted                                |
 | [39](ADR-39-features-integrations.md)                  | Feature integrations with frameworks, router, DI and OpenFeature      | Accepted                                |
 | [40](ADR-40-features-control-plane.md)                 | Feature control plane                                                 | Accepted                                |
+| [41](ADR-41-features-build-exclusion.md)               | Build-time exclusion of feature implementations                       | Accepted                                |
 
 ## Changing a decision
 
