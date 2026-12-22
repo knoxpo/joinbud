@@ -164,9 +164,11 @@ export interface AdminClient {
    * @param id - Draft.
    * @param atMs - Time in Unix milliseconds, or undefined to cancel.
    * @param reason - Reason for the audit log.
+   * @param digest - Digest of the content you saw. Without it, other content that is approved
+   * later is published.
    * @returns The changed draft.
    */
-  schedule(id: string, atMs: number | undefined, reason: string): Promise<Draft>;
+  schedule(id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;
   /**
    * Close a draft without publishing it.
    * @param id - Draft.
@@ -271,7 +273,8 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     approve: async (id, digest, note) => post(`drafts/${segment(id)}/approve`, { digest, note }),
     publish: async (id, expectedRevision, reason, digest) =>
       post(`drafts/${segment(id)}/publish`, { expectedRevision, reason, digest }),
-    schedule: async (id, atMs, reason) => post(`drafts/${segment(id)}/schedule`, { atMs, reason }),
+    schedule: async (id, atMs, reason, digest) =>
+      post(`drafts/${segment(id)}/schedule`, { atMs, reason, digest }),
     archiveDraft: async (id) => post(`drafts/${segment(id)}/archive`),
     rollback: async (to, expectedRevision, reason) =>
       post('rollback', { to, expectedRevision, reason }),

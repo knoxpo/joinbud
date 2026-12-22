@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { hydrateFeatures } from './hydration.js';
 import { configured, createFeatures, defineFeatures, type FeatureScope } from './index.js';
 import { choosePreference, listLabs, mergePreferences, prunePreferences } from './labs.js';
 import { activateFeature, featureModule, trackExposure } from './orchestration.js';
@@ -200,6 +201,31 @@ describe('module selection', () => {
     scope.dispose();
     slow.resolve('modern');
     expect(loading).rejects.toThrow('disposed');
+  });
+  test('a load rejects when hydrated features are disposed before it ends', async () => {
+    const hydrated = hydrateFeatures(
+      definitions,
+      {
+        format: 'joinbud-features-projection',
+        schemaVersion: 1,
+        manifestId: 'default',
+        environment: 'production',
+        revision: 1,
+        nowMs: 0,
+        decisions: { old: { value: true, status: 'resolved' } },
+      },
+      { environment: 'production' },
+    );
+    const slow = deferred<string>();
+    const module = featureModule(hydrated, 'old', {
+      variants: { on: () => slow.promise, off: () => 'off' },
+    });
+    const loading = module.load();
+    await settle();
+    hydrated.dispose();
+    slow.resolve('on');
+    await expect(loading).rejects.toThrow('disposed');
+    expect(hydrated.getSnapshot('old').value).toBe(true);
   });
   test('types: a loader that the build may leave out keeps its type', async () => {
     const { scope } = scopeOf('modern');

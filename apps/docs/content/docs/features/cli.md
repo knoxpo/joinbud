@@ -188,7 +188,7 @@ Prints the manifest as canonical JSON: sorted fields and no spaces, so the same 
 
 ## In continuous integration
 
-Check every change to a draft before it is merged. This script fails for an invalid draft, and for one that moves people who already have a value:
+Check every change to a draft before it is merged. This script fails for an invalid draft, and for a changed rollout that moves people who already have a value:
 
 ```sh
 set -e
@@ -199,7 +199,9 @@ jq -e '[.changes[].warnings[]] | length == 0' diff.json
 
 A `.ts` or `.js` manifest from a pull request is code that this job runs. Give the job no secrets and no right to publish, or check a JSON manifest.
 
-`jq` is a separate tool. Leave out the last line if such changes are normal for you, and show the output of `diff` or `simulate` to the reviewer instead.
+The last line sees rollouts only. A changed `assign`, condition, plain rule, eligibility or kill switch gives no warning, even when it takes a feature from everyone. Show the reviewer the output of `diff`, and that of `simulate` for contexts that matter to you.
+
+`jq` is a separate tool. Leave out the last line if such changes are normal for you.
 
 To publish from a pipeline, keep the published file and its history in a place that lasts, such as a mounted directory or a repository to which the job commits both. Pass the revision that the reviewer saw as `--expect`, not one that the job reads just before, or the check protects nothing. Allow one publishing job at a time: the lock works only between processes that see the same file system.
 

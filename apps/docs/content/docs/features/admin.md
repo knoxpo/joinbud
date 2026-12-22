@@ -24,7 +24,7 @@ The client has one method for each route. Most have the name and the arguments o
 
 `config`, `clientConfig`, `manifest`, `revisions`, `revision`, `drafts`, `draft`, `audit`, `verifyAudit` and `propagation` read. `createDraft`, `updateDraft`, `validate`, `simulate`, `approve`, `publish`, `schedule`, `archiveDraft`, `rollback`, `emergency` and `report` do what their names say.
 
-Pass `createDraft` and `updateDraft` the `contentRevision` your policies were made from, and `publish` the `digest` you looked at, as above. The server then answers `conflict` when somebody published or changed something in between. Without these arguments, a draft can undo a publication, and approved content that you have not seen can be published.
+Pass `createDraft` and `updateDraft` the `contentRevision` your policies were made from, and `publish` and `schedule` the `digest` you looked at, as above. The server then answers `conflict` when somebody published or changed something in between. Without these arguments, a draft can undo a publication, and approved content that you have not seen can be published.
 
 ## Errors
 

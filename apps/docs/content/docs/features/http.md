@@ -34,29 +34,29 @@ If callers sign in with cookies, also **check the `Origin` header** in `authenti
 
 All paths start with `<basePath>/projects/<project>/environments/<environment>/`, followed by `tenants/<tenant>/` for a tenant scope. Encode each part, for example with `encodeURIComponent`.
 
-| Route                       | Permission  | Body or query                                     | Answer                            |
-| --------------------------- | ----------- | ------------------------------------------------- | --------------------------------- |
-| `GET manifest`              | `read`      |                                                   | Definitions                       |
-| `GET config`                | `read`      |                                                   | Newest configuration              |
-| `GET client-config`         | `client`    |                                                   | Its part for clients              |
-| `GET revisions`             | `read`      | `?before=<revision>`                              | Up to 100 revisions, newest first |
-| `GET revisions/<revision>`  | `read`      |                                                   | One revision                      |
-| `GET audit`                 | `audit`     | `?after=<seq>`; without it, the newest            | Up to 100 entries, oldest first   |
-| `GET audit/verification`    | `audit`     |                                                   | Result of checking the log        |
-| `GET propagation`           | `read`      | `?periodMs=<ms>`                                  | Counts of client reports          |
-| `GET drafts`                | `read`      |                                                   | Open drafts                       |
-| `POST drafts`               | `draft`     | `features`, optional `base`                       | The new draft                     |
-| `GET drafts/<id>`           | `read`      |                                                   | One draft                         |
-| `PUT drafts/<id>`           | `draft`     | `digest`, `features`, optional `base`             | The changed draft                 |
-| `POST drafts/<id>/validate` | `read`      | `{}`                                              | Problems and differences          |
-| `POST drafts/<id>/simulate` | `simulate`  | `contexts`                                        | Decisions that would change       |
-| `POST drafts/<id>/approve`  | `approve`   | `digest`, optional `note`                         | The approved draft                |
-| `POST drafts/<id>/publish`  | `publish`   | `expectedRevision`, `reason`, optional `digest`   | The new revision and `issues`     |
-| `POST drafts/<id>/schedule` | `publish`   | `reason`, `atMs`; without `atMs` it cancels       | The changed draft                 |
-| `POST drafts/<id>/archive`  | `draft`     | `{}`                                              | The closed draft                  |
-| `POST rollback`             | `rollback`  | `to`, `expectedRevision`, `reason`                | The new revision and `issues`     |
-| `POST emergency`            | `emergency` | `feature`, `killed`, `reason`, optional `untilMs` | The new revision and `issues`     |
-| `POST reports`              | `report`    | `client`, `state`, optional `revision`            | 204, empty                        |
+| Route                       | Permission  | Body or query                                                  | Answer                            |
+| --------------------------- | ----------- | -------------------------------------------------------------- | --------------------------------- |
+| `GET manifest`              | `read`      |                                                                | Definitions                       |
+| `GET config`                | `read`      |                                                                | Newest configuration              |
+| `GET client-config`         | `client`    |                                                                | Its part for clients              |
+| `GET revisions`             | `read`      | `?before=<revision>`                                           | Up to 100 revisions, newest first |
+| `GET revisions/<revision>`  | `read`      |                                                                | One revision                      |
+| `GET audit`                 | `audit`     | `?after=<seq>`; without it, the newest                         | Up to 100 entries, oldest first   |
+| `GET audit/verification`    | `audit`     |                                                                | Result of checking the log        |
+| `GET propagation`           | `read`      | `?periodMs=<ms>`                                               | Counts of client reports          |
+| `GET drafts`                | `read`      |                                                                | Open drafts                       |
+| `POST drafts`               | `draft`     | `features`, optional `base`                                    | The new draft                     |
+| `GET drafts/<id>`           | `read`      |                                                                | One draft                         |
+| `PUT drafts/<id>`           | `draft`     | `digest`, `features`, optional `base`                          | The changed draft                 |
+| `POST drafts/<id>/validate` | `read`      | `{}`                                                           | Problems and differences          |
+| `POST drafts/<id>/simulate` | `simulate`  | `contexts`                                                     | Decisions that would change       |
+| `POST drafts/<id>/approve`  | `approve`   | `digest`, optional `note`                                      | The approved draft                |
+| `POST drafts/<id>/publish`  | `publish`   | `expectedRevision`, `reason`, optional `digest`                | The new revision and `issues`     |
+| `POST drafts/<id>/schedule` | `publish`   | `reason`, `atMs`, optional `digest`; without `atMs` it cancels | The changed draft                 |
+| `POST drafts/<id>/archive`  | `draft`     | `{}`                                                           | The closed draft                  |
+| `POST rollback`             | `rollback`  | `to`, `expectedRevision`, `reason`                             | The new revision and `issues`     |
+| `POST emergency`            | `emergency` | `feature`, `killed`, `reason`, optional `untilMs`              | The new revision and `issues`     |
+| `POST reports`              | `report`    | `client`, `state`, optional `revision`                         | 204, empty                        |
 
 Every request that is not a `GET` needs a JSON object as its body, even an empty one. `simulate` can need further permissions, see [Permissions and roles](control-plane.md). There is no route for `runDue`: call it in your server.
 

@@ -91,7 +91,7 @@ export const routes: Readonly<Record<string, (call: Call) => Promise<unknown>>> 
   'POST drafts/:id/publish': ({ control, by, scope, id, body }) =>
     control.publish(by, scope, id, body.expectedRevision, body.reason, body.digest),
   'POST drafts/:id/schedule': ({ control, by, scope, id, body }) =>
-    control.schedule(by, scope, id, body.atMs, body.reason),
+    control.schedule(by, scope, id, body.atMs, body.reason, body.digest),
   'POST drafts/:id/archive': ({ control, by, scope, id }) => control.archiveDraft(by, scope, id),
   'POST rollback': ({ control, by, scope, body }) =>
     control.rollback(by, scope, body.to, body.expectedRevision, body.reason),
@@ -219,7 +219,7 @@ export function createFeaturesHandler<Req extends Request = Request>(
         return answer(status, { error: { code, ...(brief.length ? { issues: brief } : {}) } });
       }
       try {
-        onError?.(error);
+        void Promise.resolve(onError?.(error)).catch(() => {});
       } catch {
         // The caller still needs an answer.
       }

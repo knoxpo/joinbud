@@ -35,7 +35,7 @@ A draft holds the **complete** policies of the next revision, not a difference. 
 - `createDraft` refuses content that does not fit the definitions. The error lists each problem with its path.
 - A draft cannot contain `killSwitch` or `killSwitchUntilMs`. Those belong to [emergencies](#emergencies).
 - `validate` checks the draft again, because the definitions may have changed since, and compares it with the newest content. A comparison warns about rollouts whose change moves people who already have a value.
-- `simulate` lists the decisions that would change for up to 100 contexts. It stores nothing.
+- `simulate` lists the decisions that would change for up to 100 contexts. It stores nothing. Published policies that no longer fit the definitions are left out of the comparison.
 - `updateDraft` replaces the content. It needs the `digest` of the content you saw, so that you cannot overwrite what somebody else saved. It removes all approvals and the schedule.
 - `archiveDraft` closes a draft. A scope can hold 100 open ones.
 
@@ -90,6 +90,8 @@ So keep the definition of a killed feature until the builds that contain it are 
 `schedule` plans the publication of a draft. Nothing runs by itself: **your host calls `runDue`** for each scope, from a cron job or a timer. `runDue` publishes the drafts that are due.
 
 ::example features-control-plane#schedule
+
+Like `publish`, `schedule` takes the digest of the content you looked at as an optional last argument.
 
 A schedule is not a permission. When the draft is due, the permission of whoever scheduled it, the approvals and the base are checked again. That check knows only the identifier of the person, so `authorize` must look roles up by `id`. A draft that fails loses its schedule, and the audit log records the attempt as `failed`. `runDue` returns only what it published, so look for such entries. Two cases are easy to miss:
 
@@ -149,7 +151,8 @@ Each entry contains the hash of the one before and of the revision it published.
 
 - changed, missing, reordered and inserted entries,
 - revisions that were changed or have no entry,
-- publications whose content or approvals differ from what was reviewed.
+- publications whose content or approvals differ from what was reviewed, or that an author approved,
+- rollbacks and kill switches that differ from what the log says.
 
 It **cannot** find:
 

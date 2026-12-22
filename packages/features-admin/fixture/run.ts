@@ -213,6 +213,7 @@ await withFixture(
     const tenant = await open('user=olga&tenant=acme');
     await told(tenant, 'Loaded.');
     await tenant.getByText('In a tenant, only drafts can be explored.').waitFor();
+    await tenant.getByRole('combobox', { name: 'Feature' }).selectOption('app.home (kill)');
     await tenant.getByLabel('Reason').fill('Not wanted here');
     await button(tenant, 'Continue').click();
     await button(tenant, 'Kill now').click();
@@ -289,6 +290,117 @@ await withFixture(
     await told(olga, 'Still busy with the previous action.');
     await (await flip('Restore')).getByRole('button', { name: 'Restore now' }).click();
     await told(olga, 'Restored app.home in revision 7.');
+
+    // Emergencies side by side. Each is sent once, and no outcome hides another.
+    const ops = await open('user=olga');
+    await told(ops, 'Loaded.');
+    const region = ops.getByRole('region', { name: 'Emergency' });
+    const step = async (choice: string, name: string) => {
+      await region.getByLabel('Feature').selectOption(choice);
+      await region.getByLabel('Reason').fill(`For ${name}`);
+      await region.getByRole('button', { name: 'Continue' }).click();
+      await region.getByRole('group', { name: `${name}?` }).waitFor();
+    };
+    const before = (await as('olga').revisions())[0]?.revision ?? 0;
+    const waiting: (() => void)[] = [];
+    await ops.route('**/emergency', async (route) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      await route.continue();
+    });
+    const sent = async (count: number) => {
+      for (let tries = 0; waiting.length < count; tries++) {
+        assert(tries < 100, `${count} emergencies sent`);
+        await ops.waitForTimeout(20);
+      }
+    };
+    await step('app.home (kill)', 'Kill app.home');
+    await button(ops, 'Kill now').focus();
+    await ops.keyboard.press('Enter');
+    await ops.keyboard.press('Enter');
+    await ops.getByText('Waiting for the answer.').waitFor();
+    await step('app.sketch (kill)', 'Kill app.sketch');
+    await sent(1);
+    waiting[0]?.();
+    await told(ops, `Killed app.home in revision ${before + 1}.`);
+    await region.getByRole('group', { name: 'Kill app.sketch?' }).waitFor();
+    assert.equal(await region.getByLabel('Reason').inputValue(), 'For Kill app.sketch');
+    assert.equal(waiting.length, 1, 'a second press sends nothing');
+    // While the page still loads after an emergency, its outcome stays.
+    await ops.route('**/audit?*', () => {});
+    await button(ops, 'Kill now').click();
+    await sent(2);
+    waiting[1]?.();
+    await told(ops, `Killed app.sketch in revision ${before + 2}.`);
+    await button(ops, 'Reload').click();
+    await told(ops, 'Still busy');
+    await told(ops, `Killed app.sketch in revision ${before + 2}.`);
+
+    // A part that never answers does not keep the emergency form away.
+    const slow = await browser.newPage();
+    slow.setDefaultTimeout(5_000);
+    await slow.route('**/propagation', () => {});
+    await slow.goto(`${address}/?user=olga`);
+    const choice = slow.getByRole('region', { name: 'Emergency' }).getByLabel('Feature');
+    await choice.waitFor();
+    // A choice that somebody else made is not replaced by another feature.
+    const page = await open('user=olga');
+    await told(page, 'Loaded.');
+    await page.getByRole('combobox', { name: 'Feature' }).selectOption('app.home (restore)');
+    for (const feature of ['app.home', 'app.sketch'])
+      await as('olga').emergency({ feature, killed: false, reason: 'Over' });
+    await reload(page);
+    assert.equal(await page.getByRole('combobox', { name: 'Feature' }).inputValue(), '');
+    // More than one page of new entries.
+    const { id: many } = await as('dana').createDraft({});
+    for (let i = 0; i < 55; i++) {
+      await as('olga').schedule(many, Date.now() + 1e9, 'Later');
+      await as('olga').schedule(many, undefined, 'Never');
+    }
+    await reload(page);
+    const entries = await as('olga').verifyAudit();
+    assert(entries.ok);
+    await table(page, 'oldest first')
+      .getByRole('row', { name: new RegExp(`^${entries.length} `) })
+      .waitFor();
+
+    // Text that was typed survives a failed load, and the end of its draft.
+    const writer = await open('user=dana');
+    await told(writer, 'Loaded.');
+    const mine = writer.getByRole('article', { name: `Draft ${many}` });
+    await mine.getByLabel('Policies as JSON').fill('{"mine": 1}');
+    await writer.route('**/drafts', (route) => route.abort());
+    await button(writer, 'Reload').click();
+    await told(writer, 'A part could not be loaded.');
+    assert.equal(await mine.getByLabel('Policies as JSON').inputValue(), '{"mine": 1}');
+    await writer.unroute('**/drafts');
+    await as('dana').archiveDraft(many);
+    await reload(writer);
+    assert.equal(
+      await writer.getByLabel(`Draft ${many} is closed.`).inputValue(),
+      '{"mine": 1}',
+      'unsaved text outlives the draft',
+    );
+    await button(writer, 'Discard the text').click();
+    assert.equal(await writer.getByLabel(`Draft ${many} is closed.`).count(), 0);
+
+    // A first load that fails late does not replace what was told since.
+    const late = await browser.newPage();
+    late.setDefaultTimeout(5_000);
+    let fail: (() => Promise<void>) | undefined;
+    await late.route('**/revisions', (route) => {
+      if (fail) return route.continue();
+      fail = () => route.abort();
+    });
+    const asked = late.waitForRequest('**/revisions');
+    await late.goto(`${address}/?user=olga`);
+    await asked;
+    await late.waitForTimeout(50);
+    await button(late, 'Reload').click();
+    await told(late, 'Reloaded.');
+    assert(fail);
+    await fail();
+    await late.waitForTimeout(100);
+    assert.equal(await late.getByRole('status').textContent(), 'Reloaded.');
 
     // Policies of features that are gone would make every new draft invalid.
     await dana.route('**/revisions', async (route) => {

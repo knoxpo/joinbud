@@ -257,7 +257,7 @@
   {
     "name": "AdminClient",
     "description": "The control plane of one scope, over HTTP. Every method throws {@link AdminError} when the\ncontrol plane refuses, and whatever `fetch` throws when it cannot be reached. Nothing is sent\ntwice: after a lost connection, read the state before you repeat a change.",
-    "signature": "export interface AdminClient {\n    readonly scope: ControlScope;\n    manifest(): Promise<FeatureManifest>;\n    config(): Promise<Revision['config']>;\n    clientConfig(): Promise<Revision['config']>;\n    revisions(before?: number): Promise<readonly Revision[]>;\n    revision(revision: number): Promise<Revision>;\n    audit(after?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(): Promise<AuditVerification>;\n    propagation(periodMs?: number): Promise<Propagation>;\n    drafts(): Promise<readonly Draft[]>;\n    createDraft(features: PolicyMap, base?: number): Promise<Draft>;\n    draft(id: string): Promise<Draft>;\n    updateDraft(id: string, digest: string, features: PolicyMap, base?: number): Promise<Draft>;\n    validate(id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(id: string, digest: string, note?: string): Promise<Draft>;\n    publish(id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(id: string, atMs: number | undefined, reason: string): Promise<Draft>;\n    archiveDraft(id: string): Promise<Draft>;\n    rollback(to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(action: Parameters<ControlPlane['emergency']>[2]): Promise<Published>;\n    report(report: Omit<ClientReport, 'atMs'>): Promise<void>;\n}",
+    "signature": "export interface AdminClient {\n    readonly scope: ControlScope;\n    manifest(): Promise<FeatureManifest>;\n    config(): Promise<Revision['config']>;\n    clientConfig(): Promise<Revision['config']>;\n    revisions(before?: number): Promise<readonly Revision[]>;\n    revision(revision: number): Promise<Revision>;\n    audit(after?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(): Promise<AuditVerification>;\n    propagation(periodMs?: number): Promise<Propagation>;\n    drafts(): Promise<readonly Draft[]>;\n    createDraft(features: PolicyMap, base?: number): Promise<Draft>;\n    draft(id: string): Promise<Draft>;\n    updateDraft(id: string, digest: string, features: PolicyMap, base?: number): Promise<Draft>;\n    validate(id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(id: string, digest: string, note?: string): Promise<Draft>;\n    publish(id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    archiveDraft(id: string): Promise<Draft>;\n    rollback(to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(action: Parameters<ControlPlane['emergency']>[2]): Promise<Published>;\n    report(report: Omit<ClientReport, 'atMs'>): Promise<void>;\n}",
     "notes": [],
     "packageName": "@joinbud/features-admin",
     "interfaceTable": true,
@@ -402,11 +402,12 @@
       {
         "name": "schedule",
         "description": "Publish an approved draft later, or cancel that.",
-        "signature": "schedule(id: string, atMs: number | undefined, reason: string): Promise<Draft>;",
+        "signature": "schedule(id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;",
         "notes": [
           "@param id - Draft.",
           "@param atMs - Time in Unix milliseconds, or undefined to cancel.",
           "@param reason - Reason for the audit log.",
+          "@param digest - Digest of the content you saw. Without it, other content that is approved\nlater is published.",
           "@returns The changed draft."
         ]
       },
@@ -1363,7 +1364,7 @@
       },
       {
         "name": "reason",
-        "description": "Reason given by the actor.",
+        "description": "Reason given by the actor, or the note of an approval.",
         "signature": "readonly reason?: string;",
         "notes": []
       },
@@ -4399,7 +4400,7 @@
   {
     "name": "ControlPlane",
     "description": "Governance of feature configuration. Every method checks the caller's permission first.",
-    "signature": "export interface ControlPlane {\n    manifest(by: Principal, scope: ControlScope): Promise<FeatureManifest>;\n    revision(by: Principal, scope: ControlScope, revision?: number): Promise<Revision>;\n    client(by: Principal, scope: ControlScope): Promise<Revision['config']>;\n    revisions(by: Principal, scope: ControlScope, before?: number): Promise<readonly Revision[]>;\n    audit(by: Principal, scope: ControlScope, seq?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(by: Principal, scope: ControlScope): Promise<AuditVerification>;\n    draft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    drafts(by: Principal, scope: ControlScope): Promise<readonly Draft[]>;\n    createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number): Promise<Draft>;\n    updateDraft(by: Principal, scope: ControlScope, id: string, digest: string, content: unknown, base?: number): Promise<Draft>;\n    archiveDraft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    validate(by: Principal, scope: ControlScope, id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(by: Principal, scope: ControlScope, id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(by: Principal, scope: ControlScope, id: string, digest: string, note?: string): Promise<Draft>;\n    publish(by: Principal, scope: ControlScope, id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(by: Principal, scope: ControlScope, id: string, atMs: number | undefined, reason: string): Promise<Draft>;\n    runDue(scope: ControlScope): Promise<readonly Published[]>;\n    rollback(by: Principal, scope: ControlScope, to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(by: Principal, scope: ControlScope, action: {\n        readonly feature: string;\n        readonly killed: boolean;\n        readonly reason: string;\n        readonly untilMs?: number;\n    }): Promise<Published>;\n    report(by: Principal, scope: ControlScope, report: Omit<ClientReport, 'atMs'>): Promise<void>;\n    propagation(by: Principal, scope: ControlScope, periodMs?: number): Promise<Propagation>;\n}",
+    "signature": "export interface ControlPlane {\n    manifest(by: Principal, scope: ControlScope): Promise<FeatureManifest>;\n    revision(by: Principal, scope: ControlScope, revision?: number): Promise<Revision>;\n    client(by: Principal, scope: ControlScope): Promise<Revision['config']>;\n    revisions(by: Principal, scope: ControlScope, before?: number): Promise<readonly Revision[]>;\n    audit(by: Principal, scope: ControlScope, seq?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(by: Principal, scope: ControlScope): Promise<AuditVerification>;\n    draft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    drafts(by: Principal, scope: ControlScope): Promise<readonly Draft[]>;\n    createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number): Promise<Draft>;\n    updateDraft(by: Principal, scope: ControlScope, id: string, digest: string, content: unknown, base?: number): Promise<Draft>;\n    archiveDraft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    validate(by: Principal, scope: ControlScope, id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(by: Principal, scope: ControlScope, id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(by: Principal, scope: ControlScope, id: string, digest: string, note?: string): Promise<Draft>;\n    publish(by: Principal, scope: ControlScope, id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(by: Principal, scope: ControlScope, id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    runDue(scope: ControlScope): Promise<readonly Published[]>;\n    rollback(by: Principal, scope: ControlScope, to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(by: Principal, scope: ControlScope, action: {\n        readonly feature: string;\n        readonly killed: boolean;\n        readonly reason: string;\n        readonly untilMs?: number;\n    }): Promise<Published>;\n    report(by: Principal, scope: ControlScope, report: Omit<ClientReport, 'atMs'>): Promise<void>;\n    propagation(by: Principal, scope: ControlScope, periodMs?: number): Promise<Propagation>;\n}",
     "notes": [],
     "packageName": "@joinbud/features-server/control",
     "interfaceTable": true,
@@ -4552,13 +4553,14 @@
       {
         "name": "schedule",
         "description": "Publish an approved draft later, or cancel that with `atMs` undefined. Needs `publish`.\nAn emergency in the meantime does not prevent it; other publications do.",
-        "signature": "schedule(by: Principal, scope: ControlScope, id: string, atMs: number | undefined, reason: string): Promise<Draft>;",
+        "signature": "schedule(by: Principal, scope: ControlScope, id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;",
         "notes": [
           "@param by - Caller.",
           "@param scope - Project, environment and optional tenant.",
           "@param id - Draft identifier.",
           "@param atMs - When to publish, in Unix milliseconds.",
-          "@param reason - Reason for the audit log."
+          "@param reason - Reason for the audit log.",
+          "@param digest - Digest of the content the caller saw. Without it, other content that is\napproved later is published."
         ]
       },
       {

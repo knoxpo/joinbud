@@ -13,6 +13,7 @@ import {
   type ControlStore,
   createControlPlane,
   permissions,
+  type Revision,
 } from './control.ts';
 import { createFeaturesHandler, routes } from './handler.ts';
 import { memoryControlStore } from './memory.ts';
@@ -445,6 +446,108 @@ describe('A-13: rules that a review found broken', () => {
     const report = { client: 'c', state: 'ready' } as const;
     expect(await code(control.report(ann, nowhere, report))).toBe('not-found');
     expect(await code(control.report(ann, scope, report))).toBe('ok');
+  });
+  test('a repair can be simulated, although what is published no longer fits', async () => {
+    let current: FeatureManifest = manifest;
+    const run = setup({ manifest: () => current });
+    const acme = { ...scope, tenantId: 'acme' };
+    await run.publish({ theme: { assign: 'new' }, payments: { assign: true } });
+    await run.publish({ theme: { assign: 'new' } }, acme);
+    const theme = { ...manifest.features.theme, variants: ['old', 'newer'] };
+    current = defineFeatures({ ...manifest.features, theme } as never);
+    const contexts = [{ environment: 'production', nowMs: 1, tenantId: 'acme' }];
+    const { id } = await run.control.createDraft(ann, scope, { payments: { assign: false } });
+    const changes = await run.control.simulate(ann, scope, id, contexts);
+    // Policies that still fit are compared.
+    expect(changes.map(({ feature }) => feature)).toEqual(['payments']);
+    const repair = await run.control.createDraft(ann, acme, { theme: { assign: 'newer' } });
+    expect(await code(run.control.simulate(ann, acme, repair.id, contexts))).toBe('ok');
+  });
+  test('verification finds reviews by authors and changes that the log does not explain', async () => {
+    const memory = memoryControlStore();
+    /** Reads of a database that somebody changes for a moment. */
+    let tamper: Partial<ControlStore> = {};
+    const store = new Proxy(memory, {
+      get: (target, name) => Reflect.get({ ...target, ...tamper }, name),
+    });
+    const run = setup({ store });
+    const verify = async () => (await run.control.verifyAudit(ann, scope)).ok;
+    const during = async (change: Partial<ControlStore>, action: () => Promise<unknown>) => {
+      tamper = change;
+      await action();
+      tamper = {};
+    };
+    const swap = (change: (revision: Revision) => Partial<Revision>): Partial<ControlStore> => ({
+      revision: async (at, number) => {
+        const found = await memory.revision(at, number);
+        return found && { ...found, ...change(found) };
+      },
+    });
+    await run.publish();
+    await run.control.emergency(bob, scope, kill('payments'));
+    await run.publish({});
+    expect(await verify()).toBe(true);
+    await run.control.rollback(ann, scope, 1, 3, 'back');
+    expect(await verify()).toBe(true);
+    const cases: [Partial<ControlStore>, () => Promise<unknown>][] = [
+      [swap(() => ({ content: {} })), () => run.control.rollback(ann, scope, 1, 4, 'back')],
+      [swap(() => ({ kills: {} })), () => run.control.rollback(ann, scope, 1, 4, 'back')],
+      [swap(() => ({ content: {} })), () => run.control.emergency(bob, scope, kill('theme'))],
+      [swap(() => ({ kills: {} })), () => run.control.emergency(bob, scope, kill('theme'))],
+    ];
+    const saved = await Promise.all([memory.audit(scope, 0, 100), memory.revisions(scope, 99, 99)]);
+    for (const [change, action] of cases) {
+      const copy = memoryControlStore();
+      for (const audit of saved[0]) {
+        const revision = saved[1].find((item) => item.revision === audit.revision);
+        await copy.commit(scope, { audit, ...(revision ? { revision } : {}) });
+      }
+      Object.assign(memory, copy);
+      expect(await verify()).toBe(true);
+      await during(change, action);
+      expect(await verify()).toBe(false);
+    }
+  });
+  test('verification finds an approval by an author', async () => {
+    const memory = memoryControlStore();
+    let authors: readonly string[] | undefined;
+    const store: ControlStore = {
+      ...memory,
+      draft: async (at, id) => {
+        const found = await memory.draft(at, id);
+        return found && (authors ? { ...found, authors } : found);
+      },
+    };
+    const run = setup({ store });
+    const { id, digest } = await run.control.createDraft(ann, scope, on);
+    authors = [];
+    await run.control.approve(ann, scope, id, digest, 'fine');
+    authors = undefined;
+    expect((await run.control.audit(ann, scope)).at(-1)).toMatchObject({ reason: 'fine' });
+    await run.control.publish(ann, scope, id, 0, 'release');
+    expect(await run.control.verifyAudit(ann, scope)).toEqual({ ok: false, seq: 3 });
+  });
+  test('only the content the operator saw is scheduled', async () => {
+    const run = setup();
+    const { id, digest } = await run.control.createDraft(ann, scope, on);
+    const changed = await run.control.updateDraft(ann, scope, id, digest, {});
+    const schedule = (seen: string) => code(run.control.schedule(ann, scope, id, 9, 'r', seen));
+    expect([await schedule(digest), await schedule(changed.digest)]).toEqual(['conflict', 'ok']);
+  });
+  test('monitoring that fails later does not end the process', async () => {
+    const lost: unknown[] = [];
+    const note = (error: unknown) => lost.push(error);
+    process.on('unhandledRejection', note);
+    const { control } = setup({
+      authorize: () => false,
+      onDenied: async () => {
+        throw new Error('monitoring down');
+      },
+    });
+    expect(await code(control.drafts(ann, scope))).toBe('denied');
+    await Bun.sleep(5);
+    process.off('unhandledRejection', note);
+    expect(lost).toEqual([]);
   });
   test('a problem is listed once', async () => {
     let current: FeatureManifest = manifest;

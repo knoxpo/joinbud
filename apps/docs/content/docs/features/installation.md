@@ -54,7 +54,7 @@ The command line is a development tool:
 
 - All packages are ES modules. There is no CommonJS build.
 - The packages do not declare a minimum version of Node.js, Bun or a browser. The engine uses no API of a particular runtime, but it does use current JavaScript, such as `Object.hasOwn` and `Array.prototype.at`.
-- TypeScript is optional. The type declarations are included and need TypeScript 5.0 or later. Set `moduleResolution` to `bundler`, `node16` or `nodenext`, so that TypeScript finds the entry points.
+- TypeScript is optional. The type declarations are included and need TypeScript 5.4 or later. Set `moduleResolution` to `bundler`, `node16` or `nodenext`, so that TypeScript finds the entry points.
 
 ## Next
 

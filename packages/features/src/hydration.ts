@@ -231,6 +231,8 @@ export function hydrateFeatures<D extends FeatureMap>(
     variant: (key) => ofKind(key, 'variant').value as Loose,
     value: (key) => read(key).value as Loose,
     evaluate(key) {
+      // As a scope does, because nothing announces a later denial any more.
+      if (closed) throw new FeaturesError('disposed', 'The hydrated features are disposed');
       if (!following || !isLocal.has(key)) return fromProjection(key) as Loose;
       return source ? source.evaluate(key) : (read(key) as Loose);
     },

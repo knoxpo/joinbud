@@ -158,7 +158,7 @@ export interface AuditEntry {
   readonly draftId?: string;
   /** Digest of the draft concerned. */
   readonly digest?: string;
-  /** Reason given by the actor. */
+  /** Reason given by the actor, or the note of an approval. */
   readonly reason?: string;
   /** SHA-256 of the canonical JSON of the published revision, with its content and kill switches. */
   readonly revisionHash?: string;
@@ -530,6 +530,8 @@ export interface ControlPlane {
    * @param id - Draft identifier.
    * @param atMs - When to publish, in Unix milliseconds.
    * @param reason - Reason for the audit log.
+   * @param digest - Digest of the content the caller saw. Without it, other content that is
+   * approved later is published.
    */
   schedule(
     by: Principal,
@@ -537,6 +539,7 @@ export interface ControlPlane {
     id: string,
     atMs: number | undefined,
     reason: string,
+    digest?: string,
   ): Promise<Draft>;
   /**
    * Publish the drafts that are due. The host calls this from a timer or cron job; it is not
@@ -664,7 +667,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       failed = true;
     }
     try {
-      onDenied?.(by, permission, scope, failure);
+      void Promise.resolve(onDenied?.(by, permission, scope, failure)).catch(() => {});
     } catch {
       // Failing to report a denial must not change the answer.
     }
@@ -918,7 +921,18 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       const at = await enter(by, 'audit', scope);
       // First, because its entry was written with it and must therefore turn up below.
       const newest = (await store.revision(at))?.revision ?? 0;
-      let [seq, previousHash, known, contentRevision] = [0, '', 0, 0];
+      let [seq, previousHash] = [0, ''];
+      /** The previous revision. */
+      let known: Pick<Revision, 'revision' | 'contentRevision' | 'content' | 'kills'> = {
+        revision: 0,
+        contentRevision: 0,
+        content: {},
+        kills: {},
+      };
+      const equal = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
+      const authors = new Set<string>();
+      const author = (entry: Partial<AuditEntry>, person: string) =>
+        JSON.stringify([entry.draftId, person]);
       const reviews = new Set<string>();
       const review = (entry: Partial<AuditEntry>, reviewer: string) =>
         JSON.stringify([entry.draftId, entry.digest, reviewer]);
@@ -932,26 +946,43 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
             entry.previousHash === previousHash &&
             canonicalJson(entry.scope) === canonicalJson(at);
           if (!linked || (await hashOf(entry)) !== hash) return { ok: false, seq };
+          if (entry.action === 'draft.create' || entry.action === 'draft.update')
+            authors.add(author(entry, entry.actor));
           if (entry.action === 'draft.approve') reviews.add(review(entry, entry.actor));
           if (entry.revision !== undefined) {
             const revision = await store.revision(at, entry.revision);
             if (!revision || (await hashOf(revision)) !== entry.revisionHash)
               return { ok: false, seq };
             // A database may have been changed between the review and the publication.
-            const { content } = revision;
-            if (
-              entry.action === 'publish' &&
-              ((await hashOf({ base: contentRevision, content })) !== entry.digest ||
-                !entry.approvals?.every(({ by }) => reviews.has(review(entry, by))))
-            )
-              return { ok: false, seq };
-            known = entry.revision;
-            contentRevision = revision.contentRevision;
+            const { content, kills } = revision;
+            const base = known.contentRevision;
+            let sound: boolean;
+            if (entry.feature !== undefined) {
+              // An emergency changes one kill switch and nothing else.
+              const { [entry.feature]: _now, ...others } = kills;
+              const { [entry.feature]: _before, ...othersBefore } = known.kills;
+              sound =
+                equal(others, othersBefore) &&
+                equal(content, known.content) &&
+                revision.contentRevision === base;
+            } else {
+              sound = equal(kills, known.kills) && revision.contentRevision === entry.revision;
+              if (entry.rollbackOf !== undefined)
+                sound &&= equal(content, (await store.revision(at, entry.rollbackOf))?.content);
+              else
+                sound &&=
+                  (await hashOf({ base, content })) === entry.digest &&
+                  entry.approvals?.every(
+                    ({ by }) => reviews.has(review(entry, by)) && !authors.has(author(entry, by)),
+                  ) === true;
+            }
+            if (!sound) return { ok: false, seq };
+            known = revision;
           }
           previousHash = hash;
         }
       }
-      return newest > known
+      return newest > known.revision
         ? { ok: false, seq: seq + 1 }
         : { ok: true, length: seq, hash: previousHash };
     },
@@ -1045,23 +1076,32 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         draft.content,
         current?.kills,
       );
-      /** What current engines could use of a published configuration. */
-      const usable = <C extends Revision['config']>(published: Revision) =>
-        ({
-          ...published.config,
-          features: Object.fromEntries(
-            Object.entries(published.config.features).filter(([key]) =>
-              Object.hasOwn(manifest.features, key),
-            ),
-          ),
-        }) as C;
+      /** A published configuration, without policies that no longer fit the definitions. */
+      const usable = <C extends Revision['config']>(where: ControlScope, published: Revision) => {
+        const content = { ...published.content };
+        for (;;) {
+          const { config, issues } = build(
+            where,
+            manifest,
+            published.revision,
+            content,
+            published.kills,
+          );
+          const unfit = Object.keys(content).filter((key) =>
+            issues.some(({ path }) => `${path}.`.startsWith(`features.${key}.`)),
+          );
+          if (!unfit.length) return config as C;
+          for (const key of unfit) delete content[key];
+        }
+      };
       try {
         const { project, environment } = at;
         if (at.tenantId !== undefined) {
           // Decisions would reveal the policy of the project.
-          const base = await store.revision(await enter(by, 'read', { project, environment }));
-          const shared = base ? { config: usable<FeatureConfig>(base) } : {};
-          const tenants = current ? [usable<TenantConfig>(current)] : [];
+          const above = await enter(by, 'read', { project, environment });
+          const base = await store.revision(above);
+          const shared = base ? { config: usable<FeatureConfig>(above, base) } : {};
+          const tenants = current ? [usable<TenantConfig>(at, current)] : [];
           return simulate(
             manifest,
             project,
@@ -1076,13 +1116,13 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
           // Decisions would reveal what the tenant configured.
           const tenant = await enter(by, 'read', { project, environment, tenantId });
           const found = await store.revision(tenant);
-          if (found) tenants.push(usable<TenantConfig>(found));
+          if (found) tenants.push(usable<TenantConfig>(tenant, found));
         }
         return simulate(
           manifest,
           project,
           inputs,
-          { ...(current ? { config: usable<FeatureConfig>(current) } : {}), tenants },
+          { ...(current ? { config: usable<FeatureConfig>(at, current) } : {}), tenants },
           { config: config as FeatureConfig, tenants },
         );
       } catch (error) {
@@ -1101,7 +1141,12 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
           throw new ControlError('conflict');
         const approval = { by: by.id, atMs: now(), ...(note === undefined ? {} : { note }) };
         const draft: Draft = { ...old, approvals: [...old.approvals, approval] };
-        return { entry: { action: 'draft.approve', permission: 'approve' }, draft, result: draft };
+        const reason = note === undefined ? {} : { reason: note };
+        return {
+          entry: { action: 'draft.approve', permission: 'approve', ...reason },
+          draft,
+          result: draft,
+        };
       });
     },
     async publish(by, scope, id, expectedRevision, reason, digest) {
@@ -1113,12 +1158,13 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         ...(digest === undefined ? {} : { digest }),
       });
     },
-    async schedule(by, scope, id, atMs, reason) {
+    async schedule(by, scope, id, atMs, reason, digest) {
       const at = await enter(by, 'publish', scope);
       if (atMs !== undefined) checkInteger(atMs, 0, latest);
       checkText(reason, 2_000);
       return act(by, at, async () => {
         const old = without(await open(at, id));
+        if (digest !== undefined && digest !== old.digest) throw new ControlError('conflict');
         const draft = atMs === undefined ? old : { ...old, schedule: { atMs, by: by.id, reason } };
         const action = atMs === undefined ? 'draft.unschedule' : 'draft.schedule';
         return { entry: { action, permission: 'publish', reason }, draft, result: draft };

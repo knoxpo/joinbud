@@ -12,13 +12,13 @@
 
 **Publishing a file is compare-and-swap.** `publish` and `rollback` need the revision the caller expects, take a lock file and replace the target in one step. They refuse a file that was edited by hand or is older than its history. A lock left by a crash is never removed automatically, because the tool cannot know that its owner is gone.
 
-**A kill switch is lifted only on purpose.** Both commands refuse to drop one, unless it is named with `--lift-kill-switch`.
+**A kill switch is lifted only on purpose.** `publish` refuses to drop one, unless it is named with `--lift-kill-switch`. `rollback` keeps those in effect, and refuses when one belongs to a feature that is no longer defined.
 
 **The admin package is a client first.** `createAdminClient` has one method for each route and needs no React. The console in `./ui` is a reference without styles. The control plane decides every permission. The console only leaves out buttons.
 
 **The console never repeats or merges.** A conflict is shown, and a person decides. After a lost answer it says that the outcome is unknown.
 
-**An emergency does not wait.** It starts while another request hangs, and does not need the drafts, the audit log or the propagation to have loaded.
+**An emergency does not wait.** It starts while another request hangs, and does not need the drafts, the audit log or the propagation to have loaded. Several can run side by side. Each is sent once, and the page keeps every outcome.
 
 ## Consequences
 
