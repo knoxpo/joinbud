@@ -31,7 +31,8 @@ function replay(entry: Json) {
     static: entry.static,
     overrides: entry.overrides,
   });
-  if (entry.tenant) expect(engine.apply(entry.tenant)).toMatchObject({ ok: true });
+  if (entry.tenant)
+    expect(engine.apply(entry.tenant, entry.tenant.tenantId)).toMatchObject({ ok: true });
   const scope = engine.scope(entry.context, {
     preferences: entry.preferences,
     assignments: entry.assignments,

@@ -25,7 +25,7 @@ This document defines what every implementation must decide. The TypeScript engi
 
 ### Accepting a configuration
 
-A configuration is accepted only when it is valid, names the engine's project, environment and manifest, and has a larger revision than the accepted one of the same scope. Every tenant has its own revision sequence. A rollback is a new, larger revision with old content and `rollbackOf`.
+A configuration is accepted only when it is valid, names the engine's project, environment and manifest, and has a larger revision than the accepted one of the same scope. The host states whether a document is the project's or a given tenant's; a document that says otherwise is refused. Every tenant has its own revision sequence. An engine that forgets a tenant's configuration keeps its last revision, and then accepts that revision or a larger one. A rollback is a new, larger revision with old content and `rollbackOf`.
 
 Replacing a configuration is atomic: a reader sees the whole old revision or the whole new one.
 
@@ -35,7 +35,7 @@ One decision uses one manifest, one project configuration, at most one tenant co
 
 | Step | Test                                                                                       | Reason when it denies |
 | ---- | ------------------------------------------------------------------------------------------ | --------------------- |
-| 1    | The engine has a project but no configuration yet, and the feature waits for one           | `not-ready`           |
+| 1    | The engine has a project but configuration is missing, and the feature waits for it        | `not-ready`           |
 | 2    | The project configuration, or for features with tenant authority the tenant's, has expired | `expired`             |
 | 3    | `killSwitch` is true and `killSwitchUntilMs` is absent or not reached                      | `kill-switch`         |
 | 4    | The time is outside the feature's `window`                                                 | `outside-window`      |
@@ -47,7 +47,7 @@ One decision uses one manifest, one project configuration, at most one tenant co
 | 10   | A prerequisite is not met (section 5)                                                      | `prerequisite`        |
 | 11   | A higher-priority active member of the exclusion group exists (section 6)                  | `conflict`            |
 
-- **Step 1.** A feature waits when `bootstrap` is `unavailable`, or when `bootstrap` is absent and `authority.server` is `enforce`. A default-on Boolean feature with the `operational` purpose must have one of the two fields, or the manifest is invalid.
+- **Step 1.** For a feature with tenant authority and a context with a tenant, the tenant's configuration must have arrived too. A host with nothing to say about a tenant supplies an empty one. A feature waits when `bootstrap` is `unavailable`, or when `bootstrap` is absent and `authority.server` is `enforce`. A default-on Boolean feature with the `operational` purpose must have one of the two fields, or the manifest is invalid.
 - **Step 2.** A feature with `onExpired: last-known-good` skips this step. A configuration expires when `now >= expiresAtMs`.
 - **Step 3.** A kill switch applies to every feature regardless of its authority. `killSwitch: false` grants nothing.
 - Windows are half-open: `startMs <= now < endMs`.

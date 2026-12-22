@@ -212,14 +212,18 @@ export interface Features<D extends FeatureMap = FeatureMap> {
    */
   scope(context: EvaluationContext, options?: ScopeOptions): FeatureScope<D>;
   /**
-   * Validate project or tenant configuration and put it into effect atomically. A
-   * `tenantId` field marks tenant configuration.
+   * Validate project or tenant configuration and put it into effect atomically. The caller
+   * states whose configuration it is, because the document itself is not trusted to.
    * @param config - Untrusted configuration.
+   * @param tenantId - Tenant the document must belong to. Without it, only project
+   * configuration is accepted.
    * @returns What changed, or why the previous configuration was kept.
    */
-  apply(config: unknown): ApplyResult;
+  apply(config: unknown, tenantId?: string): ApplyResult;
   /**
-   * Forget a tenant's configuration, for example to bound memory on a server.
+   * Forget a tenant's configuration, for example to bound memory on a server. This also lifts
+   * its denials, except for features that wait for configuration (`bootstrap`). Only the last
+   * revision number is kept, so that an older document stays refused.
    * @param tenantId - Tenant to forget.
    */
   removeTenant(tenantId: string): void;
@@ -324,7 +328,12 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
   };
   const { onError = surface } = options;
 
-  let state: State = { tenants: new Map(), stamps: graph.keys.map(() => 0), stamp: 0 };
+  let state: State = {
+    tenants: new Map(),
+    floors: new Map(),
+    stamps: graph.keys.map(() => 0),
+    stamp: 0,
+  };
   let disposed = false;
   const observers = new Set<Observer>();
   const alive = () => {
@@ -361,9 +370,9 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
     deliver([...observers].flatMap((observer) => observer.collect(affected)));
   };
 
-  const apply = (input: unknown): ApplyResult => {
+  const apply = (input: unknown, tenantId?: string): ApplyResult => {
     alive();
-    const change = project?.admit(graph, environment as string, () => state, input);
+    const change = project?.admit(graph, environment as string, () => state, input, tenantId);
     if (!change) return { ok: false, code: 'scope-mismatch', issues: [] };
     if (change.state) commit(change.state, change.affected);
     return change.result;

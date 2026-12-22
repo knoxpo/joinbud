@@ -373,7 +373,7 @@ describe('A-04: preferences never bypass a denial', () => {
     engine.apply(config(2, { 'app.home': { killSwitch: true } }));
     expect(scope.evaluate('app.home')).toMatchObject({ value: 'classic', available: false });
     engine.apply(config(3));
-    engine.apply(config(1, { 'app.home': { deny: true } }, { tenantId: 'acme' }));
+    engine.apply(config(1, { 'app.home': { deny: true } }, { tenantId: 'acme' }), 'acme');
     expect(scope.evaluate('app.home').reason).toBe('tenant-denied');
     engine.removeTenant('acme');
     expect(scope.variant('app.home')).toBe('modern');
@@ -500,11 +500,67 @@ describe('A-08: atomic revisions', () => {
       revision: 2,
     });
   });
+  test('the caller decides whose configuration it is, not the document', () => {
+    const engine = create({ config: config(1) });
+    const deny = { 'app.home': { deny: true } };
+    // A tenant's document cannot become the project's by leaving out its tenant.
+    expect(engine.apply(config(2, { 'app.export': { assign: true } }), 'a').ok).toBe(false);
+    expect(engine.apply(config(1, deny, { tenantId: 'b' }), 'a')).toMatchObject({
+      ok: false,
+      code: 'scope-mismatch',
+    });
+    expect(engine.apply(config(2, deny, { tenantId: 'a' })).ok).toBe(false);
+    expect(codeOf(() => create({ config: config(1, {}, { tenantId: 'a' }) }))).toBe(
+      'invalid-config',
+    );
+    expect(engine.config?.revision).toBe(1);
+    expect(engine.scope({ ...context, tenantId: 'b' }).evaluate('app.home').available).toBe(true);
+  });
+  test('forgetting a tenant does not let an older document back in', () => {
+    const engine = create({ config: config(1) });
+    const scope = engine.scope({ ...context, tenantId: 'a' });
+    const denied = config(5, { 'app.home': { deny: true } }, { tenantId: 'a' });
+    engine.apply(denied, 'a');
+    engine.removeTenant('a');
+    engine.removeTenant('a');
+    expect(engine.apply(config(4, {}, { tenantId: 'a' }), 'a')).toMatchObject({
+      ok: false,
+      code: 'stale-revision',
+    });
+    // The same revision loads again, and other tenants are unaffected.
+    expect(engine.apply(denied, 'a').ok).toBe(true);
+    expect(scope.evaluate('app.home').reason).toBe('tenant-denied');
+    expect(engine.apply(config(1, {}, { tenantId: 'b' }), 'b').ok).toBe(true);
+  });
+  test('a feature that waits for configuration also waits for the tenant', () => {
+    const waiting = defineFeatures({
+      pay: {
+        ...flag,
+        default: true,
+        bootstrap: 'unavailable',
+        authority: { tenant: 'restrict' },
+      },
+    });
+    const engine = createFeatures({
+      definitions: waiting,
+      project: configured('shop'),
+      environment: 'production',
+      config: config(1),
+    });
+    const scope = engine.scope({ ...context, tenantId: 'a' });
+    const heard: boolean[] = [];
+    scope.subscribe('pay', (decision) => heard.push(decision.available));
+    expect(scope.evaluate('pay')).toMatchObject({ available: false, reason: 'not-ready' });
+    expect(engine.scope(context).isEnabled('pay')).toBe(true);
+    engine.apply(config(1, {}, { tenantId: 'a' }), 'a');
+    engine.removeTenant('a');
+    expect(heard).toEqual([true, false]);
+  });
   test('tenants have separate revisions and never see each other', () => {
     const engine = create({ config: config(1) });
     const scopes = ['a', 'b'].map((tenantId) => engine.scope({ ...context, tenantId }));
-    engine.apply(config(7, { 'app.home': { deny: true } }, { tenantId: 'a' }));
-    engine.apply(config(1, {}, { tenantId: 'b' }));
+    engine.apply(config(7, { 'app.home': { deny: true } }, { tenantId: 'a' }), 'a');
+    engine.apply(config(1, {}, { tenantId: 'b' }), 'b');
     expect(scopes.map((scope) => scope.evaluate('app.home').available)).toEqual([false, true]);
     expect(scopes.map((scope) => scope.evaluate('app.home').tenantRevision)).toEqual([7, 1]);
   });

@@ -39,6 +39,8 @@ export interface Tenant {
 export interface State {
   readonly config?: FeatureConfig;
   readonly tenants: ReadonlyMap<string, Tenant>;
+  /** Last revision of each forgotten tenant, so that an older one stays refused. */
+  readonly floors: ReadonlyMap<string, number>;
   /** Changes whenever the policy a feature depends on changes. */
   readonly stamps: readonly number[];
   /** Last stamp given out. */
@@ -61,7 +63,13 @@ export interface Project {
   /** @internal */
   readonly policies: Policies;
   /** @internal */
-  admit(graph: Compiled, environment: string, read: () => State, input: unknown): Change;
+  admit(
+    graph: Compiled,
+    environment: string,
+    read: () => State,
+    input: unknown,
+    tenantId?: string,
+  ): Change;
   /** @internal */
   forget(state: State, tenantId: string): State | undefined;
 }
@@ -142,7 +150,7 @@ const policies: Policies = {
     const now = context.nowMs;
     const policy = own(config?.features, key);
     const local = own(tenant?.features, key);
-    if (!config) {
+    if (!config || (definition.authority?.tenant && context.tenantId && !tenant)) {
       const waits =
         definition.bootstrap ?? (definition.authority?.server ? 'unavailable' : 'default');
       if (!gate('bootstrap', waits === 'default')) return ['not-ready', 'definition'];
@@ -203,21 +211,27 @@ export function configured(id: string): Project {
   return Object.freeze({
     id,
     policies,
-    admit(graph, environment, read, input) {
+    admit(graph, environment, read, input, tenantId) {
       const refuse = (
         code: 'invalid' | 'scope-mismatch' | 'stale-revision',
         issues: readonly Issue[] = [],
       ): Change => ({ result: { ok: false, code, issues } });
-      const checked = checkConfig(input, graph);
+      const checked = checkConfig(input, graph, tenantId !== undefined);
       if (!checked.ok) return refuse('invalid', checked.issues);
       const config = checked.value;
       // Read only now: a proxy may have run code, and so changed the state, while it was copied.
       const state = read();
-      if (config.project !== id || config.environment !== environment)
+      if (
+        config.project !== id ||
+        config.environment !== environment ||
+        ('tenantId' in config && config.tenantId !== tenantId)
+      )
         return refuse('scope-mismatch');
       const tenant = 'tenantId' in config ? state.tenants.get(config.tenantId) : undefined;
       const old = 'tenantId' in config ? tenant?.config : state.config;
-      if (old && config.revision <= old.revision) return refuse('stale-revision');
+      // A forgotten tenant's last revision may be loaded again, but nothing older.
+      const floor = old ? old.revision + 1 : tenantId && state.floors.get(tenantId);
+      if (floor && config.revision < floor) return refuse('stale-revision');
       const changed = difference(
         graph,
         old?.features as unknown as JsonObject,
@@ -251,8 +265,15 @@ export function configured(id: string): Project {
       };
     },
     forget(state, tenantId) {
+      const old = state.tenants.get(tenantId);
+      if (!old) return undefined;
       const tenants = new Map(state.tenants);
-      return tenants.delete(tenantId) ? { ...state, tenants } : undefined;
+      tenants.delete(tenantId);
+      return {
+        ...state,
+        tenants,
+        floors: new Map(state.floors).set(tenantId, old.config.revision),
+      };
     },
   } satisfies Project);
 }

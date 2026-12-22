@@ -1064,6 +1064,231 @@
       }
     },
     {
+      "name": "a waiting feature also waits for its tenant",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "w": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "e": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict",
+              "server": "enforce"
+            }
+          },
+          "d": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "n": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "expected": {
+        "w": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-ready",
+          "source": "definition"
+        },
+        "e": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-ready",
+          "source": "definition"
+        },
+        "d": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "n": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an empty tenant configuration ends the wait",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "w": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "e": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict",
+              "server": "enforce"
+            }
+          },
+          "d": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "n": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {},
+        "tenantId": "acme"
+      },
+      "expected": {
+        "w": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition",
+          "tenantRevision": 3
+        }
+      }
+    },
+    {
+      "name": "without a tenant there is nothing to wait for",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "w": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "e": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict",
+              "server": "enforce"
+            }
+          },
+          "d": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "n": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "expected": {
+        "w": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
       "name": "another tenant is unaffected",
       "manifest": {
         "schemaVersion": 1,
@@ -1290,6 +1515,7 @@
             "kind": "boolean",
             "default": false,
             "safeDefault": false,
+            "bootstrap": "default",
             "authority": {
               "server": "enforce",
               "tenant": "assign",
@@ -1360,6 +1586,7 @@
             "kind": "boolean",
             "default": false,
             "safeDefault": false,
+            "bootstrap": "default",
             "authority": {
               "server": "enforce",
               "tenant": "assign",
@@ -1429,6 +1656,7 @@
             "kind": "boolean",
             "default": false,
             "safeDefault": false,
+            "bootstrap": "default",
             "authority": {
               "server": "enforce",
               "tenant": "assign",
@@ -1497,6 +1725,7 @@
             "kind": "boolean",
             "default": false,
             "safeDefault": false,
+            "bootstrap": "default",
             "authority": {
               "server": "enforce",
               "tenant": "assign",
@@ -1551,6 +1780,7 @@
             "kind": "boolean",
             "default": false,
             "safeDefault": false,
+            "bootstrap": "default",
             "authority": {
               "server": "enforce",
               "tenant": "assign",

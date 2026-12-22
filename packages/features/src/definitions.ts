@@ -179,7 +179,10 @@ export interface FeatureBase {
   readonly group?: ExclusionGroup;
   /** Client capabilities needed by every value of the feature. */
   readonly requiredCapabilities?: readonly string[];
-  /** Before the first configuration arrives, use `default` or be unavailable. */
+  /**
+   * While the project's configuration is missing, or the tenant's for a feature with tenant
+   * authority, use `default` or be unavailable.
+   */
   readonly bootstrap?: 'default' | 'unavailable';
   /** What to do once the configuration has expired. Defaults to `unavailable`. */
   readonly onExpired?: 'unavailable' | 'last-known-good';
