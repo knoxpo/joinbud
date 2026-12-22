@@ -10,7 +10,7 @@ use http_body_util::{BodyExt, Full, StreamBody, combinators::UnsyncBoxBody};
 use hyper::body::{Bytes, Frame, Incoming};
 use hyper::header::{AUTHORIZATION, CONTENT_TYPE, LOCATION, SET_COOKIE};
 use hyper::service::service_fn;
-use hyper::{Request, Response, StatusCode};
+use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder;
 use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, ExtendedKeyUsagePurpose};
@@ -219,6 +219,11 @@ async fn respond(
             response = response.status(StatusCode::NOT_FOUND);
             full("not found")
         }
+    };
+    let body = if parts.method == Method::HEAD {
+        full(Bytes::new())
+    } else {
+        body
     };
     response.body(body).map_err(io::Error::other)
 }

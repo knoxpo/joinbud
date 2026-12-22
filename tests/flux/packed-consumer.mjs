@@ -578,6 +578,151 @@ async function verifyInterceptorObjects(options, count) {
   }
 }
 
+async function verifyDirectRequest(options, client, count) {
+  const requestDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Request');
+  const headersDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Headers');
+  assert(requestDescriptor?.configurable && headersDescriptor?.configurable);
+  const noWebObjects = {
+    configurable: true,
+    get() {
+      throw new Error('Plain request options must not initialize Web request objects');
+    },
+  };
+  let raw;
+  try {
+    Object.defineProperty(globalThis, 'Request', noWebObjects);
+    Object.defineProperty(globalThis, 'Headers', noWebObjects);
+    raw = await client.request('/echo', {
+      method: 'post',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: new Uint8Array([0, 42, 255]),
+    });
+  } finally {
+    Object.defineProperty(globalThis, 'Request', requestDescriptor);
+    Object.defineProperty(globalThis, 'Headers', headersDescriptor);
+  }
+  assert.equal(raw.ok, true);
+  assert(Buffer.isBuffer(raw.body));
+  assert.deepEqual([...raw.body], [0, 42, 255]);
+  assert.equal(raw.headers.get('content-type'), 'application/octet-stream');
+  assert.equal((await client.request('/inspect')).json().method, 'GET');
+  assert.deepEqual((await client.request('/ok')).headers.getSetCookie(), [
+    'first=1; Path=/',
+    'second=2; Path=/',
+  ]);
+  assert.equal((await client.request('/ok', { method: 'HEAD' })).body.length, 0);
+
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('streamed input'));
+      controller.close();
+    },
+  });
+  assert.equal(
+    (await client.request('/echo', { method: 'PATCH', body: stream })).text(),
+    'streamed input',
+  );
+  await assert.rejects(client.request('/ok', { body: 'GET body' }), { code: 'INVALID_REQUEST' });
+  await assert.rejects(client.request('https://example.invalid/'), { code: 'POLICY_VIOLATION' });
+  await assert.rejects(client.request('/redirect'), { code: 'POLICY_VIOLATION' });
+  await assert.rejects(client.request('/ok', { headers: { Host: 'localhost' } }), {
+    code: 'POLICY_VIOLATION',
+  });
+  await assert.rejects(client.request('/ok', { headers: { 'x-test': 'one\r\ntwo' } }), {
+    code: 'INVALID_REQUEST',
+  });
+  await assert.rejects(client.request('/large'), { code: 'RESOURCE_LIMIT' });
+  await verifyAbortDuringBody(client.request, count);
+
+  const intercepted = createFluxClient({
+    ...options,
+    maxResponseBytes: 64,
+    onRequest(request) {
+      if (new URL(request.url).pathname === '/echo') {
+        return new Request(request.url, {
+          method: 'POST',
+          body: 'changed by hook',
+          redirect: 'error',
+        });
+      }
+    },
+    onResponse() {
+      return new Response('x'.repeat(128));
+    },
+    onError(error) {
+      if (error.code === 'POLICY_VIOLATION') return new Response('recovered', { status: 409 });
+    },
+  });
+  try {
+    const before = await count('/echo');
+    await assert.rejects(intercepted.request('/echo'), {
+      code: 'RESOURCE_LIMIT',
+      mayHaveExecuted: true,
+    });
+    assert.equal(await count('/echo'), before + 1);
+    const recovered = await intercepted.request('/redirect');
+    assert.equal(recovered.status, 409);
+    assert.equal(recovered.text(), 'recovered');
+  } finally {
+    intercepted.close();
+  }
+}
+
+async function verifyDirectCluster(options, count) {
+  const cluster = createFluxCluster({ clients: { catalog: options }, maxInFlight: 1 });
+  const scope = cluster.scope({
+    headersByClient: { catalog: { authorization: 'Bearer flux-test-alpha' } },
+  });
+  try {
+    const before = await count('/scope');
+    const share = { share: 'in-flight' };
+    const [first, second, web] = await Promise.all([
+      scope.request('catalog', '/scope', share),
+      scope.request('catalog', '/scope', share),
+      scope.fetch('catalog', '/scope', share),
+    ]);
+    assert.equal(await count('/scope'), before + 1);
+    assert.equal(first.text(), 'alpha');
+    first.body[0] = 0;
+    assert.equal(second.text(), 'alpha');
+    assert.equal(await web.text(), 'alpha');
+  } finally {
+    cluster.close();
+  }
+
+  let cancelled = 0;
+  const hooked = createFluxCluster({
+    clients: {
+      catalog: {
+        ...options,
+        onResponse(response, request) {
+          if (new URL(request.url).pathname !== '/stalling-hook') return response;
+          return new Response(
+            new ReadableStream({
+              cancel() {
+                cancelled += 1;
+              },
+            }),
+          );
+        },
+      },
+    },
+    onRequest(_request, { client }) {
+      assert.equal(client, 'catalog');
+    },
+    maxInFlight: 1,
+  });
+  const hookedScope = hooked.scope();
+  try {
+    const stalled = hookedScope.request('catalog', '/stalling-hook', { timeoutMs: 250 });
+    await assert.rejects(stalled, { code: 'TIMEOUT' });
+    assert.equal(cancelled, 1);
+    assert.equal((await hookedScope.request('catalog', '/ok')).text(), 'flux ok');
+  } finally {
+    hooked.close();
+  }
+}
+
 async function verify({ protocol, origin, caPem }) {
   const request = (path, init) =>
     new Request(new URL(path, origin), { redirect: 'error', ...init });
@@ -651,6 +796,8 @@ async function verify({ protocol, origin, caPem }) {
     await verifyCluster(options, count);
     await verifyClusterInterceptors(options, count);
     await verifyInterceptorObjects(options, count);
+    await verifyDirectRequest(options, client, count);
+    await verifyDirectCluster(options, count);
   } finally {
     untrusted.close();
     observer.close();

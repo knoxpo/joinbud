@@ -1,7 +1,9 @@
 import {
   compileInterceptors,
+  createDirectRequest,
   createFluxClient,
   createRequest,
+  defaultMaxResponseBytes,
   type FluxClient,
   type FluxClientOptions,
   FluxError,
@@ -10,8 +12,11 @@ import {
   type FluxInterceptorHooks,
   type FluxNext,
   type FluxRequestHook,
+  type FluxRequestInit,
+  type FluxResponse,
   type FluxResponseHook,
   isSafeMethod,
+  toFluxResponse,
   validateRequest,
 } from './client.ts';
 
@@ -53,6 +58,7 @@ export interface FluxClusterOptions<Name extends string> {
   clients: Readonly<Record<Name, FluxClientOptions>>;
   onRequest?: FluxClusterRequestHook<NoInfer<Name>>;
   onResponse?: FluxClusterResponseHook<NoInfer<Name>>;
+  onError?: FluxClusterErrorHook<NoInfer<Name>>;
   /** Run before each target client's own interceptors. */
   interceptors?: readonly (
     | FluxClusterInterceptor<NoInfer<Name>>
@@ -74,8 +80,17 @@ export interface FluxScopedRequestInit extends RequestInit {
   timeoutMs?: number;
 }
 
+export interface FluxScopedDirectRequestInit
+  extends FluxRequestInit,
+    Pick<FluxScopedRequestInit, 'share' | 'timeoutMs'> {}
+
 export interface FluxScope<Name extends string> {
   fetch(name: Name, input: string | URL, init?: FluxScopedRequestInit): Promise<Response>;
+  request(
+    name: Name,
+    input: string | URL,
+    init?: FluxScopedDirectRequestInit,
+  ): Promise<FluxResponse>;
   close(): void;
 }
 
@@ -89,6 +104,7 @@ interface Service {
   origin: string;
   credentials: RequestCredentials;
   maxInFlight: number;
+  maxResponseBytes: number;
   timeoutMs: number;
   hasInterceptors: boolean;
   active: number;
@@ -96,9 +112,15 @@ interface Service {
 
 interface Subscriber {
   expireIfDue(now: number): void;
-  resolve(response: Response): void;
+  resolve(response: Response): Promise<void> | undefined;
   reject(error: unknown): void;
 }
+
+type ReadResponse<Result> = (
+  response: Response,
+  limit: number,
+  cancellationSignal: () => AbortSignal,
+) => Result | Promise<Result>;
 
 interface Job {
   service: Service;
@@ -167,6 +189,7 @@ export function createFluxCluster<Name extends string>(
     interceptors: clusterInterceptors = [],
     onRequest: clusterOnRequest,
     onResponse: clusterOnResponse,
+    onError: clusterOnError,
     maxInFlight = 16,
     maxQueued = 64,
     maxSubscribersPerRequest = 32,
@@ -186,6 +209,7 @@ export function createFluxCluster<Name extends string>(
         interceptors: clientInterceptors = [],
         onRequest,
         onResponse,
+        onError,
         ...settings
       } = clients[name];
       const limit = settings.maxInFlight ?? maxInFlight;
@@ -200,9 +224,16 @@ export function createFluxCluster<Name extends string>(
       const interceptors = [
         ...compileInterceptors(
           sharedInterceptors,
-          bindClusterHooks({ onRequest: clusterOnRequest, onResponse: clusterOnResponse }, context),
+          bindClusterHooks(
+            {
+              onRequest: clusterOnRequest,
+              onResponse: clusterOnResponse,
+              onError: clusterOnError,
+            },
+            context,
+          ),
         ),
-        ...compileInterceptors(clientInterceptors, { onRequest, onResponse }),
+        ...compileInterceptors(clientInterceptors, { onRequest, onResponse, onError }),
       ];
       const client = createFluxClient({
         ...settings,
@@ -216,6 +247,7 @@ export function createFluxCluster<Name extends string>(
         origin,
         credentials: new Request(origin).credentials,
         maxInFlight: limit,
+        maxResponseBytes: settings.maxResponseBytes ?? defaultMaxResponseBytes,
         timeoutMs,
         hasInterceptors: interceptors.length > 0,
         active: 0,
@@ -258,32 +290,40 @@ export function createFluxCluster<Name extends string>(
     try {
       const response = await job.service.client.fetch(job.request);
       expireSubscribers(job);
-      if (job.subscribers.size < 2) {
-        for (const subscriber of job.subscribers) subscriber.resolve(response);
-      } else if (
-        response.headers.has('set-cookie') ||
-        response.headers
-          .get('vary')
-          ?.split(',')
-          .some((value) => value.trim() === '*')
-      ) {
-        const [first, ...others] = job.subscribers;
-        first.resolve(response);
-        for (const subscriber of others) {
+      const shared = job.subscribers.size > 1;
+      const unshareable =
+        shared &&
+        (response.headers.has('set-cookie') ||
+          response.headers
+            .get('vary')
+            ?.split(',')
+            .some((value) => value.trim() === '*'));
+      const copy = shared && !unshareable;
+      const body = copy && response.body !== null ? await response.arrayBuffer() : null;
+      job.shared?.delete(job);
+
+      let deliveries: Promise<void>[] | undefined;
+      let first = true;
+      for (const subscriber of job.subscribers) {
+        if (unshareable && !first) {
           subscriber.reject(new FluxError('POLICY_VIOLATION', 'This response cannot be shared'));
+          continue;
         }
-      } else {
-        const body = response.body === null ? null : await response.arrayBuffer();
-        for (const subscriber of job.subscribers) {
-          subscriber.resolve(
-            new Response(body, {
+        first = false;
+        const output = copy
+          ? new Response(body, {
               status: response.status,
               statusText: response.statusText,
               headers: response.headers,
-            }),
-          );
+            })
+          : response;
+        const delivery = subscriber.resolve(output);
+        if (delivery) {
+          deliveries ??= [];
+          deliveries.push(delivery);
         }
       }
+      if (deliveries) await Promise.all(deliveries);
     } catch (error) {
       expireSubscribers(job);
       for (const subscriber of job.subscribers) subscriber.reject(error);
@@ -295,35 +335,63 @@ export function createFluxCluster<Name extends string>(
     }
   }
 
-  function subscribe(job: Job, signal: AbortSignal, timeoutMs: number): Promise<Response> {
+  function subscribe<Result>(
+    job: Job,
+    signal: AbortSignal,
+    timeoutMs: number,
+    readResponse: ReadResponse<Result>,
+  ): Promise<Result> {
     if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
     return new Promise((resolve, reject) => {
       const expiresAt = performance.now() + timeoutMs;
+      let reading: AbortController | undefined;
       const cleanup = () => {
         clearTimeout(timer);
         signal.removeEventListener('abort', onAbort);
         job.subscribers.delete(subscriber);
+      };
+      const stillWaiting = () => {
+        if (job.subscribers.has(subscriber) && performance.now() >= expiresAt) expire();
+        return job.subscribers.has(subscriber);
+      };
+      const fulfill = (value: Result) => {
+        cleanup();
+        resolve(value);
+      };
+      const failRead = (error: unknown) => {
+        if (!stillWaiting()) return;
+        subscriber.reject(
+          error instanceof FluxError && !error.mayHaveExecuted && possibleWrite()
+            ? new FluxError(error.code, error.message, true)
+            : error,
+        );
       };
       const subscriber: Subscriber = {
         expireIfDue(now) {
           if (now >= expiresAt) expire();
         },
         resolve(response) {
-          if (performance.now() >= expiresAt) {
-            expire();
-            return;
+          if (!stillWaiting()) return;
+          const result = readResponse(response, job.service.maxResponseBytes, () => {
+            reading ??= new AbortController();
+            return reading.signal;
+          });
+          if (result instanceof Promise) {
+            return result.then((value) => {
+              if (stillWaiting()) fulfill(value);
+            }, failRead);
           }
-          cleanup();
-          resolve(response);
+          fulfill(result);
         },
         reject(error) {
           cleanup();
           reject(error);
         },
       };
+      const possibleWrite = () => job.service.hasInterceptors || !isSafeMethod(job.request.method);
       const cancel = (code: 'ABORTED' | 'TIMEOUT', message: string) => {
-        const possibleWrite = job.service.hasInterceptors || !isSafeMethod(job.request.method);
-        subscriber.reject(new FluxError(code, message, job.started && possibleWrite));
+        subscriber.reject(new FluxError(code, message, job.started && possibleWrite()));
+        reading?.abort();
         if (job.subscribers.size > 0) return;
         job.shared?.delete(job);
         if (job.started) {
@@ -353,68 +421,85 @@ export function createFluxCluster<Name extends string>(
       const scope = new AbortController();
       const sharing = new Set<Job>();
 
-      return {
-        async fetch(name, input, { share, timeoutMs, ...init } = {}) {
-          const service = services.get(name);
-          if (!service) throw new FluxError('INVALID_REQUEST', 'Unknown Flux client');
-          const deadline = timeoutMs ?? service.timeoutMs;
-          if (!validLimit(deadline) || (share !== undefined && share !== 'in-flight')) {
-            throw new FluxError('INVALID_REQUEST', 'Invalid Flux deadline or sharing mode');
-          }
-          const signal = AbortSignal.any([
+      async function enqueue<Result>(
+        name: Name,
+        input: string | URL,
+        { share, timeoutMs, ...init }: FluxScopedRequestInit = {},
+        makeRequest: typeof createRequest,
+        readResponse: ReadResponse<Result>,
+      ): Promise<Result> {
+        const service = services.get(name);
+        if (!service) throw new FluxError('INVALID_REQUEST', 'Unknown Flux client');
+        const deadline = timeoutMs ?? service.timeoutMs;
+        if (!validLimit(deadline) || (share !== undefined && share !== 'in-flight')) {
+          throw new FluxError('INVALID_REQUEST', 'Invalid Flux deadline or sharing mode');
+        }
+        let signal: AbortSignal;
+        try {
+          signal = AbortSignal.any([
             lifetime.signal,
             scope.signal,
-            ...(init.signal ? [init.signal] : []),
+            ...(init.signal == null ? [] : [init.signal]),
           ]);
-          if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
+        } catch {
+          throw new FluxError('INVALID_REQUEST', 'Flux requires an AbortSignal');
+        }
+        if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
 
-          const abort = new AbortController();
-          const overrides = readHeaders(init.headers, 'INVALID_REQUEST');
-          const merged = new Headers(headers.get(name));
-          for (const header of overrides.keys()) merged.delete(header);
-          for (const [header, value] of overrides) merged.append(header, value);
-          const request = createRequest(input, service.origin, {
-            ...init,
-            headers: merged,
-            signal: abort.signal,
-          });
-          validateRequest(request, service.origin, service.credentials);
-          if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
+        const abort = new AbortController();
+        const overrides = readHeaders(init.headers, 'INVALID_REQUEST');
+        const merged = new Headers(headers.get(name));
+        for (const header of overrides.keys()) merged.delete(header);
+        for (const [header, value] of overrides) merged.append(header, value);
+        const request = makeRequest(input, service.origin, {
+          ...init,
+          headers: merged,
+          signal: abort.signal,
+        });
+        validateRequest(request, service.origin, service.credentials);
+        if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
 
-          const shared =
-            share === 'in-flight' && canShare(service, request, overrides) ? sharing : undefined;
-          if (shared) {
-            for (const job of shared) {
-              if (job.service !== service || !equivalent(job.request, request)) continue;
-              expireSubscribers(job);
-              if (job.subscribers.size === 0) continue;
-              if (job.subscribers.size >= maxSubscribersPerRequest) {
-                throw new FluxError(
-                  'RESOURCE_LIMIT',
-                  'Flux shared request subscriber limit reached',
-                );
-              }
-              return subscribe(job, signal, deadline);
+        const shared =
+          share === 'in-flight' && canShare(service, request, overrides) ? sharing : undefined;
+        if (shared) {
+          for (const job of shared) {
+            if (job.service !== service || !equivalent(job.request, request)) continue;
+            expireSubscribers(job);
+            if (job.subscribers.size === 0) continue;
+            if (job.subscribers.size >= maxSubscribersPerRequest) {
+              throw new FluxError('RESOURCE_LIMIT', 'Flux shared request subscriber limit reached');
             }
+            return subscribe(job, signal, deadline, readResponse);
           }
+        }
 
-          const queued = !canDispatch(service);
-          if (queued && queue.length >= maxQueued) {
-            throw new FluxError('RESOURCE_LIMIT', 'Flux cluster queue is full');
-          }
-          const job: Job = {
-            service,
-            request,
-            abort,
-            subscribers: new Set(),
-            shared,
-            started: false,
-          };
-          const result = subscribe(job, signal, deadline);
-          shared?.add(job);
-          if (queued) queue.push(job);
-          else void dispatch(job);
-          return result;
+        const queued = !canDispatch(service);
+        if (queued && queue.length >= maxQueued) {
+          throw new FluxError('RESOURCE_LIMIT', 'Flux cluster queue is full');
+        }
+        const job: Job = {
+          service,
+          request,
+          abort,
+          subscribers: new Set(),
+          shared,
+          started: false,
+        };
+        const result = subscribe(job, signal, deadline, readResponse);
+        shared?.add(job);
+        if (queued) queue.push(job);
+        else void dispatch(job);
+        return result;
+      }
+
+      return {
+        fetch(name, input, init) {
+          return enqueue(name, input, init, createRequest, (response) => response);
+        },
+        request(name, input, init) {
+          return enqueue(name, input, init, createDirectRequest, (response, limit, signal) =>
+            toFluxResponse(response, limit, signal()),
+          );
         },
         close() {
           scope.abort();

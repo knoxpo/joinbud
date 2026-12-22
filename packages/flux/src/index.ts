@@ -6,6 +6,8 @@ export type {
   FluxInterceptorHooks,
   FluxNext,
   FluxRequestHook,
+  FluxRequestInit,
+  FluxResponse,
   FluxResponseHook,
 } from './client.ts';
 export { createFluxClient, FluxError } from './client.ts';
@@ -19,6 +21,7 @@ export type {
   FluxClusterRequestHook,
   FluxClusterResponseHook,
   FluxScope,
+  FluxScopedDirectRequestInit,
   FluxScopedRequestInit,
   FluxScopeOptions,
 } from './cluster.ts';

@@ -23,19 +23,33 @@ const origin = 'https://api.example.com';
 const flux = createFluxClient({ origin, maxResponseBytes: 256 * 1024 });
 
 try {
-  const response = await flux.fetch('/items', {
+  const response = await flux.request('/items', {
     signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) throw new Error(`API returned ${response.status}`);
-  console.log(await response.json());
+  console.log(response.json());
 } finally {
   flux.close();
 }
 ```
 
-Pass a path or a same-origin URL to `flux.fetch`. Relative paths resolve against the configured HTTPS origin. Pass `method`, `headers`, `body`, and `signal` as Fetch options. Flux rejects redirects by default for paths and URLs.
+Pass a path or a same-origin URL to `flux.request`. Relative paths resolve against the configured HTTPS origin. The default method is GET. Pass `method`, `headers`, `body`, and `signal` to configure the request.
 
-Use `createHttpClient({ baseUrl: origin, fetch: flux.fetch })` to use Flux with `@joinbud/http`. For a prebuilt `Request`, set `redirect: 'error'`. Set explicit headers for credentials required by the configured API. `privateCaPem` can supply a private set of trust roots for this client in place of platform roots.
+```js
+const response = await flux.request('/orders', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ itemId: 'item-42', quantity: 1 }),
+  signal: AbortSignal.timeout(5_000),
+});
+
+if (!response.ok) throw new Error(`Orders API returned ${response.status}`);
+const order = response.json();
+```
+
+`FluxResponse` provides `status`, `ok`, `headers`, and a bounded `Buffer` in `body`. Its `text()` and `json()` methods read from that buffer synchronously and can be called more than once. Plain string and byte bodies and header records or tuples can go directly to the addon on clients without interceptors. Streams, forms, blobs and the existing interceptor chain use the Web API adapter with the same limits.
+
+Use `flux.fetch(path, init)` for Fetch-compatible code and `createHttpClient({ baseUrl: origin, fetch: flux.fetch })` for integration with `@joinbud/http`. For a prebuilt `Request`, set `redirect: 'error'`. Set explicit headers for credentials required by the configured API. `privateCaPem` can supply a private set of trust roots for this client in place of platform roots.
 
 Flux resolves the JavaScript call after reading the complete response body within its byte limit. A returned `Response` exposes the numeric status, headers, and body. `Request.signal` can cancel the call while it reads the body. `close()` cancels in-flight calls and releases the underlying client.
 
@@ -47,7 +61,7 @@ Use `FluxError.code` to distinguish failure categories such as `POLICY_VIOLATION
 
 ### Interceptors
 
-Use `interceptors` to add headers, inspect responses, or handle failures for a client. Each interceptor can provide any of `onRequest`, `onResponse`, and `onError`. Hooks can be synchronous or asynchronous. The first interceptor wraps the ones after it.
+Use `interceptors` to add headers, inspect responses, or handle failures for `request()` and `fetch()`. Each interceptor can provide any of `onRequest`, `onResponse`, and `onError`. You can also set those hooks directly on a client or cluster. Hooks can be synchronous or asynchronous. The first interceptor wraps the ones after it.
 
 ```js
 const flux = createFluxClient({
@@ -75,7 +89,7 @@ const flux = createFluxClient({
 
 Flux also accepts function interceptors `(request, next) => ...`. Return or await `next(request)` once to continue, or return a `Response` directly to skip dispatch. Flux checks the configured origin and supported options on the original request and on every forwarded request.
 
-The original request signal and the final request signal can cancel the native call. The request deadline starts when Flux reaches the transport and covers body buffering. Use the original request signal for any asynchronous work you start in an interceptor.
+The original request signal and the final request signal can cancel the native call. The Fetch transport deadline covers native calls and body buffering. The direct request API also bounds reading a response returned by an interceptor. Use the request signal for asynchronous work you start in a hook.
 
 ### Clusters and shared requests
 
@@ -99,21 +113,23 @@ const scope = cluster.scope({
 
 try {
   const [first, second] = await Promise.all([
-    scope.fetch('catalog', '/items', {
+    scope.request('catalog', '/items', {
       share: 'in-flight',
       timeoutMs: 5_000,
       signal: AbortSignal.timeout(3_000),
     }),
-    scope.fetch('catalog', '/items', { share: 'in-flight' }),
+    scope.request('catalog', '/items', { share: 'in-flight' }),
   ]);
   if (!first.ok || !second.ok) throw new Error('Could not load the catalog');
-  const itemsByCaller = await Promise.all([first.json(), second.json()]);
+  const itemsByCaller = [first.json(), second.json()];
   console.log(itemsByCaller);
 } finally {
   scope.close();
   cluster.close();
 }
 ```
+
+Both `scope.request()` and `scope.fetch()` use the same queue, credentials, interceptors, and sharing policy. An eligible pending request can be shared across the two methods when both callers opt in. Each direct caller receives an independent buffer and each Fetch caller can consume its own response.
 
 Sharing is opt-in for overlapping `GET` and `HEAD` requests in the same scope and service. The URL, query order, effective headers, and HTTP options must match. Writes, calls with hooks or interceptors at either level, and calls that override credentials in request options run independently. Each caller gets its own complete, bounded `Response` and can decode it separately.
 
