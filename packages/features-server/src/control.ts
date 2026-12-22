@@ -347,7 +347,7 @@ export interface ControlPlane {
   client(by: Principal, scope: ControlScope): Promise<Revision['config']>;
   /** Up to 100 revisions older than `before`, newest first. Needs `read`. */
   revisions(by: Principal, scope: ControlScope, before?: number): Promise<readonly Revision[]>;
-  /** Up to 100 audit entries after `seq`. Needs `audit`. */
+  /** The newest 100 audit entries, or up to 100 after `seq`, in order. Needs `audit`. */
   audit(by: Principal, scope: ControlScope, seq?: number): Promise<readonly AuditEntry[]>;
   /** Recompute the audit chain. Needs `audit`. */
   verifyAudit(by: Principal, scope: ControlScope): Promise<AuditVerification>;
@@ -413,6 +413,8 @@ export interface ControlPlane {
   /**
    * Publish an approved draft. Needs `publish`.
    * @param expectedRevision - Newest revision the caller knows. 0 means none.
+   * @param digest - Digest of the content the caller saw. Without it, other content that was
+   * approved in the meantime is published.
    */
   publish(
     by: Principal,
@@ -420,6 +422,7 @@ export interface ControlPlane {
     id: string,
     expectedRevision: number,
     reason: string,
+    digest?: string,
   ): Promise<Published>;
   /**
    * Publish an approved draft later, or cancel that with `atMs` undefined. Needs `publish`.
@@ -501,8 +504,8 @@ function baseOf(current: Revision | undefined, known: unknown): number {
 }
 /** Latest time a `Date` can hold, which is also the limit in a configuration. */
 const latest = 8_640_000_000_000_000;
-/** Other processes kept winning. Nothing is wrong with the action itself. */
-class Busy extends ControlError {}
+/** Refused although nothing is known to be wrong with the action, so a schedule is kept. */
+class Temporary extends ControlError {}
 const reportStates = ['initializing', 'ready', 'degraded', 'stale', 'closed'];
 /** Attempts to commit before giving up. Each failure means that someone else succeeded. */
 const attempts = 50;
@@ -529,19 +532,21 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
   const now = options.now ?? Date.now;
   const newId = options.newId ?? (() => crypto.randomUUID());
 
-  async function allowed(by: Principal, permission: Permission, scope: ControlScope) {
+  async function permit(by: Principal, permission: Permission, scope: ControlScope) {
     let failure: unknown;
+    let failed = false;
     try {
-      if ((await authorize(by, permission, scope)) === true) return true;
+      if ((await authorize(by, permission, scope)) === true) return;
     } catch (error) {
       failure = error;
+      failed = true;
     }
     try {
       onDenied?.(by, permission, scope, failure);
     } catch {
       // Failing to report a denial must not change the answer.
     }
-    return false;
+    throw new (failed ? Temporary : ControlError)('denied');
   }
   /** Check the scope and the permission. Nothing is read from storage before this passes. */
   async function enter(by: Principal, permission: Permission, scope: ControlScope) {
@@ -555,8 +560,8 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       environment,
       ...(tenantId === undefined ? {} : { tenantId }),
     });
-    if (typeof by?.id !== 'string' || !by.id || !(await allowed(by, permission, checked)))
-      throw new ControlError('denied');
+    if (typeof by?.id !== 'string' || !by.id) throw new ControlError('denied');
+    await permit(by, permission, checked);
     return checked;
   }
   async function manifestOf(scope: ControlScope) {
@@ -620,9 +625,9 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       manifest,
       config,
     );
-    return checked.ok
-      ? { config: checked.value, issues: lost }
-      : { config, issues: [...checked.issues, ...lost] };
+    if (checked.ok) return { config: checked.value, issues: lost };
+    const known = new Set(checked.issues.map(({ path }) => path));
+    return { config, issues: [...checked.issues, ...lost.filter(({ path }) => !known.has(path))] };
   }
   /** Validate the content of a draft and return a private copy. */
   function reviewable(scope: ControlScope, manifest: FeatureManifest, content: unknown) {
@@ -704,7 +709,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       });
       if (written === true) return result;
     }
-    throw new Busy('conflict');
+    throw new Temporary('conflict');
   }
 
   const without = ({ schedule: _schedule, ...draft }: Draft): Draft => draft;
@@ -714,12 +719,18 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     scope: ControlScope,
     id: string,
     reason: string,
-    expected: { readonly revision?: number; readonly schedule?: Schedule },
+    expected: {
+      readonly revision?: number;
+      readonly schedule?: Schedule;
+      readonly digest?: string;
+    },
   ) {
     const manifest = await manifestOf(scope);
     return act<Published>(by, scope, async (current) => {
       const draft = await open(scope, id);
       if (expected.revision !== undefined && expected.revision !== (current?.revision ?? 0))
+        throw new ControlError('conflict');
+      if (expected.digest !== undefined && expected.digest !== draft.digest)
         throw new ControlError('conflict');
       if (
         expected.schedule &&
@@ -775,10 +786,11 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       checkInteger(before);
       return store.revisions(at, before, page);
     },
-    async audit(by, scope, seq = 0) {
+    async audit(by, scope, seq) {
       const at = await enter(by, 'audit', scope);
-      checkInteger(seq);
-      return store.audit(at, seq, page);
+      if (seq !== undefined) checkInteger(seq);
+      const after = seq ?? Math.max(0, ((await store.last(at))?.seq ?? 0) - page);
+      return store.audit(at, after, page);
     },
     async verifyAudit(by, scope) {
       const at = await enter(by, 'audit', scope);
@@ -970,11 +982,14 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         return { entry: { action: 'draft.approve', permission: 'approve' }, draft, result: draft };
       });
     },
-    async publish(by, scope, id, expectedRevision, reason) {
+    async publish(by, scope, id, expectedRevision, reason, digest) {
       const at = await enter(by, 'publish', scope);
       checkInteger(expectedRevision);
       checkText(reason, 2_000);
-      return publishDraft(by, at, id, reason, { revision: expectedRevision });
+      return publishDraft(by, at, id, reason, {
+        revision: expectedRevision,
+        ...(digest === undefined ? {} : { digest }),
+      });
     },
     async schedule(by, scope, id, atMs, reason) {
       const at = await enter(by, 'publish', scope);
@@ -1003,7 +1018,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         } catch (error) {
           if (!(error instanceof ControlError)) throw error;
           // Try again at the next run.
-          if (error instanceof Busy) continue;
+          if (error instanceof Temporary) continue;
           try {
             await act(by, scope, async () => {
               const draft = await open(scope, id);
@@ -1084,6 +1099,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     },
     async report(by, scope, { client, state, revision }) {
       const at = await enter(by, 'report', scope);
+      await manifestOf(at);
       checkText(client);
       if (!reportStates.includes(state)) throw new ControlError('invalid');
       if (revision !== undefined) checkInteger(revision, 1);

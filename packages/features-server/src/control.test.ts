@@ -407,6 +407,54 @@ describe('A-13: rules that a review found broken', () => {
     expect(await code(run.control.createDraft(ann, scope, on, -1))).toBe('invalid');
     expect(await code(run.control.updateDraft(ann, scope, id, digest, on, 1))).toBe('ok');
   });
+  test('only the content the publisher saw is published', async () => {
+    const run = setup();
+    const { id, digest } = await run.approved();
+    const changed = await run.control.updateDraft(ann, scope, id, digest, {});
+    await run.control.approve(bob, scope, id, changed.digest);
+    const publish = (seen: string) => code(run.control.publish(ann, scope, id, 0, 'r', seen));
+    expect([await publish(digest), await publish(changed.digest)]).toEqual(['conflict', 'ok']);
+  });
+  test('a schedule survives a failing permission check, but not a denial', async () => {
+    let answer: () => boolean = () => true;
+    const run = setup({ authorize: () => answer() });
+    const { id } = await run.approved();
+    await run.control.schedule(ann, scope, id, 1, 'launch');
+    answer = () => {
+      throw new Error('database down');
+    };
+    expect(await run.control.runDue(scope)).toEqual([]);
+    expect((await run.store.draft(scope, id))?.schedule).toBeDefined();
+    answer = () => false;
+    expect(await run.control.runDue(scope)).toEqual([]);
+    expect((await run.store.draft(scope, id))?.schedule).toBeUndefined();
+  });
+  test('the audit log starts with its newest entries', async () => {
+    const { control } = setup();
+    const { id } = await control.createDraft(ann, scope, {});
+    for (let i = 2; i <= 130; i++)
+      await control.schedule(ann, scope, id, i % 2 ? undefined : 9_000, 'r');
+    const range = (list: readonly { seq: number }[]) => [list[0]?.seq, list.at(-1)?.seq];
+    expect(range(await control.audit(bob, scope))).toEqual([31, 130]);
+    expect(range(await control.audit(bob, scope, 0))).toEqual([1, 100]);
+    expect(range(await control.audit(bob, scope, 120))).toEqual([121, 130]);
+  });
+  test('reports are only kept for scopes that exist', async () => {
+    const { control } = setup();
+    const nowhere = { ...scope, project: 'nowhere' };
+    const report = { client: 'c', state: 'ready' } as const;
+    expect(await code(control.report(ann, nowhere, report))).toBe('not-found');
+    expect(await code(control.report(ann, scope, report))).toBe('ok');
+  });
+  test('a problem is listed once', async () => {
+    let current: FeatureManifest = manifest;
+    const run = setup({ manifest: () => current });
+    await run.publish({ payments: { assign: true } });
+    await run.control.emergency(bob, scope, kill('payments'));
+    current = defineFeatures({ theme: manifest.features.theme });
+    const { issues } = await run.control.emergency(bob, scope, kill('theme'));
+    expect(issues).toEqual([{ path: 'features.payments', code: 'unknown-feature' }]);
+  });
   test('the number of open drafts is limited', async () => {
     const { control } = setup();
     for (let i = 0; i < 100; i++) await control.createDraft(ann, scope, {});

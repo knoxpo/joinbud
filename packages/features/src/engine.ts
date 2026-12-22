@@ -453,13 +453,13 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
       decide(i);
       return entries[i] as Entry;
     };
+    const tenantRevisionOf = (now: State) =>
+      context.tenantId ? now.tenants.get(context.tenantId)?.config.revision : undefined;
     const current = (i: number): Decision => {
       const found = entry(i);
       const now = pinned ?? state;
       const revision = now.config?.revision ?? 0;
-      const tenantRevision = context.tenantId
-        ? now.tenants.get(context.tenantId)?.config.revision
-        : undefined;
+      const tenantRevision = tenantRevisionOf(now);
       // An unrelated publication changes the revision without re-evaluating the feature.
       if (found.decision.revision !== revision || found.decision.tenantRevision !== tenantRevision)
         found.decision = decisionOf(i, found.outcome, inputs(now));
@@ -537,6 +537,8 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
         open();
         const i = graph.index.get(key);
         if (i !== undefined) return current(i);
+        const now = pinned ?? state;
+        const tenantRevision = tenantRevisionOf(now);
         return Object.freeze({
           key,
           value: null,
@@ -544,7 +546,8 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
           available: false,
           reason: 'unknown-feature',
           source: 'definition',
-          revision: (pinned ?? state).config?.revision ?? 0,
+          revision: now.config?.revision ?? 0,
+          ...(tenantRevision === undefined ? {} : { tenantRevision }),
         } as const);
       },
       explain(key) {

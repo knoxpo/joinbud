@@ -672,7 +672,12 @@ function checkFeature(
     for (const name of Object.keys(feature.variantMetadata ?? {}))
       if (!among(feature.variants, name))
         check.report(join(path, `variantMetadata.${name}`), 'invalid-value');
-    if (own(feature.variantMetadata, feature.safeDefault)?.requiredCapabilities?.length)
+    // Anything but text has been reported, and could throw when used as a name.
+    const { safeDefault } = feature as { safeDefault: unknown };
+    if (
+      typeof safeDefault === 'string' &&
+      own(feature.variantMetadata, safeDefault)?.requiredCapabilities?.length
+    )
       check.report(join(path, 'safeDefault'), 'unsafe-default');
   }
   const { labs, group } = feature;
@@ -747,12 +752,12 @@ function compileGraph(manifest: FeatureManifest, check: Check): Compiled {
   });
   const requires = definitions.map((definition, i) => {
     const seen = new Set<number>();
-    return (definition.requires ?? []).map(({ feature, equals }, n) => {
+    return (definition.requires ?? []).flatMap(({ feature, equals }, n) => {
       const at = `features.${keys[i]}.requires.${n}`;
       const target = index.get(feature);
       if (target === undefined) {
         check.report(`${at}.feature`, 'unknown-feature');
-        return i;
+        return [];
       }
       if (definitions[target].kind === 'json' || !accepts(definitions[target], equals))
         check.report(`${at}.equals`, 'invalid-value');

@@ -89,7 +89,7 @@ export const routes: Readonly<Record<string, (call: Call) => Promise<unknown>>> 
   'POST drafts/:id/approve': ({ control, by, scope, id, body }) =>
     control.approve(by, scope, id, body.digest, body.note),
   'POST drafts/:id/publish': ({ control, by, scope, id, body }) =>
-    control.publish(by, scope, id, body.expectedRevision, body.reason),
+    control.publish(by, scope, id, body.expectedRevision, body.reason, body.digest),
   'POST drafts/:id/schedule': ({ control, by, scope, id, body }) =>
     control.schedule(by, scope, id, body.atMs, body.reason),
   'POST drafts/:id/archive': ({ control, by, scope, id }) => control.archiveDraft(by, scope, id),

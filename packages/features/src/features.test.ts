@@ -279,6 +279,23 @@ describe('A-03: validation', () => {
     // Both took many seconds, or gigabytes, when the work was quadratic.
     expect(performance.now() - start).toBeLessThan(2000);
   });
+  test('a prerequisite that does not exist is not reported as a cycle', () => {
+    let issues: unknown;
+    try {
+      defineFeatures({ a: { ...flag, requires: [{ feature: 'gone', equals: true }] } });
+    } catch (error) {
+      ({ issues } = error as { issues: unknown });
+    }
+    expect(issues).toEqual([{ path: 'features.a.requires.0.feature', code: 'unknown-feature' }]);
+  });
+  test('a safe default that cannot be a name is refused, not thrown on', () => {
+    const home = { kind: 'variant', variants: ['a'], default: 'a', variantMetadata: { a: {} } };
+    const features = { home: { ...home, safeDefault: { toString: 'x' } } };
+    expect(validateManifest({ schemaVersion: 1, id: 'm', attributes: {}, features })).toEqual({
+      ok: false,
+      issues: [{ path: 'features.home.safeDefault', code: 'invalid-value' }],
+    });
+  });
   test('feature names shared with Object.prototype are safe', () => {
     const manifest = defineFeatures({ toString: flag, valueOf: flag });
     const engine = createFeatures({
@@ -563,6 +580,8 @@ describe('A-08: atomic revisions', () => {
     engine.apply(config(1, {}, { tenantId: 'b' }), 'b');
     expect(scopes.map((scope) => scope.evaluate('app.home').available)).toEqual([false, true]);
     expect(scopes.map((scope) => scope.evaluate('app.home').tenantRevision)).toEqual([7, 1]);
+    expect(scopes.map((scope) => scope.lookup('gone').tenantRevision)).toEqual([7, 1]);
+    expect(engine.scope(context).lookup('gone')).not.toHaveProperty('tenantRevision');
   });
 });
 

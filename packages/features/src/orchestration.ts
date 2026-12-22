@@ -249,8 +249,8 @@ export interface Activation<I> {
 /**
  * Keep the selected implementation of a feature active.
  *
- * A replacement is prepared first, then the old instance is deactivated, the new one activated
- * and the old one disposed. If preparing fails, an old instance that is still permitted stays.
+ * A replacement is prepared first, then the old instance is deactivated and disposed, and the new
+ * one activated. If preparing fails, an old instance that is still permitted stays.
  * If activating fails, no instance is active. An instance of a feature that became unavailable
  * is deactivated before anything else is loaded.
  * @typeParam T - Implementation type.
