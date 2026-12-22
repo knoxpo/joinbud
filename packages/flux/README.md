@@ -23,11 +23,9 @@ const origin = 'https://api.example.com';
 const flux = createFluxClient({ origin, maxResponseBytes: 256 * 1024 });
 
 try {
-  const request = new Request(new URL('/items', origin), {
-    redirect: 'error',
+  const response = await flux.fetch('/items', {
     signal: AbortSignal.timeout(5_000),
   });
-  const response = await flux.fetch(request);
   if (!response.ok) throw new Error(`API returned ${response.status}`);
   console.log(await response.json());
 } finally {
@@ -35,7 +33,9 @@ try {
 }
 ```
 
-Use `createHttpClient({ baseUrl: origin, fetch: flux.fetch })` to use Flux with `@joinbud/http`. The adapter accepts a `Request` with `redirect: 'error'` and supports its method, headers, bounded body, and signal. Set explicit headers for credentials required by the configured API. `privateCaPem` can supply a private set of trust roots for this client in place of platform roots.
+Pass a path or a same-origin URL to `flux.fetch`. Relative paths resolve against the configured HTTPS origin. Pass `method`, `headers`, `body`, and `signal` as Fetch options. Flux rejects redirects by default for paths and URLs.
+
+Use `createHttpClient({ baseUrl: origin, fetch: flux.fetch })` to use Flux with `@joinbud/http`. For a prebuilt `Request`, set `redirect: 'error'`. Set explicit headers for credentials required by the configured API. `privateCaPem` can supply a private set of trust roots for this client in place of platform roots.
 
 Flux resolves the JavaScript call after reading the complete response body within its byte limit. A returned `Response` exposes the numeric status, headers, and body. `Request.signal` can cancel the call while it reads the body. `close()` cancels in-flight calls and releases the underlying client.
 

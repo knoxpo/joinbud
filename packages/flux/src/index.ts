@@ -16,6 +16,9 @@ export interface FluxClientOptions {
 
 /** A direct request transport for Node and Bun. */
 export interface FluxClient {
+  /** Send a path or URL with redirects disabled by default. */
+  fetch(input: string | URL, init?: RequestInit): Promise<Response>;
+  /** Send a prebuilt request with `redirect: 'error'`. */
   fetch(request: Request): Promise<Response>;
   close(): void;
 }
@@ -236,7 +239,20 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
   let active = 0;
 
   return {
-    async fetch(request) {
+    async fetch(input: string | URL | Request, init?: RequestInit) {
+      let request: Request;
+      if (typeof input === 'string' || input instanceof URL) {
+        try {
+          request = new Request(new URL(input, origin), {
+            ...init,
+            redirect: init?.redirect ?? 'error',
+          });
+        } catch {
+          throw new FluxError('INVALID_REQUEST', 'Flux could not create the request');
+        }
+      } else {
+        request = input;
+      }
       validateRequest(request, origin, credentials);
       if (lifetime.signal.aborted || request.signal.aborted) {
         throw new FluxError('ABORTED', 'Flux request was cancelled');

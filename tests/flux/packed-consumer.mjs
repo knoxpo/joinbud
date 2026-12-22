@@ -24,15 +24,24 @@ async function verify({ protocol, origin, caPem }) {
   };
 
   try {
-    const direct = await client.fetch(request('/ok'));
+    const direct = await client.fetch('/ok');
     assert(direct instanceof Response);
     assert.equal(direct.status, 200);
     assert.equal(direct.headers.get('x-http-version'), protocol === 'h1' ? 'HTTP/1.1' : 'HTTP/2.0');
     assert.deepEqual(direct.headers.getSetCookie(), ['first=1; Path=/', 'second=2; Path=/']);
     assert.equal(await direct.text(), 'flux ok');
 
-    const http = createHttpClient({ baseUrl: origin, fetch: client.fetch });
     const payload = { id: 42, name: 'JoinBud' };
+    const posted = await client.fetch(new URL('/echo', origin), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(posted.status, 200);
+    assert.equal(posted.headers.get('content-type'), 'application/json');
+    assert.deepEqual(await posted.json(), payload);
+
+    const http = createHttpClient({ baseUrl: origin, fetch: client.fetch });
     const echoed = await http.request('/echo', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -48,18 +57,23 @@ async function verify({ protocol, origin, caPem }) {
       code: 'NETWORK',
       mayHaveExecuted: false,
     });
-    await assert.rejects(client.fetch(request('/redirect')), { code: 'POLICY_VIOLATION' });
+    const wrongOrigin = new URL('/ok', origin);
+    wrongOrigin.hostname = '127.0.0.1';
+    await assert.rejects(client.fetch(wrongOrigin), { code: 'POLICY_VIOLATION' });
+    const previousReads = await count('/ok');
+    await assert.rejects(client.fetch('/redirect'), { code: 'POLICY_VIOLATION' });
+    assert.equal(await count('/ok'), previousReads);
+    await assert.rejects(client.fetch('/redirect', { redirect: 'follow' }), {
+      code: 'UNSUPPORTED_CAPABILITY',
+    });
     await assert.rejects(client.fetch(request('/large')), { code: 'RESOURCE_LIMIT' });
 
     const previousStalls = await count('/stall-body');
     const controller = new AbortController();
-    const cancelled = assert.rejects(
-      client.fetch(request('/stall', { signal: controller.signal })),
-      {
-        code: 'ABORTED',
-        mayHaveExecuted: false,
-      },
-    );
+    const cancelled = assert.rejects(client.fetch('/stall', { signal: controller.signal }), {
+      code: 'ABORTED',
+      mayHaveExecuted: false,
+    });
     await Promise.all([
       cancelled,
       (async () => {
