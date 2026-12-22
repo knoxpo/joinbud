@@ -55,7 +55,7 @@ Flux resolves the JavaScript call after reading the complete response body withi
 
 Flux owns HTTP framing and authority headers. Response bodies arrive as received, including any content encoding set by the server. The byte limit applies before any decoding done by the caller.
 
-The defaults are 5 seconds to connect, 15 seconds per read, and 30 seconds for the total request. The client accepts up to 1 MiB per request body and 8 MiB per response body. It allows up to 32 in-flight requests and 4 idle connections per origin. Adjust these limits when creating a client.
+The defaults are 5 seconds to connect, 15 seconds per read, and 30 seconds for the total request. The client accepts up to 1 MiB per request body and 8 MiB per response body. It allows up to 32 in-flight requests and retains up to 16 idle connections per origin for reuse between bursts. Set `maxIdlePerOrigin` to change the idle limit, or to `0` to disable idle connection reuse.
 
 Use `FluxError.code` to distinguish failure categories such as `POLICY_VIOLATION`, `RESOURCE_LIMIT`, `ABORTED`, `TIMEOUT`, and `NETWORK`. If a write may have been applied, `mayHaveExecuted` is `true`. Reconcile that operation with the API before deciding to send it again.
 

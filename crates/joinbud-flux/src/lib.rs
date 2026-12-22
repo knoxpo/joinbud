@@ -56,7 +56,7 @@ impl FluxConfig {
             max_request_bytes: 1024 * 1024,
             max_response_bytes: 8 * 1024 * 1024,
             max_in_flight: 32,
-            max_idle_per_origin: 4,
+            max_idle_per_origin: 16,
             tls_provider: TlsProvider::AwsLc,
             private_ca_pem: None,
         })
