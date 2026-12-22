@@ -9,7 +9,12 @@ import {
   type JsonValue,
 } from '@joinbud/features';
 import { diffPolicies, type PolicyMap, staleFeatures } from '@joinbud/features/analysis';
-import { parseJson, validateConfig, validateTenantConfig } from '@joinbud/features/schema';
+import {
+  canonicalJson,
+  parseJson,
+  validateConfig,
+  validateTenantConfig,
+} from '@joinbud/features/schema';
 import type {
   AuditEntry,
   Draft,
@@ -340,17 +345,23 @@ interface DraftProps extends SectionProps {
   readonly keep: (id: string, text: string | undefined) => void;
 }
 
+/** Whether a text says the same as some content, however it is formatted. */
+function says(text: string, content: PolicyMap): boolean {
+  const parsed = parseJson(text);
+  return parsed.ok && canonicalJson(parsed.value) === canonicalJson(content);
+}
+
 function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
   /** Draft the text started from. */
   const [base, setBase] = useState(draft);
   const [text, setText] = useState(() => pretty(draft.content));
   const [seen, setSeen] = useState(draft.digest);
   const [outdated, setOutdated] = useState(false);
-  /** Text that says the same as `base`. */
-  const [clean, setClean] = useState(text);
+  /** Text that says the same as `base`. Undefined while it is unknown whether a save was done. */
+  const [clean, setClean] = useState<string | undefined>(text);
   /** What the page shows, for a save that is answered later. */
-  const latest = useRef({ text, digest: draft.digest });
-  latest.current = { text, digest: draft.digest };
+  const latest = useRef({ base, text, digest: draft.digest });
+  latest.current = { base, text, digest: draft.digest };
   const area = useRef<HTMLTextAreaElement>(null);
   const adopt = (next: Draft) => {
     setBase(next);
@@ -362,21 +373,33 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
   if (seen !== draft.digest) {
     setSeen(draft.digest);
     if (draft.digest === base.digest) setOutdated(false);
-    else if (text === clean) adopt(draft);
+    else if (says(text, draft.content)) {
+      // For example the own save, when its answer is late or lost.
+      setBase(draft);
+      setClean(text);
+      setOutdated(false);
+    } else if (text === clean) adopt(draft);
     else setOutdated(true);
   }
+  const unsaved = text === clean ? undefined : text;
+  useEffect(() => keep(draft.id, unsaved), [keep, draft.id, unsaved]);
   return (
     <ActionForm
       onAction={async () => {
         await run(async () => {
           // With the digest the text started from, so that it cannot replace what others wrote.
           // The page told whether newer content exists, so saving means that it was considered.
+          const content = parse(text) as PolicyMap;
+          setClean(undefined);
           const saved = await client.updateDraft(
             base.id,
             base.digest,
-            parse(text) as PolicyMap,
+            content,
             data.revisions[0]?.contentRevision ?? 0,
           );
+          const told = `Saved draft ${saved.id}. It needs approval again.`;
+          // The page may have gone on to this version or a newer one before the answer came.
+          if (latest.current.base !== base) return told;
           setBase(saved);
           // An emergency may have loaded this version before its answer came.
           if (latest.current.digest === saved.digest) setOutdated(false);
@@ -385,7 +408,7 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
           const unchanged = now === text || now === pretty(saved.content);
           setClean(unchanged ? now : text);
           keep(saved.id, unchanged ? undefined : now);
-          return `Saved draft ${saved.id}. It needs approval again.`;
+          return told;
         });
         // React holds the text, so the form must not be emptied.
         return false;
@@ -398,10 +421,7 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
           rows={12}
           spellCheck={false}
           value={text}
-          onChange={({ target: { value } }) => {
-            setText(value);
-            keep(draft.id, value === clean ? undefined : value);
-          }}
+          onChange={(event) => setText(event.target.value)}
         />
       </label>
       {outdated && (
@@ -411,7 +431,6 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
             type="button"
             onClick={() => {
               adopt(draft);
-              keep(draft.id, undefined);
               // The button goes away.
               area.current?.focus();
             }}
@@ -538,8 +557,10 @@ function DraftItem(props: DraftProps) {
 function Drafts(props: SectionProps) {
   const { client, can, data, run } = props;
   const [unsaved, setUnsaved] = useState<{ readonly [id: string]: string | undefined }>({});
-  const keep = (id: string, text: string | undefined) =>
-    setUnsaved((all) => ({ ...all, [id]: text }));
+  const keep = useCallback(
+    (id: string, text: string | undefined) => setUnsaved((all) => ({ ...all, [id]: text })),
+    [],
+  );
   const lost = Object.entries(unsaved).filter(
     ([id, text]) => text !== undefined && !data.drafts?.some((draft) => draft.id === id),
   );

@@ -409,26 +409,89 @@ await withFixture(
     const [target] = await as('eve').drafts();
     assert(target);
     const own = eve.getByRole('article', { name: `Draft ${target.id}` });
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
+    const policies = own.getByLabel('Policies as JSON');
+    const foreign = own.getByText('Somebody else changed this draft');
+    /** Press save, and kill or restore a feature, which loads the page before the answer. */
+    const overtaken = async (
+      kind: 'Kill' | 'Restore',
+      text: string,
+      meanwhile = async () => {},
+    ) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let stored = () => {};
+      const done = new Promise<void>((resolve) => {
+        stored = resolve;
+      });
+      await eve.route(`**/drafts/${target.id}`, async (route) => {
+        const response = await route.fetch();
+        stored();
+        await held;
+        await route.fulfill({ response });
+      });
+      await policies.fill(text);
+      await own.getByRole('button', { name: 'Save draft' }).click();
+      await done;
+      await meanwhile();
+      const digest = (await as('eve').drafts()).find(({ id }) => id === target.id)?.digest;
+      const choice = `app.sketch (${kind.toLowerCase()})`;
+      await eve.getByRole('combobox', { name: 'Feature' }).selectOption(choice);
+      await eve.getByRole('region', { name: 'Emergency' }).getByLabel('Reason').fill('Now');
+      const loaded = eve.waitForResponse(
+        async (response) =>
+          response.url().endsWith('/drafts') && (await response.text()).includes(`${digest}`),
+      );
+      await button(eve, 'Continue').click();
+      await button(eve, `${kind} now`).click();
+      await loaded;
+      await told(eve, `${kind === 'Kill' ? 'Killed' : 'Restored'} app.sketch`);
+      await eve.waitForTimeout(100);
+      return async () => {
+        release();
+        await told(eve, 'Saved draft');
+        await eve.unroute(`**/drafts/${target.id}`);
+      };
+    };
+    const save = async (text: string) => {
+      await policies.fill(text);
+      await own.getByRole('button', { name: 'Save draft' }).click();
+      await told(eve, 'Saved draft');
+      assert.equal(await foreign.count(), 0);
+    };
+    let answer = await overtaken('Kill', '{"app.sketch":{}}');
+    assert.equal(await foreign.count(), 0, 'the own save is not that of somebody else');
+    await answer();
+    assert.equal(await foreign.count(), 0);
+    await save('{}');
+    // Text that was typed back to the original is still text that nobody saved.
+    answer = await overtaken('Restore', '{"app.sketch":{}}', () => policies.fill('{}'));
+    await answer();
+    assert.equal(await policies.inputValue(), '{}');
+    await save('{}');
+    // A late answer does not bring an older version back.
+    answer = await overtaken('Kill', '{"app.sketch":{}}', async () => {
+      const mine = (await as('dana').drafts()).find(({ id }) => id === target.id);
+      assert(mine);
+      await as('dana').updateDraft(mine.id, mine.digest, { 'app.home': {} });
     });
+    await foreign.waitFor();
+    await button(eve, 'replace my text with the saved draft').click();
+    await answer();
+    await save('{}');
+    // Nor is it somebody else's when the answer is lost.
     await eve.route(`**/drafts/${target.id}`, async (route) => {
-      const response = await route.fetch();
-      await held;
-      await route.fulfill({ response });
+      await route.fetch();
+      await route.fulfill({ status: 504 });
     });
-    await own.getByLabel('Policies as JSON').fill('{"app.sketch":{}}');
+    await policies.fill('{"app.sketch":{}}');
     await own.getByRole('button', { name: 'Save draft' }).click();
-    await eve.getByRole('combobox', { name: 'Feature' }).selectOption('app.sketch (kill)');
-    await eve.getByRole('region', { name: 'Emergency' }).getByLabel('Reason').fill('Now');
-    await button(eve, 'Continue').click();
-    await button(eve, 'Kill now').click();
-    await told(eve, 'Killed app.sketch');
-    await own.getByText('Somebody else changed this draft').waitFor();
-    release();
-    await told(eve, 'Saved draft');
-    assert.equal(await own.getByText('Somebody else changed this draft').count(), 0);
+    await told(eve, 'It is unknown whether the action was done.');
+    await eve.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+    assert.equal(await foreign.count(), 0);
+    await eve.unroute(`**/drafts/${target.id}`);
+    await save('{}');
 
     // A first load that fails late does not replace what was told since.
     const late = await browser.newPage();
