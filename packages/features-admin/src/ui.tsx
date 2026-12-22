@@ -384,12 +384,12 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
   if (seen !== draft) {
     setSeen(draft);
     const arrived = sent !== undefined && says(sent, draft.content);
-    if (draft.digest === base.digest) setOutdated(false);
+    if (draft.digest === base.digest && !arrived) setOutdated(false);
     else if (arrived || says(text, draft.content)) {
       // For example the own save, when its answer is late or lost.
       setBase(draft);
       setClean(says(text, draft.content) ? text : (sent ?? text));
-      if (arrived) setSent(undefined);
+      setSent(undefined);
       setOutdated(false);
     } else if (unsaved === undefined) adopt(draft);
     else setOutdated(true);
@@ -406,9 +406,11 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
           const saved = await client
             .updateDraft(base.id, base.digest, content, data.revisions[0]?.contentRevision ?? 0)
             .catch((error) => {
-              // Refused for certain, so what was stored is still stored.
+              // Refused for certain, so only an earlier save can still be unknown.
+              // ponytail: remembers one text. After two lost answers in a row the first is
+              // forgotten, and may be called somebody else's. Keep a list if that matters.
               if (error instanceof AdminError && error.code !== 'unexpected' && error.status < 500)
-                setSent(undefined);
+                setSent(latest.current.base === base ? sent : undefined);
               throw error;
             });
           setSent(undefined);

@@ -3,7 +3,7 @@
 // `bun run --cwd packages/features-admin test:browser`, after building the packages.
 import assert from 'node:assert/strict';
 import react from '@vitejs/plugin-react';
-import type { Page } from 'playwright-core';
+import type { Page, Route } from 'playwright-core';
 import { withFixture } from '../../../scripts/delta/browser.ts';
 import { createAdminClient } from '../src/index.ts';
 import { createShopServer } from './server.ts';
@@ -525,17 +525,42 @@ await withFixture(
     await reload(eve);
     await foreign.waitFor();
     await button(eve, 'replace my text with the saved draft').click();
-    // Nor is it somebody else's when the answer is lost.
-    await eve.route(`**/drafts/${target.id}`, async (route) => {
-      await route.fetch();
-      await route.fulfill({ status: 504 });
-    });
+    // Nor is it somebody else's when the answer is lost, twice.
+    const idle = () => eve.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+    const lost = async (store: (request: Route) => Promise<unknown>) => {
+      await eve.route(`**/drafts/${target.id}`, async (route) => {
+        await store(route);
+        await route.fulfill({ status: 504 });
+      });
+      await own.getByRole('button', { name: 'Save draft' }).click();
+      await told(eve, 'It is unknown whether the action was done.');
+      await idle();
+      await eve.unroute(`**/drafts/${target.id}`);
+    };
     await policies.fill('{"app.sketch":{}}');
-    await own.getByRole('button', { name: 'Save draft' }).click();
-    await told(eve, 'It is unknown whether the action was done.');
-    await eve.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+    await lost((route) => route.fetch());
+    await lost((route) => route.fetch());
     assert.equal(await foreign.count(), 0);
-    await eve.unroute(`**/drafts/${target.id}`);
+    const known = (await as('dana').drafts()).find(({ id }) => id === target.id);
+    assert(known);
+    await as('dana').updateDraft(known.id, known.digest, {});
+    await reload(eve);
+    assert.equal(await foreign.count(), 0, 'nothing was unsaved');
+    assert.equal(await policies.inputValue(), '{}');
+    // Stored only after a later save was refused.
+    const earlier = (await as('dana').drafts()).find(({ id }) => id === target.id);
+    assert(earlier);
+    await policies.fill('{"app.home":{}}');
+    await lost(async () => {});
+    await policies.fill('{"app.home":{"assign":"huge"}}');
+    await own.getByRole('button', { name: 'Save draft' }).click();
+    await told(eve, 'invalid');
+    await idle();
+    await policies.fill('{}');
+    await as('eve').updateDraft(target.id, earlier.digest, { 'app.home': {} });
+    await reload(eve);
+    assert.equal(await policies.inputValue(), '{}', 'typed text is not replaced');
+    assert.equal(await foreign.count(), 0, 'the own save arrived late');
     await save('{}');
 
     // A first load that fails late does not replace what was told since.
