@@ -1,0 +1,10 @@
+[package]
+name = "joinbud-features"
+version = "0.4.0"
+edition.workspace = true
+publish.workspace = true
+description = "JoinBud Features for Rust: evaluates feature flags like @joinbud/features, checked against the same fixtures."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+serde_json = "1"

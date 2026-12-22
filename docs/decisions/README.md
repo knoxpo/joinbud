@@ -52,6 +52,8 @@ Each record states context, the decision as implemented (with file paths), alter
 | [39](ADR-39-features-integrations.md)                  | Feature integrations with frameworks, router, DI and OpenFeature      | Accepted                                |
 | [40](ADR-40-features-control-plane.md)                 | Feature control plane                                                 | Accepted                                |
 | [41](ADR-41-features-build-exclusion.md)               | Build-time exclusion of feature implementations                       | Accepted                                |
+| [42](ADR-42-features-tools.md)                         | Feature command line and admin console                                | Accepted                                |
+| [43](ADR-43-features-rust-evaluator.md)                | Feature evaluator for Rust                                            | Accepted                                |
 
 ## Changing a decision
 
