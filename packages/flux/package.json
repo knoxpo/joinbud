@@ -1,0 +1,25 @@
+{
+  "name": "@joinbud/flux",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Server-side HTTP client backed by the Flux Rust engine.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "build:native": "bun scripts/build-native.ts"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ]
+}

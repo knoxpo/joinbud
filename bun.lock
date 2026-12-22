@@ -354,6 +354,10 @@
         "@joinbud/delta": "workspace:*",
       },
     },
+    "packages/flux": {
+      "name": "@joinbud/flux",
+      "version": "0.4.0",
+    },
     "packages/forms": {
       "name": "@joinbud/forms",
       "version": "0.4.0",
@@ -810,6 +814,8 @@
     "@joinbud/di": ["@joinbud/di@workspace:packages/di"],
 
     "@joinbud/docs": ["@joinbud/docs@workspace:apps/docs"],
+
+    "@joinbud/flux": ["@joinbud/flux@workspace:packages/flux"],
 
     "@joinbud/forms": ["@joinbud/forms@workspace:packages/forms"],
 

@@ -41,7 +41,7 @@ jobs:
           # The files API pages; `gh pr diff` refuses pull requests over 300 files.
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
           shared='^(package\.json|bun\.lock|tsconfig\.json|LICENSE-.*|\.github/workflows/ci\.yml)$'
-          native="$shared|^packages/(native[^/]*|delta|di|forms|react|router|signals)/|^scripts/[^/]*native|^tests/(fixtures/)?native/"
+          native="$shared|^(Cargo\\.(toml|lock)|rust-toolchain\\.toml)$|^packages/(native[^/]*|delta|di|flux|forms|http|react|router|signals)/|^crates/joinbud-flux(-napi)?/|^scripts/([^/]*native|verify-flux\\.mjs$)|^tests/((fixtures/)?native|flux)/"
           platforms="$shared|^(Cargo\.(toml|lock)|rust-toolchain\.toml)$|^(compute|crates|editors)/|^packages/compute|^scripts/compute"
           has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
           echo "native=$(has "$native")" >> "$GITHUB_OUTPUT"
@@ -158,12 +158,14 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: native-${{ runner.os }}-${{ hashFiles('bun.lock', 'packages/native*/host/Cargo.lock') }}
+          key: native-${{ runner.os }}-${{ hashFiles('bun.lock', 'Cargo.lock', 'packages/native*/host/Cargo.lock') }}
           restore-keys: native-${{ runner.os }}-
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - name: Install locked JoinBud workspaces
         run: bun install --frozen-lockfile --ignore-scripts
+      - name: Verify Flux in Rust and packed Bun and Node.js consumers
+        run: bun scripts/verify-flux.mjs
       - name: Verify the compiler, renderer and editor diagnostics
         run: bun run test:native
       - name: Verify packed external consumers and web coexistence (desktop packages)
