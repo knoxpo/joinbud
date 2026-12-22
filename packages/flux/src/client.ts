@@ -27,6 +27,8 @@ export interface FluxInterceptorHooks {
   onError?: FluxErrorHook;
 }
 
+export type FluxTlsProvider = 'aws-lc' | 'openssl';
+
 /** Limits, trust roots, and the single HTTPS origin for a server-side client. */
 export interface FluxClientOptions {
   origin: string;
@@ -38,6 +40,8 @@ export interface FluxClientOptions {
   maxInFlight?: number;
   maxIdlePerOrigin?: number;
   privateCaPem?: string;
+  /** Cryptography provider for this client. Defaults to `aws-lc`. */
+  tlsProvider?: FluxTlsProvider;
   onRequest?: FluxRequestHook;
   onResponse?: FluxResponseHook;
   onError?: FluxErrorHook;
@@ -503,6 +507,10 @@ export function compileInterceptors(
 export function createFluxClient(options: FluxClientOptions): FluxClient {
   const { interceptors = [], onRequest, onResponse, onError, ...transportOptions } = options;
   const chain = compileInterceptors(interceptors, { onRequest, onResponse, onError });
+  const { tlsProvider } = transportOptions;
+  if (tlsProvider !== undefined && tlsProvider !== 'aws-lc' && tlsProvider !== 'openssl') {
+    throw new FluxError('INVALID_CONFIGURATION', 'Invalid Flux option tlsProvider');
+  }
   for (const field of numericOptions) {
     const value = transportOptions[field];
     const minimum = field === 'maxIdlePerOrigin' ? 0 : 1;

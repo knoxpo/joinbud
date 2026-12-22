@@ -1,7 +1,11 @@
 use std::sync::Arc;
+#[cfg(feature = "openssl")]
+use std::sync::OnceLock;
 use std::time::Duration;
 
-use joinbud_flux::{Bytes, CancellationToken, FluxClient, FluxConfig, FluxError, Request};
+use joinbud_flux::{
+    Bytes, CancellationToken, FluxClient, FluxConfig, FluxError, Request, TlsProvider,
+};
 use napi::bindgen_prelude::{Buffer, Env, Error, PromiseRaw, Result, Status};
 use napi_derive::napi;
 
@@ -16,6 +20,7 @@ pub struct NativeConfig {
     pub max_in_flight: Option<u32>,
     pub max_idle_per_origin: Option<u32>,
     pub private_ca_pem: Option<String>,
+    pub tls_provider: Option<String>,
 }
 
 #[napi(object)]
@@ -91,6 +96,18 @@ impl NativeClient {
     #[napi(constructor)]
     pub fn new(options: NativeConfig) -> Result<Self> {
         let mut config = FluxConfig::new(options.origin).map_err(invalid_config)?;
+        if let Some(provider) = options.tls_provider {
+            config.tls_provider = match provider.as_str() {
+                "aws-lc" => TlsProvider::AwsLc,
+                "openssl" => TlsProvider::OpenSsl,
+                _ => {
+                    return Err(Error::new(
+                        Status::InvalidArg,
+                        "Invalid Flux option tlsProvider",
+                    ));
+                }
+            };
+        }
         if let Some(value) = options.connect_timeout_ms {
             config.connect_timeout = Duration::from_millis(value.into());
         }
@@ -116,6 +133,10 @@ impl NativeClient {
         let max_request_bytes = config.max_request_bytes as u32;
         let max_in_flight = config.max_in_flight as u32;
         let total_timeout_ms = config.total_timeout.as_millis() as u32;
+        #[cfg(feature = "openssl")]
+        if config.tls_provider == TlsProvider::OpenSsl {
+            initialize_bundled_openssl()?;
+        }
         let client = FluxClient::new(config).map_err(invalid_config)?;
         Ok(Self {
             client: Some(Arc::new(client)),
@@ -204,6 +225,34 @@ impl NativeClient {
             };
             Ok(outcome)
         })
+    }
+}
+
+#[cfg(feature = "openssl")]
+fn initialize_bundled_openssl() -> Result<()> {
+    // Defined in OpenSSL's crypto.h. rust-openssl does not expose this option.
+    const OPENSSL_INIT_NO_LOAD_CONFIG: u64 = 0x0000_0080;
+    static INITIALIZED: OnceLock<bool> = OnceLock::new();
+    let initialized = INITIALIZED.get_or_init(|| {
+        // The packaged Mach-O links a private, statically linked OpenSSL copy.
+        // Call before provider discovery so it uses the built-in configuration.
+        // SAFETY: OpenSSL accepts a null settings pointer with these flags.
+        unsafe {
+            openssl_sys::OPENSSL_init_ssl(
+                OPENSSL_INIT_NO_LOAD_CONFIG
+                    | openssl_sys::OPENSSL_INIT_LOAD_SSL_STRINGS
+                    | openssl_sys::OPENSSL_INIT_NO_ATEXIT,
+                std::ptr::null(),
+            ) == 1
+        }
+    });
+    if *initialized {
+        Ok(())
+    } else {
+        Err(Error::new(
+            Status::GenericFailure,
+            "Could not initialize bundled OpenSSL",
+        ))
     }
 }
 

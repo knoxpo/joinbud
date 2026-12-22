@@ -64,6 +64,16 @@ assert.equal(process.arch, 'arm64', 'Use native Apple Silicon Bun and Node.js');
 
 run('cargo', ['test', '--locked', '-p', 'joinbud-flux', '--target-dir', target]);
 run('cargo', [
+  'test',
+  '--locked',
+  '-p',
+  'joinbud-flux',
+  '--features',
+  'openssl',
+  '--target-dir',
+  target,
+]);
+run('cargo', [
   'build',
   '--locked',
   '-p',
@@ -103,7 +113,17 @@ try {
   });
 
   const config = [await startFixture('h1'), await startFixture('h2')];
-  const env = { ...process.env, JOINBUD_FLUX_FIXTURES: JSON.stringify(config) };
+  const opensslConfig = join(scratch, 'host-openssl.cnf');
+  // The packaged addon should never inherit provider settings from the host.
+  await writeFile(
+    opensslConfig,
+    'openssl_conf = openssl_init\n\n[openssl_init]\nalg_section = properties\n\n[properties]\ndefault_properties = provider=flux-test-unavailable\n',
+  );
+  const env = {
+    ...process.env,
+    JOINBUD_FLUX_FIXTURES: JSON.stringify(config),
+    OPENSSL_CONF: opensslConfig,
+  };
   for (const runtime of [bun, 'node']) {
     run(runtime, ['verify.mjs'], { cwd: consumer, env, timeout: 25_000 });
   }

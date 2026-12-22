@@ -1,10 +1,12 @@
 //! A reusable HTTPS client for one application-configured origin.
 
 mod error;
+mod tls;
 
 pub use bytes::Bytes;
 pub use error::{FluxError, FluxErrorKind};
 pub use http::{Request, Response};
+pub use tls::TlsProvider;
 pub use tokio_util::sync::CancellationToken;
 
 use bytes::BytesMut;
@@ -25,6 +27,8 @@ pub struct FluxConfig {
     pub max_response_bytes: usize,
     pub max_in_flight: usize,
     pub max_idle_per_origin: usize,
+    /// Cryptographic provider for this client. AWS-LC is the default.
+    pub tls_provider: TlsProvider,
     /// Optional PEM trust roots for this client in place of the platform roots.
     pub private_ca_pem: Option<Vec<u8>>,
 }
@@ -53,6 +57,7 @@ impl FluxConfig {
             max_response_bytes: 8 * 1024 * 1024,
             max_in_flight: 32,
             max_idle_per_origin: 4,
+            tls_provider: TlsProvider::AwsLc,
             private_ca_pem: None,
         })
     }
@@ -87,7 +92,9 @@ impl FluxClient {
             ));
         }
 
-        let mut builder = reqwest::Client::builder()
+        let tls = tls::client_config(config.tls_provider, config.private_ca_pem.as_deref())?;
+        let transport = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls)
             .https_only(true)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
@@ -100,28 +107,15 @@ impl FluxClient {
             .read_timeout(config.read_timeout)
             .timeout(config.total_timeout)
             .pool_idle_timeout(Duration::from_secs(60))
-            .pool_max_idle_per_host(config.max_idle_per_origin);
-        if let Some(ca_pem) = config.private_ca_pem {
-            let roots = reqwest::Certificate::from_pem_bundle(&ca_pem)
-                .ok()
-                .filter(|roots| !roots.is_empty())
-                .ok_or_else(|| {
-                    FluxError::new(
-                        FluxErrorKind::InvalidRequest,
-                        "Invalid private CA PEM",
-                        false,
-                    )
-                })?;
-            builder = builder.tls_certs_only(roots);
-        }
-
-        let transport = builder.build().map_err(|_| {
-            FluxError::new(
-                FluxErrorKind::InvalidRequest,
-                "Could not configure the HTTPS transport",
-                false,
-            )
-        })?;
+            .pool_max_idle_per_host(config.max_idle_per_origin)
+            .build()
+            .map_err(|_| {
+                FluxError::new(
+                    FluxErrorKind::InvalidRequest,
+                    "Could not configure the HTTPS transport",
+                    false,
+                )
+            })?;
         Ok(Self {
             origin: config.origin,
             transport,

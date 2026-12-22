@@ -19,8 +19,9 @@ use tokio::net::TcpListener;
 use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::sleep;
 use tokio_rustls::TlsAcceptor;
-use tokio_rustls::rustls::ServerConfig;
+use tokio_rustls::rustls::crypto::aws_lc_rs;
 use tokio_rustls::rustls::pki_types::PrivatePkcs8KeyDer;
+use tokio_rustls::rustls::{self, NamedGroup, ProtocolVersion, ServerConfig};
 
 const RESPONSE_DELAY: Duration = Duration::from_millis(1500);
 
@@ -33,6 +34,11 @@ pub enum Protocol {
     Http2,
 }
 
+pub enum TlsProfile {
+    HybridTls13,
+    Tls12,
+}
+
 pub struct Fixture {
     pub origin: String,
     pub ca_pem: String,
@@ -41,6 +47,13 @@ pub struct Fixture {
 
 impl Fixture {
     pub async fn start(protocol: Protocol) -> Result<Self, Box<dyn Error>> {
+        Self::start_with_tls(protocol, None).await
+    }
+
+    pub async fn start_with_tls(
+        protocol: Protocol,
+        profile: Option<TlsProfile>,
+    ) -> Result<Self, Box<dyn Error>> {
         let mut ca_params = CertificateParams::new(Vec::new())?;
         ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         ca_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
@@ -50,7 +63,19 @@ impl Fixture {
         server_params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
         let server_key = KeyPair::generate()?;
         let server_cert = server_params.signed_by(&server_key, &ca)?;
-        let mut tls = ServerConfig::builder()
+        let mut provider = aws_lc_rs::default_provider();
+        let versions = match profile {
+            None => rustls::DEFAULT_VERSIONS,
+            Some(TlsProfile::HybridTls13) => {
+                provider
+                    .kx_groups
+                    .retain(|group| group.name() == NamedGroup::X25519MLKEM768);
+                &[&rustls::version::TLS13]
+            }
+            Some(TlsProfile::Tls12) => &[&rustls::version::TLS12],
+        };
+        let mut tls = ServerConfig::builder_with_provider(Arc::new(provider))
+            .with_protocol_versions(versions)?
             .with_no_client_auth()
             .with_single_cert(
                 vec![server_cert.der().clone()],
@@ -92,7 +117,19 @@ async fn serve(listener: TcpListener, acceptor: TlsAcceptor) {
                 let counts = counts.clone();
                 connections.spawn(async move {
                     let Ok(stream) = acceptor.accept(socket).await else { return };
-                    let service = service_fn(move |request| respond(request, counts.clone(), current_id));
+                    let (_, connection) = stream.get_ref();
+                    let tls_version = match connection.protocol_version() {
+                        Some(ProtocolVersion::TLSv1_2) => "TLSv1.2",
+                        Some(ProtocolVersion::TLSv1_3) => "TLSv1.3",
+                        _ => "unexpected",
+                    };
+                    let key_exchange = match connection.negotiated_key_exchange_group() {
+                        Some(group) if group.name() == NamedGroup::X25519MLKEM768 => "X25519MLKEM768",
+                        _ => "other",
+                    };
+                    let service = service_fn(move |request| {
+                        respond(request, counts.clone(), current_id, tls_version, key_exchange)
+                    });
                     let _ = Builder::new(TokioExecutor::new())
                         .serve_connection(TokioIo::new(stream), service)
                         .await;
@@ -107,6 +144,8 @@ async fn respond(
     request: Request<Incoming>,
     counts: RequestCounts,
     connection_id: usize,
+    tls_version: &str,
+    key_exchange: &str,
 ) -> Result<Response<FixtureBody>, io::Error> {
     let (parts, body) = request.into_parts();
     let path = parts.uri.path();
@@ -118,7 +157,9 @@ async fn respond(
     *counts.lock().unwrap().entry(path.to_owned()).or_default() += 1;
     let mut response = Response::builder()
         .header("x-connection-id", connection_id.to_string())
-        .header("x-http-version", version);
+        .header("x-http-version", version)
+        .header("x-tls-version", tls_version)
+        .header("x-tls-key-exchange", key_exchange);
 
     let body = match path {
         "/ok" => {

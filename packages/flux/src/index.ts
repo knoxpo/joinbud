@@ -9,6 +9,7 @@ export type {
   FluxRequestInit,
   FluxResponse,
   FluxResponseHook,
+  FluxTlsProvider,
 } from './client.ts';
 export { createFluxClient, FluxError } from './client.ts';
 export type {

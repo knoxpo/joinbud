@@ -59,6 +59,21 @@ The defaults are 5 seconds to connect, 15 seconds per read, and 30 seconds for t
 
 Use `FluxError.code` to distinguish failure categories such as `POLICY_VIOLATION`, `RESOURCE_LIMIT`, `ABORTED`, `TIMEOUT`, and `NETWORK`. If a write may have been applied, `mayHaveExecuted` is `true`. Reconcile that operation with the API before deciding to send it again.
 
+### TLS provider
+
+Flux uses AWS-LC by default. Set `tlsProvider: 'openssl'` to select OpenSSL for one client or named cluster service.
+
+```js
+const flux = createFluxClient({
+  origin: 'https://api.example.com',
+  tlsProvider: 'openssl',
+});
+```
+
+The packaged macOS arm64 addon bundles OpenSSL 4.0.4 from the locked source and links it statically. Clients in the same process can select different providers through their own Rustls configurations. Flux does not register a process-wide Rustls provider. Both selections verify certificates and hostnames using the platform trust store or the client's explicit `privateCaPem`. They support TLS 1.2 and TLS 1.3 and offer the hybrid `X25519MLKEM768` key-exchange group for TLS 1.3. An unknown or unavailable provider raises `INVALID_CONFIGURATION` when you create the client.
+
+The addon uses its bundled OpenSSL configuration independently of the host's OpenSSL configuration file. The package includes OpenSSL notices in `dist/native/THIRD-PARTY-NOTICES.txt`.
+
 ### Interceptors
 
 Use `interceptors` to add headers, inspect responses, or handle failures for `request()` and `fetch()`. Each interceptor can provide any of `onRequest`, `onResponse`, and `onError`. You can also set those hooks directly on a client or cluster. Hooks can be synchronous or asynchronous. The first interceptor wraps the ones after it.
@@ -234,3 +249,5 @@ async fn list_items() -> Result<Bytes, Box<dyn std::error::Error>> {
 ```
 
 Reuse the client across requests. Use `send` with `next_chunk` to read the Rust response incrementally. Read to completion or drop the response to release its in-flight slot.
+
+To select OpenSSL from Rust, enable the `openssl` Cargo feature for `joinbud-flux` and set `config.tls_provider = TlsProvider::OpenSsl` before constructing the client.

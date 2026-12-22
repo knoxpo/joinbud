@@ -723,6 +723,64 @@ async function verifyDirectCluster(options, count) {
   }
 }
 
+async function verifyTlsProviders(options, protocol) {
+  const { origin } = options;
+  const openssl = createFluxClient({ ...options, tlsProvider: 'openssl' });
+  const aws = createFluxClient({ ...options, tlsProvider: 'aws-lc' });
+  const untrusted = createFluxClient({ origin, tlsProvider: 'openssl' });
+  const wrongName = new URL(origin);
+  wrongName.hostname = '127.0.0.1';
+  const invalidHostname = createFluxClient({
+    ...options,
+    origin: wrongName.href,
+    tlsProvider: 'openssl',
+  });
+  const cluster = createFluxCluster({
+    clients: {
+      aws: { ...options, tlsProvider: 'aws-lc' },
+      bundled: { ...options, tlsProvider: 'openssl' },
+    },
+  });
+  const scope = cluster.scope();
+  try {
+    const [direct, web] = await Promise.all([openssl.request('/ok'), aws.fetch('/ok')]);
+    const version = protocol === 'h1' ? 'HTTP/1.1' : 'HTTP/2.0';
+    assert.equal(direct.headers.get('x-http-version'), version);
+    assert.equal(web.headers.get('x-http-version'), version);
+    assert.notEqual(direct.headers.get('x-connection-id'), web.headers.get('x-connection-id'));
+    assert.equal(direct.text(), 'flux ok');
+    assert.equal(await web.text(), 'flux ok');
+
+    const [first, second] = await Promise.all([
+      scope.request('aws', '/ok', { share: 'in-flight' }),
+      scope.request('bundled', '/ok', { share: 'in-flight' }),
+    ]);
+    assert.equal(first.text(), 'flux ok');
+    assert.equal(second.text(), 'flux ok');
+    assert.notEqual(first.headers.get('x-connection-id'), second.headers.get('x-connection-id'));
+
+    await assert.rejects(untrusted.request('/ok'), { code: 'NETWORK' });
+    await assert.rejects(invalidHostname.request('/ok'), { code: 'NETWORK' });
+    assert.throws(() => createFluxClient({ ...options, tlsProvider: 'ring' }), {
+      code: 'INVALID_CONFIGURATION',
+    });
+    assert.throws(
+      () =>
+        createFluxClient({
+          ...options,
+          privateCaPem: 'invalid PEM',
+          tlsProvider: 'openssl',
+        }),
+      { code: 'INVALID_CONFIGURATION' },
+    );
+    openssl.close();
+    assert.equal((await aws.request('/ok')).text(), 'flux ok');
+  } finally {
+    cluster.close();
+    for (const client of [aws, openssl, untrusted, invalidHostname]) client.close();
+  }
+}
+
 async function verify({ protocol, origin, caPem }) {
   const request = (path, init) =>
     new Request(new URL(path, origin), { redirect: 'error', ...init });
@@ -798,6 +856,7 @@ async function verify({ protocol, origin, caPem }) {
     await verifyInterceptorObjects(options, count);
     await verifyDirectRequest(options, client, count);
     await verifyDirectCluster(options, count);
+    await verifyTlsProviders(options, protocol);
   } finally {
     untrusted.close();
     observer.close();

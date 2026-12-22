@@ -1,10 +1,20 @@
 mod support;
 
+use std::collections::HashSet;
 use std::time::Duration;
 
+use futures_util::future::join_all;
 use hyper::{StatusCode, Version};
-use joinbud_flux::{Bytes, CancellationToken, FluxClient, FluxConfig, Request, Response};
-use support::{Fixture, Protocol};
+use joinbud_flux::{
+    Bytes, CancellationToken, FluxClient, FluxConfig, Request, Response, TlsProvider,
+};
+use support::{Fixture, Protocol, TlsProfile};
+
+const PROVIDERS: &[TlsProvider] = &[
+    TlsProvider::AwsLc,
+    #[cfg(feature = "openssl")]
+    TlsProvider::OpenSsl,
+];
 
 fn configured(fixture: &Fixture, configure: impl FnOnce(&mut FluxConfig)) -> FluxClient {
     let mut config = FluxConfig::new(&fixture.origin).unwrap();
@@ -57,6 +67,48 @@ async fn negotiates_http_1_and_2_and_reuses_a_connection() {
 }
 
 #[tokio::test]
+async fn selected_providers_connect_to_hybrid_only_tls13_over_http_1_and_2() {
+    for (protocol, version) in [
+        (Protocol::Http1, Version::HTTP_11),
+        (Protocol::Http2, Version::HTTP_2),
+    ] {
+        let fixture = Fixture::start_with_tls(protocol, Some(TlsProfile::HybridTls13))
+            .await
+            .unwrap();
+        let clients: Vec<_> = PROVIDERS
+            .iter()
+            .map(|&provider| configured(&fixture, |config| config.tls_provider = provider))
+            .collect();
+        let responses = join_all(clients.iter().map(|client| get(client, "/ok"))).await;
+        let mut connections = HashSet::new();
+        for response in &responses {
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(response.version(), version);
+            assert_eq!(response.headers()["x-tls-version"], "TLSv1.3");
+            assert_eq!(response.headers()["x-tls-key-exchange"], "X25519MLKEM768");
+            assert_eq!(response.body(), "flux ok");
+            assert!(connections.insert(&response.headers()["x-connection-id"]));
+        }
+        assert_eq!(count(&clients[0], "/ok").await, PROVIDERS.len());
+    }
+}
+
+#[tokio::test]
+async fn selected_providers_connect_to_tls12_only() {
+    let fixture = Fixture::start_with_tls(Protocol::Http1, Some(TlsProfile::Tls12))
+        .await
+        .unwrap();
+    for &provider in PROVIDERS {
+        let client = configured(&fixture, |config| config.tls_provider = provider);
+        let response = get(&client, "/ok").await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.version(), Version::HTTP_11);
+        assert_eq!(response.headers()["x-tls-version"], "TLSv1.2");
+        assert_eq!(response.body(), "flux ok");
+    }
+}
+
+#[tokio::test]
 async fn rejects_other_origins_redirects_and_authority_overrides() {
     let fixture = Fixture::start(Protocol::Http1).await.unwrap();
     let other_fixture = Fixture::start(Protocol::Http1).await.unwrap();
@@ -87,21 +139,30 @@ async fn rejects_other_origins_redirects_and_authority_overrides() {
 async fn checks_certificate_trust_and_name() {
     let fixture = Fixture::start(Protocol::Http1).await.unwrap();
     let wrong_name = fixture.origin.replace("localhost", "127.0.0.1");
-    let mut wrong_name_config = FluxConfig::new(&wrong_name).unwrap();
-    wrong_name_config.private_ca_pem = Some(fixture.ca_pem.as_bytes().to_vec());
 
-    for config in [FluxConfig::new(&fixture.origin).unwrap(), wrong_name_config] {
-        let client = FluxClient::new(config).unwrap();
-        let error = client
-            .send_buffered(request("/ok"), CancellationToken::new())
-            .await
-            .unwrap_err();
-        assert_eq!(error.kind().as_str(), "NETWORK");
+    for &provider in PROVIDERS {
+        let mut untrusted_config = FluxConfig::new(&fixture.origin).unwrap();
+        untrusted_config.tls_provider = provider;
+        let mut wrong_name_config = FluxConfig::new(&wrong_name).unwrap();
+        wrong_name_config.tls_provider = provider;
+        wrong_name_config.private_ca_pem = Some(fixture.ca_pem.as_bytes().to_vec());
+
+        for config in [untrusted_config, wrong_name_config] {
+            let client = FluxClient::new(config).unwrap();
+            let error = client
+                .send_buffered(request("/ok"), CancellationToken::new())
+                .await
+                .unwrap_err();
+            assert_eq!(error.kind().as_str(), "NETWORK", "{provider:?}");
+        }
     }
 
     let client = configured(&fixture, |_| {});
     assert_eq!(count(&client, "/ok").await, 0);
-    assert_eq!(get(&client, "/ok").await.status(), StatusCode::OK);
+    for &provider in PROVIDERS {
+        let client = configured(&fixture, |config| config.tls_provider = provider);
+        assert_eq!(get(&client, "/ok").await.status(), StatusCode::OK);
+    }
 }
 
 #[tokio::test]
