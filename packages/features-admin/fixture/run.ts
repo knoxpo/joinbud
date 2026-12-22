@@ -55,6 +55,14 @@ await withFixture(
     const table = (page: Page, name: string) => page.getByRole('table', { name });
     const editor = (page: Page) => page.getByLabel('Policies as JSON');
 
+    const as = (user: string) =>
+      createAdminClient({
+        baseUrl: `${address}/api`,
+        scope,
+        fetch: (url, init) =>
+          fetch(url, { ...init, headers: { ...init.headers, [demoUserHeader]: user } }),
+      });
+
     const customer = await open('user=uma&tenant=acme');
     const home = (name: string) => customer.getByRole('heading', { name, level: 1 }).waitFor();
     const labs = customer.getByRole('group', { name: 'Modernized homepage' });
@@ -236,15 +244,20 @@ await withFixture(
     }
     await button(twin, 'replace my text with the saved draft').click();
     assert.equal(await editor(twin).inputValue(), '{}');
+    assert(await editor(twin).evaluate((node) => node === document.activeElement));
+    // Saved text is not called unsaved, however it is formatted.
+    await editor(twin).fill('{"app.home":{}}');
+    await button(twin, 'Save draft').click();
+    await told(twin, 'Saved draft');
+    await editor(twin).fill('{"app.home":{}} ');
+    await editor(twin).fill('{"app.home":{}}');
+    const [saved] = await as('dana').drafts();
+    assert(saved);
+    await as('dana').updateDraft(saved.id, saved.digest, {});
+    await reload(twin);
+    assert.equal(await editor(twin).inputValue(), '{}', 'nothing unsaved, so the new one is shown');
 
     // Approved content that the operator has not seen is not published.
-    const as = (user: string) =>
-      createAdminClient({
-        baseUrl: `${address}/api`,
-        scope,
-        fetch: (url, init) =>
-          fetch(url, { ...init, headers: { ...init.headers, [demoUserHeader]: user } }),
-      });
     await reload(olga);
     const [shown] = await as('dana').drafts();
     assert(shown);
@@ -270,6 +283,7 @@ await withFixture(
       route.fulfill({ status: 504, body: '<h1>Gateway timeout</h1>' }),
     );
     await button(olga, 'Restore now').click();
+    await told(olga, 'Restore app.home: No usable answer');
     await told(olga, 'It is unknown whether the action was done.');
 
     // A failed reload says nothing about an action that succeeded.
@@ -317,6 +331,10 @@ await withFixture(
     await button(ops, 'Kill now').focus();
     await ops.keyboard.press('Enter');
     await ops.keyboard.press('Enter');
+    await ops.getByText('Waiting for the answer.').waitFor();
+    // Asked again before the answer, it is still the same one.
+    await button(ops, 'Cancel').click();
+    await step('app.home (kill)', 'Kill app.home');
     await ops.getByText('Waiting for the answer.').waitFor();
     await step('app.sketch (kill)', 'Kill app.sketch');
     await sent(1);
@@ -381,7 +399,36 @@ await withFixture(
       'unsaved text outlives the draft',
     );
     await button(writer, 'Discard the text').click();
+    await told(writer, 'Discarded the text');
+    assert.equal(await focused(writer), 'status');
     assert.equal(await writer.getByLabel(`Draft ${many} is closed.`).count(), 0);
+
+    // The page may show a saved draft before the answer to the save arrives.
+    const eve = await open('user=eve');
+    await told(eve, 'Loaded.');
+    const [target] = await as('eve').drafts();
+    assert(target);
+    const own = eve.getByRole('article', { name: `Draft ${target.id}` });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await eve.route(`**/drafts/${target.id}`, async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    await own.getByLabel('Policies as JSON').fill('{"app.sketch":{}}');
+    await own.getByRole('button', { name: 'Save draft' }).click();
+    await eve.getByRole('combobox', { name: 'Feature' }).selectOption('app.sketch (kill)');
+    await eve.getByRole('region', { name: 'Emergency' }).getByLabel('Reason').fill('Now');
+    await button(eve, 'Continue').click();
+    await button(eve, 'Kill now').click();
+    await told(eve, 'Killed app.sketch');
+    await own.getByText('Somebody else changed this draft').waitFor();
+    release();
+    await told(eve, 'Saved draft');
+    assert.equal(await own.getByText('Somebody else changed this draft').count(), 0);
 
     // A first load that fails late does not replace what was told since.
     const late = await browser.newPage();

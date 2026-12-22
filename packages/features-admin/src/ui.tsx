@@ -59,9 +59,9 @@ interface Data {
 
 /**
  * Runs an action, tells its outcome and loads the state again. True when the action succeeded.
- * Only an urgent action starts while another one is still running.
+ * Only an emergency starts while another action is still running. Its name is told if it fails.
  */
-type Run = (action: () => Promise<string>, urgent?: boolean) => Promise<boolean>;
+type Run = (action: () => Promise<string>, emergency?: string) => Promise<boolean>;
 
 interface SectionProps {
   readonly client: AdminClient;
@@ -219,11 +219,17 @@ function FeatureList({ data: { manifest, revisions, atMs } }: SectionProps) {
 /** Stable, so that React calls it only when the element appears. */
 const focus = (element: HTMLElement | null) => element?.focus();
 
+interface Step {
+  readonly feature: string;
+  readonly killed: boolean;
+  readonly reason: string;
+}
+
 function Emergency({ client, data: { manifest, revisions }, run }: SectionProps) {
-  const [step, setStep] = useState<{ feature: string; killed: boolean; reason: string }>();
+  const [step, setStep] = useState<Step>();
   const [chosen, setChosen] = useState('');
-  /** Actions without an answer yet. A second press must not send one again. */
-  const [sending, setSending] = useState<readonly string[]>([]);
+  /** Steps without an answer yet. A second press must not send one again. */
+  const [sending, setSending] = useState<readonly Step[]>([]);
   /** The step on the page, for an answer that arrives when another one is open. */
   const open = useRef(step);
   open.current = step;
@@ -237,15 +243,19 @@ function Emergency({ client, data: { manifest, revisions }, run }: SectionProps)
   });
   const select = useRef<HTMLSelectElement>(null);
   const what = step?.killed ? 'Kill' : 'Restore';
-  const name = step && `${what} ${step.feature}`;
-  const sent = name !== undefined && sending.includes(name);
+  const sent = step !== undefined && sending.includes(step);
   return (
     <Section title="Emergency">
       <p>Takes effect without review. Clients follow when they next receive the configuration.</p>
       <ActionForm
         onAction={(field) => {
           const [feature = '', action] = field('feature').split(' ');
-          setStep({ feature, killed: action === '(kill)', reason: field('reason') });
+          const killed = action === '(kill)';
+          // The one that was sent, when the same is asked again before its answer.
+          const same = sending.find(
+            (other) => other.feature === feature && other.killed === killed,
+          );
+          setStep(same ?? { feature, killed, reason: field('reason') });
           return false;
         }}
       >
@@ -289,11 +299,10 @@ function Emergency({ client, data: { manifest, revisions }, run }: SectionProps)
             aria-disabled={sent}
             onClick={() => {
               if (sent) return;
-              const label = `${what} ${step.feature}`;
-              setSending((list) => [...list, label]);
+              setSending((list) => [...list, step]);
               run(async () => {
                 const { revision, issues } = await client.emergency(step).finally(() => {
-                  setSending((list) => list.filter((other) => other !== label));
+                  setSending((list) => list.filter((other) => other !== step));
                 });
                 // Another step may have been opened meanwhile.
                 if (open.current === step) {
@@ -305,7 +314,7 @@ function Emergency({ client, data: { manifest, revisions }, run }: SectionProps)
                 return issues.length
                   ? `${text} Check what was published earlier. Engines may refuse this revision, or it may lack an older kill switch: ${listIssues(issues)}`
                   : text;
-              }, true);
+              }, `${what} ${step.feature}`);
             }}
           >
             {what} now
@@ -337,18 +346,23 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
   const [text, setText] = useState(() => pretty(draft.content));
   const [seen, setSeen] = useState(draft.digest);
   const [outdated, setOutdated] = useState(false);
-  const typed = useRef(text);
-  typed.current = text;
+  /** Text that says the same as `base`. */
+  const [clean, setClean] = useState(text);
+  /** What the page shows, for a save that is answered later. */
+  const latest = useRef({ text, digest: draft.digest });
+  latest.current = { text, digest: draft.digest };
+  const area = useRef<HTMLTextAreaElement>(null);
   const adopt = (next: Draft) => {
     setBase(next);
     setText(pretty(next.content));
+    setClean(pretty(next.content));
     setOutdated(false);
   };
   // Only when another version arrives: right after saving, the page still has the previous one.
   if (seen !== draft.digest) {
     setSeen(draft.digest);
     if (draft.digest === base.digest) setOutdated(false);
-    else if (text === pretty(base.content)) adopt(draft);
+    else if (text === clean) adopt(draft);
     else setOutdated(true);
   }
   return (
@@ -364,8 +378,13 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
             data.revisions[0]?.contentRevision ?? 0,
           );
           setBase(saved);
-          // Unless somebody typed on while it was being saved.
-          if (typed.current === text) keep(saved.id, undefined);
+          // An emergency may have loaded this version before its answer came.
+          if (latest.current.digest === saved.digest) setOutdated(false);
+          // Somebody may have typed on while it was being saved.
+          const now = latest.current.text;
+          const unchanged = now === text || now === pretty(saved.content);
+          setClean(unchanged ? now : text);
+          keep(saved.id, unchanged ? undefined : now);
           return `Saved draft ${saved.id}. It needs approval again.`;
         });
         // React holds the text, so the form must not be emptied.
@@ -375,12 +394,13 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
       <label>
         Policies as JSON
         <textarea
+          ref={area}
           rows={12}
           spellCheck={false}
           value={text}
           onChange={({ target: { value } }) => {
             setText(value);
-            keep(draft.id, value === pretty(base.content) ? undefined : value);
+            keep(draft.id, value === clean ? undefined : value);
           }}
         />
       </label>
@@ -392,6 +412,8 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
             onClick={() => {
               adopt(draft);
               keep(draft.id, undefined);
+              // The button goes away.
+              area.current?.focus();
             }}
           >
             replace my text with the saved draft
@@ -556,7 +578,7 @@ function Drafts(props: SectionProps) {
         </button>
       )}
       {!data.drafts && <p>The drafts have not been loaded.</p>}
-      {data.draftsOutdated && (
+      {data.drafts && data.draftsOutdated && (
         <p className="features-warning">
           The drafts could not be loaded again. This is an earlier state.
         </p>
@@ -571,7 +593,15 @@ function Drafts(props: SectionProps) {
             Draft {id} is closed. This text was not saved
             <textarea rows={12} readOnly value={text} />
           </label>
-          <button type="button" onClick={() => keep(id, undefined)}>
+          <button
+            type="button"
+            onClick={() =>
+              run(async () => {
+                keep(id, undefined);
+                return `Discarded the text of draft ${id}.`;
+              })
+            }
+          >
             Discard the text
           </button>
         </article>
@@ -881,9 +911,9 @@ function Console({ client, can = () => true }: FeatureConsoleProps) {
     );
   }, [load]);
 
-  const run: Run = async (action, urgent = false) => {
+  const run: Run = async (action, emergency) => {
     // Buttons are not disabled meanwhile, because that would take the focus away from them.
-    if (latest.current.busy && !urgent) {
+    if (latest.current.busy && !emergency) {
       setRefused(true);
       return false;
     }
@@ -897,10 +927,10 @@ function Console({ client, can = () => true }: FeatureConsoleProps) {
       text = await action();
     } catch (error) {
       ok = false;
-      text = explain(error);
+      text = `${emergency ? `${emergency}: ` : ''}${explain(error)}`;
     }
     // The outcome of an emergency does not wait for the page.
-    if (urgent) {
+    if (emergency) {
       tell(text);
       text = '';
     }

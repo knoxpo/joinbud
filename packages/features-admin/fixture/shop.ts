@@ -51,4 +51,5 @@ export const staff: { readonly [user: string]: readonly Role[] } = {
   dana: ['developer'],
   rita: ['reviewer'],
   olga: ['release-operator', 'emergency-operator'],
+  eve: ['developer', 'emergency-operator'],
 };

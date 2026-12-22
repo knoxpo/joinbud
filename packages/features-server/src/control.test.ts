@@ -463,6 +463,19 @@ describe('A-13: rules that a review found broken', () => {
     const repair = await run.control.createDraft(ann, acme, { theme: { assign: 'newer' } });
     expect(await code(run.control.simulate(ann, acme, repair.id, contexts))).toBe('ok');
   });
+  test('a policy is compared, although one with a longer name no longer fits', async () => {
+    const { payments } = manifest.features;
+    let current: FeatureManifest = defineFeatures({ payments, 'payments.card': payments });
+    const run = setup({ manifest: () => current });
+    await run.publish({ payments: { assign: true }, 'payments.card': { assign: true } });
+    await run.control.emergency(bob, scope, kill('payments.card'));
+    current = defineFeatures({ payments });
+    const { id } = await run.control.createDraft(ann, scope, { payments: { assign: false } });
+    const contexts = [{ environment: 'production', nowMs: 1 }];
+    expect(await run.control.simulate(ann, scope, id, contexts)).toMatchObject([
+      { feature: 'payments', before: { value: true }, after: { value: false } },
+    ]);
+  });
   test('verification finds reviews by authors and changes that the log does not explain', async () => {
     const memory = memoryControlStore();
     /** Reads of a database that somebody changes for a moment. */

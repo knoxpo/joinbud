@@ -1087,8 +1087,11 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
             content,
             published.kills,
           );
-          const unfit = Object.keys(content).filter((key) =>
-            issues.some(({ path }) => `${path}.`.startsWith(`features.${key}.`)),
+          // The path may also be that of a longer name, so each candidate is checked alone.
+          const unfit = Object.keys(content).filter(
+            (key) =>
+              issues.some(({ path }) => `${path}.`.startsWith(`features.${key}.`)) &&
+              build(where, manifest, published.revision, { [key]: content[key] }).issues.length,
           );
           if (!unfit.length) return config as C;
           for (const key of unfit) delete content[key];
