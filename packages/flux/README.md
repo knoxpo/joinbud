@@ -106,7 +106,7 @@ try {
 }
 ```
 
-Sharing is opt-in for overlapping `GET` and `HEAD` requests in the same scope and service. The URL, query order, effective headers, and HTTP options must match. Writes, calls with interceptors at either level, and calls that override credentials in request options run independently. Each caller gets its own complete, bounded `Response` and can decode it separately.
+Sharing is opt-in for overlapping `GET` and `HEAD` requests in the same scope and service. The URL, query order, effective headers, and HTTP options must match. Writes, calls with hooks or interceptors at either level, and calls that override credentials in request options run independently. Each caller gets its own complete, bounded `Response` and can decode it separately.
 
 If a response sets a cookie or sends `Vary: *`, Flux delivers it to the first caller still waiting and rejects the other callers with `POLICY_VIOLATION`.
 
@@ -144,6 +144,43 @@ const cluster = createFluxCluster({
 ```
 
 The interceptor chain starts when the request gets a dispatch slot, with scope headers already applied. Flux checks the selected service's origin and supported options on every forwarded request. Each interceptor can call `next` once or return a response directly. The original caller signal can still cancel a replaced request. Adding a cluster interceptor makes requests to every service run independently.
+
+#### Request and response hooks
+
+Set `onRequest(request)` or `onResponse(response, request)` on a standalone client or named service. Cluster hooks receive `{ client }` as the last argument. Either hook can be synchronous or asynchronous. Return a replacement `Request` or `Response` to change what Flux passes along. Return `undefined` to forward the current value.
+
+Each level's hooks wrap its interceptors, and cluster hooks wrap the named service. When both levels apply, the cluster request hook runs first and the cluster response hook sees the service's final response.
+
+```js
+const cluster = createFluxCluster({
+  onRequest(request, { client }) {
+    console.log(client, request.method);
+  },
+  onResponse(response, _request, { client }) {
+    console.log(client, response.status);
+  },
+  clients: {
+    catalog: {
+      origin: 'https://catalog.example.com',
+      onRequest(request) {
+        const headers = new Headers(request.headers);
+        headers.set('accept', 'application/json');
+        return new Request(request, { headers });
+      },
+      onResponse(response) {
+        const headers = new Headers(response.headers);
+        headers.set('x-service', 'catalog');
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      },
+    },
+    orders: { origin: 'https://orders.example.com' },
+  },
+});
+```
 
 ## Rust
 

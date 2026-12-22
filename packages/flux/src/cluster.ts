@@ -6,19 +6,39 @@ import {
   FluxError,
   type FluxInterceptor,
   type FluxNext,
+  type FluxRequestHook,
+  type FluxResponseHook,
   isSafeMethod,
   validateRequest,
+  withHooks,
 } from './client.ts';
+
+export interface FluxClusterContext<Name extends string = string> {
+  readonly client: Name;
+}
 
 /** A cluster-wide hook with the name of the target client. */
 export type FluxClusterInterceptor<Name extends string = string> = (
   request: Request,
   next: FluxNext,
-  context: Readonly<{ client: Name }>,
+  context: FluxClusterContext<Name>,
 ) => Response | Promise<Response>;
+
+export type FluxClusterRequestHook<Name extends string = string> = (
+  request: Request,
+  context: FluxClusterContext<Name>,
+) => ReturnType<FluxRequestHook>;
+
+export type FluxClusterResponseHook<Name extends string = string> = (
+  response: Response,
+  request: Request,
+  context: FluxClusterContext<Name>,
+) => ReturnType<FluxResponseHook>;
 
 export interface FluxClusterOptions<Name extends string> {
   clients: Readonly<Record<Name, FluxClientOptions>>;
+  onRequest?: FluxClusterRequestHook<NoInfer<Name>>;
+  onResponse?: FluxClusterResponseHook<NoInfer<Name>>;
   /** Run before each target client's own interceptors. */
   interceptors?: readonly FluxClusterInterceptor<NoInfer<Name>>[];
   maxInFlight?: number;
@@ -117,6 +137,8 @@ export function createFluxCluster<Name extends string>(
   const {
     clients,
     interceptors: clusterInterceptors = [],
+    onRequest: clusterOnRequest,
+    onResponse: clusterOnResponse,
     maxInFlight = 16,
     maxQueued = 64,
     maxSubscribersPerRequest = 32,
@@ -132,14 +154,27 @@ export function createFluxCluster<Name extends string>(
   const services = new Map<string, Service>();
   try {
     for (const name of Object.keys(clients) as Name[]) {
-      const settings = clients[name];
+      const {
+        interceptors: clientInterceptors = [],
+        onRequest,
+        onResponse,
+        ...settings
+      } = clients[name];
       const limit = settings.maxInFlight ?? maxInFlight;
       const timeoutMs = settings.totalTimeoutMs ?? 30_000;
       const context = Object.freeze({ client: name });
-      const interceptors = clusterInterceptors.map<FluxInterceptor>(
+      const sharedInterceptors = clusterInterceptors.map<FluxInterceptor>(
         (interceptor) => (request, next) => interceptor(request, next, context),
       );
-      interceptors.push(...(settings.interceptors ?? []));
+      const interceptors = [
+        ...withHooks(
+          sharedInterceptors,
+          clusterOnRequest && ((request) => clusterOnRequest(request, context)),
+          clusterOnResponse &&
+            ((response, request) => clusterOnResponse(response, request, context)),
+        ),
+        ...withHooks(clientInterceptors, onRequest, onResponse),
+      ];
       const client = createFluxClient({
         ...settings,
         maxInFlight: limit,

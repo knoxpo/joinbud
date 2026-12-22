@@ -113,6 +113,33 @@ async function verifyInterceptors(options, count) {
       next(new Request(request.url, { redirect: 'error' })),
     );
     await verifyAbortDuringBody(replaced, count);
+
+    const requestOnly = createFluxClient({
+      ...options,
+      onRequest(request) {
+        const headers = new Headers(request.headers);
+        headers.set('authorization', 'Bearer flux-test-alpha');
+        return new Request(request, { headers });
+      },
+    });
+    clients.push(requestOnly);
+    assert.equal(await (await requestOnly.fetch('/scope')).text(), 'alpha');
+
+    const responseOnly = createFluxClient({
+      ...options,
+      async onResponse(response, request) {
+        assert(response instanceof Response);
+        assert.equal(response.status, 200);
+        assert.equal(new URL(request.url).pathname, '/ok');
+        return Response.json({ value: await response.text() }, { status: 201 });
+      },
+    });
+    clients.push(responseOnly);
+    const changed = await responseOnly.fetch('/ok');
+    assert(changed instanceof Response);
+    assert.equal(changed.status, 201);
+    assert.match(changed.headers.get('content-type'), /^application\/json(?:;|$)/);
+    assert.deepEqual(await changed.json(), { value: 'flux ok' });
   } finally {
     for (const client of clients) client.close();
   }
@@ -309,29 +336,48 @@ async function verifyClusterInterceptors(options, count) {
     clients: {
       catalog: {
         ...options,
+        onRequest(request) {
+          order.push('catalog request');
+          assert.equal(request.headers.get('authorization'), 'Bearer flux-test-alpha');
+          request.headers.set('authorization', 'Bearer flux-test-beta');
+        },
         interceptors: [
           async (request, next) => {
             order.push('catalog before');
-            assert.equal(request.headers.get('authorization'), 'Bearer flux-test-alpha');
-            request.headers.set('authorization', 'Bearer flux-test-beta');
+            assert.equal(request.headers.get('authorization'), 'Bearer flux-test-beta');
             const response = await next(request);
             order.push('catalog after');
             return response;
           },
         ],
+        async onResponse(response, request) {
+          order.push('catalog response');
+          if (new URL(request.url).pathname === '/scope') {
+            assert(response instanceof Response);
+            assert.equal(response.status, 200);
+            return Response.json({ label: await response.text() }, { status: 203 });
+          }
+        },
       },
       orders: options,
     },
     maxInFlight: 1,
     maxQueued: 1,
+    onRequest(request, { client }) {
+      order.push(`cluster ${client} request`);
+      request.headers.set(
+        'authorization',
+        client === 'catalog' ? 'Bearer flux-test-alpha' : 'Bearer flux-test-orders',
+      );
+    },
     interceptors: [
       async (request, next, { client }) => {
         order.push(`cluster ${client} before`);
         if (new URL(request.url).pathname === '/redirect') {
           return new Response('served by cluster interceptor', { status: 202 });
         }
-        request.headers.set(
-          'authorization',
+        assert.equal(
+          request.headers.get('authorization'),
           client === 'catalog' ? 'Bearer flux-test-alpha' : 'Bearer flux-test-orders',
         );
         const response = await next(request);
@@ -339,19 +385,37 @@ async function verifyClusterInterceptors(options, count) {
         return response;
       },
     ],
+    onResponse(response, request, { client }) {
+      order.push(`cluster ${client} response`);
+      if (client === 'catalog' && new URL(request.url).pathname === '/scope') {
+        assert.equal(response.status, 203);
+        response.headers.set('x-flux-hook', 'cluster');
+      }
+    },
   });
   const scope = cluster.scope();
 
   try {
-    assert.equal(await (await scope.fetch('catalog', '/scope')).text(), 'beta');
+    const catalog = await scope.fetch('catalog', '/scope');
+    assert(catalog instanceof Response);
+    assert.equal(catalog.status, 203);
+    assert.match(catalog.headers.get('content-type'), /^application\/json(?:;|$)/);
+    assert.equal(catalog.headers.get('x-flux-hook'), 'cluster');
+    assert.deepEqual(await catalog.json(), { label: 'beta' });
     assert.equal(await (await scope.fetch('orders', '/scope')).text(), 'orders');
     assert.deepEqual(order, [
+      'cluster catalog request',
       'cluster catalog before',
+      'catalog request',
       'catalog before',
       'catalog after',
+      'catalog response',
       'cluster catalog after',
+      'cluster catalog response',
+      'cluster orders request',
       'cluster orders before',
       'cluster orders after',
+      'cluster orders response',
     ]);
 
     order.length = 0;
@@ -359,7 +423,11 @@ async function verifyClusterInterceptors(options, count) {
     const synthetic = await scope.fetch('catalog', '/redirect');
     assert.equal(synthetic.status, 202);
     assert.equal(await synthetic.text(), 'served by cluster interceptor');
-    assert.deepEqual(order, ['cluster catalog before']);
+    assert.deepEqual(order, [
+      'cluster catalog request',
+      'cluster catalog before',
+      'cluster catalog response',
+    ]);
     assert.equal(await count('/redirect'), beforeRedirect);
 
     for (const client of ['catalog', 'orders']) {
@@ -372,6 +440,24 @@ async function verifyClusterInterceptors(options, count) {
     }
   } finally {
     cluster.close();
+  }
+
+  for (const hookOptions of [
+    { clients: { catalog: options }, onRequest: () => undefined },
+    { clients: { catalog: { ...options, onResponse: () => undefined } } },
+  ]) {
+    const hooked = createFluxCluster({ ...hookOptions, maxInFlight: 1, maxQueued: 1 });
+    try {
+      const standalone = hooked.scope();
+      const beforeInspect = await count('/inspect');
+      await Promise.all([
+        standalone.fetch('catalog', '/inspect', { share: 'in-flight' }),
+        standalone.fetch('catalog', '/inspect', { share: 'in-flight' }),
+      ]);
+      assert.equal(await count('/inspect'), beforeInspect + 2);
+    } finally {
+      hooked.close();
+    }
   }
 }
 

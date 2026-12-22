@@ -7,6 +7,17 @@ export type FluxNext = (request: Request) => Promise<Response>;
 /** Inspect or replace a request or its response. */
 export type FluxInterceptor = (request: Request, next: FluxNext) => Response | Promise<Response>;
 
+/** Return a replacement request or leave the current request in place. */
+export type FluxRequestHook = (
+  request: Request,
+) => Request | void | Promise<Request | undefined> | Promise<void>;
+
+/** Handle a response and the request forwarded by this layer. */
+export type FluxResponseHook = (
+  response: Response,
+  request: Request,
+) => Response | void | Promise<Response | undefined> | Promise<void>;
+
 /** Limits, trust roots, and the single HTTPS origin for a server-side client. */
 export interface FluxClientOptions {
   origin: string;
@@ -18,6 +29,8 @@ export interface FluxClientOptions {
   maxInFlight?: number;
   maxIdlePerOrigin?: number;
   privateCaPem?: string;
+  onRequest?: FluxRequestHook;
+  onResponse?: FluxResponseHook;
   /** Client-local interceptors, with the first registered interceptor outermost. */
   interceptors?: readonly FluxInterceptor[];
 }
@@ -73,7 +86,9 @@ interface NativeClient {
 }
 
 interface NativeAddon {
-  NativeClient: new (options: Omit<FluxClientOptions, 'interceptors'>) => NativeClient;
+  NativeClient: new (
+    options: Omit<FluxClientOptions, 'interceptors' | 'onRequest' | 'onResponse'>,
+  ) => NativeClient;
   NativeCancellation: new () => NativeCancellation;
 }
 
@@ -237,9 +252,26 @@ function makeResponse(
   }
 }
 
+export function withHooks(
+  interceptors: readonly FluxInterceptor[],
+  onRequest?: FluxRequestHook,
+  onResponse?: FluxResponseHook,
+): readonly FluxInterceptor[] {
+  if (!onRequest && !onResponse) return interceptors;
+  return [
+    async (request, next) => {
+      const forwarded = onRequest ? ((await onRequest(request)) ?? request) : request;
+      const response = await next(forwarded);
+      return onResponse ? ((await onResponse(response, forwarded)) ?? response) : response;
+    },
+    ...interceptors,
+  ];
+}
+
 /** Create an HTTP client with bounded response buffering and verified TLS for one origin. */
 export function createFluxClient(options: FluxClientOptions): FluxClient {
-  const { interceptors = [], ...transportOptions } = options;
+  const { interceptors = [], onRequest, onResponse, ...transportOptions } = options;
+  const chain = withHooks(interceptors, onRequest, onResponse);
   for (const field of numericOptions) {
     const value = transportOptions[field];
     const minimum = field === 'maxIdlePerOrigin' ? 0 : 1;
@@ -338,8 +370,8 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
     }
   }
 
-  const intercept = interceptors.length
-    ? interceptors.reduceRight<Dispatch>(
+  const intercept = chain.length
+    ? chain.reduceRight<Dispatch>(
         (next, interceptor) => async (request, call) => {
           let canForward = true;
           try {

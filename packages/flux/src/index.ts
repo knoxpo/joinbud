@@ -1,9 +1,19 @@
-export type { FluxClient, FluxClientOptions, FluxInterceptor, FluxNext } from './client.ts';
+export type {
+  FluxClient,
+  FluxClientOptions,
+  FluxInterceptor,
+  FluxNext,
+  FluxRequestHook,
+  FluxResponseHook,
+} from './client.ts';
 export { createFluxClient, FluxError } from './client.ts';
 export type {
   FluxCluster,
+  FluxClusterContext,
   FluxClusterInterceptor,
   FluxClusterOptions,
+  FluxClusterRequestHook,
+  FluxClusterResponseHook,
   FluxScope,
   FluxScopedRequestInit,
   FluxScopeOptions,
