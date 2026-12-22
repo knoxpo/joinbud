@@ -16,7 +16,7 @@
 
 **Approval is for exact content.** It binds to a digest of the draft and its base. Editing removes approvals. Nobody approves a draft they worked on. Publication computes the digest again, and `verifyAudit` compares each publication with its reviews.
 
-**A draft cannot undo what it has not seen.** It is published only while the content it started from is still the newest. Emergency actions do not count as content, so they do not invalidate a reviewed draft.
+**A draft cannot undo what it has not seen.** It is published only while the content it started from is still the newest. Emergency actions do not count as content, so they do not invalidate a reviewed draft. A caller who states which content a draft was made from is refused if that is no longer the newest.
 
 **Kill switches are kept apart from content.** Drafts cannot contain them. Publications and rollbacks carry them forward, and lifting one is an action of its own with its own permission. An emergency needs a reason but no review, and is published even when unrelated content no longer fits the definitions. The result names those problems. When a killed feature leaves the definitions, its switch cannot be part of a configuration, and engines with older definitions would turn the feature on. Publications are therefore refused until the switch is lifted.
 

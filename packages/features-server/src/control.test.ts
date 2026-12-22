@@ -397,6 +397,16 @@ describe('A-13: rules that a review found broken', () => {
     expect(await code(run.control.createDraft(eve, scope, {}))).toBe('conflict');
     expect((await run.control.draft(ann, scope, 'same')).authors).toEqual(['ann']);
   });
+  test('content made from an older revision does not become a draft unnoticed', async () => {
+    const run = setup();
+    const { id, digest } = await run.control.createDraft(ann, scope, on, 0);
+    await run.publish({ payments: { assign: true } });
+    expect(await code(run.control.createDraft(ann, scope, on, 0))).toBe('conflict');
+    expect(await code(run.control.updateDraft(ann, scope, id, digest, on, 0))).toBe('conflict');
+    expect(await code(run.control.createDraft(ann, scope, on, 1))).toBe('ok');
+    expect(await code(run.control.createDraft(ann, scope, on, -1))).toBe('invalid');
+    expect(await code(run.control.updateDraft(ann, scope, id, digest, on, 1))).toBe('ok');
+  });
   test('the number of open drafts is limited', async () => {
     const { control } = setup();
     for (let i = 0; i < 100; i++) await control.createDraft(ann, scope, {});
@@ -865,6 +875,15 @@ describe('A-13: permissions over HTTP', () => {
     );
     expect([other?.status, other?.body]).toEqual([404, unknown?.body]);
     expect(await code(control.drafts({ id: 'acme' }, scope))).toBe('denied');
+  });
+  test('a draft can state the content it was made from', async () => {
+    const { call, publish } = http();
+    await publish({});
+    const post = (base: number) => call('ann', 'POST drafts', { features: on, base });
+    expect([(await post(0)).status, (await post(1)).status]).toEqual([409, 200]);
+    const { id, digest } = (await post(1)).body;
+    const put = (base: number) => call('ann', `PUT drafts/${id}`, { digest, features: on, base });
+    expect([(await put(0)).status, (await put(1)).status]).toEqual([409, 200]);
   });
   test('clients learn that a feature became private or public', async () => {
     let current: FeatureManifest = manifest;

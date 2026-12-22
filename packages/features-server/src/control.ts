@@ -357,14 +357,16 @@ export interface ControlPlane {
   drafts(by: Principal, scope: ControlScope): Promise<readonly Draft[]>;
   /**
    * Propose the complete policies of the next revision. Needs `draft`. A scope holds at most 100
-   * open drafts. Kill switches are not
-   * part of a draft; see {@link ControlPlane.emergency}.
+   * open drafts. Kill switches are not part of a draft; see {@link ControlPlane.emergency}.
+   * @param base - `contentRevision` of the revision the content was made from, 0 for none. If
+   * newer content was published since, the draft is refused with `conflict` instead of undoing it.
    */
-  createDraft(by: Principal, scope: ControlScope, content: unknown): Promise<Draft>;
+  createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number): Promise<Draft>;
   /**
    * Replace the content of an open draft, starting from the newest content. Removes approvals
    * and the schedule. Needs `draft`.
    * @param digest - Digest of the content the caller saw.
+   * @param base - As for {@link ControlPlane.createDraft}.
    */
   updateDraft(
     by: Principal,
@@ -372,6 +374,7 @@ export interface ControlPlane {
     id: string,
     digest: string,
     content: unknown,
+    base?: number,
   ): Promise<Draft>;
   /** Close a draft without publishing it. Needs `draft`. */
   archiveDraft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;
@@ -486,6 +489,15 @@ function checkInteger(
 ): asserts value is number {
   if (!Number.isSafeInteger(value) || (value as number) < min || (value as number) > max)
     throw new ControlError('invalid');
+}
+/** Newest content, which must be what the caller knows if the caller says so. */
+function baseOf(current: Revision | undefined, known: unknown): number {
+  const base = current?.contentRevision ?? 0;
+  if (known !== undefined) {
+    checkInteger(known);
+    if (known !== base) throw new ControlError('conflict');
+  }
+  return base;
 }
 /** Latest time a `Date` can hold, which is also the limit in a configuration. */
 const latest = 8_640_000_000_000_000;
@@ -815,14 +827,14 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     async drafts(by, scope) {
       return store.drafts(await enter(by, 'read', scope));
     },
-    async createDraft(by, scope, input) {
+    async createDraft(by, scope, input, madeFrom) {
       const at = await enter(by, 'draft', scope);
       const content = reviewable(at, await manifestOf(at), input);
       const id = newId();
       return act(by, at, async (current) => {
         if (await store.draft(at, id)) throw new ControlError('conflict');
         if ((await store.drafts(at)).length >= page) throw new ControlError('limit');
-        const base = current?.contentRevision ?? 0;
+        const base = baseOf(current, madeFrom);
         const draft: Draft = {
           id,
           status: 'open',
@@ -835,13 +847,13 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         return { entry: { action: 'draft.create', permission: 'draft' }, draft, result: draft };
       });
     },
-    async updateDraft(by, scope, id, digest, input) {
+    async updateDraft(by, scope, id, digest, input, madeFrom) {
       const at = await enter(by, 'draft', scope);
       const content = reviewable(at, await manifestOf(at), input);
       return act(by, at, async (current) => {
         const old = await open(at, id);
         if (old.digest !== digest) throw new ControlError('conflict');
-        const base = current?.contentRevision ?? 0;
+        const base = baseOf(current, madeFrom);
         const draft: Draft = {
           ...without(old),
           base,

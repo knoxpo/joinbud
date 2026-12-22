@@ -78,10 +78,11 @@ export const routes: Readonly<Record<string, (call: Call) => Promise<unknown>>> 
   'GET propagation': ({ control, by, scope, query }) =>
     control.propagation(by, scope, query('periodMs')),
   'GET drafts': ({ control, by, scope }) => control.drafts(by, scope),
-  'POST drafts': ({ control, by, scope, body }) => control.createDraft(by, scope, body.features),
+  'POST drafts': ({ control, by, scope, body }) =>
+    control.createDraft(by, scope, body.features, body.base),
   'GET drafts/:id': ({ control, by, scope, id }) => control.draft(by, scope, id),
   'PUT drafts/:id': ({ control, by, scope, id, body }) =>
-    control.updateDraft(by, scope, id, body.digest, body.features),
+    control.updateDraft(by, scope, id, body.digest, body.features, body.base),
   'POST drafts/:id/validate': ({ control, by, scope, id }) => control.validate(by, scope, id),
   'POST drafts/:id/simulate': ({ control, by, scope, id, body }) =>
     control.simulate(by, scope, id, body.contexts),
