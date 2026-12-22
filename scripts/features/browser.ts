@@ -11,6 +11,8 @@ const run = (cwd: string, ...command: string[]) => {
   process.exit(exitCode ?? 1);
 };
 const adapters = ['react', 'angular', 'vue', 'svelte'].map((name) => `packages/features-${name}`);
+// Built last, because its fixture uses the React adapter.
+adapters.push('packages/features-admin');
 for (const cwd of ['packages/features', 'packages/features-server', ...adapters])
   run(cwd, 'bun', 'run', 'build');
 for (const cwd of adapters) run(cwd, 'bun', 'run', 'test:browser');

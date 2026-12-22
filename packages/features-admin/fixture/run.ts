@@ -1,0 +1,318 @@
+// Walks through one release in a real browser: a draft, a review by somebody else, publication,
+// a customer's choice in Labs, a kill switch that reaches the open page, and the restore. Run with
+// `bun run --cwd packages/features-admin test:browser`, after building the packages.
+import assert from 'node:assert/strict';
+import react from '@vitejs/plugin-react';
+import type { Page } from 'playwright-core';
+import { withFixture } from '../../../scripts/delta/browser.ts';
+import { createAdminClient } from '../src/index.ts';
+import { createShopServer } from './server.ts';
+import { demoUserHeader, scope } from './shop.ts';
+
+const policy = {
+  'app.home': { eligibility: { attribute: 'tenantId', op: 'eq', value: 'acme' } },
+} as const;
+
+await withFixture(
+  import.meta.dir,
+  'featuresAdmin',
+  async (first) => {
+    const problems: string[] = [];
+    const address = new URL(first.url()).origin;
+    const browser = first.context().browser();
+    assert(browser);
+    const open = async (query: string) => {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(5_000);
+      page.on('pageerror', (error) => problems.push(error.message));
+      page.on('console', (message) => {
+        // Chrome reports every refused request, and refusals are part of this story.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
+          problems.push(message.text());
+      });
+      await page.goto(`${address}/?${query}`);
+      return page;
+    };
+    /** Wait until the live region of a page contains a text. */
+    const told = (page: Page, text: string) =>
+      page.getByRole('status').filter({ hasText: text }).waitFor();
+    const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+    /** Name of the element with the focus. */
+    const focused = (page: Page) =>
+      page.evaluate(() => document.activeElement?.role ?? document.activeElement?.textContent);
+    const reload = async (page: Page) => {
+      await button(page, 'Reload').click();
+      await told(page, 'Reloaded.');
+    };
+    /** Reload the console until the clients have reported a revision. */
+    const spread = async (page: Page, revision: number) => {
+      const text = `2 of 2 clients that reported lately have revision ${revision}`;
+      for (let tries = 0; !(await page.getByText(text).count()); tries++) {
+        assert(tries < 50, text);
+        await reload(page);
+      }
+    };
+    const table = (page: Page, name: string) => page.getByRole('table', { name });
+    const editor = (page: Page) => page.getByLabel('Policies as JSON');
+
+    const customer = await open('user=uma&tenant=acme');
+    const home = (name: string) => customer.getByRole('heading', { name, level: 1 }).waitFor();
+    const labs = customer.getByRole('group', { name: 'Modernized homepage' });
+    const tryIt = labs.getByRole('checkbox');
+    await home('Classic home');
+    await labs.getByText('It has not been released yet.').waitFor();
+    assert(await tryIt.isDisabled(), 'an unreleased feature cannot be chosen');
+
+    // A stored choice for a feature that this device lacks.
+    const sketching = customer.getByRole('group', { name: 'Sketching' });
+    await sketching.getByText('Your choice: on. In effect: off.').waitFor();
+    await sketching
+      .getByText('This device does not support it. We keep your choice, and it applies again')
+      .waitFor();
+
+    // Draft.
+    const dana = await open('user=dana');
+    await told(dana, 'Loaded.');
+    await dana.getByText('or you may not read it.').waitFor();
+    await button(dana, 'New draft').click();
+    await told(dana, 'Created draft');
+    assert.equal(await focused(dana), 'New draft', 'the focus stays on a button that remains');
+    for (const name of ['Approve', 'Publish'])
+      assert.equal(await button(dana, name).count(), 0, `${name} is not offered to a developer`);
+    await editor(dana).fill('{"app.home": {}, "app.home": {}}');
+    await button(dana, 'Save draft').click();
+    await told(dana, 'duplicate-key');
+    await editor(dana).fill(JSON.stringify({ 'app.home': { assign: 'huge' } }));
+    await button(dana, 'Save draft').click();
+    await told(dana, 'features.app.home.assign: invalid-value');
+    assert.match(await editor(dana).inputValue(), /huge/, 'a refused text is kept');
+    await editor(dana).fill('{"app.home": {}}');
+    await button(dana, 'Save draft').click();
+    await told(dana, 'Saved draft');
+
+    // Review by another person, who must not approve what she has not seen.
+    const rita = await open('user=rita');
+    await told(rita, 'Loaded.');
+    await editor(dana).fill(JSON.stringify(policy));
+    await button(dana, 'Save draft').click();
+    await told(dana, 'Saved draft');
+    const approvals: string[] = [];
+    rita.on('request', (request) => {
+      if (request.url().endsWith('/approve')) approvals.push(request.url());
+    });
+    assert.equal(await table(rita, 'Changes in draft').getByText('tenantId').count(), 0);
+    await button(rita, 'Approve').click();
+    await told(rita, 'something was changed in the meantime');
+    await table(rita, 'Changes in draft').getByText('tenantId').waitFor();
+    await rita.getByText('No approvals yet.').waitFor();
+    assert.equal(approvals.length, 1, 'a conflict is not repeated');
+    await button(rita, 'Validate').click();
+    await told(rita, 'is valid.');
+    await rita.getByLabel('Evaluate with').selectOption({ index: 1 });
+    await rita.getByLabel('Context as JSON').fill('{"tenantId": "acme"}');
+    await button(rita, 'Evaluate').click();
+    // Without a configuration the feature is unavailable, with the draft it is not.
+    await table(rita, 'would change')
+      .getByRole('cell', { name: '"classic" (unavailable)' })
+      .waitFor();
+
+    // Publication needs the approval.
+    const olga = await open('user=olga');
+    await told(olga, 'Loaded.');
+    const draft = olga.getByRole('article');
+    await draft.getByLabel('Reason').fill('Open the beta');
+    await draft.getByRole('button', { name: 'Publish' }).click();
+    await told(olga, 'The draft still needs an approval.');
+    assert.equal(await draft.getByLabel('Reason').inputValue(), 'Open the beta');
+    await rita.getByLabel('Note (optional)').fill('Looks right');
+    await button(rita, 'Approve').click();
+    await told(rita, 'Approved draft');
+    await reload(olga);
+    await draft.getByText('Approved by rita').waitFor();
+    await draft.getByRole('button', { name: 'Publish' }).click();
+    await told(olga, 'Published revision 1.');
+    assert.equal(await draft.count(), 0, 'the draft is closed');
+    assert.equal(await focused(olga), 'status', 'the focus moves on when its button is gone');
+
+    // The customer joins. The page was open all the time.
+    await labs.getByText('Your choice: none. In effect: off.').waitFor();
+    await tryIt.check();
+    await told(customer, 'Saved your choice for Modernized homepage.');
+    await home('Modern home');
+    await labs.getByText('Your choice: on. In effect: on.').waitFor();
+    const other = await open('user=omar&tenant=other');
+    await other.getByText('It is not offered to your organization.').waitFor();
+
+    // Kill, after a second step.
+    await spread(olga, 1);
+    const emergency = olga.getByRole('region', { name: 'Emergency' });
+    const flip = async (word: string) => {
+      await emergency.getByLabel('Feature').selectOption(`app.home (${word.toLowerCase()})`);
+      await emergency.getByLabel('Reason').fill(`${word} it`);
+      await emergency.getByRole('button', { name: 'Continue' }).click();
+      const step = emergency.getByRole('group', { name: `${word} app.home?` });
+      await step.waitFor();
+      assert.equal(await step.evaluate((node) => node === document.activeElement), true);
+      return step;
+    };
+    await emergency.getByLabel('Feature').selectOption('app.home (kill)');
+    await emergency.getByRole('button', { name: 'Continue' }).click();
+    assert.equal(await emergency.getByRole('group').count(), 0, 'a reason is required');
+    await (await flip('Kill')).getByRole('button', { name: 'Cancel' }).click();
+    await reload(olga);
+    await table(olga, 'kill switches')
+      .getByRole('row', { name: /app\.home.*Not killed/ })
+      .waitFor();
+    await (await flip('Kill')).getByRole('button', { name: 'Kill now' }).click();
+    await told(olga, 'Killed app.home in revision 2.');
+    assert.equal(await focused(olga), 'status');
+
+    await home('Classic home');
+    await labs.getByText('Your choice: on. In effect: off.').waitFor();
+    await spread(olga, 2);
+    await labs.getByText('We switched it off for now. We keep your choice').waitFor();
+    assert(await tryIt.isChecked(), 'the choice is kept');
+    await customer.reload();
+    await home('Classic home');
+    await labs.getByText('Your choice: on. In effect: off.').waitFor();
+
+    // Restore.
+    await (await flip('Restore')).getByRole('button', { name: 'Restore now' }).click();
+    await told(olga, 'Restored app.home in revision 3.');
+    await home('Modern home');
+    await labs.getByText('Your choice: on. In effect: on.').waitFor();
+
+    // The rest of the console.
+    await olga.getByLabel('Context as JSON').fill('{"tenantId": "acme"}');
+    await button(olga, 'Evaluate').click();
+    await table(olga, 'Decisions of revision 3')
+      .getByRole('row', { name: 'app.home "classic" default' })
+      .waitFor();
+    await table(olga, 'due for review')
+      .getByRole('row', { name: /app\.sketch.*review-due/ })
+      .waitFor();
+    const history = olga.getByRole('region', { name: 'Revisions' });
+    await history.getByLabel('Roll back to revision').selectOption('1');
+    await history.getByLabel('Reason').fill('Practice');
+    await history.getByRole('button', { name: 'Roll back' }).click();
+    await told(olga, 'Restored the policies of revision 1 as revision 4.');
+    await button(olga, 'Verify the log').click();
+    await told(olga, 'The audit log is intact.');
+    const log = await table(olga, 'oldest first').getByRole('row').allTextContents();
+    assert.deepEqual(
+      log
+        .slice(-5)
+        .map(
+          (row) => /(publish|emergency\.(?:kill|restore)|rollback|draft\.approve)/.exec(row)?.[0],
+        ),
+      ['draft.approve', 'publish', 'emergency.kill', 'emergency.restore', 'rollback'],
+      'every entry is shown once',
+    );
+
+    // A tenant has its own revisions, and only the features it was given authority over.
+    const tenant = await open('user=olga&tenant=acme');
+    await told(tenant, 'Loaded.');
+    await tenant.getByText('In a tenant, only drafts can be explored.').waitFor();
+    await tenant.getByLabel('Reason').fill('Not wanted here');
+    await button(tenant, 'Continue').click();
+    await button(tenant, 'Kill now').click();
+    await told(tenant, 'features.app.home: authority');
+    assert.equal(await button(tenant, 'Kill now').count(), 1, 'a refused step stays open');
+
+    // Text that was typed is not lost, and does not replace what somebody else saved.
+    await button(dana, 'New draft').click();
+    await told(dana, 'Created draft');
+    const twin = await open('user=dana');
+    await told(twin, 'Loaded.');
+    await editor(twin).fill('{"app.sketch": {}}');
+    await editor(dana).fill('{}');
+    await button(dana, 'Save draft').click();
+    await told(dana, 'Saved draft');
+    for (let i = 0; i < 2; i++) {
+      await button(twin, 'Save draft').click();
+      await told(twin, 'something was changed in the meantime');
+      assert.equal(await editor(twin).inputValue(), '{"app.sketch": {}}');
+    }
+    await button(twin, 'replace my text with the saved draft').click();
+    assert.equal(await editor(twin).inputValue(), '{}');
+
+    // Approved content that the operator has not seen is not published.
+    const as = (user: string) =>
+      createAdminClient({
+        baseUrl: `${address}/api`,
+        scope,
+        fetch: (url, init) =>
+          fetch(url, { ...init, headers: { ...init.headers, [demoUserHeader]: user } }),
+      });
+    await reload(olga);
+    const [shown] = await as('dana').drafts();
+    assert(shown);
+    const swapped = await as('dana').updateDraft(shown.id, shown.digest, policy);
+    await as('rita').approve(swapped.id, swapped.digest);
+    await draft.getByLabel('Reason').fill('Looks empty');
+    await draft.getByRole('button', { name: 'Publish' }).click();
+    await told(olga, 'something was changed in the meantime');
+    assert.equal((await as('olga').config()).revision, 4, 'nothing was published');
+
+    // A lapsed kill switch protects nobody, so killing again must be possible at once.
+    const untilMs = Date.now() + 300;
+    await as('olga').emergency({ feature: 'app.home', killed: true, reason: 'Short', untilMs });
+    await customer.waitForTimeout(400);
+    await reload(olga);
+    await table(olga, 'kill switches').getByText('Lapsed at').waitFor();
+    await (await flip('Kill')).getByRole('button', { name: 'Kill now' }).click();
+    await told(olga, 'Killed app.home in revision 6.');
+    await flip('Restore');
+
+    // A proxy that gives up does not know what the control plane did.
+    await olga.route('**/emergency', (route) =>
+      route.fulfill({ status: 504, body: '<h1>Gateway timeout</h1>' }),
+    );
+    await button(olga, 'Restore now').click();
+    await told(olga, 'It is unknown whether the action was done.');
+
+    // A failed reload says nothing about an action that succeeded.
+    await olga.route('**/propagation', (route) => route.abort());
+    await button(olga, 'Verify the log').click();
+    await told(olga, 'The audit log is intact.');
+    const outcome = (await olga.getByRole('status').textContent()) ?? '';
+    assert.match(outcome, /could not be loaded/);
+    assert.doesNotMatch(outcome, /unknown/);
+
+    // Neither a part that cannot be loaded nor a request without an answer blocks a kill switch.
+    await olga.unroute('**/emergency');
+    await olga.route('**/audit/verification', () => {});
+    await olga.reload();
+    await told(olga, 'Loaded. A part could not be loaded.');
+    await button(olga, 'Verify the log').click();
+    await button(olga, 'Reload').click();
+    await told(olga, 'Still busy with the previous action.');
+    await (await flip('Restore')).getByRole('button', { name: 'Restore now' }).click();
+    await told(olga, 'Restored app.home in revision 7.');
+
+    // Policies of features that are gone would make every new draft invalid.
+    await dana.route('**/revisions', async (route) => {
+      const response = await route.fetch();
+      const [newest, ...older] = await response.json();
+      const content = { ...newest.content, 'app.gone': { assign: true } };
+      await route.fulfill({ response, json: [{ ...newest, content }, ...older] });
+    });
+    // A legal name that every object inherits.
+    await dana.route('**/manifest', async (route) => {
+      const response = await route.fetch();
+      const manifest = await response.json();
+      const features = { ...manifest.features, toString: manifest.features['app.sketch'] };
+      await route.fulfill({ response, json: { ...manifest, features } });
+    });
+    await reload(dana);
+    await table(dana, 'kill switches')
+      .getByRole('row', { name: /^toString boolean drawing None Not killed$/ })
+      .waitFor();
+    await button(dana, 'New draft').click();
+    await told(dana, 'no longer fit the definitions: app.gone.');
+
+    assert.deepEqual(problems, [], 'no page reported a problem');
+    console.log('features-admin browser fixture: all checks passed');
+  },
+  [react(), createShopServer()],
+);

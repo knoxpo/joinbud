@@ -114,6 +114,16 @@
         "@joinbud/delta-vue": "workspace:*",
         "@joinbud/devtools": "workspace:*",
         "@joinbud/di": "workspace:*",
+        "@joinbud/features": "workspace:*",
+        "@joinbud/features-admin": "workspace:*",
+        "@joinbud/features-angular": "workspace:*",
+        "@joinbud/features-delta": "workspace:*",
+        "@joinbud/features-joinbud": "workspace:*",
+        "@joinbud/features-openfeature": "workspace:*",
+        "@joinbud/features-react": "workspace:*",
+        "@joinbud/features-server": "workspace:*",
+        "@joinbud/features-svelte": "workspace:*",
+        "@joinbud/features-vue": "workspace:*",
         "@joinbud/forms": "workspace:*",
         "@joinbud/http": "workspace:*",
         "@joinbud/interop": "workspace:*",
@@ -130,6 +140,9 @@
         "@joinbud/store": "workspace:*",
         "@joinbud/vite": "workspace:*",
         "@joinbud/workspace": "workspace:*",
+        "@openfeature/core": "1.12.0",
+        "@openfeature/server-sdk": "1.23.0",
+        "@openfeature/web-sdk": "1.10.0",
         "flexsearch": "0.8.212",
         "fumadocs-core": "16.20.4",
         "fumadocs-ui": "16.20.4",
@@ -358,6 +371,28 @@
       "name": "@joinbud/features",
       "version": "0.4.0",
     },
+    "packages/features-admin": {
+      "name": "@joinbud/features-admin",
+      "version": "0.4.0",
+      "dependencies": {
+        "@joinbud/features": "workspace:*",
+        "@joinbud/features-server": "workspace:*",
+      },
+      "devDependencies": {
+        "@joinbud/features-react": "workspace:*",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "@vitejs/plugin-react": "6.3.1",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+      },
+      "optionalPeers": [
+        "react",
+      ],
+    },
     "packages/features-angular": {
       "name": "@joinbud/features-angular",
       "version": "0.4.0",
@@ -373,6 +408,16 @@
       },
       "peerDependencies": {
         "@angular/core": "^22.0.0",
+        "@joinbud/features": "workspace:*",
+      },
+    },
+    "packages/features-cli": {
+      "name": "@joinbud/features-cli",
+      "version": "0.4.0",
+      "bin": {
+        "joinbud-features": "./dist/cli.js",
+      },
+      "dependencies": {
         "@joinbud/features": "workspace:*",
       },
     },
@@ -931,7 +976,11 @@
 
     "@joinbud/features": ["@joinbud/features@workspace:packages/features"],
 
+    "@joinbud/features-admin": ["@joinbud/features-admin@workspace:packages/features-admin"],
+
     "@joinbud/features-angular": ["@joinbud/features-angular@workspace:packages/features-angular"],
+
+    "@joinbud/features-cli": ["@joinbud/features-cli@workspace:packages/features-cli"],
 
     "@joinbud/features-delta": ["@joinbud/features-delta@workspace:packages/features-delta"],
 

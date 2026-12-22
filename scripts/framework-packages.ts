@@ -13,7 +13,7 @@ export function frameworkPackageNames(directory: string): string[] {
 }
 
 /** Packages that ship a command and no importable API, so the API reference skips them. */
-const commandOnlyPackages = new Set(['native', 'native-server']);
+const commandOnlyPackages = new Set(['features-cli', 'native', 'native-server']);
 
 /** Native packages with a typed main entry. The CLI and server packages have guides, not exports,
  * and the renderer's worker and JSX runtime subpaths are host plumbing. */
