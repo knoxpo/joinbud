@@ -347,18 +347,25 @@ interface DraftProps extends SectionProps {
 
 /** Whether a text says the same as some content, however it is formatted. */
 function says(text: string, content: PolicyMap): boolean {
-  const parsed = parseJson(text);
-  return parsed.ok && canonicalJson(parsed.value) === canonicalJson(content);
+  try {
+    const parsed = parseJson(text);
+    return parsed.ok && canonicalJson(parsed.value) === canonicalJson(content);
+  } catch {
+    // Nested too deeply to compare.
+    return false;
+  }
 }
 
 function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
   /** Draft the text started from. */
   const [base, setBase] = useState(draft);
   const [text, setText] = useState(() => pretty(draft.content));
-  const [seen, setSeen] = useState(draft.digest);
+  const [seen, setSeen] = useState(draft);
   const [outdated, setOutdated] = useState(false);
-  /** Text that says the same as `base`. Undefined while it is unknown whether a save was done. */
-  const [clean, setClean] = useState<string | undefined>(text);
+  /** Text that says the same as `base`. */
+  const [clean, setClean] = useState(text);
+  /** Text that was sent, while it is unknown whether it was saved. */
+  const [sent, setSent] = useState<string>();
   /** What the page shows, for a save that is answered later. */
   const latest = useRef({ base, text, digest: draft.digest });
   latest.current = { base, text, digest: draft.digest };
@@ -367,21 +374,26 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
     setBase(next);
     setText(pretty(next.content));
     setClean(pretty(next.content));
+    setSent(undefined);
     setOutdated(false);
   };
-  // Only when another version arrives: right after saving, the page still has the previous one.
-  if (seen !== draft.digest) {
-    setSeen(draft.digest);
+  // Until it is known which text is stored, all of it counts as unsaved.
+  const unsaved = sent === undefined && text === clean ? undefined : text;
+  // Only after a load: right after saving, the page still has the previous version. The digest does
+  // not tell, because somebody may have put the previous content back.
+  if (seen !== draft) {
+    setSeen(draft);
+    const arrived = sent !== undefined && says(sent, draft.content);
     if (draft.digest === base.digest) setOutdated(false);
-    else if (says(text, draft.content)) {
+    else if (arrived || says(text, draft.content)) {
       // For example the own save, when its answer is late or lost.
       setBase(draft);
-      setClean(text);
+      setClean(says(text, draft.content) ? text : (sent ?? text));
+      if (arrived) setSent(undefined);
       setOutdated(false);
-    } else if (text === clean) adopt(draft);
+    } else if (unsaved === undefined) adopt(draft);
     else setOutdated(true);
   }
-  const unsaved = text === clean ? undefined : text;
   useEffect(() => keep(draft.id, unsaved), [keep, draft.id, unsaved]);
   return (
     <ActionForm
@@ -390,13 +402,16 @@ function DraftEditor({ client, data, run, draft, keep }: DraftProps) {
           // With the digest the text started from, so that it cannot replace what others wrote.
           // The page told whether newer content exists, so saving means that it was considered.
           const content = parse(text) as PolicyMap;
-          setClean(undefined);
-          const saved = await client.updateDraft(
-            base.id,
-            base.digest,
-            content,
-            data.revisions[0]?.contentRevision ?? 0,
-          );
+          setSent(text);
+          const saved = await client
+            .updateDraft(base.id, base.digest, content, data.revisions[0]?.contentRevision ?? 0)
+            .catch((error) => {
+              // Refused for certain, so what was stored is still stored.
+              if (error instanceof AdminError && error.code !== 'unexpected' && error.status < 500)
+                setSent(undefined);
+              throw error;
+            });
+          setSent(undefined);
           const told = `Saved draft ${saved.id}. It needs approval again.`;
           // The page may have gone on to this version or a newer one before the answer came.
           if (latest.current.base !== base) return told;

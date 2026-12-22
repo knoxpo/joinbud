@@ -470,16 +470,61 @@ await withFixture(
     await answer();
     assert.equal(await policies.inputValue(), '{}');
     await save('{}');
-    // A late answer does not bring an older version back.
+    // A late answer does not bring an older version back, and text that was typed back to the
+    // original is not replaced by what somebody else wrote.
     answer = await overtaken('Kill', '{"app.sketch":{}}', async () => {
       const mine = (await as('dana').drafts()).find(({ id }) => id === target.id);
       assert(mine);
       await as('dana').updateDraft(mine.id, mine.digest, { 'app.home': {} });
+      await policies.fill('{}');
     });
     await foreign.waitFor();
+    assert.equal(await policies.inputValue(), '{}');
     await button(eve, 'replace my text with the saved draft').click();
+    await policies.fill('{"app.home":{},"app.sketch":{}}');
+    await answer();
+    await eve.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+    assert.equal(await foreign.count(), 0, 'the text started from the newest version');
+    await save('{}');
+    // Somebody puts the previous content back, which has the previous digest.
+    answer = await overtaken('Restore', '{"app.sketch":{}}', async () => {
+      const mine = (await as('dana').drafts()).find(({ id }) => id === target.id);
+      assert(mine);
+      await as('dana').updateDraft(mine.id, mine.digest, {});
+    });
+    await answer();
+    await eve.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+    assert.equal(await policies.inputValue(), '{}', 'the stored version is shown');
+    await save('{"app.home":{}}');
+    await save('{}');
+    // The own save is known although more was typed since.
+    answer = await overtaken('Kill', '{"app.sketch":{}}', () =>
+      policies.fill('{"app.sketch":{},"app.home":{}}'),
+    );
+    assert.equal(await foreign.count(), 0, 'the text that was sent is the own save');
     await answer();
     await save('{}');
+    // After a refusal, the previous text is still the stored one.
+    await policies.fill('{"app.home":{"assign":"huge"}}');
+    await own.getByRole('button', { name: 'Save draft' }).click();
+    await told(eve, 'invalid');
+    await eve.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+    await policies.fill('{}');
+    const theirs = (await as('dana').drafts()).find(({ id }) => id === target.id);
+    assert(theirs);
+    await as('dana').updateDraft(theirs.id, theirs.digest, { 'app.home': {} });
+    await reload(eve);
+    assert.equal(await foreign.count(), 0, 'nothing is unsaved');
+    // Text that is nested too deeply to compare does not end the page.
+    await policies.fill('['.repeat(20_000) + ']'.repeat(20_000));
+    await as('dana').updateDraft(
+      theirs.id,
+      (await as('dana').drafts()).find(({ id }) => id === target.id)?.digest ?? '',
+      {},
+    );
+    await reload(eve);
+    await foreign.waitFor();
+    await button(eve, 'replace my text with the saved draft').click();
     // Nor is it somebody else's when the answer is lost.
     await eve.route(`**/drafts/${target.id}`, async (route) => {
       await route.fetch();
