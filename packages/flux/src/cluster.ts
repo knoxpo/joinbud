@@ -4,12 +4,23 @@ import {
   type FluxClient,
   type FluxClientOptions,
   FluxError,
+  type FluxInterceptor,
+  type FluxNext,
   isSafeMethod,
   validateRequest,
 } from './client.ts';
 
+/** A cluster-wide hook with the name of the target client. */
+export type FluxClusterInterceptor<Name extends string = string> = (
+  request: Request,
+  next: FluxNext,
+  context: Readonly<{ client: Name }>,
+) => Response | Promise<Response>;
+
 export interface FluxClusterOptions<Name extends string> {
   clients: Readonly<Record<Name, FluxClientOptions>>;
+  /** Run before each target client's own interceptors. */
+  interceptors?: readonly FluxClusterInterceptor<NoInfer<Name>>[];
   maxInFlight?: number;
   maxQueued?: number;
   maxSubscribersPerRequest?: number;
@@ -103,7 +114,13 @@ function equivalent(first: Request, second: Request): boolean {
 export function createFluxCluster<Name extends string>(
   options: FluxClusterOptions<Name>,
 ): FluxCluster<Name> {
-  const { clients, maxInFlight = 16, maxQueued = 64, maxSubscribersPerRequest = 32 } = options;
+  const {
+    clients,
+    interceptors: clusterInterceptors = [],
+    maxInFlight = 16,
+    maxQueued = 64,
+    maxSubscribersPerRequest = 32,
+  } = options;
   if (
     !validLimit(maxInFlight) ||
     !validLimit(maxQueued, 0) ||
@@ -114,13 +131,20 @@ export function createFluxCluster<Name extends string>(
 
   const services = new Map<string, Service>();
   try {
-    for (const [name, settings] of Object.entries<FluxClientOptions>(clients)) {
+    for (const name of Object.keys(clients) as Name[]) {
+      const settings = clients[name];
       const limit = settings.maxInFlight ?? maxInFlight;
       const timeoutMs = settings.totalTimeoutMs ?? 30_000;
+      const context = Object.freeze({ client: name });
+      const interceptors = clusterInterceptors.map<FluxInterceptor>(
+        (interceptor) => (request, next) => interceptor(request, next, context),
+      );
+      interceptors.push(...(settings.interceptors ?? []));
       const client = createFluxClient({
         ...settings,
         maxInFlight: limit,
         totalTimeoutMs: timeoutMs,
+        interceptors,
       });
       const origin = new URL(settings.origin).origin;
       services.set(name, {
@@ -129,7 +153,7 @@ export function createFluxCluster<Name extends string>(
         credentials: new Request(origin).credentials,
         maxInFlight: limit,
         timeoutMs,
-        hasInterceptors: Boolean(settings.interceptors?.length),
+        hasInterceptors: interceptors.length > 0,
         active: 0,
       });
     }

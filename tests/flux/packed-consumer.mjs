@@ -303,6 +303,78 @@ async function verifyCluster(options, count) {
   }
 }
 
+async function verifyClusterInterceptors(options, count) {
+  const order = [];
+  const cluster = createFluxCluster({
+    clients: {
+      catalog: {
+        ...options,
+        interceptors: [
+          async (request, next) => {
+            order.push('catalog before');
+            assert.equal(request.headers.get('authorization'), 'Bearer flux-test-alpha');
+            request.headers.set('authorization', 'Bearer flux-test-beta');
+            const response = await next(request);
+            order.push('catalog after');
+            return response;
+          },
+        ],
+      },
+      orders: options,
+    },
+    maxInFlight: 1,
+    maxQueued: 1,
+    interceptors: [
+      async (request, next, { client }) => {
+        order.push(`cluster ${client} before`);
+        if (new URL(request.url).pathname === '/redirect') {
+          return new Response('served by cluster interceptor', { status: 202 });
+        }
+        request.headers.set(
+          'authorization',
+          client === 'catalog' ? 'Bearer flux-test-alpha' : 'Bearer flux-test-orders',
+        );
+        const response = await next(request);
+        order.push(`cluster ${client} after`);
+        return response;
+      },
+    ],
+  });
+  const scope = cluster.scope();
+
+  try {
+    assert.equal(await (await scope.fetch('catalog', '/scope')).text(), 'beta');
+    assert.equal(await (await scope.fetch('orders', '/scope')).text(), 'orders');
+    assert.deepEqual(order, [
+      'cluster catalog before',
+      'catalog before',
+      'catalog after',
+      'cluster catalog after',
+      'cluster orders before',
+      'cluster orders after',
+    ]);
+
+    order.length = 0;
+    const beforeRedirect = await count('/redirect');
+    const synthetic = await scope.fetch('catalog', '/redirect');
+    assert.equal(synthetic.status, 202);
+    assert.equal(await synthetic.text(), 'served by cluster interceptor');
+    assert.deepEqual(order, ['cluster catalog before']);
+    assert.equal(await count('/redirect'), beforeRedirect);
+
+    for (const client of ['catalog', 'orders']) {
+      const beforeInspect = await count('/inspect');
+      await Promise.all([
+        scope.fetch(client, '/inspect', { share: 'in-flight' }),
+        scope.fetch(client, '/inspect', { share: 'in-flight' }),
+      ]);
+      assert.equal(await count('/inspect'), beforeInspect + 2);
+    }
+  } finally {
+    cluster.close();
+  }
+}
+
 async function verify({ protocol, origin, caPem }) {
   const request = (path, init) =>
     new Request(new URL(path, origin), { redirect: 'error', ...init });
@@ -374,6 +446,7 @@ async function verify({ protocol, origin, caPem }) {
 
     await verifyInterceptors(options, count);
     await verifyCluster(options, count);
+    await verifyClusterInterceptors(options, count);
   } finally {
     untrusted.close();
     observer.close();

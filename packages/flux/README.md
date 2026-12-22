@@ -106,13 +106,44 @@ try {
 }
 ```
 
-Sharing is opt-in for overlapping `GET` and `HEAD` requests in the same scope and service. The URL, query order, effective headers, and HTTP options must match. Writes, calls to a service with interceptors, and calls that override credentials in request options run independently. Each caller gets its own complete, bounded `Response` and can decode it separately.
+Sharing is opt-in for overlapping `GET` and `HEAD` requests in the same scope and service. The URL, query order, effective headers, and HTTP options must match. Writes, calls with interceptors at either level, and calls that override credentials in request options run independently. Each caller gets its own complete, bounded `Response` and can decode it separately.
 
 If a response sets a cookie or sends `Vary: *`, Flux delivers it to the first caller still waiting and rejects the other callers with `POLICY_VIOLATION`.
 
 Each caller has its own `signal` and `timeoutMs`, including time spent in the queue. The timeout defaults to the service's `totalTimeoutMs`, or 30 seconds. When the final caller stops waiting, Flux cancels the dispatched request. Closing a scope cancels its own callers. Closing the cluster closes all scopes and service clients.
 
 Cluster defaults are 16 active requests (`maxInFlight`), 64 queued requests (`maxQueued`), and 32 callers per shared request (`maxSubscribersPerRequest`). A service can set its own `maxInFlight`, which defaults to the cluster's limit. A request that needs a queue slot rejects with `RESOURCE_LIMIT` when the queue is full.
+
+#### Cluster interceptors
+
+Cluster interceptors run for every named service and receive its name as `client`. They wrap the selected service's interceptors. In this example, the catalog interceptor sets a header before dispatch, then the cluster interceptor logs the service name and response status.
+
+```js
+const cluster = createFluxCluster({
+  interceptors: [
+    async (request, next, { client }) => {
+      const response = await next(request);
+      console.log(client, response.status);
+      return response;
+    },
+  ],
+  clients: {
+    catalog: {
+      origin: 'https://catalog.example.com',
+      interceptors: [
+        (request, next) => {
+          const headers = new Headers(request.headers);
+          headers.set('accept', 'application/json');
+          return next(new Request(request, { headers }));
+        },
+      ],
+    },
+    orders: { origin: 'https://orders.example.com' },
+  },
+});
+```
+
+The interceptor chain starts when the request gets a dispatch slot, with scope headers already applied. Flux checks the selected service's origin and supported options on every forwarded request. Each interceptor can call `next` once or return a response directly. The original caller signal can still cancel a replaced request. Adding a cluster interceptor makes requests to every service run independently.
 
 ## Rust
 

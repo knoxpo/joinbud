@@ -2,6 +2,7 @@ export type { FluxClient, FluxClientOptions, FluxInterceptor, FluxNext } from '.
 export { createFluxClient, FluxError } from './client.ts';
 export type {
   FluxCluster,
+  FluxClusterInterceptor,
   FluxClusterOptions,
   FluxScope,
   FluxScopedRequestInit,
