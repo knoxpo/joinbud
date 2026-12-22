@@ -141,6 +141,9 @@ const tasks: Record<string, () => void> = {
     run('bun', 'benchmarks/delta/startup.ts');
     run('bun', 'benchmarks/delta/size.ts');
   },
+  'bench:features'() {
+    run('bun', 'benchmarks/features/evaluate.ts');
+  },
   'routes:generate'() {
     routes('generate');
   },

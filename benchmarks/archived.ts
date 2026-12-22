@@ -349,6 +349,21 @@ const deltaHydration = (rows: number) => (a: Json) => {
 };
 
 export const archivedChecks: Record<string, (archived: Json) => void> = {
+  'benchmarks/features/results/evaluate.json': (a) => {
+    assert(a.rounds >= 20 && a.features === 1_000);
+    const at = (values: number[], q: number) =>
+      values.toSorted((x, y) => x - y)[Math.floor(q * (values.length - 1))];
+    assert.deepEqual(Object.keys(a.samples), ['naive', 'cached', 'uncached', 'compile', 'apply']);
+    for (const [name, values] of Object.entries(a.samples) as [string, number[]][]) {
+      measured(values, a.rounds);
+      assert.deepEqual(a.summary[name], { median: at(values, 0.5), p95: at(values, 0.95) });
+    }
+    // The provisional budgets of PRD 17.2, in nanoseconds.
+    assert(a.summary.cached.median <= 1_000);
+    assert(a.summary.uncached.p95 <= 50_000);
+    assert(a.summary.compile.p95 <= 100_000_000);
+    assert.equal(a.cachedToNaive, a.summary.cached.median / a.summary.naive.median);
+  },
   'benchmarks/delta/results/aggregate-bun.json': deltaAggregate,
   'benchmarks/delta/results/aggregate-node.json': deltaAggregate,
   'benchmarks/delta/results/tanstack-bun.json': deltaTanstack,

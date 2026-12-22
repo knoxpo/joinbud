@@ -45,6 +45,9 @@ Each record states context, the decision as implemented (with file paths), alter
 | [32](ADR-32-delta-native-tooling.md)                   | Delta native tooling: diagnostics yes, compiled plans no              | Accepted                                |
 | [33](ADR-33-delta-integration-and-release.md)          | Delta integration with JoinBud, and release readiness                 | Proposed                                |
 | [34](ADR-34-delta-rust-port.md)                        | Delta for Rust                                                        | Accepted                                |
+| [35](ADR-35-features-standalone-engine.md)             | Standalone feature engine                                             | Accepted (core)                         |
+| [36](ADR-36-features-bucketing.md)                     | Rollout bucketing                                                     | Accepted                                |
+| [37](ADR-37-features-invalidation.md)                  | Feature caching, conflicts and notification                           | Accepted                                |
 
 ## Changing a decision
 
