@@ -189,6 +189,33 @@ describe('module selection', () => {
     });
     expect(await module.load()).toMatchObject({ name: 'classic', implementation: 'classic' });
   });
+  test('a load rejects when the scope is disposed before it ends', async () => {
+    const { scope } = scopeOf('modern');
+    const slow = deferred<string>();
+    const module = featureModule(scope, 'home', {
+      variants: { classic: () => 'classic', modern: () => slow.promise, unavailable: undefined },
+    });
+    const loading = module.load();
+    await settle();
+    scope.dispose();
+    slow.resolve('modern');
+    expect(loading).rejects.toThrow('disposed');
+  });
+  test('types: a loader that the build may leave out keeps its type', async () => {
+    const { scope } = scopeOf('modern');
+    const included = Math.random() < 2;
+    const module = featureModule(scope, 'home', {
+      variants: {
+        classic: () => ({ classic: 1 }),
+        modern: included ? () => ({ modern: 2 }) : undefined,
+        unavailable: undefined,
+      },
+    });
+    const { implementation } = await module.load();
+    const n: number | undefined =
+      implementation && 'modern' in implementation ? implementation.modern : undefined;
+    expect(n).toBe(2);
+  });
   test('types: implementations may differ, and names are checked', async () => {
     const { scope } = scopeOf('modern');
     const module = featureModule(scope, 'home', {
@@ -509,6 +536,43 @@ describe('Labs: overlapping saves', () => {
     run.engine.apply(config(2));
     expect(run.scope.variant('home')).toBe('modern');
   });
+  test('preferences the host replaces during a save are neither overwritten nor undone', async () => {
+    const run = start({ hidden: true });
+    const results = [run.choose('hidden', false), run.choose('home', 'modern')];
+    await settle();
+    // Another user signs in. The first save has started, the second has not.
+    run.scope.updateContext({ ...context, subjectId: 'bob' });
+    run.scope.replacePreferences({ home: 'classic' });
+    const later = run.choose('hidden', true);
+    await run.finish(0, offline);
+    await run.finish(1);
+    expect(await Promise.all(results)).toEqual(['offline', expect.stringContaining('replaced')]);
+    expect(await later).toBe(true);
+    const bob = { home: 'classic', hidden: true };
+    expect([run.scope.preferences, run.stored()]).toEqual([bob, bob]);
+  });
+  test('choices waiting when the scope is disposed are still stored', async () => {
+    const run = start();
+    const results = [run.choose('hidden', true), run.choose('home', 'modern')];
+    await settle();
+    run.scope.dispose();
+    await run.finish(0, offline);
+    await run.finish(1);
+    expect(await Promise.all(results)).toEqual(['offline', true]);
+    expect(run.stored()).toEqual({ home: 'modern' });
+  });
+  test('a choice made by a listener of another choice does not save that one', async () => {
+    const run = start();
+    let inner: Promise<unknown> | undefined;
+    run.scope.subscribe('hidden', () => {
+      inner ??= run.choose('home', 'modern');
+    });
+    const outer = run.choose('hidden', true);
+    await run.finish(0, offline);
+    await run.finish(1, offline);
+    expect([await outer, await inner]).toEqual(['offline', 'offline']);
+    expect(run.scope.preferences).toEqual({});
+  });
   test('the storage failure is thrown even when the scope is gone', async () => {
     const run = start();
     const result = run.choose('hidden', true);
@@ -827,6 +891,114 @@ describe('A-08 and A-11: providers', () => {
         state: 'degraded',
         problem: { code: 'invalid' },
       });
+  });
+  test('an answer older than what is in effect is asked for again, with growing delays', async () => {
+    const cache = {
+      read: async () => ({ syncedAtMs: 999_000, config: config(5) }),
+      write: async () => {},
+    };
+    const behind = start([() => config(4), () => config(6)], { cache });
+    await behind.connection.settled;
+    expect(behind.connection.status.state).toBe('stale');
+    await behind.time.advance(5_000);
+    expect(behind.connection.status).toMatchObject({ state: 'ready', revision: 6 });
+    const older = pushing([() => config(1), offline, ...Array(200).fill(() => config(1))]);
+    await older.connection.settled;
+    older.push(config(2));
+    await older.connection.refresh();
+    await older.time.advance(600_000);
+    expect(older.count()).toBeLessThan(30);
+  });
+  test('an update that was refused or unreadable is asked for until it arrives', async () => {
+    for (const update of [
+      { patch: true, baseRevision: 1, revision: 2, set: killed, denyAll: true },
+      config(2, { nope: {} }),
+    ]) {
+      const run = pushing([() => config(1), () => config(1), () => config(2, killed)]);
+      await run.connection.settled;
+      await run.time.advance(100);
+      run.push(update);
+      await run.connection.refresh();
+      expect(run.connection.status).toMatchObject({
+        state: 'degraded',
+        revision: 1,
+        problem: { code: 'behind' },
+        syncedAtMs: 1_000_000,
+      });
+      await run.time.advance(10_000);
+      expect(run.connection.status).toMatchObject({ state: 'ready', revision: 2 });
+    }
+  });
+  test('"unchanged" restores what the engine has lost', async () => {
+    const engine = create(config(1));
+    const time = clock();
+    const denied = config(3, { home: { deny: true } }, { tenantId: 'a' });
+    const loads = [() => denied];
+    const connection = connect(
+      engine,
+      { load: async () => loads.shift()?.() },
+      { tenantId: 'a', host: time.host },
+    );
+    await connection.settled;
+    const reason = () => engine.scope({ ...context, tenantId: 'a' }).evaluate('home').reason;
+    expect(reason()).toBe('tenant-denied');
+    engine.removeTenant('a');
+    await connection.refresh();
+    expect(reason()).toBe('tenant-denied');
+  });
+  test('patches do not bypass the delay after failures', async () => {
+    const run = pushing([() => config(1), ...Array(500).fill(offline)]);
+    await run.connection.settled;
+    await run.connection.refresh();
+    for (let i = 0; i < 300; i++) {
+      run.push({ patch: true, baseRevision: 50 + i, revision: 51 + i });
+      await run.time.advance(100);
+    }
+    expect(run.count()).toBeLessThan(10);
+  });
+  test('pushes that prove nothing do not postpone the next load', async () => {
+    const run = pushing([() => config(2), () => config(3)], { pollMs: 30_000 });
+    await run.connection.settled;
+    for (let i = 0; i < 5; i++) {
+      run.push(config(1));
+      await run.time.advance(10_000);
+    }
+    expect(run.connection.status.revision).toBe(3);
+  });
+  test('a patch confirms every connection of the engine', async () => {
+    const engine = create();
+    const pushes: ((update: unknown) => void)[] = [];
+    const provider = {
+      load: async () => config(1),
+      subscribe(receive: (update: unknown) => void) {
+        pushes.push(receive);
+        return () => {};
+      },
+    };
+    const connections = [1, 2].map(() => connect(engine, provider, { host: clock().host }));
+    await Promise.all(connections.map(({ settled }) => settled));
+    for (const push of pushes) push({ patch: true, baseRevision: 1, revision: 2, set: killed });
+    expect(connections.map(({ status }) => status.revision)).toEqual([2, 2]);
+  });
+  test('nothing is loaded for a connection closed while it subscribes', async () => {
+    let loads = 0;
+    const connection = connect(
+      create(),
+      {
+        async load() {
+          loads++;
+          return config(1);
+        },
+        subscribe(receive) {
+          receive(config(1));
+          return () => {};
+        },
+      },
+      { host: clock().host },
+    );
+    connection.subscribe(() => void connection.close());
+    await connection.settled;
+    expect(loads).toBe(0);
   });
   test('one HTTP provider can serve several connections', async () => {
     const provider = httpProvider({

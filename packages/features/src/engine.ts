@@ -142,6 +142,8 @@ export interface FeatureScope<D extends FeatureMap = FeatureMap> extends Feature
   readonly context: EvaluationContext;
   /** Preferences in effect, including ignored ones. */
   readonly preferences: { readonly [key: string]: JsonValue };
+  /** How often {@link FeatureScope.replacePreferences} was called. */
+  readonly replacements: number;
   /**
    * Decide several features at one revision and time.
    * @typeParam K - Feature keys.
@@ -373,6 +375,7 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
     alive();
     let context = checkContext(input, environment);
     let preferences = plain(settings.preferences, 'preferences');
+    let replacements = 0;
     const assignments = plain(settings.assignments, 'assignments');
     const pinned = settings.pinned ? state : undefined;
     const entries: (Entry | undefined)[] = [];
@@ -504,6 +507,9 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
       get preferences() {
         return preferences;
       },
+      get replacements() {
+        return replacements;
+      },
       isEnabled(key) {
         open();
         const { decision } = entry(kind(indexOf(key), 'boolean'));
@@ -595,6 +601,7 @@ export function createFeatures<D extends FeatureMap>(options: FeaturesOptions<D>
       replacePreferences(next) {
         open();
         preferences = plain(next, 'preferences');
+        replacements++;
         version++;
         refresh();
       },

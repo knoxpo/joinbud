@@ -172,6 +172,53 @@ describe('A-10: hydration', () => {
       [true, false],
     ]);
   });
+  test('an older tenant revision stays refused after a projection without one', () => {
+    const forTenant = { ...options, tenantId: 'a' };
+    const at = (revision: number, tenantRevision?: number) =>
+      projection(revision, {
+        tenantId: 'a',
+        ...(tenantRevision === undefined ? {} : { tenantRevision }),
+      });
+    const client = hydrateFeatures(definitions, at(2, 5), forTenant);
+    expect([client.update(at(3)), client.update(at(3, 4))]).toEqual([true, false]);
+    expect(client.update(at(3, 5))).toBe(true);
+  });
+  test('an unavailable feature has its safe default, whatever the projection says', () => {
+    const forged = projection(1, { decisions: { banner: { value: 'on', status: 'unavailable' } } });
+    const client = hydrateFeatures(definitions, forged, options);
+    expect(client.value('banner')).toBe(definitions.features.banner.safeDefault);
+  });
+  test('an empty tenant or audience counts as absent on both sides', () => {
+    const scope = create(config(1)).scope({ ...context, tenantId: '' });
+    const made = projectFeatures(scope, { audience: '' });
+    const client = hydrateFeatures(definitions, made, { ...options, tenantId: '', audience: '' });
+    expect(client.evaluate('banner').revision).toBe(1);
+  });
+  test('followed features never lag behind the scope, also when following stops', () => {
+    const engine = create(config(1, { banner: { assign: 'one' } }));
+    const scope = engine.scope(context);
+    const client = hydrateFeatures(definitions, projection(1), options);
+    const seen: unknown[] = [];
+    let stop = () => {};
+    // Subscribed before the client is, so it runs first.
+    scope.subscribe('banner', () => {
+      seen.push(client.value('banner'));
+      stop();
+    });
+    stop = client.follow(scope);
+    engine.apply(config(2, { banner: { assign: 'two' } }));
+    expect([seen, client.value('banner')]).toEqual([['two'], 'two']);
+  });
+  test('an earlier stop function does not end a later follow', () => {
+    const engine = create(config(1));
+    const scope = engine.scope(context);
+    const client = hydrateFeatures(definitions, projection(1), options);
+    const first = client.follow(scope);
+    client.follow(scope);
+    first();
+    engine.apply(config(2));
+    expect(client.evaluate('banner').revision).toBe(2);
+  });
   test('following a disposed scope changes nothing', () => {
     const client = hydrateFeatures(definitions, projection(1), options);
     const gone = create(config(1)).scope(context);

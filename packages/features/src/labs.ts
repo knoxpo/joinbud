@@ -6,7 +6,7 @@ import {
 } from './definitions.js';
 import type { FeatureScope, PreferenceResult } from './engine.js';
 import { type Decision, mayPrefer, preferable } from './evaluator.js';
-import { type JsonValue, own } from './json.js';
+import { FeaturesError, type JsonValue, own } from './json.js';
 
 /** A feature a user may try, as a Labs page shows it. */
 export interface LabsFeature {
@@ -118,6 +118,8 @@ export function mergePreferences(
 }
 
 interface Saves {
+  /** Whose preferences these are, and since which replacement by the host. */
+  owner: string;
   /** Settles when the saves requested so far have ended. */
   last: Promise<unknown>;
   pending: number;
@@ -128,6 +130,14 @@ interface Saves {
 }
 const saving = new WeakMap<object, Saves>();
 
+type ChoiceScope = Pick<
+  FeatureScope,
+  'context' | 'preferences' | 'replacements' | 'setPreference' | 'replacePreferences'
+>;
+const ownerOf = (scope: ChoiceScope, replacements = scope.replacements) => {
+  const { subjectId, anonymousId, tenantId } = scope.context;
+  return JSON.stringify([replacements, subjectId, anonymousId, tenantId]);
+};
 const replace = (preferences: Preferences, key: string, value: JsonValue | undefined) => {
   const { [key]: _old, ...rest } = preferences;
   return value === undefined ? rest : { ...rest, [key]: value };
@@ -137,54 +147,72 @@ const replace = (preferences: Preferences, key: string, value: JsonValue | undef
  * Apply a choice at once and store it. If storing fails, the scope returns to the choice that
  * was last stored, and the failure is thrown. Saves of one scope never overlap, and each
  * contains only its own choice and those already stored.
+ *
+ * When the host replaces the preferences or the user of the scope, choices still waiting for
+ * their save are not stored, and their calls throw `superseded`. A save that has started cannot
+ * be recalled: `save` must store for the user it was created for, not for the current one.
  * @param scope - Scope of the user.
  * @param key - Feature key.
  * @param value - Chosen value, or undefined to clear the choice.
  * @param save - Stores all preferences. The server must authenticate the user itself.
  * @returns Whether the choice was accepted, and why not.
+ * @throws {@link FeaturesError} with code `superseded`, or whatever `save` threw.
  */
 export async function choosePreference(
-  scope: Pick<FeatureScope, 'preferences' | 'setPreference' | 'replacePreferences'>,
+  scope: ChoiceScope,
   key: string,
   value: JsonValue | undefined,
   save: (preferences: Preferences) => Promise<void>,
 ): Promise<PreferenceResult> {
-  const before = scope.preferences;
-  const result = scope.setPreference(key, value);
-  if (!result.ok) return result;
-  const chosen = own(scope.preferences, key);
-  const saves = saving.get(scope) ?? {
-    last: Promise.resolve(),
-    pending: 0,
-    stored: before,
-    latest: new Map(),
-  };
+  const known = saving.get(scope);
+  const owner = ownerOf(scope);
+  const saves: Saves =
+    known?.pending && known.owner === owner
+      ? known
+      : {
+          owner,
+          last: known?.last ?? Promise.resolve(),
+          pending: 0,
+          stored: scope.preferences,
+          latest: new Map(),
+        };
+  // Before the choice takes effect, because listeners may make further choices at once.
   saving.set(scope, saves);
-  // The host may have replaced the preferences since the last save.
-  if (!saves.pending) saves.stored = before;
-  const call = {};
-  saves.latest.set(key, call);
   saves.pending++;
-  const turn = saves.last.then(async () => {
-    const next = replace(saves.stored, key, chosen);
-    await save(next);
-    saves.stored = next;
-  });
-  saves.last = turn.catch(() => {});
   try {
-    await turn;
-  } catch (error) {
-    // A later choice for the same feature is not this call's to undo.
-    if (saves.latest.get(key) === call && own(scope.preferences, key) === chosen)
-      try {
-        // Not setPreference, which refuses a choice that is suppressed at the moment.
-        scope.replacePreferences(replace(scope.preferences, key, own(saves.stored, key)));
-      } catch {
-        // The scope is gone. What the caller has to know is that saving failed.
+    const result = scope.setPreference(key, value);
+    if (!result.ok) return result;
+    const call = {};
+    saves.latest.set(key, call);
+    const current = () => ownerOf(scope) === saves.owner;
+    const turn = saves.last.then(async () => {
+      if (!current())
+        throw new FeaturesError('superseded', 'The preferences were replaced before the save');
+      const next = replace(saves.stored, key, value);
+      await save(next);
+      saves.stored = next;
+    });
+    saves.last = turn.catch(() => {});
+    try {
+      await turn;
+    } catch (error) {
+      // Neither a later choice for the same feature nor new preferences are this call's to undo.
+      if (current() && saves.latest.get(key) === call) {
+        const { owner } = saves;
+        try {
+          const before = replace(scope.preferences, key, own(saves.stored, key));
+          saves.owner = ownerOf(scope, scope.replacements + 1);
+          // Not setPreference, which refuses a choice that is suppressed at the moment.
+          scope.replacePreferences(before);
+        } catch {
+          // The scope is gone. What the caller has to know is that saving failed.
+          saves.owner = owner;
+        }
       }
-    throw error;
+      throw error;
+    }
+    return result;
   } finally {
     saves.pending--;
   }
-  return result;
 }

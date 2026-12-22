@@ -59,7 +59,7 @@ export function projectFeatures<D extends FeatureMap>(
     revision,
     ...(tenantRevision === undefined ? {} : { tenantRevision }),
     nowMs,
-    ...(options.audience === undefined ? {} : { audience: options.audience }),
+    ...(options.audience ? { audience: options.audience } : {}),
     decisions: Object.fromEntries(
       decisions.map(({ key, value, status }) => [
         key,

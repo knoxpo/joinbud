@@ -115,8 +115,8 @@ function readProjection(
   );
   const projection = data as unknown as Projection;
   if (complete && !check.count) {
-    if (projection.tenantId !== tenantId) check.report('tenantId', 'invalid-value');
-    if (projection.audience !== audience) check.report('audience', 'invalid-value');
+    if (projection.tenantId !== (tenantId || undefined)) check.report('tenantId', 'invalid-value');
+    if (projection.audience !== (audience || undefined)) check.report('audience', 'invalid-value');
     for (const [key, { value }] of Object.entries(projection.decisions)) {
       const definition = graph.definitions[graph.index.get(key) ?? -1];
       if (!definition) check.report(`decisions.${key}`, 'unknown-feature');
@@ -150,6 +150,10 @@ export function hydrateFeatures<D extends FeatureMap>(
   const deliver = createDelivery(options.onError);
   const listeners = new Map<string, Set<{ readonly call: (decision: Decision) => void }>>();
   const snapshots = new Map<string, Decision>();
+  /** What the listeners of a feature last heard. */
+  const delivered = new Map<string, Decision>();
+  /** Highest tenant revision seen. A projection without one does not lower it. */
+  let tenantFloor = projection.tenantRevision ?? 0;
   let closed = false;
   let unfollow = () => {};
 
@@ -160,7 +164,8 @@ export function hydrateFeatures<D extends FeatureMap>(
     const known = own(projection.decisions, key);
     const definition = graph.definitions[index];
     const status = known?.status ?? 'unavailable';
-    const value = known ? known.value : definition.safeDefault;
+    // The projection is not trusted to know the safe default.
+    const value = known && status !== 'unavailable' ? known.value : definition.safeDefault;
     return Object.freeze({
       key,
       value,
@@ -175,35 +180,39 @@ export function hydrateFeatures<D extends FeatureMap>(
       ...(definition.kind === 'variant' ? { variant: value as string } : {}),
     });
   };
-  const read = (key: string): Decision => {
-    let snapshot = snapshots.get(key);
-    if (!snapshot) {
-      snapshot = fromProjection(key);
-      snapshots.set(key, snapshot);
-    }
-    return snapshot;
+  const same = (a: Decision, b: Decision) =>
+    a.available === b.available && jsonEqual(a.value, b.value);
+  /** Keep the known decision while value and availability stay, so that its identity does. */
+  const keep = (decision: Decision): Decision => {
+    const known = snapshots.get(decision.key);
+    if (known && same(known, decision)) return known;
+    snapshots.set(decision.key, decision);
+    return decision;
   };
-  /** Install decisions together, then tell the listeners of those that changed. */
-  const install = (next: Iterable<Decision>) => {
+  const local = graph.keys.filter((_, i) => graph.definitions[i].visibility === 'client-resolved');
+  const isLocal = new Set(local);
+  let following = false;
+  /** Scope that decides local features now. */
+  let source: FeatureReader<D> | undefined;
+  const read = (key: string): Decision =>
+    source && isLocal.has(key)
+      ? keep(source.getSnapshot(key) as Decision)
+      : (snapshots.get(key) ?? keep(fromProjection(key)));
+  /** Tell listeners of the features that changed since they were last told. */
+  const notify = () => {
     const jobs: (() => void)[] = [];
-    for (const decision of next) {
-      const { key } = decision;
-      const before = read(key);
-      if (before.available === decision.available && jsonEqual(before.value, decision.value))
-        continue;
-      snapshots.set(key, decision);
-      const active = listeners.get(key);
-      for (const listener of active ?? [])
+    for (const [key, active] of listeners) {
+      const decision = read(key);
+      const before = delivered.get(key);
+      if (!before || same(before, decision)) continue;
+      delivered.set(key, decision);
+      for (const listener of active)
         jobs.push(() => {
-          if (active?.has(listener)) listener.call(decision);
+          if (active.has(listener)) listener.call(decision);
         });
     }
     deliver(jobs);
   };
-  const local = graph.keys.filter((_, i) => graph.definitions[i].visibility === 'client-resolved');
-  let following = false;
-  /** Scope that decides local features now. */
-  let source: FeatureReader<D> | undefined;
   const ofKind = (key: string, kind: string) => {
     const decision = read(key);
     if (graph.definitions[graph.index.get(key) as number].kind !== kind)
@@ -222,50 +231,53 @@ export function hydrateFeatures<D extends FeatureMap>(
     variant: (key) => ofKind(key, 'variant').value as Loose,
     value: (key) => read(key).value as Loose,
     evaluate(key) {
-      if (!following || !local.includes(key)) return fromProjection(key) as Loose;
+      if (!following || !isLocal.has(key)) return fromProjection(key) as Loose;
       return source ? source.evaluate(key) : (read(key) as Loose);
     },
     getSnapshot: (key) => read(key) as Loose,
     subscribe(key, call) {
-      read(key);
+      const now = read(key);
       if (closed) throw new FeaturesError('disposed', 'The hydrated features are disposed');
       const active = listeners.get(key) ?? new Set();
       listeners.set(key, active);
+      if (!active.size) delivered.set(key, now);
       const listener = { call: call as Loose };
       active.add(listener);
       return () => {
         active.delete(listener);
       };
     },
-    update(next) {
+    update(input) {
       if (closed) throw new FeaturesError('disposed', 'The hydrated features are disposed');
-      const read = readProjection(manifest, next, options);
-      const [old, now] = [projection, read];
+      const next = readProjection(manifest, input, options);
+      const [old, now] = [projection, next];
       // Without a tenant revision, the server has no configuration of the tenant at hand.
       const tenant = (now.tenantRevision ?? 0) - (old.tenantRevision ?? 0);
       if (
         now.revision < old.revision ||
-        (now.tenantRevision !== undefined && tenant < 0) ||
+        (now.tenantRevision !== undefined && now.tenantRevision < tenantFloor) ||
         (now.revision === old.revision && (tenant < 0 || (tenant === 0 && now.nowMs < old.nowMs)))
       )
         return false;
-      projection = read;
-      const skip = new Set(following ? local : []);
-      install(graph.keys.filter((key) => !skip.has(key)).map(fromProjection));
+      projection = next;
+      tenantFloor = Math.max(tenantFloor, next.tenantRevision ?? 0);
+      for (const key of graph.keys) if (!following || !isLocal.has(key)) keep(fromProjection(key));
+      notify();
       return true;
     },
     follow(scope) {
       if (closed) throw new FeaturesError('disposed', 'The hydrated features are disposed');
-      // One change may affect several features. Taking all of them at the first notification
-      // keeps listeners here from seeing half of it.
-      const sync = () => install(local.map((key) => scope.getSnapshot(key) as Decision));
       const stops: (() => void)[] = [];
       const stop = () => {
         for (const end of stops.splice(0)) end();
-        if (source === scope) source = undefined;
+        // A later call of follow() has already taken over.
+        if (unfollow !== stop) return;
+        for (const key of local) read(key);
+        source = undefined;
+        unfollow = () => {};
       };
       try {
-        for (const key of local) stops.push(scope.subscribe(key, sync));
+        for (const key of local) stops.push(scope.subscribe(key, notify));
       } catch (error) {
         for (const end of stops) end();
         throw error;
@@ -274,7 +286,7 @@ export function hydrateFeatures<D extends FeatureMap>(
       unfollow = stop;
       following = true;
       source = scope;
-      sync();
+      notify();
       return stop;
     },
     dispose() {

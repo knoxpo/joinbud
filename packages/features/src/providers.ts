@@ -82,9 +82,17 @@ export interface ConnectionProblem {
    * `transport`: the provider failed. `invalid`: the configuration has errors. `unsupported`: it
    * needs a newer version of this package. `scope-mismatch`: it is for another project,
    * environment, manifest or tenant. `expired`: it was accepted, but is past its expiry.
-   * `cache`: the cache failed, which does not affect decisions.
+   * `behind`: the provider announced a newer revision than it delivers. `cache`: the cache
+   * failed, which does not affect decisions.
    */
-  readonly code: 'transport' | 'invalid' | 'unsupported' | 'scope-mismatch' | 'expired' | 'cache';
+  readonly code:
+    | 'transport'
+    | 'invalid'
+    | 'unsupported'
+    | 'scope-mismatch'
+    | 'expired'
+    | 'behind'
+    | 'cache';
   /** What the provider or the cache threw. */
   readonly error?: unknown;
   /** Validation problems. */
@@ -95,7 +103,7 @@ export interface ConnectionProblem {
 export interface ConnectionStatus {
   /**
    * `initializing`: nothing accepted yet. `ready`: the last sync succeeded. `degraded`: the last
-   * sync failed. `stale`: only a stored configuration is in effect, no sync succeeded for
+   * sync failed, or a newer revision is known to exist. `stale`: only a stored configuration is in effect, no sync succeeded for
    * `staleAfterMs`, or the configuration expired.
    */
   readonly state: 'initializing' | 'ready' | 'degraded' | 'stale' | 'closed';
@@ -171,6 +179,8 @@ export interface Connection {
 
 /** Timers of common hosts overflow beyond this delay and then fire at once. */
 const longest = 2 ** 31 - 1;
+
+const behindProblem: ConnectionProblem = Object.freeze({ code: 'behind', issues: [] });
 
 interface Timers {
   setTimeout(run: () => void, delayMs: number): unknown;
@@ -263,23 +273,29 @@ export function connect(
   let status: ConnectionStatus = Object.freeze({ state: 'initializing' });
 
   // What the provider last returned from a load, which "unchanged" refers to.
-  let loaded: { readonly revision?: number; readonly refused?: ConnectionProblem } | undefined;
+  let loaded: { readonly config: unknown } | undefined;
   let loading: Promise<ConnectionStatus> | undefined;
   let unsubscribe: (() => void) | undefined;
   let closing: Promise<void> | undefined;
   let cancelLoad = () => {};
+  /** When the next load is due. */
+  let nextLoad = Number.POSITIVE_INFINITY;
   let cancelStale = () => {};
   let writes: Promise<void> = Promise.resolve();
 
   let failures = 0;
   /** Subscriptions lost in a row. A load that succeeds does not bring one back. */
   let drops = 0;
-  /** Largest revision a patch announced, and loads in a row that did not deliver it. */
+  /** Largest revision an update announced. */
   let announced = 0;
+  /** Whether the last load gave an older revision than the engine has. */
+  let outdated = false;
+  /** Loads in a row that did not deliver the newest revision known. */
   let lags = 0;
   /** Whether an update was missed while a load was under way. */
   let again = false;
 
+  const behind = () => outdated || announced > (accepted?.revision ?? 0);
   const update = () => {
     if (status.state === 'closed') return;
     cancelStale();
@@ -299,12 +315,18 @@ export function connect(
           ? 'initializing'
           : stale
             ? 'stale'
-            : problem
+            : problem || behind()
               ? 'degraded'
               : 'ready',
       revision: accepted?.revision,
       syncedAtMs,
-      problem: problem ?? (expired ? { code: 'expired', issues: [] } : cacheProblem),
+      problem:
+        problem ??
+        (expired
+          ? { code: 'expired', issues: [] }
+          : behind() && (accepted || outdated)
+            ? behindProblem
+            : cacheProblem),
     };
     if (accepted && !stale && !cancellation.aborted && times.length)
       cancelStale = host.schedule(update, Math.min(Math.min(...times) - now, longest));
@@ -328,10 +350,13 @@ export function connect(
     update();
   };
   /** The provider vouched for what is in effect. */
-  const confirm = () => {
+  const confirm = (news: boolean) => {
     failures = 0;
     problem = undefined;
     synced = true;
+    outdated = false;
+    // Hearing the same again while a newer revision exists does not make it current.
+    if (!news && behind()) return update();
     const at = host.now();
     syncedAtMs = at;
     const { config } = accepted ?? {};
@@ -348,8 +373,11 @@ export function connect(
         });
     update();
   };
-  /** Offer a complete configuration to the engine. Returns why it was refused, if it was. */
-  const offer = (config: unknown, cachedAtMs?: number): ConnectionProblem | undefined => {
+  const announce = (revision: unknown) => {
+    if (Number.isSafeInteger(revision)) announced = Math.max(announced, revision as number);
+  };
+  /** Offer a complete configuration to the engine. Returns why it had no effect, if so. */
+  const offer = (config: unknown, cachedAtMs?: number): ConnectionProblem | 'older' | undefined => {
     const fields = (
       typeof config === 'object' && config !== null ? config : {}
     ) as Partial<FeatureConfig> & { tenantId?: unknown };
@@ -360,18 +388,23 @@ export function connect(
     if (cancellation.aborted) return undefined;
     const { expiresAtMs } = fields;
     if (!result.ok) {
-      if (result.code !== 'stale-revision') return problemOf(result);
+      if (result.code !== 'stale-revision') {
+        // The provider has this revision, even though this version cannot use it.
+        if (result.code === 'invalid') announce(fields.revision);
+        return problemOf(result);
+      }
       // The same revision again confirms that nothing changed. An older one proves nothing:
       // it comes from a lagging replica, and must not make the connection look current.
-      if (cachedAtMs !== undefined || fields.revision !== result.revision) return undefined;
+      if (cachedAtMs !== undefined || fields.revision !== result.revision) return 'older';
       const revision = result.revision as number;
-      if (accepted?.revision !== revision) accepted = { revision, config, expiresAtMs };
-      confirm();
+      const news = accepted?.revision !== revision;
+      if (news) accepted = { revision, config, expiresAtMs };
+      confirm(news);
       return undefined;
     }
     if (accepted && result.revision < accepted.revision) return undefined;
     accepted = { revision: result.revision, config, expiresAtMs };
-    if (cachedAtMs === undefined) confirm();
+    if (cachedAtMs === undefined) confirm(true);
     else {
       synced = false;
       syncedAtMs = cachedAtMs;
@@ -380,37 +413,51 @@ export function connect(
     return undefined;
   };
 
-  const plan = () => {
-    cancelLoad();
+  /** Schedule the next load. One that is due earlier stays, unless the plan starts afresh. */
+  const plan = (afresh: boolean) => {
     // A load that is under way plans the next one itself.
     if (cancellation.aborted || loading) return;
     const attempts = Math.max(failures, lags, provider.subscribe && !unsubscribe ? drops : 0);
     const delay = attempts
       ? Math.min(maxRetryMs, retryMs * 2 ** Math.min(attempts - 1, 30)) * (0.5 + host.random() / 2)
       : pollMs === undefined
-        ? undefined
+        ? Number.POSITIVE_INFINITY
         : pollMs * (0.9 + host.random() / 5);
-    if (delay !== undefined)
-      cancelLoad = host.schedule(() => void refresh(), Math.min(delay, longest));
+    const at = host.now() + Math.min(delay, longest);
+    if (!afresh && (nextLoad <= at || delay === Number.POSITIVE_INFINITY)) return;
+    cancelLoad();
+    nextLoad = Number.POSITIVE_INFINITY;
+    if (delay === Number.POSITIVE_INFINITY) return;
+    nextLoad = at;
+    cancelLoad = host.schedule(() => void refresh(), at - host.now());
   };
   /** Load everything, because an update could not be used. */
   const reload = () => {
     if (loading) again = true;
+    // After a failure, updates must not cause loads faster than retries would.
+    else if (failures || lags) plan(false);
     else void refresh();
   };
   const receive = (received: unknown) => {
     if (!isPatch(received)) {
       const refused = offer(received);
-      if (refused) fail(refused);
-      plan();
-      return;
+      if (refused === undefined) return plan(true);
+      if (refused !== 'older') fail(refused);
+      return plan(false);
     }
     const patch = readPatch(received);
     const base = tenantId === undefined ? engine.config : undefined;
     const known = base?.revision ?? accepted?.revision ?? 0;
-    if (!patch) return reload();
-    if (patch.revision <= known) return;
-    announced = Math.max(announced, patch.revision);
+    if (!patch) {
+      announce((received as { readonly revision?: unknown }).revision);
+      return reload();
+    }
+    if (patch.revision <= known) {
+      // Another connection of this engine applied it first.
+      if (base && patch.revision === known && known > (accepted?.revision ?? 0)) offer(base);
+      return;
+    }
+    announce(patch.revision);
     // A gap means an update was lost. Loading everything repairs it.
     if (!base || patch.baseRevision !== base.revision || offer(patched(base, patch))) reload();
   };
@@ -435,7 +482,7 @@ export function connect(
       end();
       drops++;
       fail({ code: 'transport', error, issues: [] });
-      plan();
+      plan(false);
     };
     unsubscribe = end;
     try {
@@ -453,18 +500,22 @@ export function connect(
   const load = async () => {
     if (cancellation.aborted) return;
     cancelLoad();
+    nextLoad = Number.POSITIVE_INFINITY;
     // Subscribe first: an update published during the load would otherwise be missed.
     listen();
+    if (cancellation.aborted) return;
     try {
-      const config = await provider.load(cancellation);
+      const received = await provider.load(cancellation);
       if (cancellation.aborted) return;
-      if (config !== undefined) {
-        const refused = offer(config);
-        loaded = { revision: (config as Partial<FeatureConfig> | null)?.revision, refused };
-        if (refused) fail(refused);
-      } else if (!loaded) throw new Error('The provider answered "unchanged" to the first load');
-      else if (loaded.refused) fail(loaded.refused);
-      else if (accepted && loaded.revision === accepted.revision) confirm();
+      if (received === undefined && !loaded)
+        throw new Error('The provider answered "unchanged" to the first load');
+      // "Unchanged" stands for the same document. The engine may have lost or replaced it.
+      const config = received === undefined ? loaded?.config : received;
+      const refused = offer(config);
+      loaded = { config };
+      outdated = refused === 'older';
+      if (refused === 'older') update();
+      else if (refused) fail(refused);
     } catch (error) {
       if (!cancellation.aborted) fail({ code: 'transport', error, issues: [] });
     }
@@ -475,12 +526,12 @@ export function connect(
       .then(load)
       .then(() => {
         loading = undefined;
-        lags = announced > (accepted?.revision ?? 0) ? lags + 1 : 0;
-        if (again && !cancellation.aborted) {
-          again = false;
-          return refresh();
-        }
-        plan();
+        lags = behind() ? lags + 1 : 0;
+        // At once only the first time. If loads do not help, they must not follow each other.
+        const now = again && !failures && lags < 2;
+        again = false;
+        if (now) void refresh();
+        else plan(true);
         return status;
       });
     return loading;
@@ -494,6 +545,11 @@ export function connect(
       const age = host.now() - at;
       if (age < 0 || (options.maxCacheAgeMs !== undefined && age > options.maxCacheAgeMs)) return;
       offer(entry?.config, at);
+      // The load may have ended with an older revision, and nothing else would follow.
+      if (!synced && !loading) {
+        lags = Math.max(lags, 1);
+        plan(false);
+      }
     } catch (error) {
       cacheProblem = { code: 'cache', error, issues: [] };
       update();

@@ -49,12 +49,16 @@ export interface Implementations<N extends string, L, U = never, F = never> {
 export type Loaders<N extends string> = { readonly [K in N]: Loader<unknown> | undefined };
 
 /**
+ * What a loader gives. Distributes over a loader that may be undefined.
+ * @typeParam F - Loader.
+ */
+export type LoaderResult<F> = F extends () => infer R ? Awaited<R> : never;
+
+/**
  * What the loaders of a feature give.
  * @typeParam L - Loaders by name.
  */
-export type LoadedBy<L> = {
-  [K in keyof L]: L[K] extends () => infer R ? Awaited<R> : never;
-}[keyof L];
+export type LoadedBy<L> = { [K in keyof L]: LoaderResult<L[K]> }[keyof L];
 
 /**
  * A loaded implementation.
@@ -78,8 +82,8 @@ export interface Loaded<T> {
 export interface FeatureModule<T> {
   /**
    * Load the implementation selected now. Loaders of others are never called. If the selection
-   * changes while it loads, the new selection is loaded instead. Rejects when the scope is
-   * disposed.
+   * changes while it loads, the new selection is loaded instead. Rejects when the scope was
+   * disposed before the implementation arrived.
    * @returns The implementation in force when the promise settles.
    */
   load(): Promise<Loaded<T>>;
@@ -178,6 +182,8 @@ export function featureModule<
         });
         try {
           const result = await Promise.race([attempt(selected), change]);
+          // Throws once the scope is disposed: nothing would announce a later denial.
+          reader.evaluate(key);
           if (result && !passed()) return result;
         } catch (failure) {
           if (!passed()) throw failure;
@@ -252,7 +258,7 @@ export interface Activation<I> {
  * @param module - Implementations.
  * @param lifecycle - What to do with them.
  * @param options - When to switch, and where failures go.
- * @returns A handle. Nothing is loaded until `apply` is called, or the first change.
+ * @returns A handle, to be disposed before the scope. Nothing is loaded until `apply` is called, or the first change.
  */
 export function activateFeature<T, I>(
   module: FeatureModule<T>,
