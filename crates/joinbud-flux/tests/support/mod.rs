@@ -164,6 +164,10 @@ async fn respond(
     let body = match path {
         "/ok" => {
             response = response
+                .header(
+                    "x-flux-header-bytes",
+                    b"\x80\x85caf\xe9\xc3\xa9\xff".as_slice(),
+                )
                 .header(SET_COOKIE, "first=1; Path=/")
                 .header(SET_COOKIE, "second=2; Path=/");
             full("flux ok")

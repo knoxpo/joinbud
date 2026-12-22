@@ -99,7 +99,7 @@ interface NativeCancellation {
 
 interface NativeResponse {
   status: number;
-  headers: NativeHeader[];
+  headers: { name: string; value: string }[];
   body: Buffer<ArrayBuffer>;
 }
 
@@ -378,8 +378,7 @@ async function readBody(
 
 function nativeResponseHeaders(response: NativeResponse): Headers {
   const headers = new Headers();
-  for (const header of response.headers)
-    headers.append(header.name, header.value.toString('latin1'));
+  for (const header of response.headers) headers.append(header.name, header.value);
   return headers;
 }
 

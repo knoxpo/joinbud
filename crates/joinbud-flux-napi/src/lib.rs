@@ -38,9 +38,15 @@ pub struct NativeRequest {
 }
 
 #[napi(object, object_from_js = false)]
+pub struct NativeResponseHeader {
+    pub name: String,
+    pub value: String,
+}
+
+#[napi(object, object_from_js = false)]
 pub struct NativeResponse {
     pub status: u32,
-    pub headers: Vec<NativeHeader>,
+    pub headers: Vec<NativeResponseHeader>,
     pub body: Buffer,
 }
 
@@ -204,9 +210,18 @@ impl NativeClient {
                             headers: parts
                                 .headers
                                 .iter()
-                                .map(|(name, value)| NativeHeader {
+                                .map(|(name, value)| NativeResponseHeader {
                                     name: name.as_str().to_owned(),
-                                    value: value.as_bytes().to_vec().into(),
+                                    value: match value.to_str() {
+                                        Ok(text) => text.to_owned(),
+                                        // Web Headers use ByteString and preserve each wire byte.
+                                        Err(_) => value
+                                            .as_bytes()
+                                            .iter()
+                                            .copied()
+                                            .map(char::from)
+                                            .collect(),
+                                    },
                                 })
                                 .collect(),
                             body: Vec::from(body).into(),

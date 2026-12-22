@@ -606,10 +606,11 @@ async function verifyDirectRequest(options, client, count) {
   assert.deepEqual([...raw.body], [0, 42, 255]);
   assert.equal(raw.headers.get('content-type'), 'application/octet-stream');
   assert.equal((await client.request('/inspect')).json().method, 'GET');
-  assert.deepEqual((await client.request('/ok')).headers.getSetCookie(), [
-    'first=1; Path=/',
-    'second=2; Path=/',
-  ]);
+  for (const send of [client.request, client.fetch]) {
+    const { headers } = await send('/ok');
+    assert.equal(headers.get('x-flux-header-bytes'), '\x80\x85caf\xe9\xc3\xa9\xff');
+    assert.deepEqual(headers.getSetCookie(), ['first=1; Path=/', 'second=2; Path=/']);
+  }
   assert.equal((await client.request('/ok', { method: 'HEAD' })).body.length, 0);
 
   const stream = new ReadableStream({
