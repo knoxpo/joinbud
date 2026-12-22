@@ -1,6 +1,12 @@
 import { Buffer } from 'node:buffer';
 import { createRequire } from 'node:module';
 
+/** Continue the current request through the remaining interceptors. */
+export type FluxNext = (request: Request) => Promise<Response>;
+
+/** Inspect or replace a request or its response. */
+export type FluxInterceptor = (request: Request, next: FluxNext) => Response | Promise<Response>;
+
 /** Limits, trust roots, and the single HTTPS origin for a server-side client. */
 export interface FluxClientOptions {
   origin: string;
@@ -12,6 +18,8 @@ export interface FluxClientOptions {
   maxInFlight?: number;
   maxIdlePerOrigin?: number;
   privateCaPem?: string;
+  /** Client-local interceptors, with the first registered interceptor outermost. */
+  interceptors?: readonly FluxInterceptor[];
 }
 
 /** A direct request transport for Node and Bun. */
@@ -65,9 +73,16 @@ interface NativeClient {
 }
 
 interface NativeAddon {
-  NativeClient: new (options: FluxClientOptions) => NativeClient;
+  NativeClient: new (options: Omit<FluxClientOptions, 'interceptors'>) => NativeClient;
   NativeCancellation: new () => NativeCancellation;
 }
+
+interface InterceptedCall {
+  callerSignal: AbortSignal;
+  mayHaveExecuted: boolean;
+}
+
+type Dispatch = (request: Request, call: InterceptedCall) => Promise<Response>;
 
 const require = createRequire(import.meta.url);
 const numericOptions = [
@@ -96,7 +111,7 @@ function validateRequest(request: Request, origin: string, credentials: RequestC
     throw new FluxError('INVALID_REQUEST', 'Flux requires a Request');
   }
   const url = new URL(request.url);
-  if (url.origin !== origin || url.username || url.password) {
+  if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) {
     throw new FluxError('POLICY_VIOLATION', 'Flux requests must use the configured HTTPS origin');
   }
   if (
@@ -212,8 +227,9 @@ function makeResponse(
 
 /** Create an HTTP client with bounded response buffering and verified TLS for one origin. */
 export function createFluxClient(options: FluxClientOptions): FluxClient {
+  const { interceptors = [], ...transportOptions } = options;
   for (const field of numericOptions) {
-    const value = options[field];
+    const value = transportOptions[field];
     const minimum = field === 'maxIdlePerOrigin' ? 0 : 1;
     if (
       value !== undefined &&
@@ -226,17 +242,115 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
   const addon = loadAddon();
   let native: NativeClient;
   try {
-    native = new addon.NativeClient(options);
+    native = new addon.NativeClient(transportOptions);
   } catch (error) {
     throw new FluxError(
       'INVALID_CONFIGURATION',
       error instanceof Error ? error.message : 'Invalid Flux configuration',
     );
   }
-  const origin = new URL(options.origin).origin;
+  const origin = new URL(transportOptions.origin).origin;
   const credentials = new Request(origin).credentials;
   const lifetime = new AbortController();
   let active = 0;
+
+  function checkRequest(request: Request, callerSignal?: AbortSignal) {
+    validateRequest(request, origin, credentials);
+    if (lifetime.signal.aborted || request.signal.aborted || callerSignal?.aborted) {
+      throw new FluxError('ABORTED', 'Flux request was cancelled');
+    }
+  }
+
+  async function dispatch(request: Request, call?: InterceptedCall): Promise<Response> {
+    if (active >= native.maxInFlight) {
+      throw new FluxError('RESOURCE_LIMIT', 'Flux request concurrency limit reached');
+    }
+    active += 1;
+    const cancellation = new addon.NativeCancellation();
+    const timeout = new AbortController();
+    const expiresAt = performance.now() + native.totalTimeoutMs;
+    const timer = setTimeout(() => timeout.abort(), native.totalTimeoutMs);
+    const signal = AbortSignal.any([
+      request.signal,
+      call?.callerSignal ?? request.signal,
+      lifetime.signal,
+      timeout.signal,
+    ]);
+    const stop = () => cancellation.cancel();
+    signal.addEventListener('abort', stop, { once: true });
+    const checkDeadline = () => {
+      if (timeout.signal.aborted || performance.now() >= expiresAt) {
+        throw new FluxError('TIMEOUT', 'Flux request exceeded its deadline');
+      }
+      if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
+    };
+    const mayHaveExecuted = !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(request.method);
+    if (call) call.mayHaveExecuted = mayHaveExecuted;
+    try {
+      const body = await readRequestBody(request, native.maxRequestBytes, signal, checkDeadline);
+      checkDeadline();
+      const headers = requestHeaders(request.headers);
+      let pending: ReturnType<NativeClient['send']>;
+      try {
+        pending = native.send(
+          { method: request.method, url: request.url, headers, body },
+          cancellation,
+        );
+      } catch {
+        throw new FluxError('INVALID_REQUEST', 'Flux could not dispatch the request');
+      }
+      const { response, failure } = await pending.catch(() => {
+        if (mayHaveExecuted) {
+          throw new FluxError('OUTCOME_UNKNOWN', 'Flux request outcome is unknown', true);
+        }
+        throw new FluxError('NETWORK', 'Flux request failed');
+      });
+      if (failure) {
+        if (failure.code === 'ABORTED' && timeout.signal.aborted) {
+          throw new FluxError(
+            'TIMEOUT',
+            'Flux request exceeded its deadline',
+            failure.mayHaveExecuted,
+          );
+        }
+        throw new FluxError(failure.code, failure.message, failure.mayHaveExecuted);
+      }
+      if (!response) {
+        throw new FluxError('INVALID_RESPONSE', 'Flux received no response', mayHaveExecuted);
+      }
+      return makeResponse(response, request.method, mayHaveExecuted);
+    } finally {
+      signal.removeEventListener('abort', stop);
+      clearTimeout(timer);
+      active -= 1;
+    }
+  }
+
+  const intercept = interceptors.length
+    ? interceptors.reduceRight<Dispatch>(
+        (next, interceptor) => async (request, call) => {
+          let canForward = true;
+          try {
+            const result = interceptor(request, async (forwarded) => {
+              if (!canForward) {
+                throw new FluxError(
+                  'POLICY_VIOLATION',
+                  'Flux interceptor can forward only once while it is running',
+                  call.mayHaveExecuted,
+                );
+              }
+              canForward = false;
+              checkRequest(forwarded, call.callerSignal);
+              return next(forwarded, call);
+            });
+            return result instanceof Response ? result : await result;
+          } finally {
+            canForward = false;
+          }
+        },
+        dispatch,
+      )
+    : undefined;
 
   return {
     async fetch(input: string | URL | Request, init?: RequestInit) {
@@ -253,65 +367,29 @@ export function createFluxClient(options: FluxClientOptions): FluxClient {
       } else {
         request = input;
       }
-      validateRequest(request, origin, credentials);
-      if (lifetime.signal.aborted || request.signal.aborted) {
-        throw new FluxError('ABORTED', 'Flux request was cancelled');
-      }
-      if (active >= native.maxInFlight) {
-        throw new FluxError('RESOURCE_LIMIT', 'Flux request concurrency limit reached');
-      }
-      active += 1;
-      const cancellation = new addon.NativeCancellation();
-      const timeout = new AbortController();
-      const expiresAt = performance.now() + native.totalTimeoutMs;
-      const timer = setTimeout(() => timeout.abort(), native.totalTimeoutMs);
-      const signal = AbortSignal.any([request.signal, lifetime.signal, timeout.signal]);
-      const stop = () => cancellation.cancel();
-      signal.addEventListener('abort', stop, { once: true });
-      const checkDeadline = () => {
-        if (timeout.signal.aborted || performance.now() >= expiresAt) {
-          throw new FluxError('TIMEOUT', 'Flux request exceeded its deadline');
-        }
-        if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
+      checkRequest(request);
+      if (!intercept) return dispatch(request);
+
+      const completion = new AbortController();
+      const call = {
+        callerSignal: AbortSignal.any([request.signal, completion.signal]),
+        mayHaveExecuted: false,
       };
       try {
-        const body = await readRequestBody(request, native.maxRequestBytes, signal, checkDeadline);
-        checkDeadline();
-        const headers = requestHeaders(request.headers);
-        let pending: ReturnType<NativeClient['send']>;
-        try {
-          pending = native.send(
-            { method: request.method, url: request.url, headers, body },
-            cancellation,
+        const response = await intercept(request, call);
+        if (call.callerSignal.aborted || lifetime.signal.aborted) {
+          throw new FluxError('ABORTED', 'Flux request was cancelled', call.mayHaveExecuted);
+        }
+        if (!(response instanceof Response)) {
+          throw new FluxError(
+            'INVALID_RESPONSE',
+            'Flux interceptor must return a Response',
+            call.mayHaveExecuted,
           );
-        } catch {
-          throw new FluxError('INVALID_REQUEST', 'Flux could not dispatch the request');
         }
-        const mayHaveExecuted = !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(request.method);
-        const { response, failure } = await pending.catch(() => {
-          if (mayHaveExecuted) {
-            throw new FluxError('OUTCOME_UNKNOWN', 'Flux request outcome is unknown', true);
-          }
-          throw new FluxError('NETWORK', 'Flux request failed');
-        });
-        if (failure) {
-          if (failure.code === 'ABORTED' && timeout.signal.aborted) {
-            throw new FluxError(
-              'TIMEOUT',
-              'Flux request exceeded its deadline',
-              failure.mayHaveExecuted,
-            );
-          }
-          throw new FluxError(failure.code, failure.message, failure.mayHaveExecuted);
-        }
-        if (!response) {
-          throw new FluxError('INVALID_RESPONSE', 'Flux received no response', mayHaveExecuted);
-        }
-        return makeResponse(response, request.method, mayHaveExecuted);
+        return response;
       } finally {
-        signal.removeEventListener('abort', stop);
-        clearTimeout(timer);
-        active -= 1;
+        completion.abort();
       }
     },
     close() {

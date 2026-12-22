@@ -45,6 +45,29 @@ The defaults are 5 seconds to connect, 15 seconds per read, and 30 seconds for t
 
 Use `FluxError.code` to distinguish failure categories such as `POLICY_VIOLATION`, `RESOURCE_LIMIT`, `ABORTED`, `TIMEOUT`, and `NETWORK`. If a write may have been applied, `mayHaveExecuted` is `true`. Reconcile that operation with the API before deciding to send it again.
 
+### Interceptors
+
+Use `interceptors` to add headers or inspect responses for a client. The first interceptor runs first on the way out and last on the way back.
+
+```js
+const flux = createFluxClient({
+  origin: 'https://api.example.com',
+  interceptors: [
+    (request, next) => {
+      const token = process.env.API_TOKEN;
+      if (!token) return next(request);
+      const headers = new Headers(request.headers);
+      headers.set('authorization', `Bearer ${token}`);
+      return next(new Request(request, { headers }));
+    },
+  ],
+});
+```
+
+Return or await `next(request)` to send the request and optionally inspect its `Response`. An interceptor can call `next` once while it runs, or return its own `Response` to skip dispatch. Flux checks the configured origin and supported options on the original request and on every forwarded request.
+
+The original request signal and the final request signal can cancel the native call. The request deadline starts when Flux reaches the transport and covers body buffering. Use the original request signal for any asynchronous work you start in an interceptor.
+
 ## Rust
 
 ```rust
