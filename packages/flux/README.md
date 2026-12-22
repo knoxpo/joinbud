@@ -68,6 +68,52 @@ Return or await `next(request)` to send the request and optionally inspect its `
 
 The original request signal and the final request signal can cancel the native call. The request deadline starts when Flux reaches the transport and covers body buffering. Use the original request signal for any asynchronous work you start in an interceptor.
 
+### Clusters and shared requests
+
+Use `createFluxCluster` when an app calls several configured HTTPS services. Each named service accepts the same options as `createFluxClient`. Reuse the cluster and create a separate scope for each user's credentials.
+
+```js
+import { createFluxCluster } from '@joinbud/flux';
+
+const cluster = createFluxCluster({
+  clients: {
+    catalog: { origin: 'https://catalog.example.com', maxInFlight: 4 },
+    orders: { origin: 'https://orders.example.com' },
+  },
+});
+const token = process.env.CATALOG_API_TOKEN;
+const scope = cluster.scope({
+  headersByClient: {
+    catalog: token ? { authorization: `Bearer ${token}` } : {},
+  },
+});
+
+try {
+  const [first, second] = await Promise.all([
+    scope.fetch('catalog', '/items', {
+      share: 'in-flight',
+      timeoutMs: 5_000,
+      signal: AbortSignal.timeout(3_000),
+    }),
+    scope.fetch('catalog', '/items', { share: 'in-flight' }),
+  ]);
+  if (!first.ok || !second.ok) throw new Error('Could not load the catalog');
+  const itemsByCaller = await Promise.all([first.json(), second.json()]);
+  console.log(itemsByCaller);
+} finally {
+  scope.close();
+  cluster.close();
+}
+```
+
+Sharing is opt-in for overlapping `GET` and `HEAD` requests in the same scope and service. The URL, query order, effective headers, and HTTP options must match. Writes, calls to a service with interceptors, and calls that override credentials in request options run independently. Each caller gets its own complete, bounded `Response` and can decode it separately.
+
+If a response sets a cookie or sends `Vary: *`, Flux delivers it to the first caller still waiting and rejects the other callers with `POLICY_VIOLATION`.
+
+Each caller has its own `signal` and `timeoutMs`, including time spent in the queue. The timeout defaults to the service's `totalTimeoutMs`, or 30 seconds. When the final caller stops waiting, Flux cancels the dispatched request. Closing a scope cancels its own callers. Closing the cluster closes all scopes and service clients.
+
+Cluster defaults are 16 active requests (`maxInFlight`), 64 queued requests (`maxQueued`), and 32 callers per shared request (`maxSubscribersPerRequest`). A service can set its own `maxInFlight`, which defaults to the cluster's limit. A request that needs a queue slot rejects with `RESOURCE_LIMIT` when the queue is full.
+
 ## Rust
 
 ```rust

@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
-import { createFluxClient } from '@joinbud/flux';
+import { createFluxClient, createFluxCluster } from '@joinbud/flux';
 import { createHttpClient } from '@joinbud/http';
 
 // The fixture CA is supplied only to Flux. A fallback to global Fetch must fail visibly.
 globalThis.fetch = () => {
   throw new Error('The installed Flux addon must handle the request');
 };
+
+async function waitForFixtureCount(count, path, minimum) {
+  const deadline = Date.now() + 5_000;
+  while ((await count(path)) < minimum) {
+    assert(Date.now() < deadline, `The fixture did not observe ${path}`);
+    await wait(20);
+  }
+}
 
 async function verifyAbortDuringBody(fetch, count) {
   const previousStalls = await count('/stall-body');
@@ -18,11 +26,7 @@ async function verifyAbortDuringBody(fetch, count) {
   await Promise.all([
     cancelled,
     (async () => {
-      const deadline = Date.now() + 5_000;
-      while ((await count('/stall-body')) === previousStalls) {
-        assert(Date.now() < deadline, 'The fixture did not start sending the response body');
-        await wait(20);
-      }
+      await waitForFixtureCount(count, '/stall-body', previousStalls + 1);
       controller.abort();
     })(),
   ]);
@@ -114,6 +118,191 @@ async function verifyInterceptors(options, count) {
   }
 }
 
+async function verifyCluster(options, count) {
+  function intercept(request, next) {
+    const path = new URL(request.url).pathname;
+    if (path === '/expired-interceptor') {
+      const finish = performance.now() + 40;
+      while (performance.now() < finish) {
+        // A synchronous interceptor can finish before an overdue timer runs.
+      }
+      return new Response('expired');
+    }
+    if (path === '/stall') return next(new Request(request, { method: 'POST' }));
+    return next(request);
+  }
+  const cluster = createFluxCluster({
+    clients: {
+      catalog: options,
+      orders: options,
+      instrumented: { ...options, interceptors: [intercept] },
+    },
+    maxInFlight: 1,
+    maxQueued: 1,
+    maxSubscribersPerRequest: 3,
+  });
+  const alpha = cluster.scope({
+    headersByClient: {
+      catalog: { authorization: 'Bearer flux-test-alpha' },
+      orders: { authorization: 'Bearer flux-test-orders' },
+    },
+  });
+  const beta = cluster.scope({
+    headersByClient: {
+      catalog: { authorization: 'Bearer flux-test-beta' },
+      orders: { authorization: 'Bearer flux-test-orders' },
+    },
+  });
+  const share = { share: 'in-flight' };
+
+  try {
+    const beforeStream = await count('/stream');
+    const controller = new AbortController();
+    const cancelled = assert.rejects(
+      alpha.fetch('catalog', '/stream', { ...share, signal: controller.signal }),
+      { code: 'ABORTED', mayHaveExecuted: false },
+    );
+    const [responses] = await Promise.all([
+      Promise.all([
+        alpha.fetch('catalog', '/stream', share),
+        alpha.fetch('catalog', '/stream', share),
+      ]),
+      cancelled,
+      (async () => {
+        await assert.rejects(alpha.fetch('catalog', '/stream', share), { code: 'RESOURCE_LIMIT' });
+        await waitForFixtureCount(count, '/stream', beforeStream + 1);
+        controller.abort();
+      })(),
+    ]);
+    assert.notEqual(responses[0], responses[1]);
+    assert.deepEqual(await Promise.all(responses.map((response) => response.text())), [
+      'firstsecond',
+      'firstsecond',
+    ]);
+    assert.equal(await count('/stream'), beforeStream + 1);
+
+    const beforeCookies = await count('/ok');
+    const [cookieResponse] = await Promise.all([
+      alpha.fetch('catalog', '/ok', share),
+      assert.rejects(alpha.fetch('catalog', '/ok', share), { code: 'POLICY_VIOLATION' }),
+    ]);
+    assert.equal(cookieResponse.headers.getSetCookie().length, 2);
+    assert.equal(await count('/ok'), beforeCookies + 1);
+
+    const scopeLabels = await Promise.all([
+      alpha.fetch('catalog', '/scope', share),
+      beta.fetch('catalog', '/scope', share),
+    ]);
+    assert.deepEqual(await Promise.all(scopeLabels.map((response) => response.text())), [
+      'alpha',
+      'beta',
+    ]);
+    assert.equal(await (await alpha.fetch('orders', '/scope')).text(), 'orders');
+
+    const beforeInspect = await count('/inspect');
+    const isolated = await Promise.all([
+      alpha.fetch('orders', '/inspect', share),
+      beta.fetch('orders', '/inspect', share),
+    ]);
+    assert.deepEqual(
+      isolated.map((response) => response.status),
+      [200, 200],
+    );
+    assert.equal(await count('/inspect'), beforeInspect + 2);
+
+    const beforeInstrumented = await count('/inspect');
+    await Promise.all([
+      alpha.fetch('instrumented', '/inspect', share),
+      alpha.fetch('instrumented', '/inspect', share),
+    ]);
+    assert.equal(await count('/inspect'), beforeInstrumented + 2);
+
+    await assert.rejects(alpha.fetch('instrumented', '/expired-interceptor', { timeoutMs: 20 }), {
+      code: 'TIMEOUT',
+    });
+
+    const beforeRewrite = await count('/stall-body');
+    const rewrite = new AbortController();
+    const rewrittenWrite = assert.rejects(
+      alpha.fetch('instrumented', '/stall', { signal: rewrite.signal }),
+      { code: 'ABORTED', mayHaveExecuted: true },
+    );
+    await Promise.all([
+      rewrittenWrite,
+      (async () => {
+        await waitForFixtureCount(count, '/stall-body', beforeRewrite + 1);
+        rewrite.abort();
+      })(),
+    ]);
+
+    const beforeAbort = await count('/inspect');
+    const early = new AbortController();
+    await assert.rejects(
+      alpha.fetch('catalog', '/inspect', {
+        signal: early.signal,
+        headers: {
+          *[Symbol.iterator]() {
+            early.abort();
+            yield ['x-test', 'aborted'];
+          },
+        },
+      }),
+      { code: 'ABORTED', mayHaveExecuted: false },
+    );
+    assert.equal(await count('/inspect'), beforeAbort);
+
+    const beforeOverrides = await count('/scope');
+    const override = { ...share, headers: { authorization: 'Bearer flux-test-override' } };
+    const overrides = await Promise.all([
+      alpha.fetch('catalog', '/scope', override),
+      alpha.fetch('catalog', '/scope', override),
+    ]);
+    assert.deepEqual(await Promise.all(overrides.map((response) => response.text())), [
+      'override',
+      'override',
+    ]);
+    assert.equal(await count('/scope'), beforeOverrides + 2);
+
+    const beforeWrites = await count('/echo');
+    const write = { ...share, method: 'POST', body: 'write' };
+    const writes = await Promise.all([
+      alpha.fetch('catalog', '/echo', write),
+      alpha.fetch('catalog', '/echo', write),
+    ]);
+    assert.deepEqual(await Promise.all(writes.map((response) => response.text())), [
+      'write',
+      'write',
+    ]);
+    assert.equal(await count('/echo'), beforeWrites + 2);
+
+    const beforeStalls = await count('/stall-body');
+    const stalled = assert.rejects(alpha.fetch('catalog', '/stall'), { code: 'ABORTED' });
+    await Promise.all([
+      stalled,
+      (async () => {
+        await waitForFixtureCount(count, '/stall-body', beforeStalls + 1);
+        const beforeSlow = await count('/slow');
+        const timedOut = assert.rejects(beta.fetch('orders', '/slow', { timeoutMs: 100 }), {
+          code: 'TIMEOUT',
+          mayHaveExecuted: false,
+        });
+        await assert.rejects(beta.fetch('orders', '/inspect'), { code: 'RESOURCE_LIMIT' });
+        await timedOut;
+        assert.equal(await count('/slow'), beforeSlow);
+
+        const beforeDrain = await count('/inspect');
+        const admitted = beta.fetch('orders', '/inspect');
+        assert.equal(await count('/inspect'), beforeDrain);
+        alpha.close();
+        assert.equal((await (await admitted).json()).path, '/inspect');
+        assert.equal(await count('/inspect'), beforeDrain + 1);
+      })(),
+    ]);
+  } finally {
+    cluster.close();
+  }
+}
+
 async function verify({ protocol, origin, caPem }) {
   const request = (path, init) =>
     new Request(new URL(path, origin), { redirect: 'error', ...init });
@@ -184,6 +373,7 @@ async function verify({ protocol, origin, caPem }) {
     assert.equal(await count('/unknown'), previousWrites + 1);
 
     await verifyInterceptors(options, count);
+    await verifyCluster(options, count);
   } finally {
     untrusted.close();
     observer.close();

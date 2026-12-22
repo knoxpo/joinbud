@@ -1,0 +1,342 @@
+import {
+  createFluxClient,
+  createRequest,
+  type FluxClient,
+  type FluxClientOptions,
+  FluxError,
+  isSafeMethod,
+  validateRequest,
+} from './client.ts';
+
+export interface FluxClusterOptions<Name extends string> {
+  clients: Readonly<Record<Name, FluxClientOptions>>;
+  maxInFlight?: number;
+  maxQueued?: number;
+  maxSubscribersPerRequest?: number;
+}
+
+export interface FluxScopeOptions<Name extends string> {
+  headersByClient?: Readonly<Partial<Record<Name, HeadersInit>>>;
+}
+
+export interface FluxScopedRequestInit extends RequestInit {
+  /** Opt in on a read that can share its response with equivalent callers in the scope. */
+  share?: 'in-flight';
+  /** Per-caller deadline in milliseconds, including time in the queue. */
+  timeoutMs?: number;
+}
+
+export interface FluxScope<Name extends string> {
+  fetch(name: Name, input: string | URL, init?: FluxScopedRequestInit): Promise<Response>;
+  close(): void;
+}
+
+export interface FluxCluster<Name extends string> {
+  scope(options?: FluxScopeOptions<Name>): FluxScope<Name>;
+  close(): void;
+}
+
+interface Service {
+  client: FluxClient;
+  origin: string;
+  credentials: RequestCredentials;
+  maxInFlight: number;
+  timeoutMs: number;
+  hasInterceptors: boolean;
+  active: number;
+}
+
+interface Subscriber {
+  expireIfDue(now: number): void;
+  resolve(response: Response): void;
+  reject(error: unknown): void;
+}
+
+interface Job {
+  service: Service;
+  request: Request;
+  abort: AbortController;
+  subscribers: Set<Subscriber>;
+  shared?: Set<Job>;
+  started: boolean;
+}
+
+function validLimit(value: number, minimum = 1): boolean {
+  return Number.isSafeInteger(value) && value >= minimum && value <= 2_147_483_647;
+}
+
+function readHeaders(init: HeadersInit | undefined, code: string): Headers {
+  try {
+    return new Headers(init);
+  } catch {
+    throw new FluxError(code, 'Invalid Flux headers');
+  }
+}
+
+function canShare(service: Service, request: Request, overrides: Headers): boolean {
+  return (
+    !service.hasInterceptors &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !['authorization', 'cookie', 'proxy-authorization'].some((header) => overrides.has(header))
+  );
+}
+
+function equivalent(first: Request, second: Request): boolean {
+  if (
+    first.method !== second.method ||
+    first.url !== second.url ||
+    first.mode !== second.mode ||
+    first.referrer !== second.referrer
+  ) {
+    return false;
+  }
+  // The remaining response-affecting Request options have fixed supported values.
+  const left = [...first.headers];
+  const right = [...second.headers];
+  return (
+    left.length === right.length &&
+    left.every(([name, value], index) => name === right[index][0] && value === right[index][1])
+  );
+}
+
+/** Owns a bounded queue and a reusable Flux client for each named API. */
+export function createFluxCluster<Name extends string>(
+  options: FluxClusterOptions<Name>,
+): FluxCluster<Name> {
+  const { clients, maxInFlight = 16, maxQueued = 64, maxSubscribersPerRequest = 32 } = options;
+  if (
+    !validLimit(maxInFlight) ||
+    !validLimit(maxQueued, 0) ||
+    !validLimit(maxSubscribersPerRequest)
+  ) {
+    throw new FluxError('INVALID_CONFIGURATION', 'Invalid Flux cluster limits');
+  }
+
+  const services = new Map<string, Service>();
+  try {
+    for (const [name, settings] of Object.entries<FluxClientOptions>(clients)) {
+      const limit = settings.maxInFlight ?? maxInFlight;
+      const timeoutMs = settings.totalTimeoutMs ?? 30_000;
+      const client = createFluxClient({
+        ...settings,
+        maxInFlight: limit,
+        totalTimeoutMs: timeoutMs,
+      });
+      const origin = new URL(settings.origin).origin;
+      services.set(name, {
+        client,
+        origin,
+        credentials: new Request(origin).credentials,
+        maxInFlight: limit,
+        timeoutMs,
+        hasInterceptors: Boolean(settings.interceptors?.length),
+        active: 0,
+      });
+    }
+  } catch (error) {
+    for (const service of services.values()) service.client.close();
+    throw error;
+  }
+
+  const lifetime = new AbortController();
+  const queue: Job[] = [];
+  let active = 0;
+
+  function canDispatch(service: Service): boolean {
+    return active < maxInFlight && service.active < service.maxInFlight;
+  }
+
+  function expireSubscribers(job: Job) {
+    const now = performance.now();
+    for (const subscriber of job.subscribers) subscriber.expireIfDue(now);
+  }
+
+  function drain() {
+    while (!lifetime.signal.aborted && active < maxInFlight) {
+      // A busy service should not hold up queued work for an idle service.
+      const index = queue.findIndex((job) => canDispatch(job.service));
+      if (index < 0) break;
+      const [job] = queue.splice(index, 1);
+      void dispatch(job);
+    }
+  }
+
+  async function dispatch(job: Job) {
+    expireSubscribers(job);
+    if (job.subscribers.size === 0) return;
+    job.started = true;
+    active += 1;
+    job.service.active += 1;
+    try {
+      const response = await job.service.client.fetch(job.request);
+      expireSubscribers(job);
+      if (job.subscribers.size < 2) {
+        for (const subscriber of job.subscribers) subscriber.resolve(response);
+      } else if (
+        response.headers.has('set-cookie') ||
+        response.headers
+          .get('vary')
+          ?.split(',')
+          .some((value) => value.trim() === '*')
+      ) {
+        const [first, ...others] = job.subscribers;
+        first.resolve(response);
+        for (const subscriber of others) {
+          subscriber.reject(new FluxError('POLICY_VIOLATION', 'This response cannot be shared'));
+        }
+      } else {
+        const body = response.body === null ? null : await response.arrayBuffer();
+        for (const subscriber of job.subscribers) {
+          subscriber.resolve(
+            new Response(body, {
+              status: response.status,
+              statusText: response.statusText,
+              headers: response.headers,
+            }),
+          );
+        }
+      }
+    } catch (error) {
+      expireSubscribers(job);
+      for (const subscriber of job.subscribers) subscriber.reject(error);
+    } finally {
+      job.shared?.delete(job);
+      job.service.active -= 1;
+      active -= 1;
+      drain();
+    }
+  }
+
+  function subscribe(job: Job, signal: AbortSignal, timeoutMs: number): Promise<Response> {
+    if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
+    return new Promise((resolve, reject) => {
+      const expiresAt = performance.now() + timeoutMs;
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', onAbort);
+        job.subscribers.delete(subscriber);
+      };
+      const subscriber: Subscriber = {
+        expireIfDue(now) {
+          if (now >= expiresAt) expire();
+        },
+        resolve(response) {
+          if (performance.now() >= expiresAt) {
+            expire();
+            return;
+          }
+          cleanup();
+          resolve(response);
+        },
+        reject(error) {
+          cleanup();
+          reject(error);
+        },
+      };
+      const cancel = (code: 'ABORTED' | 'TIMEOUT', message: string) => {
+        const possibleWrite = job.service.hasInterceptors || !isSafeMethod(job.request.method);
+        subscriber.reject(new FluxError(code, message, job.started && possibleWrite));
+        if (job.subscribers.size > 0) return;
+        job.shared?.delete(job);
+        if (job.started) {
+          job.abort.abort();
+        } else {
+          const index = queue.indexOf(job);
+          if (index >= 0) queue.splice(index, 1);
+        }
+      };
+      const onAbort = () => cancel('ABORTED', 'Flux request was cancelled');
+      const expire = () => cancel('TIMEOUT', 'Flux request exceeded its deadline');
+      const timer = setTimeout(expire, timeoutMs);
+      job.subscribers.add(subscriber);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  return {
+    scope({ headersByClient } = {}) {
+      if (lifetime.signal.aborted) throw new FluxError('ABORTED', 'Flux cluster is closed');
+      const headers = new Map<string, Headers>();
+      for (const [name, init] of Object.entries<HeadersInit | undefined>(headersByClient ?? {})) {
+        if (!services.has(name))
+          throw new FluxError('INVALID_CONFIGURATION', 'Unknown Flux client');
+        headers.set(name, readHeaders(init, 'INVALID_CONFIGURATION'));
+      }
+      const scope = new AbortController();
+      const sharing = new Set<Job>();
+
+      return {
+        async fetch(name, input, { share, timeoutMs, ...init } = {}) {
+          const service = services.get(name);
+          if (!service) throw new FluxError('INVALID_REQUEST', 'Unknown Flux client');
+          const deadline = timeoutMs ?? service.timeoutMs;
+          if (!validLimit(deadline) || (share !== undefined && share !== 'in-flight')) {
+            throw new FluxError('INVALID_REQUEST', 'Invalid Flux deadline or sharing mode');
+          }
+          const signal = AbortSignal.any([
+            lifetime.signal,
+            scope.signal,
+            ...(init.signal ? [init.signal] : []),
+          ]);
+          if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
+
+          const abort = new AbortController();
+          const overrides = readHeaders(init.headers, 'INVALID_REQUEST');
+          const merged = new Headers(headers.get(name));
+          for (const header of overrides.keys()) merged.delete(header);
+          for (const [header, value] of overrides) merged.append(header, value);
+          const request = createRequest(input, service.origin, {
+            ...init,
+            headers: merged,
+            signal: abort.signal,
+          });
+          validateRequest(request, service.origin, service.credentials);
+          if (signal.aborted) throw new FluxError('ABORTED', 'Flux request was cancelled');
+
+          const shared =
+            share === 'in-flight' && canShare(service, request, overrides) ? sharing : undefined;
+          if (shared) {
+            for (const job of shared) {
+              if (job.service !== service || !equivalent(job.request, request)) continue;
+              expireSubscribers(job);
+              if (job.subscribers.size === 0) continue;
+              if (job.subscribers.size >= maxSubscribersPerRequest) {
+                throw new FluxError(
+                  'RESOURCE_LIMIT',
+                  'Flux shared request subscriber limit reached',
+                );
+              }
+              return subscribe(job, signal, deadline);
+            }
+          }
+
+          const queued = !canDispatch(service);
+          if (queued && queue.length >= maxQueued) {
+            throw new FluxError('RESOURCE_LIMIT', 'Flux cluster queue is full');
+          }
+          const job: Job = {
+            service,
+            request,
+            abort,
+            subscribers: new Set(),
+            shared,
+            started: false,
+          };
+          const result = subscribe(job, signal, deadline);
+          shared?.add(job);
+          if (queued) queue.push(job);
+          else void dispatch(job);
+          return result;
+        },
+        close() {
+          scope.abort();
+          headers.clear();
+        },
+      };
+    },
+    close() {
+      lifetime.abort();
+      for (const service of services.values()) service.client.close();
+    },
+  };
+}

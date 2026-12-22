@@ -8,7 +8,7 @@ use std::time::Duration;
 use futures_util::{StreamExt, stream};
 use http_body_util::{BodyExt, Full, StreamBody, combinators::UnsyncBoxBody};
 use hyper::body::{Bytes, Frame, Incoming};
-use hyper::header::{CONTENT_TYPE, LOCATION, SET_COOKIE};
+use hyper::header::{AUTHORIZATION, CONTENT_TYPE, LOCATION, SET_COOKIE};
 use hyper::service::service_fn;
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::{TokioExecutor, TokioIo};
@@ -147,6 +147,22 @@ async fn respond(
                 response = response.header(CONTENT_TYPE, content_type);
             }
             full(body.collect().await.map_err(io::Error::other)?.to_bytes())
+        }
+        "/scope" => {
+            response = response.header(CONTENT_TYPE, "text/plain");
+            full(
+                match parts
+                    .headers
+                    .get(AUTHORIZATION)
+                    .and_then(|value| value.to_str().ok())
+                {
+                    Some("Bearer flux-test-alpha") => "alpha",
+                    Some("Bearer flux-test-beta") => "beta",
+                    Some("Bearer flux-test-orders") => "orders",
+                    Some("Bearer flux-test-override") => "override",
+                    _ => "missing",
+                },
+            )
         }
         "/redirect" => {
             response = response.status(StatusCode::FOUND).header(LOCATION, "/ok");
