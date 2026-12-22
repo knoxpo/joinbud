@@ -1,0 +1,54 @@
+{
+  "name": "@joinbud/features-react",
+  "version": "0.4.0",
+  "private": true,
+  "description": "React bindings for @joinbud/features: components follow feature decisions.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/features-react"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "feature-flags",
+    "react"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build",
+    "test:browser": "bun fixture/run.ts"
+  },
+  "peerDependencies": {
+    "@joinbud/features": "workspace:*",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@joinbud/features": "workspace:*",
+    "@joinbud/features-server": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

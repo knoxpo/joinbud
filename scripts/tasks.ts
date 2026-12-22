@@ -79,6 +79,7 @@ const tasks: Record<string, () => void> = {
     run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests', 'scripts');
     // Delta adapters and examples in Chrome; DELTA_SKIP_BROWSER=1 skips them, loudly.
     run('bun', 'scripts/delta/browser-all.ts');
+    run('bun', 'scripts/features/browser.ts');
   },
   'test:streaming'() {
     run('bun', 'apps/streaming/test-host.mjs');

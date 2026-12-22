@@ -2,7 +2,7 @@
 
 Maps each goal and acceptance criterion of the JoinBud Features PRD to the check that proves it. A phase closes only when every row it owns names a passing check. Test names refer to `packages/features/src/features.test.ts` unless noted.
 
-Decisions: [ADR-35](../decisions/ADR-35-features-standalone-engine.md), [ADR-36](../decisions/ADR-36-features-bucketing.md), [ADR-37](../decisions/ADR-37-features-invalidation.md), [ADR-38](../decisions/ADR-38-features-delivery.md). Behavior: [semantics](../../spec/features/v1/semantics.md).
+Decisions: [ADR-35](../decisions/ADR-35-features-standalone-engine.md), [ADR-36](../decisions/ADR-36-features-bucketing.md), [ADR-37](../decisions/ADR-37-features-invalidation.md), [ADR-38](../decisions/ADR-38-features-delivery.md), [ADR-39](../decisions/ADR-39-features-integrations.md). Behavior: [semantics](../../spec/features/v1/semantics.md).
 
 ## Acceptance criteria
 
@@ -19,7 +19,7 @@ Decisions: [ADR-35](../decisions/ADR-35-features-standalone-engine.md), [ADR-36]
 | A-09 | Granular subscriptions            | A-09; the retention test                                                                        | pass          |
 | A-10 | SSR and tenant isolation          | tenants in A-08; A-10 in `packages/features-server/src/index.test.ts`                           | pass          |
 | A-11 | Failure behavior                  | A-11, also in `runtime.test.ts`; expiry and identity cases in the fixtures                      | pass          |
-| A-12 | Framework integration             |                                                                                                 | open, phase 4 |
+| A-12 | Framework integration             | `scripts/features/browser.ts`; unit tests of each adapter package                               | pass          |
 | A-13 | Governance                        |                                                                                                 | open, phase 5 |
 | A-14 | Static exclusion                  |                                                                                                 | open, phase 7 |
 | A-15 | Budgets and benchmarks            | A-15 for size; `benchmarks/features/results/evaluate.json`, checked by `benchmarks/archived.ts` | pass          |

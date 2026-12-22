@@ -1,0 +1,55 @@
+{
+  "name": "@joinbud/features-angular",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Angular bindings for @joinbud/features: decisions as Angular signals.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/features-angular"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "feature-flags",
+    "angular"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build",
+    "test:browser": "bun fixture/run.ts"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.0.0",
+    "@joinbud/features": "workspace:*"
+  },
+  "devDependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/platform-server": "22.3.4",
+    "@joinbud/features": "workspace:*",
+    "rxjs": "7.8.2",
+    "zone.js": "0.16.4"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
