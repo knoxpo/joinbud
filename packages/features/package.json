@@ -46,6 +46,10 @@
     "./hydration": {
       "types": "./dist/hydration.d.ts",
       "import": "./dist/hydration.js"
+    },
+    "./analysis": {
+      "types": "./dist/analysis.d.ts",
+      "import": "./dist/analysis.js"
     }
   },
   "scripts": {

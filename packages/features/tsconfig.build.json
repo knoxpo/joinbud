@@ -18,6 +18,7 @@
     "src/labs.ts",
     "src/orchestration.ts",
     "src/providers.ts",
-    "src/hydration.ts"
+    "src/hydration.ts",
+    "src/analysis.ts"
   ]
 }

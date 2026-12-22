@@ -2,7 +2,7 @@
   "name": "@joinbud/features-server",
   "version": "0.4.0",
   "private": true,
-  "description": "Server side of @joinbud/features: public projections of feature decisions for safe hydration.",
+  "description": "Server side of @joinbud/features: projections for hydration, and an optional control plane.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
@@ -22,6 +22,26 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./control": {
+      "types": "./dist/control.d.ts",
+      "import": "./dist/control.js"
+    },
+    "./handler": {
+      "types": "./dist/handler.d.ts",
+      "import": "./dist/handler.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "import": "./dist/memory.js"
+    },
+    "./roles": {
+      "types": "./dist/roles.d.ts",
+      "import": "./dist/roles.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
     }
   },
   "scripts": {
