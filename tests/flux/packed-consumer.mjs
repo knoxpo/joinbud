@@ -461,6 +461,123 @@ async function verifyClusterInterceptors(options, count) {
   }
 }
 
+async function verifyInterceptorObjects(options, count) {
+  const order = [];
+  const errors = [];
+  const requestFailure = new Error('request hook failed');
+  const responseFailure = new Error('response hook failed');
+  const cluster = createFluxCluster({
+    clients: {
+      catalog: {
+        ...options,
+        interceptors: [
+          {
+            onRequest(request) {
+              order.push('catalog request');
+              if (new URL(request.url).searchParams.get('failure') === 'request') {
+                throw requestFailure;
+              }
+              assert.equal(request.headers.get('authorization'), 'Bearer flux-test-alpha');
+              const headers = new Headers(request.headers);
+              headers.set('authorization', 'Bearer flux-test-beta');
+              return new Request(request, { headers });
+            },
+            onResponse(response, request) {
+              order.push(`catalog response ${response.status}`);
+              if (new URL(request.url).searchParams.get('failure') === 'response') {
+                return Promise.reject(responseFailure);
+              }
+            },
+            onError(error, request) {
+              order.push('catalog error');
+              errors.push(error);
+              if (new URL(request.url).pathname === '/redirect') {
+                assert.equal(error.code, 'POLICY_VIOLATION');
+                return new Response('recovered downstream error', { status: 202 });
+              }
+              if (error === responseFailure) {
+                return new Response('recovered response hook', { status: 203 });
+              }
+            },
+          },
+        ],
+      },
+    },
+    interceptors: [
+      {
+        onRequest(request, { client }) {
+          order.push(`cluster ${client} request`);
+          request.headers.set('authorization', 'Bearer flux-test-alpha');
+        },
+        onResponse(response, _request, { client }) {
+          order.push(`cluster ${client} response ${response.status}`);
+          response.headers.set('x-flux-object', client);
+        },
+        onError(error, _request, { client }) {
+          order.push(`cluster ${client} error`);
+          errors.push(error);
+        },
+      },
+      async (request, next, { client }) => {
+        order.push(`cluster ${client} before`);
+        const response = await next(request);
+        order.push(`cluster ${client} after`);
+        return response;
+      },
+    ],
+  });
+  const scope = cluster.scope();
+
+  try {
+    assert.equal(await (await scope.fetch('catalog', '/scope')).text(), 'beta');
+    assert.deepEqual(order, [
+      'cluster catalog request',
+      'cluster catalog before',
+      'catalog request',
+      'catalog response 200',
+      'cluster catalog after',
+      'cluster catalog response 200',
+    ]);
+
+    order.length = 0;
+    const missing = await scope.fetch('catalog', '/missing');
+    assert.equal(missing.status, 404);
+    assert.equal(await missing.text(), 'not found');
+    assert(order.includes('catalog response 404'));
+    assert(order.includes('cluster catalog response 404'));
+    assert.equal(errors.length, 0);
+
+    order.length = 0;
+    const recovered = await scope.fetch('catalog', '/redirect');
+    assert.equal(recovered.status, 202);
+    assert.equal(recovered.headers.get('x-flux-object'), 'catalog');
+    assert.equal(await recovered.text(), 'recovered downstream error');
+    assert.deepEqual(order.slice(-3), [
+      'catalog error',
+      'cluster catalog after',
+      'cluster catalog response 202',
+    ]);
+    assert.equal(errors.length, 1);
+
+    const beforeRequestFault = await count('/scope');
+    await assert.rejects(
+      scope.fetch('catalog', '/scope?failure=request'),
+      (error) => error === requestFailure,
+    );
+    assert.deepEqual(errors.slice(1), [requestFailure, requestFailure]);
+    assert.equal(await count('/scope'), beforeRequestFault);
+
+    const recoveredHook = await scope.fetch('catalog', '/scope?failure=response');
+    assert.equal(recoveredHook.status, 203);
+    assert.equal(recoveredHook.headers.get('x-flux-object'), 'catalog');
+    assert.equal(await recoveredHook.text(), 'recovered response hook');
+    assert.equal(errors.length, 4);
+    assert.equal(errors[3], responseFailure);
+  } finally {
+    cluster.close();
+  }
+}
+
 async function verify({ protocol, origin, caPem }) {
   const request = (path, init) =>
     new Request(new URL(path, origin), { redirect: 'error', ...init });
@@ -533,6 +650,7 @@ async function verify({ protocol, origin, caPem }) {
     await verifyInterceptors(options, count);
     await verifyCluster(options, count);
     await verifyClusterInterceptors(options, count);
+    await verifyInterceptorObjects(options, count);
   } finally {
     untrusted.close();
     observer.close();

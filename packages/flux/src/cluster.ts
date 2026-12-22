@@ -1,16 +1,18 @@
 import {
+  compileInterceptors,
   createFluxClient,
   createRequest,
   type FluxClient,
   type FluxClientOptions,
   FluxError,
+  type FluxErrorHook,
   type FluxInterceptor,
+  type FluxInterceptorHooks,
   type FluxNext,
   type FluxRequestHook,
   type FluxResponseHook,
   isSafeMethod,
   validateRequest,
-  withHooks,
 } from './client.ts';
 
 export interface FluxClusterContext<Name extends string = string> {
@@ -35,12 +37,27 @@ export type FluxClusterResponseHook<Name extends string = string> = (
   context: FluxClusterContext<Name>,
 ) => ReturnType<FluxResponseHook>;
 
+export type FluxClusterErrorHook<Name extends string = string> = (
+  error: unknown,
+  request: Request,
+  context: FluxClusterContext<Name>,
+) => ReturnType<FluxErrorHook>;
+
+export interface FluxClusterInterceptorHooks<Name extends string = string> {
+  onRequest?: FluxClusterRequestHook<Name>;
+  onResponse?: FluxClusterResponseHook<Name>;
+  onError?: FluxClusterErrorHook<Name>;
+}
+
 export interface FluxClusterOptions<Name extends string> {
   clients: Readonly<Record<Name, FluxClientOptions>>;
   onRequest?: FluxClusterRequestHook<NoInfer<Name>>;
   onResponse?: FluxClusterResponseHook<NoInfer<Name>>;
   /** Run before each target client's own interceptors. */
-  interceptors?: readonly FluxClusterInterceptor<NoInfer<Name>>[];
+  interceptors?: readonly (
+    | FluxClusterInterceptor<NoInfer<Name>>
+    | FluxClusterInterceptorHooks<NoInfer<Name>>
+  )[];
   maxInFlight?: number;
   maxQueued?: number;
   maxSubscribersPerRequest?: number;
@@ -130,6 +147,17 @@ function equivalent(first: Request, second: Request): boolean {
   );
 }
 
+function bindClusterHooks<Name extends string>(
+  { onRequest, onResponse, onError }: FluxClusterInterceptorHooks<Name>,
+  context: FluxClusterContext<Name>,
+): FluxInterceptorHooks {
+  return {
+    onRequest: onRequest && ((request) => onRequest(request, context)),
+    onResponse: onResponse && ((response, request) => onResponse(response, request, context)),
+    onError: onError && ((error, request) => onError(error, request, context)),
+  };
+}
+
 /** Owns a bounded queue and a reusable Flux client for each named API. */
 export function createFluxCluster<Name extends string>(
   options: FluxClusterOptions<Name>,
@@ -163,17 +191,18 @@ export function createFluxCluster<Name extends string>(
       const limit = settings.maxInFlight ?? maxInFlight;
       const timeoutMs = settings.totalTimeoutMs ?? 30_000;
       const context = Object.freeze({ client: name });
-      const sharedInterceptors = clusterInterceptors.map<FluxInterceptor>(
-        (interceptor) => (request, next) => interceptor(request, next, context),
+      const sharedInterceptors = clusterInterceptors.map<FluxInterceptor | FluxInterceptorHooks>(
+        (interceptor) =>
+          typeof interceptor === 'function'
+            ? (request, next) => interceptor(request, next, context)
+            : bindClusterHooks(interceptor, context),
       );
       const interceptors = [
-        ...withHooks(
+        ...compileInterceptors(
           sharedInterceptors,
-          clusterOnRequest && ((request) => clusterOnRequest(request, context)),
-          clusterOnResponse &&
-            ((response, request) => clusterOnResponse(response, request, context)),
+          bindClusterHooks({ onRequest: clusterOnRequest, onResponse: clusterOnResponse }, context),
         ),
-        ...withHooks(clientInterceptors, onRequest, onResponse),
+        ...compileInterceptors(clientInterceptors, { onRequest, onResponse }),
       ];
       const client = createFluxClient({
         ...settings,

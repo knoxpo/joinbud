@@ -18,6 +18,15 @@ export type FluxResponseHook = (
   request: Request,
 ) => Response | void | Promise<Response | undefined> | Promise<void>;
 
+/** Observe a rejection or recover with a replacement response. */
+export type FluxErrorHook = (error: unknown, request: Request) => ReturnType<FluxResponseHook>;
+
+export interface FluxInterceptorHooks {
+  onRequest?: FluxRequestHook;
+  onResponse?: FluxResponseHook;
+  onError?: FluxErrorHook;
+}
+
 /** Limits, trust roots, and the single HTTPS origin for a server-side client. */
 export interface FluxClientOptions {
   origin: string;
@@ -32,7 +41,7 @@ export interface FluxClientOptions {
   onRequest?: FluxRequestHook;
   onResponse?: FluxResponseHook;
   /** Client-local interceptors, with the first registered interceptor outermost. */
-  interceptors?: readonly FluxInterceptor[];
+  interceptors?: readonly (FluxInterceptor | FluxInterceptorHooks)[];
 }
 
 /** A direct request transport for Node and Bun. */
@@ -252,26 +261,45 @@ function makeResponse(
   }
 }
 
-export function withHooks(
-  interceptors: readonly FluxInterceptor[],
-  onRequest?: FluxRequestHook,
-  onResponse?: FluxResponseHook,
-): readonly FluxInterceptor[] {
-  if (!onRequest && !onResponse) return interceptors;
-  return [
-    async (request, next) => {
-      const forwarded = onRequest ? ((await onRequest(request)) ?? request) : request;
+function createHookInterceptor({
+  onRequest,
+  onResponse,
+  onError,
+}: FluxInterceptorHooks): FluxInterceptor | undefined {
+  if (!onRequest && !onResponse && !onError) return undefined;
+  return async (request, next) => {
+    let forwarded = request;
+    try {
+      if (onRequest) forwarded = (await onRequest(request)) ?? request;
       const response = await next(forwarded);
       return onResponse ? ((await onResponse(response, forwarded)) ?? response) : response;
-    },
-    ...interceptors,
-  ];
+    } catch (error) {
+      const recovery = onError ? await onError(error, forwarded) : undefined;
+      if (recovery !== undefined) return recovery;
+      throw error;
+    }
+  };
+}
+
+export function compileInterceptors(
+  interceptors: readonly (FluxInterceptor | FluxInterceptorHooks)[],
+  hooks: FluxInterceptorHooks,
+): FluxInterceptor[] {
+  const chain: FluxInterceptor[] = [];
+  const outer = createHookInterceptor(hooks);
+  if (outer) chain.push(outer);
+  for (const interceptor of interceptors) {
+    const handler =
+      typeof interceptor === 'function' ? interceptor : createHookInterceptor(interceptor);
+    if (handler) chain.push(handler);
+  }
+  return chain;
 }
 
 /** Create an HTTP client with bounded response buffering and verified TLS for one origin. */
 export function createFluxClient(options: FluxClientOptions): FluxClient {
   const { interceptors = [], onRequest, onResponse, ...transportOptions } = options;
-  const chain = withHooks(interceptors, onRequest, onResponse);
+  const chain = compileInterceptors(interceptors, { onRequest, onResponse });
   for (const field of numericOptions) {
     const value = transportOptions[field];
     const minimum = field === 'maxIdlePerOrigin' ? 0 : 1;

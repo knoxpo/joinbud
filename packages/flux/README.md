@@ -47,24 +47,33 @@ Use `FluxError.code` to distinguish failure categories such as `POLICY_VIOLATION
 
 ### Interceptors
 
-Use `interceptors` to add headers or inspect responses for a client. The first interceptor runs first on the way out and last on the way back.
+Use `interceptors` to add headers, inspect responses, or handle failures for a client. Each interceptor can provide any of `onRequest`, `onResponse`, and `onError`. Hooks can be synchronous or asynchronous. The first interceptor wraps the ones after it.
 
 ```js
 const flux = createFluxClient({
   origin: 'https://api.example.com',
   interceptors: [
-    (request, next) => {
-      const token = process.env.API_TOKEN;
-      if (!token) return next(request);
-      const headers = new Headers(request.headers);
-      headers.set('authorization', `Bearer ${token}`);
-      return next(new Request(request, { headers }));
+    {
+      onRequest(request) {
+        const token = process.env.API_TOKEN;
+        if (!token) return;
+        const headers = new Headers(request.headers);
+        headers.set('authorization', `Bearer ${token}`);
+        return new Request(request, { headers });
+      },
+      onResponse(response, request) {
+        console.log(request.method, response.status);
+      },
     },
   ],
 });
 ```
 
-Return or await `next(request)` to send the request and optionally inspect its `Response`. An interceptor can call `next` once while it runs, or return its own `Response` to skip dispatch. Flux checks the configured origin and supported options on the original request and on every forwarded request.
+`onRequest(request)` can return a replacement `Request`, and `onResponse(response, request)` can return a replacement `Response`. Return `undefined` to forward the current value. HTTP responses with error statuses also reach `onResponse`.
+
+`onError(error, request)` handles failures from that interceptor's hooks and downstream work after the interceptor starts. Return `undefined` to propagate the original error, throw to replace it, or return a `Response` to recover. Outer `onResponse` hooks receive the recovered response. Initial request validation and cluster queue rejection can happen before any interceptor runs.
+
+Flux also accepts function interceptors `(request, next) => ...`. Return or await `next(request)` once to continue, or return a `Response` directly to skip dispatch. Flux checks the configured origin and supported options on the original request and on every forwarded request.
 
 The original request signal and the final request signal can cancel the native call. The request deadline starts when Flux reaches the transport and covers body buffering. Use the original request signal for any asynchronous work you start in an interceptor.
 
@@ -116,25 +125,38 @@ Cluster defaults are 16 active requests (`maxInFlight`), 64 queued requests (`ma
 
 #### Cluster interceptors
 
-Cluster interceptors run for every named service and receive its name as `client`. They wrap the selected service's interceptors. In this example, the catalog interceptor sets a header before dispatch, then the cluster interceptor logs the service name and response status.
+Cluster interceptors run for every named service and wrap the selected service's interceptors. Each cluster hook receives `{ client }` as its last argument. In this example, the catalog interceptor adds an `Accept` header and recovers from a failed network read. The cluster interceptor logs the service name and status, including the recovered response.
 
 ```js
+import { createFluxCluster, FluxError } from '@joinbud/flux';
+
 const cluster = createFluxCluster({
   interceptors: [
-    async (request, next, { client }) => {
-      const response = await next(request);
-      console.log(client, response.status);
-      return response;
+    {
+      onResponse(response, _request, { client }) {
+        console.log(client, response.status);
+      },
     },
   ],
   clients: {
     catalog: {
       origin: 'https://catalog.example.com',
       interceptors: [
-        (request, next) => {
-          const headers = new Headers(request.headers);
-          headers.set('accept', 'application/json');
-          return next(new Request(request, { headers }));
+        {
+          onRequest(request) {
+            const headers = new Headers(request.headers);
+            headers.set('accept', 'application/json');
+            return new Request(request, { headers });
+          },
+          onError(error, request) {
+            if (
+              request.method === 'GET' &&
+              error instanceof FluxError &&
+              error.code === 'NETWORK'
+            ) {
+              return Response.json({ error: 'Catalog unavailable' }, { status: 503 });
+            }
+          },
         },
       ],
     },
@@ -143,11 +165,11 @@ const cluster = createFluxCluster({
 });
 ```
 
-The interceptor chain starts when the request gets a dispatch slot, with scope headers already applied. Flux checks the selected service's origin and supported options on every forwarded request. Each interceptor can call `next` once or return a response directly. The original caller signal can still cancel a replaced request. Adding a cluster interceptor makes requests to every service run independently.
+The interceptor chain starts when the request gets a dispatch slot, with scope headers already applied. Flux checks the selected service's origin and supported options on every forwarded request. The original caller signal can still cancel a replaced request. Adding a cluster interceptor makes requests to every service run independently.
 
-#### Request and response hooks
+#### Top-level request and response hooks
 
-Set `onRequest(request)` or `onResponse(response, request)` on a standalone client or named service. Cluster hooks receive `{ client }` as the last argument. Either hook can be synchronous or asynchronous. Return a replacement `Request` or `Response` to change what Flux passes along. Return `undefined` to forward the current value.
+Flux also accepts `onRequest` and `onResponse` on the standalone, named service, or cluster options directly. They use the same arguments and return values as the interceptor hooks.
 
 Each level's hooks wrap its interceptors, and cluster hooks wrap the named service. When both levels apply, the cluster request hook runs first and the cluster response hook sees the service's final response.
 
