@@ -5,7 +5,7 @@ import { useInject } from '@joinbud/react';
 import { RouterLink } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { SelectField, TextField } from '@joinbud/ui/form-fields';
-import { CopyField, List, ListItem, Muted, PageHeader, RowIcon, Section } from '@joinbud/ui/page';
+import { CopyField, List, ListItem, Muted, RowIcon, Section } from '@joinbud/ui/page';
 import { TagIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Session, useLoad } from './api.ts';
@@ -13,6 +13,7 @@ import { Ask, Create, Form, need, Problem, reading, Show, useForm } from './kit.
 import { InputError } from './policy.ts';
 import { type Stored, useDefinitions, useProject } from './project.tsx';
 import { projectHref, scopeHref } from './scope.tsx';
+import { Targeting } from './targeting.tsx';
 
 const text = () => field<string>();
 
@@ -164,20 +165,17 @@ export function Attributes() {
   const { value: uses, error } = useLoad(path, () => session.send<Uses>('GET', path));
   const stored = loaded.value;
   return (
-    <>
-      <PageHeader
-        description="Facts about a user that your application passes along, so that rules can depend on them."
-        actions={
-          known?.defines &&
-          stored && (
-            <Create label="Add attribute" tone="default" compact>
-              <NewAttribute stored={stored} save={save} />
-            </Create>
-          )
-        }
-      >
-        Attributes
-      </PageHeader>
+    <Targeting
+      description="Facts about a user that your application passes along, so that rules can depend on them."
+      actions={
+        known?.defines &&
+        stored && (
+          <Create label="Add attribute" tone="default" compact>
+            <NewAttribute stored={stored} save={save} />
+          </Create>
+        )
+      }
+    >
       <Problem error={error} />
       <Show loaded={loaded}>
         {({ definitions, digest }) => (
@@ -248,6 +246,6 @@ export function Attributes() {
           </>
         )}
       </Show>
-    </>
+    </Targeting>
   );
 }

@@ -11,12 +11,37 @@ import { Session, useLoad } from './api.ts';
 import { nameLink, Show } from './kit.tsx';
 import { projectHref } from './scope.tsx';
 
-interface Answer {
+export type Source = 'client' | 'server' | 'unknown';
+export interface Answer {
   /** Start of today in UTC. */
   readonly todayMs: number;
-  /** Uses of each feature on each of the last 90 days. The last one is today. */
+  /** Uses of each feature on each of the last days. The last one is today. */
   readonly features: Readonly<Record<string, readonly number[]>>;
+  /** Sums by the application that counted. Older counts do not tell it. */
+  readonly sources: Readonly<Record<string, Readonly<Record<Source, number | undefined>>>>;
 }
+
+/** The uses of each feature in these environments, by where they come from. */
+export function addSources(answers: readonly Answer[]) {
+  const all = new Map<string, Record<Source, number>>();
+  for (const { sources } of answers)
+    for (const [key, counts] of Object.entries(sources)) {
+      const sum = all.get(key) ?? { client: 0, server: 0, unknown: 0 };
+      for (const source of ['client', 'server', 'unknown'] as const)
+        sum[source] += counts[source] ?? 0;
+      all.set(key, sum);
+    }
+  return all;
+}
+/** Counts in words, such as `12 by clients, 3 by servers`. */
+export const saySources = ({ client, server, unknown }: Record<Source, number>) =>
+  [
+    [client, 'by clients'],
+    [server, 'by servers'],
+    [unknown, 'from before the two were told apart'],
+  ]
+    .flatMap(([uses, by]) => (uses ? [`${uses.toLocaleString('en')} ${by}`] : []))
+    .join(', ');
 
 /** Undefined where this person has no role. */
 export const unlessDenied = (error: unknown) => {
@@ -46,12 +71,12 @@ export function Usage({
   const session = useInject(Session);
   const [days, setDays] = useState('30');
   const [only, setOnly] = useState('');
-  const loaded = useLoad(JSON.stringify(['usage', project, tenant, environments]), () =>
+  const loaded = useLoad(JSON.stringify(['usage', project, tenant, environments, days]), () =>
     Promise.all(
       environments.map(async (environment) => {
         const parts = ['projects', project, 'environments', environment];
         if (tenant !== undefined) parts.push('tenants', tenant);
-        const path = `/${parts.map(encodeURIComponent).join('/')}/usage?days=90`;
+        const path = `/${parts.map(encodeURIComponent).join('/')}/usage?days=${days}`;
         return [environment, await session.send<Answer>('GET', path).catch(unlessDenied)] as const;
       }),
     ),
@@ -114,6 +139,10 @@ export function Usage({
                 </a>
               </Muted>
             );
+          const split = { client: 0, server: 0, unknown: 0 };
+          for (const counts of addSources(chosen).values())
+            for (const source of ['client', 'server', 'unknown'] as const)
+              split[source] += counts[source];
           const today = chosen[0]?.todayMs ?? 0;
           const ranked = [...perFeature]
             .filter(([, uses]) => uses > 0)
@@ -122,7 +151,10 @@ export function Usage({
           return (
             <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
               <div className="flex min-w-0 flex-col gap-4">
-                <h3 className="text-sm font-medium">{total.toLocaleString('en')} uses</h3>
+                <div>
+                  <h3 className="text-sm font-medium">{total.toLocaleString('en')} uses</h3>
+                  <Muted>{saySources(split)}</Muted>
+                </div>
                 <Columns
                   label="Uses by day"
                   unit="uses"

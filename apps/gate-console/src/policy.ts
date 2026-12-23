@@ -88,7 +88,7 @@ export function readValue(
   return text;
 }
 
-function readNumber(text: string, path: readonly (string | number)[]): number {
+export function readNumber(text: string, path: readonly (string | number)[]): number {
   const number = Number(text);
   if (text.trim() && Number.isFinite(number)) return number;
   throw new InputError(path, 'Enter a number.');
@@ -163,7 +163,8 @@ function readComparison(
 
 export const always = (): ConditionForm => ({ mode: 'all', items: [], json: '' });
 
-function readCondition(
+/** @throws {@link InputError} */
+export function readCondition(
   form: ConditionForm,
   attributes: Attributes,
   path: readonly (string | number)[],
@@ -174,7 +175,10 @@ function readCondition(
   return form.mode === 'any' ? { any: list } : { all: list };
 }
 
-function conditionForm(condition: Condition | undefined, attributes: Attributes): ConditionForm {
+export function conditionForm(
+  condition: Condition | undefined,
+  attributes: Attributes,
+): ConditionForm {
   if (!condition) return always();
   const mode = 'any' in condition ? 'any' : 'all';
   const list =
@@ -510,4 +514,30 @@ export function summarize(
       share: percentageBps / 100,
     };
   return { text: rules.length === 1 ? '1 rule' : `${rules.length} rules`, share: 50 };
+}
+
+/** Whether rules make sure that nobody has a value, so that what needs it is there for nobody. */
+export function neverIs(
+  definition: FeatureDefinition,
+  policy: ControlPolicy | undefined,
+  kill: { readonly untilMs?: number } | undefined,
+  value: unknown,
+  now: number,
+): boolean {
+  const { deny, enforce, assign, ruleAssignments = [] } = (policy ?? {}) as Policy;
+  if (deny || (kill && (kill.untilMs === undefined || kill.untilMs > now))) return true;
+  const fixed = enforce ?? assign;
+  if (fixed !== undefined) return fixed !== value;
+  const { authority } = definition;
+  // These people decide it for themselves.
+  if (authority?.user || authority?.tenant === 'assign') return false;
+  return ruleAssignments.length === 0 && definition.default !== value;
+}
+
+/** Names of the attributes that a policy or a condition depends on. */
+export function attributesIn(part: unknown): string[] {
+  if (typeof part !== 'object' || part === null) return [];
+  const { attribute } = part as { attribute?: unknown };
+  if (typeof attribute === 'string') return [attribute];
+  return [...new Set(Object.values(part).flatMap(attributesIn))];
 }

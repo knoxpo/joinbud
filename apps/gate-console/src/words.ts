@@ -1,4 +1,4 @@
-import type { Issue } from '@joinbud/gate';
+import type { FeatureDefinition, Issue, TraceStep } from '@joinbud/gate';
 import type { StaleReason } from '@joinbud/gate/analysis';
 import { AdminError } from '@joinbud/gate-admin';
 import { InputError } from './policy.ts';
@@ -12,7 +12,8 @@ const refusals: Readonly<Record<string, string>> = {
   unauthenticated: 'Not done. Sign in again.',
   'not-found': 'Not found. It may have been removed, or you may not see it.',
   invalid: 'Not done. The server refused the input.',
-  limit: 'Not done. There are 100 open drafts. Archive some first.',
+  limit:
+    'Not done. There are too many. An environment has at most 100 open drafts and 200 saved tests.',
   exists: 'Not done. This name is taken.',
   'in-use':
     'Not done. Published rules or kill switches still use these definitions. Remove them there first.',
@@ -37,6 +38,8 @@ const problems: Readonly<Record<string, string>> = {
   limit: 'is too large',
   duplicate: 'exists twice',
   cycle: 'depends on itself',
+  ambiguous: 'collides with another one',
+  'duplicate-id': 'is there twice',
   visibility: 'needs a feature that applications in the browser cannot see',
 };
 
@@ -105,7 +108,82 @@ const actions: Readonly<Record<string, string>> = {
   'user.link': 'created a password link',
   'role.grant': 'gave a role',
   'role.revoke': 'took a role',
+  'recording.change': 'changed what is recorded',
+  'test.save': 'saved a test',
+  'test.remove': 'removed a test',
   'key.create': 'created an API key',
   'key.revoke': 'revoked an API key',
 };
 export const sayAction = (action: string) => actions[action] ?? action;
+
+/** What a value of visibility means for applications that run at users. */
+export const visibilities = {
+  'client-resolved': {
+    name: 'Client and server decide',
+    client: 'The rules, so it can decide by itself. Everybody can read them.',
+  },
+  'server-resolved': {
+    name: 'Only the server decides',
+    client: 'The result for this user, without the rules.',
+  },
+  'server-only': { name: 'Stays on the server', client: 'Nothing.' },
+} as const;
+export const visibilityOf = ({ visibility = 'server-only' }: FeatureDefinition) =>
+  visibilities[visibility];
+
+const reasons: Readonly<Record<string, string>> = {
+  default: 'no rule matches, so the default applies',
+  enforced: 'set for everyone, whatever tenants choose',
+  environment: 'set for everyone',
+  tenant: 'set for the tenant',
+  preference: 'their own choice',
+  rule: 'a rule matches',
+  rollout: 'in the share of a rule',
+  'incompatible-variant': 'they lack a capability of the variant',
+  'not-ready': 'nothing was published yet',
+  expired: 'the configuration has expired',
+  'kill-switch': 'switched off by the kill switch',
+  'outside-window': 'outside its time',
+  'not-eligible': 'not available to them',
+  'not-entitled': 'they have no entitlement',
+  'tenant-denied': 'denied by the tenant',
+  'incompatible-client': 'they lack a capability',
+  prerequisite: 'a feature it needs is not there',
+  conflict: 'another feature of its group wins',
+  'unknown-feature': 'this feature does not exist',
+};
+/** Why somebody gets a value. */
+export const sayReason = (reason: string) => reasons[reason] ?? reason.replaceAll('-', ' ');
+
+const stages: Readonly<Record<TraceStep['stage'], string>> = {
+  bootstrap: 'A configuration is there',
+  expiry: 'The configuration is still valid',
+  'kill-switch': 'The kill switch is not used',
+  window: 'It is inside its time',
+  eligibility: 'It is available to them',
+  entitlement: 'They have the entitlement',
+  tenant: 'The tenant allows it',
+  capabilities: 'They have its capabilities',
+  preference: 'Their own choice',
+  rule: 'Rule',
+  rollout: 'Share',
+  candidate: 'So far',
+  variant: 'They have the capabilities of the variant',
+  prerequisite: 'Needs',
+  group: 'Its group',
+};
+const outcomes: Readonly<Record<TraceStep['outcome'], string>> = {
+  pass: 'yes',
+  deny: 'no',
+  match: 'applies',
+  miss: 'does not apply',
+  unknown: 'unknown, because something about them is missing',
+  ignored: 'ignored',
+};
+/** One step of a decision. */
+export function sayStep({ stage, outcome, id, bucket }: TraceStep): string {
+  if (stage === 'candidate') return `So far: ${sayReason(id ?? '')}`;
+  if (stage === 'group') return `Of its group, “${id}” wins`;
+  const place = bucket === undefined ? '' : `, at place ${bucket / 100} of 100`;
+  return `${stages[stage]}${id === undefined ? '' : ` “${id}”`}: ${outcomes[outcome]}${place}`;
+}

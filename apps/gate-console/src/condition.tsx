@@ -1,0 +1,134 @@
+// The inputs of a condition, for rules and for who may choose a feature in Labs.
+import { array, field, group, type NodeFor } from '@joinbud/forms';
+import { useSignalValue } from '@joinbud/react';
+import { Button } from '@joinbud/ui/button';
+import { FieldLegend, FieldSet } from '@joinbud/ui/field';
+import { AreaField, SelectField, TextField } from '@joinbud/ui/form-fields';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
+import {
+  type Attributes,
+  attributeNames,
+  attributesOf,
+  operators,
+  operatorsFor,
+} from './policy.ts';
+
+const text = () => field<string>();
+const comparison = group({ attribute: text(), op: text(), value: text(), negate: text() });
+export const condition = group({ mode: text(), items: array(comparison), json: text() });
+
+function Comparison({
+  node,
+  attributes,
+  remove,
+}: {
+  node: NodeFor<typeof comparison>;
+  attributes: Attributes;
+  remove: () => void;
+}) {
+  const { attribute, op, value, negate } = node.fields;
+  const name = useSignalValue(attribute.value);
+  const operator = useSignalValue(op.value);
+  const type = attributes[name];
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] items-end gap-3 rounded-lg bg-muted/50 p-3">
+      <SelectField
+        node={negate}
+        label="Match"
+        options={[
+          ['', 'if'],
+          ['not', 'if not'],
+        ]}
+      />
+      <SelectField
+        node={attribute}
+        label="Attribute"
+        options={attributesOf(attributes).map((key) => [key, attributeNames[key] ?? key] as const)}
+      />
+      <SelectField
+        node={op}
+        label="Comparison"
+        options={[...new Set([...operatorsFor(attributes, name), operator])].map(
+          (key) => [key, operators[key] ?? key] as const,
+        )}
+      />
+      {operator !== 'exists' &&
+        (type === 'boolean' ? (
+          <SelectField
+            node={value}
+            label="Value"
+            options={[
+              ['', 'Choose'],
+              ['true', 'yes'],
+              ['false', 'no'],
+            ]}
+          />
+        ) : (
+          <TextField
+            node={value}
+            label={operator === 'in' ? 'Values, separated by commas' : 'Value'}
+          />
+        ))}
+      <Button variant="ghost" className="justify-self-start" onClick={remove}>
+        <Trash2Icon />
+        Remove condition
+      </Button>
+    </div>
+  );
+}
+
+/** Edits a condition, or shows it as JSON when it is nested. */
+export function When({
+  node,
+  legend,
+  attributes,
+}: {
+  node: NodeFor<typeof condition>;
+  legend: string;
+  attributes: Attributes;
+}) {
+  const mode = useSignalValue(node.fields.mode.value);
+  const items = useSignalValue(node.fields.items.controls);
+  const add = () =>
+    node.fields.items.add(
+      { attribute: 'subjectId', op: 'eq', value: '', negate: '' },
+      { source: 'user' },
+    );
+  return (
+    <FieldSet>
+      <FieldLegend variant="label">{legend}</FieldLegend>
+      {mode === 'json' ? (
+        <AreaField
+          node={node.fields.json}
+          label="Condition as JSON"
+          hint="This condition is nested, which the inputs cannot show."
+        />
+      ) : (
+        <>
+          {items.length > 1 && (
+            <SelectField
+              node={node.fields.mode}
+              label="Combine"
+              options={[
+                ['all', 'All conditions must hold'],
+                ['any', 'One condition is enough'],
+              ]}
+            />
+          )}
+          {items.map((item) => (
+            <Comparison
+              key={item.id}
+              node={item}
+              attributes={attributes}
+              remove={() => node.fields.items.remove(item.id, { source: 'user' })}
+            />
+          ))}
+          <Button variant="outline" size="sm" className="self-start" onClick={add}>
+            <PlusIcon />
+            Add condition
+          </Button>
+        </>
+      )}
+    </FieldSet>
+  );
+}

@@ -28,7 +28,9 @@ import {
   Building2Icon,
   ChartColumnIcon,
   ChevronLeftIcon,
+  EyeIcon,
   FilePenIcon,
+  FlaskConicalIcon,
   HistoryIcon,
   KeyRoundIcon,
   LayersIcon,
@@ -37,8 +39,10 @@ import {
   SettingsIcon,
   ShieldCheckIcon,
   TagIcon,
+  TestTubeIcon,
   ToggleLeftIcon,
   UsersIcon,
+  WorkflowIcon,
 } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { Mark } from './access.tsx';
@@ -100,26 +104,48 @@ function EnvironmentLinks({ place }: { place: Place }) {
 function ProjectLinks({ project, page }: { project: string; page: string }) {
   const href = (path: string) => projectHref(project, path);
   return (
-    <SidebarMenu>
-      <Item href={href('')} icon={<ChartColumnIcon />}>
-        Overview
-      </Item>
-      <Item href={href('/features')} icon={<ToggleLeftIcon />} within={page === 'definition'}>
-        Features
-      </Item>
-      <Item href={href('/attributes')} icon={<TagIcon />}>
-        Attributes
-      </Item>
-      <Item href={href('/environments')} icon={<LayersIcon />}>
-        Environments
-      </Item>
-      <Item href={href('/tenants')} icon={<Building2Icon />} within={page === 'tenant'}>
-        Tenants
-      </Item>
-      <Item href={href('/settings')} icon={<SettingsIcon />}>
-        Settings
-      </Item>
-    </SidebarMenu>
+    <>
+      <SidebarMenu>
+        <Item href={href('')} icon={<ChartColumnIcon />}>
+          Overview
+        </Item>
+        <Item href={href('/features')} icon={<ToggleLeftIcon />} within={page === 'definition'}>
+          Features
+        </Item>
+      </SidebarMenu>
+      <SidebarGroup label="Who gets what">
+        <Item
+          href={href('/targeting')}
+          icon={<TagIcon />}
+          within={page === 'capabilities' || page === 'rules'}
+        >
+          Targeting
+        </Item>
+        <Item href={href('/labs')} icon={<FlaskConicalIcon />}>
+          Labs
+        </Item>
+        <Item href={href('/relations')} icon={<WorkflowIcon />}>
+          Relations
+        </Item>
+        <Item href={href('/visibility')} icon={<EyeIcon />}>
+          Visibility
+        </Item>
+        <Item href={href('/test')} icon={<TestTubeIcon />}>
+          Test
+        </Item>
+      </SidebarGroup>
+      <SidebarGroup label="Project">
+        <Item href={href('/environments')} icon={<LayersIcon />}>
+          Environments
+        </Item>
+        <Item href={href('/tenants')} icon={<Building2Icon />} within={page === 'tenant'}>
+          Tenants
+        </Item>
+        <Item href={href('/settings')} icon={<SettingsIcon />}>
+          Settings
+        </Item>
+      </SidebarGroup>
+    </>
   );
 }
 
@@ -225,7 +251,13 @@ const names: Readonly<Record<string, string>> = {
   tenant: 'Tenants',
   definitions: 'Features',
   definition: 'Features',
-  attributes: 'Attributes',
+  attributes: 'Targeting',
+  capabilities: 'Targeting',
+  rules: 'Targeting',
+  labs: 'Labs',
+  relations: 'Relations',
+  visibility: 'Visibility',
+  test: 'Test',
   settings: 'Settings',
   features: 'Features',
   feature: 'Features',

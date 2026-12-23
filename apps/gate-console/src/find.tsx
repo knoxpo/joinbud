@@ -14,6 +14,20 @@ import { projectHref, scopeHref } from './scope.tsx';
 type Place = ReturnType<typeof usePlace>;
 type Target = readonly [name: string, where: string, href: string];
 
+const pages: readonly (readonly [name: string, path?: string])[] = [
+  ['Features'],
+  ['Attributes', 'targeting'],
+  ['Capabilities', 'targeting/capabilities'],
+  ['Rules', 'targeting/rules'],
+  ['Labs'],
+  ['Relations'],
+  ['Visibility'],
+  ['Test'],
+  ['Environments'],
+  ['Tenants'],
+  ['Settings'],
+];
+
 function useTargets({ project, environment, tenant }: Place): readonly Target[] {
   const session = useInject(Session);
   const admin = useSignalValue(session.user)?.admin;
@@ -46,8 +60,12 @@ function useTargets({ project, environment, tenant }: Place): readonly Target[] 
           scopeHref({ project: name, environment: one.name }),
         ],
       ),
-      ...['Features', 'Attributes', 'Environments', 'Tenants', 'Settings'].map(
-        (page): Target => [page, `Project ${name}`, projectHref(name, `/${page.toLowerCase()}`)],
+      ...pages.map(
+        ([page, path = page.toLowerCase()]): Target => [
+          page,
+          `Project ${name}`,
+          projectHref(name, `/${path}`),
+        ],
       ),
     ]),
     ['Projects', 'Page', '/'],

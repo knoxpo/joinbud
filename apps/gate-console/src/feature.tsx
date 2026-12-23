@@ -19,19 +19,23 @@ import {
   PageHeader,
   Section,
 } from '@joinbud/ui/page';
-import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PencilIcon,
+  PlusIcon,
+  TestTubeIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { useLoad } from './api.ts';
+import { condition, When } from './condition.tsx';
 import { kinds, Rollout, useStale } from './features.tsx';
 import { Ask, Form, Problem, reading, useForm } from './kit.tsx';
 import { navigate } from './navigate.ts';
 import {
-  attributeNames,
-  attributesOf,
   type ControlPolicy,
   describe,
   newRule,
-  operators,
-  operatorsFor,
   type PolicyForm,
   policyForm,
   readJson,
@@ -41,11 +45,10 @@ import {
   summarize,
   time,
 } from './policy.ts';
-import { useScope } from './scope.tsx';
+import { projectHref, useScope } from './scope.tsx';
+import { visibilityOf } from './words.ts';
 
 const text = () => field<string>();
-const comparison = group({ attribute: text(), op: text(), value: text(), negate: text() });
-const condition = group({ mode: text(), items: array(comparison), json: text() });
 const part = group({ value: text(), percent: text() });
 const rule = group({
   id: text(),
@@ -118,107 +121,6 @@ function Value({
   );
 }
 
-function Comparison({ node, remove }: { node: NodeFor<typeof comparison>; remove: () => void }) {
-  const { manifest } = useScope();
-  const { attribute, op, value, negate } = node.fields;
-  const name = useSignalValue(attribute.value);
-  const operator = useSignalValue(op.value);
-  const type = manifest.attributes[name];
-  return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] items-end gap-3 rounded-lg bg-muted/50 p-3">
-      <SelectField
-        node={negate}
-        label="Match"
-        options={[
-          ['', 'if'],
-          ['not', 'if not'],
-        ]}
-      />
-      <SelectField
-        node={attribute}
-        label="Attribute"
-        options={attributesOf(manifest.attributes).map(
-          (key) => [key, attributeNames[key] ?? key] as const,
-        )}
-      />
-      <SelectField
-        node={op}
-        label="Comparison"
-        options={[...new Set([...operatorsFor(manifest.attributes, name), operator])].map(
-          (key) => [key, operators[key] ?? key] as const,
-        )}
-      />
-      {operator !== 'exists' &&
-        (type === 'boolean' ? (
-          <SelectField
-            node={value}
-            label="Value"
-            options={[
-              ['', 'Choose'],
-              ['true', 'yes'],
-              ['false', 'no'],
-            ]}
-          />
-        ) : (
-          <TextField
-            node={value}
-            label={operator === 'in' ? 'Values, separated by commas' : 'Value'}
-          />
-        ))}
-      <Button variant="ghost" className="justify-self-start" onClick={remove}>
-        <Trash2Icon />
-        Remove condition
-      </Button>
-    </div>
-  );
-}
-
-function When({ node, legend }: { node: NodeFor<typeof condition>; legend: string }) {
-  const mode = useSignalValue(node.fields.mode.value);
-  const items = useSignalValue(node.fields.items.controls);
-  const add = () =>
-    node.fields.items.add(
-      { attribute: 'subjectId', op: 'eq', value: '', negate: '' },
-      { source: 'user' },
-    );
-  return (
-    <FieldSet>
-      <FieldLegend variant="label">{legend}</FieldLegend>
-      {mode === 'json' ? (
-        <AreaField
-          node={node.fields.json}
-          label="Condition as JSON"
-          hint="This condition is nested, which the inputs cannot show."
-        />
-      ) : (
-        <>
-          {items.length > 1 && (
-            <SelectField
-              node={node.fields.mode}
-              label="Combine"
-              options={[
-                ['all', 'All conditions must hold'],
-                ['any', 'One condition is enough'],
-              ]}
-            />
-          )}
-          {items.map((item) => (
-            <Comparison
-              key={item.id}
-              node={item}
-              remove={() => node.fields.items.remove(item.id, { source: 'user' })}
-            />
-          ))}
-          <Button variant="outline" size="sm" className="self-start" onClick={add}>
-            <PlusIcon />
-            Add condition
-          </Button>
-        </>
-      )}
-    </FieldSet>
-  );
-}
-
 function RuleEditor({
   definition,
   feature,
@@ -232,6 +134,7 @@ function RuleEditor({
   node: NodeFor<typeof rule>;
   index: number;
 }) {
+  const { manifest } = useScope();
   const { fields } = node;
   const how = useSignalValue(fields.how.value);
   const name = useSignalValue(fields.id.value);
@@ -277,7 +180,11 @@ function RuleEditor({
           </Button>
         </Actions>
         <TextField node={fields.id} label="Name" />
-        <When node={fields.when} legend="Who is meant. Without a condition, everyone" />
+        <When
+          attributes={manifest.attributes}
+          node={fields.when}
+          legend="Who is meant. Without a condition, everyone"
+        />
         <SelectField
           node={fields.how}
           label="What they get"
@@ -454,8 +361,13 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
           <Muted>The first rule that gives somebody a value wins.</Muted>
           <Disclosure title="Limits for the whole feature">
             <FieldGroup>
-              <When node={fields.eligibility} legend="Only available if" />
               <When
+                attributes={manifest.attributes}
+                node={fields.eligibility}
+                legend="Only available if"
+              />
+              <When
+                attributes={manifest.attributes}
                 node={fields.entitlement}
                 legend="Needs an entitlement, so an application can offer an upgrade"
               />
@@ -624,7 +536,7 @@ function PolicySection({
 }
 
 export function Feature() {
-  const { manifest, content, kills, href, project, defines, tenant } = useScope();
+  const { manifest, content, kills, href, project, environment, defines, tenant } = useScope();
   const { match } = useRoute();
   const feature = match.params.feature ?? '';
   const stale = useStale().get(feature);
@@ -645,21 +557,30 @@ export function Feature() {
       .filter((one) => one.feature === feature)
       .map(({ equals }) => ({ feature: key, equals })),
   );
-  const { group: exclusion } = definition;
+  const { group: exclusion, requiredCapabilities: capabilities = [] } = definition;
   return (
     <>
       <PageHeader
         description={definition.description}
         actions={
-          defines && (
+          <>
             <RouterLink
               className={buttonVariants({ variant: 'outline' })}
-              href={`/p/${encodeURIComponent(project)}/features/${encodeURIComponent(feature)}`}
+              href={projectHref(project, `/test?environment=${encodeURIComponent(environment)}`)}
             >
-              <PencilIcon />
-              Edit feature
+              <TestTubeIcon />
+              Test
             </RouterLink>
-          )
+            {defines && (
+              <RouterLink
+                className={buttonVariants({ variant: 'outline' })}
+                href={projectHref(project, `/features/${encodeURIComponent(feature)}`)}
+              >
+                <PencilIcon />
+                Edit feature
+              </RouterLink>
+            )}
+          </>
         }
       >
         {feature}
@@ -689,11 +610,22 @@ export function Feature() {
               ['Default', say(definition.default)],
               ['When unavailable', say(definition.safeDefault)],
               [
-                'Seen by',
-                definition.visibility === 'client-resolved'
-                  ? 'servers and applications of users'
-                  : 'servers only',
+                'Decided by',
+                <RouterLink key="visibility" href={projectHref(project, '/visibility')}>
+                  {visibilityOf(definition).name}
+                </RouterLink>,
               ],
+              ...(definition.labs
+                ? [
+                    [
+                      'In Labs as',
+                      <RouterLink key="labs" href={projectHref(project, '/labs')}>
+                        {definition.labs.label}
+                      </RouterLink>,
+                    ] as const,
+                  ]
+                : []),
+              ...(capabilities.length ? [['Needs', capabilities.join(', ')] as const] : []),
               ...(definition.lifecycle ? [['Stage', definition.lifecycle] as const] : []),
               ...(definition.owner ? [['Owner', definition.owner] as const] : []),
               ...(stale
@@ -712,7 +644,14 @@ export function Feature() {
       </Card>
       <KillSwitch feature={feature} />
       {(needs.length > 0 || neededBy.length > 0 || exclusion) && (
-        <Section title="Dependencies">
+        <Section
+          title="Dependencies"
+          actions={
+            <RouterLink className="text-sm" href={projectHref(project, '/relations')}>
+              All relations
+            </RouterLink>
+          }
+        >
           <ul className="flex flex-col gap-1 text-sm">
             {needs.map((one) => (
               <li key={one.feature}>

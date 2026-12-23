@@ -15,18 +15,24 @@ import { createRoot } from 'react-dom/client';
 import { Account, Entrance, SignIn, UseLink } from './access.tsx';
 import { Session } from './api.ts';
 import { Attributes } from './attributes.tsx';
+import { DefinitionPage } from './definition.tsx';
 import { DraftPage, Drafts } from './drafts.tsx';
 import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
 import { Audit, History } from './history.tsx';
 import { Problem } from './kit.tsx';
+import { LabsPage } from './labs.tsx';
 import { provideNavigation } from './navigate.ts';
 import { ProjectPage, TenantPage } from './overview.tsx';
 import { Journal, Keys, People } from './people.tsx';
-import { DefinitionPage, Environments, Home, ProjectFeatures, Tenants } from './project.tsx';
+import { Environments, Home, ProjectFeatures, Tenants } from './project.tsx';
+import { Relations } from './relations.tsx';
 import { Scoped, scoped } from './scope.tsx';
 import { ProjectSettings } from './settings.tsx';
 import { Shell } from './shell.tsx';
+import { Capabilities, Rules } from './targeting.tsx';
+import { TestPage } from './test.tsx';
+import { Visibility } from './visibility.tsx';
 
 const NotFound = () => <PageHeader description="This page does not exist.">Not found</PageHeader>;
 
@@ -47,7 +53,13 @@ const routes = defineRoutes([
       { id: 'tenant', path: 'p/:project/tenants/:tenant', component: TenantPage },
       { id: 'definitions', path: 'p/:project/features', component: ProjectFeatures },
       { id: 'definition', path: 'p/:project/features/:feature', component: DefinitionPage },
-      { id: 'attributes', path: 'p/:project/attributes', component: Attributes },
+      { id: 'attributes', path: 'p/:project/targeting', component: Attributes },
+      { id: 'capabilities', path: 'p/:project/targeting/capabilities', component: Capabilities },
+      { id: 'rules', path: 'p/:project/targeting/rules', component: Rules },
+      { id: 'labs', path: 'p/:project/labs', component: LabsPage },
+      { id: 'relations', path: 'p/:project/relations', component: Relations },
+      { id: 'visibility', path: 'p/:project/visibility', component: Visibility },
+      { id: 'test', path: 'p/:project/test', component: TestPage },
       { id: 'settings', path: 'p/:project/settings', component: ProjectSettings },
       {
         id: 'scope',

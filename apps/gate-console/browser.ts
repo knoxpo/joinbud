@@ -211,8 +211,8 @@ try {
   await tenant.getByRole('button', { name: 'Add tenant' }).click();
   await tenant.waitFor({ state: 'detached' });
   await main(ann).getByRole('link', { name: 'acme' }).waitFor();
-  await link(ann, 'Attributes').click();
-  await title(ann, 'Attributes');
+  await link(ann, 'Targeting').click();
+  await title(ann, 'Targeting');
   const attribute = await panel(ann, 'Add attribute');
   await attribute.getByLabel('Name', { exact: true }).fill('plan');
   await attribute.getByRole('button', { name: 'Add attribute' }).click();
@@ -481,21 +481,24 @@ try {
   await main(ann).getByText('Everyone: on').nth(1).waitFor();
 
   // Another origin counts uses with its key, and the overview shows them.
-  await shop.evaluate(
-    async ([config, key]) => {
-      const { status } = await fetch((config ?? '').replace('client-config', 'usage'), {
-        method: 'POST',
-        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ uses: { 'checkout.express': 1234 } }),
-      });
-      if (status !== 204) throw new Error(`usage: ${status}`);
-    },
-    [url, key],
-  );
+  const use = (uses: number) =>
+    shop.evaluate(
+      async ([config, key, uses]) => {
+        const { status } = await fetch(String(config).replace('client-config', 'usage'), {
+          method: 'POST',
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ uses: { 'checkout.express': uses } }),
+        });
+        if (status !== 204) throw new Error(`usage: ${status}`);
+      },
+      [url, key, uses],
+    );
+  await use(1234);
   await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
   await title(ann, 'Environments');
   await sidebar(ann).getByRole('link', { name: 'Overview' }).click();
   await ann.getByRole('heading', { name: '1,234 uses' }).waitFor();
+  await main(ann).getByText('1,234 by clients').waitFor();
   await ann.getByText('Not used: search.new').waitFor();
   const day = ann.getByRole('slider', { name: 'Uses by day' });
   assert.match((await day.getAttribute('aria-valuetext')) ?? '', /: 1,234 uses$/);
@@ -517,16 +520,174 @@ try {
   await button(ann, 'Add condition').first().click();
   await choose(ann, 'Attribute', 'plan');
   await ann.getByRole('textbox', { name: 'Value', exact: true }).fill('pro');
+  await ann.getByLabel('Percent', { exact: true }).fill('100');
   await look(ann, 'condition');
   await button(ann, 'Save as a draft').click();
   await decide(ann, 'Publish', 'Only for pro');
   await title(ann, 'History of development');
   await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
-  await sidebar(ann).getByRole('link', { name: 'Attributes' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Targeting' }).click();
   await ann.getByRole('list', { name: 'Rules that use plan' }).waitFor();
   await look(ann, 'attributes');
   await link(ann, 'search.new in development').click();
   await title(ann, 'search.new');
+
+  // A feature in Labs that needs a capability and another feature, and excludes a third one.
+  await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Features' }).click();
+  await link(ann, 'search.new').click();
+  await ann.getByLabel('Exclusion group').fill('helpers');
+  await button(ann, 'Save feature').click();
+  await title(ann, 'Features');
+  const form = await panel(ann, 'New feature');
+  await form.getByLabel('Key').fill('assistant');
+  await choose(ann, 'Who decides it', 'Only the server decides', form);
+  await form.getByText('The result for this user, without the rules.').waitFor();
+  await form.getByRole('checkbox', { name: /^Offer it in Labs/ }).check();
+  await button(ann, 'Create feature').click();
+  await form.getByText('Fill this in.').waitFor();
+  await form.getByLabel('Name for users').fill('Assistant');
+  await form.getByLabel('Explanation for users').fill('Answers questions about an order');
+  await form.getByRole('button', { name: 'Add feature' }).click();
+  await choose(ann, 'Feature 1', 'checkout.express', form);
+  await form.getByLabel('Exclusion group').fill('helpers');
+  await form.getByText('Also in it: search.new (1)').waitFor();
+  await form.getByLabel('Needed for the feature').fill('webgpu');
+  await look(ann, 'new-lab');
+  await button(ann, 'Create feature').click();
+  // The server refuses two features of a group with the same priority.
+  await form.getByText(/priority collides with another one/).waitFor();
+  await form.getByLabel('Priority').fill('2');
+  await button(ann, 'Create feature').click();
+  await form.waitFor({ state: 'detached' });
+
+  await sidebar(ann).getByRole('link', { name: 'Labs' }).click();
+  await title(ann, 'Labs');
+  await main(ann).getByRole('link', { name: 'Assistant' }).waitFor();
+  await choose(ann, 'Environment', 'development', main(ann));
+  await choose(ann, 'Their choice for assistant', 'on');
+  await button(ann, 'Show their list').click();
+  const offered = ann.getByRole('list', { name: 'Their list' });
+  await offered.getByText('They get off: they lack a capability. They chose on.').waitFor();
+  await ann.getByLabel('Capabilities').fill('webgpu');
+  await button(ann, 'Show their list').click();
+  await offered.getByText('They get on: their own choice. They chose on.').waitFor();
+  await look(ann, 'labs');
+
+  await sidebar(ann).getByRole('link', { name: 'Relations' }).click();
+  await title(ann, 'Relations');
+  const members = ann.getByRole('list', { name: 'Exclusion group helpers' });
+  await members.waitFor();
+  assert.deepEqual(await members.getByRole('link').allTextContents(), ['assistant', 'search.new']);
+  await look(ann, 'relations');
+
+  await sidebar(ann).getByRole('link', { name: 'Targeting' }).click();
+  const tabs = ann.getByRole('navigation', { name: 'Targeting' });
+  await tabs.getByRole('link', { name: 'Capabilities' }).click();
+  await ann.getByRole('list', { name: 'Capabilities' }).getByText('webgpu').waitFor();
+  await look(ann, 'capabilities');
+  await tabs.getByRole('link', { name: 'Rules' }).click();
+  await choose(ann, 'Depends on', 'Uses plan');
+  await link(ann, 'checkout.express in development').waitFor({ state: 'detached' });
+  assert.equal(
+    await ann
+      .getByRole('list', { name: 'Rules' })
+      .getByRole('listitem')
+      .filter({ has: ann.getByRole('link') })
+      .count(),
+    1,
+  );
+  await link(ann, 'search.new in development').waitFor();
+  await look(ann, 'rules');
+
+  // Uses come from clients here. A feature that is switched off gets no new ones.
+  await sidebar(ann).getByRole('link', { name: 'Visibility' }).click();
+  await title(ann, 'Visibility');
+  await ann.getByRole('cell', { name: '1,234 by clients' }).waitFor();
+  await choose(ann, 'Environment', 'production', main(ann));
+  await ann
+    .getByText('No rules. All of them stay on the server.')
+    .or(ann.getByText('The rules of checkout.express.'))
+    .waitFor();
+  const counts = ann.getByRole('switch', { name: 'Count uses of checkout.express' });
+  await counts.click();
+  await ann
+    .getByRole('switch', { name: 'Count uses of checkout.express', checked: false })
+    .waitFor();
+  await use(1);
+  await ann.reload();
+  await ann.getByRole('cell', { name: '1,234 by clients' }).waitFor();
+  await look(ann, 'visibility');
+  await counts.click();
+  await ben.goto(ann.url());
+  await title(ben, 'Visibility');
+  await ben.getByRole('switch', { name: 'Count uses of search.new' }).waitFor();
+  assert(await ben.getByRole('switch', { name: 'Count uses of search.new' }).isDisabled());
+
+  // Try somebody, read why, and save what they should get.
+  await sidebar(ann).getByRole('link', { name: 'Test' }).click();
+  await title(ann, 'Test');
+  await choose(ann, 'Environment', 'development', main(ann));
+  await ann.waitForURL(/environment=development/);
+  await ann.getByLabel('User', { exact: true }).fill('customer-1');
+  await ann.getByLabel('plan', { exact: true }).fill('pro');
+  await button(ann, 'Try').click();
+  const got = ann.getByRole('list', { name: 'What they get' }).getByRole('listitem');
+  const search = got.filter({ has: link(ann, 'search.new') });
+  await search.getByText('(in the share of a rule)').waitFor();
+  await button(ann, 'Why search.new').click();
+  await search.getByText('Rule “rule-1”: applies').waitFor();
+  await look(ann, 'test');
+  await button(ann, 'Save as a test').click();
+  const saving = ann.getByRole('dialog');
+  await saving.getByLabel('Name of the test').fill('Pro gets the search');
+  await saving.getByRole('button', { name: 'Save as a test' }).click();
+  await saving.getByText('Choose what at least one feature should be.').waitFor();
+  await choose(ann, 'search.new', /^Should be on/, saving);
+  await snap(ann, 'save-test');
+  await saving.getByRole('button', { name: 'Save as a test' }).click();
+  await saving.waitFor({ state: 'detached' });
+  await ann.getByText('1 of 1 pass with what is published.').waitFor();
+  const testing = ann.url();
+
+  // A draft that breaks the test. Reviewers see it, and the server agrees with the page.
+  await scopePage(ann, 'development');
+  await link(ann, 'search.new').click();
+  await ann.getByRole('textbox', { name: 'Value', exact: true }).fill('team');
+  await button(ann, 'Save as a draft').click();
+  await ann.getByText('1 of 1 fail with this draft.').waitFor();
+  await ann.getByText('search.new is off, and should be on').waitFor();
+  await ann.getByLabel('User', { exact: true }).fill('customer-1');
+  await ann.getByLabel('plan', { exact: true }).fill('pro');
+  await button(ann, 'Simulate').click();
+  const simulated = ann.getByRole('table', { name: 'What changes for them' });
+  await simulated.waitFor();
+  assert.deepEqual(await simulated.getByRole('row').nth(1).getByRole('cell').allTextContents(), [
+    'on (in the share of a rule)',
+    'off (no rule matches, so the default applies)',
+  ]);
+  await look(ann, 'failing-test');
+  const broken = ann.url();
+  await ann.goto(testing);
+  await choose(ann, 'Compare with', /^Draft /);
+  await button(ann, 'Try Pro gets the search').click();
+  await search.getByText('Different').waitFor();
+  assert.match(
+    (await search.textContent()) ?? '',
+    /on \(in the share of a rule\).*off \(no rule matches, so the default applies\)/,
+  );
+  await look(ann, 'compare');
+  // Ben may look at the tests and try somebody, and saves nothing.
+  await ben.goto(testing.replace('development', 'production'));
+  await button(ben, 'Try').click();
+  await ben.getByRole('list', { name: 'What they get' }).waitFor();
+  assert.equal(await button(ben, 'Save as a test').count(), 0);
+  // The test stops nobody.
+  await ann.goto(broken);
+  await decide(ann, 'Publish', 'Only for teams');
+  await title(ann, 'History of development');
+  await ann.goto(testing);
+  await ann.getByText('1 of 1 fail with what is published.').waitFor();
   await scopePage(ann, 'development');
 
   // The logs.

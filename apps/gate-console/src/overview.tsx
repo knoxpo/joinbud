@@ -14,7 +14,7 @@ import { useProjects } from './project.tsx';
 import { orNothing, projectHref, scopeHref } from './scope.tsx';
 import { Usage, unlessDenied } from './usage.tsx';
 
-interface State {
+export interface State {
   readonly environment: string;
   readonly manifest: FeatureManifest;
   readonly newest?: Revision | undefined;
@@ -25,7 +25,7 @@ interface State {
 }
 
 /** What is in effect in each environment, for a project or a tenant. */
-function useStates(project: string, environments: readonly string[], tenant?: string) {
+export function useStates(project: string, environments: readonly string[], tenant?: string) {
   const session = useInject(Session);
   return useLoad(JSON.stringify(['states', project, tenant, environments]), () =>
     Promise.all(
@@ -72,11 +72,11 @@ function Rollouts({ state: { manifest, newest } }: { state: State }) {
   );
 }
 
-const counted = (count: number, one: string, many = `${one}s`) =>
+export const counted = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
 /** The project of the address, once it is known. */
-function WithProject({ children }: { children: (project: Project) => React.ReactNode }) {
+export function WithProject({ children }: { children: (project: Project) => React.ReactNode }) {
   const name = useRoute().match.params.project ?? '';
   const loaded = useProjects();
   return (

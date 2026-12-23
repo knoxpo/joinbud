@@ -1,4 +1,3 @@
-import type { EvaluationContext } from '@joinbud/gate';
 import { type DecisionChange, diffPolicies, type PolicyChange } from '@joinbud/gate/analysis';
 import type { Draft } from '@joinbud/gate-server/control';
 import { useInject, useSignalValue } from '@joinbud/react';
@@ -7,18 +6,7 @@ import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card } from '@joinbud/ui/card';
 import { DateTime } from '@joinbud/ui/date-time';
-import { Choice, LabelledField } from '@joinbud/ui/form-fields';
-import { Input } from '@joinbud/ui/input';
-import {
-  Actions,
-  Disclosure,
-  FieldGrid,
-  List,
-  ListItem,
-  Muted,
-  PageHeader,
-  Section,
-} from '@joinbud/ui/page';
+import { Actions, Disclosure, List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import {
   Table,
   TableBody,
@@ -30,7 +18,7 @@ import {
 } from '@joinbud/ui/table';
 import { CircleCheckIcon, FilePenIcon } from 'lucide-react';
 import { type SubmitEvent, useState } from 'react';
-import { Session, useLoad } from './api.ts';
+import { Projects, Session, useLoad } from './api.ts';
 import {
   Ask,
   Difference,
@@ -43,8 +31,12 @@ import {
   Warn,
 } from './kit.tsx';
 import { navigate } from './navigate.ts';
-import { attributeNames, describe, readTime, say, time } from './policy.ts';
-import { type Scope, useScope } from './scope.tsx';
+import { Misses, PersonFields, readPerson } from './person.tsx';
+import { describe, readTime, say, time } from './policy.ts';
+import { projectHref, type Scope, useScope } from './scope.tsx';
+import { check, loadSetup, type SavedTest, withDraft } from './trial.ts';
+import { unlessDenied } from './usage.tsx';
+import { sayReason } from './words.ts';
 
 const effects = {
   reassigns: 'assigns everyone anew, so people can lose or gain the value',
@@ -161,87 +153,28 @@ export function Drafts() {
   );
 }
 
-const reasonText = (reason: string) => reason.replaceAll('-', ' ');
-
 function Simulation({ draft }: { draft: Draft }) {
-  const { client, manifest, tenant, environment } = useScope();
+  const { client, manifest, tenant, environment, project } = useScope();
+  const projects = useSignalValue(useInject(Projects).value)?.projects;
+  const tenants = projects?.find(({ name }) => name === project)?.tenants ?? [];
   const [changes, setChanges] = useState<readonly DecisionChange[]>();
   const { busy, error, run } = useAction();
-  const custom = Object.entries(manifest.attributes);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const read = (name: string) => String(data.get(name) ?? '').trim();
-    const list = (text: string) => text.split(',').flatMap((part) => part.trim() || []);
-    const attributes = custom.flatMap(([name, type]) => {
-      const text = read(`attribute.${name}`);
-      if (!text) return [];
-      const value =
-        type === 'number'
-          ? Number(text)
-          : type === 'boolean'
-            ? text === 'true'
-            : type === 'string[]'
-              ? list(text)
-              : text;
-      return [[name, value] as const];
+    void run(async () => {
+      const { context } = readPerson(data, manifest);
+      const complete = { nowMs: Date.now(), ...context, environment };
+      setChanges(await client.simulate(draft.id, [complete]));
     });
-    const context: EvaluationContext = {
-      environment,
-      nowMs: Date.now(),
-      attributes: Object.fromEntries(attributes),
-      ...(read('capabilities') ? { capabilities: list(read('capabilities')) } : {}),
-      ...Object.fromEntries(
-        ['subjectId', 'anonymousId', 'tenantId', 'channel'].flatMap((name) =>
-          read(name) ? [[name, read(name)]] : [],
-        ),
-      ),
-    };
-    void run(async () => setChanges(await client.simulate(draft.id, [context])));
   };
-  const input = (name: string, label: string, hint?: string) => (
-    <LabelledField key={name} id={`simulate-${name}`} label={label} hint={hint}>
-      <Input id={`simulate-${name}`} name={name} />
-    </LabelledField>
-  );
   return (
     <Section
       title="Try it"
       hint="Describe somebody, and see which of their features this draft would change. Nothing is stored."
     >
       <form onSubmit={submit} className="flex flex-col items-start gap-4">
-        <FieldGrid className="w-full">
-          {input('subjectId', 'User')}
-          {tenant === undefined && input('tenantId', 'Tenant')}
-          {custom.map(([name, type]) =>
-            type === 'boolean' ? (
-              <Choice
-                key={name}
-                label={name}
-                name={`attribute.${name}`}
-                defaultValue=""
-                options={[
-                  ['', 'unknown'],
-                  ['true', 'yes'],
-                  ['false', 'no'],
-                ]}
-              />
-            ) : (
-              input(
-                `attribute.${name}`,
-                name,
-                type === 'string[]' ? 'Values, separated by commas' : undefined,
-              )
-            ),
-          )}
-        </FieldGrid>
-        <Disclosure title="More about them">
-          <FieldGrid className="w-full">
-            {input('anonymousId', 'Visitor')}
-            {input('channel', 'Channel')}
-            {input('capabilities', 'Capabilities', 'Values, separated by commas')}
-          </FieldGrid>
-        </Disclosure>
+        <PersonFields manifest={manifest} tenants={tenant === undefined ? tenants : null} />
         <Problem error={error} />
         <Button type="submit" variant="outline" disabled={busy}>
           Simulate
@@ -269,9 +202,9 @@ function Simulation({ draft }: { draft: Draft }) {
                       <TableHead scope="row">{feature}</TableHead>
                       {[before, after].map((decision, i) => (
                         <TableCell key={i === 0 ? 'before' : 'after'}>
-                          {attributeNames[String(decision.value)] ?? say(decision.value)}{' '}
+                          {say(decision.value)}{' '}
                           <span className="text-muted-foreground">
-                            ({reasonText(decision.reason)})
+                            ({sayReason(decision.reason)})
                           </span>
                         </TableCell>
                       ))}
@@ -283,6 +216,68 @@ function Simulation({ draft }: { draft: Draft }) {
           </>
         )}
       </div>
+    </Section>
+  );
+}
+
+/** Saved tests with this draft. They inform the people who review it, and stop nothing. */
+function SavedTests({ draft }: { draft: Draft }) {
+  const { project, environment, tenant, href } = useScope();
+  const session = useInject(Session);
+  const parts = ['projects', project, 'environments', environment, 'tests'];
+  const path = `/admin/${parts.map(encodeURIComponent).join('/')}`;
+  const loaded = useLoad(href(`tests/${draft.digest}`), async () => {
+    const all = await session.send<SavedTest[]>('GET', path).catch(unlessDenied);
+    const tests = all?.filter(({ context }) => !tenant || context.tenantId === tenant) ?? [];
+    if (!tests.length) return [];
+    const now = await loadSetup(session.client, { project, environment }, [
+      tenant,
+      ...tests.map(({ context }) => context.tenantId),
+    ]);
+    const next = withDraft(now, draft.content, tenant);
+    return tests.map((test) => ({
+      name: test.name,
+      misses: check(next, test),
+      before: check(now, test).length > 0,
+    }));
+  });
+  if (loaded.value?.length === 0) return null;
+  return (
+    <Section
+      title="Saved tests"
+      hint="They never stop a draft. Look at the ones that fail before you approve or publish."
+    >
+      <Show loaded={loaded}>
+        {(results) => {
+          const failed = results.filter(({ misses }) => misses.length > 0);
+          return (
+            <>
+              <p className={failed.length ? 'text-destructive' : undefined}>
+                {failed.length === 0
+                  ? `${results.length} of ${results.length} pass with this draft.`
+                  : `${failed.length} of ${results.length} fail with this draft.`}
+              </p>
+              {failed.length > 0 && (
+                <ul className="flex flex-col gap-2 text-sm" aria-label="Failing tests">
+                  {failed.map(({ name, misses, before }) => (
+                    <li key={name}>
+                      <span className="font-medium">{name}</span>
+                      {before && <Muted>It fails without this draft too.</Muted>}
+                      <Misses misses={misses} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <RouterLink
+                className="w-fit text-sm"
+                href={projectHref(project, `/test?environment=${encodeURIComponent(environment)}`)}
+              >
+                Tests of {environment}
+              </RouterLink>
+            </>
+          );
+        }}
+      </Show>
     </Section>
   );
 }
@@ -501,6 +496,7 @@ export function DraftPage() {
                       </ul>
                     )}
                   </Section>
+                  {issues.length === 0 && <SavedTests draft={draft} />}
                   <Review draft={draft} reload={loaded.reload} />
                   {can('simulate') && <Simulation draft={draft} />}
                 </>

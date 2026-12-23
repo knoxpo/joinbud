@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { FeatureDefinition, FeaturePolicy } from '@joinbud/gate';
-import { describe, policyForm, readPolicy } from './policy.ts';
+import { attributesIn, describe, neverIs, policyForm, readPolicy } from './policy.ts';
 
 const attributes = { plan: 'string', seats: 'number' } as const;
 const theme: FeatureDefinition = {
@@ -87,4 +87,22 @@ test('policies read as sentences', () => {
   expect(describe({ ruleAssignments: [{ id: 'all', rollout: split }] })).toEqual([
     '1. Rule “all”: 100% of tenants: 1 (assignment “k”)',
   ]);
+});
+
+test('a feature that nobody has is found', () => {
+  const chat = { kind: 'boolean', default: false, safeDefault: false } as const;
+  const never = (policy: object, kill?: object, definition: FeatureDefinition = chat) =>
+    neverIs(definition, policy, kill, true, 1_000);
+  expect(never({})).toBe(true);
+  expect(never({ assign: true })).toBe(false);
+  expect(never({ assign: true }, {})).toBe(true);
+  expect(never({ assign: true }, { untilMs: 500 })).toBe(false);
+  expect(never({ enforce: false, assign: true })).toBe(true);
+  expect(never({ ruleAssignments: [{ id: 'a', value: true }] })).toBe(false);
+  expect(never({}, undefined, { ...chat, authority: { user: 'eligible-preference' } })).toBe(false);
+});
+
+test('attributes of nested conditions are found', () => {
+  const policy = { eligibility: { any: [{ not: pro }, { all: [pro] }] }, assign: 'new' };
+  expect(attributesIn(policy)).toEqual(['plan']);
 });

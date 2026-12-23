@@ -9,9 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@joinbud/ui/utils';
 import { BracesIcon, HashIcon, SplitIcon, ToggleLeftIcon, TypeIcon } from 'lucide-react';
 import { useState } from 'react';
+import { NewFeature } from './definition.tsx';
 import { Nothing, nameLink } from './kit.tsx';
 import { type Summary, summarize } from './policy.ts';
-import { NewFeature } from './project.tsx';
 import { useScope } from './scope.tsx';
 import { staleReasons } from './words.ts';
 
