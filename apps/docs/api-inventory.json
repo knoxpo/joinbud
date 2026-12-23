@@ -4618,7 +4618,7 @@
         ]
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/gate-self-hosting"]
   },
   {
     "name": "ControlPlaneOptions",
