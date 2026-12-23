@@ -9,7 +9,7 @@ import { type ReactNode, useState } from 'react';
 
 import { own } from './feature.tsx';
 import { Rollout } from './features.tsx';
-import { Nothing, nameLink, Show } from './kit.tsx';
+import { Nothing, nameLink, Show, Tabs } from './kit.tsx';
 import { useStates, WithProject } from './overview.tsx';
 import { attributeNames, attributesIn, describe, say, summarize } from './policy.ts';
 import { useDefinitions } from './project.tsx';
@@ -37,17 +37,10 @@ export function Targeting({
       <PageHeader description={description} actions={actions}>
         Targeting
       </PageHeader>
-      <nav aria-label="Targeting" className="-mt-3 flex gap-1 border-b">
-        {tabs.map(([path, name]) => (
-          <RouterLink
-            key={path}
-            href={projectHref(project, `/targeting${path}`)}
-            className="-mb-px rounded-t-md border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-          >
-            {name}
-          </RouterLink>
-        ))}
-      </nav>
+      <Tabs
+        label="Targeting"
+        tabs={tabs.map(([path, name]) => [projectHref(project, `/targeting${path}`), name])}
+      />
       {children}
     </>
   );

@@ -28,8 +28,10 @@ import {
   TestTubeIcon,
   Trash2Icon,
 } from 'lucide-react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useLoad } from './api.ts';
 import { condition, When } from './condition.tsx';
+import { AboutFields, nameOf, readAbout } from './drafts.tsx';
 import { kinds, Rollout, useStale } from './features.tsx';
 import { Ask, Form, Problem, reading, useForm } from './kit.tsx';
 import { KnownValues, useLoadKnown } from './known.ts';
@@ -289,10 +291,12 @@ interface EditorProps {
   readonly policy: ControlPolicy;
   readonly submit: string;
   readonly save: (policy: ControlPolicy) => Promise<unknown>;
+  /** Inputs about the change itself. */
+  readonly children: ReactNode;
 }
 
 function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
-  const { feature, definition, submit, save } = props;
+  const { feature, definition, submit, save, children } = props;
   const { manifest, tenant } = useScope();
   const known = useLoadKnown();
   const model = useForm(() =>
@@ -389,12 +393,13 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
             </Disclosure>
           </>
         )}
+        {children}
       </Form>
     </KnownValues>
   );
 }
 
-function JsonEditor({ policy, submit, save }: EditorProps) {
+function JsonEditor({ policy, submit, save, children }: EditorProps) {
   const model = useForm(() =>
     form({
       structure: group({ policy: text() }),
@@ -413,6 +418,7 @@ function JsonEditor({ policy, submit, save }: EditorProps) {
         rows={12}
         hint="This policy has parts that the inputs cannot show."
       />
+      {children}
     </Form>
   );
 }
@@ -473,7 +479,9 @@ function PolicySection({
   feature: string;
   definition: FeatureDefinition;
 }) {
-  const { client, content, newest, can, href, manifest } = useScope();
+  const { client, content, newest, can, href, manifest, approvals } = useScope();
+  const about = useRef<HTMLFieldSetElement>(null);
+  const [plan, setPlan] = useState('');
   const { match } = useRoute();
   const draftId = match.queryParamMap.get('draft') ?? undefined;
   const drafts = useLoad(href('drafts'), () => client.drafts());
@@ -499,20 +507,48 @@ function PolicySection({
       Object.entries(all).filter(([key, one]) => key !== feature || Object.keys(one).length > 0),
     );
     const base = newest?.contentRevision ?? 0;
+    const at = readTime(plan, []);
+    const form = about.current?.form;
+    const text = readAbout(form ? new FormData(form) : new FormData());
     const saved: Draft = draft
-      ? await client.updateDraft(draft.id, draft.digest, rest, draft.base)
-      : await client.createDraft(rest, base);
-    await navigate(href(`drafts/${encodeURIComponent(saved.id)}`));
+      ? await client.updateDraft(draft.id, draft.digest, rest, draft.base, text)
+      : await client.createDraft(rest, base, text);
+    if (at !== undefined)
+      await client.schedule(saved.id, at, text.title || `Change ${feature}`, saved.digest);
+    await navigate(href(`change-requests/${encodeURIComponent(saved.id)}`));
   };
   const props = {
     feature,
     definition,
     policy,
     save,
-    submit: draft ? 'Save in the draft' : 'Save as a draft',
+    submit: draft
+      ? 'Save in the change request'
+      : plan
+        ? 'Save and plan'
+        : 'Save as a change request',
+    children: (
+      <div className="border-t pt-6">
+        <FieldSet ref={about}>
+          <FieldLegend>About this change</FieldLegend>
+          <AboutFields draft={draft} />
+          {!draft && approvals === 0 && can('publish') && (
+            <DateTime
+              label="Publish it by itself (optional)"
+              hint="Nobody has to approve changes here, so it can be planned at once."
+              value={plan}
+              onChange={setPlan}
+            />
+          )}
+        </FieldSet>
+      </div>
+    ),
   };
   return (
-    <Section title="Rules" hint="A change becomes a draft first. Nothing is published yet.">
+    <Section
+      title="Rules"
+      hint="A change becomes a change request first. Nothing is published yet."
+    >
       {drafts.value.length > 0 && (
         <Choice
           label="Edit"
@@ -523,11 +559,8 @@ function PolicySection({
             )
           }
           options={[
-            ['', 'What is published, as a new draft'],
-            ...drafts.value.map(
-              (one) =>
-                [one.id, `Draft ${one.id.slice(0, 8)} by ${one.authors.join(', ')}`] as const,
-            ),
+            ['', 'What is published, as a new change request'],
+            ...drafts.value.map((one) => [one.id, nameOf(one)] as const),
           ]}
         />
       )}

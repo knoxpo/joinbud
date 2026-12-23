@@ -70,8 +70,8 @@ It creates the file `gate.db` in the current directory and listens on `http://lo
 # Create a project | It gets two environments. `development` needs no review, `production` needs one
 # Define a feature | In the console, or import what `joinbud gate generate` prints from your code
 # Connect the application | Create an API key and give it to the provider
-# Change the rules | Every change is a draft first. It shows the difference in words
-# Review and publish | Somebody else approves the draft for production. Then it goes live
+# Change the rules | Every change is a change request first. It shows the difference in words
+# Review and publish | Somebody else approves it for production. Then it goes live
 # Switch it off | The kill switch needs no review, and stays until somebody lifts it
 ```
 
@@ -104,7 +104,7 @@ connect(
 
 **Your application still contains the definitions.** The server has its own copy, so that it can check rules and show forms. An application refuses a configuration with a feature it does not know, and keeps the one it has. So deploy a new definition before you publish rules for it. The console reminds you.
 
-The [admin client](admin.md) works with this server too. Set `baseUrl` to the address of the server and `/api`. A key can also have the role `emergency-operator`, for a script that switches something off. No key can write, approve or publish a draft.
+The [admin client](admin.md) works with this server too. Set `baseUrl` to the address of the server and `/api`. A key can also have the role `emergency-operator`, for a script that switches something off. No key can write, approve or publish a change request.
 
 ### See what is used
 
@@ -144,17 +144,17 @@ setInterval(async () => {
 
 An administrator adds people and sends each of them a link, with which they choose a password. The link works once, for 72 hours. Administrators manage people, keys and projects. What somebody may do with rules depends on roles, for a project or one of its environments or tenants:
 
-| Role                 | May, besides reading                            |
-| -------------------- | ----------------------------------------------- |
-| `viewer`             | Nothing                                         |
-| `developer`          | Write and simulate drafts                       |
-| `reviewer`           | Simulate and approve drafts, read the audit log |
-| `release-operator`   | Publish, plan and roll back, read the audit log |
-| `emergency-operator` | Set and lift kill switches, read the audit log  |
-| `tenant-admin`       | Everything above, in one tenant                 |
-| `organization-admin` | Everything above, and change the definitions    |
+| Role                 | May, besides reading                                     |
+| -------------------- | -------------------------------------------------------- |
+| `viewer`             | Nothing                                                  |
+| `developer`          | Write and simulate change requests                       |
+| `reviewer`           | Simulate and approve change requests, read the audit log |
+| `release-operator`   | Publish, plan and roll back, read the audit log          |
+| `emergency-operator` | Set and lift kill switches, read the audit log           |
+| `tenant-admin`       | Everything above, in one tenant                          |
+| `organization-admin` | Everything above, and change the definitions             |
 
-Without a role somebody sees nothing, except projects that are open. Whoever creates a project owns it and gets `organization-admin` in it. Nobody can approve a draft they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Settings** of the project.
+Without a role somebody sees nothing, except projects that are open. Whoever creates a project owns it and gets `organization-admin` in it. Nobody can approve a change request they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Settings** of the project.
 
 A role for a project does not reach into its tenants, unless you choose all tenants when you give it.
 
@@ -164,11 +164,33 @@ The page **Settings** has what belongs to the project as a whole:
 
 - **Owner** is the person to ask about the project. It gives no rights.
 - **Who can see it** is by default only people with a role. You can open the project to everybody who can sign in. They read it like a viewer, but not its tenants. Nobody sees it without an account, and API keys get nothing from it.
-- **Reviews** sets how many people approve a draft in each environment.
+- **Reviews** sets how many people approve a change request in each environment.
+- **Days until a feature is stale** is used by the page [Lifecycle](#find-features-to-remove).
 - **Import and compare** takes the features and attributes of your code as JSON, from a file or pasted. It shows what is new, changed or removed before you replace anything.
 - **Export** copies or downloads them. Published rules are not part of it.
 
 Only administrators change the owner, who can see the project, and the reviews. An `organization-admin` of the project can import.
+
+### Change, review and plan
+
+Every change of rules is a **change request**. The [HTTP interface](http.md) and the packages call it a [draft](control-plane.md#drafts).
+
+- Give it a title and a description, so that a reviewer knows why. A later edit of either needs the approvals again.
+- **Publish later** plans it for a time. Where nobody has to approve, you can choose the time in the form of the feature.
+- **Scheduled** lists what is planned, the next one first. The server publishes it within some seconds of that time. If other content was published in the meantime, it stays open instead, and the audit log says so.
+- **Closed** keeps what was published or closed, with its differences.
+
+### Compare
+
+The page **Compare** of a project answers three questions:
+
+| Tab              | What it shows                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| **Environments** | Features whose rules differ between two environments                                 |
+| **One feature**  | The rules of one feature in every environment                                        |
+| **People**       | What two described people get in one environment, and why. The server stores nothing |
+
+"Copy to production" makes a change request for `production` with the rules of the other environment. It is reviewed like any other, and does not touch kill switches.
 
 ### Decide who gets what
 
@@ -200,13 +222,28 @@ There is no value for the client alone. The server has the rules of every featur
 
 The page also shows how many uses came from clients and from servers, and has a switch for each feature. With the switch off, the server drops new counts of the feature and keeps the old ones. It changes nothing about who gets the feature.
 
+### Find features to remove
+
+The page **Lifecycle** of a project puts each feature into one group:
+
+| Group                 | Meaning                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| Can be removed        | Stale, and no application used it. Remove it from the code first                      |
+| Stale, but still used | Applications still ask for it                                                         |
+| Stale                 | Not changed for 30 days or the number you set, or its review is due. Nobody counts it |
+| New                   | No environment has rules for it                                                       |
+| Live                  | It has rules and changed lately                                                       |
+| Permanent             | You marked it with "It stays for good" in its form. That is the tag `permanent`       |
+
+The server does not read your code. It knows only the uses that applications [send](#see-what-is-used), of at most 90 days. If none send any, or you may not see an environment, the page never says that a feature can be removed.
+
 ### Test before you publish
 
-On the page **Test** you describe somebody: the user, the tenant, attributes, capabilities, choices in Labs and the time. It shows the value of every feature, the reason, and each step that led to it. You can compare an environment with another one, or with a draft. The browser works it out with the same engine that applications use, so nothing is published or counted.
+On the page **Test** you describe somebody: the user, the tenant, attributes, capabilities, choices in Labs and the time. It shows the value of every feature, the reason, and each step that led to it. You can compare an environment with another one, or with a change request. The browser works it out with the same engine that applications use, so nothing is published or counted.
 
-Save a person with the values that some features should have, such as "somebody with the plan `pro` gets `reports.export`". The console checks the saved tests of an environment with every draft, and shows the ones that fail to the people who review it. **They never stop a draft,** because a change can be intended.
+Save a person with the values that some features should have, such as "somebody with the plan `pro` gets `reports.export`". The console checks the saved tests of an environment with every change request, and shows the ones that fail to the people who review it. **They never stop a change request,** because a change can be intended.
 
-- Saving needs the role `developer` or another one that writes drafts. Everybody who may read the environment sees the tests.
+- Saving needs the role `developer` or another one that writes change requests. Everybody who may read the environment sees the tests.
 - A test of a tenant is only visible to people who may read that tenant.
 - The server stores what you typed. Use invented people, and no real names or identifiers.
 - An environment has at most 200 tests.
@@ -237,7 +274,7 @@ joinbud gate reset-password ann --data /var/lib/gate/gate.db
 
 `backup` copies the database while the server runs. To restore, stop the server and start it with the copy. Then follow [the steps after a restore](#back-up-and-restore). `reset-password` prints a link with which an administrator gets back in. Both need access to the file.
 
-The page **Audit log** checks the hashes of the log. **Journal** lists what administrators did: people, roles, keys, saved tests, and projects with their settings and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
+The page **Audit log** of an environment lists every change of its rules, and checks the hashes of the log. The one of the project has all environments and tenants whose log you may read. Both can be filtered by person, action, feature and time, and exported as CSV or JSON. **Journal** lists what administrators did: people, roles, keys, saved tests, and projects with their settings and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
 
 ### Limits of the server
 

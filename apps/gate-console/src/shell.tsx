@@ -26,15 +26,18 @@ import {
 } from '@joinbud/ui/sidebar';
 import {
   Building2Icon,
+  CalendarClockIcon,
   ChartColumnIcon,
   ChevronLeftIcon,
   EyeIcon,
   FilePenIcon,
   FlaskConicalIcon,
+  GitCompareArrowsIcon,
   HistoryIcon,
   KeyRoundIcon,
   LayersIcon,
   LayoutGridIcon,
+  RecycleIcon,
   ScrollTextIcon,
   SettingsIcon,
   ShieldCheckIcon,
@@ -59,11 +62,14 @@ const Item = ({
   href,
   icon,
   within,
+  count = 0,
   children,
 }: {
   href: string;
   icon: ReactNode;
   within?: boolean;
+  /** How many wait there. */
+  count?: number;
   children: ReactNode;
 }) => (
   <SidebarMenuButton
@@ -71,33 +77,58 @@ const Item = ({
   >
     {icon}
     {children}
+    {count > 0 && (
+      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+        {count}
+        <span className="sr-only"> waiting</span>
+      </span>
+    )}
   </SidebarMenuButton>
 );
 
 function EnvironmentLinks({ place }: { place: Place }) {
-  const { project = '', environment = '', tenant, page } = place;
+  const { project = '', environment = '', tenant, page, draft } = place;
   const session = useInject(Session);
   const parts = ['access', project, environment, ...(tenant === undefined ? [] : [tenant])];
   const path = `/admin/${parts.map(encodeURIComponent).join('/')}`;
   const { value: permissions } = useLoad(path, () => session.send<Permission[]>('GET', path));
   const href = (path = '') => scopeHref({ project, environment, tenant }, path);
+  // Counted again on every page, because that is where somebody changes it.
+  const { value: drafts = [] } = useLoad(`${path} ${page} ${draft}`, () =>
+    session
+      .client({ project, environment, ...(tenant === undefined ? {} : { tenantId: tenant }) })
+      .drafts(),
+  );
+  const planned = drafts.filter(({ schedule }) => schedule).length;
   return (
-    <SidebarMenu>
-      <Item href={href()} icon={<ToggleLeftIcon />} within={page === 'feature'}>
-        Features
-      </Item>
-      <Item href={href('drafts')} icon={<FilePenIcon />} within={page === 'draft'}>
-        Drafts
-      </Item>
-      <Item href={href('history')} icon={<HistoryIcon />}>
-        History
-      </Item>
-      {permissions?.includes('audit') && (
-        <Item href={href('audit')} icon={<ShieldCheckIcon />}>
-          Audit log
+    <>
+      <SidebarMenu>
+        <Item href={href()} icon={<ToggleLeftIcon />} within={page === 'feature'}>
+          Features
         </Item>
-      )}
-    </SidebarMenu>
+      </SidebarMenu>
+      <SidebarGroup label="Changes">
+        <Item
+          href={href('change-requests')}
+          icon={<FilePenIcon />}
+          within={page === 'draft' || page === 'closed'}
+          count={drafts.length - planned}
+        >
+          Change requests
+        </Item>
+        <Item href={href('scheduled')} icon={<CalendarClockIcon />} count={planned}>
+          Scheduled
+        </Item>
+        <Item href={href('history')} icon={<HistoryIcon />}>
+          History
+        </Item>
+        {permissions?.includes('audit') && (
+          <Item href={href('audit')} icon={<ShieldCheckIcon />}>
+            Audit log
+          </Item>
+        )}
+      </SidebarGroup>
+    </>
   );
 }
 
@@ -111,6 +142,16 @@ function ProjectLinks({ project, page }: { project: string; page: string }) {
         </Item>
         <Item href={href('/features')} icon={<ToggleLeftIcon />} within={page === 'definition'}>
           Features
+        </Item>
+        <Item href={href('/lifecycle')} icon={<RecycleIcon />}>
+          Lifecycle
+        </Item>
+        <Item
+          href={href('/compare')}
+          icon={<GitCompareArrowsIcon />}
+          within={page.startsWith('compare')}
+        >
+          Compare
         </Item>
       </SidebarMenu>
       <SidebarGroup label="Who gets what">
@@ -141,6 +182,9 @@ function ProjectLinks({ project, page }: { project: string; page: string }) {
         <Item href={href('/tenants')} icon={<Building2Icon />} within={page === 'tenant'}>
           Tenants
         </Item>
+        <Item href={href('/audit')} icon={<ShieldCheckIcon />}>
+          Audit log
+        </Item>
         <Item href={href('/settings')} icon={<SettingsIcon />}>
           Settings
         </Item>
@@ -155,7 +199,7 @@ function above({ page, project = '', environment, tenant }: Place): [href: strin
   if (environment !== undefined) {
     const scope = { project, environment, tenant };
     if (page === 'feature') return [scopeHref(scope), 'features'];
-    if (page === 'draft') return [scopeHref(scope, 'drafts'), 'drafts'];
+    if (page === 'draft') return [scopeHref(scope, 'change-requests'), 'change requests'];
     return listOf(project, tenant);
   }
   if (page === 'definition') return [projectHref(project, '/features'), 'features'];
@@ -261,8 +305,15 @@ const names: Readonly<Record<string, string>> = {
   settings: 'Settings',
   features: 'Features',
   feature: 'Features',
-  drafts: 'Drafts',
-  draft: 'Drafts',
+  drafts: 'Change requests',
+  closed: 'Change requests',
+  draft: 'Change requests',
+  scheduled: 'Scheduled',
+  lifecycle: 'Lifecycle',
+  compare: 'Compare',
+  'compare-feature': 'Compare',
+  'compare-people': 'Compare',
+  'project-audit': 'Audit log',
   history: 'History',
   audit: 'Audit log',
 };
@@ -301,7 +352,9 @@ function Switchers({ place, className }: { place: Place; className?: string }) {
   const known = overview?.projects.find(({ name }) => name === project);
   const tenants = [...new Set([...(known?.tenants ?? []), ...(tenant ? [tenant] : [])])];
   // A feature or a draft of one environment may not exist in another one.
-  const same = ['drafts', 'history', 'audit'].includes(page) ? page : '';
+  const same =
+    { drafts: 'change-requests', closed: 'change-requests/closed' }[page] ??
+    (['scheduled', 'history', 'audit'].includes(page) ? page : '');
   const look = { plain: true, hideLabel: true, className: `w-auto min-w-0 ${className ?? ''}` };
   return (
     <>

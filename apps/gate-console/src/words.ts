@@ -6,14 +6,14 @@ import { InputError } from './policy.ts';
 const refusals: Readonly<Record<string, string>> = {
   conflict:
     'Not done, because something changed in the meantime. The current state is shown now. Check it, then decide again.',
-  'approval-required': 'Not done. The draft still needs an approval.',
-  'own-draft': 'Not done. Somebody who did not write the draft has to approve it.',
+  'approval-required': 'Not done. The change request still needs an approval.',
+  'own-draft': 'Not done. Somebody who did not write the change request has to approve it.',
   denied: 'Not done. You do not have permission for this.',
   unauthenticated: 'Not done. Sign in again.',
   'not-found': 'Not found. It may have been removed, or you may not see it.',
   invalid: 'Not done. The server refused the input.',
   limit:
-    'Not done. There are too many. An environment has at most 100 open drafts and 200 saved tests.',
+    'Not done. There are too many. An environment has at most 100 open change requests and 200 saved tests.',
   exists: 'Not done. This name is taken.',
   'in-use':
     'Not done. Published rules or kill switches still use these definitions. Remove them there first.',
@@ -75,8 +75,8 @@ export const staleReasons: Readonly<Record<StaleReason, string>> = {
 
 export const roleNames: Readonly<Record<string, string>> = {
   viewer: 'Viewer: reads',
-  developer: 'Developer: writes drafts',
-  reviewer: 'Reviewer: approves drafts',
+  developer: 'Developer: writes change requests',
+  reviewer: 'Reviewer: approves change requests',
   'release-operator': 'Release operator: publishes and rolls back',
   'emergency-operator': 'Emergency operator: uses kill switches',
   'tenant-admin': 'Tenant admin: everything in one tenant',
@@ -86,13 +86,13 @@ export const roleNames: Readonly<Record<string, string>> = {
 };
 
 const actions: Readonly<Record<string, string>> = {
-  'draft.create': 'created a draft',
-  'draft.update': 'changed a draft',
-  'draft.approve': 'approved a draft',
-  'draft.schedule': 'scheduled a draft',
-  'draft.unschedule': 'cancelled a schedule',
-  'draft.archive': 'archived a draft',
-  publish: 'published a draft',
+  'draft.create': 'created a change request',
+  'draft.update': 'edited a change request',
+  'draft.approve': 'approved a change request',
+  'draft.schedule': 'planned a change request',
+  'draft.unschedule': 'cancelled the plan of a change request',
+  'draft.archive': 'closed a change request',
+  publish: 'published a change request',
   rollback: 'rolled back',
   'emergency.kill': 'switched off',
   'emergency.restore': 'lifted a kill switch for',
@@ -114,6 +114,10 @@ const actions: Readonly<Record<string, string>> = {
   'key.create': 'created an API key',
   'key.revoke': 'revoked an API key',
 };
+/** What the audit log of an environment has, to choose from. */
+export const controlActions = Object.entries(actions).filter(([name]) =>
+  /^(draft|publish|rollback|emergency)/.test(name),
+);
 export const sayAction = (action: string) => actions[action] ?? action;
 
 /** What a value of visibility means for applications that run at users. */
@@ -187,3 +191,6 @@ export function sayStep({ stage, outcome, id, bucket }: TraceStep): string {
   const place = bucket === undefined ? '' : `, at place ${bucket / 100} of 100`;
   return `${stages[stage]}${id === undefined ? '' : ` “${id}”`}: ${outcomes[outcome]}${place}`;
 }
+
+/** The tag of a feature that is meant to stay, so that nobody asks to remove it. */
+export const permanent = 'permanent';

@@ -18,6 +18,7 @@ import {
 } from '@joinbud/ui/page';
 import { type SubmitEvent, useState } from 'react';
 import { type Project, Session, useLoad } from './api.ts';
+import { nameOf } from './drafts.tsx';
 import { Ask, nameLink, Problem, Show, useAction } from './kit.tsx';
 import { navigate } from './navigate.ts';
 import { WithProject } from './overview.tsx';
@@ -34,14 +35,17 @@ interface Tried {
   readonly other?: { readonly name: string; readonly scope: FeatureScope } | undefined;
 }
 
-function Decisions({
+export function Decisions({
   project,
   environment,
+  name = environment,
   tried,
 }: {
   project: string;
   environment: string;
-  tried: Tried;
+  /** Whose values come first. */
+  name?: string;
+  tried: Pick<Tried, 'now' | 'other'>;
 }) {
   const { now, other } = tried;
   const line = (scope: FeatureScope, key: string) => {
@@ -71,7 +75,7 @@ function Decisions({
               {differs && <Badge variant="warning">Different</Badge>}
             </div>
             <p>
-              {other && `${environment}: `}
+              {other && `${name}: `}
               {line(now, key)}
             </p>
             {other && (
@@ -232,7 +236,7 @@ function Saved({
                           tone="destructive"
                           act={() => remove(test.name)}
                         >
-                          <p>It is no longer checked on drafts.</p>
+                          <p>It is no longer checked on change requests.</p>
                         </Ask>
                       )}
                     </Actions>
@@ -287,7 +291,7 @@ function TestOf({ project, environment }: { project: Project; environment: strin
       const place = others.find((one) => `environment ${one.name}` === against)?.name;
       const other = draft
         ? {
-            name: `Draft ${draft.id.slice(0, 8)}`,
+            name: nameOf(draft),
             scope: scopeFor(withDraft(setup, draft.content), person),
           }
         : place === undefined
@@ -334,13 +338,7 @@ function TestOf({ project, environment }: { project: Project; environment: strin
                     options={[
                       ['', 'Nothing'],
                       ...others.map((one) => [`environment ${one.name}`, one.name] as const),
-                      ...drafts.map(
-                        ({ id, authors }) =>
-                          [
-                            `draft ${id}`,
-                            `Draft ${id.slice(0, 8)} by ${authors.join(', ')}`,
-                          ] as const,
-                      ),
+                      ...drafts.map((one) => [`draft ${one.id}`, nameOf(one)] as const),
                     ]}
                   />
                 </FieldGrid>
@@ -380,7 +378,7 @@ function TestOf({ project, environment }: { project: Project; environment: strin
             </div>
             <Section
               title="Saved tests"
-              hint={`Checked with every draft for ${environment}. A failing one is shown to the people who review it, and does not stop them.`}
+              hint={`Checked with every change request for ${environment}. A failing one is shown to the people who review it, and does not stop them.`}
               flush
             >
               {tests.length === 0 ? (

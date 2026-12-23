@@ -16,6 +16,8 @@ type Target = readonly [name: string, where: string, href: string];
 
 const pages: readonly (readonly [name: string, path?: string])[] = [
   ['Features'],
+  ['Lifecycle'],
+  ['Compare'],
   ['Attributes', 'targeting'],
   ['Capabilities', 'targeting/capabilities'],
   ['Rules', 'targeting/rules'],
@@ -25,6 +27,7 @@ const pages: readonly (readonly [name: string, path?: string])[] = [
   ['Test'],
   ['Environments'],
   ['Tenants'],
+  ['Audit log', 'audit'],
   ['Settings'],
 ];
 

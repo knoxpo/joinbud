@@ -6,6 +6,8 @@ import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card } from '@joinbud/ui/card';
 import { DateTime } from '@joinbud/ui/date-time';
+import { LabelledField } from '@joinbud/ui/form-fields';
+import { Input } from '@joinbud/ui/input';
 import { Actions, Disclosure, List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import {
   Table,
@@ -16,8 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from '@joinbud/ui/table';
-import { CircleCheckIcon, FilePenIcon } from 'lucide-react';
-import { type SubmitEvent, useState } from 'react';
+import { Textarea } from '@joinbud/ui/textarea';
+import { CalendarClockIcon, CircleCheckIcon, FilePenIcon } from 'lucide-react';
+import { type SubmitEvent, useEffect, useId, useState } from 'react';
 import { Projects, Session, useLoad } from './api.ts';
 import {
   Ask,
@@ -27,7 +30,9 @@ import {
   nameLink,
   Problem,
   Show,
+  Tabs,
   useAction,
+  useOlder,
   Warn,
 } from './kit.tsx';
 import { navigate } from './navigate.ts';
@@ -46,6 +51,9 @@ const effects = {
 
 const exact = (policy: PolicyChange['before']) =>
   policy ? [JSON.stringify(policy, null, 2)] : ['Nothing'];
+
+/** What a change request is called. */
+export const nameOf = ({ title, id }: Draft) => title ?? `Change request ${id.slice(0, 8)}`;
 
 /** What changes for each feature, in sentences. */
 export function Changes({ changes }: { changes: readonly PolicyChange[] }) {
@@ -91,67 +99,232 @@ function state(draft: Draft, scope: Scope): string {
   return `${draft.approvals.length} of ${scope.approvals} approvals`;
 }
 
-export function Drafts() {
+type Shown = Draft & { readonly closedAtMs?: number | null };
+
+function RequestTable({ list, label }: { list: readonly Shown[]; label: string }) {
   const scope = useScope();
-  const { client, href, content } = scope;
+  const { href, content } = scope;
+  return (
+    <Card className="py-0">
+      <Table aria-label={label}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Change request</TableHead>
+            <TableHead className="max-md:hidden">Authors</TableHead>
+            <TableHead>State</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.map((draft) => {
+            const old = draft.status === 'open' && outdated(draft, scope);
+            return (
+              <TableRow key={draft.id}>
+                <TableCell className="whitespace-normal">
+                  <RouterLink
+                    className={nameLink}
+                    href={href(`change-requests/${encodeURIComponent(draft.id)}`)}
+                  >
+                    {nameOf(draft)}
+                  </RouterLink>
+                  <Muted>
+                    {draft.status !== 'open'
+                      ? draft.description
+                      : old
+                        ? 'Something was published since it was made.'
+                        : diffPolicies(content, draft.content)
+                            .map(({ feature }) => feature)
+                            .join(', ') || 'No changes'}
+                  </Muted>
+                </TableCell>
+                <TableCell className="whitespace-normal text-muted-foreground max-md:hidden">
+                  {draft.authors.join(', ')}
+                </TableCell>
+                <TableCell className="max-sm:whitespace-normal">
+                  {draft.status === 'open' ? (
+                    <Badge variant={old ? 'warning' : 'secondary'}>{state(draft, scope)}</Badge>
+                  ) : (
+                    <>
+                      <Badge variant="secondary">
+                        {draft.status === 'published' ? 'Published' : 'Closed'}
+                      </Badge>
+                      {draft.closedAtMs && <Muted className="mt-1">{time(draft.closedAtMs)}</Muted>}
+                    </>
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+function RequestTabs() {
+  const { href } = useScope();
+  return (
+    <Tabs
+      label="Change requests"
+      tabs={[
+        [href('change-requests'), 'Open'],
+        [href('scheduled'), 'Scheduled'],
+        [href('change-requests/closed'), 'Closed'],
+      ]}
+    />
+  );
+}
+
+export function Drafts() {
+  const { client, href } = useScope();
   const drafts = useLoad(href('drafts'), () => client.drafts());
   return (
     <>
-      <PageHeader>Drafts</PageHeader>
+      <PageHeader description="Changes that wait for an approval or for somebody to publish them.">
+        Change requests
+      </PageHeader>
+      <RequestTabs />
       <Show loaded={drafts}>
-        {(list) =>
-          list.length === 0 ? (
-            <Nothing icon={<FilePenIcon />} title="No open drafts">
+        {(all) => {
+          const list = all.filter(({ schedule }) => !schedule);
+          return list.length === 0 ? (
+            <Nothing icon={<FilePenIcon />} title="No open change requests">
               <p>Change the rules of a feature to start one.</p>
               <RouterLink href={href('')}>Features</RouterLink>
             </Nothing>
           ) : (
-            <Card className="py-0">
-              <Table aria-label="Drafts">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Draft</TableHead>
-                    <TableHead className="max-md:hidden">Authors</TableHead>
-                    <TableHead>State</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {list.map((draft) => (
-                    <TableRow key={draft.id}>
-                      <TableCell className="whitespace-normal">
-                        <RouterLink
-                          className={nameLink}
-                          href={href(`drafts/${encodeURIComponent(draft.id)}`)}
-                        >
-                          Draft {draft.id.slice(0, 8)}
-                        </RouterLink>
-                        <Muted>
-                          {outdated(draft, scope)
-                            ? 'Something was published since it was made.'
-                            : diffPolicies(content, draft.content)
-                                .map(({ feature }) => feature)
-                                .join(', ') || 'No changes'}
-                        </Muted>
-                      </TableCell>
-                      <TableCell className="whitespace-normal text-muted-foreground max-md:hidden">
-                        {draft.authors.join(', ')}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={outdated(draft, scope) ? 'warning' : 'secondary'}>
-                          {state(draft, scope)}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <RequestTable list={list} label="Open change requests" />
+          );
+        }}
+      </Show>
+    </>
+  );
+}
+
+/** What publishes itself, the next one first. */
+export function Scheduled() {
+  const scope = useScope();
+  const { client, href } = scope;
+  const drafts = useLoad(href('drafts'), () => client.drafts());
+  return (
+    <>
+      <PageHeader description="Changes that the server publishes by itself. One that is out of date by then stays open instead.">
+        Scheduled
+      </PageHeader>
+      <RequestTabs />
+      <Show loaded={drafts}>
+        {(all) => {
+          const list = all
+            .flatMap((draft) => (draft.schedule ? [{ draft, plan: draft.schedule }] : []))
+            .sort((a, b) => a.plan.atMs - b.plan.atMs);
+          return list.length === 0 ? (
+            <Nothing icon={<CalendarClockIcon />} title="Nothing is planned">
+              <p>Open an approved change request and choose “Publish later”.</p>
+              <RouterLink href={href('change-requests')}>Change requests</RouterLink>
+            </Nothing>
+          ) : (
+            <Card data-flush className="py-0">
+              <List ordered aria-label="Scheduled">
+                {list.map(({ draft, plan }) => (
+                  <ListItem key={draft.id} className="gap-0.5 text-sm">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <time dateTime={new Date(plan.atMs).toISOString()} className="font-medium">
+                        {time(plan.atMs)}
+                      </time>
+                      {outdated(draft, scope) && <Badge variant="warning">Out of date</Badge>}
+                    </p>
+                    <RouterLink
+                      className={nameLink}
+                      href={href(`change-requests/${encodeURIComponent(draft.id)}`)}
+                    >
+                      {nameOf(draft)}
+                    </RouterLink>
+                    <Muted>
+                      Planned by {plan.by}: {plan.reason}
+                    </Muted>
+                  </ListItem>
+                ))}
+              </List>
             </Card>
+          );
+        }}
+      </Show>
+    </>
+  );
+}
+
+export function ClosedDrafts() {
+  const { project, environment, tenant, href } = useScope();
+  const session = useInject(Session);
+  const places = ['projects', project, 'environments', environment];
+  if (tenant !== undefined) places.push('tenants', tenant);
+  const path = `/${places.map(encodeURIComponent).join('/')}/closed-drafts`;
+  const loaded = useLoad(path, () => session.send<Shown[]>('GET', path));
+  const { older, button } = useOlder<Shown>(({ closedAtMs }) =>
+    session.send('GET', `${path}?before=${closedAtMs ?? 0}`),
+  );
+  return (
+    <>
+      <PageHeader description="What was published, and what was closed without that.">
+        Change requests
+      </PageHeader>
+      <RequestTabs />
+      <Show loaded={loaded}>
+        {(first) =>
+          first.length === 0 ? (
+            <Nothing icon={<FilePenIcon />} title="No closed change requests">
+              <RouterLink href={href('change-requests')}>Open change requests</RouterLink>
+            </Nothing>
+          ) : (
+            <>
+              <RequestTable list={[...first, ...older]} label="Closed change requests" />
+              {button(older.at(-1) ?? first.at(-1), first.length)}
+            </>
           )
         }
       </Show>
     </>
   );
 }
+
+/** Addresses from before change requests had their name. */
+export function MovedDrafts() {
+  const { href } = useScope();
+  const id = useRoute().match.params.draft;
+  const to = href(`change-requests${id === undefined ? '' : `/${encodeURIComponent(id)}`}`);
+  useEffect(() => void navigate(to, { history: 'replace' }), [to]);
+  return null;
+}
+
+/** The title and the reason of a change request. */
+export function AboutFields({ draft }: { draft?: Draft | undefined }) {
+  const id = useId();
+  return (
+    <>
+      <LabelledField id={`${id}-title`} label="Title (optional)">
+        <Input
+          id={`${id}-title`}
+          name="title"
+          defaultValue={draft?.title}
+          maxLength={256}
+          autoComplete="off"
+        />
+      </LabelledField>
+      <LabelledField id={`${id}-why`} label="Description (optional)" hint="For whoever reviews it.">
+        <Textarea
+          id={`${id}-why`}
+          name="description"
+          defaultValue={draft?.description}
+          maxLength={4096}
+          rows={3}
+        />
+      </LabelledField>
+    </>
+  );
+}
+export const readAbout = (data: FormData) => ({
+  title: String(data.get('title') ?? '').trim(),
+  description: String(data.get('description') ?? '').trim(),
+});
 
 function Simulation({ draft }: { draft: Draft }) {
   const { client, manifest, tenant, environment, project } = useScope();
@@ -171,7 +344,7 @@ function Simulation({ draft }: { draft: Draft }) {
   return (
     <Section
       title="Try it"
-      hint="Describe somebody, and see which of their features this draft would change. Nothing is stored."
+      hint="Describe somebody, and see which of their features this change request would change. Nothing is stored."
     >
       <form onSubmit={submit} className="flex flex-col items-start gap-4">
         <PersonFields manifest={manifest} tenants={tenant === undefined ? tenants : null} />
@@ -193,7 +366,7 @@ function Simulation({ draft }: { draft: Draft }) {
                   <TableRow>
                     <TableHead scope="col">Feature</TableHead>
                     <TableHead scope="col">Now</TableHead>
-                    <TableHead scope="col">With this draft</TableHead>
+                    <TableHead scope="col">With this change</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -220,7 +393,7 @@ function Simulation({ draft }: { draft: Draft }) {
   );
 }
 
-/** Saved tests with this draft. They inform the people who review it, and stop nothing. */
+/** Saved tests with this change request. They inform the people who review it, and stop nothing. */
 function SavedTests({ draft }: { draft: Draft }) {
   const { project, environment, tenant, href } = useScope();
   const session = useInject(Session);
@@ -245,7 +418,7 @@ function SavedTests({ draft }: { draft: Draft }) {
   return (
     <Section
       title="Saved tests"
-      hint="They never stop a draft. Look at the ones that fail before you approve or publish."
+      hint="They never stop a change request. Look at the ones that fail before you approve or publish."
     >
       <Show loaded={loaded}>
         {(results) => {
@@ -254,15 +427,15 @@ function SavedTests({ draft }: { draft: Draft }) {
             <>
               <p className={failed.length ? 'text-destructive' : undefined}>
                 {failed.length === 0
-                  ? `${results.length} of ${results.length} pass with this draft.`
-                  : `${failed.length} of ${results.length} fail with this draft.`}
+                  ? `${results.length} of ${results.length} pass with this change.`
+                  : `${failed.length} of ${results.length} fail with this change.`}
               </p>
               {failed.length > 0 && (
                 <ul className="flex flex-col gap-2 text-sm" aria-label="Failing tests">
                   {failed.map(({ name, misses, before }) => (
                     <li key={name}>
                       <span className="font-medium">{name}</span>
-                      {before && <Muted>It fails without this draft too.</Muted>}
+                      {before && <Muted>It fails without this change too.</Muted>}
                       <Misses misses={misses} />
                     </li>
                   ))}
@@ -322,7 +495,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
     <Section title="Review">
       {clash.length > 0 && (
         <Warn>
-          Somebody else changed {clash.join(', ')} too. This draft replaces those changes, so check
+          Somebody else changed {clash.join(', ')} too. This one replaces those changes, so check
           them.
         </Warn>
       )}
@@ -342,8 +515,8 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
       {old ? (
         <>
           <p>
-            Something was published since this draft was made. Bring it up to date before anything
-            else. That keeps what the draft changes and takes everything else from what is
+            Something was published since this was made. Bring it up to date before anything else.
+            That keeps what this change request changes and takes everything else from what is
             published. Approvals are given again.
           </p>
           <Problem error={error} />
@@ -359,7 +532,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
         <p>
           {draft.approvals.length} of {approvals} needed approvals.{' '}
           {can('approve') && wrote && approvals > 0
-            ? 'You wrote part of this draft, so somebody else has to approve it.'
+            ? 'You wrote part of this change request, so somebody else has to approve it.'
             : ''}
           {draft.schedule &&
             ` ${draft.schedule.by} planned it for ${time(draft.schedule.atMs)}: ${draft.schedule.reason}`}
@@ -369,7 +542,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
         {!old && can('approve') && !wrote && !approved && (
           <Ask
             label="Approve"
-            title="Approve this draft"
+            title="Approve this change request"
             reason="Note"
             optional
             tone="default"
@@ -410,7 +583,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
                   })
                 }
               >
-                <p>The draft stays open.</p>
+                <p>The change request stays open.</p>
               </Ask>
             ) : (
               <Ask
@@ -425,21 +598,21 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
                   })
                 }
               >
-                <p>If something else is published before, this draft stays open.</p>
+                <p>If something else is published before, this change request stays open.</p>
               </Ask>
             )}
           </>
         )}
         {can('draft') && (
           <Ask
-            label="Archive"
-            title="Archive this draft"
+            label="Close"
+            title="Close this change request"
             reason={null}
             tone="destructive"
             act={() =>
               acting(async () => {
                 await client.archiveDraft(id);
-                await navigate(href('drafts'));
+                await navigate(href('change-requests'));
               })
             }
           >
@@ -455,47 +628,76 @@ export function DraftPage() {
   const { client, content, href, can } = useScope();
   const id = useRoute().match.params.draft ?? '';
   const loaded = useLoad(href(`drafts/${id}`), async () => {
-    const [draft, { issues }] = await Promise.all([client.draft(id), client.validate(id)]);
-    return { draft, issues };
+    const draft = await client.draft(id);
+    if (draft.status === 'open')
+      return { draft, issues: (await client.validate(id)).issues, base: undefined };
+    // A closed one is shown against what it was made for.
+    const base = draft.base ? (await client.revision(draft.base)).content : {};
+    return { draft, issues: [], base };
   });
+  const { value } = loaded;
+  const edit = value?.draft.status === 'open' && can('draft') && (
+    <Ask
+      label="Edit title"
+      title="Title and description"
+      reason={null}
+      extra={<AboutFields draft={value.draft} />}
+      act={async (_, data) => {
+        const { digest, content, base } = value.draft;
+        await client.updateDraft(id, digest, content, base, readAbout(data));
+        await loaded.reload();
+      }}
+    >
+      {value.draft.approvals.length > 0 && <p>Approvals are given again after this.</p>}
+    </Ask>
+  );
   return (
     <>
-      <PageHeader>Draft {id.slice(0, 8)}</PageHeader>
+      <PageHeader actions={edit}>{value ? nameOf(value.draft) : 'Change request'}</PageHeader>
       <Show loaded={loaded}>
-        {({ draft, issues }) => {
+        {({ draft, issues, base = content }) => {
           // From the content whose digest is approved, not from another answer of the server.
-          const changes = diffPolicies(content, draft.content);
+          const changes = diffPolicies(base, draft.content);
           return (
             <>
-              <Muted>
-                By {draft.authors.join(', ')}. {draft.status === 'published' && 'It was published.'}
-                {draft.status === 'archived' && 'It was archived.'}
-              </Muted>
+              <div className="flex flex-col gap-2">
+                <Muted>
+                  By {draft.authors.join(', ')}.{' '}
+                  {draft.status === 'published' && 'It was published.'}
+                  {draft.status === 'archived' && 'It was closed without being published.'}
+                </Muted>
+                {draft.description && (
+                  <p className="text-sm whitespace-pre-wrap">{draft.description}</p>
+                )}
+              </div>
               {issues.length > 0 && (
                 <Warn>
                   <p>These rules do not fit the definitions, so they cannot be published.</p>
                   <Issues issues={issues} />
                 </Warn>
               )}
+              <Section title="Changes">
+                <Changes changes={changes} />
+                {draft.status === 'open' && can('draft') && (
+                  <ul
+                    className="flex flex-wrap gap-2 empty:hidden"
+                    aria-label="Edit in this change request"
+                  >
+                    {changes.map(({ feature }) => (
+                      <li key={feature}>
+                        <RouterLink
+                          className={buttonVariants({ variant: 'outline' })}
+                          href={href(`features/${encodeURIComponent(feature)}`, { draft: id })}
+                        >
+                          Edit {feature}
+                        </RouterLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Section>
               {draft.status === 'open' && (
                 <>
-                  <Section title="Changes">
-                    <Changes changes={changes} />
-                    {can('draft') && (
-                      <ul className="flex flex-wrap gap-2" aria-label="Edit in this draft">
-                        {changes.map(({ feature }) => (
-                          <li key={feature}>
-                            <RouterLink
-                              className={buttonVariants({ variant: 'outline' })}
-                              href={href(`features/${encodeURIComponent(feature)}`, { draft: id })}
-                            >
-                              Edit {feature}
-                            </RouterLink>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </Section>
                   {issues.length === 0 && <SavedTests draft={draft} />}
                   <Review draft={draft} reload={loaded.reload} />
                   {can('simulate') && <Simulation draft={draft} />}

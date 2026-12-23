@@ -15,13 +15,16 @@ import { createRoot } from 'react-dom/client';
 import { Account, Entrance, SignIn, UseLink } from './access.tsx';
 import { Session } from './api.ts';
 import { Attributes } from './attributes.tsx';
+import { Audit, ProjectAudit } from './audit.tsx';
+import { Compare, CompareFeature, ComparePeople } from './compare.tsx';
 import { DefinitionPage } from './definition.tsx';
-import { DraftPage, Drafts } from './drafts.tsx';
+import { ClosedDrafts, DraftPage, Drafts, MovedDrafts, Scheduled } from './drafts.tsx';
 import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
-import { Audit, History } from './history.tsx';
+import { History } from './history.tsx';
 import { Problem } from './kit.tsx';
 import { LabsPage } from './labs.tsx';
+import { Lifecycle } from './lifecycle.tsx';
 import { provideNavigation } from './navigate.ts';
 import { ProjectPage, TenantPage } from './overview.tsx';
 import { Journal, Keys, People } from './people.tsx';
@@ -60,6 +63,11 @@ const routes = defineRoutes([
       { id: 'relations', path: 'p/:project/relations', component: Relations },
       { id: 'visibility', path: 'p/:project/visibility', component: Visibility },
       { id: 'test', path: 'p/:project/test', component: TestPage },
+      { id: 'lifecycle', path: 'p/:project/lifecycle', component: Lifecycle },
+      { id: 'compare', path: 'p/:project/compare', component: Compare },
+      { id: 'compare-feature', path: 'p/:project/compare/feature', component: CompareFeature },
+      { id: 'compare-people', path: 'p/:project/compare/people', component: ComparePeople },
+      { id: 'project-audit', path: 'p/:project/audit', component: ProjectAudit },
       { id: 'settings', path: 'p/:project/settings', component: ProjectSettings },
       {
         id: 'scope',
@@ -68,8 +76,12 @@ const routes = defineRoutes([
         children: [
           { id: 'features', path: '', component: scoped(Features) },
           { id: 'feature', path: 'features/:feature', component: scoped(Feature) },
-          { id: 'drafts', path: 'drafts', component: scoped(Drafts) },
-          { id: 'draft', path: 'drafts/:draft', component: scoped(DraftPage) },
+          { id: 'drafts', path: 'change-requests', component: scoped(Drafts) },
+          { id: 'closed', path: 'change-requests/closed', component: scoped(ClosedDrafts) },
+          { id: 'draft', path: 'change-requests/:draft', component: scoped(DraftPage) },
+          { id: 'scheduled', path: 'scheduled', component: scoped(Scheduled) },
+          { id: 'old-drafts', path: 'drafts', component: scoped(MovedDrafts) },
+          { id: 'old-draft', path: 'drafts/:draft', component: scoped(MovedDrafts) },
           { id: 'history', path: 'history', component: scoped(History) },
           { id: 'audit', path: 'audit', component: scoped(Audit) },
         ],

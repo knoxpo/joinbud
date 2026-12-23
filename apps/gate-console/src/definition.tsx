@@ -33,7 +33,7 @@ import {
 } from './policy.ts';
 import { type Stored, useDefinitions, useProject, Warning } from './project.tsx';
 import { projectHref } from './scope.tsx';
-import { visibilities } from './words.ts';
+import { permanent, visibilities } from './words.ts';
 
 const text = () => field<string>();
 
@@ -55,6 +55,7 @@ interface DefinitionForm {
   review: string;
   purpose: readonly string[];
   tags: readonly string[];
+  permanent: boolean;
   links: string;
   capabilities: readonly string[];
   /** Capabilities of single variants. */
@@ -99,6 +100,7 @@ const definitionStructure = group({
   review: text(),
   purpose: field<readonly string[]>(),
   tags: texts(),
+  permanent: field<boolean>(),
   links: text(),
   capabilities: texts(),
   needs: array(group({ variant: text(), capabilities: texts() })),
@@ -169,7 +171,8 @@ export function definitionForm(
     })),
     review: timeText(definition.reviewAtMs),
     purpose: definition.purpose ?? [],
-    tags: definition.tags ?? [],
+    tags: (definition.tags ?? []).filter((tag) => tag !== permanent),
+    permanent: definition.tags?.includes(permanent) ?? false,
     links: (definition.links ?? []).join('\n'),
     capabilities: definition.requiredCapabilities ?? [],
     needs: Object.entries(metadata).flatMap(([variant, { requiredCapabilities = [] }]) =>
@@ -314,7 +317,8 @@ export function readDefinition(
     if (!needed) throw new InputError(['requires', i, 'feature'], 'Choose a feature.');
     return { feature, equals: readValue(needed, equals, ['requires', i, 'equals']) };
   });
-  const [tags, capabilities] = [input.tags, input.capabilities];
+  const tags = [...new Set([...input.tags, ...(input.permanent ? [permanent] : [])])];
+  const { capabilities } = input;
   const links = input.links.split(/\s+/).filter(Boolean);
   // Fields that the form does not show stay as they are.
   const {
@@ -847,13 +851,18 @@ function DefinitionEditor({
             />
           </FieldGrid>
         </Disclosure>
+        <CheckField
+          node={fields.permanent}
+          label="It stays for good"
+          hint="Lifecycle never asks to remove it. For example a kill switch, or something people pay for."
+        />
         <Disclosure title="Purpose, tags and links">
           <FieldGroup>
             <PurposeField node={fields.purpose} />
             <TagsField
               node={fields.tags}
               label="Tags"
-              known={used(features, ({ tags = [] }) => tags)}
+              known={used(features, ({ tags = [] }) => tags.filter((tag) => tag !== permanent))}
             />
             <AreaField node={fields.links} label="Links, one on each line" rows={2} />
           </FieldGroup>

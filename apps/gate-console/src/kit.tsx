@@ -1,6 +1,7 @@
 import type { FormActions } from '@joinbud/forms';
 import { handleSubmit } from '@joinbud/forms/react';
 import { useSignalValue } from '@joinbud/react';
+import { RouterLink } from '@joinbud/react/router';
 import { Alert, AlertDescription } from '@joinbud/ui/alert';
 import { Button } from '@joinbud/ui/button';
 import {
@@ -100,6 +101,39 @@ export const Nothing = ({
   </Empty>
 );
 
+/** Pages that belong together. Each has an address, so the tabs are links. */
+export const Tabs = ({
+  label,
+  tabs,
+}: {
+  label: string;
+  tabs: readonly (readonly [href: string, name: string])[];
+}) => (
+  <nav aria-label={label} className="-mt-3 flex gap-1 border-b">
+    {tabs.map(([href, name]) => (
+      <RouterLink
+        key={href}
+        href={href}
+        // Also when the address has more after a question mark.
+        {...(location.pathname === new URL(href, location.href).pathname
+          ? { 'aria-current': 'page' as const }
+          : {})}
+        className="-mb-px rounded-t-md border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+      >
+        {name}
+      </RouterLink>
+    ))}
+  </nav>
+);
+
+/** Gives the browser a file to save. */
+export function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  Object.assign(document.createElement('a'), { href: url, download: name }).click();
+  // After the browser has taken it.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** Something that went wrong, or needs attention. */
 export const Warn = ({ children }: { children: ReactNode }) => (
   <Alert variant="destructive" className="border-destructive/30 bg-destructive-muted">
@@ -146,6 +180,35 @@ export function useAction() {
     }
   };
   return { busy, error, run, clear: () => setError(undefined) };
+}
+
+/** Loads older pages on demand. */
+export function useOlder<T>(more: (last: T) => Promise<readonly T[]>) {
+  const [older, setOlder] = useState<readonly T[]>([]);
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useAction();
+  const button = (last: T | undefined, first: number) => (
+    <>
+      <Problem error={error} />
+      {last !== undefined && !done && first >= 100 && (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const page = await more(last);
+              setDone(page.length < 100);
+              setOlder([...older, ...page]);
+            })
+          }
+        >
+          Show older
+        </Button>
+      )}
+    </>
+  );
+  return { older, button };
 }
 
 /** Closes the panel that a form is in. */

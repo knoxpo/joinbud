@@ -127,7 +127,7 @@ function ProjectOverview({ project }: { project: Project }) {
               <li>
                 <Card>
                   <CardContent>
-                    <Figure label="Open drafts">
+                    <Figure label="Open change requests">
                       {known.reduce((all, { drafts }) => all + drafts, 0)}
                     </Figure>
                   </CardContent>
@@ -154,7 +154,7 @@ function ProjectOverview({ project }: { project: Project }) {
                         {!state
                           ? 'You have no role here'
                           : [
-                              counted(state.drafts, 'open draft'),
+                              counted(state.drafts, 'open change request'),
                               state.clients === 0
                                 ? 'no application reported lately'
                                 : `${state.current} of ${counted(state.clients, 'application')} up to date`,
@@ -225,7 +225,7 @@ function TenantOverview({ project, tenant }: { project: Project; tenant: string 
                                 own.length === 0
                                   ? 'The rules of the project apply'
                                   : `Own rules for ${own.join(', ')}`
-                              }, ${counted(state.drafts, 'open draft')}`}
+                              }, ${counted(state.drafts, 'open change request')}`}
                         </Muted>
                       </div>
                     </ListItem>

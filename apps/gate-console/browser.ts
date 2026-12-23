@@ -303,11 +303,11 @@ try {
   await title(ann, 'checkout.express');
   await button(ann, 'Add rule').click();
   await ann.getByLabel('Percent', { exact: true }).fill('140');
-  await button(ann, 'Save as a draft').click();
+  await button(ann, 'Save as a change request').click();
   await ann.getByText('Enter a percentage from 0 to 100.').waitFor();
   await ann.getByLabel('Percent', { exact: true }).fill('40');
   await look(ann, 'feature');
-  await button(ann, 'Save as a draft').click();
+  await button(ann, 'Save as a change request').click();
   await ann.getByText('40% of users: on').waitFor();
   await ann.getByText('so somebody else has to approve it').waitFor();
   for (const name of ['Approve', 'Publish'])
@@ -321,13 +321,13 @@ try {
   await look(ann, 'draft');
 
   // The review. The author changes the draft meanwhile, which the approval must not cover.
-  await scopePage(ben, 'production', 'Drafts');
+  await scopePage(ben, 'production', 'Change requests');
   await look(ben, 'drafts');
-  await ben.getByRole('link', { name: /^Draft / }).click();
+  await ben.getByRole('link', { name: /^Change request / }).click();
   await ben.getByText('40% of users: on').waitFor();
   await link(ann, 'Edit checkout.express').click();
   await ann.getByLabel('Percent', { exact: true }).fill('50');
-  await button(ann, 'Save in the draft').click();
+  await button(ann, 'Save in the change request').click();
   await ann.getByText('50% of users: on').waitFor();
   await button(ben, 'Approve').click();
   await ben.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
@@ -392,14 +392,14 @@ try {
   await title(ann, 'Features in acme');
   await link(ann, 'checkout.express').click();
   await choose(ann, 'Who gets what', 'Nobody in this tenant has it');
-  await button(ann, 'Save as a draft').click();
+  await button(ann, 'Save as a change request').click();
   await ann.getByText('Denied to this tenant').waitFor();
   await look(ann, 'tenant-draft');
 
   // Definitions from code, and two drafts at the same time, where nobody has to approve.
   await sidebar(ann).getByRole('link', { name: 'Back to acme' }).click();
   await title(ann, 'acme');
-  await main(ann).getByText('The rules of the project apply, 1 open draft').waitFor();
+  await main(ann).getByText('The rules of the project apply, 1 open change request').waitFor();
   await look(ann, 'tenant');
   await main(ann).getByRole('link', { name: 'production' }).click();
   await title(ann, 'Features in acme');
@@ -446,7 +446,7 @@ try {
     await scopePage(ann, 'development');
     await link(ann, feature).click();
     await choose(ann, 'Who gets what', 'Everyone gets the same value');
-    await button(ann, 'Save as a draft').click();
+    await button(ann, 'Save as a change request').click();
     await ann.getByText('Everyone gets on').waitFor();
     drafts.push(ann.url());
   }
@@ -529,7 +529,7 @@ try {
     .fill('pro');
   await ann.getByLabel('Percent', { exact: true }).fill('100');
   await look(ann, 'condition');
-  await button(ann, 'Save as a draft').click();
+  await button(ann, 'Save as a change request').click();
   await decide(ann, 'Publish', 'Only for pro');
   await title(ann, 'History of development');
   await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
@@ -684,8 +684,8 @@ try {
     .getByRole('group', { name: /^Who is meant/ })
     .getByLabel('Value', { exact: true })
     .fill('team');
-  await button(ann, 'Save as a draft').click();
-  await ann.getByText('1 of 1 fail with this draft.').waitFor();
+  await button(ann, 'Save as a change request').click();
+  await ann.getByText('1 of 1 fail with this change.').waitFor();
   await ann.getByText('search.new is off, and should be on').waitFor();
   await ann.getByLabel('User', { exact: true }).fill('customer-1');
   await ann.getByLabel('plan', { exact: true }).fill('pro');
@@ -699,7 +699,7 @@ try {
   await look(ann, 'failing-test');
   const broken = ann.url();
   await ann.goto(testing);
-  await choose(ann, 'Compare with', /^Draft /);
+  await choose(ann, 'Compare with', /^Change request /);
   await button(ann, 'Try Pro gets the search').click();
   await search.getByText('Different').waitFor();
   assert.match(
@@ -720,7 +720,110 @@ try {
   await ann.getByText('1 of 1 fail with what is published.').waitFor();
   await scopePage(ann, 'development');
 
-  // The logs.
+  // Where nobody has to approve, a change is planned as it is saved.
+  await link(ann, 'search.new').click();
+  await ann.getByLabel('Title (optional)').fill('Search for everybody');
+  await ann.getByLabel('Description (optional)').fill('Support is ready');
+  await choose(ann, 'Who gets what', 'Everyone gets the same value');
+  await button(ann, 'Publish it by itself (optional)').press('Enter');
+  await ann.waitForFunction(() => document.activeElement?.ariaLabel?.startsWith('Today'));
+  await ann.keyboard.press('ArrowDown');
+  await ann.waitForFunction(() => /\d{4}$/.test(document.activeElement?.ariaLabel ?? ''));
+  await ann.waitForFunction(() => !document.activeElement?.ariaLabel?.startsWith('Today'));
+  await ann.keyboard.press('Enter');
+  await button(ann, 'Done').click();
+  await ann.getByRole('button', { name: /^Publish it by itself .*: / }).waitFor();
+  await look(ann, 'plan');
+  await button(ann, 'Save and plan').click();
+  await title(ann, 'Search for everybody');
+  await ann.getByText('Support is ready').waitFor();
+  await ann.getByText('ann planned it for').waitFor();
+  await sidebar(ann).getByRole('link', { name: 'Scheduled 1 waiting' }).click();
+  await title(ann, 'Scheduled');
+  await ann
+    .getByRole('list', { name: 'Scheduled' })
+    .getByRole('link', { name: 'Search for everybody' })
+    .waitFor();
+  await look(ann, 'scheduled');
+  // Addresses from before still open the same pages.
+  await ann.goto(ann.url().replace('scheduled', 'drafts'));
+  await title(ann, 'Change requests');
+  assert(ann.url().endsWith('/change-requests'));
+
+  // What differs between two environments, and a copy that somebody still has to approve.
+  await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Compare' }).click();
+  await title(ann, 'Compare');
+  await ann.getByRole('heading', { name: '2 features with other rules' }).waitFor();
+  await look(ann, 'compare-environments');
+  await button(ann, 'Copy search.new to production').click();
+  await title(ann, 'Copy search.new from development');
+  await button(ann, 'Edit title').click();
+  await ann.getByRole('dialog').getByLabel('Title (optional)').fill('Search in production');
+  await ann.getByRole('dialog').getByRole('button', { name: 'Edit title' }).click();
+  await title(ann, 'Search in production');
+  await decide(ann, 'Close');
+  await title(ann, 'Change requests');
+  await main(ann).getByRole('link', { name: 'Closed', exact: true }).click();
+  await ann.getByRole('table', { name: 'Closed change requests' }).waitFor();
+  await look(ann, 'closed');
+  await link(ann, 'Search in production').click();
+  await ann.getByText('It was closed without being published.').waitFor();
+  await main(ann).getByRole('link', { name: 'search.new' }).waitFor();
+  await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Compare' }).click();
+  const comparing = main(ann).getByRole('navigation', { name: 'Compare' });
+  await comparing.getByRole('link', { name: 'One feature' }).click();
+  await choose(ann, 'Feature', 'search.new');
+  await ann.getByText('Its rules are not the same everywhere.').waitFor();
+  await comparing.locator('[aria-current=page]', { hasText: 'One feature' }).waitFor();
+  await look(ann, 'compare-feature');
+  await comparing.getByRole('link', { name: 'People' }).click();
+  const [one, two] = ['First person', 'Second person'].map((name) =>
+    ann.getByRole('form', { name }),
+  );
+  await one?.getByLabel('User', { exact: true }).fill('customer-1');
+  await one?.getByLabel('plan', { exact: true }).fill('team');
+  await two?.getByLabel('User', { exact: true }).fill('customer-1');
+  await button(ann, 'Compare').click();
+  await got
+    .filter({ has: link(ann, 'search.new') })
+    .getByText('Different')
+    .waitFor();
+  await look(ann, 'compare-people');
+
+  // Which features can go, and which are meant to stay.
+  await sidebar(ann).getByRole('link', { name: 'Lifecycle' }).click();
+  await title(ann, 'Lifecycle');
+  await ann.getByRole('list', { name: 'Live' }).getByRole('link', { name: 'search.new' }).waitFor();
+  await ann.getByRole('list', { name: 'New' }).getByRole('link', { name: 'assistant' }).click();
+  await ann.getByRole('checkbox', { name: 'It stays for good' }).check();
+  await button(ann, 'Save feature').click();
+  await title(ann, 'Features');
+  await sidebar(ann).getByRole('link', { name: 'Lifecycle' }).click();
+  await ann.getByRole('list', { name: 'Permanent' }).waitFor();
+  await look(ann, 'lifecycle');
+
+  // The logs. The one of the project has every environment, and can be narrowed and saved.
+  await sidebar(ann).getByRole('link', { name: 'Audit log' }).click();
+  await title(ann, 'Audit log');
+  const entries = ann.getByRole('list', { name: 'Audit log' }).getByRole('listitem');
+  await entries.getByText('acme in production').first().waitFor();
+  const everything = await entries.count();
+  await button(ann, 'Filter').click();
+  await choose(ann, 'What', 'switched off');
+  await ann.getByLabel('Feature', { exact: true }).fill('checkout.express');
+  await button(ann, 'Show').click();
+  await button(ann, 'Filter (2)').waitFor();
+  await entries.getByText('Payments fail').waitFor();
+  assert(everything > 10 && (await entries.count()) === 1, 'only the kill switch is left');
+  await look(ann, 'project-audit');
+  const table = ann.waitForEvent('download');
+  await button(ann, 'Export CSV').click();
+  const saved = (await readFile(await (await table).path(), 'utf8')).split('\r\n');
+  assert.equal(saved.length, 3, 'a heading, one entry and the end');
+  assert.match(saved[1] ?? '', /,ann,emergency\.kill,checkout\.express,production,/);
+  await scopePage(ann, 'development');
   await choose(ann, 'Switch environment', 'production');
   await title(ann, 'Features in production');
   await sidebar(ann).getByRole('link', { name: 'Audit log' }).click();

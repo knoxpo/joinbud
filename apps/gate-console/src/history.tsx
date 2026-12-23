@@ -1,47 +1,15 @@
 import { diffPolicies } from '@joinbud/gate/analysis';
-import type { AuditEntry, Revision } from '@joinbud/gate-server/control';
+import type { Revision } from '@joinbud/gate-server/control';
 import { Badge } from '@joinbud/ui/badge';
 import { Button } from '@joinbud/ui/button';
-import { Card } from '@joinbud/ui/card';
 import { Disclosure, List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import { Progress } from '@joinbud/ui/progress';
-import { RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
-import { useState } from 'react';
+import { RefreshCwIcon } from 'lucide-react';
 import { useLoad } from './api.ts';
 import { Changes } from './drafts.tsx';
-import { Ask, Problem, Show, useAction } from './kit.tsx';
+import { Ask, Show, useOlder } from './kit.tsx';
 import { time } from './policy.ts';
 import { useScope } from './scope.tsx';
-import { sayAction } from './words.ts';
-
-/** Loads older pages on demand. */
-function useOlder<T>(more: (last: T) => Promise<readonly T[]>) {
-  const [older, setOlder] = useState<readonly T[]>([]);
-  const [done, setDone] = useState(false);
-  const { busy, error, run } = useAction();
-  const button = (last: T | undefined, first: number) => (
-    <>
-      <Problem error={error} />
-      {last !== undefined && !done && first >= 100 && (
-        <Button
-          variant="outline"
-          className="self-start"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              const page = await more(last);
-              setDone(page.length < 100);
-              setOlder([...older, ...page]);
-            })
-          }
-        >
-          Show older
-        </Button>
-      )}
-    </>
-  );
-  return { older, button };
-}
 
 function Applications() {
   const { client, href } = useScope();
@@ -170,88 +138,6 @@ export function History() {
           }}
         </Show>
       </Section>
-    </>
-  );
-}
-
-const sayEntry = (entry: AuditEntry) =>
-  [
-    sayAction(entry.action),
-    entry.feature,
-    entry.draftId?.slice(0, 8),
-    entry.rollbackOf && `to revision ${entry.rollbackOf}`,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-export function Audit() {
-  const { client, href, can, newest } = useScope();
-  const allowed = can('audit');
-  const loaded = useLoad(`${href('audit')} ${newest?.revision}`, async () =>
-    allowed ? [...(await client.audit())].reverse() : [],
-  );
-  // The interface reads forward, so a page of older entries starts 100 before the last one shown.
-  const { older, button } = useOlder<AuditEntry>(async ({ seq }) => {
-    const page = await client.audit(Math.max(0, seq - 101));
-    return page.filter((entry) => entry.seq < seq).reverse();
-  });
-  const [result, setResult] = useState<string>();
-  const { busy, error, run } = useAction();
-  const verify = () =>
-    run(async () => {
-      const check = await client.verifyAudit();
-      setResult(
-        check.ok
-          ? `All ${check.length} entries are intact. Hash of the last one: ${check.hash}`
-          : `The log was changed. Entry ${check.seq} is missing or does not match.`,
-      );
-    });
-  return (
-    <>
-      <PageHeader
-        actions={
-          allowed && (
-            <Button variant="outline" disabled={busy} onClick={verify}>
-              <ShieldCheckIcon />
-              Verify the log
-            </Button>
-          )
-        }
-      >
-        Audit log
-      </PageHeader>
-      {!allowed && <p>You do not have permission to read the audit log.</p>}
-      <Problem error={error} />
-      <p role="status" className="font-mono text-xs empty:hidden">
-        {result}
-      </p>
-      <Show loaded={loaded}>
-        {(first) => (
-          <>
-            <Card data-flush className="py-0">
-              <List ordered aria-label="Audit log">
-                {[...first, ...older].map((entry) => (
-                  <ListItem key={entry.seq} className="gap-0.5 text-sm">
-                    <p>
-                      <strong>{entry.actor}</strong> {sayEntry(entry)}
-                      {entry.revision && `, revision ${entry.revision}`}
-                      {entry.outcome === 'failed' && (
-                        <span className="text-destructive"> It failed.</span>
-                      )}
-                    </p>
-                    {entry.reason && <p>{entry.reason}</p>}
-                    <Muted>
-                      {entry.seq}.{' '}
-                      <time dateTime={new Date(entry.atMs).toISOString()}>{time(entry.atMs)}</time>
-                    </Muted>
-                  </ListItem>
-                ))}
-              </List>
-            </Card>
-            {button(older.at(-1) ?? first.at(-1), first.length)}
-          </>
-        )}
-      </Show>
     </>
   );
 }

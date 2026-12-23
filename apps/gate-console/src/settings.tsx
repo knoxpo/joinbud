@@ -5,7 +5,7 @@ import { parseManifest } from '@joinbud/gate/schema';
 import { useInject } from '@joinbud/react';
 import { RouterLink } from '@joinbud/react/router';
 import { Button, buttonVariants } from '@joinbud/ui/button';
-import { AreaField, LabelledField, SelectField } from '@joinbud/ui/form-fields';
+import { AreaField, LabelledField, SelectField, TextField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import {
   Actions,
@@ -23,7 +23,7 @@ import { DownloadIcon, LayersIcon, UserIcon } from 'lucide-react';
 import { useState } from 'react';
 import { type Person, type Project, Session, useLoad } from './api.ts';
 import { own } from './feature.tsx';
-import { Difference, Form, Problem, reading, Show, useAction, useForm } from './kit.tsx';
+import { Difference, download, Form, Problem, reading, Show, useAction, useForm } from './kit.tsx';
 import { sayRole } from './people.tsx';
 import { InputError } from './policy.ts';
 import {
@@ -44,7 +44,7 @@ const access = {
 
 /** For administrators, who also see the names of all people. */
 function General({
-  project: { name, owner, open },
+  project: { name, owner, open, staleDays },
   people,
   reload,
 }: {
@@ -56,10 +56,19 @@ function General({
   const [saved, setSaved] = useState(false);
   const model = useForm(() =>
     form({
-      structure: group({ owner: text(), access: text() }),
-      initialValue: () => ({ owner: owner ?? '', access: open ? 'open' : 'closed' }),
+      structure: group({ owner: text(), access: text(), days: text() }),
+      initialValue: () => ({
+        owner: owner ?? '',
+        access: open ? 'open' : 'closed',
+        days: String(staleDays),
+      }),
       mode: 'submit',
-      schema: reading((input: { owner: string; access: string }) => input),
+      schema: reading((input: { owner: string; access: string; days: string }) => {
+        const days = Number(input.days);
+        if (!Number.isInteger(days) || days < 1 || days > 3_650)
+          throw new InputError(['days'], 'Enter a whole number from 1 to 3650.');
+        return { ...input, days };
+      }),
     }),
   );
   const names = new Set([
@@ -75,6 +84,7 @@ function General({
         await session.send('PUT', `/admin/projects/${encodeURIComponent(name)}`, {
           owner: next.owner || null,
           open: next.access === 'open',
+          staleDays: next.days,
         });
         await reload();
         setSaved(true);
@@ -92,6 +102,12 @@ function General({
           label="Who can see it"
           hint="Only signed-in people, never the public. Tenants always need a role."
           options={Object.entries(access)}
+        />
+        <TextField
+          node={model.fields.days}
+          label="Days until a feature is stale"
+          hint="Counted from its last change. The page Lifecycle uses it."
+          inputMode="decimal"
         />
       </FieldGrid>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
@@ -255,20 +271,21 @@ function Import({
 }
 
 function Export({ project, definitions }: { project: string; definitions: FeatureManifest }) {
-  const download = () => {
-    const url = URL.createObjectURL(
-      new Blob([`${JSON.stringify(definitions, null, 2)}\n`], { type: 'application/json' }),
-    );
-    Object.assign(document.createElement('a'), { href: url, download: `${project}.json` }).click();
-    // After the browser has taken it.
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  };
   return (
     <Section
       title="Export"
       hint="Features and attributes as JSON, for example to load them where the application is built. Rules are not part of it."
       actions={
-        <Button variant="outline" onClick={download}>
+        <Button
+          variant="outline"
+          onClick={() =>
+            download(
+              `${project}.json`,
+              `${JSON.stringify(definitions, null, 2)}\n`,
+              'application/json',
+            )
+          }
+        >
           <DownloadIcon />
           Download
         </Button>
@@ -298,6 +315,7 @@ export function ProjectSettings() {
                     ...(definitions.value
                       ? [['Identifier in code', definitions.value.definitions.id] as const]
                       : []),
+                    ['Stale after', `${project.staleDays} days without a change`],
                     ...(admin
                       ? []
                       : ([

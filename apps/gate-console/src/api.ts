@@ -23,6 +23,8 @@ export interface Project {
   readonly owner: string | null;
   /** Whether everybody with an account may read it. */
   readonly open: boolean;
+  /** Days without a change after which a feature is stale. */
+  readonly staleDays: number;
   /** Whether this person may change the definitions. */
   readonly defines: boolean;
 }
