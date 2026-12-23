@@ -8,15 +8,17 @@ It is the Gate component of the [JoinBud CLI](../cli/index.md). Install the CLI 
 
 ::pm add @joinbud/gate
 
-The project needs no other JoinBud package. `joinbud gate` runs the commands inside the project's own `@joinbud/gate`, so they follow exactly the rules of the version your application uses. It looks for the package in the current directory and those above it.
+The project needs no other JoinBud package. `joinbud gate` runs its commands inside the project's own `@joinbud/gate`, so they follow exactly the rules of the version your application uses. It looks for the package in the current directory and those above it.
 
 The commands need Node 18.20 or later on your `PATH`. Without Node, they run in Bun.
+
+[`joinbud gate init`](../cli/gate.md#set-up-a-project) writes the first definitions and a first draft into the current directory. It is the only command that works before `@joinbud/gate` is installed.
 
 `joinbud gate --help` lists the commands, and `joinbud gate <command> --help` explains the options of one.
 
 ## Files
 
-**A manifest** contains your [definitions](definitions.md). It is a `.json` file, or a `.ts`, `.js` or `.mjs` module that exports the result of `defineFeatures` as `definitions` or as its default export.
+**A manifest** contains your [definitions](definitions.md). It is a `.json` file, or a `.ts`, `.mts`, `.js` or `.mjs` module that exports the result of `defineFeatures` as `definitions` or as its default export.
 
 > Loading a module runs its code, with your permissions. Use only modules you trust, or a JSON manifest made with `generate`.
 

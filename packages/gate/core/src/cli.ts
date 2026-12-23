@@ -62,8 +62,8 @@ function valid<T>(result: Validation<T>, what: string): T {
 async function manifestFrom(file: string): Promise<FeatureManifest> {
   const type = extname(file);
   if (type === '.json') return valid(parseManifest(present(readText(file), file)), file);
-  if (!['.ts', '.js', '.mjs'].includes(type))
-    throw new Refusal(`${file} must end in .json, .ts, .js or .mjs`, [], 2);
+  if (!['.ts', '.mts', '.js', '.mjs'].includes(type))
+    throw new Refusal(`${file} must end in .json, .ts, .mts, .js or .mjs`, [], 2);
   let module: { definitions?: unknown; default?: unknown };
   try {
     module = await import(pathToFileURL(resolve(file)).href);

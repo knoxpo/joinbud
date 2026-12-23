@@ -255,7 +255,13 @@ pub(crate) const COMPONENTS: &[Component] = &[
         name: "gate",
         about: "Feature flag configuration files",
         // `gate::tests` compares these usage lines with the TypeScript that runs them.
+        // Only `init` is native.
         commands: &[
+            command(
+                "init",
+                "Add definitions and a first draft to this directory",
+                &[JSON],
+            ),
             command(
                 "validate <manifest> <config>",
                 "Check a configuration against the definitions",

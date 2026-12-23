@@ -13,6 +13,7 @@
     "routes",
     "forms",
     "compute",
+    "gate",
     "---Build and ship---",
     "build",
     "preview",

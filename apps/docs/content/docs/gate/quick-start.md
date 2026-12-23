@@ -6,6 +6,8 @@ This page defines two features, reads them, and then turns them on for some peop
 
 ::pm add @joinbud/gate
 
+With the [JoinBud CLI](../cli/gate.md), `joinbud gate init` writes a file for the definitions and a first configuration into your project.
+
 ## 2. Define the features
 
 ::example gate-quick-start#define

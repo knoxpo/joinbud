@@ -149,3 +149,51 @@ fn gate_runs_the_projects_own_package_and_passes_on_its_exit_code() {
         assert_eq!(result.err, "explained\n");
     }
 }
+
+#[test]
+fn gate_init_prepares_a_directory_once_and_needs_nothing_installed() {
+    let dir = Scratch::new("init");
+    let read = |file: &str| std::fs::read_to_string(dir.0.join(file)).expect(file);
+    assert_eq!(joinbud(&dir.0, &["gate", "init", "x"]).code, 2);
+    std::fs::write(
+        dir.0.join("package.json"),
+        r#"{"name":"@acme/shop","type":"module","devDependencies":{"typescript":"6"}}"#,
+    )
+    .expect("write");
+    std::fs::write(dir.0.join("pnpm-lock.yaml"), "").expect("write");
+    let first = joinbud(&dir.0, &["gate", "init"]);
+    assert_eq!((first.code, first.err.as_str()), (0, ""));
+    assert!(
+        first.out.contains("pnpm add @joinbud/gate"),
+        "{}",
+        first.out
+    );
+    assert!(
+        first
+            .out
+            .contains("validate gate/features.ts gate/draft.json")
+    );
+    let draft: serde_json::Value = serde_json::from_str(&read("gate/draft.json")).expect("JSON");
+    assert_eq!(draft["project"], "@acme/shop");
+
+    std::fs::write(dir.0.join("gate/draft.json"), "mine").expect("write");
+    let again = joinbud(&dir.0, &["gate", "init"]);
+    assert_eq!(again.code, 1);
+    assert!(again.err.contains("already exists"), "{}", again.err);
+    assert_eq!(read("gate/draft.json"), "mine");
+
+    let common = dir.0.join("common");
+    std::fs::create_dir(&common).expect("directory");
+    std::fs::write(common.join("package.json"), r#"{"type":"commonjs"}"#).expect("write");
+    std::fs::write(common.join("tsconfig.json"), "{}").expect("write");
+    assert_eq!(joinbud(&common, &["gate", "init"]).code, 0);
+    assert!(common.join("gate/features.mts").is_file());
+
+    // Without TypeScript or a package.json.
+    let plain = dir.0.join("plain");
+    std::fs::create_dir(&plain).expect("directory");
+    let report = joinbud(&plain, &["gate", "init", "--json"]);
+    let report: serde_json::Value = serde_json::from_str(&report.out).expect("JSON");
+    assert_eq!(report["files"][0], "gate/features.mjs");
+    assert!(read("plain/gate/draft.json").contains("\"project\": \"plain\""));
+}

@@ -274,6 +274,7 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/docs/cli/routes': Route,
   '/docs/cli/forms': TextCursorInput,
   '/docs/cli/compute': RustMark,
+  '/docs/cli/gate': GateMark,
   '/docs/cli/build': Hammer,
   '/docs/cli/preview': Eye,
   '/docs/cli/run': MonitorPlay,

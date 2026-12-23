@@ -188,6 +188,8 @@ function gateProject() {
     );
   save('package.json', { name: 'flags', private: true, type: 'module' });
   run([cli, 'gate', 'doctor'], project, /npm install @joinbud\/gate/);
+  // `init` works before anything is installed. Its files are checked after the installation.
+  run([cli, 'gate', 'init'], project);
   run(
     [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', project],
     join(root, 'packages/gate/core'),
@@ -215,6 +217,9 @@ export const definitions = defineFeatures({
     JSON.parse(run([cli, 'gate', ...args, '--json'], project)) as Record<string, unknown>;
   assert.equal(gate('doctor').publishing, true);
   assert.equal(gate('generate', 'features.mjs').id, 'default');
+  const started = ['gate/features.mjs', 'gate/draft.json'];
+  assert.equal(gate('validate', ...started).ok, true);
+  assert.equal(gate('publish', ...started, '--to', 'gate/live.json', '--expect', '0').revision, 1);
   assert.equal(gate('validate', 'features.mjs', 'draft.json').ok, true);
   const publish = ['publish', 'features.mjs', 'draft.json', '--to', 'live.json', '--expect'];
   assert.equal(gate(...publish, '0').revision, 1);

@@ -12,7 +12,7 @@ The `joinbud` executable is the one command line for every JoinBud product. Each
 - [compute](compute.md): check, inspect, build
 # Products that work alone | In any project, with or without the framework
 - [delta](../delta/devtools.md#joinbud-delta-explain): explain
-- [gate](../gate/cli.md): validate, explain, diff, simulate, publish, rollback, stale, doctor, generate
+- [gate](gate.md): init, validate, explain, diff, simulate, publish, rollback, stale, doctor, generate
 ```
 
 ## Help
@@ -74,7 +74,7 @@ A mistyped name gets a suggestion: `joinbud gate valdate` answers `Did you mean 
 | [`joinbud preview`](preview.md)                                       | Serve the web production build                                |
 | [`joinbud native <command>`](../native/cli.md)                        | Run a command with the native target                          |
 | [`joinbud delta explain`](../delta/devtools.md#joinbud-delta-explain) | Find mistakes in Delta code                                   |
-| [`joinbud gate <command>`](../gate/cli.md)                            | Check, compare and publish feature flag configurations        |
+| [`joinbud gate <command>`](gate.md)                                   | Set up feature flags, check and publish configurations        |
 | [`joinbud run`](run.md)                                               | Open the last native build                                    |
 | [`joinbud package --target bun`](package.md)                          | Stage a standalone Bun server for the production build        |
 | [`joinbud server build \| run`](server.md)                            | Build and run the native HTTP server                          |

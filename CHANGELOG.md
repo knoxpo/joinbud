@@ -31,6 +31,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - New: a [self-hosting guide](https://joinbud.knoxpo.com/docs/gate/self-hosting/) from a file to an embedded control plane, with a storage adapter for SQLite as an example. The [comparison](https://joinbud.knoxpo.com/docs/gate/compared/) covers runtimes, data formats and what self-hosting takes, and the [performance page](https://joinbud.knoxpo.com/docs/gate/performance/) has measurements next to the SDKs of GrowthBook, Unleash, Flagsmith and LaunchDarkly.
 - New: `@joinbud/gate-admin`, a typed client for the control plane and a React console.
 - New: `joinbud gate` validates, explains, compares, simulates, publishes and rolls back configuration files, with the rules of the project's own `@joinbud/gate`. See [Command line](https://joinbud.knoxpo.com/docs/gate/cli/).
+- New: `joinbud gate init` writes the first definitions and a first draft into the current directory, before anything is installed, and prints the next commands.
 
 ### Documentation
 
