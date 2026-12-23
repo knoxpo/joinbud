@@ -361,7 +361,7 @@ function Import({
   return (
     <Section
       title="Import from code"
-      hint="Replaces all definitions with the ones of your application. Write them to a file with JSON.stringify(features.manifest)."
+      hint="Replaces all definitions with the ones of your application. The command joinbud gate generate prints them."
     >
       <Form model={model} submit="Compare" save={async (value) => setNext(value)}>
         <div className="field">
