@@ -1,6 +1,6 @@
 # Command line
 
-`joinbud gate` checks, compares and publishes configuration files. This page describes every command, the files it writes and how to use it in continuous integration. It works on files alone, without a server. Use the [control plane](control-plane.md) instead when you need permissions, reviews or an audit log.
+`joinbud gate` checks, compares and publishes configuration files. This page describes every command, the files it writes and how to use it in continuous integration. It works on files alone, without a server. Use [the JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) when you need a web interface, permissions, reviews or an audit log. `joinbud gate serve` starts it.
 
 It is the Gate component of the [JoinBud CLI](../cli/index.md). Install the CLI once per machine, and Gate in the project:
 
@@ -12,7 +12,7 @@ The project needs no other JoinBud package. `joinbud gate` runs its commands ins
 
 The commands need Node 18.20 or later on your `PATH`. Without Node, they run in Bun.
 
-[`joinbud gate init`](../cli/gate.md#set-up-a-project) writes the first definitions and a first draft into the current directory. It is the only command that works before `@joinbud/gate` is installed.
+[`joinbud gate init`](../cli/gate.md#set-up-a-project) writes the first definitions and a first draft into the current directory. Together with the commands of the server, it is the only one that works before `@joinbud/gate` is installed.
 
 `joinbud gate --help` lists the commands, and `joinbud gate <command> --help` explains the options of one.
 

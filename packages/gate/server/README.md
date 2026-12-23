@@ -31,7 +31,7 @@ const features = hydrateFeatures(definitions, JSON.parse(text), {
 
 ## Control plane
 
-Drafts, review, publication, rollback and an audit log for feature configuration. It runs inside your server, on your database and your sign-in. Nothing else depends on it.
+Drafts, review, publication, rollback and an audit log for feature configuration. It runs inside your server, on your database and your sign-in. Nothing else depends on it. `joinbud gate serve` is a program with the same rules and HTTP interface, and a web console, storage and sign-in of its own.
 
 ```ts
 import { createControlPlane } from '@joinbud/gate-server/control';

@@ -54,6 +54,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [41](ADR-41-gate-build-exclusion.md)                   | Build-time exclusion of feature implementations                       | Accepted                                |
 | [42](ADR-42-gate-tools.md)                             | Feature command line and admin console                                | Accepted                                |
 | [43](ADR-43-gate-rust-evaluator.md)                    | Feature evaluator for Rust                                            | Accepted                                |
+| [44](ADR-44-gate-server.md)                            | Self-hosted feature server                                            | Accepted                                |
 
 ## Changing a decision
 

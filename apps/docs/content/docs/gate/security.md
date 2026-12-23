@@ -112,7 +112,8 @@ See [Tenants](tenants.md).
 - [ ] Only features that may be public are `client-resolved`, and their rules name nobody.
 - [ ] Client definitions contain no internal descriptions or links.
 - [ ] Tenant and user come from the session.
-- [ ] The control plane has an adapter for a database, and `checkControlStore` passes.
+- [ ] An embedded control plane has an adapter for a database, and `checkControlStore` passes.
+- [ ] The JoinBud Gate server is behind a proxy with TLS, and `--public-url` is its `https` address.
 - [ ] `authorize` checks the scope for every permission, including `client` and `report`.
 - [ ] The host limits requests, and checks the origin for cookie sign-in.
 - [ ] The last audit hash is kept outside of the database.

@@ -10,7 +10,7 @@
 
 **A second implementation proves the specification.** The crate is written from [the semantics](../../spec/gate/v1/semantics.md), and replays the same fixtures as TypeScript. A rule that only one of them follows is a defect in the code or in the text.
 
-**Only evaluation is ported.** `parse_manifest`, `parse_config`, `parse_tenant_config`, `evaluate` and `bucket` are pure functions. Providers, scopes, subscriptions and the control plane stay in TypeScript. The host keeps the state.
+**Only pure functions are ported.** These are `parse_manifest`, `parse_config`, `parse_tenant_config`, `evaluate` and `bucket`, and the comparison, simulation and digests that [the server](ADR-44-gate-server.md) needs. Providers, scopes and subscriptions stay in TypeScript. The host keeps the state.
 
 **The crate stays in this repository**, like the Delta port. It is not on crates.io.
 

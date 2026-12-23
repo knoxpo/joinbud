@@ -1,0 +1,46 @@
+# ADR-44: Self-hosted feature server
+
+- Status: Accepted (built and tested)
+- Scope: `crates/joinbud-gate-server`, `crates/joinbud-gate/src/analysis.rs`, `apps/gate-console`, `spec/gate/v1/control`
+- Source: a request for a server with storage and a web interface that a team runs itself
+- Ledger: [Gate ledger](../specification/gate-ledger.md)
+- Related: [ADR-40](ADR-40-gate-control-plane.md), [ADR-42](ADR-42-gate-tools.md), [ADR-43](ADR-43-gate-rust-evaluator.md)
+
+## Decision
+
+**One program contains everything.** `joinbud gate serve` starts the control plane, storage, sign-in, planned publications and the console. It needs no Node, no database server and no files next to it. It is in Rust because the `joinbud` executable is, and because the evaluator for simulation existed.
+
+**The rules exist twice, and one set of recordings holds them together.** The TypeScript library stays, for teams that embed the control plane. `packages/gate/server/fixture/record.ts` plays scenarios against it and writes the answers, the revisions and the hashes to `spec/gate/v1/control`. Both implementations replay them. A rule changes in both, or a test fails.
+
+**The HTTP interface is that of `@joinbud/gate-server`.** Existing clients, providers and `@joinbud/gate-admin` work unchanged. The server's own routes, for people, keys and projects, are outside of `/projects`.
+
+**Storage is SQLite only.** A transaction covers the check of a permission, the change and the audit entry. Each request takes the one connection. PostgreSQL would allow several machines, and is left until somebody needs it.
+
+**Definitions live in the server and in the application.** The server needs them to check rules and to draw forms. The console can create them or import them from code. An application refuses features it does not know, so the console says that the application has to be deployed first.
+
+**Accounts are local, and no password is ever chosen for somebody.** The first administrator, new people and forgotten passwords use a link that works once. The code is in the fragment of the address, so it reaches no request log. Passwords are stored with Argon2id. Sessions and keys are random, and only their hashes are stored.
+
+**Administrators manage people, not rules.** Roles deny by default and are read again for every request. A key belongs to one environment, and cannot write or approve, because a person with a key could otherwise act as two.
+
+**Limits on sign-in count addresses, not accounts.** A lock on an account would let strangers lock out the administrators. The number of counters is bounded. When it is reached, the oldest one that is below its limit makes room.
+
+**The safe setup is the default.** The server listens on this machine only. Other addresses need `--public-url`, and changes with a cookie must come from that origin. A proxy is trusted only with `--trust-proxy`.
+
+**The console is an ordinary JoinBud application.** It uses `router`, `di`, `forms`, `resource` and `gate-admin`, and is embedded at build time. A release build fails without it. The reader approves content, not a description: the console builds the differences from the draft whose digest it sends, and can show the exact rules.
+
+## Consequences
+
+- A change of a rule needs the same work in two languages, and new recordings.
+- The server is one process on one machine. Requests wait for each other at the database.
+- There is no single sign-on, no second factor, no notification and no container image.
+- Attackers with many addresses are slowed down, not stopped.
+- The journal of administrative actions can only grow, but has no hashes.
+- `joinbud` grew by an HTTP server and SQLite. Building it needs a C compiler.
+- The console has a definition form with JSON for values that have no simpler input.
+
+## Evidence
+
+- `crates/joinbud-gate-server/tests/conformance.rs` and `packages/gate/server/src/conformance.test.ts` replay the same recordings, including random sequences of actions.
+- `crates/joinbud-gate-server/tests/server.rs` covers sign-in and its limits, origins, sessions, links, keys, roles, input limits, planned publications and simultaneous writers.
+- `apps/gate-console/browser.ts` starts the real server in Chrome. Two people go from the setup link to a reviewed rollout, a kill switch, a rollback and a planned publication, at 1280 px in light and at 375 px in dark. A sample application follows with an API key.
+- `crates/joinbud-cli/tests/components.rs` starts the server and copies its database through `joinbud gate`.

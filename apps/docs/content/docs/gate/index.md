@@ -39,7 +39,8 @@ Everything except the engine is optional.
 
 ```layers How the packages fit together
 # Management | Optional: change features while the application runs
-- [Admin console](admin.md): A React console and a typed client for the control plane
+- [Server with a console](self-hosting.md#the-joinbud-gate-server): One program to manage features in the browser
+- [Admin client](admin.md): A typed client for the control plane, and a plain React console
 - [Labs](labs.md): Lets users switch chosen features on or off for themselves
 - [Command line](cli.md): Checks, compares and publishes configuration files
 - [Control plane](control-plane.md): Drafts, reviews, publication, rollback and an audit log
@@ -83,7 +84,7 @@ Everything except the engine is optional.
 - [Quick start](quick-start.md): two features, from definition to a targeted rollout.
 - [How it works](how-it-works.md): the order in which a decision is made.
 - [Installation](installation.md): packages and requirements.
-- [Self-hosting](self-hosting.md): from a file to a control plane in your own server.
+- [Self-hosting](self-hosting.md): from a file to a server with a web console.
 - [Comparison](compared.md): next to LaunchDarkly, Unleash, Flagsmith and GrowthBook, and what it lacks.
 - [Agent guide](agents.md): the rules in short, written for coding agents.
 - [Performance](performance.md): what was measured, also next to other SDKs, and how to repeat it.

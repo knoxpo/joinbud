@@ -2,7 +2,7 @@
 
 Maps each goal and acceptance criterion of the JoinBud Gate PRD to the check that proves it. A phase closes only when every row it owns names a passing check. Test names refer to `packages/gate/core/src/features.test.ts` unless noted.
 
-Decisions: [ADR-35](../decisions/ADR-35-gate-standalone-engine.md), [ADR-36](../decisions/ADR-36-gate-bucketing.md), [ADR-37](../decisions/ADR-37-gate-invalidation.md), [ADR-38](../decisions/ADR-38-gate-delivery.md), [ADR-39](../decisions/ADR-39-gate-integrations.md), [ADR-40](../decisions/ADR-40-gate-control-plane.md), [ADR-41](../decisions/ADR-41-gate-build-exclusion.md), [ADR-42](../decisions/ADR-42-gate-tools.md), [ADR-43](../decisions/ADR-43-gate-rust-evaluator.md). Behavior: [semantics](../../spec/gate/v1/semantics.md).
+Decisions: [ADR-35](../decisions/ADR-35-gate-standalone-engine.md), [ADR-36](../decisions/ADR-36-gate-bucketing.md), [ADR-37](../decisions/ADR-37-gate-invalidation.md), [ADR-38](../decisions/ADR-38-gate-delivery.md), [ADR-39](../decisions/ADR-39-gate-integrations.md), [ADR-40](../decisions/ADR-40-gate-control-plane.md), [ADR-41](../decisions/ADR-41-gate-build-exclusion.md), [ADR-42](../decisions/ADR-42-gate-tools.md), [ADR-43](../decisions/ADR-43-gate-rust-evaluator.md), [ADR-44](../decisions/ADR-44-gate-server.md). Behavior: [semantics](../../spec/gate/v1/semantics.md).
 
 ## Acceptance criteria
 
@@ -40,3 +40,14 @@ Decisions: [ADR-35](../decisions/ADR-35-gate-standalone-engine.md), [ADR-36](../
 | G-09 | Orchestration              | A-06, A-12       |
 | G-10 | Optional control plane     | A-13             |
 | G-11 | Measured and maintainable  | A-15             |
+
+## Self-hosted server
+
+Requested after the PRD. See [ADR-44](../decisions/ADR-44-gate-server.md).
+
+| Subject                                  | Check                                                                              | State |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- | ----- |
+| Same rules as the library                | `conformance` in `crates/joinbud-gate-server/tests` and `packages/gate/server/src` | pass  |
+| Sign-in, roles, keys, limits and origins | `crates/joinbud-gate-server/tests/server.rs`                                       | pass  |
+| From the first start to a kill switch    | `apps/gate-console/browser.ts`, with a sample application                          | pass  |
+| One command                              | `crates/joinbud-cli/tests/components.rs`                                           | pass  |

@@ -1,6 +1,6 @@
 # joinbud gate
 
-Set up feature flags in a project, and check, compare and publish their configuration files.
+Set up feature flags in a project, check, compare and publish their configuration files, and start a server to manage them in the browser.
 
 ```sh
 joinbud gate init [--json]
@@ -28,11 +28,31 @@ The file is `gate/features.mts` when your `package.json` does not say `"type": "
 
 `init` then prints the next commands: the installation of `@joinbud/gate` with your package manager, which it recognizes by the lockfile, and the first check and publication. It installs nothing itself and does not change your `package.json`. If one of the files exists, it writes nothing and exits with 1.
 
+## Start the server
+
+```sh
+joinbud gate serve
+```
+
+This starts [the JoinBud Gate server](../gate/self-hosting.md#the-joinbud-gate-server), with a web console, storage in the file `gate.db` and sign-in. The first start prints a link to create the administrator. It listens on `127.0.0.1:4680`.
+
+| Option               | Purpose                                                                |
+| -------------------- | ---------------------------------------------------------------------- |
+| `--data <file>`      | Another database file                                                  |
+| `--listen <address>` | Another address and port                                               |
+| `--public-url <url>` | The address people open. Required when other machines can connect      |
+| `--trust-proxy`      | Take the address of callers from `X-Forwarded-For`, which a proxy sets |
+
+`joinbud gate backup <file>` copies the database while the server runs. `joinbud gate reset-password <name>` prints a link that sets a new password. Both accept `--data`.
+
 ## Commands
 
 | Command                               | Purpose                                                  |
 | ------------------------------------- | -------------------------------------------------------- |
 | `init`                                | Add definitions and a first draft to this directory      |
+| [`serve`](#start-the-server)          | Start a server with a web console, storage and sign-in   |
+| [`reset-password`](#start-the-server) | Print a link that sets a new password on that server     |
+| [`backup`](#start-the-server)         | Copy the database of that server while it runs           |
 | [`validate`](../gate/cli.md#validate) | Check a configuration against the definitions            |
 | [`explain`](../gate/cli.md#explain)   | Show how one decision is made                            |
 | [`diff`](../gate/cli.md#diff)         | List changed policies, and rollouts that move people     |
@@ -47,7 +67,7 @@ The [Gate command line](../gate/cli.md) guide describes the arguments of each co
 
 ## Behaviour
 
-`init` is part of the `joinbud` executable. The other commands run inside the project's own `@joinbud/gate`, so they follow the rules of the version your application uses. They look for it in the current directory and those above it, and need Node or Bun on your `PATH`.
+`init`, `serve`, `reset-password` and `backup` are part of the `joinbud` executable. The other commands run inside the project's own `@joinbud/gate`, so they follow the rules of the version your application uses. They look for it in the current directory and those above it, and need Node or Bun on your `PATH`.
 
 File arguments are relative to the current directory.
 

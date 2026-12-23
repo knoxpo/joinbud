@@ -68,10 +68,10 @@ fn main() -> Result<(), joinbud_gate::Error> {
 
 Limits:
 
-- It evaluates and nothing more. It has no clock, network, subscriptions, stored state, traces or Labs. Those are in the TypeScript package.
+- It evaluates, compares and simulates, and nothing more. It has no clock, network, subscriptions, stored state, traces or Labs. Those are in the TypeScript package.
 - It does not remember revisions. Before replacing a configuration, compare `revision()` with the last one you accepted, for the project and for every tenant, and refuse a smaller or equal one.
 - Every call checks its input again, and evaluates prerequisites and the exclusion group again.
-- The issues listed for an invalid document can differ from TypeScript when it has several problems. A problem of the JSON text itself, or nesting beyond the limit, is reported alone, at the root.
+- The issues listed for an invalid document can differ from TypeScript when it has several problems. A problem of the JSON text itself is reported alone, at the root.
 - A rollout is not an access control. Authorize on the server.
 
 Behavior is defined by [the specification](../../spec/gate/v1/semantics.md). `cargo test -p joinbud-gate` replays its [fixtures](../../spec/gate/v1/conformance).

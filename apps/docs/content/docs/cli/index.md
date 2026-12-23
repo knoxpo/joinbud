@@ -12,7 +12,7 @@ The `joinbud` executable is the one command line for every JoinBud product. Each
 - [compute](compute.md): check, inspect, build
 # Products that work alone | In any project, with or without the framework
 - [delta](../delta/devtools.md#joinbud-delta-explain): explain
-- [gate](gate.md): init, validate, explain, diff, simulate, publish, rollback, stale, doctor, generate
+- [gate](gate.md): init, serve, reset-password, backup, validate, explain, diff, simulate, publish, rollback, stale, doctor, generate
 ```
 
 ## Help

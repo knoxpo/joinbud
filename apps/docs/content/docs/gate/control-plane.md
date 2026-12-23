@@ -2,7 +2,7 @@
 
 The control plane decides how feature configuration changes: who may propose a change, who must review it, when it goes live, and how to undo it. This page explains its workflow and what you have to supply. It is optional. An engine accepts [configuration](configuration.md) from any source, and for a small project the [command line](cli.md) may be enough.
 
-It is a library that runs inside your server, on your database and with your sign-in. There is no hosted service and no separate process.
+This page describes it as a library that runs inside your server, on your database and with your sign-in. If you prefer a program that is ready to start, with a web console, storage and sign-in, use [the JoinBud Gate server](self-hosting.md#the-joinbud-gate-server). It follows the same rules, so what this page says about drafts, approval, rollback, emergencies and the audit log applies to it too.
 
 ::pm add @joinbud/gate @joinbud/gate-server
 
@@ -190,7 +190,7 @@ It counts the reports of the last five minutes unless you pass another period, a
 
 ## Write a storage adapter
 
-Only a memory store is included, and it loses everything when the process ends, including the audit log. For production, implement [`ControlStore`](/docs/api/gate-server/control/ControlStore) on your database. [Self-hosting](self-hosting.md#store-it-in-your-database) shows a complete one for SQLite. It has nine methods, and one of them matters most: `commit`.
+The library includes only a memory store, and it loses everything when the process ends, including the audit log. For production, implement [`ControlStore`](/docs/api/gate-server/control/ControlStore) on your database. [Self-hosting](self-hosting.md#store-it-in-your-database) shows a complete one for SQLite. It has nine methods, and one of them matters most: `commit`.
 
 - `commit` stores the audit entry, the revision and the draft **all or nothing**, in one transaction.
 - It returns `false`, and stores nothing, unless `audit.seq` is exactly one more than the last of that scope. A unique key on scope and `seq` enforces this between processes.

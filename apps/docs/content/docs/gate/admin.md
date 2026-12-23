@@ -8,6 +8,8 @@ The client needs no React. The console needs React 19. The code on this page is 
 
 **The server decides what a caller may do.** Neither the client nor the console protects anything. Whoever can open the page can also send the requests by hand, so authentication and permissions belong in the [handler](http.md) and the [control plane](control-plane.md).
 
+To manage features without building anything, use the console of [the JoinBud Gate server](self-hosting.md#the-joinbud-gate-server). It edits rules in forms and is a different program from the console on this page. The client below works with that server as well.
+
 ## Create a client
 
 A client works on one scope: a project, an environment and optionally a tenant. It keeps no state.
@@ -70,7 +72,7 @@ It loads its data in the browser. Rendered on a server it gives only a heading, 
 
 ## Limits of the console
 
-The console is a reference. Use it as it is for a small team, or read its source and build your own on the client.
+The console on this page is a reference for a control plane inside your own server. Use it as it is for a small team, or read its source and build your own on the client.
 
 ::demo gate-console A small console of your own, built on the client. It reads the newest revision and sends one emergency request for each kill switch, which publishes a new revision. The handler and the control plane answer in this page, and the requests are listed.
 

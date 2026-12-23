@@ -1,6 +1,6 @@
 # HTTP handler
 
-[`createFeaturesHandler`](/docs/api/gate-server/handler/createFeaturesHandler) offers a [control plane](control-plane.md) over HTTP. This page shows how to mount it, lists its routes, and says what remains your responsibility. You need it for the [admin client and console](admin.md), and for engines in browsers or other services that load their configuration from your server.
+[`createFeaturesHandler`](/docs/api/gate-server/handler/createFeaturesHandler) offers a [control plane](control-plane.md) over HTTP. [The JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) answers the same routes below `/api`. This page shows how to mount it, lists its routes, and says what remains your responsibility. You need it for the [admin client and console](admin.md), and for engines in browsers or other services that load their configuration from your server.
 
 The code on this page is the checked example [Control plane over HTTP](/docs/examples/gate-http).
 

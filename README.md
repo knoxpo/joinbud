@@ -38,7 +38,7 @@ bun install
 joinbud dev
 ```
 
-`joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine. The other products have components of their own, such as `joinbud gate validate`; `joinbud --help` lists them. The CLI's application commands run TypeScript, Vite and tests through Bun, so they need Bun 1.4 or later on your `PATH`.
+`joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine. The other products have components of their own, such as `joinbud gate serve`, a self-hosted server to manage feature flags in the browser; `joinbud --help` lists them. The CLI's application commands run TypeScript, Vite and tests through Bun, so they need Bun 1.4 or later on your `PATH`.
 
 To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn or Bun, for example `npm install @joinbud/delta @joinbud/di @joinbud/react`.
 
