@@ -137,7 +137,7 @@ setInterval(async () => {
 
 - A tracker reports each value of a feature once. With one tracker for each visit you count visits, and with one for each request you count requests.
 - The server adds the counts to the current day, in UTC, and keeps 90 days. It stores the feature and the number, and nothing about the user. Features it has no definition for are left out.
-- For a tenant, send them to `…/environments/production/tenants/acme/usage`. The numbers of an environment include its tenants.
+- For a tenant, send them to `…/environments/production/tenants/acme/usage`. The numbers of an environment include its tenants for people whose role is for all tenants.
 - Everybody can read a key of the role `app-client`, and can send wrong counts with it. Use the numbers to find features to clean up, not to bill anybody.
 
 ### People and roles

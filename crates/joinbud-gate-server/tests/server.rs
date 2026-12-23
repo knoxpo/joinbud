@@ -743,7 +743,7 @@ fn uses_are_counted_by_day() {
         }
     };
     let (app, acme) = (key("", "app-client"), key("acme", "app-client"));
-    let server = key("", "app-server");
+    let (server, all) = (key("", "app-server"), key("*", "app-server"));
     let usage = &format!("{PRODUCTION}/usage");
     let (post, of_acme) = (
         &format!("POST {usage}"),
@@ -758,18 +758,31 @@ fn uses_are_counted_by_day() {
         &format!("POST {of_acme}"),
         json!({ "uses": { "chat": 7 } }),
     );
-    let read = |path: &str| {
-        let answer = gate.done(&server, &format!("GET {path}"), json!({}));
+    let read = |caller: &Caller, path: &str| {
+        let answer = gate.done(caller, &format!("GET {path}"), json!({}));
         answer["features"].clone()
     };
-    // The environment includes its tenants.
+    // A role in the project does not reach into its tenants, and neither do the sums.
     assert_eq!(
-        read(&format!("{usage}?days=2")),
+        read(&server, &format!("{usage}?days=2")),
+        json!({ "chat": [3, 0], "mail": [0, 4] })
+    );
+    assert_eq!(
+        read(&server, &format!("{usage}?days=1")),
+        json!({ "mail": [4] })
+    );
+    assert_eq!(
+        gate.refused(&server, &format!("GET {of_acme}"), json!({})),
+        "denied"
+    );
+    // A role for all tenants does.
+    assert_eq!(
+        read(&all, &format!("{usage}?days=2")),
         json!({ "chat": [3, 7], "mail": [0, 4] })
     );
     assert_eq!(
-        read(&format!("{usage}?days=1")),
-        json!({ "chat": [7], "mail": [4] })
+        read(&all, &format!("{of_acme}?days=1")),
+        json!({ "chat": [7] })
     );
     // Who counts cannot read, and a number that no application counts is refused.
     assert_eq!(

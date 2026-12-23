@@ -373,11 +373,11 @@ impl Stream<'_> {
         Ok(())
     }
 
-    /// Feature, day and uses, after a day. An environment includes its tenants.
-    pub fn uses(&self, after: i64) -> Result<Vec<(String, i64, i64)>, Failure> {
+    /// Feature, day and uses, after a day, maybe with those of all tenants.
+    pub fn uses(&self, after: i64, tenants: bool) -> Result<Vec<(String, i64, i64)>, Failure> {
         let mut statement = self.db.prepare_cached(
             "SELECT feature, day, SUM(uses) FROM usage
-             WHERE project = ?1 AND environment = ?2 AND (?3 = '' OR tenant = ?3) AND day > ?4
+             WHERE project = ?1 AND environment = ?2 AND (?5 OR tenant = ?3) AND day > ?4
              GROUP BY feature, day",
         )?;
         let Scope {
@@ -387,7 +387,7 @@ impl Stream<'_> {
         } = self.scope;
         let rows = statement
             .query_map(
-                params![project, environment, self.scope.tenant(), after],
+                params![project, environment, self.scope.tenant(), after, tenants],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )?
             .collect::<Result<_, _>>()?;

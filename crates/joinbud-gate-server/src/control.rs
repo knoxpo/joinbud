@@ -1033,7 +1033,8 @@ impl<'a> Control<'a> {
         self.stream(scope).add_uses(self.now / DAY, &known)
     }
 
-    /// Uses of each feature on the last days, oldest first. The last one is today.
+    /// Uses of each feature on the last days, oldest first. The last one is today. Those of an
+    /// environment include its tenants for somebody who may read all of them.
     pub fn usage(&self, scope: &Scope, days: Option<&Value>) -> Outcome {
         self.enter("read", scope)?;
         self.manifest_json(scope)?;
@@ -1043,8 +1044,15 @@ impl<'a> Control<'a> {
         };
         let today = self.now / DAY;
         let before = today as i64 - days as i64;
+        // `*` is no name of a tenant, so only a role for all of them matches.
+        let all = Scope {
+            tenant: Some("*".into()),
+            ..scope.clone()
+        };
+        let tenants =
+            scope.tenant.is_none() && roles::granted(self.db, self.by, &all)?.contains(&"read");
         let mut features: BTreeMap<String, Vec<i64>> = BTreeMap::new();
-        for (feature, day, uses) in self.stream(scope).uses(before)? {
+        for (feature, day, uses) in self.stream(scope).uses(before, tenants)? {
             let list = features
                 .entry(feature)
                 .or_insert_with(|| vec![0; days as usize]);
