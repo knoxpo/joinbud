@@ -146,8 +146,9 @@ export function Disclosure({
         <ChevronRightIcon className="transition-transform group-aria-expanded:rotate-90" />
         {title}
       </CollapsibleTrigger>
-      <CollapsibleContent keepMounted className="pt-3">
-        {children}
+      {/* The panel keeps its own padding while it is closed, so that is on what it contains. */}
+      <CollapsibleContent hiddenUntilFound>
+        <div className="pt-3">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );

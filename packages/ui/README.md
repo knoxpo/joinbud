@@ -19,6 +19,7 @@ There is no build step. The application compiles the source.
 - `form-fields.tsx`: labelled inputs. `TextField`, `AreaField`, `SelectField`, `CheckField` and `ChecksField` are bound to a form of `@joinbud/forms`. `Choice`, `Segments`, `SearchInput` and `LabelledField` work without one. Use `Segments` for a few short choices, and a select for more.
 - `suggest.tsx`: `Suggest`, a text with suggestions, and `Tags`, several texts of which each one is a tag. Enter, a comma or leaving the input adds a tag. Both also take values that are not suggested. `SuggestField` and `TagsField` are bound to a form of `@joinbud/forms`. They are made of `combobox.tsx`, from shadcn/ui.
 - `date-time.tsx`: `DateTime`, a date with a time, from the calendar of shadcn/ui in a popover. `DateTimeField` is bound to a form of `@joinbud/forms`. The calendar uses [React DayPicker](https://daypicker.dev), under the MIT License.
+- `sortable.tsx`: `Sortable`, a list that people order by dragging, or with the arrow keys. Each `SortableItem` needs a `SortableHandle`.
 - `page.tsx`: what pages are made of, such as `PageHeader`, `Section`, `List`, `RowIcon`, `Facts`, `Disclosure` and `CopyField`.
 - `sheet.tsx`: a panel at an edge of the window. The one on the right is for forms that create something.
 - `chart.tsx`: `Figure`, `Columns`, `Bars` and `Parts`, in one ink. They need no chart library.
