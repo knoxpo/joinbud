@@ -127,6 +127,8 @@ jobs:
         run: bun run build
       - name: Verify staged native tools with a clean local consumer
         run: bun run build:native-tools
+      - name: Add pnpm, so that the monorepo test runs with it too
+        run: npm install --global --ignore-scripts pnpm@10.11.0
       - name: Install and exercise a local scaffolded consumer
         env:
           CHROME_PATH: /usr/bin/google-chrome
