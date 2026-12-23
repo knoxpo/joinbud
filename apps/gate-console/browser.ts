@@ -387,6 +387,8 @@ try {
   await look(ann, 'tenant-draft');
 
   // Definitions from code, and two drafts at the same time, where nobody has to approve.
+  await sidebar(ann).getByRole('link', { name: 'Back to shop' }).click();
+  await title(ann, 'shop');
   await sidebar(ann).getByRole('link', { name: 'Definitions' }).click();
   const definitions = JSON.parse(
     await ann.getByRole('textbox', { name: 'Definitions', exact: true }).inputValue(),
@@ -472,10 +474,24 @@ try {
   await ann.setViewportSize({ width: 820, height: 1000 });
   await button(ann, 'Menu').click();
   await snap(ann, 'menu-tablet');
-  await ann.keyboard.press('Escape');
+  // Back goes up one level at a time, and the menu stays open to show it. The keyboard stays there.
+  await link(ann, 'Back to shop').press('Enter');
+  await sidebar(ann).getByRole('link', { name: 'development' }).waitFor();
+  assert.equal(
+    await ann.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+    'Back to all projects',
+  );
+  await snap(ann, 'menu-project');
+  await sidebar(ann).getByRole('link', { name: 'development' }).click();
+  await title(ann, 'Features in development');
   await ann.setViewportSize({ width: 375, height: 812 });
   await link(ann, 'Back').click();
   await title(ann, 'shop');
+  await button(ann, 'Menu').click();
+  await link(ann, 'Back to all projects').click();
+  await sidebar(ann).getByRole('link', { name: 'Projects' }).waitFor();
+  await ann.keyboard.press('Escape');
+  await title(ann, 'Projects');
   await ann.setViewportSize({ width: 1280, height: 900 });
   await link(ann, 'Journal').click();
   await ann.getByText('created an API key').waitFor();

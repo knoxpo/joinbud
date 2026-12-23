@@ -91,8 +91,16 @@ function App() {
     );
   if (user === undefined) return null;
   // The key drops everything one person loaded before another signs in.
-  return user ? <RouterProvider key={user.name} navigation={nav} title={titleOf} /> : <SignIn />;
+  return user ? (
+    <RouterProvider key={user.name} navigation={nav} title={titleOf} focus={heading} />
+  ) : (
+    <SignIn />
+  );
 }
+
+/** A new page starts at its heading, except below a sidebar that is still open over it. */
+const heading = () =>
+  document.querySelector('[data-slot=sidebar][data-open]') ? null : document.querySelector('h1');
 
 const titleOf = ({ plan }: { plan: { matches: readonly { params: object }[] } }) => {
   const names = Object.values(plan.matches.at(-1)?.params ?? {}).reverse();

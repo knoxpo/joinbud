@@ -75,7 +75,7 @@ function EnvironmentLinks({ place }: { place: Place }) {
   const { value: permissions } = useLoad(path, () => session.send<Permission[]>('GET', path));
   const href = (path = '') => scopeHref({ project, environment, tenant }, path);
   return (
-    <SidebarGroup label={environment}>
+    <SidebarMenu>
       <Item href={href()} icon={<ToggleLeftIcon />} within={page === 'feature'}>
         Features
       </Item>
@@ -90,7 +90,7 @@ function EnvironmentLinks({ place }: { place: Place }) {
           Audit log
         </Item>
       )}
-    </SidebarGroup>
+    </SidebarMenu>
   );
 }
 
@@ -99,7 +99,6 @@ function ProjectLinks({ project, place }: { project: string; place: Place }) {
   const environments = overview?.projects.find(({ name }) => name === project)?.environments ?? [];
   return (
     <>
-      <SidebarBack link={<RouterLink href="/" aria-label="All projects" />}>{project}</SidebarBack>
       <SidebarMenu>
         <Item href={projectHref(project)} icon={<LayoutGridIcon />}>
           Overview
@@ -112,18 +111,26 @@ function ProjectLinks({ project, place }: { project: string; place: Place }) {
           Definitions
         </Item>
       </SidebarMenu>
-      {place.environment === undefined ? (
-        <SidebarGroup label="Environments">
-          {environments.map(({ name }) => (
-            <Item key={name} href={scopeHref({ project, environment: name })} icon={<LayersIcon />}>
-              {name}
-            </Item>
-          ))}
-        </SidebarGroup>
-      ) : (
-        <EnvironmentLinks place={place} />
-      )}
+      <SidebarGroup label="Environments">
+        {environments.map(({ name }) => (
+          <Item key={name} href={scopeHref({ project, environment: name })} icon={<LayersIcon />}>
+            {name}
+          </Item>
+        ))}
+      </SidebarGroup>
     </>
+  );
+}
+
+/** Leads one level up: from an environment to its project, which lists the environments, and from
+ * a project to all of them. */
+function Back({ place: { project = '', environment } }: { place: Place }) {
+  const [href, name] =
+    environment === undefined ? ['/', 'all projects'] : [projectHref(project), project];
+  return (
+    <SidebarBack link={<RouterLink href={href} aria-label={`Back to ${name}`} />}>
+      {environment ?? project}
+    </SidebarBack>
   );
 }
 
@@ -149,12 +156,15 @@ function Navigation({ place }: { place: Place }) {
         />
       </div>
       <SidebarContent aria-label="Main">
+        {place.project !== undefined && <Back place={place} />}
         {place.project === undefined ? (
           <SidebarMenu>
             <Item href="/" icon={<LayoutGridIcon />}>
               Projects
             </Item>
           </SidebarMenu>
+        ) : place.environment !== undefined ? (
+          <EnvironmentLinks place={place} />
         ) : (
           <ProjectLinks project={place.project} place={place} />
         )}
