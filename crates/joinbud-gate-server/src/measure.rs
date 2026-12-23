@@ -8,7 +8,7 @@ use crate::roles;
 use crate::segments::SHARED;
 use crate::stats::{Sample, compare, split_chance};
 use crate::store::{Failure, Scope, bound, json as parsed, refuse};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 const DAY: u64 = 86_400_000;
 /// Exposures and events of one request.
 const MOST: usize = 1_000;
-/// Experiments of an environment, and people in one.
+/// Experiments of an environment, and people in one, from clients and from servers.
 const EXPERIMENTS: i64 = 200;
 const PEOPLE: i64 = 1_000_000;
 /// Days for which the data of people stays after the end. The result stays longer.
@@ -81,11 +81,13 @@ pub fn remove_metric(db: &Connection, project: &str, name: &str) -> Outcome {
 
 /// Forgets people some time after their experiment, and what prevents that a request counts twice.
 pub fn clean(db: &Connection, now: u64) -> Outcome<()> {
-    db.prepare_cached(
-        "DELETE FROM exposures WHERE experiment IN
-           (SELECT id FROM experiments WHERE status = 'ended' AND ended_ms < ?1)",
-    )?
-    .execute([bound(now.saturating_sub(KEPT * DAY))])?;
+    for table in ["exposures", "totals"] {
+        db.prepare_cached(&format!(
+            "DELETE FROM {table} WHERE experiment IN
+               (SELECT id FROM experiments WHERE status = 'ended' AND ended_ms < ?1)"
+        ))?
+        .execute([bound(now.saturating_sub(KEPT * DAY))])?;
+    }
     db.prepare_cached("DELETE FROM batches WHERE at_ms < ?1")?
         .execute([bound(now.saturating_sub(DAY))])?;
     Ok(())
@@ -108,6 +110,8 @@ struct Experiment {
     started: Option<i64>,
     ended: Option<i64>,
     people: i64,
+    clients: i64,
+    servers: i64,
     salt: Vec<u8>,
 }
 
@@ -246,7 +250,7 @@ impl Control<'_> {
             return Ok(Vec::new());
         }
         let mut statement = self.db.prepare_cached(
-            "SELECT id, name, status, body, started_ms, ended_ms, people, salt FROM experiments
+            "SELECT id, name, status, body, started_ms, ended_ms, people, salt, clients, servers FROM experiments
              WHERE project = ?1 AND environment = ?2 AND (?3 IS NULL OR name = ?3)
              ORDER BY id DESC",
         )?;
@@ -261,6 +265,8 @@ impl Control<'_> {
                         started: row.get(4)?,
                         ended: row.get(5)?,
                         people: row.get(6)?,
+                        clients: row.get(8)?,
+                        servers: row.get(9)?,
                         salt: row.get(7)?,
                     },
                     row.get::<_, String>(3)?,
@@ -363,7 +369,7 @@ impl Control<'_> {
     pub(crate) fn follow_experiments(&self, scope: &Scope, content: &Fields) -> Outcome<()> {
         for one in self.experiments_of(scope, None)? {
             match (one.status.as_str(), one.found_in(content)) {
-                ("planned", Some(_)) => {
+                ("planned", Some(rule)) if *rule == rule_of(&one.name, &one.body) => {
                     self.db.execute(
                         "UPDATE experiments SET status = 'running', started_ms = ?2 WHERE id = ?1",
                         [one.id, bound(self.now)],
@@ -473,6 +479,12 @@ impl Control<'_> {
         };
         let rule = experiment.rule_id();
         let (mut counted, mut people) = (0, experiment.people);
+        // Clients cannot use up the room of servers.
+        let known = match source {
+            "server" => experiment.servers,
+            _ => experiment.clients,
+        };
+        let mut here = known;
         for one in exposures {
             if one["feature"] != experiment.feature() || one["ruleId"] != rule.as_str() {
                 continue;
@@ -483,30 +495,42 @@ impl Control<'_> {
             };
             // A clock that is a little off must not lose the first people.
             let at = when(one)?.max(experiment.started.unwrap_or_default());
-            let old: Option<i64> = self
+            let place = params![experiment.id, person, variant as i64, at, source];
+            let old = self
                 .db
                 .prepare_cached(
                     "UPDATE exposures SET several = several OR variant <> ?3,
-                       first_ms = MIN(first_ms, ?4), source = iif(?5 = 'server', ?5, source)
-                     WHERE experiment = ?1 AND person = ?2 RETURNING variant",
+                       first_ms = MIN(first_ms, ?4)
+                     WHERE experiment = ?1 AND person = ?2 AND source = ?5",
                 )?
-                .query_row(
-                    params![experiment.id, person, variant as i64, at, source],
-                    |row| row.get(0),
-                )
-                .optional()?;
-            counted += 1;
-            if old.is_none() && people < PEOPLE {
+                .execute(place)?;
+            if old == 0 {
+                if here >= PEOPLE {
+                    continue;
+                }
+                let other = self
+                    .db
+                    .prepare_cached(
+                        "SELECT 1 FROM exposures WHERE experiment = ?1 AND person = ?2",
+                    )?
+                    .exists(params![experiment.id, person])?;
+                people += i64::from(!other);
+                here += 1;
                 self.db
                     .prepare_cached("INSERT INTO exposures VALUES (?1, ?2, ?3, ?4, ?5, 0)")?
-                    .execute(params![experiment.id, person, variant as i64, at, source])?;
-                people += 1;
+                    .execute(place)?;
             }
+            counted += 1;
         }
-        if people > experiment.people {
+        if here > known {
+            let column = if source == "server" {
+                "servers"
+            } else {
+                "clients"
+            };
             self.db.execute(
-                "UPDATE experiments SET people = ?2 WHERE id = ?1",
-                [experiment.id, people],
+                &format!("UPDATE experiments SET people = ?2, {column} = ?3 WHERE id = ?1"),
+                [experiment.id, people, here],
             )?;
         }
         Ok(counted)
@@ -521,8 +545,11 @@ impl Control<'_> {
         when: impl Fn(&Value) -> Outcome<i64>,
     ) -> Outcome<usize> {
         let mut insert = self.db.prepare_cached(
-            "INSERT INTO totals SELECT ?1, ?2, ?3, ?4, 1, ?5 WHERE EXISTS
-               (SELECT 1 FROM exposures WHERE experiment = ?1 AND person = ?2 AND first_ms <= ?6)
+            "INSERT INTO totals SELECT ?1, ?2, ?3,
+               CASE WHEN ?4 <> 'server' THEN ?4 WHEN MAX(source = 'server') THEN ?4 ELSE 'mixed' END,
+               1, ?5
+             FROM exposures WHERE experiment = ?1 AND person = ?2 AND first_ms <= ?6
+             HAVING COUNT(*) > 0
              ON CONFLICT DO UPDATE SET events = events + 1, total = total + ?5",
         )?;
         let metrics = experiment.body["metrics"].as_array();
@@ -579,10 +606,14 @@ impl Control<'_> {
         let mut people = vec![0_u64; variants.len()];
         let mut days: BTreeMap<i64, Vec<u64>> = BTreeMap::new();
         let (mut several, mut sources) = (0, json!({ "client": 0, "server": 0 }));
-        let mut statement = self.db.prepare_cached(
-            "SELECT variant, first_ms / 86400000, several, source, COUNT(*) FROM exposures
-             WHERE experiment = ?1 AND (NOT ?2 OR source = 'server') GROUP BY 1, 2, 3, 4",
-        )?;
+        // What a server says about somebody comes before what a client says.
+        let seen = "SELECT * FROM exposures AS one WHERE experiment = ?1 AND (source = 'server'
+             OR NOT ?2 AND NOT EXISTS (SELECT 1 FROM exposures WHERE experiment = ?1
+               AND person = one.person AND source = 'server'))";
+        let mut statement = self.db.prepare_cached(&format!(
+            "SELECT variant, first_ms / 86400000, several, source, COUNT(*) FROM ({seen})
+             GROUP BY 1, 2, 3, 4"
+        ))?;
         let mut rows = statement.query(place)?;
         while let Some(row) = rows.next()? {
             let (variant, day): (usize, i64) = (row.get::<_, i64>(0)? as usize, row.get(1)?);
@@ -597,16 +628,16 @@ impl Control<'_> {
                 days.entry(day).or_insert_with(|| vec![0; variants.len()])[variant] += count as u64;
             }
         }
-        let mut statement = self.db.prepare_cached(
+        let mut statement = self.db.prepare_cached(&format!(
             "SELECT variant, COUNT(*), SUM(v), SUM(v * v) FROM (
                SELECT variant, CASE ?4 WHEN 'happened' THEN 1.0 WHEN 'count' THEN SUM(events) + 0.0
                  WHEN 'sum' THEN SUM(total) ELSE SUM(total) / SUM(events) END AS v
-               FROM totals JOIN exposures USING (experiment, person)
+               FROM totals JOIN ({seen}) AS seen USING (experiment, person)
                WHERE experiment = ?1 AND metric = ?3 AND NOT several
-                 AND (NOT ?2 OR exposures.source = 'server' AND totals.source = 'server')
+                 AND (NOT ?2 OR totals.source = 'server')
                GROUP BY variant, person)
-             GROUP BY variant",
-        )?;
+             GROUP BY variant"
+        ))?;
         let mut measured = Vec::new();
         for (i, metric) in metrics.iter().enumerate() {
             let kind = metric["kind"].as_str().unwrap_or_default();
@@ -658,6 +689,7 @@ impl Control<'_> {
         Ok(json!({
             "people": people,
             "several": several,
+            "full": !servers && experiment.clients >= PEOPLE || experiment.servers >= PEOPLE,
             "splitChance": split_chance(&people, &weights),
             "sources": sources,
             "days": days.into_iter().map(|(day, counts)| json!([day, counts])).collect::<Vec<_>>(),

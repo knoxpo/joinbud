@@ -1143,6 +1143,7 @@ impl<'a> Control<'a> {
         let (revision, mut issues) =
             self.compose(scope, &manifest, (next, next), &from, &segments, Some(to));
         issues.extend(lost);
+        issues.extend(self.experiment_issues(scope, &fields(&target["content"]))?);
         if !issues.is_empty() {
             return Err(Failure::Refused("invalid", issues));
         }

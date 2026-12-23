@@ -25,6 +25,8 @@ export interface Results {
   /** For each variant, without those who saw several. */
   readonly people: readonly number[];
   readonly several: number;
+  /** Whether later people are not counted, because there are too many. */
+  readonly full: boolean;
   readonly splitChance: number;
   readonly sources: { readonly client: number; readonly server: number };
   /** Days since 1970, and new people of each variant on it. */

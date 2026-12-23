@@ -1655,6 +1655,16 @@ fn an_experiment_runs_from_one_publication_to_another() {
     assert_eq!(gate.results(&admin, "")["status"], "ended");
     gate.verified(&admin, DEVELOPMENT);
     gate.done(&admin, &call.replace("PUT", "DELETE"), json!({}));
+
+    // A rollback is no way around the plan either.
+    let mut changed = body;
+    changed["shareBps"] = 6_000.into();
+    gate.done(&admin, &call, changed);
+    let revision = gate.done(&admin, &format!("GET {DEVELOPMENT}/config"), json!({}));
+    let back = json!({ "to": 1, "expectedRevision": revision["revision"], "reason": "back" });
+    let rollback = format!("POST {DEVELOPMENT}/rollback");
+    assert_eq!(gate.refused(&admin, &rollback, back), "invalid");
+    assert_eq!(gate.results(&admin, "")["status"], "planned");
 }
 
 #[test]
@@ -1721,6 +1731,33 @@ fn events_count_for_people_who_saw_the_experiment_before() {
     let found = gate.results(&admin, "?source=server")["results"].take();
     assert_eq!(found["people"], json!([0, 1]));
     assert_eq!(means(&found)[2], json!([0.0, 7.0]));
+
+    // Whatever a client says about somebody, it does not change what servers said.
+    let lies = json!({
+        "exposures": [seen("s", false), seen("s", true), seen("late", false)],
+        "events": [did("s", "spent", json!(1_000), 0)],
+    });
+    gate.done(&client, &events, lies);
+    let late = json!({ "events": [did("late", "spent", json!(5), 0)] });
+    gate.done(&server, &events, late);
+    gate.wait(HOUR);
+    gate.done(
+        &server,
+        &events,
+        json!({ "exposures": [seen("late", true)] }),
+    );
+    let found = gate.results(&admin, "?source=server")["results"].take();
+    assert_eq!(found["people"], json!([0, 2]));
+    assert_eq!(
+        (&found["several"], &found["full"]),
+        (&json!(0), &json!(false))
+    );
+    // The purchase came before a server had seen them.
+    assert_eq!(means(&found)[2], json!([0.0, 3.5]));
+    let all = gate.results(&admin, "");
+    assert_eq!(all["people"], 5);
+    assert_eq!(all["results"]["people"], json!([1, 3]));
+    assert_eq!(all["results"]["several"], 1);
     let database = gate.server.database();
     let text: String = database
         .query_row(

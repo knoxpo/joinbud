@@ -68,12 +68,12 @@ Two warnings mean that something is wrong with the measuring:
 - **The groups do not have the planned sizes.** People of one group get lost, for example because a slow variant is left before it reports. Do not trust the result.
 - **People saw more than one value.** They are left out. Their id changed, or something about them that a rule uses.
 
-Keys for browsers are public, so anybody can send false events with them. The page says how many people were reported by servers, and can count only those. For decisions about money, send from your server.
+Keys for browsers are public, so anybody can send false events with them. The server keeps the two apart, and what a server says about a person comes first. The page can also count only what servers sent, which false events do not change. For decisions about money, send from your server.
 
 ## What is stored
 
 - The server stores a hash instead of the id. It is different in every experiment, so nobody can follow a person from one to another. With the database and a list of ids, one could still find out who took part.
 - For each person it keeps the first value, the day, and totals for each metric. It stores no single events.
 - An event counts from the first exposure until the end. It is dropped if no running experiment uses it.
-- An experiment has up to 1,000,000 people. Later ones are not counted.
+- An experiment has up to 1,000,000 people from applications of users, and as many from servers. Later ones are not counted, and the page says so.
 - What is stored about people is deleted 30 days after the end. The result stays until you delete the experiment.

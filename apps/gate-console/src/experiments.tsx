@@ -456,6 +456,11 @@ function Outcome({ experiment, results }: { experiment: Experiment; results: Res
           </p>
         </Warn>
       )}
+      {results.full && (
+        <Warn>
+          <p>The experiment has as many people as the server counts. Later ones are left out.</p>
+        </Warn>
+      )}
       {status === 'running' && Date.now() < planned && (
         <Muted>
           Planned until {time(planned)}. Decide then, and not before: who stops at the first good

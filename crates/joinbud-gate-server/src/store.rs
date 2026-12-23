@@ -123,7 +123,9 @@ CREATE TABLE identities (
   FOREIGN KEY (project, environment) REFERENCES seen ON DELETE CASCADE) STRICT;
 CREATE INDEX last_seen ON identities (project, environment, seen_ms);
 ";
-/// Since version 8. People are only known by a hash, which differs for each experiment.
+/// Since version 8. People are only known by a hash, which differs for each experiment. What clients
+/// and servers say about a person is kept apart, because everybody can read the key of a client.
+/// The source of a total is `mixed` when a server counted somebody whom only clients had seen.
 const MEASURES: &str = "
 CREATE TABLE metrics (
   project TEXT NOT NULL REFERENCES projects, name TEXT NOT NULL, body TEXT NOT NULL,
@@ -131,17 +133,19 @@ CREATE TABLE metrics (
 CREATE TABLE experiments (
   id INTEGER PRIMARY KEY, project TEXT NOT NULL, environment TEXT NOT NULL, name TEXT NOT NULL,
   status TEXT NOT NULL, body TEXT NOT NULL, salt BLOB NOT NULL,
-  started_ms INTEGER, ended_ms INTEGER, people INTEGER NOT NULL DEFAULT 0, results TEXT,
+  started_ms INTEGER, ended_ms INTEGER, people INTEGER NOT NULL DEFAULT 0,
+  clients INTEGER NOT NULL DEFAULT 0, servers INTEGER NOT NULL DEFAULT 0, results TEXT,
   UNIQUE (project, environment, name),
   FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
 CREATE TABLE exposures (
   experiment INTEGER NOT NULL REFERENCES experiments ON DELETE CASCADE, person BLOB NOT NULL,
   variant INTEGER NOT NULL, first_ms INTEGER NOT NULL, source TEXT NOT NULL,
-  several INTEGER NOT NULL, PRIMARY KEY (experiment, person)) STRICT, WITHOUT ROWID;
+  several INTEGER NOT NULL,
+  PRIMARY KEY (experiment, person, source)) STRICT, WITHOUT ROWID;
 CREATE TABLE totals (
-  experiment INTEGER NOT NULL, person BLOB NOT NULL, metric INTEGER NOT NULL, source TEXT NOT NULL,
-  events INTEGER NOT NULL, total REAL NOT NULL, PRIMARY KEY (experiment, person, metric, source),
-  FOREIGN KEY (experiment, person) REFERENCES exposures ON DELETE CASCADE) STRICT, WITHOUT ROWID;
+  experiment INTEGER NOT NULL REFERENCES experiments ON DELETE CASCADE, person BLOB NOT NULL,
+  metric INTEGER NOT NULL, source TEXT NOT NULL, events INTEGER NOT NULL, total REAL NOT NULL,
+  PRIMARY KEY (experiment, person, metric, source)) STRICT, WITHOUT ROWID;
 CREATE TABLE batches (
   project TEXT NOT NULL, environment TEXT NOT NULL, id TEXT NOT NULL, at_ms INTEGER NOT NULL,
   PRIMARY KEY (project, environment, id),
