@@ -1,5 +1,5 @@
 import { diffPolicies } from '@joinbud/gate/analysis';
-import type { Revision } from '@joinbud/gate-server/control';
+import { canonicalJson } from '@joinbud/gate/schema';
 import { Badge } from '@joinbud/ui/badge';
 import { Button } from '@joinbud/ui/button';
 import { Disclosure, Muted, PageHeader, Section } from '@joinbud/ui/page';
@@ -9,6 +9,8 @@ import { PowerIcon, RefreshCwIcon, SendIcon } from 'lucide-react';
 import { useLoad } from './api.ts';
 import { AllChanges } from './drafts.tsx';
 import { Ask, Show, useOlder } from './kit.tsx';
+import { own } from './policy.ts';
+import { inEffect } from './repeats.ts';
 import { type Published, useScope } from './scope.tsx';
 import { placeName, SHARED } from './words.ts';
 
@@ -56,13 +58,22 @@ function Applications() {
   );
 }
 
-function sayKills(revision: Revision, before: Revision | undefined): string[] {
+function sayKills(revision: Published, before: Published | undefined): string[] {
   const [now, old] = [Object.keys(revision.kills), Object.keys(before?.kills ?? {})];
   return [
     ...now.filter((key) => !old.includes(key)).map((key) => `${key} was switched off.`),
     ...old
       .filter((key) => !now.includes(key))
       .map((key) => `The kill switch for ${key} was lifted.`),
+    // The server writes a revision by itself when a repeating time is over.
+    ...Object.keys(revision.repeats ?? {}).flatMap((key) => {
+      const [then, next] = [before, revision].map((one) =>
+        canonicalJson(own(inEffect(one), key) ?? {}),
+      );
+      return revision.contentRevision === before?.contentRevision && then !== next
+        ? [`The next time of ${key} was set.`]
+        : [];
+    }),
   ];
 }
 
@@ -137,8 +148,8 @@ export function History() {
                               </p>
                               <AllChanges
                                 changes={diffPolicies(newest?.content ?? {}, revision.content)}
-                                before={{ segments: newest?.segments }}
-                                after={{ segments: revision.segments }}
+                                before={{ segments: newest?.segments, repeats: newest?.repeats }}
+                                after={{ segments: revision.segments, repeats: revision.repeats }}
                               />
                             </Ask>
                           )}

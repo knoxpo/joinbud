@@ -182,8 +182,30 @@ CREATE TABLE releases (
   feature TEXT NOT NULL, status TEXT NOT NULL, body TEXT NOT NULL) STRICT;
 CREATE UNIQUE INDEX one_release ON releases (project, feature) WHERE status = 'running';
 ";
+/// Since version 10. Rows wait until the warehouse of their environment took them. `lost` counts
+/// those that waited too long.
+const WAREHOUSES: &str = "
+CREATE TABLE warehouses (
+  project TEXT NOT NULL, environment TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL,
+  secret TEXT NOT NULL, active INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0,
+  lost INTEGER NOT NULL DEFAULT 0, last_ms INTEGER, tries INTEGER NOT NULL DEFAULT 0,
+  next_ms INTEGER NOT NULL, error TEXT,
+  PRIMARY KEY (project, environment),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
+CREATE TABLE warehouse_rows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, environment TEXT NOT NULL,
+  body TEXT NOT NULL,
+  FOREIGN KEY (project, environment) REFERENCES warehouses ON DELETE CASCADE) STRICT;
+CREATE INDEX of_warehouse ON warehouse_rows (project, environment, id);
+";
+const REPEATS: &str = "
+CREATE TABLE turns (
+  project TEXT NOT NULL, environment TEXT NOT NULL, due_ms INTEGER NOT NULL, by TEXT NOT NULL,
+  PRIMARY KEY (project, environment),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
+";
 /// What brings a database from each version to the next one.
-pub const STEPS: [&str; 9] = [
+pub const STEPS: [&str; 11] = [
     TABLES,
     USAGE,
     PROJECT_SETTINGS,
@@ -193,6 +215,8 @@ pub const STEPS: [&str; 9] = [
     IDENTITIES,
     MEASURES,
     HOOKS,
+    WAREHOUSES,
+    REPEATS,
 ];
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;
@@ -435,6 +459,19 @@ impl Stream<'_> {
                 "INSERT INTO revisions VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![project, environment, tenant, number, revision.to_string()],
             )?;
+            // When the next windows of repeating times are needed, and whose name that has.
+            if tenant.is_empty() {
+                self.db.execute(
+                    "DELETE FROM turns WHERE project = ?1 AND environment = ?2",
+                    params![project, environment],
+                )?;
+            }
+            if let Some(due) = crate::repeats::due(revision) {
+                self.db.execute(
+                    "INSERT INTO turns VALUES (?1, ?2, ?3, ?4)",
+                    params![project, environment, due as i64, audit["actor"].as_str()],
+                )?;
+            }
         }
         if let Some(draft) = draft {
             self.db.execute(

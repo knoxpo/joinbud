@@ -605,10 +605,13 @@ export function summarize(
   kill: { readonly untilMs?: number } | undefined,
   now: number,
 ): Summary {
-  const { deny, enforce, assign, ruleAssignments: rules = [] } = (policy ?? {}) as Policy;
+  const { deny, enforce, assign, window, ruleAssignments: rules = [] } = (policy ?? {}) as Policy;
   if (kill && (kill.untilMs === undefined || kill.untilMs > now))
     return { text: 'Switched off', off: true };
   if (deny) return { text: 'Denied', off: true };
+  const { startMs = 0, endMs = Number.POSITIVE_INFINITY } = window ?? {};
+  if (now < startMs) return { text: `Off until ${time(startMs)}`, share: 0 };
+  if (now >= endMs) return { text: 'Its time is over', share: 0 };
   const isOn = (value: unknown) => (definition.kind === 'boolean' && value === false ? 0 : 100);
   const fixed = enforce ?? assign;
   if (fixed !== undefined) return { text: `Everyone: ${say(fixed)}`, share: isOn(fixed) };

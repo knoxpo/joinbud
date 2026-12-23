@@ -7,11 +7,11 @@
 - Overview: What is on, what is used, and what is unhealthy
 - Features: What your code can ask for
 - Who gets what: Targeting, Labs, relations, visibility and tests
-- Project: Environments, tenants, [pipelines](releases.md), [integrations](integrations.md), the audit log and settings
+- Project: Environments, tenants, a [calendar](schedules.md#see-what-is-planned), [pipelines](releases.md), [integrations](integrations.md), the audit log and settings
 # * Environment | Where the rules are
 - Features, [segments](segments.md) and [identities](identities.md): Who gets what here
 - Changes: Change requests, what is planned, history and the audit log
-- Measure: [Experiments and metrics](experiments.md)
+- Data: [Experiments and metrics](experiments.md), and [integrations](integrations.md) with a warehouse and cohorts
 ```
 
 ## Install it as an app
@@ -41,6 +41,7 @@ Every change of rules is a **change request**. The [HTTP interface](http.md) and
 - Give it a title and a description, so that a reviewer knows why. A later edit of either needs the approvals again.
 - **Publish later** plans it for a time. Where nobody has to approve, you can choose the time in the form of the feature.
 - **Scheduled** lists what is planned, the next one first. The server publishes it within some seconds of that time. If other content was published in the meantime, it stays open instead, and the audit log says so.
+- **Calendar** shows a month with everything that changes by itself. A feature can also [start, end or repeat](schedules.md) without a change request for each time.
 - **Closed** keeps what was published or closed, with its differences.
 
 ## Find an entry

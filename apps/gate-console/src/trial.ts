@@ -16,6 +16,7 @@ import { type AdminClient, AdminError } from '@joinbud/gate-admin';
 import type { ControlScope, Draft, Revision } from '@joinbud/gate-server/control';
 import { controlPath } from './api.ts';
 import { own, type Segments } from './policy.ts';
+import type { Repeats } from './repeats.ts';
 import { orUnseen, SHARED } from './words.ts';
 
 type Preferences = NonNullable<ScopeOptions['preferences']>;
@@ -95,6 +96,7 @@ export type ServerDraft = Draft & {
   readonly members?: Members;
   /** Hashes of the lists that these members replace. */
   readonly replaces?: Readonly<Record<string, string | null>>;
+  readonly repeats?: Repeats;
 };
 
 const segmentsOf = (published: Published | undefined) =>

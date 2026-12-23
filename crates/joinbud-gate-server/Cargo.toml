@@ -11,6 +11,7 @@ argon2 = { version = "0.5.3", default-features = false, features = ["alloc"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 getrandom = "0.4.4"
 joinbud-gate = { path = "../joinbud-gate" }
+ring = "0.17.14"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde_json = "1"

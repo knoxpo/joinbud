@@ -132,6 +132,28 @@ These belong to a project, below `/admin/projects/<project>`.
 
 A step has an `environment`, `to`, which is `"everyone"`, `{ "shareBps": 1000 }` or `{ "segment": "beta-testers" }`, and optionally `hours` and `person`. A release has a `status` of `running`, `done` or `stopped`. While it runs, `stage` says what it waits for: `review`, `wait` or `person`. See [Release pipelines](releases.md).
 
+### The calendar on the JoinBud Gate server
+
+| Route                                    | Who                      | Answer                                                 |
+| ---------------------------------------- | ------------------------ | ------------------------------------------------------ |
+| `GET /admin/projects/<project>/calendar` | Everybody in the project | `entries` in the environments that you may read        |
+| `POST /admin/repeats`                    | Everybody                | The next five times of the `zone` and `times` you send |
+
+`calendar` needs `since` and `until` in milliseconds, up to 100 days apart. An entry has `kind`, `environment` and `atMs`. The kinds are `publish`, `start`, `end`, `repeat` and `restore`. `more` is `true` if there are over 2,000. See [Schedules](schedules.md).
+
+### The warehouse on the JoinBud Gate server
+
+Only administrators of the server use these. They are at `/admin/projects/<project>/environments/<environment>/warehouse`.
+
+| Route          | Body                                                                          | Answer                                                |
+| -------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `GET`          |                                                                               | `warehouse` with its state, or `null`. Never a secret |
+| `PUT`          | `kind`, `settings`, `ids` as `hashed` or `plain`, `secret`, optional `active` | `{}`                                                  |
+| `DELETE`       | `{}`                                                                          | `{}`                                                  |
+| `POST` `/test` | `{}`                                                                          | `{}`. A test row is sent within some seconds          |
+
+Without `secret`, the old one stays, unless the address, the account or the user changes. The server then refuses with `secret-needed`. See [Warehouse](integrations.md#warehouse).
+
 ### The audit log of a project on the JoinBud Gate server
 
 These need `audit` for the entries, in each environment and tenant by itself. They are below `/admin/projects/<project>`.

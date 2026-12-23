@@ -17,6 +17,7 @@ import { type State, useStates, WithProject } from './overview.tsx';
 import { PersonFields, readPerson } from './person.tsx';
 import { own, say, sayCondition, summarize } from './policy.ts';
 import { useDefinitions } from './project.tsx';
+import { inEffect } from './repeats.ts';
 import { projectHref } from './scope.tsx';
 import { loadSetup, scopeFor } from './trial.ts';
 import { sayReason } from './words.ts';
@@ -79,7 +80,7 @@ function Lab({
                         key={environment}
                         summary={summarize(
                           definition,
-                          own(state.newest?.content ?? {}, feature),
+                          own(inEffect(state.newest), feature),
                           own(state.newest?.kills ?? {}, feature),
                           Date.now(),
                         )}

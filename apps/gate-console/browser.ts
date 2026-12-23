@@ -1236,7 +1236,99 @@ try {
   assert(messages[0]?.type === 'test' && messages[0].signed, 'the test came, with a signature');
   await look(ann, 'integrations');
 
+  // An environment has its own: webhooks that concern it, a warehouse and cohorts.
+  const copied: Record<string, unknown>[] = [];
+  let ready = false;
+  const warehouse = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const body = await request.text();
+      if (!ready) return new Response('Table does not exist', { status: 404 });
+      assert.equal(request.headers.get('x-clickhouse-key'), 'only-a-test');
+      copied.push(
+        ...body
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line)),
+      );
+      return new Response();
+    },
+  });
+  await scopePage(ann, 'development');
+  await sidebar(ann).getByRole('link', { name: 'Integrations' }).click();
+  await title(ann, 'Integrations of development');
+  await ann.getByRole('list', { name: 'Webhooks' }).getByText('Receiver').waitFor();
+  await button(ann, 'Connect a warehouse').click();
+  await ann.getByLabel('Address', { exact: true }).fill(warehouse.url.href);
+  await ann.getByLabel('Database', { exact: true }).fill('analytics');
+  await ann.getByLabel('User', { exact: true }).fill('gate');
+  await ann.getByLabel('Password', { exact: true }).fill('only-a-test');
+  await snap(ann, 'new-warehouse');
+  await button(ann, 'Save warehouse').click();
+  await ann.getByText('CREATE TABLE analytics.gate_events (').waitFor();
+  await button(ann, 'Send a test').first().click();
+  await ann.getByText(/^status 404: Table does not exist/).waitFor({ timeout: 15_000 });
+  await look(ann, 'warehouse-fails');
+  ready = true;
+  await button(ann, 'Send a test').first().click();
+  await ann.getByText('Connected', { exact: true }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(
+    copied.map(({ event }) => event),
+    ['$test', '$test'],
+    'the row of the failed try came with the next one',
+  );
+  await choose(ann, 'Tool', 'Anything else');
+  await look(ann, 'connections');
+  await warehouse.stop(true);
+
+  // A feature that comes and goes at repeating times, and where that is seen.
+  await scopePage(ann, 'development');
+  await link(ann, 'search.new').click();
+  await title(ann, 'search.new');
+  await ann.getByText('Nothing is planned. The rules apply at all times.').waitFor();
+  await button(ann, 'Set start and end').click();
+  await snap(ann, 'schedule-window');
+  await button(ann, 'Cancel').click();
+  await button(ann, 'Set repeating times').click();
+  const repeating = ann.getByRole('dialog');
+  await repeating.getByLabel('Time zone', { exact: true }).fill('Nowhere/Town');
+  await button(ann, 'Save as a change request').last().click();
+  await ann.getByText('The server does not know this time zone.').waitFor();
+  await repeating.getByLabel('Time zone', { exact: true }).fill('UTC');
+  await ann.keyboard.press('Tab');
+  for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Sat', 'Sun'])
+    await repeating.getByRole('checkbox', { name: day }).check();
+  await repeating.getByLabel('From', { exact: true }).fill('09:00');
+  await repeating.getByLabel('To', { exact: true }).fill('17:30');
+  await snap(ann, 'schedule-repeats');
+  await button(ann, 'Save as a change request').last().click();
+  await title(ann, 'Repeating times of search.new');
+  await main(ann).getByText('Every day, 09:00 to 17:30 (UTC)').waitFor();
+  await look(ann, 'repeats-request');
+  await decide(ann, 'Publish', 'Only while we are here');
+  await title(ann, 'History of development');
+  await scopePage(ann, 'development');
+  await link(ann, 'search.new').click();
+  await ann.getByRole('list', { name: 'Next times' }).waitFor();
+  await look(ann, 'schedule');
+  await sidebar(ann).getByRole('link', { name: 'Calendar' }).click();
+  await title(ann, 'Calendar of development');
+  await button(ann, 'Month after').click();
+  const month = ann.getByRole('table');
+  await month.getByText('search.new').first().waitFor();
+  const times = await month.getByRole('listitem').count();
+  assert(times >= 28, `every day of the month has it, found ${times}`);
+  await look(ann, 'calendar');
+  await link(ann, 'Back to environments').click();
+  await sidebar(ann).getByRole('link', { name: 'Calendar' }).click();
+  await title(ann, 'Calendar');
+  await ann.getByRole('table').getByText('search.new').first().waitFor();
+  await look(ann, 'project-calendar');
+  await scopePage(ann, 'development');
+
   // A key for monitoring, which can say how features are and nothing else.
+  await link(ann, 'Back to environments').click();
   await link(ann, 'Back to all projects').click();
   await link(ann, 'API keys').click();
   await button(ann, 'New key').click();
@@ -1329,10 +1421,11 @@ try {
   const menu = ann.getByRole('dialog', { name: 'Filters' });
   const tags = ann.getByRole('list', { name: 'Applied filters' });
   await button(ann, 'Filters').click();
-  await menu.getByRole('button', { name: 'Action' }).click();
+  // A click of Playwright can scroll the page by itself, while the menu still opens or shrinks.
+  await menu.getByRole('button', { name: 'Action' }).dispatchEvent('click');
   await menu.getByRole('searchbox').fill('switched');
-  await menu.getByRole('checkbox', { name: 'Switched off', exact: true }).check();
   assert.equal(await ann.evaluate(() => scrollY), 0, 'the menu does not move the page');
+  await menu.getByRole('checkbox', { name: 'Switched off', exact: true }).check();
   await snap(ann, 'filter-options');
   // Escape goes one step back, and nothing applies before the button.
   await ann.keyboard.press('Escape');

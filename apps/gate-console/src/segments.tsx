@@ -7,6 +7,7 @@ import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
 import { FieldGroup } from '@joinbud/ui/field';
+import { Filters } from '@joinbud/ui/filters';
 import {
   Choice,
   LabelledField,
@@ -29,12 +30,13 @@ import {
 } from '@joinbud/ui/page';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@joinbud/ui/table';
 import { Textarea } from '@joinbud/ui/textarea';
-import { DownloadIcon, UsersRoundIcon } from 'lucide-react';
+import { DownloadIcon, ShapesIcon, ToggleLeftIcon, UsersRoundIcon } from 'lucide-react';
 import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
 import { controlPath, Projects, Session, useLoad } from './api.ts';
 import { condition, When } from './condition.tsx';
 import { readCsv } from './csv.ts';
 import { nameOf } from './drafts.tsx';
+import { choices, fits, useFilters } from './filter.ts';
 import {
   Ask,
   Create,
@@ -71,14 +73,14 @@ import type { ServerDraft } from './trial.ts';
 import { placeName, SHARED } from './words.ts';
 
 const text = () => field<string>();
-const isList = (segment: Segment): segment is Exclude<Segment, { if: unknown }> =>
+export const isList = (segment: Segment): segment is Exclude<Segment, { if: unknown }> =>
   !('if' in segment);
 /** As the engine accepts names. */
 const namePattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const most = 50_000;
 
 /** Whether the segments of this environment are changed somewhere else. */
-function useElsewhere(): boolean {
+export function useElsewhere(): boolean {
   const { project, environment } = useScope();
   const overview = useSignalValue(useInject(Projects).value);
   const shared = overview?.projects.find(({ name }) => name === project)?.sharedSegments;
@@ -390,10 +392,10 @@ function SegmentForm({ name, draft }: { name?: string; draft?: ServerDraft | und
 }
 
 /** How many are in a list. */
-const sizeOf = (name: string, segment: Segment, members: Scope['members']) =>
+export const sizeOf = (name: string, segment: Segment, members: Scope['members']) =>
   'members' in segment ? segment.members.length : (own(members, name)?.count ?? 0);
 
-function Elsewhere() {
+export function Elsewhere() {
   const { project } = useScope();
   return (
     <p className="text-sm">
@@ -408,14 +410,23 @@ function Elsewhere() {
   );
 }
 
+const segmentKinds = [
+  ['list', 'A list of ids'],
+  ['rules', 'By conditions'],
+] as const;
+
 export function Segments() {
   const { segments, members, can, href, environment } = useScope();
   const [find, setFind] = useState('');
   const elsewhere = useElsewhere();
   const uses = useUses();
   const all = Object.entries(segments).sort(([a], [b]) => a.localeCompare(b));
-  const shown = all.filter(([name, { description = '' }]) =>
-    `${name} ${description}`.toLowerCase().includes(find.trim().toLowerCase()),
+  const [chosen, setChosen] = useFilters(['kind', 'used']);
+  const shown = all.filter(
+    ([name, segment]) =>
+      `${name} ${segment.description ?? ''}`.toLowerCase().includes(find.trim().toLowerCase()) &&
+      fits(chosen.kind, isList(segment) ? 'list' : 'rules') &&
+      fits(chosen.used, ...(uses.get(name) ?? []).map(({ feature }) => feature)),
   );
   const create = can('draft') && !elsewhere && (
     <Create
@@ -442,14 +453,26 @@ export function Segments() {
         </Nothing>
       ) : (
         <>
-          <search className="-mb-4 flex">
+          <Filters
+            fields={[
+              { key: 'kind', label: 'Kind', icon: <ShapesIcon />, options: segmentKinds },
+              {
+                key: 'used',
+                label: 'Used by',
+                icon: <ToggleLeftIcon />,
+                options: choices([...uses.values()].flat().map(({ feature }) => feature)),
+              },
+            ]}
+            values={chosen}
+            onChange={setChosen}
+          >
             <SearchInput
               label="Find a segment"
-              className="flex-1"
+              className="min-w-48 flex-1"
               value={find}
               onChange={setFind}
             />
-          </search>
+          </Filters>
           <Card className="py-0">
             <Table aria-label="Segments">
               <TableHeader>
@@ -625,7 +648,8 @@ function MemberList({ name, ids }: { name: string; ids: readonly string[] }) {
   );
 }
 
-const tools = [
+/** Tools that can send members, by the end of the address. */
+export const tools = [
   ['amplitude', 'Amplitude', 'Cohort webhook. Send the key in the header Authorization: Bearer.'],
   ['mixpanel', 'Mixpanel', 'Cohort webhook. Any user name, and the key as the password.'],
   [

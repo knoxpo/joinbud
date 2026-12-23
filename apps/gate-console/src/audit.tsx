@@ -20,6 +20,7 @@ import {
   HeartPulseIcon,
   LayersIcon,
   PowerIcon,
+  RepeatIcon,
   RocketIcon,
   ScrollTextIcon,
   SendIcon,
@@ -98,6 +99,7 @@ const icons: readonly (readonly [start: string, icon: ReactNode])[] = [
   ['experiment', <SplitIcon key="experiment" />],
   ['health', <HeartPulseIcon key="health" />],
   ['release', <RocketIcon key="release" />],
+  ['repeat', <RepeatIcon key="repeat" />],
 ];
 const strong = ['publish', 'rollback', 'emergency.restore'];
 

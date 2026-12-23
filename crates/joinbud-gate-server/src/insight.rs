@@ -1,5 +1,5 @@
 //! What happened in a whole project, for the people who may see it.
-use crate::accounts::grants;
+use crate::accounts::{grants, is_admin};
 use crate::handler::decode;
 use crate::roles;
 use crate::store::{Failure, Scope, json as stored};
@@ -47,16 +47,16 @@ impl Filters {
 
 /// Whether somebody has a permission in a place, given as an environment and a tenant or empty text.
 /// Remembers each answer, because one log names few places in many entries.
-struct Places<'a> {
-    db: &'a Connection,
-    by: &'a str,
-    project: &'a str,
-    permission: &'a str,
-    known: HashMap<(String, String), bool>,
+pub(crate) struct Places<'a> {
+    pub db: &'a Connection,
+    pub by: &'a str,
+    pub project: &'a str,
+    pub permission: &'a str,
+    pub known: HashMap<(String, String), bool>,
 }
 
 impl Places<'_> {
-    fn allow(&mut self, place: (String, String)) -> Result<bool, Failure> {
+    pub fn allow(&mut self, place: (String, String)) -> Result<bool, Failure> {
         if let Some(known) = self.known.get(&place) {
             return Ok(*known);
         }
@@ -168,12 +168,26 @@ pub fn actor(db: &Connection, by: &str, project: &str, name: &str) -> Result<Val
         permission: "read",
         known: HashMap::new(),
     };
+    let mut environments = db.prepare_cached("SELECT name FROM environments WHERE project = ?1")?;
+    let environments = environments
+        .query_map([project], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
     let mut roles = Vec::new();
     for grant in grants(db, name)? {
         let text = |part: &str| grant[part].as_str().unwrap_or_default().to_owned();
-        // A role for all environments or tenants is there for whoever sees the project.
-        let place = (text("environment"), text("tenant").replace('*', ""));
-        if text("project") == project && (place.0.is_empty() || places.allow(place)?) {
+        if text("project") != project {
+            continue;
+        }
+        let (environment, tenant) = (text("environment"), text("tenant").replace('*', ""));
+        // A role for the whole project is there for whoever sees it. One for a tenant in all
+        // environments only for whoever may read that tenant somewhere.
+        let mut seen = environment.is_empty() && tenant.is_empty();
+        for one in &environments {
+            if !seen && (environment.is_empty() || environment == *one) {
+                seen = places.allow((one.clone(), tenant.clone()))?;
+            }
+        }
+        if seen {
             roles.push(grant);
         }
     }
@@ -192,13 +206,18 @@ pub fn actor(db: &Connection, by: &str, project: &str, name: &str) -> Result<Val
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
         })
         .optional()?;
-    Ok(match found {
-        Some((admin, disabled, owner)) if admin || owner || !roles.is_empty() => json!({
-            "kind": "person", "name": name, "admin": admin, "disabled": disabled,
-            "owner": owner, "grants": roles,
-        }),
-        _ => json!({ "kind": "unknown" }),
-    })
+    let Some((admin, disabled, owner)) = found else {
+        return Ok(json!({ "kind": "unknown" }));
+    };
+    let mut about = json!({ "kind": "person", "name": name, "owner": owner, "grants": roles });
+    // Nobody else can find out who administers the server by trying names.
+    if is_admin(db, by)? {
+        about["admin"] = admin.into();
+        about["disabled"] = disabled.into();
+    } else if !owner && roles.is_empty() && actors(db, by, project)?.get(name).is_none() {
+        return Ok(json!({ "kind": "unknown" }));
+    }
+    Ok(about)
 }
 
 /// When each feature was last changed: its definition, or its rules and its kill switch where

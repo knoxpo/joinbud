@@ -104,6 +104,8 @@ See [Tenants](tenants.md).
 - The JoinBud Gate server can [keep the users it sees](identities.md#seen-users). That is off until an administrator switches it on for an environment. It deletes them after the days you choose.
 - [Experiments](experiments.md#what-is-stored) store a hash of an id for each person, with what they saw and totals of what they did. It is deleted 30 days after the end. A hash of an id is still personal data.
 - [Webhooks](integrations.md#webhooks) send the names of staff and their reasons to the addresses that an administrator entered. They contain nothing about your users, unless somebody wrote it into a reason or a title.
+- A [warehouse](integrations.md#warehouse) gets a row for each exposure and event, with ids of users that are hashed unless an administrator chose otherwise. Ids of tenants are not hashed. The server deletes a row once it is copied. Your warehouse keeps it until you delete it.
+- The database of the server has the credentials of a warehouse and the addresses of webhooks in readable form. The console never shows them again. Protect the file and its backups, and use a warehouse user that can only insert into this table.
 - Audit entries contain the identifiers of staff, their reasons and notes. Use opaque identifiers there too, and leave personal data out of the text.
 - Contexts sent to `simulate` reach your server. The control plane does not store them, but your request logs might.
 - A test that somebody [saves in the console](console.md#test-before-you-publish) stores the described person on that server, with every value. Use invented people.

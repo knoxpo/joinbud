@@ -18,6 +18,7 @@ import { Account, Entrance, SignIn, UseLink } from './access.tsx';
 import { Session } from './api.ts';
 import { Attributes } from './attributes.tsx';
 import { Audit, ProjectAudit } from './audit.tsx';
+import { EnvironmentCalendar, ProjectCalendar } from './calendar.tsx';
 import { Compare, CompareFeature, ComparePeople } from './compare.tsx';
 import { DefinitionPage } from './definition.tsx';
 import { ClosedDrafts, DraftPage, Drafts, MovedDrafts, Scheduled } from './drafts.tsx';
@@ -26,7 +27,7 @@ import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
 import { History } from './history.tsx';
 import { Identities } from './identities.tsx';
-import { Integrations } from './integrations.tsx';
+import { Connections, Integrations } from './integrations.tsx';
 import { Problem } from './kit.tsx';
 import { LabsPage } from './labs.tsx';
 import { Lifecycle } from './lifecycle.tsx';
@@ -81,6 +82,7 @@ const routes = defineRoutes([
       { id: 'compare-people', path: 'p/:project/compare/people', component: ComparePeople },
       { id: 'pipelines', path: 'p/:project/pipelines', component: Pipelines },
       { id: 'integrations', path: 'p/:project/integrations', component: Integrations },
+      { id: 'project-calendar', path: 'p/:project/calendar', component: ProjectCalendar },
       { id: 'project-audit', path: 'p/:project/audit', component: ProjectAudit },
       { id: 'settings', path: 'p/:project/settings', component: ProjectSettings },
       {
@@ -96,6 +98,8 @@ const routes = defineRoutes([
           { id: 'experiments', path: 'experiments', component: scoped(Experiments) },
           { id: 'experiment', path: 'experiments/:experiment', component: scoped(ExperimentPage) },
           { id: 'metrics', path: 'metrics', component: scoped(Metrics) },
+          { id: 'connections', path: 'integrations', component: scoped(Connections) },
+          { id: 'calendar', path: 'calendar', component: scoped(EnvironmentCalendar) },
           { id: 'drafts', path: 'change-requests', component: scoped(Drafts) },
           { id: 'closed', path: 'change-requests/closed', component: scoped(ClosedDrafts) },
           { id: 'draft', path: 'change-requests/:draft', component: scoped(DraftPage) },

@@ -9,11 +9,16 @@ import { type ComponentType, createContext, useContext } from 'react';
 import { Projects, Session, useLoad } from './api.ts';
 import { Show } from './kit.tsx';
 import type { Segments } from './policy.ts';
+import type { Repeats } from './repeats.ts';
 import type { Members } from './trial.ts';
 import { orNothing, orUnseen, SHARED } from './words.ts';
 
 /** What only this server adds to a revision. */
-export type Published = Revision & { readonly members?: Members; readonly shared?: number };
+export type Published = Revision & {
+  readonly members?: Members;
+  readonly shared?: number;
+  readonly repeats?: Repeats;
+};
 
 interface Place {
   readonly project: string;

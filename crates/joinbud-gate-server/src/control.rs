@@ -3,6 +3,7 @@
 //!
 //! The caller runs each action in one transaction that locks the database for writing. Nothing
 //! can come between reading the state, deciding and writing, so there is nothing to try again.
+use crate::repeats;
 use crate::roles;
 use crate::segments::{
     SHARED, Segments, carried, emptied, expanded, replaced, replaces_current, restored,
@@ -15,7 +16,7 @@ use joinbud_gate::{
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 pub type Fields = Map<String, Value>;
 pub type Outcome<T = Value> = Result<T, Failure>;
@@ -23,7 +24,7 @@ pub type Outcome<T = Value> = Result<T, Failure>;
 const PAGE: i64 = 100;
 const MAX_INTEGER: u64 = 9_007_199_254_740_991;
 /// Latest time a JavaScript `Date` can hold, which is also the limit in a configuration.
-const LATEST: u64 = 8_640_000_000_000_000;
+pub const LATEST: u64 = 8_640_000_000_000_000;
 const STATES: [&str; 5] = ["initializing", "ready", "degraded", "stale", "closed"];
 
 pub fn sha256(data: &[u8]) -> String {
@@ -119,10 +120,11 @@ fn describe(draft: &mut Value, body: &Value) -> Outcome<()> {
     Ok(())
 }
 
-/// What people review: the content, with `segments` and proposed `members` when there are some.
+/// What people review: the content, with `segments`, proposed `members` and `repeats` when there
+/// are some.
 fn reviewed(source: &Value) -> Fields {
     let mut parts = Fields::from_iter([("content".to_owned(), fields(&source["content"]).into())]);
-    for name in ["segments", "members"] {
+    for name in ["segments", "members", "repeats"] {
         let part = fields(&source[name]);
         if !part.is_empty() {
             parts.insert(name.into(), part.into());
@@ -496,7 +498,18 @@ impl<'a> Control<'a> {
         if around.shared.is_some() {
             parts.segments = &shared;
         }
+        let repeats = part("repeats");
+        let mut wrong = Vec::new();
+        if scope.tenant.is_some() || scope.environment == SHARED {
+            // A tenant has no windows, and segments have none either.
+            if !fields(&repeats).is_empty() {
+                wrong.push(problem("repeats", "authority"));
+            }
+        } else {
+            wrong = repeats::overlay(content, &repeats, manifest, self.now).1;
+        }
         let (_, mut issues) = build(scope, manifest, 1, &parts, None, self.now);
+        issues.extend(wrong);
         for (feature, policy) in content {
             for name in ["killSwitch", "killSwitchUntilMs"] {
                 if policy.get(name).is_some() {
@@ -507,9 +520,9 @@ impl<'a> Control<'a> {
         issues.extend(self.segment_issues(scope, content, &fields(&segments), &members)?);
         issues.extend(self.experiment_issues(scope, content)?);
         if issues.is_empty() {
-            Ok(reviewed(
-                &json!({ "content": content, "segments": segments, "members": members }),
-            ))
+            Ok(reviewed(&json!({
+                "content": content, "segments": segments, "members": members, "repeats": repeats,
+            })))
         } else {
             Err(Failure::Refused("invalid", issues))
         }
@@ -527,12 +540,16 @@ impl<'a> Control<'a> {
         rollback_of: Option<u64>,
     ) -> (Value, Vec<Value>) {
         let (content, kills) = (fields(&from["content"]), fields(&from["kills"]));
+        let repeats = fields(&from["repeats"]);
+        let (timed, wrong) =
+            repeats::overlay(&content, &repeats.clone().into(), manifest, self.now);
         let parts = Parts {
-            content: &content,
+            content: &timed,
             segments: &segments.all.clone().into(),
             kills: &kills,
         };
-        let (config, issues) = build(scope, manifest, number, &parts, rollback_of, self.now);
+        let (config, mut issues) = build(scope, manifest, number, &parts, rollback_of, self.now);
+        issues.extend(wrong);
         let mut revision = json!({
             "revision": number,
             "contentRevision": content_revision,
@@ -543,6 +560,9 @@ impl<'a> Control<'a> {
         let own = fields(&from["segments"]);
         if !own.is_empty() {
             revision["segments"] = own.into();
+        }
+        if !repeats.is_empty() {
+            revision["repeats"] = repeats.into();
         }
         segments.describe(&mut revision);
         (revision, issues)
@@ -673,6 +693,9 @@ impl<'a> Control<'a> {
                         let list = &found["members"][segment.as_str().unwrap_or_default()];
                         members.insert(text(segment), list.clone());
                         unreviewed && kills && equal(&list["count"], &entry["count"])
+                    } else if entry["action"] == "repeat.next" {
+                        // The windows follow from the times, which are what they were.
+                        unreviewed && kills
                     } else if entry["action"] == "segments.share" {
                         unreviewed && kills && equal(&found["shared"], &entry["shared"])
                     } else if let Some(target) = entry.get("rollbackOf") {
@@ -748,7 +771,10 @@ impl<'a> Control<'a> {
         let stream = self.stream(scope);
         let current = stream.newest()?;
         // Members of now stay by themselves, and are nothing that somebody proposes.
-        let kept = json!({ "segments": current.as_ref().map(|one| &one["segments"]) });
+        let kept = json!({
+            "segments": current.as_ref().map(|one| &one["segments"]),
+            "repeats": current.as_ref().map(|one| &one["repeats"]),
+        });
         let parts = self.reviewable(scope, &manifest, body, &kept)?;
         if stream.draft(id)?.is_some() {
             return refuse("conflict");
@@ -797,6 +823,7 @@ impl<'a> Control<'a> {
             fields.remove("segments");
             fields.remove("members");
             fields.remove("replaces");
+            fields.remove("repeats");
             fields.extend(parts);
             if !replaces.is_empty() {
                 fields.insert("replaces".into(), replaces.into());
@@ -841,6 +868,24 @@ impl<'a> Control<'a> {
         if !changes.is_empty() {
             answer["segmentChanges"] = changes.into();
         }
+        let (old, new) = (fields(&current["repeats"]), fields(&draft["repeats"]));
+        let names: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
+        let changes: Vec<Value> = names
+            .into_iter()
+            .filter(|name| old.get(*name) != new.get(*name))
+            .map(|name| {
+                let mut change = json!({ "feature": name });
+                for (side, all) in [("before", &old), ("after", &new)] {
+                    if let Some(repeat) = all.get(name) {
+                        change[side] = repeat.clone();
+                    }
+                }
+                change
+            })
+            .collect();
+        if !changes.is_empty() {
+            answer["repeatChanges"] = changes.into();
+        }
         if !proposed.is_empty() {
             answer["memberChanges"] = self.member_changes(scope, &current, &proposed)?;
         }
@@ -850,7 +895,12 @@ impl<'a> Control<'a> {
     /// Configuration of a revision with its members, without policies and segments that no
     /// longer fit the definitions.
     fn usable(&self, scope: &Scope, manifest: &Manifest, published: &Value) -> Outcome {
-        let mut content = fields(&published["content"]);
+        let (mut content, _) = repeats::overlay(
+            &fields(&published["content"]),
+            &published["repeats"],
+            manifest,
+            self.now,
+        );
         let mut segments = fields(&published["config"]["segments"]);
         let (kills, none) = (fields(&published["kills"]), Fields::new());
         let number = revision_of(Some(published));

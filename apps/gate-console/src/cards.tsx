@@ -11,6 +11,7 @@ import { auditPath, type EntryPage, sayEntry } from './entries.ts';
 import { KindIcon, kinds, Rollout } from './features.tsx';
 import { own, sayCondition, summarize, time } from './policy.ts';
 import { useDefinitions, useProjects } from './project.tsx';
+import { inEffect } from './repeats.ts';
 import { type Published, projectHref, scopeHref } from './scope.tsx';
 import type { ServerDraft } from './trial.ts';
 import { orNothing, orUnseen, placeName, roleNames, SHARED } from './words.ts';
@@ -129,7 +130,7 @@ function PersonCard({ project, id, name }: { project: string; id: string; name: 
             <Muted>
               {one.admin
                 ? 'Administers the server, and has no other role in this project.'
-                : 'Has no role that you can see.'}
+                : 'Has no role here that you can see.'}
             </Muted>
           ) : (
             <Rows
@@ -265,7 +266,7 @@ function FeatureIn({ feature, ...place }: Place & { feature: string }) {
             <Rollout
               summary={summarize(
                 definition,
-                own(one.content, feature),
+                own(inEffect(one), feature),
                 own(one.kills, feature),
                 Date.now(),
               )}

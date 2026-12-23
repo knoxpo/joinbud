@@ -1,6 +1,6 @@
 # Integrations
 
-[The JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) tells other systems what happens to your features, and your monitoring can tell it when a feature causes trouble. Both are on the page **Integrations** of a project.
+[The JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) tells other systems what happens to your features, and other systems tell it who is in a list or when a feature causes trouble. Each environment has a page **Integrations** with everything that is connected with it. The one of the project has the webhooks of all environments.
 
 ```layers Who tells whom
 # Your monitoring | Grafana, Alertmanager or a script
@@ -11,9 +11,57 @@
 - Kill switch: Used by itself for features that you choose
 # Others | Slack or any address
 - Webhooks: Reviews that wait, publications, kill switches, health and releases
+- Warehouse: Who saw what, and what they did
 ```
 
-Members of a list can come from other tools too, see [Segments](segments.md#members-from-another-tool).
+## Cohorts
+
+A tool such as Amplitude, Mixpanel or Twilio Segment can keep the members of a list up to date. The page shows the address of each list for the tool you choose, how many members it has and when they last changed. See [Members from another tool](segments.md#members-from-another-tool).
+
+## Warehouse
+
+An environment can copy what your application [sends for experiments](experiments.md#send-what-happens) to a table of your own: ClickHouse, BigQuery, Snowflake, or any HTTPS address. Use it for questions that the server does not answer. The server still calculates the results of experiments itself, and never reads your warehouse.
+
+1. An administrator of the server chooses **Connect a warehouse** and enters the place and the credentials.
+2. Run the statement that the page shows in your warehouse. It creates the table. The server never creates or changes one.
+3. Choose **Send a test**. The page says **Connected**, or what went wrong.
+
+| Kind              | It signs in with                                 | What the user or account needs                     |
+| ----------------- | ------------------------------------------------ | -------------------------------------------------- |
+| ClickHouse        | A user and a password, over the HTTP interface   | `INSERT` on the table                              |
+| BigQuery          | The JSON key of a service account                | The role BigQuery Data Editor on the table         |
+| Snowflake         | A user with a key pair, without a passphrase     | `INSERT` on the table, `USAGE` on what is above it |
+| Any HTTPS address | A header `Authorization` of your choice, or none |                                                    |
+
+Any other address gets a `POST` request with one JSON object on each line, and the type `application/x-ndjson`. Answer with a status from 200 to 299.
+
+### The table
+
+| Column                   | What it has                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| `event_id`               | A different one for each row                                                         |
+| `at`                     | When it happened, in UTC                                                             |
+| `received_at`            | When the server got it, in UTC                                                       |
+| `project`, `environment` | Where it happened                                                                    |
+| `event`                  | `$exposure` for somebody who saw a feature, `$test` for a test, or the name you sent |
+| `feature`, `rule`        | Only for `$exposure`: the feature and the rule that decided                          |
+| `variant`                | Only for `$exposure`: the value, as JSON if it is not text                           |
+| `amount`                 | The value of an event, if it has one                                                 |
+| `subject_id`             | The user, as a hash or as it is                                                      |
+| `anonymous_id`           | The visitor, as a hash or as it is                                                   |
+| `tenant_id`              | The tenant, as it is                                                                 |
+| `source`                 | The key that sent it: `server` or `client`                                           |
+
+- **Ids of users and visitors are hashed** with SHA-256 unless you choose otherwise. Hash your own ids the same way to join them. This hides an id from somebody who only looks. Whoever knows the id can still find its hash.
+- **Rows from browsers can be wrong,** because their key is public. Use `source` to leave them out.
+- Everything that arrives after you connect is copied, also for features without an experiment. Features for which the console does not record who saw them are left out.
+
+### When it fails
+
+- Rows wait on the server while the warehouse cannot be reached, up to 100,000 of them. After that the oldest are lost, and the page says how many.
+- The server tries again after 10 seconds, then less often, at least once an hour. It does not give up.
+- A row can arrive twice after a failure. It then has the same `event_id`. ClickHouse removes these by itself after a while, and BigQuery and Snowflake refuse most of them.
+- Disconnecting deletes the credentials and the rows that wait. Your table stays.
 
 ## Webhooks
 
@@ -100,4 +148,4 @@ On the page of a feature, **Switch it off when it becomes unhealthy** lets the s
 
 ## What was tested
 
-Messages for Slack, and alerts of Grafana and Alertmanager, were tested against a local receiver with the formats from their documentation. We did not connect real accounts. Send a test before you rely on it.
+Messages for Slack, alerts of Grafana and Alertmanager, and rows for ClickHouse, BigQuery and Snowflake were tested against a local receiver with the formats from their documentation. We did not connect real accounts. Send a test before you rely on it.

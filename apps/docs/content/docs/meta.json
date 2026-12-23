@@ -120,6 +120,7 @@
             "gate/segments",
             "gate/identities",
             "gate/experiments",
+            "gate/schedules",
             "gate/releases",
             "gate/integrations",
             "gate/build"

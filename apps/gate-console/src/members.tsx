@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { controlPath, Session } from './api.ts';
 import { Difference, Problem, useAction } from './kit.tsx';
 import { describeSegment, own, type Segments } from './policy.ts';
+import type { Repeats } from './repeats.ts';
 import { scopeHref, useScope } from './scope.tsx';
 import type { Members } from './trial.ts';
 import { SHARED } from './words.ts';
@@ -56,6 +57,7 @@ export interface SegmentState {
   readonly members?: Members | undefined;
   /** Revision of the shared segments. */
   readonly shared?: number | undefined;
+  readonly repeats?: Repeats | undefined;
 }
 export interface MemberChange {
   readonly segment: string;

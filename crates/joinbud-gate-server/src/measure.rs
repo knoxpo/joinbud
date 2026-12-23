@@ -456,6 +456,7 @@ impl Control<'_> {
             "server" => "server",
             _ => "client",
         };
+        self.forward(scope, exposures, events, source, when)?;
         let mut counted = 0;
         for one in self.experiments_of(scope, None)? {
             if one.status == "running" {

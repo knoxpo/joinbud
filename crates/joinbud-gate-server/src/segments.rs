@@ -800,7 +800,7 @@ impl Control<'_> {
     }
 
     /// Writes a revision that changes segments and nothing that was reviewed there.
-    fn release_unreviewed(
+    pub(crate) fn release_unreviewed(
         &self,
         scope: &Scope,
         entry: Fields,

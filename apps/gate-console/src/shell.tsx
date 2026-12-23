@@ -27,6 +27,7 @@ import {
 import {
   Building2Icon,
   CalendarClockIcon,
+  CalendarDaysIcon,
   ChartColumnIcon,
   ChevronLeftIcon,
   ContactIcon,
@@ -142,6 +143,11 @@ function EnvironmentLinks({ place }: { place: Place }) {
         <Item href={href('scheduled')} icon={<CalendarClockIcon />} count={planned}>
           Scheduled
         </Item>
+        {tenant === undefined && environment !== SHARED && (
+          <Item href={href('calendar')} icon={<CalendarDaysIcon />}>
+            Calendar
+          </Item>
+        )}
         <Item href={href('history')} icon={<HistoryIcon />}>
           History
         </Item>
@@ -152,12 +158,15 @@ function EnvironmentLinks({ place }: { place: Place }) {
         )}
       </SidebarGroup>
       {tenant === undefined && environment !== SHARED && (
-        <SidebarGroup label="Measure">
+        <SidebarGroup label="Data">
           <Item href={href('experiments')} icon={<SplitIcon />} within={page === 'experiment'}>
             Experiments
           </Item>
           <Item href={href('metrics')} icon={<RulerIcon />}>
             Metrics
+          </Item>
+          <Item href={href('integrations')} icon={<PlugIcon />}>
+            Integrations
           </Item>
         </SidebarGroup>
       )}
@@ -224,6 +233,9 @@ function ProjectLinks({ project, page }: { project: string; page: string }) {
         </Item>
         <Item href={href('/tenants')} icon={<Building2Icon />} within={page === 'tenant'}>
           Tenants
+        </Item>
+        <Item href={href('/calendar')} icon={<CalendarDaysIcon />}>
+          Calendar
         </Item>
         <Item href={href('/pipelines')} icon={<RocketIcon />}>
           Pipelines
@@ -374,12 +386,15 @@ const names: Readonly<Record<string, string>> = {
   closed: 'Change requests',
   draft: 'Change requests',
   scheduled: 'Scheduled',
+  calendar: 'Calendar',
+  'project-calendar': 'Calendar',
   lifecycle: 'Lifecycle',
   compare: 'Compare',
   'compare-feature': 'Compare',
   'compare-people': 'Compare',
   pipelines: 'Pipelines',
   integrations: 'Integrations',
+  connections: 'Integrations',
   'project-audit': 'Audit log',
   history: 'History',
   audit: 'Audit log',

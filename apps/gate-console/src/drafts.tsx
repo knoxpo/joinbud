@@ -61,6 +61,7 @@ import {
 import { navigate } from './navigate.ts';
 import { Misses, PersonFields, readPerson } from './person.tsx';
 import { describe, own, readTime, say, time } from './policy.ts';
+import { changedRepeats, type Repeat, type Repeats, sayRepeat } from './repeats.ts';
 import { type Published, projectHref, type Scope, useScope } from './scope.tsx';
 import {
   check,
@@ -99,11 +100,29 @@ export function AllChanges({
   counts?: readonly MemberChange[] | undefined;
   draft?: string | undefined;
 }) {
-  if (!changes.length && !segmentsDiffer(before, after)) return <Muted>Nothing changes.</Muted>;
+  const times = changedRepeats(before.repeats, after.repeats);
+  if (!changes.length && !times.length && !segmentsDiffer(before, after))
+    return <Muted>Nothing changes.</Muted>;
   return (
     <>
       <SegmentChanges {...{ before, after, ...rest }} />
       <Changes changes={changes} />
+      {times.length > 0 && (
+        <List aria-label="Repeating times">
+          {times.map((feature) => {
+            const say = (all: Repeats = {}) => {
+              const repeat = own(all, feature);
+              return repeat ? sayRepeat(repeat) : ['At all times'];
+            };
+            return (
+              <ListItem key={feature}>
+                <h3 className="text-sm font-medium">When {feature} is there</h3>
+                <Difference before={say(before.repeats)} after={say(after.repeats)} />
+              </ListItem>
+            );
+          })}
+        </List>
+      )}
     </>
   );
 }
@@ -561,7 +580,9 @@ function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<v
   /** Applies only what the draft changed to what is published now. */
   const rebase = () =>
     run(async () => {
-      const from = draft.base ? await client.revision(draft.base) : undefined;
+      const from: Published | undefined = draft.base
+        ? await client.revision(draft.base)
+        : undefined;
       const base = from?.content ?? {};
       const mine = diffPolicies(base, draft.content);
       const theirs = new Set(diffPolicies(base, scope.content).map(({ feature }) => feature));
@@ -579,6 +600,14 @@ function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<v
         const after = draft.segments?.[segment];
         if (after) segments[segment] = after;
         else delete segments[segment];
+      }
+      const repeats: Record<string, Repeat> = { ...newest?.repeats };
+      const moves = changedRepeats(from?.repeats, draft.repeats);
+      const since = new Set(changedRepeats(from?.repeats, newest?.repeats));
+      for (const name of moves) {
+        const after = own(draft.repeats ?? {}, name);
+        if (after) repeats[name] = after;
+        else delete repeats[name];
       }
       // People who were added or removed since stay so, unless this one says otherwise.
       const members: Record<string, unknown> = {};
@@ -608,10 +637,12 @@ function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<v
         segments,
         members,
         replaces,
+        repeats,
       });
       setClash([
         ...mine.map(({ feature }) => feature).filter((feature) => theirs.has(feature)),
         ...changed.filter(({ segment }) => other.has(segment)).map(({ segment }) => segment),
+        ...moves.filter((name) => since.has(name)).map((name) => `the times of ${name}`),
       ]);
       await reload();
     });
@@ -761,7 +792,7 @@ function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<v
   );
 }
 
-const nothing: Pick<Published, 'content' | 'segments' | 'shared'> = { content: {} };
+const nothing: Pick<Published, 'content' | 'segments' | 'shared' | 'repeats'> = { content: {} };
 
 export function DraftPage() {
   const { client, content, newest, href, can, project, environment } = useScope();

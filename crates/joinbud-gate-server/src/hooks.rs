@@ -25,10 +25,10 @@ pub const EVENTS: [&str; 9] = [
     "release",
 ];
 /// Milliseconds until the next try, after each one that failed. After the last one it is given up.
-const WAITS: [u64; 6] = [10_000, 60_000, 600_000, 3_600_000, 14_400_000, 43_200_000];
+pub(crate) const WAITS: [u64; 6] = [10_000, 60_000, 600_000, 3_600_000, 14_400_000, 43_200_000];
 /// Longest time for one request, and how long nobody else sends the same message.
 const TIMEOUT: Duration = Duration::from_secs(10);
-const LEASE: u64 = 60_000;
+pub(crate) const LEASE: u64 = 60_000;
 /// Messages kept for each webhook, sent or not.
 const KEPT: i64 = 1_000;
 /// Messages sent at the same time.
@@ -52,7 +52,12 @@ fn hmac(key: &[u8], message: &[u8]) -> [u8; 32] {
         .into()
 }
 
-fn base64(bytes: &[u8]) -> String {
+/// Bytes as text with the digits from 0 to f.
+pub(crate) fn hex_of(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let parts = bytes.chunks(3).flat_map(|part| {
         let bits = part
@@ -78,7 +83,7 @@ fn signature(secret: &[u8], id: &str, seconds: u64, body: &str) -> String {
 
 /// An address that a message can go to. Whoever may set one administers the server, so it may be
 /// inside of the network.
-fn check_url(url: &str) -> Outcome<&str> {
+pub(crate) fn check_url(url: &str) -> Outcome<&str> {
     let parsed: Option<ureq::http::Uri> = url.parse().ok();
     let sound = parsed.is_some_and(|url| {
         matches!(url.scheme_str(), Some("http" | "https"))
@@ -94,7 +99,7 @@ fn check_url(url: &str) -> Outcome<&str> {
     }
 }
 
-fn host_of(url: &str) -> String {
+pub(crate) fn host_of(url: &str) -> String {
     let parsed: Option<ureq::http::Uri> = url.parse().ok();
     parsed
         .and_then(|url| url.host().map(Into::into))
@@ -515,10 +520,10 @@ pub fn finish(
     Ok(())
 }
 
-/// Sends messages. Redirects are not followed, because a signed message is for one address.
-pub struct Sender(Agent);
+/// Talks to other servers. Redirects are not followed, because what is sent is for one address.
+pub struct Web(Agent);
 
-impl Default for Sender {
+impl Default for Web {
     fn default() -> Self {
         // The other provider brings a C library that every binary would have to build. What this one
         // lacks protects against somebody who records messages now to read them in many years.
@@ -541,7 +546,34 @@ impl Default for Sender {
     }
 }
 
-impl Sender {
+impl Web {
+    /// Sends something and returns the text of the answer, if that went well.
+    pub(crate) fn post(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: String,
+    ) -> Result<String, String> {
+        let mut request = self.0.post(url);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        // An error can repeat the address, which is often a secret.
+        let hidden = |text: String| {
+            let text = text.replace(url, "the address");
+            text.chars().take(300).collect::<String>()
+        };
+        let request = request.config().timeout_global(Some(TIMEOUT * 4)).build();
+        let mut answer = request
+            .send(body)
+            .map_err(|error| hidden(error.to_string()))?;
+        let text = answer.body_mut().read_to_string().unwrap_or_default();
+        match answer.status().as_u16() {
+            200..300 => Ok(text),
+            status => Err(hidden(format!("status {status}: {}", text.trim()))),
+        }
+    }
+
     /// Sends one message and returns the status of the answer, whose text is not read.
     pub fn send(&self, message: &Message, base: &str, now: u64) -> Result<u16, String> {
         let mut data = message.data.clone();
@@ -596,7 +628,7 @@ fn slack(data: &Value) -> Value {
 
 /// One round: sends everything that is due, at the same time. The database is free meanwhile.
 pub fn deliver(
-    sender: &Sender,
+    web: &Web,
     base: &str,
     now: &(dyn Fn() -> u64 + Sync),
     server: &Server,
@@ -605,7 +637,7 @@ pub fn deliver(
     let outcomes: Vec<_> = std::thread::scope(|scope| {
         let started: Vec<_> = messages
             .iter()
-            .map(|message| scope.spawn(move || sender.send(message, base, now())))
+            .map(|message| scope.spawn(move || web.send(message, base, now())))
             .collect();
         started
             .into_iter()

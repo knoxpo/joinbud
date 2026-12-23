@@ -130,7 +130,7 @@ A role for a project does not reach into its tenants, unless you choose all tena
 
 ### Open it to your team
 
-The server speaks HTTP. For [webhooks](integrations.md#webhooks) it also opens connections to the addresses you enter, and to nothing else. Put a proxy with TLS in front of it, such as the one you already have:
+The server speaks HTTP. For [webhooks](integrations.md#webhooks) and a [warehouse](integrations.md#warehouse) it also opens connections to the addresses you enter, and to nothing else. Put a proxy with TLS in front of it, such as the one you already have:
 
 ```sh
 joinbud gate serve --data /var/lib/gate/gate.db --public-url https://gate.example.com --trust-proxy

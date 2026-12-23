@@ -11,6 +11,7 @@ import { Unhealthy } from './health.tsx';
 import { nameLink, Show } from './kit.tsx';
 import { summarize } from './policy.ts';
 import { useProjects } from './project.tsx';
+import { inEffect } from './repeats.ts';
 import { type Published, projectHref, scopeHref } from './scope.tsx';
 import { Usage, unlessDenied } from './usage.tsx';
 import { orNothing } from './words.ts';
@@ -53,12 +54,13 @@ export function useStates(project: string, environments: readonly string[], tena
 }
 
 function Rollouts({ state: { manifest, newest } }: { state: State }) {
+  const content = inEffect(newest);
   const now = Date.now();
   const count = { everyone: 0, some: 0, nobody: 0, off: 0 };
   for (const [key, definition] of Object.entries(manifest.features)) {
     const own = <T,>(from: Readonly<Record<string, T>> = {}) =>
       Object.hasOwn(from, key) ? from[key] : undefined;
-    const { share = 0, off } = summarize(definition, own(newest?.content), own(newest?.kills), now);
+    const { share = 0, off } = summarize(definition, own(content), own(newest?.kills), now);
     count[off ? 'off' : share >= 100 ? 'everyone' : share > 0 ? 'some' : 'nobody'] += 1;
   }
   return (

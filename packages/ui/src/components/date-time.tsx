@@ -22,7 +22,7 @@ function firstTime(day: string) {
 }
 
 /** The first day of the week where this person lives, as far as the browser knows. */
-function firstWeekday() {
+export function firstWeekday() {
   const locale: Intl.Locale & { getWeekInfo?(): { firstDay: number } } = new Intl.Locale(
     navigator.language,
   );
@@ -178,5 +178,30 @@ export function DateTimeField({ node, ...frame }: Frame & { node: FormNode<strin
       aria-invalid={control['aria-invalid']}
       aria-describedby={control['aria-describedby']}
     />
+  );
+}
+
+/** A time of day such as `18:30`, for a form of `@joinbud/forms`. */
+export function TimeField({ node, ...frame }: Frame & { node: FormNode<string> }) {
+  const { control, errorId, messages, value, write } = useField(node);
+  return (
+    <LabelledField
+      {...frame}
+      id={control.id}
+      errorId={errorId}
+      error={messages.join(' ') || undefined}
+    >
+      <Input
+        id={control.id}
+        type="time"
+        className="appearance-none tabular-nums [&::-webkit-calendar-picker-indicator]:hidden"
+        disabled={control.disabled}
+        aria-invalid={control['aria-invalid']}
+        aria-describedby={control['aria-describedby']}
+        value={value}
+        onBlur={control.onBlur}
+        onChange={(event) => write(event.target.value)}
+      />
+    </LabelledField>
   );
 }

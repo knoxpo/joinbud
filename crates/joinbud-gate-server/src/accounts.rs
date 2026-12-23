@@ -9,9 +9,11 @@ use crate::identities::set_seen;
 use crate::insight;
 use crate::measure;
 use crate::pipelines;
+use crate::repeats;
 use crate::roles::{self, KEY_ROLES, ROLES};
 use crate::segments::{SHARED, are_shared, set_shared};
 use crate::store::{Failure, Scope, Stream, json as stored, refuse};
+use crate::warehouse;
 use joinbud_gate::validate_manifest;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
@@ -260,7 +262,7 @@ pub fn set_password(
     record(db, now, user, "password.set", &json!({}))
 }
 
-fn is_admin(db: &Connection, user: &str) -> Outcome<bool> {
+pub fn is_admin(db: &Connection, user: &str) -> Outcome<bool> {
     exists(
         db,
         "SELECT 1 FROM users WHERE name = ?1 AND admin AND NOT disabled",
@@ -895,6 +897,20 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             }
             .map(Reply::ok);
         }
+        ("GET", ["projects", project, "calendar"]) => {
+            if !defines(db, by, project)? && !reads(db, by, project)? {
+                return refuse("denied");
+            }
+            let wanted = insight::Filters::read(request.query)?;
+            let time = |name: &str| wanted.number(name).map(Value::from);
+            let (since, until) = (time("since"), time("until"));
+            return repeats::calendar(db, by, project, since.as_ref(), until.as_ref(), now)
+                .map(Reply::ok);
+        }
+        // Only a calculation, for whoever is signed in.
+        ("POST", ["repeats"]) => {
+            return repeats::preview(&read_body(request)?, now).map(Reply::ok);
+        }
         ("GET", ["projects", project, "changes"]) => {
             if !defines(db, by, project)? && !reads(db, by, project)? {
                 return refuse("denied");
@@ -944,6 +960,13 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             ["users"] => list_users(db),
             ["keys"] => list_keys(db),
             ["projects", project, "hooks"] => hooks::list(db, project),
+            [
+                "projects",
+                project,
+                "environments",
+                environment,
+                "warehouse",
+            ] => warehouse::read(db, project, environment).map(|one| json!({ "warehouse": one })),
             ["journal"] => journal(db, &insight::Filters::read(request.query)?),
             _ => refuse("not-found"),
         }
@@ -1037,6 +1060,46 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             hooks::test(db, project, id, by, now)?,
             json!({}),
         ),
+        (
+            "PUT",
+            [
+                "projects",
+                project,
+                "environments",
+                environment,
+                "warehouse",
+            ],
+        ) => {
+            let detail = warehouse::save(db, project, environment, &body, now)?;
+            ("warehouse.save", detail, json!({}))
+        }
+        (
+            "DELETE",
+            [
+                "projects",
+                project,
+                "environments",
+                environment,
+                "warehouse",
+            ],
+        ) => {
+            let detail = warehouse::remove(db, project, environment)?;
+            ("warehouse.remove", detail, json!({}))
+        }
+        (
+            "POST",
+            [
+                "projects",
+                project,
+                "environments",
+                environment,
+                "warehouse",
+                "test",
+            ],
+        ) => {
+            let detail = warehouse::test(db, project, environment, now)?;
+            ("warehouse.test", detail, json!({}))
+        }
         ("POST", ["projects", project, "tenants"]) => {
             let name = check_text(body.get("name"), 256)?;
             // These have a meaning in roles or in addresses.

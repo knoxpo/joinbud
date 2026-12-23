@@ -17,6 +17,7 @@ import { SuggestField } from '@joinbud/ui/suggest';
 import { ChevronDownIcon, PencilIcon, PlusIcon, TestTubeIcon, Trash2Icon } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useLoad } from './api.ts';
+import { Schedule } from './calendar.tsx';
 import { condition, When } from './condition.tsx';
 import { AboutFields, nameOf, readAbout } from './drafts.tsx';
 import { kinds, Rollout, useStale } from './features.tsx';
@@ -42,6 +43,7 @@ import {
   summarize,
   time,
 } from './policy.ts';
+import { inEffect } from './repeats.ts';
 import { projectHref, useScope } from './scope.tsx';
 import { visibilityOf } from './words.ts';
 
@@ -584,7 +586,7 @@ function PolicySection({
 }
 
 export function Feature() {
-  const { manifest, content, kills, href, project, environment, defines, tenant } = useScope();
+  const { manifest, newest, kills, href, project, environment, defines, tenant } = useScope();
   const { match } = useRoute();
   const feature = match.params.feature ?? '';
   const stale = useStale().get(feature);
@@ -643,7 +645,7 @@ export function Feature() {
                   key="now"
                   summary={summarize(
                     definition,
-                    own(content, feature),
+                    own(inEffect(newest), feature),
                     own(kills, feature),
                     Date.now(),
                   )}
@@ -691,6 +693,7 @@ export function Feature() {
         </CardContent>
       </Card>
       {tenant === undefined && <ReleaseNote {...{ project, feature }} />}
+      {tenant === undefined && <Schedule feature={feature} />}
       <KillSwitch feature={feature} />
       {tenant === undefined && <FeatureHealth feature={feature} />}
       {(needs.length > 0 || neededBy.length > 0 || exclusion) && (

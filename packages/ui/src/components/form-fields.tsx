@@ -280,20 +280,23 @@ export function ChecksField({
   label,
   hint,
   options,
+  inline,
 }: NodeProps<readonly string[]> & {
+  /** Side by side, for short names. */
+  inline?: boolean;
   options: readonly (readonly [value: string, label: string])[];
 }) {
   const { control, errorId, messages, value, write } = useField(node);
   return (
     <fieldset
-      className="flex flex-col gap-3"
+      className={inline ? 'flex flex-wrap gap-x-4 gap-y-2' : 'flex flex-col gap-3'}
       aria-describedby={messages.length ? errorId : undefined}
       onBlur={control.onBlur}
     >
       <legend className="mb-3 text-sm font-medium">{label}</legend>
       {hint && <FieldDescription>{hint}</FieldDescription>}
       {options.map(([option, text]) => (
-        <Field key={option} orientation="horizontal">
+        <Field key={option} orientation="horizontal" className={inline ? 'w-auto' : undefined}>
           <Checkbox
             id={`${control.id}-${option}`}
             checked={value.includes(option)}

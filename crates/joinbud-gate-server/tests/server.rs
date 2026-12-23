@@ -1,12 +1,12 @@
 //! Accounts, keys and requests, against the server without a network, and once with one.
 use joinbud_gate_server::accounts::{create_link, needs_setup, secret};
-use joinbud_gate_server::hooks::{Sender, deliver};
+use joinbud_gate_server::hooks::{Web, deliver};
 use joinbud_gate_server::http::{Answer, Call, Origin, Server};
 use joinbud_gate_server::identities::clean;
 use joinbud_gate_server::segments::run_waiting;
 use joinbud_gate_server::store::{STEPS, open, prepare};
 use joinbud_gate_server::{control, handler::Request};
-use joinbud_gate_server::{measure, pipelines};
+use joinbud_gate_server::{measure, pipelines, repeats, warehouse};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -1209,6 +1209,27 @@ fn a_card_about_somebody_shows_only_what_the_reader_may_see() {
     assert_eq!(about(&ops, "ann"), unknown);
     assert_eq!(about(&ops, "nobody"), unknown);
     assert_eq!(about(&ops, "bea")["grants"].as_array().unwrap().len(), 1);
+    // Only an administrator learns who else is one.
+    let boss = json!({ "name": "boss", "admin": true });
+    gate.done(&admin, "POST /admin/users", boss);
+    assert_eq!(about(&bea, "boss"), unknown);
+    assert_eq!(about(&admin, "boss")["admin"], true);
+    // The owner of a project is known, but not that they also administer the server.
+    assert_eq!(about(&bea, "root")["owner"], true);
+    assert_eq!(about(&bea, "root")["admin"], Value::Null);
+    // A role for a tenant in all environments names the tenant.
+    gate.done(
+        &admin,
+        "POST /admin/projects/shop/tenants",
+        json!({ "name": "acme" }),
+    );
+    let role = json!({
+        "project": "shop", "environment": "", "tenant": "acme", "role": "tenant-admin",
+    });
+    gate.done(&admin, "POST /admin/users/ann/roles", role);
+    let roles = |caller: &Caller| about(caller, "ann")["grants"].as_array().unwrap().len();
+    assert_eq!(roles(&admin), 2);
+    assert_eq!(roles(&bea), 1, "bea may read no tenant");
     let call = "GET /admin/projects/shop/actors/ann";
     assert_eq!(
         gate.refused(&Caller::default(), call, json!({})),
@@ -2471,6 +2492,18 @@ fn shared_segments_reach_every_environment_or_none() {
 
 /// Another system that takes one request, answers it with a status, and returns it.
 fn receive(listener: &TcpListener, status: u16) -> std::thread::JoinHandle<(String, Value)> {
+    let taken = receive_text(listener, status, "");
+    std::thread::spawn(move || {
+        let (head, body) = taken.join().unwrap();
+        (head.to_lowercase(), serde_json::from_str(&body).unwrap())
+    })
+}
+
+fn receive_text(
+    listener: &TcpListener,
+    status: u16,
+    answer: &'static str,
+) -> std::thread::JoinHandle<(String, String)> {
     let listener = listener.try_clone().unwrap();
     std::thread::spawn(move || {
         let (stream, _) = listener.accept().unwrap();
@@ -2482,18 +2515,19 @@ fn receive(listener: &TcpListener, status: u16) -> std::thread::JoinHandle<(Stri
             if line.trim().is_empty() {
                 break;
             }
-            let line = line.to_lowercase();
-            if let Some(size) = line.strip_prefix("content-length: ") {
+            if let Some(size) = line.to_lowercase().strip_prefix("content-length: ") {
                 length = size.trim().parse().unwrap();
             }
             head += &line;
         }
         let mut body = vec![0; length];
         reader.read_exact(&mut body).unwrap();
-        let answer =
-            format!("HTTP/1.1 {status} X\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+        let size = answer.len();
+        let answer = format!(
+            "HTTP/1.1 {status} X\r\ncontent-length: {size}\r\nconnection: close\r\n\r\n{answer}"
+        );
         reader.get_mut().write_all(answer.as_bytes()).unwrap();
-        (head, serde_json::from_slice(&body).unwrap())
+        (head, String::from_utf8(body).unwrap())
     })
 }
 
@@ -2503,7 +2537,7 @@ impl Gate {
     /// Sends what is due.
     fn deliver(&self) {
         let now = || self.now.load(Ordering::Relaxed);
-        deliver(&Sender::default(), HERE, &now, &self.server).unwrap();
+        deliver(&Web::default(), HERE, &now, &self.server).unwrap();
     }
 
     fn hook(&self, admin: &Caller, listener: &TcpListener, format: &str, events: Value) -> Value {
@@ -3108,4 +3142,401 @@ fn releases_and_pipelines_are_checked() {
     }
     let body = json!({ "identity": "subjectId", "steps": [step("*", json!("everyone"), 0)] });
     assert_eq!(gate.refused(&admin, save, body), "not-found");
+}
+
+const WAREHOUSE: &str = "/admin/projects/shop/environments/development/warehouse";
+/// `testRSA2048` of RFC 9500, which is public so that tests can use it.
+const TEST_KEY: &str = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCw+egZQ6eumJKq3hfKfED4dE/tL4 \
+     FI5sjqont9ABVI+1GSqyi1bFBgsRjM0THllIdMbKmJtWwnKW8J+5OgNN8y6Xxv8JmM/Y5vQt2lis0fqXmG8UTz0VTWdl \
+     AXXmhUs6lSADvAaIe4RVrCsZ97L3ZQTryY7JRVcbB4khUN3Gp0yg+801SXzoFTTa+UGIRLE66jH51aa5VXu99hnv1OiH \
+     8tQrjdi8mH6uG/icq4XuIeNWMF32wHqIOOPvQcWV3M5D2vxJEj702Ku6k9OQXkAo17qRSEonWW4HtLbtmS8He1JNPc/n \
+     3dVUm+fM6NoDXPoLP7j55G9zKyqGtGAWXAj1MTAgMBAAECggEAQRiLIM/b28LPH/51LcuqcjkGNS4mFdSdzoBZf88KBU \
+     A77wD6BlGC9y3s+1lvSwzo/1lwuvB6iaUZ7MgWsvT/rFBprxsGv+979rzXnk6ByMWjp9kTDcPPutrl9tKI+a7j9v+S+u \
+     D4GvWXvslq6fq5QCzV/kH3Bb69tHu3NtP+bFpR4OIHMql7XkbBy9sm10hUxrZgSu1GNzX/kHYEZVfK+Um/RIiVwgQywe \
+     CcAU6nVmBDTxoPO+KUurxdUw5qECE/U7YDdfyEp1c/KvEhVYT1tL2m1Oj54Xp42X53uG2koYRkdTGKehClYQFO/6I6ge \
+     xW6eQQne+Ms/eXIj99jQ1DUQKBgQDdEFcCOC8jKzaB9TeR4iYXx79OmsuB7Uja9taZXaPqtkKDmv8BLS6mKLkK8nn9Pm \
+     98k82A8HLwH/JEOz7o8k7UaaeWE6Qb0kAg+S/REFm9HQ8wG1unqdNjfKjWXBqYFUF9jqtzSwtPOixmHZoagvOsc0xAUw \
+     Zpq45HMEWljmVTnQKBgQDM8eW7kMjpeB6nW+vxC8JS4R6wI6AmDxiHVSpWhj9KZCHoxgC/Uj1ssbCtvdZb/uSoigN+PR \
+     pBXlu5VkjaWgyia1T0pjlIUiw9X4m5SnLv/5UTTVlAzkV1jzCJgJCJVliO71dbPkvEw2jP6BPunCUsKwLg35HxqgGTjT \
+     hoXWC6bwKBgAntVOrtmPhMVXtKhr9PV4ST3Lxr6R2hiTcEBKkIcnb0zlHYoQDthX3CsGSUdPPxXNJMVNsocRDlblywCG \
+     gvkWiqgfMUWLdDHswcRJBv2ofKiUcQw3HpB2wdSfuuUSdpNPKteHeJ9C0PoLTJOYVdQhIJb3AoCk6ufIon2cjQdy5lAo \
+     GBAIy2hXp71UZfgAR+m4e8ACcxhAWB4GJhOQEqW1BfCjOEfre4wyiZSa1IbztLPVOatdp2MCHLyCwbojSlZo3tCAG4Wf \
+     ND8c6TBOb6orACytm3jN5c3CwftBccQkIWcKarD1DMShlOs20ckek1ugG5Wdhyi55kQms/w6dQbetSOainAoGACoHYph \
+     gxSoA69hwGcR8sObJm/0FNU0dtHaUqQxiq/kuW8NoHFV+KUTTauI7inoFoB2/NeMp5GsY0Qqgc0Gk5J9gI4zXo2MvyEh \
+     kHUJpXdZtPmhj6OnszN3nt3npFk4T4REra7P/slf1VKwz8tsf2kmJt3h7yaKQNL2e1yKo4f/c=";
+
+fn test_pem() -> String {
+    let lines: Vec<_> = TEST_KEY.as_bytes().chunks(64).collect();
+    let lines = lines.join(&b'\n');
+    let kind = "PRIVATE KEY";
+    let text = String::from_utf8(lines).unwrap();
+    format!("-----BEGIN {kind}-----\n{text}\n-----END {kind}-----\n")
+}
+
+impl Gate {
+    /// Copies what is due to warehouses, with a receiver in place of the services.
+    fn copy(&self, port: u16) {
+        let here = format!("http://127.0.0.1:{port}");
+        let services = warehouse::Services {
+            google: here.clone(),
+            snowflake: format!("{here}/{{}}"),
+        };
+        let now = || self.now.load(Ordering::Relaxed);
+        warehouse::deliver(&Web::default(), &services, &now, &self.server).unwrap();
+    }
+}
+
+fn rows(body: &str) -> Vec<Value> {
+    let lines = body.lines();
+    lines
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_warehouse_gets_what_people_saw_and_did() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let events = format!("POST {DEVELOPMENT}/events");
+    let sent = json!({
+        "batch": "b1",
+        "exposures": [{ "feature": "chat", "ruleId": "r", "value": true, "subjectId": "u1", "agoMs": 500 }],
+        "events": [{ "name": "bought", "value": 9.5, "subjectId": "u1", "tenantId": "acme" }],
+    });
+    // Nothing is kept without a warehouse.
+    gate.done(
+        &admin,
+        &events,
+        json!({ "batch": "b0", "events": [{ "name": "early" }] }),
+    );
+
+    let settings = json!({
+        "url": format!("http://127.0.0.1:{port}"), "database": "analytics",
+        "table": "gate_events", "user": "gate",
+    });
+    let connection = json!({
+        "kind": "clickhouse", "ids": "hashed", "settings": settings, "secret": "hush",
+    });
+    let save = format!("PUT {WAREHOUSE}");
+    gate.done(&admin, &save, connection.clone());
+    gate.done(&admin, &events, sent.clone());
+    // The same request again adds nothing.
+    gate.done(&admin, &events, sent);
+
+    let read = || gate.done(&admin, &format!("GET {WAREHOUSE}"), json!({}))["warehouse"].clone();
+    assert_eq!(read()["waiting"], 2);
+    assert!(!read().to_string().contains("hush"));
+    assert!(
+        read()["table"]
+            .as_str()
+            .unwrap()
+            .contains("CREATE TABLE analytics.gate_events (")
+    );
+
+    // A failure keeps the rows and is shown.
+    let taken = receive_text(&listener, 404, "Table does not exist");
+    gate.copy(port);
+    taken.join().unwrap();
+    assert_eq!(read()["waiting"], 2);
+    assert_eq!(read()["error"], "status 404: Table does not exist");
+    gate.wait(10_000);
+    let taken = receive_text(&listener, 200, "");
+    gate.copy(port);
+    let (head, body) = taken.join().unwrap();
+    assert!(
+        head.starts_with("POST /?query=INSERT%20INTO%20analytics.gate_events%20(event_id%2Cat")
+    );
+    assert!(head.contains("x-clickhouse-user: gate"));
+    assert!(head.contains("x-clickhouse-key: hush"));
+    let all = rows(&body);
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[0]["event"], "$exposure");
+    assert_eq!(all[0]["variant"], "true");
+    assert_eq!(all[1]["amount"], 9.5);
+    assert_eq!(all[1]["tenant_id"], "acme");
+    // SHA-256 of u1, as any warehouse calculates it.
+    assert_eq!(
+        all[0]["subject_id"],
+        "bb82030dbc2bcaba32a90bf2e207a84a856fc5f033b77c480836ab6f77f40f19"
+    );
+    assert!(all[0]["at"].as_str().unwrap() < all[1]["at"].as_str().unwrap());
+    assert!(all[0]["at"].as_str().unwrap().ends_with('Z'));
+    let state = read();
+    assert_eq!((&state["waiting"], &state["sent"]), (&json!(0), &json!(2)));
+    assert_eq!(state["error"], Value::Null);
+
+    // The secret stays with the place it was for.
+    let mut moved = connection.clone();
+    moved["secret"] = Value::Null;
+    gate.done(&admin, &save, moved.clone());
+    moved["settings"]["url"] = "https://elsewhere.example".into();
+    assert_eq!(gate.refused(&admin, &save, moved), "secret-needed");
+    let mut wrong = connection;
+    wrong["settings"]["table"] = "t (x) --".into();
+    assert_eq!(gate.refused(&admin, &save, wrong), "invalid");
+
+    let ann = gate.user(&admin, "ann", "organization-admin", "");
+    for call in ["GET", "PUT", "DELETE"] {
+        let call = format!("{call} {WAREHOUSE}");
+        assert_eq!(gate.refused(&ann, &call, json!({})), "denied");
+    }
+    gate.done(&admin, &format!("DELETE {WAREHOUSE}"), json!({}));
+    assert_eq!(read(), Value::Null);
+}
+
+#[test]
+fn warehouses_accept_what_the_key_signs() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let save = |kind: &str, settings: Value, secret: String| {
+        let body = json!({ "kind": kind, "ids": "plain", "settings": settings, "secret": secret });
+        gate.done(&admin, &format!("PUT {WAREHOUSE}"), body);
+        gate.done(&admin, &format!("POST {WAREHOUSE}/test"), json!({}));
+    };
+    let pem = test_pem();
+    let der: Vec<u8> = {
+        use rustls::pki_types::{PrivatePkcs8KeyDer, pem::PemObject};
+        let der = PrivatePkcs8KeyDer::from_pem_slice(pem.as_bytes()).unwrap();
+        der.secret_pkcs8_der().into()
+    };
+    let key = ring::rsa::KeyPair::from_pkcs8(&der).unwrap();
+    // The claims of a token, after checking its signature.
+    let claims = |head: &str| -> Value {
+        let line = head
+            .lines()
+            .find(|line| line.starts_with("authorization: Bearer "));
+        let token = line
+            .unwrap()
+            .trim_start_matches("authorization: Bearer ")
+            .trim();
+        let (message, signature) = token.rsplit_once('.').unwrap();
+        ring::signature::UnparsedPublicKey::new(
+            &ring::signature::RSA_PKCS1_2048_8192_SHA256,
+            key.public().as_ref(),
+        )
+        .verify(message.as_bytes(), &unpadded(signature))
+        .unwrap();
+        serde_json::from_slice(&unpadded(message.split_once('.').unwrap().1)).unwrap()
+    };
+
+    let account = json!({
+        "client_email": "gate@shop.iam.gserviceaccount.com", "private_key_id": "k1",
+        "private_key": pem,
+    });
+    let place = json!({ "project": "shop-1", "dataset": "analytics", "table": "gate_events" });
+    save("bigquery", place, account.to_string());
+    let refused = r#"{"insertErrors":[{"index":0,"errors":[{"reason":"invalid"}]}]}"#;
+    let taken = receive_text(&listener, 200, refused);
+    gate.copy(port);
+    taken.join().unwrap();
+    let state = gate.done(&admin, &format!("GET {WAREHOUSE}"), json!({}))["warehouse"].clone();
+    assert!(state["error"].as_str().unwrap().contains("refused a row"));
+    gate.wait(10_000);
+    let taken = receive_text(&listener, 200, "{}");
+    gate.copy(port);
+    let (head, body) = taken.join().unwrap();
+    let path = "/bigquery/v2/projects/shop-1/datasets/analytics/tables/gate_events/insertAll";
+    assert!(head.starts_with(&format!("POST {path} ")), "{head}");
+    assert_eq!(claims(&head)["aud"], "https://bigquery.googleapis.com/");
+    assert_eq!(claims(&head)["sub"], "gate@shop.iam.gserviceaccount.com");
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["rows"][0]["json"]["event"], "$test");
+    assert_eq!(
+        body["rows"][0]["insertId"],
+        body["rows"][0]["json"]["event_id"]
+    );
+
+    let place = json!({
+        "account": "ab12345.eu-central-1", "user": "gate", "role": "writer", "warehouse": "small",
+        "database": "analytics", "schema": "public", "table": "gate_events",
+    });
+    save("snowflake", place, test_pem());
+    let taken = receive_text(&listener, 200, "{}");
+    gate.copy(port);
+    let (head, body) = taken.join().unwrap();
+    assert!(head.starts_with("POST /ab12345.eu-central-1/api/v2/statements?requestId="));
+    assert!(head.contains("x-snowflake-authorization-token-type: KEYPAIR_JWT"));
+    assert_eq!(claims(&head)["sub"], "AB12345.GATE");
+    // As `openssl` calculates it for this key.
+    assert_eq!(
+        claims(&head)["iss"],
+        "AB12345.GATE.SHA256:j7a61nHP5pg5PEUzV9phtW11erjA8/uch/KEnmMTGHg="
+    );
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert!(
+        body["statement"]
+            .as_str()
+            .unwrap()
+            .starts_with("INSERT INTO gate_events (event_id, at")
+    );
+    let bound = body["bindings"]["1"]["value"].as_str().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(bound).unwrap()[0]["event"],
+        "$test"
+    );
+
+    let wrong = json!({
+        "kind": "bigquery", "ids": "plain", "secret": "{}",
+        "settings": { "project": "p", "dataset": "d", "table": "t" },
+    });
+    let code = gate.refused(&admin, &format!("PUT {WAREHOUSE}"), wrong);
+    assert_eq!(code, "invalid-key");
+}
+
+/// Bytes from the text of a token.
+fn unpadded(text: &str) -> Vec<u8> {
+    let digits = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let (mut bits, mut size, mut all) = (0_u32, 0, Vec::new());
+    for byte in text.bytes() {
+        let digit = digits.iter().position(|one| *one == byte).unwrap();
+        bits = bits << 6 | digit as u32;
+        size += 6;
+        if size >= 8 {
+            size -= 8;
+            all.push((bits >> size) as u8);
+        }
+    }
+    all
+}
+
+#[test]
+fn a_feature_comes_and_goes_at_repeating_times() {
+    let gate = Gate::new();
+    let (hour, day) = (HOUR, 24 * HOUR);
+    // Three hours a day in UTC, from one hour before now.
+    gate.wait(day - gate.now() % day + 10 * hour);
+    let start = gate.now() - hour;
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag(), "banner": flag() }));
+    let drafts = format!("POST {DEVELOPMENT}/drafts");
+    let config = format!("GET {DEVELOPMENT}/config");
+    let times = json!([{ "days": [1, 2, 3, 4, 5, 6, 7], "from": "09:00", "to": "12:00" }]);
+    let repeats = json!({ "chat": { "zone": "UTC", "times": times } });
+    let features = json!({ "chat": { "assign": true }, "banner": { "assign": true } });
+    let body = json!({ "features": features, "repeats": repeats });
+
+    let mut wrong = body.clone();
+    wrong["repeats"]["chat"]["zone"] = "Mars/Base".into();
+    assert_eq!(gate.refused(&admin, &drafts, wrong), "invalid");
+    let mut wrong = body.clone();
+    wrong["repeats"]["other"] = wrong["repeats"]["chat"].clone();
+    assert_eq!(gate.refused(&admin, &drafts, wrong), "invalid");
+
+    let draft = gate.done(&admin, &drafts, body);
+    let path =
+        |id: &Value, end: &str| format!("POST {DEVELOPMENT}/drafts/{}/{end}", id.as_str().unwrap());
+    let checked = path(&draft["id"], "validate");
+    let checked = gate.done(&admin, &checked, json!({}));
+    assert_eq!(checked["repeatChanges"][0]["feature"], "chat");
+    let publish = |draft: &Value, expected: u64| {
+        let body = json!({ "expectedRevision": expected, "reason": "r" });
+        gate.done(&admin, &path(&draft["id"], "publish"), body)
+    };
+    let done = publish(&draft, 0);
+    // The content is what people reviewed, and only the configuration has the window.
+    assert_eq!(
+        done["revision"]["content"]["chat"],
+        json!({ "assign": true })
+    );
+    let window = |config: &Value| {
+        let window = &config["features"]["chat"]["window"];
+        (window["startMs"].as_u64(), window["endMs"].as_u64())
+    };
+    let now_open = gate.done(&admin, &config, json!({}));
+    assert_eq!(window(&now_open), (Some(start), Some(start + 3 * hour)));
+    assert_eq!(now_open["features"]["banner"], json!({ "assign": true }));
+
+    // Another change request stays up to date while the server goes on to the next window.
+    let other = json!({ "features": { "chat": { "assign": true } } });
+    let other = gate.done(&admin, &drafts, other);
+    assert_eq!(other["repeats"], draft["repeats"]);
+    // Somebody who does something is not signed out.
+    let later = |time: u64| {
+        for _ in 0..time.div_ceil(6 * hour) {
+            gate.wait(6 * hour);
+            gate.done(&admin, &config, json!({}));
+        }
+    };
+    let run = || repeats::run(&mut gate.server.database(), gate.now()).unwrap();
+    run();
+    assert_eq!(gate.done(&admin, &config, json!({}))["revision"], 1);
+    gate.wait(2 * hour);
+    run();
+    run();
+    let next = gate.done(&admin, &config, json!({}));
+    assert_eq!(next["revision"], 2);
+    assert_eq!(
+        window(&next),
+        (Some(start + day), Some(start + day + 3 * hour))
+    );
+    publish(&other, 2);
+
+    // A kill switch and a rollback keep the times.
+    let kill = json!({ "feature": "banner", "killed": true, "reason": "r" });
+    gate.done(&admin, &format!("POST {DEVELOPMENT}/emergency"), kill);
+    let back = json!({ "to": 1, "expectedRevision": 4, "reason": "r" });
+    gate.done(&admin, &format!("POST {DEVELOPMENT}/rollback"), back);
+    let after = gate.done(&admin, &config, json!({}));
+    assert_eq!(window(&after), window(&next));
+    let sound = gate.done(
+        &admin,
+        &format!("GET {DEVELOPMENT}/audit/verification"),
+        json!({}),
+    );
+    assert_eq!(sound["ok"], true);
+
+    // The calendar has what somebody may see.
+    let bea = gate.user(&admin, "bea", "viewer", "production");
+    let calendar = |who: &Caller, days: u64| {
+        let until = start + days * day;
+        let call = format!("GET /admin/projects/shop/calendar?since={start}&until={until}");
+        gate.done(who, &call, json!({}))["entries"].clone()
+    };
+    // The first time is over, so six of seven days are left.
+    let entries = calendar(&admin, 7);
+    assert_eq!(entries.as_array().unwrap().len(), 6);
+    assert_eq!(
+        entries[0],
+        json!({
+            "kind": "repeat", "environment": "development", "feature": "chat",
+            "atMs": start + day, "endMs": start + day + 3 * hour,
+        })
+    );
+    assert_eq!(calendar(&bea, 7), json!([]));
+
+    // With an end for the whole feature, the last window is cut and nothing comes after it.
+    let content = json!({
+        "chat": { "assign": true, "window": { "endMs": start + day + hour } },
+    });
+    let last = gate.done(&admin, &drafts, json!({ "features": content }));
+    publish(&last, 5);
+    let cut = gate.done(&admin, &config, json!({}));
+    assert_eq!(window(&cut), (Some(start + day), Some(start + day + hour)));
+    later(day);
+    run();
+    let off = gate.done(&admin, &config, json!({}));
+    assert_eq!(off["features"]["chat"]["window"]["startMs"], Value::Null);
+    let revision = off["revision"].clone();
+    later(day);
+    run();
+    assert_eq!(gate.done(&admin, &config, json!({}))["revision"], revision);
+
+    // Without the times, the feature is there all the time.
+    let none = json!({ "features": features, "repeats": {} });
+    let none = gate.done(&admin, &drafts, none);
+    publish(&none, revision.as_u64().unwrap());
+    let free = gate.done(&admin, &config, json!({}));
+    assert_eq!(free["features"]["chat"], json!({ "assign": true }));
+
+    let ask = json!({ "zone": "UTC", "times": times });
+    let next = gate.done(&admin, "POST /admin/repeats", ask);
+    assert_eq!(next.as_array().unwrap().len(), 5);
+    let ask = json!({ "zone": "Nowhere", "times": [] });
+    let code = gate.refused(&admin, "POST /admin/repeats", ask);
+    assert_eq!(code, "unknown-zone");
 }

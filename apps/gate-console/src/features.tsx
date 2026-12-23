@@ -24,6 +24,7 @@ import { NewFeature } from './definition.tsx';
 import { choices, fits, useFilters } from './filter.ts';
 import { Nothing, nameLink } from './kit.tsx';
 import { own, type Summary, summarize } from './policy.ts';
+import { inEffect } from './repeats.ts';
 import { useScope } from './scope.tsx';
 import { staleReasons } from './words.ts';
 
@@ -124,17 +125,18 @@ export function useStale() {
 }
 
 export function Features() {
-  const { manifest, content, kills, tenant, project, environment, defines, href, reload } =
+  const { manifest, newest, kills, tenant, project, environment, defines, href, reload } =
     useScope();
   const [text, setText] = useState('');
   const [chosen, setChosen] = useFilters(['rollout', 'kind', 'stage', 'owner']);
   const stale = useStale();
+  const live = inEffect(newest);
   const now = Date.now();
   const all = Object.entries(manifest.features).filter(
     ([, definition]) => tenant === undefined || definition.authority?.tenant,
   );
   const rolloutOf = (key: string, definition: FeatureDefinition) => {
-    const { share = 0, off } = summarize(definition, own(content, key), own(kills, key), now);
+    const { share = 0, off } = summarize(definition, own(live, key), own(kills, key), now);
     return off ? 'killed' : share >= 100 ? 'everyone' : share > 0 ? 'some' : 'nobody';
   };
   const shown = all.filter(
@@ -233,7 +235,7 @@ export function Features() {
                       <Rollout
                         summary={summarize(
                           definition,
-                          Object.hasOwn(content, key) ? content[key] : undefined,
+                          own(live, key),
                           Object.hasOwn(kills, key) ? kills[key] : undefined,
                           now,
                         )}

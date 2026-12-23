@@ -183,3 +183,26 @@ export function CopyField({ label, text }: { label: string; text: string }) {
     </LabelledField>
   );
 }
+
+/** Several lines to copy, such as a statement for a database. */
+export function CodeBlock({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="relative">
+      <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/50 p-3 pr-20 font-mono text-xs leading-relaxed">
+        {text}
+      </pre>
+      <Button
+        variant="outline"
+        size="sm"
+        className="absolute top-2 right-2"
+        onClick={async () => {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+        }}
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </Button>
+    </div>
+  );
+}

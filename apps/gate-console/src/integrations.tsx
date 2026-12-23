@@ -1,8 +1,9 @@
 // What tells other systems about this project, and what they tell it.
 import { field, form, group } from '@joinbud/forms';
 import { useInject, useSignalValue } from '@joinbud/react';
+import { RouterLink } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
-import { Button } from '@joinbud/ui/button';
+import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
 import { CheckField, ChecksField, Choice, SelectField, TextField } from '@joinbud/ui/form-fields';
 import {
@@ -16,11 +17,18 @@ import {
   Section,
 } from '@joinbud/ui/page';
 import { useState } from 'react';
-import { controlPath, type Project, Session, useLoad } from './api.ts';
+import { controlPath, type Project, Projects, Session, useLoad } from './api.ts';
+import { SegmentPeek } from './cards.tsx';
+import { auditPath, type EntryPage } from './entries.ts';
 import { Ask, Create, Form, need, Problem, reading, Show, useAction, useForm } from './kit.tsx';
+import { sayMembers } from './members.tsx';
 import { WithProject } from './overview.tsx';
 import { InputError, time } from './policy.ts';
-import { hookEvents } from './words.ts';
+import { scopeHref, useScope } from './scope.tsx';
+import { Elsewhere, isList, sizeOf, tools, useElsewhere } from './segments.tsx';
+import { unlessDenied } from './usage.tsx';
+import { WarehouseSection } from './warehouse.tsx';
+import { hookEvents, memberFailures } from './words.ts';
 
 interface Message {
   readonly event: string;
@@ -58,11 +66,14 @@ const sayMessage = (message: Message) => {
 function HookForm({
   project,
   hook,
+  environment,
   path,
   saved,
 }: {
   project: Project;
   hook?: Hook;
+  /** The one that a new webhook is about. */
+  environment?: string;
   path: string;
   saved: (secret?: string) => Promise<unknown>;
 }) {
@@ -82,7 +93,7 @@ function HookForm({
         url: '',
         format: hook?.format ?? ('slack' as string),
         events: hook?.events ?? ['change-request.waiting', 'kill-switch', 'publish.failed'],
-        environments: hook?.environments ?? [],
+        environments: hook?.environments ?? (environment ? [environment] : []),
         active: hook?.active ?? true,
       }),
       mode: 'submit',
@@ -166,16 +177,19 @@ function TestHook({ path, reload }: { path: string; reload: () => Promise<void> 
   );
 }
 
-function Webhooks({ project }: { project: Project }) {
+/** The webhooks of a project, or those that tell about one environment. */
+function Webhooks({ project, environment }: { project: Project; environment?: string }) {
   const session = useInject(Session);
   const [secret, setSecret] = useState<string>();
+  const concerns = ({ environments }: Hook) =>
+    !environment || environments.length === 0 || environments.includes(environment);
   const path = `/admin/projects/${encodeURIComponent(project.name)}/hooks`;
   const loaded = useLoad(path, () => session.send<readonly Hook[]>('GET', path));
   const saved = async (next?: string) => {
     setSecret(next);
     await loaded.reload();
   };
-  const about = { project, path, saved };
+  const about = { project, path, saved, ...(environment ? { environment } : {}) };
   return (
     <>
       {secret && (
@@ -200,14 +214,14 @@ function Webhooks({ project }: { project: Project }) {
         flush
       >
         <Show loaded={loaded}>
-          {(hooks) => (
+          {(all) => (
             <List aria-label="Webhooks">
-              {hooks.length === 0 && (
+              {all.filter(concerns).length === 0 && (
                 <ListItem>
                   <Muted>Nobody is told yet.</Muted>
                 </ListItem>
               )}
-              {hooks.map((hook) => {
+              {all.filter(concerns).map((hook) => {
                 const [last] = hook.messages;
                 return (
                   <ListItem key={hook.id}>
@@ -268,16 +282,18 @@ function Webhooks({ project }: { project: Project }) {
   );
 }
 
-function Monitoring({ project }: { project: Project }) {
+function Monitoring({ project, only }: { project: Project; only?: string }) {
   const names = project.environments.map(({ name }) => name);
-  const [environment = '', setEnvironment] = useState(names[0]);
+  const [environment = '', setEnvironment] = useState(only ?? names[0]);
   const path = controlPath({ project: project.name, environment });
   return (
     <Section
       title="Feature health"
       hint="Your monitoring says when a feature causes trouble. The console shows it, releases stop, and features that you choose are switched off."
     >
-      <Choice label="Environment" options={names} value={environment} onChange={setEnvironment} />
+      {!only && (
+        <Choice label="Environment" options={names} value={environment} onChange={setEnvironment} />
+      )}
       <CopyField label="Address for alerts" text={`${location.origin}/api${path}/health`} />
       <Muted>
         Add it as a webhook in Grafana or Alertmanager, with an API key of the role “Monitor” as
@@ -286,6 +302,127 @@ function Monitoring({ project }: { project: Project }) {
         <code>{'{ "feature": "search.new", "healthy": false, "reason": "…" }'}</code>.
       </Muted>
     </Section>
+  );
+}
+
+/** Lists that other tools keep up to date. */
+function Cohorts() {
+  const { at, can, segments, members, project, environment, href } = useScope();
+  const session = useInject(Session);
+  const admin = useSignalValue(session.user)?.admin;
+  const details = useSignalValue(useInject(Projects).value)?.projects.find(
+    ({ name }) => name === project,
+  );
+  const reviewed = details?.environments.find(({ name }) => name === environment)?.reviewedMembers;
+  const elsewhere = useElsewhere();
+  const [tool, setTool] = useState<string>(tools[0][0]);
+  const [, , how] = tools.find(([path]) => path === tool) ?? tools[0];
+  const lists = Object.entries(segments).filter(([, segment]) => isList(segment));
+  const path = auditPath(project, [
+    ['action', 'segment.members'],
+    ['environment', environment],
+    ['tenant', ''],
+  ]);
+  const log = useLoad(path, () => session.send<EntryPage>('GET', path).catch(unlessDenied));
+  return (
+    <Section
+      title="Cohorts"
+      hint="Amplitude, Mixpanel, Twilio Segment or your own code can keep the members of a list up to date."
+      actions={
+        !elsewhere && (
+          <RouterLink className={buttonVariants({ variant: 'outline' })} href={href('segments')}>
+            Segments
+          </RouterLink>
+        )
+      }
+    >
+      {elsewhere ? (
+        <Elsewhere />
+      ) : reviewed ? (
+        <Muted>
+          Members need a review in this environment, so no other tool can change them. An
+          administrator can change that in the settings of the project.
+        </Muted>
+      ) : lists.length === 0 ? (
+        <Muted>
+          Create a segment that is a list first. It can start empty, and the tool fills it.
+        </Muted>
+      ) : (
+        <>
+          <Choice
+            label="Tool"
+            className="sm:max-w-xs"
+            options={tools.map(([path, name]) => [path, name] as const)}
+            value={tool}
+            onChange={setTool}
+          />
+          <Muted>
+            {how} The key needs the role Segment sync, which can do nothing else.{' '}
+            {admin ? (
+              <RouterLink className="underline underline-offset-4" href="/keys">
+                Create the key
+              </RouterLink>
+            ) : (
+              'An administrator creates it.'
+            )}
+          </Muted>
+          <List aria-label="Cohorts">
+            {lists.map(([name, segment]) => {
+              const last = log.value?.entries.find((entry) => entry.segment === name);
+              return (
+                <ListItem key={name} className="gap-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                    <SegmentPeek project={project} environment={environment} segment={name} />
+                    <span className="text-muted-foreground">
+                      {sayMembers(sizeOf(name, segment, members))}
+                      {last && `, changed ${time(last.atMs)}`}
+                    </span>
+                  </div>
+                  {last?.outcome === 'failed' && (
+                    <p className="text-sm text-destructive">
+                      {memberFailures[last.reason ?? ''] ?? 'New members were refused.'}
+                    </p>
+                  )}
+                  <CopyField
+                    label={`Address for ${name}`}
+                    text={`${location.origin}/api${controlPath(at)}/segments/${encodeURIComponent(name)}/${tool}`}
+                  />
+                </ListItem>
+              );
+            })}
+          </List>
+          {!can('audit') && (
+            <Muted>With the right to read the audit log, you see each change.</Muted>
+          )}
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** What is connected with one environment. */
+export function Connections() {
+  const { project, environment } = useScope();
+  const admin = useSignalValue(useInject(Session).user)?.admin;
+  const details = useSignalValue(useInject(Projects).value)?.projects.find(
+    ({ name }) => name === project,
+  );
+  return (
+    <>
+      <PageHeader description="What other systems tell this environment, and what it tells them.">
+        Integrations of {environment}
+      </PageHeader>
+      <Cohorts />
+      {admin ? (
+        <WarehouseSection project={project} environment={environment} />
+      ) : (
+        <Section title="Warehouse">
+          <Muted>An administrator of the server connects a data warehouse.</Muted>
+        </Section>
+      )}
+      {details && admin && <Webhooks project={details} environment={environment} />}
+      {details && <Monitoring project={details} only={environment} />}
+    </>
   );
 }
 
@@ -305,6 +442,22 @@ export function Integrations() {
               <Muted>An administrator of the server manages webhooks.</Muted>
             )}
             <Monitoring key={`${project.name} health`} project={project} />
+            <Section
+              title="Cohorts and warehouse"
+              hint="These belong to an environment. Its page Integrations has them."
+            >
+              <Actions>
+                {project.environments.map(({ name }) => (
+                  <RouterLink
+                    key={name}
+                    className={buttonVariants({ variant: 'outline' })}
+                    href={scopeHref({ project: project.name, environment: name }, 'integrations')}
+                  >
+                    {name}
+                  </RouterLink>
+                ))}
+              </Actions>
+            </Section>
           </>
         )}
       </WithProject>

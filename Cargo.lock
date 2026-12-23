@@ -891,6 +891,7 @@ dependencies = [
  "axum",
  "getrandom 0.4.4",
  "joinbud-gate",
+ "ring",
  "rusqlite",
  "rustls",
  "serde_json",
