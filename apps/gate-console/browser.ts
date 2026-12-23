@@ -56,6 +56,9 @@ async function look(page: Page, name: string) {
     innerHeight,
   }));
   pictures++;
+  // A menu that is still closing would count as too wide.
+  const closing = page.locator('[role=presentation][data-closed]').filter({ visible: true });
+  await closing.first().waitFor({ state: 'detached' });
   for (const [size, scheme] of [
     [{ width: 1280, height: 900 }, 'light'],
     [{ width: 820, height: 1000 }, 'dark'],
