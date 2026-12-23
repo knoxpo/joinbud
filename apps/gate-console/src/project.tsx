@@ -11,8 +11,8 @@ import { FieldLegend, FieldSet } from '@joinbud/ui/field';
 import {
   AreaField,
   CheckField,
-  Choice,
   LabelledField,
+  Segments,
   SelectField,
   TextField,
 } from '@joinbud/ui/form-fields';
@@ -20,21 +20,22 @@ import { Input } from '@joinbud/ui/input';
 import {
   Actions,
   CopyField,
-  Disclosure,
   FieldGrid,
   List,
   ListItem,
   Muted,
   PageHeader,
+  RowIcon,
   Section,
 } from '@joinbud/ui/page';
-import { FolderIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { FolderIcon, LayersIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { type Loaded, Projects, Session, useLoad } from './api.ts';
 import { own, stages } from './feature.tsx';
-import { kinds } from './features.tsx';
+import { KindIcon, kinds } from './features.tsx';
 import {
   Ask,
+  Create,
   Difference,
   Form,
   Nothing,
@@ -82,33 +83,26 @@ function NewProject({ reload }: { reload: () => Promise<void> }) {
     }),
   );
   return (
-    <Section
-      title="New project"
-      hint="It starts with two environments: development, where authors publish alone, and production, where one other person approves."
+    <Form
+      model={model}
+      submit="Create project"
+      save={async (value) => {
+        await session.send('POST', '/admin/projects', value);
+        await reload();
+        await navigate(at(value.name));
+      }}
     >
-      <Form
-        model={model}
-        submit="Create project"
-        save={async (value) => {
-          await session.send('POST', '/admin/projects', value);
-          await reload();
-          await navigate(at(value.name));
-        }}
-      >
-        <FieldGrid>
-          <TextField
-            node={model.fields.name}
-            label="Name"
-            hint="Used in addresses, for example shop."
-          />
-          <TextField
-            node={model.fields.id}
-            label="Identifier of the definitions"
-            hint="The same as id in defineFeatures. Without one, that is default."
-          />
-        </FieldGrid>
-      </Form>
-    </Section>
+      <TextField
+        node={model.fields.name}
+        label="Name"
+        hint="Used in addresses, for example shop."
+      />
+      <TextField
+        node={model.fields.id}
+        label="Identifier of the definitions"
+        hint="The same as id in defineFeatures. Without one, that is default."
+      />
+    </Form>
   );
 }
 
@@ -117,7 +111,21 @@ export function Home() {
   const admin = useSignalValue(useInject(Session).user)?.admin;
   return (
     <>
-      <PageHeader>Projects</PageHeader>
+      <PageHeader
+        actions={
+          admin && (
+            <Create
+              label="New project"
+              tone="default"
+              hint="It starts with two environments: development, where authors publish alone, and production, where one other person approves."
+            >
+              <NewProject reload={loaded.reload} />
+            </Create>
+          )
+        }
+      >
+        Projects
+      </PageHeader>
       <Show loaded={loaded}>
         {({ projects }) => (
           <>
@@ -129,14 +137,27 @@ export function Home() {
               </Nothing>
             )}
             {projects.length > 0 && (
-              <Card>
-                <CardContent>
-                  <List aria-label="Projects">
-                    {projects.map(({ name, environments }) => (
-                      <ListItem key={name} className={row}>
-                        <RouterLink className={nameLink} href={at(name)}>
-                          {name}
-                        </RouterLink>
+              <ul
+                className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4"
+                aria-label="Projects"
+              >
+                {projects.map(({ name, environments, tenants }) => (
+                  <li key={name}>
+                    <Card className="h-full">
+                      <CardContent className="flex flex-col gap-4">
+                        <div className="flex items-center gap-3">
+                          <RowIcon>
+                            <FolderIcon />
+                          </RowIcon>
+                          <div className="min-w-0">
+                            <RouterLink className={nameLink} href={at(name)}>
+                              {name}
+                            </RouterLink>
+                            <Muted>
+                              {tenants.length === 1 ? '1 tenant' : `${tenants.length} tenants`}
+                            </Muted>
+                          </div>
+                        </div>
                         <ul className="flex flex-wrap gap-2" aria-label={`Environments of ${name}`}>
                           {environments.map((environment) => (
                             <li key={environment.name}>
@@ -149,13 +170,12 @@ export function Home() {
                             </li>
                           ))}
                         </ul>
-                      </ListItem>
-                    ))}
-                  </List>
-                </CardContent>
-              </Card>
+                      </CardContent>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
             )}
-            {admin && <NewProject reload={loaded.reload} />}
           </>
         )}
       </Show>
@@ -177,23 +197,22 @@ function NewEnvironment({ project, reload }: { project: string; reload: () => Pr
     }),
   );
   return (
-    <Disclosure title="Add an environment">
-      <Form
-        model={model}
-        submit="Add environment"
-        save={async ({ name, approvals }) => {
-          const path = `/admin/projects/${encodeURIComponent(project)}/environments/${encodeURIComponent(name)}`;
-          await session.send('PUT', path, { approvals });
-          await reload();
-          model.reset();
-        }}
-      >
-        <FieldGrid>
-          <TextField node={model.fields.name} label="Name" />
-          <TextField node={model.fields.approvals} label="Approvals" inputMode="decimal" />
-        </FieldGrid>
-      </Form>
-    </Disclosure>
+    <Form
+      model={model}
+      submit="Add environment"
+      save={async ({ name, approvals }) => {
+        const path = `/admin/projects/${encodeURIComponent(project)}/environments/${encodeURIComponent(name)}`;
+        await session.send('PUT', path, { approvals });
+        await reload();
+      }}
+    >
+      <TextField node={model.fields.name} label="Name" />
+      <TextField
+        node={model.fields.approvals}
+        label="Approvals before publishing"
+        inputMode="decimal"
+      />
+    </Form>
   );
 }
 
@@ -217,27 +236,20 @@ function NewTenant({ project, reload }: { project: string; reload: () => Promise
     }),
   );
   return (
-    <Disclosure title="Add a tenant">
-      <Form
-        model={model}
-        submit="Add tenant"
-        save={async (value) => {
-          await session.send(
-            'POST',
-            `/admin/projects/${encodeURIComponent(project)}/tenants`,
-            value,
-          );
-          await reload();
-          model.reset();
-        }}
-      >
-        <TextField
-          node={model.fields.name}
-          label="Tenant"
-          hint="The same text as tenantId in your application."
-        />
-      </Form>
-    </Disclosure>
+    <Form
+      model={model}
+      submit="Add tenant"
+      save={async (value) => {
+        await session.send('POST', `/admin/projects/${encodeURIComponent(project)}/tenants`, value);
+        await reload();
+      }}
+    >
+      <TextField
+        node={model.fields.name}
+        label="Tenant"
+        hint="The same text as tenantId in your application."
+      />
+    </Form>
   );
 }
 
@@ -249,29 +261,31 @@ export function ProjectPage() {
   const project = loaded.value?.projects.find((one) => one.name === name);
   return (
     <>
-      <PageHeader
-        actions={
-          <RouterLink
-            className={buttonVariants({ variant: 'outline' })}
-            href={at(name, 'definitions')}
-          >
-            Definitions
-          </RouterLink>
-        }
-      >
-        {name}
-      </PageHeader>
+      <PageHeader>{name}</PageHeader>
       <Show loaded={loaded}>
         {() =>
           !project ? (
             <p>This project does not exist, or you have no role in it.</p>
           ) : (
             <>
-              <Section title="Environments">
+              <Section
+                title="Environments"
+                flush
+                actions={
+                  admin && (
+                    <Create label="Add environment">
+                      <NewEnvironment project={name} reload={loaded.reload} />
+                    </Create>
+                  )
+                }
+              >
                 <List aria-label="Environments">
                   {project.environments.map(({ name: environment, approvals }) => (
                     <ListItem key={environment} className={row}>
-                      <div>
+                      <RowIcon>
+                        <LayersIcon />
+                      </RowIcon>
+                      <div className="min-w-0 flex-1">
                         <RouterLink
                           className={nameLink}
                           href={scopeHref({ project: name, environment })}
@@ -316,11 +330,17 @@ export function ProjectPage() {
                     </ListItem>
                   ))}
                 </List>
-                {admin && <NewEnvironment project={name} reload={loaded.reload} />}
               </Section>
               <Section
                 title="Tenants"
                 hint="A tenant can have its own rules for features that allow it."
+                actions={
+                  admin && (
+                    <Create label="Add tenant">
+                      <NewTenant project={name} reload={loaded.reload} />
+                    </Create>
+                  )
+                }
               >
                 {project.tenants.length === 0 && <Muted>No tenants.</Muted>}
                 <ul className="flex flex-wrap gap-2 empty:hidden" aria-label="Tenants">
@@ -330,7 +350,6 @@ export function ProjectPage() {
                     </li>
                   ))}
                 </ul>
-                {admin && <NewTenant project={name} reload={loaded.reload} />}
               </Section>
             </>
           )
@@ -457,13 +476,12 @@ function Import({
   );
 }
 
-function Attributes({
-  stored: { definitions, digest },
-  save,
-}: {
-  stored: Stored;
-  save: (definitions: FeatureManifest, digest: string) => Promise<void>;
-}) {
+interface EditStored {
+  readonly stored: Stored;
+  readonly save: (definitions: FeatureManifest, digest: string) => Promise<void>;
+}
+
+function NewAttribute({ stored: { definitions, digest }, save }: EditStored) {
   const model = useForm(() =>
     form({
       structure: group({ name: text(), type: text() }),
@@ -477,13 +495,42 @@ function Attributes({
       }),
     }),
   );
-  const change = (attributes: object) =>
-    save({ ...definitions, attributes } as FeatureManifest, digest);
+  return (
+    <Form
+      model={model}
+      submit="Add attribute"
+      save={({ name, type }) =>
+        save(
+          {
+            ...definitions,
+            attributes: { ...definitions.attributes, [name]: type },
+          } as FeatureManifest,
+          digest,
+        )
+      }
+    >
+      <TextField node={model.fields.name} label="Name" />
+      <SelectField node={model.fields.type} label="Type" options={Object.entries(attributeTypes)} />
+    </Form>
+  );
+}
+
+function Attributes({ stored, save }: EditStored) {
+  const { definitions, digest } = stored;
   return (
     <Section
       title="Attributes"
       hint="What your application tells about a user, so that conditions can use it. User, visitor, tenant, environment, channel and capabilities always exist."
+      flush
+      actions={
+        <Create label="Add attribute">
+          <NewAttribute stored={stored} save={save} />
+        </Create>
+      }
     >
+      {Object.keys(definitions.attributes).length === 0 && (
+        <Muted className="p-4">No attributes.</Muted>
+      )}
       <List className="empty:hidden" aria-label="Attributes">
         {Object.entries(definitions.attributes).map(([name, type]) => (
           <ListItem key={name} className={row}>
@@ -498,7 +545,7 @@ function Attributes({
               tone="destructive"
               act={() => {
                 const { [name]: _, ...rest } = definitions.attributes;
-                return change(rest);
+                return save({ ...definitions, attributes: rest }, digest);
               }}
             >
               <p>This is refused while a published condition uses it.</p>
@@ -506,25 +553,6 @@ function Attributes({
           </ListItem>
         ))}
       </List>
-      <Disclosure title="Add an attribute">
-        <Form
-          model={model}
-          submit="Add attribute"
-          save={async ({ name, type }) => {
-            await change({ ...definitions.attributes, [name]: type });
-            model.reset();
-          }}
-        >
-          <FieldGrid>
-            <TextField node={model.fields.name} label="Name" />
-            <SelectField
-              node={model.fields.type}
-              label="Type"
-              options={Object.entries(attributeTypes)}
-            />
-          </FieldGrid>
-        </Form>
-      </Disclosure>
     </Section>
   );
 }
@@ -541,16 +569,7 @@ export function Definitions() {
   const { loaded, save } = useDefinitions(name);
   return (
     <>
-      <PageHeader
-        actions={
-          defines && (
-            <RouterLink className={buttonVariants()} href={at(name, 'new-feature')}>
-              <PlusIcon />
-              New feature
-            </RouterLink>
-          )
-        }
-      >
+      <PageHeader actions={defines && <NewFeature project={name} done={loaded.reload} />}>
         Definitions of {name}
       </PageHeader>
       <Show loaded={loaded}>
@@ -559,12 +578,15 @@ export function Definitions() {
             <Muted>
               Identifier: <code>{stored.definitions.id}</code>
             </Muted>
-            <Section title="Features">
-              {Object.keys(stored.definitions.features).length === 0 && <Muted>No features.</Muted>}
+            <Section title="Features" flush>
+              {Object.keys(stored.definitions.features).length === 0 && (
+                <Muted className="p-4">No features.</Muted>
+              )}
               <List className="empty:hidden" aria-label="Definitions">
                 {Object.entries(stored.definitions.features).map(([key, { kind, description }]) => (
                   <ListItem key={key} className={row}>
-                    <div className="min-w-0">
+                    <KindIcon kind={kind} />
+                    <div className="min-w-0 flex-1">
                       <RouterLink
                         className={nameLink}
                         href={at(name, `definitions/${encodeURIComponent(key)}`)}
@@ -580,7 +602,7 @@ export function Definitions() {
             </Section>
             {defines && (
               <>
-                <Attributes key={stored.digest} stored={stored} save={save} />
+                <Attributes stored={stored} save={save} />
                 <Import key={`import ${stored.digest}`} stored={stored} save={save} />
               </>
             )}
@@ -729,15 +751,15 @@ function readDefinition(
 }
 
 function DefinitionEditor({
-  project,
   feature,
   stored: { definitions, digest },
   save,
+  done,
 }: {
-  project: string;
   feature?: string | undefined;
   stored: Stored;
   save: (definitions: FeatureManifest, digest: string) => Promise<void>;
+  done: () => Promise<unknown>;
 }) {
   const { features } = definitions;
   const old = feature === undefined ? undefined : own(features, feature);
@@ -785,7 +807,7 @@ function DefinitionEditor({
       submit={feature === undefined ? 'Create feature' : 'Save definition'}
       save={async ({ key, definition }) => {
         await save({ ...definitions, features: { ...features, [key]: definition } }, digest);
-        await navigate(at(project, 'definitions'));
+        await done();
       }}
     >
       {feature === undefined && (
@@ -795,7 +817,7 @@ function DefinitionEditor({
             label="Key"
             hint="The name in your code, for example checkout.express."
           />
-          <Choice
+          <Segments
             label="Kind"
             value={kind}
             onChange={(next) => {
@@ -805,10 +827,10 @@ function DefinitionEditor({
             }}
             options={[
               ['boolean', 'On or off'],
-              ['variant', 'Named variants'],
+              ['variant', 'Variants'],
               ['string', 'Text'],
               ['number', 'Number'],
-              ['json', 'Structured value'],
+              ['json', 'JSON'],
             ]}
           />
         </>
@@ -902,15 +924,36 @@ function DefinitionEditor({
   );
 }
 
+/** Defines a feature, beside the page that lists them. */
+export function NewFeature({ project, done }: { project: string; done: () => Promise<unknown> }) {
+  return (
+    <Create
+      label="New feature"
+      tone="default"
+      hint="What your code asks for. It changes nothing until you publish rules for it."
+    >
+      <NewDefinition project={project} done={done} />
+    </Create>
+  );
+}
+
+function NewDefinition({ project, done }: { project: string; done: () => Promise<unknown> }) {
+  const { loaded, save } = useDefinitions(project);
+  const { value: stored, error } = loaded;
+  if (stored)
+    return <DefinitionEditor key={stored.digest} stored={stored} save={save} done={done} />;
+  return <div className="p-6">{error ? <Problem error={error} /> : <Muted>Loading…</Muted>}</div>;
+}
+
 export function DefinitionPage() {
-  const { project = '', feature } = useRoute().match.params;
+  const { project = '', feature = '' } = useRoute().match.params;
   const { loaded, save } = useDefinitions(project);
   return (
     <>
-      <PageHeader>{feature ?? 'New feature'}</PageHeader>
+      <PageHeader>{feature}</PageHeader>
       <Show loaded={loaded}>
         {(stored) =>
-          feature !== undefined && !own(stored.definitions.features, feature) ? (
+          !own(stored.definitions.features, feature) ? (
             <p>This feature has no definition.</p>
           ) : (
             <>
@@ -918,33 +961,31 @@ export function DefinitionPage() {
                 <CardContent>
                   <DefinitionEditor
                     key={stored.digest}
-                    project={project}
                     feature={feature}
                     stored={stored}
                     save={save}
+                    done={() => navigate(at(project, 'definitions'))}
                   />
                 </CardContent>
               </Card>
-              {feature !== undefined && (
-                <Section title="Remove">
-                  <Ask
-                    label="Remove definition"
-                    title={`Remove ${feature}`}
-                    reason={null}
-                    tone="destructive"
-                    act={async () => {
-                      const { [feature]: _, ...features } = stored.definitions.features;
-                      await save({ ...stored.definitions, features }, stored.digest);
-                      await navigate(at(project, 'definitions'));
-                    }}
-                  >
-                    <p>
-                      This is refused while published rules or kill switches use it. Remove the code
-                      that asks for the feature first.
-                    </p>
-                  </Ask>
-                </Section>
-              )}
+              <Section title="Remove">
+                <Ask
+                  label="Remove definition"
+                  title={`Remove ${feature}`}
+                  reason={null}
+                  tone="destructive"
+                  act={async () => {
+                    const { [feature]: _, ...features } = stored.definitions.features;
+                    await save({ ...stored.definitions, features }, stored.digest);
+                    await navigate(at(project, 'definitions'));
+                  }}
+                >
+                  <p>
+                    This is refused while published rules or kill switches use it. Remove the code
+                    that asks for the feature first.
+                  </p>
+                </Ask>
+              </Section>
             </>
           )
         }

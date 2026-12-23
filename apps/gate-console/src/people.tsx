@@ -15,9 +15,10 @@ import {
   ListItem,
   Muted,
   PageHeader,
+  RowIcon,
   Section,
 } from '@joinbud/ui/page';
-import { KeyRoundIcon } from 'lucide-react';
+import { KeyRoundIcon, UserIcon } from 'lucide-react';
 import { useState } from 'react';
 import {
   type Grant,
@@ -28,7 +29,18 @@ import {
   Session,
   useLoad,
 } from './api.ts';
-import { Ask, Form, Nothing, need, Problem, reading, Show, useAction, useForm } from './kit.tsx';
+import {
+  Ask,
+  Create,
+  Form,
+  Nothing,
+  need,
+  Problem,
+  reading,
+  Show,
+  useAction,
+  useForm,
+} from './kit.tsx';
 import { InputError, time } from './policy.ts';
 import { roleNames, sayAction } from './words.ts';
 
@@ -132,6 +144,9 @@ function PersonItem({
   return (
     <ListItem>
       <div className="flex flex-wrap items-center gap-2">
+        <RowIcon>
+          <UserIcon />
+        </RowIcon>
         <h3 className="text-sm font-medium">{name}</h3>
         {admin && <Badge variant="secondary">administrator</Badge>}
         {disabled && <Badge variant="destructive">disabled</Badge>}
@@ -226,10 +241,19 @@ function useAdmin<T>(path: string) {
   });
 }
 
-export function People() {
+interface Invitation {
+  readonly name: string;
+  readonly link: string;
+}
+
+function NewPerson({
+  created,
+  reload,
+}: {
+  created: (link: Invitation) => void;
+  reload: () => Promise<void>;
+}) {
   const session = useInject(Session);
-  const loaded = useAdmin<readonly Person[]>('/admin/users');
-  const [link, setLink] = useState<{ name: string; link: string }>();
   const model = useForm(() =>
     form({
       structure: group({ name: text(), admin: field<boolean>() }),
@@ -242,37 +266,54 @@ export function People() {
     }),
   );
   return (
+    <Form
+      model={model}
+      submit="Add"
+      save={async (value) => {
+        const answer = await session.send<{ link: string }>('POST', '/admin/users', value);
+        created({ name: value.name, link: answer.link });
+        await reload();
+      }}
+    >
+      <TextField node={model.fields.name} label="Name" />
+      <CheckField
+        node={model.fields.admin}
+        label="Administrator"
+        hint="Manages people, keys and projects. Rules still need a role."
+      />
+    </Form>
+  );
+}
+
+export function People() {
+  const loaded = useAdmin<readonly Person[]>('/admin/users');
+  const [link, setLink] = useState<Invitation>();
+  return (
     <>
-      <PageHeader>People</PageHeader>
-      <Section
-        title="Add somebody"
-        hint="They choose their password with a link that you send them."
+      <PageHeader
+        actions={
+          <Create
+            label="Add somebody"
+            tone="default"
+            hint="They choose their password with a link that you send them."
+          >
+            <NewPerson created={setLink} reload={loaded.reload} />
+          </Create>
+        }
       >
-        <Form
-          model={model}
-          submit="Add"
-          save={async (value) => {
-            const answer = await session.send<{ link: string }>('POST', '/admin/users', value);
-            setLink({ name: value.name, link: answer.link });
-            model.reset();
-            await loaded.reload();
-          }}
-        >
-          <TextField node={model.fields.name} label="Name" />
-          <CheckField
-            node={model.fields.admin}
-            label="Administrator"
-            hint="Manages people, keys and projects. Rules still need a role."
-          />
-        </Form>
-        {link && (
-          <CopyField
-            label={`Link for ${link.name}. It is shown only now, and works once`}
-            text={location.origin + link.link}
-          />
-        )}
-      </Section>
-      <Section title="Accounts">
+        People
+      </PageHeader>
+      {link && (
+        <Card role="status">
+          <CardContent>
+            <CopyField
+              label={`Link for ${link.name}. It is shown only now, and works once`}
+              text={location.origin + link.link}
+            />
+          </CardContent>
+        </Card>
+      )}
+      <Section title="Accounts" flush>
         <Show loaded={loaded}>
           {({ list, overview }) => (
             <List aria-label="Accounts">
@@ -292,79 +333,108 @@ export function People() {
   );
 }
 
-function NewKey({ overview, reload }: { overview: Overview; reload: () => Promise<void> }) {
+interface Created {
+  readonly key: string;
+  readonly url: string;
+}
+
+function NewKey({
+  overview,
+  created,
+  reload,
+}: {
+  overview: Overview;
+  created: (key: Created) => void;
+  reload: () => Promise<void>;
+}) {
   const session = useInject(Session);
-  const [created, setCreated] = useState<{ key: string; url: string }>();
   const [name, setName] = useState('');
   const model = useForm(() => grantModel(overview, overview.keyRoles, true));
   return (
-    <Section
-      title="New key"
-      hint="Lets an application read its configuration. A key for clients is not a secret, because everybody who has the application can read it."
+    <Form
+      model={model}
+      submit="Create key"
+      save={async (grant) => {
+        if (!name.trim()) throw new InputError([], 'Enter a name for the key.');
+        const { key } = await session.send<{ key: string }>('POST', '/admin/keys', {
+          name,
+          ...grant,
+        });
+        const tenant =
+          grant.tenant && grant.tenant !== '*'
+            ? `/tenants/${encodeURIComponent(grant.tenant)}`
+            : '';
+        const document = grant.role === 'app-client' ? 'client-config' : 'config';
+        const url = `${location.origin}/api/projects/${encodeURIComponent(grant.project)}/environments/${encodeURIComponent(grant.environment)}${tenant}/${document}`;
+        created({ key, url });
+        await reload();
+      }}
     >
-      <Form
-        model={model}
-        submit="Create key"
-        save={async (grant) => {
-          if (!name.trim()) throw new InputError([], 'Enter a name for the key.');
-          const { key } = await session.send<{ key: string }>('POST', '/admin/keys', {
-            name,
-            ...grant,
-          });
-          const tenant =
-            grant.tenant && grant.tenant !== '*'
-              ? `/tenants/${encodeURIComponent(grant.tenant)}`
-              : '';
-          const document = grant.role === 'app-client' ? 'client-config' : 'config';
-          const url = `${location.origin}/api/projects/${encodeURIComponent(grant.project)}/environments/${encodeURIComponent(grant.environment)}${tenant}/${document}`;
-          setCreated({ key, url });
-          setName('');
-          await reload();
-        }}
-      >
-        <LabelledField id="key-name" label="Name" hint="Where it is used, for example web shop.">
-          <Input id="key-name" value={name} onChange={(event) => setName(event.target.value)} />
-        </LabelledField>
-        <GrantInputs fields={model.fields} overview={overview} roles={overview.keyRoles} isKey />
-      </Form>
-      {created && (
-        <div role="status" className="flex flex-col gap-4 rounded-lg border p-4">
-          <CopyField label="Key. It is shown only now" text={created.key} />
-          <CopyField label="Address of the configuration" text={created.url} />
-          <Muted>
-            Send the key with every request, in the header <code>Authorization: Bearer</code>.
-          </Muted>
-        </div>
-      )}
-    </Section>
+      <LabelledField id="key-name" label="Name" hint="Where it is used, for example web shop.">
+        <Input id="key-name" value={name} onChange={(event) => setName(event.target.value)} />
+      </LabelledField>
+      <GrantInputs fields={model.fields} overview={overview} roles={overview.keyRoles} isKey />
+    </Form>
   );
 }
 
 export function Keys() {
   const session = useInject(Session);
   const loaded = useAdmin<readonly Key[]>('/admin/keys');
+  const [created, setCreated] = useState<Created>();
   return (
     <>
-      <PageHeader>API keys</PageHeader>
+      <PageHeader
+        description="An application reads its configuration with a key. A key for clients is not a secret, because everybody who has the application can read it."
+        actions={
+          loaded.value?.overview.projects.length ? (
+            <Create
+              label="New key"
+              tone="default"
+              hint="Lets an application read its configuration."
+            >
+              <NewKey
+                overview={loaded.value.overview}
+                created={setCreated}
+                reload={loaded.reload}
+              />
+            </Create>
+          ) : undefined
+        }
+      >
+        API keys
+      </PageHeader>
+      {created && (
+        <Card role="status">
+          <CardContent className="flex flex-col gap-4">
+            <CopyField label="Key. It is shown only now" text={created.key} />
+            <CopyField label="Address of the configuration" text={created.url} />
+            <Muted>
+              Send the key with every request, in the header <code>Authorization: Bearer</code>.
+            </Muted>
+          </CardContent>
+        </Card>
+      )}
       <Show loaded={loaded}>
-        {({ list, overview }) => (
-          <>
-            {overview.projects.length ? (
-              <NewKey overview={overview} reload={loaded.reload} />
-            ) : (
-              <Nothing icon={<KeyRoundIcon />} title="No projects">
-                Create a project first.
-              </Nothing>
-            )}
-            <Section title="Keys in use">
-              {list.length === 0 && <Muted>No keys.</Muted>}
+        {({ list, overview }) =>
+          list.length === 0 ? (
+            <Nothing icon={<KeyRoundIcon />} title="No keys">
+              {overview.projects.length
+                ? 'Create one for each application.'
+                : 'Create a project first.'}
+            </Nothing>
+          ) : (
+            <Section title="Keys in use" flush>
               <List aria-label="Keys in use">
                 {list.map(({ id, name, grants, createdBy, createdMs }) => (
                   <ListItem
                     key={id}
                     className="flex-row flex-wrap items-center justify-between gap-3 text-sm"
                   >
-                    <div className="min-w-0">
+                    <RowIcon>
+                      <KeyRoundIcon />
+                    </RowIcon>
+                    <div className="min-w-0 flex-1">
                       <strong className="font-medium">{name}</strong>
                       <p>{grants.map(sayGrant).join('; ')}</p>
                       <Muted>
@@ -390,8 +460,8 @@ export function Keys() {
                 ))}
               </List>
             </Section>
-          </>
-        )}
+          )
+        }
       </Show>
     </>
   );
@@ -419,22 +489,20 @@ export function Journal() {
           const list = [...first, ...older];
           return (
             <>
-              <Card>
-                <CardContent>
-                  <List ordered aria-label="Journal">
-                    {list.map(({ id, actor, action, atMs, detail }) => (
-                      <ListItem key={id} className="gap-0.5 text-sm">
-                        <p>
-                          <strong className="font-medium">{actor}</strong> {sayAction(action)}
-                        </p>
-                        <p>{sayDetail(detail)}</p>
-                        <Muted>
-                          <time dateTime={new Date(atMs).toISOString()}>{time(atMs)}</time>
-                        </Muted>
-                      </ListItem>
-                    ))}
-                  </List>
-                </CardContent>
+              <Card data-flush className="py-0">
+                <List ordered aria-label="Journal">
+                  {list.map(({ id, actor, action, atMs, detail }) => (
+                    <ListItem key={id} className="gap-0.5 text-sm">
+                      <p>
+                        <strong className="font-medium">{actor}</strong> {sayAction(action)}
+                      </p>
+                      <p>{sayDetail(detail)}</p>
+                      <Muted>
+                        <time dateTime={new Date(atMs).toISOString()}>{time(atMs)}</time>
+                      </Muted>
+                    </ListItem>
+                  ))}
+                </List>
               </Card>
               <Problem error={error} />
               {first.length >= 100 && !done && (

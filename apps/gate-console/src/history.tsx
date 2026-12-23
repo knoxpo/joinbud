@@ -2,7 +2,7 @@ import { diffPolicies } from '@joinbud/gate/analysis';
 import type { AuditEntry, Revision } from '@joinbud/gate-server/control';
 import { Badge } from '@joinbud/ui/badge';
 import { Button } from '@joinbud/ui/button';
-import { Card, CardContent } from '@joinbud/ui/card';
+import { Card } from '@joinbud/ui/card';
 import { Disclosure, List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import { Progress } from '@joinbud/ui/progress';
 import { RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
@@ -105,13 +105,13 @@ export function History() {
     <>
       <PageHeader>History of {tenant ?? environment}</PageHeader>
       <Applications />
-      <Section title="Revisions">
+      <Section title="Revisions" flush>
         <Show loaded={loaded}>
           {(first) => {
             const list = [...first, ...older];
             return (
               <>
-                {list.length === 0 && <Muted>Nothing was published yet.</Muted>}
+                {list.length === 0 && <Muted className="p-4">Nothing was published yet.</Muted>}
                 <List ordered aria-label="Revisions">
                   {list.map((revision, i) => {
                     const before = list[i + 1];
@@ -120,7 +120,7 @@ export function History() {
                       <ListItem key={revision.revision}>
                         <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
                           Revision {revision.revision}
-                          {i === 0 && <Badge>in effect</Badge>}
+                          {i === 0 && <Badge variant="info">in effect</Badge>}
                         </h3>
                         {revision.config.issuedAtMs !== undefined && (
                           <Muted>{time(revision.config.issuedAtMs)}</Muted>
@@ -228,29 +228,25 @@ export function Audit() {
       <Show loaded={loaded}>
         {(first) => (
           <>
-            <Card>
-              <CardContent>
-                <List ordered aria-label="Audit log">
-                  {[...first, ...older].map((entry) => (
-                    <ListItem key={entry.seq} className="gap-0.5 text-sm">
-                      <p>
-                        <strong>{entry.actor}</strong> {sayEntry(entry)}
-                        {entry.revision && `, revision ${entry.revision}`}
-                        {entry.outcome === 'failed' && (
-                          <span className="text-destructive"> It failed.</span>
-                        )}
-                      </p>
-                      {entry.reason && <p>{entry.reason}</p>}
-                      <Muted>
-                        {entry.seq}.{' '}
-                        <time dateTime={new Date(entry.atMs).toISOString()}>
-                          {time(entry.atMs)}
-                        </time>
-                      </Muted>
-                    </ListItem>
-                  ))}
-                </List>
-              </CardContent>
+            <Card data-flush className="py-0">
+              <List ordered aria-label="Audit log">
+                {[...first, ...older].map((entry) => (
+                  <ListItem key={entry.seq} className="gap-0.5 text-sm">
+                    <p>
+                      <strong>{entry.actor}</strong> {sayEntry(entry)}
+                      {entry.revision && `, revision ${entry.revision}`}
+                      {entry.outcome === 'failed' && (
+                        <span className="text-destructive"> It failed.</span>
+                      )}
+                    </p>
+                    {entry.reason && <p>{entry.reason}</p>}
+                    <Muted>
+                      {entry.seq}.{' '}
+                      <time dateTime={new Date(entry.atMs).toISOString()}>{time(entry.atMs)}</time>
+                    </Muted>
+                  </ListItem>
+                ))}
+              </List>
             </Card>
             {button(older.at(-1) ?? first.at(-1), first.length)}
           </>

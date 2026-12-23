@@ -144,7 +144,7 @@ export function Drafts() {
                         {draft.authors.join(', ')}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={outdated(draft, scope) ? 'destructive' : 'secondary'}>
+                        <Badge variant={outdated(draft, scope) ? 'warning' : 'secondary'}>
                           {state(draft, scope)}
                         </Badge>
                       </TableCell>

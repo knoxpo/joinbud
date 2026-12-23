@@ -16,9 +16,26 @@ import { FieldGroup } from '@joinbud/ui/field';
 import { LabelledField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import { Actions, Muted } from '@joinbud/ui/page';
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@joinbud/ui/sheet';
 import { cn } from '@joinbud/ui/utils';
-import { CircleAlertIcon } from 'lucide-react';
-import { type ReactNode, type SubmitEvent, useEffect, useId, useState } from 'react';
+import { CircleAlertIcon, PlusIcon } from 'lucide-react';
+import {
+  createContext,
+  type ReactNode,
+  type SubmitEvent,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+} from 'react';
 import type { Loaded } from './api.ts';
 import { InputError } from './policy.ts';
 import { explain, sayIssue } from './words.ts';
@@ -74,7 +91,7 @@ export const Nothing = ({
   title: string;
   children: ReactNode;
 }) => (
-  <Empty className="border">
+  <Empty className="border bg-card">
     <EmptyHeader>
       <EmptyMedia variant="icon">{icon}</EmptyMedia>
       <EmptyTitle>{title}</EmptyTitle>
@@ -131,6 +148,42 @@ export function useAction() {
   return { busy, error, run, clear: () => setError(undefined) };
 }
 
+/** Closes the panel that a form is in. */
+const Panel = createContext<(() => void) | undefined>(undefined);
+
+/** A button that opens a form beside the page. The form closes it when it has saved, and nothing
+ * else but Cancel, the cross and Escape do, so that a stray click loses no input. */
+export function Create({
+  label,
+  title = label,
+  hint,
+  tone = 'outline',
+  children,
+}: {
+  label: string;
+  title?: string;
+  hint?: ReactNode;
+  tone?: 'default' | 'outline';
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet open={open} onOpenChange={setOpen} disablePointerDismissal>
+      <SheetTrigger render={<Button variant={tone} />}>
+        <PlusIcon />
+        {label}
+      </SheetTrigger>
+      <SheetContent className="gap-0">
+        <SheetHeader className="border-b p-6 pr-12">
+          <SheetTitle className="text-lg">{title}</SheetTitle>
+          {hint && <SheetDescription>{hint}</SheetDescription>}
+        </SheetHeader>
+        <Panel value={() => setOpen(false)}>{children}</Panel>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 export function Form<O>({
   model,
   save,
@@ -144,8 +197,29 @@ export function Form<O>({
 }) {
   const { error, run } = useAction();
   const busy = useSignalValue(model.submitting);
+  const close = useContext(Panel);
+  const onSubmit = handleSubmit(model, async (value) => {
+    if (await run(() => save(value))) close?.();
+  });
+  if (close)
+    return (
+      <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
+          <FieldGroup>
+            {children}
+            <Problem error={error} />
+          </FieldGroup>
+        </div>
+        <div className="flex justify-end gap-2 border-t p-4">
+          <SheetClose render={<Button variant="outline" />}>Cancel</SheetClose>
+          <Button type="submit" disabled={busy}>
+            {submit}
+          </Button>
+        </div>
+      </form>
+    );
   return (
-    <form noValidate onSubmit={handleSubmit(model, (value) => run(() => save(value)))}>
+    <form noValidate onSubmit={onSubmit}>
       <FieldGroup>
         {children}
         <Problem error={error} />

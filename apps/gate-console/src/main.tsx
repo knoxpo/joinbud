@@ -1,6 +1,6 @@
 import { createInjector } from '@joinbud/di';
 import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
-import { RouterLink, RouterOutlet, RouterProvider } from '@joinbud/react/router';
+import { RouterProvider } from '@joinbud/react/router';
 import {
   createBrowserLocation,
   createNavigation,
@@ -9,152 +9,20 @@ import {
 } from '@joinbud/router';
 import { CSPProvider } from '@joinbud/ui/csp';
 import { PageHeader } from '@joinbud/ui/page';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuSub,
-  SidebarProvider,
-  SidebarTrigger,
-} from '@joinbud/ui/sidebar';
-import {
-  CircleUserIcon,
-  FolderIcon,
-  KeyRoundIcon,
-  LayoutGridIcon,
-  LogOutIcon,
-  ScrollTextIcon,
-  UsersIcon,
-} from 'lucide-react';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Account, Entrance, Mark, SignIn, UseLink } from './access.tsx';
-import { Projects, Session } from './api.ts';
+import { Account, Entrance, SignIn, UseLink } from './access.tsx';
+import { Session } from './api.ts';
 import { DraftPage, Drafts } from './drafts.tsx';
 import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
 import { Audit, History } from './history.tsx';
 import { Problem } from './kit.tsx';
-import { provideNavigate } from './navigate.ts';
+import { provideNavigation } from './navigate.ts';
 import { Journal, Keys, People } from './people.tsx';
 import { DefinitionPage, Definitions, Home, ProjectPage } from './project.tsx';
-import { Scoped, scoped, scopeHref } from './scope.tsx';
-
-function Navigation() {
-  const session = useInject(Session);
-  const user = useSignalValue(session.user);
-  const overview = useSignalValue(useInject(Projects).value);
-  return (
-    <>
-      <SidebarHeader>
-        <Brand />
-      </SidebarHeader>
-      <SidebarContent aria-label="Main">
-        <SidebarMenu>
-          <SidebarMenuButton render={<RouterLink href="/" />}>
-            <LayoutGridIcon />
-            Projects
-          </SidebarMenuButton>
-        </SidebarMenu>
-        {overview?.projects.map(({ name, environments }) => (
-          <SidebarMenu key={name}>
-            <SidebarMenuButton render={<RouterLink href={`/p/${encodeURIComponent(name)}`} />}>
-              <FolderIcon />
-              {name}
-            </SidebarMenuButton>
-            <li>
-              <SidebarMenuSub aria-label={`Environments of ${name}`}>
-                {environments.map((environment) => (
-                  <SidebarMenuButton
-                    key={environment.name}
-                    render={
-                      <RouterLink
-                        href={scopeHref({ project: name, environment: environment.name })}
-                      />
-                    }
-                  >
-                    {environment.name}
-                  </SidebarMenuButton>
-                ))}
-              </SidebarMenuSub>
-            </li>
-          </SidebarMenu>
-        ))}
-        {user?.admin && (
-          <SidebarGroup label="Server">
-            <SidebarMenuButton render={<RouterLink href="/people" />}>
-              <UsersIcon />
-              People
-            </SidebarMenuButton>
-            <SidebarMenuButton render={<RouterLink href="/keys" />}>
-              <KeyRoundIcon />
-              API keys
-            </SidebarMenuButton>
-            <SidebarMenuButton render={<RouterLink href="/journal" />}>
-              <ScrollTextIcon />
-              Journal
-            </SidebarMenuButton>
-          </SidebarGroup>
-        )}
-      </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuButton render={<RouterLink href="/account" />}>
-            <CircleUserIcon />
-            <span>
-              <span className="sr-only">Account of </span>
-              {user?.name}
-            </span>
-          </SidebarMenuButton>
-          <SidebarMenuButton onClick={() => void session.signOut()}>
-            <LogOutIcon />
-            Sign out
-          </SidebarMenuButton>
-        </SidebarMenu>
-      </SidebarFooter>
-    </>
-  );
-}
-
-const Brand = () => (
-  <RouterLink href="/" className="flex items-center gap-2 font-semibold">
-    <Mark /> JoinBud Gate
-  </RouterLink>
-);
-
-function Shell() {
-  const projects = useInject(Projects);
-  useEffect(() => {
-    projects.activate();
-    return () => projects.deactivate();
-  }, [projects]);
-  return (
-    <SidebarProvider>
-      <a
-        className="sr-only z-50 rounded-lg bg-card px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-        href="#main"
-      >
-        Skip to content
-      </a>
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background px-4 md:hidden">
-        <SidebarTrigger className="-ml-2" />
-        <Brand />
-      </header>
-      <Sidebar title="Navigation">
-        <Navigation />
-      </Sidebar>
-      <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
-          <RouterOutlet />
-        </div>
-      </main>
-    </SidebarProvider>
-  );
-}
+import { Scoped, scoped } from './scope.tsx';
+import { Shell } from './shell.tsx';
 
 const NotFound = () => <PageHeader description="This page does not exist.">Not found</PageHeader>;
 
@@ -172,7 +40,6 @@ const routes = defineRoutes([
       { id: 'project', path: 'p/:project', component: ProjectPage },
       { id: 'definitions', path: 'p/:project/definitions', component: Definitions },
       { id: 'definition', path: 'p/:project/definitions/:feature', component: DefinitionPage },
-      { id: 'newFeature', path: 'p/:project/new-feature', component: DefinitionPage },
       {
         id: 'scope',
         path: 'p/:project/e/:environment',
@@ -196,7 +63,7 @@ const nav = createNavigation(createRouteMatcher(routes, { rootId: 'gate' }), {
   injector: root,
   location: createBrowserLocation(window, 'gate'),
 });
-provideNavigate((href, options) => nav.navigate(href, options));
+provideNavigation(nav);
 
 /** A link such as `/setup#code=…`. The code leaves the address at once, so that nobody copies it. */
 const link = /^\/(setup|join)$/.exec(location.pathname);

@@ -4,20 +4,10 @@ import type { PolicyMap } from '@joinbud/gate/analysis';
 import { type AdminClient, AdminError } from '@joinbud/gate-admin';
 import type { Permission, Revision } from '@joinbud/gate-server/control';
 import { useInject, useSignalValue } from '@joinbud/react';
-import { RouterLink, RouterOutlet, useRoute } from '@joinbud/react/router';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbSeparator,
-} from '@joinbud/ui/breadcrumb';
-import { Choice } from '@joinbud/ui/form-fields';
-import { PageLinks } from '@joinbud/ui/page';
+import { RouterOutlet, useRoute } from '@joinbud/react/router';
 import { type ComponentType, createContext, useContext } from 'react';
 import { Projects, Session, useLoad } from './api.ts';
 import { Show } from './kit.tsx';
-import { navigate } from './navigate.ts';
 
 interface Place {
   readonly project: string;
@@ -66,52 +56,6 @@ export function useScope(): Scope {
   return scope;
 }
 
-/** Pages of the scope, and the choice of a tenant. */
-function ScopeBar({ tenants }: { tenants: readonly string[] }) {
-  const { project, environment, tenant, href, can } = useScope();
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink
-                render={<RouterLink href={`/p/${encodeURIComponent(project)}`} />}
-                aria-label={`Project ${project}`}
-              >
-                {project}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem className="font-medium text-foreground">{environment}</BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        {(tenants.length > 0 || tenant !== undefined) && (
-          <Choice
-            label="Tenant"
-            hideLabel
-            className="w-56"
-            value={tenant ?? ''}
-            onChange={(next) =>
-              void navigate(scopeHref({ project, environment, tenant: next || undefined }))
-            }
-            options={[
-              ['', 'No tenant, the whole project'],
-              ...new Set([...tenants, ...(tenant === undefined ? [] : [tenant])]),
-            ]}
-          />
-        )}
-      </div>
-      <PageLinks aria-label={`Pages of ${environment}`} className="border-b">
-        <RouterLink href={href('')}>Features</RouterLink>
-        <RouterLink href={href('drafts')}>Drafts</RouterLink>
-        <RouterLink href={href('history')}>History</RouterLink>
-        {can('audit') && <RouterLink href={href('audit')}>Audit log</RouterLink>}
-      </PageLinks>
-    </div>
-  );
-}
-
 export function Scoped() {
   const session = useInject(Session);
   const overview = useSignalValue(useInject(Projects).value);
@@ -150,7 +94,7 @@ export function Scoped() {
   };
   return (
     <Context value={scope}>
-      <Show loaded={loaded}>{() => <ScopeBar tenants={details?.tenants ?? []} />}</Show>
+      <Show loaded={loaded}>{() => null}</Show>
       <RouterOutlet />
     </Context>
   );

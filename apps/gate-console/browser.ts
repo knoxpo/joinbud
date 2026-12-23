@@ -129,17 +129,22 @@ async function decide(page: Page, name: string, reason?: string) {
   await dialog.getByRole('button', { name, exact: true }).click();
   await dialog.waitFor({ state: 'detached' });
 }
+const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+/** Open the panel of a button, whose name is also its title. */
+async function panel(page: Page, name: string) {
+  await button(page, name).click();
+  const dialog = page.getByRole('dialog', { name, exact: true });
+  await dialog.waitFor();
+  return dialog;
+}
 const scopePage = async (page: Page, environment: string, name = 'Features') => {
+  await link(page, 'JoinBud Gate').click();
   await page
-    .getByRole('navigation', { name: 'Main' })
+    .getByRole('list', { name: 'Environments of shop' })
     .getByRole('link', { name: environment, exact: true })
     .click();
   await title(page, `Features in ${environment}`);
-  if (name !== 'Features')
-    await page
-      .getByRole('navigation', { name: `Pages of ${environment}` })
-      .getByRole('link', { name })
-      .click();
+  if (name !== 'Features') await sidebar(page).getByRole('link', { name }).click();
 };
 
 try {
@@ -172,25 +177,40 @@ try {
 
   // A project with a feature.
   await look(ann, 'projects');
+  await panel(ann, 'New project');
+  await ann.getByLabel('Name', { exact: true }).fill('forgotten');
+  await ann.keyboard.press('Escape');
+  await ann.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.equal(
+    await ann.evaluate(() => document.activeElement?.textContent),
+    'New project',
+    'the focus returns to the button of the panel',
+  );
+  await panel(ann, 'New project');
+  assert.equal(await ann.getByLabel('Name', { exact: true }).inputValue(), '', 'it starts anew');
   await ann.getByLabel('Name', { exact: true }).fill('shop');
   await button(ann, 'Create project').click();
   await title(ann, 'shop');
-  await ann.getByText('Add a tenant').click();
-  await ann.getByRole('textbox', { name: 'Tenant' }).fill('acme');
-  await button(ann, 'Add tenant').click();
+  const tenant = await panel(ann, 'Add tenant');
+  await tenant.getByRole('textbox', { name: 'Tenant' }).fill('acme');
+  await tenant.getByRole('button', { name: 'Add tenant' }).click();
+  await tenant.waitFor({ state: 'detached' });
   await main(ann)
     .getByRole('listitem')
     .filter({ hasText: /^acme$/ })
     .waitFor();
   await look(ann, 'project');
   await link(ann, 'Definitions').click();
-  await ann.getByText('Add an attribute').click();
-  await ann.getByLabel('Name', { exact: true }).fill('plan');
-  await button(ann, 'Add attribute').click();
+  const attribute = await panel(ann, 'Add attribute');
+  await attribute.getByLabel('Name', { exact: true }).fill('plan');
+  await attribute.getByRole('button', { name: 'Add attribute' }).click();
+  await attribute.waitFor({ state: 'detached' });
   await button(ann, 'Remove plan').waitFor();
   await look(ann, 'definitions');
-  await link(ann, 'New feature').click();
-  await title(ann, 'New feature');
+  await panel(ann, 'New feature');
+  await ann.getByRole('radio', { name: 'Variants' }).check();
+  await ann.getByLabel('Variants, separated by commas').waitFor();
+  await ann.getByRole('radio', { name: 'On or off' }).check();
   await ann.getByLabel('Key').fill('Checkout');
   await button(ann, 'Create feature').click();
   await ann.getByText('Start with a small letter.').waitFor();
@@ -204,6 +224,7 @@ try {
 
   // A key, and the sample application with it.
   await link(ann, 'API keys').click();
+  await panel(ann, 'New key');
   await ann.getByLabel('Name', { exact: true }).fill('sample');
   await choose(ann, 'Environment', 'production');
   await button(ann, 'Create key').click();
@@ -219,6 +240,9 @@ try {
 
   // A second person, who joins with a link.
   await link(ann, 'People').click();
+  await panel(ann, 'Add somebody');
+  await ann.getByRole('checkbox', { name: 'Administrator' }).waitFor();
+  await look(ann, 'new-person');
   await ann.getByLabel('Name', { exact: true }).fill('ben');
   await button(ann, 'Add').click();
   const invitation = await ann.getByLabel(/^Link for ben/).inputValue();
@@ -227,8 +251,12 @@ try {
   await choose(ann, 'Role', /^Reviewer/, benItem);
   await benItem.getByRole('button', { name: 'Give role' }).click();
   await benItem.getByText('Reviewer in shop, all environments').waitFor();
-  await ann.getByRole('checkbox', { name: 'Administrator' }).waitFor();
   await look(ann, 'people');
+  const mark = (name: string) =>
+    sidebar(ann)
+      .getByRole('link', { name })
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  assert.notEqual(await mark('People'), await mark('Journal'), 'the current page stands out');
   await ann.setViewportSize({ width: 375, height: 812 });
   await button(ann, 'Menu').click();
   await ann.getByRole('dialog').getByRole('link', { name: 'Journal' }).click();
@@ -345,8 +373,7 @@ try {
   await look(ann, 'tenant-draft');
 
   // Definitions from code, and two drafts at the same time, where nobody has to approve.
-  await link(ann, 'shop').click();
-  await link(ann, 'Definitions').click();
+  await sidebar(ann).getByRole('link', { name: 'Definitions' }).click();
   const definitions = JSON.parse(
     await ann.getByRole('textbox', { name: 'Definitions', exact: true }).inputValue(),
   );
@@ -393,7 +420,10 @@ try {
   await main(ann).getByText('Everyone: on').nth(1).waitFor();
 
   // The logs.
-  await scopePage(ann, 'production', 'Audit log');
+  await choose(ann, 'Switch environment', 'production');
+  await title(ann, 'Features in production');
+  await sidebar(ann).getByRole('link', { name: 'Audit log' }).click();
+  await title(ann, 'Audit log');
   await button(ann, 'Verify the log').click();
   await ann
     .getByRole('status')
