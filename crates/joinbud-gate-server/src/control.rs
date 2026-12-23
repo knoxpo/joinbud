@@ -1030,11 +1030,13 @@ impl<'a> Control<'a> {
                 known.push((feature.as_str(), count));
             }
         }
-        self.stream(scope).add_uses(self.now / DAY, &known)
+        let source = roles::source(self.db, self.by, scope)?;
+        self.stream(scope).add_uses(self.now / DAY, source, &known)
     }
 
     /// Uses of each feature on the last days, oldest first. The last one is today. Those of an
-    /// environment include its tenants for somebody who may read all of them.
+    /// environment include its tenants for somebody who may read all of them. `sources` has the
+    /// sums by where they come from.
     pub fn usage(&self, scope: &Scope, days: Option<&Value>) -> Outcome {
         self.enter("read", scope)?;
         self.manifest_json(scope)?;
@@ -1052,16 +1054,27 @@ impl<'a> Control<'a> {
         let tenants =
             scope.tenant.is_none() && roles::granted(self.db, self.by, &all)?.contains(&"read");
         let mut features: BTreeMap<String, Vec<i64>> = BTreeMap::new();
-        for (feature, day, uses) in self.stream(scope).uses(before, tenants)? {
+        let mut sources: BTreeMap<String, BTreeMap<String, i64>> = BTreeMap::new();
+        for (feature, day, source, uses) in self.stream(scope).uses(before, tenants)? {
+            let name = if source.is_empty() {
+                "unknown".into()
+            } else {
+                source
+            };
+            *sources
+                .entry(feature.clone())
+                .or_default()
+                .entry(name)
+                .or_default() += uses;
             let list = features
                 .entry(feature)
                 .or_insert_with(|| vec![0; days as usize]);
             // A clock that was set back leaves days that are still to come.
             if let Some(slot) = list.get_mut((day - before - 1) as usize) {
-                *slot = uses;
+                *slot += uses;
             }
         }
-        Ok(json!({ "todayMs": today * DAY, "features": features }))
+        Ok(json!({ "todayMs": today * DAY, "features": features, "sources": sources }))
     }
 
     /// Summarizes the reports of the last period.

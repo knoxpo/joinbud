@@ -927,11 +927,156 @@ fn uses_of_attributes_are_listed_where_somebody_may_read() {
 }
 
 #[test]
+fn uses_have_a_source_and_can_be_left_out() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag(), "mail": flag() }));
+    let key = |role: &str| {
+        let body = json!({
+            "name": role, "project": "shop", "environment": "production", "tenant": "",
+            "role": role,
+        });
+        let made = gate.done(&admin, "POST /admin/keys", body);
+        Caller {
+            key: made["key"].as_str().map(Into::into),
+            ..Caller::default()
+        }
+    };
+    let (app, server) = (key("app-client"), key("app-server"));
+    let usage = format!("{PRODUCTION}/usage");
+    let count = |caller: &Caller, feature: &str, uses: u64| {
+        let body = json!({ "uses": { feature: uses } });
+        gate.done(caller, &format!("POST {usage}"), body);
+    };
+    let sources = || {
+        let answer = gate.done(&server, &format!("GET {usage}"), json!({}));
+        answer["sources"].clone()
+    };
+    count(&app, "chat", 3);
+    count(&app, "mail", 4);
+    count(&server, "mail", 6);
+    let counted = json!({ "chat": { "client": 3 }, "mail": { "client": 4, "server": 6 } });
+    assert_eq!(sources(), counted);
+    // A feature that is not recorded keeps its old counts and gets no new ones.
+    let switch = "/admin/projects/shop/unrecorded";
+    let record =
+        |feature: &str, recorded: bool| json!({ "feature": feature, "recorded": recorded });
+    let put = &format!("PUT {switch}");
+    gate.done(&admin, put, record("mail", false));
+    count(&app, "mail", 9);
+    assert_eq!(sources(), counted);
+    let ben = gate.user(&admin, "ben", "developer", "");
+    let list = &format!("GET {switch}");
+    assert_eq!(gate.done(&ben, list, json!({})), json!(["mail"]));
+    assert_eq!(gate.refused(&ben, put, record("mail", true)), "denied");
+    let unknown = record("unknown", false);
+    assert_eq!(gate.refused(&admin, put, unknown), "not-found");
+    gate.done(&admin, put, record("mail", true));
+    count(&app, "mail", 1);
+    assert_eq!(sources()["mail"]["client"], 5);
+    // One that is removed and returns starts anew.
+    gate.done(&admin, put, record("chat", false));
+    gate.define(&admin, json!({ "mail": flag() }));
+    assert_eq!(gate.done(&ben, list, json!({})), json!([]));
+}
+
+#[test]
+fn tests_are_saved_for_those_who_may_see_them() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    for name in ["acme", "globex"] {
+        gate.done(
+            &admin,
+            "POST /admin/projects/shop/tenants",
+            json!({ "name": name }),
+        );
+    }
+    let all = "/admin/projects/shop/environments/production/tests";
+    let list = &format!("GET {all}");
+    let put = |name: &str| format!("PUT {all}/{name}");
+    let test = |context: Value| json!({ "context": context, "expect": { "chat": false } });
+    let ben = gate.user(&admin, "ben", "developer", "");
+    let eve = gate.user(&admin, "eve", "viewer", "");
+    let names = |caller: &Caller| -> Vec<String> {
+        let list = gate.done(caller, list, json!({}));
+        let tests = list.as_array().unwrap().iter();
+        tests
+            .map(|test| test["name"].as_str().unwrap().into())
+            .collect()
+    };
+    gate.done(
+        &ben,
+        &put("free%20plan"),
+        test(json!({ "subjectId": "one" })),
+    );
+    gate.done(&admin, &put("acme"), test(json!({ "tenantId": "acme" })));
+    assert_eq!(names(&admin), ["acme", "free plan"]);
+    // One of a tenant is hidden from people without a role there, and safe from them.
+    assert_eq!(names(&eve), ["free plan"]);
+    let saved = gate.done(&eve, list, json!({}))[0].clone();
+    assert_eq!(saved["savedBy"], "ben");
+    assert_eq!(saved["expect"], json!({ "chat": false }));
+    assert_eq!(gate.refused(&ben, &put("acme"), test(json!({}))), "exists");
+    let remove = |name: &str| format!("DELETE {all}/{name}");
+    assert_eq!(gate.refused(&ben, &remove("acme"), json!({})), "exists");
+    assert_eq!(
+        gate.refused(&ben, &put("globex"), test(json!({ "tenantId": "globex" }))),
+        "denied"
+    );
+    // Readers read.
+    assert_eq!(gate.refused(&eve, &put("mine"), test(json!({}))), "denied");
+    assert_eq!(
+        gate.refused(&eve, &remove("free%20plan"), json!({})),
+        "denied"
+    );
+    for body in [
+        json!({ "context": {}, "expect": {} }),
+        json!({ "expect": { "chat": true } }),
+        test(json!({ "password": "secret" })),
+        test(json!({ "subjectId": 1 })),
+        test(json!({ "capabilities": "webgpu" })),
+        test(json!({ "attributes": { "plan": "x".repeat(40_000) } })),
+    ] {
+        assert_eq!(gate.refused(&admin, &put("wrong"), body), "invalid");
+    }
+    let elsewhere = "PUT /admin/projects/shop/environments/nowhere/tests/one";
+    assert_eq!(
+        gate.refused(&admin, elsewhere, test(json!({}))),
+        "not-found"
+    );
+    gate.done(&ben, &remove("free%20plan"), json!({}));
+    assert_eq!(names(&admin), ["acme"]);
+}
+
+#[test]
+fn counts_survive_an_update_of_the_database() {
+    let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
+    db.execute_batch(
+        "DROP TABLE tests; DROP TABLE unrecorded; DROP TABLE usage;
+         CREATE TABLE usage (
+           project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
+           feature TEXT NOT NULL, day INTEGER NOT NULL, uses INTEGER NOT NULL,
+           PRIMARY KEY (project, environment, tenant, feature, day)) STRICT;
+         INSERT INTO usage VALUES ('shop', 'production', '', 'chat', 5, 7);
+         PRAGMA user_version = 3;",
+    )
+    .unwrap();
+    let db = prepare(db).unwrap();
+    let kept: (String, String, i64) = db
+        .query_row("SELECT feature, source, uses FROM usage", [], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })
+        .unwrap();
+    assert_eq!(kept, ("chat".into(), String::new(), 7));
+}
+
+#[test]
 fn an_older_database_is_brought_up_to_date() {
     let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
     db.execute_batch(
         "ALTER TABLE projects DROP COLUMN owner; ALTER TABLE projects DROP COLUMN open;
-         DROP TABLE usage; PRAGMA user_version = 1;
+         DROP TABLE usage; DROP TABLE unrecorded; DROP TABLE tests; PRAGMA user_version = 1;
          INSERT INTO projects VALUES ('shop', '{}');
          INSERT INTO users (name, admin) VALUES ('ann', 1);
          INSERT INTO journal VALUES (1, 0, 'ann', 'project.create', '{\"project\":\"shop\"}');",

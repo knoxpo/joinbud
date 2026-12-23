@@ -88,3 +88,19 @@ pub fn granted(
     all.dedup();
     Ok(all)
 }
+
+/// Where uses come from that somebody reports: `client` or `server` by the role of a key, and
+/// empty for a person.
+pub fn source(db: &Connection, subject: &str, scope: &Scope) -> Result<&'static str, Failure> {
+    let mut statement = db.prepare_cached(
+        "SELECT 1 FROM grants WHERE subject = ?1 AND project = ?2 AND environment IN ('', ?3)
+         AND tenant IN ('*', ?4) AND role = ?5 AND subject LIKE 'key:%'",
+    )?;
+    let tenant = scope.tenant.as_deref().unwrap_or_default();
+    for (role, source) in [("app-server", "server"), ("app-client", "client")] {
+        if statement.exists([subject, &scope.project, &scope.environment, tenant, role])? {
+            return Ok(source);
+        }
+    }
+    Ok("")
+}

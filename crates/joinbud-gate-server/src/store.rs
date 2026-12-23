@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 /// Raised by one with every change of the tables below.
-const VERSION: i64 = 3;
+const VERSION: i64 = 4;
 
 /// An absent tenant is stored as empty text, which is no valid name.
 const TABLES: &str = "
@@ -69,6 +69,25 @@ ALTER TABLE projects ADD COLUMN open INTEGER NOT NULL DEFAULT 0;
 UPDATE projects SET owner = (
   SELECT users.name FROM journal JOIN users ON users.name = actor
   WHERE action = 'project.create' AND json_extract(detail, '$.project') = projects.name);
+";
+/// Since version 4. The source of uses is `client`, `server`, or empty where it is not known.
+/// The tenant of a test repeats the one in its body, and decides who may see the test.
+const SOURCES_AND_TESTS: &str = "
+CREATE TABLE counted (
+  project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
+  feature TEXT NOT NULL, day INTEGER NOT NULL, source TEXT NOT NULL, uses INTEGER NOT NULL,
+  PRIMARY KEY (project, environment, tenant, feature, day, source)) STRICT;
+INSERT INTO counted SELECT project, environment, tenant, feature, day, '', uses FROM usage;
+DROP TABLE usage;
+ALTER TABLE counted RENAME TO usage;
+CREATE TABLE unrecorded (
+  project TEXT NOT NULL REFERENCES projects, feature TEXT NOT NULL,
+  PRIMARY KEY (project, feature)) STRICT;
+CREATE TABLE tests (
+  project TEXT NOT NULL, environment TEXT NOT NULL, name TEXT NOT NULL, tenant TEXT NOT NULL,
+  body TEXT NOT NULL, saved_by TEXT NOT NULL, at_ms INTEGER NOT NULL,
+  PRIMARY KEY (project, environment, name),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
 ";
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;
@@ -148,7 +167,10 @@ pub fn prepare(mut db: Connection) -> Result<Connection, Failure> {
             if old < 2 {
                 tx.execute_batch(USAGE)?;
             }
-            tx.execute_batch(PROJECT_SETTINGS)?;
+            if old < 3 {
+                tx.execute_batch(PROJECT_SETTINGS)?;
+            }
+            tx.execute_batch(SOURCES_AND_TESTS)?;
             tx.pragma_update(None, "user_version", VERSION)?;
         }
         other => {
@@ -356,7 +378,8 @@ impl Stream<'_> {
 
 /// Uses of features by day, which applications count themselves.
 impl Stream<'_> {
-    pub fn add_uses(&self, day: u64, uses: &[(&str, u64)]) -> Result<(), Failure> {
+    /// Features whose uses are not recorded are left out.
+    pub fn add_uses(&self, day: u64, source: &str, uses: &[(&str, u64)]) -> Result<(), Failure> {
         let Scope {
             project,
             environment,
@@ -364,8 +387,9 @@ impl Stream<'_> {
         } = self.scope;
         let tenant = self.scope.tenant();
         let mut statement = self.db.prepare_cached(
-            "INSERT INTO usage VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-             ON CONFLICT DO UPDATE SET uses = uses + ?6",
+            "INSERT INTO usage SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+             WHERE NOT EXISTS (SELECT 1 FROM unrecorded WHERE project = ?1 AND feature = ?4)
+             ON CONFLICT DO UPDATE SET uses = uses + ?7",
         )?;
         for (feature, count) in uses {
             statement.execute(params![
@@ -374,6 +398,7 @@ impl Stream<'_> {
                 tenant,
                 feature,
                 bound(day),
+                source,
                 bound(*count)
             ])?;
         }
@@ -385,12 +410,16 @@ impl Stream<'_> {
         Ok(())
     }
 
-    /// Feature, day and uses, after a day, maybe with those of all tenants.
-    pub fn uses(&self, after: i64, tenants: bool) -> Result<Vec<(String, i64, i64)>, Failure> {
+    /// Feature, day, source and uses, after a day, maybe with those of all tenants.
+    pub fn uses(
+        &self,
+        after: i64,
+        tenants: bool,
+    ) -> Result<Vec<(String, i64, String, i64)>, Failure> {
         let mut statement = self.db.prepare_cached(
-            "SELECT feature, day, SUM(uses) FROM usage
+            "SELECT feature, day, source, SUM(uses) FROM usage
              WHERE project = ?1 AND environment = ?2 AND (?5 OR tenant = ?3) AND day > ?4
-             GROUP BY feature, day",
+             GROUP BY feature, day, source",
         )?;
         let Scope {
             project,
@@ -400,7 +429,7 @@ impl Stream<'_> {
         let rows = statement
             .query_map(
                 params![project, environment, self.scope.tenant(), after, tenants],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )?
             .collect::<Result<_, _>>()?;
         Ok(rows)

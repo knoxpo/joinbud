@@ -365,6 +365,197 @@ fn attribute_uses(db: &Connection, user: &str, project: &str) -> Outcome {
     Ok(json!(uses))
 }
 
+/// Decides whether the uses of a feature are counted from now on. Earlier counts stay.
+fn set_recorded(db: &Connection, project: &str, body: &Value) -> Outcome {
+    let feature = check_text(body.get("feature"), 256)?;
+    let Some(recorded) = body["recorded"].as_bool() else {
+        return refuse("invalid");
+    };
+    if recorded {
+        let sql = "DELETE FROM unrecorded WHERE project = ?1 AND feature = ?2";
+        db.execute(sql, [project, feature])?;
+    } else if exists(
+        db,
+        "SELECT 1 FROM projects, json_each(manifest, '$.features') WHERE name = ?1 AND key = ?2",
+        &[&project, &feature],
+    )? {
+        let sql = "INSERT OR IGNORE INTO unrecorded VALUES (?1, ?2)";
+        db.execute(sql, [project, feature])?;
+    } else {
+        return refuse("not-found");
+    }
+    Ok(json!({ "project": project, "feature": feature, "recorded": recorded }))
+}
+
+/// Tests that one environment can have, and bytes that one can have.
+const TESTS: usize = 200;
+const TEST_BYTES: usize = 32 * 1024;
+
+/// Checks the person a test describes, with the values expected for them. Whether the values fit
+/// their features is seen when the test runs, because definitions change after it is saved.
+fn check_test(body: &Value) -> Outcome<()> {
+    let within = |value: &Value, names: &[&str]| {
+        value
+            .as_object()
+            .is_some_and(|parts| parts.keys().all(|name| names.contains(&name.as_str())))
+    };
+    let context = &body["context"];
+    let known = [
+        "subjectId",
+        "anonymousId",
+        "tenantId",
+        "channel",
+        "capabilities",
+        "attributes",
+        "nowMs",
+    ];
+    let expected = body["expect"]
+        .as_object()
+        .is_some_and(|all| !all.is_empty());
+    let map = |value: &Value| value.is_null() || value.is_object();
+    if !within(body, &["context", "preferences", "expect"])
+        || !within(context, &known)
+        || !expected
+        || !map(&body["preferences"])
+        || !map(&context["attributes"])
+        || body.to_string().len() > TEST_BYTES
+    {
+        return refuse("invalid");
+    }
+    for name in &known[..4] {
+        if let Some(value) = context.get(*name) {
+            check_text(Some(value), 256)?;
+        }
+    }
+    if let Some(time) = context.get("nowMs") {
+        check_integer(Some(time), 0, 8_640_000_000_000_000)?;
+    }
+    match &context["capabilities"] {
+        Value::Null => {}
+        Value::Array(list) => {
+            for one in list {
+                check_text(Some(one), 256)?;
+            }
+        }
+        _ => return refuse("invalid"),
+    }
+    Ok(())
+}
+
+/// Lists, saves or removes the tests of an environment. One that names a tenant is only for people
+/// who may read that tenant, because its values reveal what the tenant configured.
+fn tests(
+    db: &Connection,
+    request: &Request<'_>,
+    by: &str,
+    scope: &Scope,
+    name: Option<&str>,
+) -> Outcome {
+    let of = |tenant: String| Scope {
+        tenant: Some(tenant).filter(|tenant| !tenant.is_empty()),
+        ..scope.clone()
+    };
+    let place = [&scope.project, &scope.environment];
+    if !may_read(db, by, scope)? {
+        return refuse("denied");
+    }
+    let Some(name) = name else {
+        if request.method != "GET" {
+            return refuse("not-found");
+        }
+        let mut statement = db.prepare_cached(
+            "SELECT name, tenant, body, saved_by, at_ms FROM tests
+             WHERE project = ?1 AND environment = ?2 ORDER BY name",
+        )?;
+        let rows = statement
+            .query_map(place, |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut list = Vec::new();
+        for (name, tenant, body, saved_by, at) in rows {
+            if may_read(db, by, &of(tenant))? {
+                let mut test = stored(&body)?;
+                test["name"] = name.into();
+                test["savedBy"] = saved_by.into();
+                test["atMs"] = at.into();
+                list.push(test);
+            }
+        }
+        return Ok(list.into());
+    };
+    if !roles::granted(db, by, scope)?.contains(&"draft") {
+        return refuse("denied");
+    }
+    let old: Option<String> = db
+        .query_row(
+            "SELECT tenant FROM tests WHERE project = ?1 AND environment = ?2 AND name = ?3",
+            [&scope.project, &scope.environment, name],
+            |row| row.get(0),
+        )
+        .optional()?;
+    // Somebody who cannot see a test must not replace it either.
+    if let Some(tenant) = &old
+        && !may_read(db, by, &of(tenant.clone()))?
+    {
+        return refuse("exists");
+    }
+    let detail =
+        json!({ "project": scope.project, "environment": scope.environment, "test": name });
+    let action = match request.method {
+        "PUT" => {
+            check_text(Some(&name.into()), 128)?;
+            let body = read_body(request)?;
+            check_test(&body)?;
+            let tenant = body["context"]["tenantId"].as_str().unwrap_or_default();
+            if !may_read(db, by, &of(tenant.into()))? {
+                return refuse("denied");
+            }
+            let sql = "SELECT 1 FROM environments WHERE project = ?1 AND name = ?2";
+            if !exists(db, sql, &[place[0], place[1]])? {
+                return refuse("not-found");
+            }
+            let count: i64 = db.query_row(
+                "SELECT COUNT(*) FROM tests WHERE project = ?1 AND environment = ?2",
+                place,
+                |row| row.get(0),
+            )?;
+            if old.is_none() && count >= TESTS as i64 {
+                return refuse("limit");
+            }
+            db.execute(
+                "INSERT OR REPLACE INTO tests VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    scope.project,
+                    scope.environment,
+                    name,
+                    tenant,
+                    body.to_string(),
+                    by,
+                    request.now as i64
+                ],
+            )?;
+            "test.save"
+        }
+        "DELETE" if old.is_some() => {
+            db.execute(
+                "DELETE FROM tests WHERE project = ?1 AND environment = ?2 AND name = ?3",
+                [&scope.project, &scope.environment, name],
+            )?;
+            "test.remove"
+        }
+        _ => return refuse("not-found"),
+    };
+    record(db, request.now, by, action, &detail)?;
+    Ok(json!({}))
+}
+
 fn names(db: &Connection, sql: &str, values: &[&dyn rusqlite::ToSql]) -> Outcome<Vec<String>> {
     let mut statement = db.prepare_cached(sql)?;
     let rows = statement.query_map(values, |row| row.get(0))?;
@@ -508,6 +699,12 @@ fn define(db: &Connection, now: u64, project: &str, body: &Value) -> Outcome<(Va
         "UPDATE projects SET manifest = ?1 WHERE name = ?2",
         [&definitions.to_string(), project],
     )?;
+    // A feature that returns later is recorded again.
+    db.execute(
+        "DELETE FROM unrecorded WHERE project = ?1 AND feature NOT IN
+         (SELECT key FROM projects, json_each(manifest, '$.features') WHERE name = ?1)",
+        [project],
+    )?;
     let keys = |definitions: &Value| {
         definitions["features"]
             .as_object()
@@ -576,6 +773,39 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
         }
         ("GET", ["projects", project, "attributes"]) => {
             return attribute_uses(db, by, project).map(Reply::ok);
+        }
+        ("GET", ["projects", project, "unrecorded"]) => {
+            if !defines(db, by, project)? && !reads(db, by, project)? {
+                return refuse("denied");
+            }
+            let sql = "SELECT feature FROM unrecorded WHERE project = ?1 ORDER BY feature";
+            return Ok(Reply::ok(names(db, sql, &[project])?.into()));
+        }
+        ("PUT", ["projects", project, "unrecorded"]) => {
+            if !defines(db, by, project)? {
+                return refuse("denied");
+            }
+            let detail = set_recorded(db, project, &read_body(request)?)?;
+            record(db, now, by, "recording.change", &detail)?;
+            return Ok(Reply::ok(json!({})));
+        }
+        (
+            _,
+            [
+                "projects",
+                project,
+                "environments",
+                environment,
+                "tests",
+                rest @ ..,
+            ],
+        ) if rest.len() < 2 => {
+            let scope = Scope {
+                project: (*project).into(),
+                environment: (*environment).into(),
+                tenant: None,
+            };
+            return tests(db, request, by, &scope, rest.first().copied()).map(Reply::ok);
         }
         _ => {}
     }
