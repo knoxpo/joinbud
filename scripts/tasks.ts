@@ -143,7 +143,10 @@ const tasks: Record<string, () => void> = {
     run('bun', 'benchmarks/delta/size.ts');
   },
   'bench:gate'() {
+    run('bun', 'run', '--cwd', 'packages/gate/core', 'build');
     run('bun', 'benchmarks/gate/evaluate.ts');
+    run('bun', 'benchmarks/gate/contenders.ts');
+    run('bun', 'benchmarks/gate/size.ts');
   },
   'routes:generate'() {
     routes('generate');

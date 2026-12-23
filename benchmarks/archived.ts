@@ -364,6 +364,41 @@ export const archivedChecks: Record<string, (archived: Json) => void> = {
     assert(a.summary.compile.p95 <= 100_000_000);
     assert.equal(a.cachedToNaive, a.summary.cached.median / a.summary.naive.median);
   },
+  'benchmarks/gate/results/contenders.json': (a) => {
+    const names = ['flagsmith', 'gate', 'growthbook', 'launchdarkly', 'unleash'];
+    const { processes, rounds } = a.scenario;
+    assert(processes >= 3 && rounds >= 20);
+    assert.deepEqual(Object.keys(a.versions).sort(), names);
+    assert.deepEqual(Object.keys(a.samples), ['node', 'bun']);
+    const at = (values: number[], q: number) =>
+      values.toSorted((x, y) => x - y)[Math.floor(q * (values.length - 1))];
+    for (const [runtime, works] of Object.entries(a.samples) as [string, Json][]) {
+      assert.equal(Object.keys(works).length, 7);
+      for (const [work, byName] of Object.entries(works) as [string, Json][]) {
+        assert.deepEqual(Object.keys(byName).sort(), names);
+        for (const [name, runs] of Object.entries(byName) as [string, number[][]][]) {
+          assert.equal(runs.length, processes);
+          for (const run of runs) measured(run, rounds);
+          const all = runs.flat();
+          assert.deepEqual(a.summary[runtime][work][name], {
+            p5: at(all, 0.05),
+            median: at(all, 0.5),
+            p95: at(all, 0.95),
+          });
+        }
+      }
+    }
+    sameGitInputs(
+      a.source.gitHead,
+      a.source.sourceSha256,
+      Object.keys(a.source.sourceSha256).length,
+    );
+  },
+  'benchmarks/gate/results/size.json': (a) => {
+    assert.equal(a.packages.length, 4);
+    for (const { decides, raw, gzip } of Object.values(a.rows) as Json[])
+      assert(['client', 'server'].includes(decides) && raw > gzip && gzip > 0);
+  },
   'benchmarks/delta/results/aggregate-bun.json': deltaAggregate,
   'benchmarks/delta/results/aggregate-node.json': deltaAggregate,
   'benchmarks/delta/results/tanstack-bun.json': deltaTanstack,
