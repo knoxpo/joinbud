@@ -400,7 +400,11 @@ export const attributesOf = (attributes: Attributes) => [
 ];
 
 export const time = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(ms).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    // Only as exact as needed, but never less.
+    timeStyle: ms % 60_000 ? 'medium' : 'short',
+  });
 
 export function say(value: unknown): string {
   if (typeof value === 'boolean') return value ? 'on' : 'off';
@@ -446,7 +450,9 @@ function sayRule({ id, if: condition, window, value, rollout }: Rule): string {
   const outcome = !rollout
     ? say(value)
     : rollout.allocations
-      ? rollout.allocations.map((part) => `${part.weightBps / 100}%: ${say(part.value)}`).join(', ')
+      ? rollout.allocations
+          .map((part) => `${part.weightBps / 100}% of ${who}: ${say(part.value)}`)
+          .join(', ')
       : `${(rollout.percentageBps ?? 0) / 100}% of ${who}: ${say(rollout.value)}`;
   const extra = [
     ...(rollout ? [`assignment “${rollout.key}”`] : []),

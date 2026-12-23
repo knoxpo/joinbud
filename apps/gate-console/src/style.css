@@ -601,3 +601,9 @@ dialog::backdrop {
     justify-items: start;
   }
 }
+
+.difference del,
+.difference ins {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

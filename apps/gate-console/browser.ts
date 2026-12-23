@@ -394,6 +394,18 @@ try {
   await button(ann, 'Sign in').click();
   await title(ann, 'checkout.express');
 
+  // Another person in the same tab, after the session of the first one ended by itself.
+  await ann.context().clearCookies();
+  await link(ann, 'Account of ann').click();
+  await link(ann, 'People').click();
+  await title(ann, 'Sign in');
+  await ann.evaluate(() => Object.assign(window, { before: true }));
+  await ann.getByLabel('Name').fill('ben');
+  await ann.getByLabel('Password').fill(password);
+  await button(ann, 'Sign in').click();
+  await link(ann, 'Account of ben').waitFor();
+  assert.equal(await ann.evaluate(() => 'before' in window), false, 'the page starts anew');
+
   assert.deepEqual(problems, [], 'no errors in the pages');
   console.log('The console works in the browser.');
 } catch (error) {

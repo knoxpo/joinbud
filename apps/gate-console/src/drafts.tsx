@@ -17,6 +17,9 @@ const effects = {
   shrinks: 'takes the value away from some people',
 };
 
+const exact = (policy: PolicyChange['before']) =>
+  policy ? [JSON.stringify(policy, null, 2)] : ['Nothing'];
+
 /** What changes for each feature, in sentences. */
 export function Changes({ changes }: { changes: readonly PolicyChange[] }) {
   const { href } = useScope();
@@ -31,6 +34,11 @@ export function Changes({ changes }: { changes: readonly PolicyChange[] }) {
             </RouterLink>
           </h3>
           <Difference before={describe(before)} after={describe(after)} />
+          {/* The sentences are for reading. What is approved is this. */}
+          <details open={String(describe(before)) === String(describe(after))}>
+            <summary>Exact rules of {feature}</summary>
+            <Difference before={exact(before)} after={exact(after)} />
+          </details>
           {warnings.map(({ ruleId, effect }) => (
             <p key={`${ruleId} ${effect}`} className="attention">
               Rule “{ruleId}” {effects[effect]}.
@@ -387,57 +395,61 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
 }
 
 export function DraftPage() {
-  const { client, href, can } = useScope();
+  const { client, content, href, can } = useScope();
   const id = useRoute().match.params.draft ?? '';
   const loaded = useLoad(href(`drafts/${id}`), async () => {
-    const [draft, checked] = await Promise.all([client.draft(id), client.validate(id)]);
-    return { draft, ...checked };
+    const [draft, { issues }] = await Promise.all([client.draft(id), client.validate(id)]);
+    return { draft, issues };
   });
   return (
     <>
       <Title>Draft {id.slice(0, 8)}</Title>
       <Show loaded={loaded}>
-        {({ draft, issues, changes }) => (
-          <>
-            <p>
-              By {draft.authors.join(', ')}. {draft.status === 'published' && 'It was published.'}
-              {draft.status === 'archived' && 'It was archived.'}
-            </p>
-            {issues.length > 0 && (
-              <div role="alert" className="problem">
-                <p>These rules do not fit the definitions, so they cannot be published.</p>
-                <ul>
-                  {issues.map((issue) => (
-                    <li key={`${issue.path} ${issue.code}`}>{sayIssue(issue)}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {draft.status === 'open' && (
-              <>
-                <Section title="Changes">
-                  <Changes changes={changes} />
-                  {can('draft') && (
-                    <ul className="inline" aria-label="Edit in this draft">
-                      {changes.map(({ feature }) => (
-                        <li key={feature}>
-                          <RouterLink
-                            className="button"
-                            href={href(`features/${encodeURIComponent(feature)}`, { draft: id })}
-                          >
-                            Edit {feature}
-                          </RouterLink>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Section>
-                <Review draft={draft} reload={loaded.reload} />
-                {can('simulate') && <Simulation draft={draft} />}
-              </>
-            )}
-          </>
-        )}
+        {({ draft, issues }) => {
+          // From the content whose digest is approved, not from another answer of the server.
+          const changes = diffPolicies(content, draft.content);
+          return (
+            <>
+              <p>
+                By {draft.authors.join(', ')}. {draft.status === 'published' && 'It was published.'}
+                {draft.status === 'archived' && 'It was archived.'}
+              </p>
+              {issues.length > 0 && (
+                <div role="alert" className="problem">
+                  <p>These rules do not fit the definitions, so they cannot be published.</p>
+                  <ul>
+                    {issues.map((issue) => (
+                      <li key={`${issue.path} ${issue.code}`}>{sayIssue(issue)}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {draft.status === 'open' && (
+                <>
+                  <Section title="Changes">
+                    <Changes changes={changes} />
+                    {can('draft') && (
+                      <ul className="inline" aria-label="Edit in this draft">
+                        {changes.map(({ feature }) => (
+                          <li key={feature}>
+                            <RouterLink
+                              className="button"
+                              href={href(`features/${encodeURIComponent(feature)}`, { draft: id })}
+                            >
+                              Edit {feature}
+                            </RouterLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Section>
+                  <Review draft={draft} reload={loaded.reload} />
+                  {can('simulate') && <Simulation draft={draft} />}
+                </>
+              )}
+            </>
+          );
+        }}
       </Show>
     </>
   );

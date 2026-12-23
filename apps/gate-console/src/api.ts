@@ -59,6 +59,12 @@ export const Session = service(
     /** Undefined until the server answered, null for nobody. */
     const user = signal<User | null | undefined>(undefined);
     const setup = signal(false);
+    /** Whose data this page may hold, also after the session ended. */
+    let previous: string | undefined;
+    const know = (next: User | null) => {
+      previous = next?.name ?? previous;
+      user.set(next);
+    };
 
     const request = async (url: string, init: RequestInit): Promise<Response> => {
       const response = await fetch(url, init);
@@ -85,8 +91,10 @@ export const Session = service(
     };
     const enter = async (path: string, body: object) => {
       const answer = await send<{ user: User }>('POST', path, body);
+      // Nothing that one person loaded may stay for the next one.
+      if (previous !== undefined && previous !== answer.user.name) return location.reload();
       setup.set(false);
-      user.set(answer.user);
+      know(answer.user);
     };
     return {
       user,
@@ -95,14 +103,14 @@ export const Session = service(
       load: async () => {
         const answer = await send<{ user: User | null; setup: boolean }>('GET', '/session');
         setup.set(answer.setup);
-        user.set(answer.user);
+        know(answer.user);
       },
       signIn: (name: string, password: string) => enter('/session', { name, password }),
       openLink: (code: string, password: string, name?: string) =>
         enter('/link', { code, password, name }),
       signOut: async () => {
         await send('DELETE', '/session');
-        user.set(null);
+        location.reload();
       },
       client: (scope: ControlScope) =>
         createAdminClient({ baseUrl: '/api', scope, fetch: request }),

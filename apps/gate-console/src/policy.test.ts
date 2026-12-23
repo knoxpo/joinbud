@@ -79,4 +79,12 @@ test('policies read as sentences', () => {
   expect(describe({ ruleAssignments: [{ id: 'half', if: { not: pro }, rollout }] })).toEqual([
     '1. Rule “half”: if not (plan is “pro”): 12.34% of users: “new” (assignment “k”)',
   ]);
+  const split = {
+    key: 'k',
+    identity: 'tenantId' as const,
+    allocations: [{ value: 1, weightBps: 10_000 }],
+  };
+  expect(describe({ ruleAssignments: [{ id: 'all', rollout: split }] })).toEqual([
+    '1. Rule “all”: 100% of tenants: 1 (assignment “k”)',
+  ]);
 });
