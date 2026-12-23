@@ -2695,6 +2695,16 @@ fn monitoring_says_which_features_are_unhealthy() {
     let newest = gate.done(&admin, &format!("GET {DEVELOPMENT}/revisions"), json!({}))[0].take();
     assert_eq!(newest["kills"], json!({ "chat": {} }));
     assert_eq!(state()["guarded"], json!(["chat"]));
+
+    // A kill switch that ends by itself is not enough.
+    let until = json!({
+        "feature": "chat", "killed": true, "reason": "Repair", "untilMs": gate.now() + HOUR,
+    });
+    gate.done(&admin, &format!("POST {DEVELOPMENT}/emergency"), until);
+    let plain = json!({ "feature": "chat", "healthy": false });
+    gate.done(&monitor, &post, plain);
+    let newest = gate.done(&admin, &format!("GET {DEVELOPMENT}/revisions"), json!({}))[0].take();
+    assert_eq!(newest["kills"], json!({ "chat": {} }));
     gate.verified(&admin, DEVELOPMENT);
     for body in [
         json!({ "feature": "chat" }),
@@ -2827,7 +2837,10 @@ fn a_release_goes_from_step_to_step_and_never_around_a_review() {
     // Another feature changes meanwhile, so the request is written again and needs a new approval.
     assert_eq!(approve(&bob, &draft), 200);
     let other = json!({ "search": { "assign": true } });
-    let foreign = gate.draft(&admin, PRODUCTION, json!({ "features": other }));
+    let segments =
+        json!({ "team": { "if": { "attribute": "subjectId", "op": "eq", "value": "u1" } } });
+    let body = json!({ "features": other, "segments": segments });
+    let foreign = gate.draft(&admin, PRODUCTION, body);
     assert_eq!(approve(&bob, &foreign), 200);
     assert_eq!(gate.publish(&admin, PRODUCTION, &foreign, 0).0, 200);
     assert_eq!(gate.looked(&admin)["stage"], "review");
@@ -2839,6 +2852,8 @@ fn a_release_goes_from_step_to_step_and_never_around_a_review() {
     assert_eq!(approve(&bob, &again), 200);
     assert_eq!(gate.looked(&admin)["stage"], "wait");
     assert_eq!(gate.policy(&admin, PRODUCTION), json!({ "assign": true }));
+    let newest = gate.done(&admin, &format!("GET {PRODUCTION}/revisions"), json!({}))[0].take();
+    assert_eq!(newest["segments"], segments, "segments of others stay");
     gate.wait(HOUR);
     assert_eq!(gate.looked(&admin)["status"], "done");
     for place in [DEVELOPMENT, PRODUCTION] {
@@ -2902,6 +2917,23 @@ fn a_release_stops_when_something_is_not_as_expected() {
     gate.kill(&admin, DEVELOPMENT, true);
     stopped("killed");
     gate.kill(&admin, DEVELOPMENT, false);
+
+    // What somebody else puts into its change request is not published in its name, even approved.
+    gate.release(&admin);
+    gate.wait(HOUR);
+    assert_eq!(gate.looked(&admin)["stage"], "review");
+    let draft = gate.done(&admin, &format!("GET {PRODUCTION}/drafts"), json!({}))[0].take();
+    let at = format!("{PRODUCTION}/drafts/{}", draft["id"].as_str().unwrap());
+    let mut features = draft["content"].clone();
+    features["search"] = json!({ "assign": true });
+    let body = json!({ "features": features, "digest": draft["digest"] });
+    let edited = gate.done(&bob, &format!("PUT {at}"), body);
+    let eve = gate.user(&admin, "eve", "organization-admin", "");
+    let approval = json!({ "digest": edited["digest"] });
+    gate.done(&eve, &format!("POST {at}/approve"), approval);
+    stopped("changed");
+    let revisions = gate.done(&admin, &format!("GET {PRODUCTION}/revisions"), json!({}));
+    assert_eq!(revisions, json!([]));
 
     // A closed change request ends it, and an ended release leaves none open.
     let close = |by: &Caller| {

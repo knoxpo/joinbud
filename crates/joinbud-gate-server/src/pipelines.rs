@@ -258,7 +258,7 @@ impl Release {
     fn to_json(&self) -> Value {
         let mut all = self.body.clone();
         if let Some(parts) = all.as_object_mut() {
-            for name in ["before", "after", "policies"] {
+            for name in ["before", "after", "policies", "digest"] {
                 parts.remove(name);
             }
         }
@@ -311,7 +311,7 @@ impl Control<'_> {
         let title = format!("Release {name}: step {at} of {}", all.map_or(0, Vec::len));
         let about = format!("From the pipeline {}.", release.text("pipeline"));
         let body = json!({ "features": content, "title": title, "description": about });
-        self.create_draft(&scope, id, &body)?;
+        let draft = self.create_draft(&scope, id, &body)?;
         if let Value::Array(issues) = self.validate(&scope, id)?["issues"].take()
             && !issues.is_empty()
         {
@@ -319,6 +319,7 @@ impl Control<'_> {
         }
         release.body["stage"] = "review".into();
         release.body["draftId"] = id.into();
+        release.body["digest"] = draft["digest"].clone();
         self.review(release).map(drop)
     }
 
@@ -347,16 +348,26 @@ impl Control<'_> {
             Some("archived") => return refuse("closed"),
             _ => return refuse("changed"),
         }
+        // Only what the release wrote itself goes on with the rights of whoever started it.
+        if draft["digest"] != release.body["digest"] {
+            return refuse("changed");
+        }
         let revision = (!current.is_null()).then_some(&current);
         if draft["base"] != content_revision(revision) {
             // Other features changed. An approval was for the content before that.
             let mut content = content;
             content.insert(release.feature.clone(), release.body["after"].clone());
-            let mut body = json!({ "features": content, "digest": draft["digest"] });
+            // Its segments are the ones of now, or publishing would undo what changed in them.
+            let mut body = json!({
+                "features": content,
+                "segments": fields(&current["segments"]),
+                "members": {},
+                "digest": draft["digest"],
+            });
             for name in ["title", "description"] {
                 body[name] = draft[name].clone();
             }
-            self.update_draft(&scope, &id, &body)?;
+            release.body["digest"] = self.update_draft(&scope, &id, &body)?["digest"].take();
             return Ok(true);
         }
         let approved = draft["approvals"].as_array().map_or(0, Vec::len);
@@ -370,7 +381,8 @@ impl Control<'_> {
             Err(error) => return Err(error),
         }
         let reason = format!("Release with the pipeline {}", release.text("pipeline"));
-        self.publish_draft(&scope, &id, &reason, None, None)?;
+        let digest = release.body["digest"].clone();
+        self.publish_draft(&scope, &id, &reason, None, Some(&digest))?;
         self.enter_wait(release);
         Ok(true)
     }

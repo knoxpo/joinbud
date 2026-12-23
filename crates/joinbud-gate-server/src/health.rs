@@ -201,7 +201,11 @@ impl Control<'_> {
             )?
             .exists(params![scope.project, scope.environment, feature])?;
         let current = self.stream(scope).newest()?.unwrap_or_default();
-        if healthy || !guarded || current["kills"].get(feature).is_some() {
+        // A kill switch with an end lapses while the feature may still cause trouble.
+        let off = current["kills"]
+            .get(feature)
+            .is_some_and(|kill| kill.get("untilMs").is_none());
+        if healthy || !guarded || off {
             return Ok(());
         }
         let reason = match reason {
