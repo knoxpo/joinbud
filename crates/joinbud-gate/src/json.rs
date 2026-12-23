@@ -12,6 +12,9 @@ pub(crate) const MAX_INTEGER: f64 = 9_007_199_254_740_991.0;
 const FEATURES: usize = 10_000;
 const NODES: usize = 2_000_000;
 const DOCUMENT_BYTES: usize = 16 * 1024 * 1024;
+/// Nesting the reader follows. Documents have the smaller limit below; hosts also read text that
+/// contains documents.
+const TEXT_DEPTH: usize = 64;
 /// One schema level takes two levels of document, below a few that lead to it.
 const DOCUMENT_DEPTH: usize = VALUE_DEPTH * 2 + 4;
 
@@ -212,7 +215,7 @@ pub(crate) fn integer(value: &Value) -> Option<f64> {
 }
 
 /// Structural equality. `Value` itself tells 1 from 1.0, which hosts may well mix.
-pub(crate) fn equal(a: &Value, b: &Value) -> bool {
+pub fn equal(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(_), Value::Number(_)) => number(a) == number(b),
         (Value::Array(a), Value::Array(b)) => {
@@ -227,24 +230,99 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// Parses strict JSON and applies the limits.
+/// Parses strict JSON and applies the limits of a document.
+pub(crate) fn parse(text: &str) -> Result<Value, Error> {
+    let value = parse_json(text)?;
+    limited(&value)?;
+    Ok(value)
+}
+
+/// Applies the limits of a document to a value.
+pub(crate) fn limited(value: &Value) -> Result<(), Error> {
+    let mut check = Check::default();
+    check.value(value, &mut String::new(), 0);
+    check.finish()
+}
+
+/// Parses strict JSON text: at most 16 MiB, 64 levels deep, and without repeated fields.
 ///
 /// `serde_json` would keep the last of two equal fields without a word, and by default it rounds
 /// some decimal numbers differently from JavaScript.
-pub(crate) fn parse(text: &str) -> Result<Value, Error> {
-    let mut check = Check::default();
-    match syntax(text) {
-        Ok(value) => {
-            check.value(&value, &mut String::new(), 0);
-            check.finish()?;
-            Ok(value)
+///
+/// # Errors
+/// The first problem, with an empty path.
+pub fn parse_json(text: &str) -> Result<Value, Error> {
+    syntax(text).map_err(|code| Error {
+        issues: vec![Issue {
+            path: String::new(),
+            code,
+        }],
+    })
+}
+
+/// Name as JavaScript orders it: array indexes by number, then everything else by UTF-16 units.
+fn order(name: &str) -> (u32, Vec<u16>) {
+    match name.parse::<u32>() {
+        Ok(index) if index < u32::MAX && index.to_string() == name => (index, Vec::new()),
+        _ => (u32::MAX, name.encode_utf16().collect()),
+    }
+}
+
+/// Compares two names by UTF-16 units, as sorting does in JavaScript.
+pub(crate) fn by_units(a: &str, b: &str) -> std::cmp::Ordering {
+    a.encode_utf16().cmp(b.encode_utf16())
+}
+
+/// Serializes a value in the canonical form of the TypeScript package, byte for byte, so that
+/// both compute the same hash.
+pub fn canonical_json(value: &Value) -> String {
+    let mut out = String::new();
+    canonical(value, &mut out);
+    out
+}
+
+fn canonical(value: &Value, out: &mut String) {
+    match value {
+        Value::Number(_) => out.push_str(&number_text(number(value).unwrap_or_default())),
+        Value::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                canonical(item, out);
+            }
+            out.push(']');
         }
-        Err(code) => {
-            let path = String::new();
-            Err(Error {
-                issues: vec![Issue { path, code }],
-            })
+        Value::Object(fields) => {
+            let mut fields: Vec<_> = fields.iter().collect();
+            fields.sort_by_cached_key(|(name, _)| order(name));
+            out.push('{');
+            for (i, (name, field)) in fields.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(&Value::from(name.as_str()).to_string());
+                out.push(':');
+                canonical(field, out);
+            }
+            out.push('}');
         }
+        Value::Null | Value::Bool(_) | Value::String(_) => out.push_str(&value.to_string()),
+    }
+}
+
+/// Text of a number in JavaScript.
+fn number_text(number: f64) -> String {
+    let size = number.abs();
+    if number == 0.0 {
+        "0".into()
+    } else if size >= 1e21 {
+        format!("{number:e}").replace('e', "e+")
+    } else if size < 1e-6 {
+        format!("{number:e}")
+    } else {
+        number.to_string()
     }
 }
 
@@ -299,7 +377,7 @@ impl Reader<'_> {
     fn value(&mut self, depth: usize) -> Result<Value, IssueCode> {
         self.space();
         match self.peek() {
-            Some(b'{' | b'[') if depth > DOCUMENT_DEPTH => Err(IssueCode::Limit),
+            Some(b'{' | b'[') if depth > TEXT_DEPTH => Err(IssueCode::Limit),
             Some(b'{') => self.object(depth),
             Some(b'[') => self.array(depth),
             Some(b'"') => self.string().map(Value::String),

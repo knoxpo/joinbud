@@ -1,7 +1,8 @@
 use crate::conditions::{BUILT_IN, check_condition};
+use crate::evaluate::Context;
 use crate::json::{
-    Check, Error, ITEMS, IssueCode, MAX_INTEGER, STRING_BYTES, VALUE_DEPTH, integer, join, number,
-    parse, unsafe_key,
+    Check, Error, ITEMS, IssueCode, MAX_INTEGER, STRING_BYTES, VALUE_DEPTH, integer, join, limited,
+    number, parse, unsafe_key,
 };
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -43,6 +44,23 @@ type Field<'a> = (&'a str, bool, Rule<'a>);
 /// Validated feature definitions. Cloning it is cheap.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Manifest(pub(crate) Arc<Graph>);
+
+impl Manifest {
+    /// Identifier that a configuration must name.
+    pub fn id(&self) -> &str {
+        &self.0.id
+    }
+
+    /// Definition of one feature.
+    pub fn definition(&self, key: &str) -> Option<&Value> {
+        self.0.index.get(key).map(|&i| &self.0.definitions[i])
+    }
+
+    /// Feature keys.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        self.0.keys.iter().map(String::as_str)
+    }
+}
 
 /// Definitions with the indexes evaluation needs.
 #[derive(Debug, PartialEq, Eq)]
@@ -664,7 +682,19 @@ fn compile(
 /// # Errors
 /// Every problem found, when the text is not strict JSON or not a valid manifest.
 pub fn parse_manifest(json: &str) -> Result<Manifest, Error> {
-    let mut data = parse(json)?;
+    check_manifest(parse(json)?)
+}
+
+/// Validates a manifest that is already parsed.
+///
+/// # Errors
+/// Every problem found.
+pub fn validate_manifest(data: &Value) -> Result<Manifest, Error> {
+    limited(data)?;
+    check_manifest(data.clone())
+}
+
+fn check_manifest(mut data: Value) -> Result<Manifest, Error> {
     let mut check = Check::default();
     let mut attributes: Attributes = BUILT_IN
         .iter()
@@ -868,8 +898,7 @@ fn check_tenant_policy(input: &Value, path: &str, definition: &Value, check: &mu
     shape(input, path, &fields, check);
 }
 
-fn parse_document(manifest: &Manifest, json: &str, tenant: bool) -> Result<Document, Error> {
-    let data = parse(json)?;
+fn check_document(manifest: &Manifest, data: Value, tenant: bool) -> Result<Document, Error> {
     let graph = &*manifest.0;
     let revision = whole(1.0, MAX_INTEGER);
     let mut fields: Vec<Field> = vec![
@@ -924,7 +953,7 @@ fn parse_document(manifest: &Manifest, json: &str, tenant: bool) -> Result<Docum
 /// # Errors
 /// Every problem found. An invalid document has no effect: keep using the previous one.
 pub fn parse_config(manifest: &Manifest, json: &str) -> Result<Config, Error> {
-    parse_document(manifest, json, false).map(Config)
+    check_document(manifest, parse(json)?, false).map(Config)
 }
 
 /// Parses and validates the configuration of one tenant for a manifest.
@@ -932,5 +961,73 @@ pub fn parse_config(manifest: &Manifest, json: &str) -> Result<Config, Error> {
 /// # Errors
 /// Every problem found. An invalid document has no effect: keep using the previous one.
 pub fn parse_tenant_config(manifest: &Manifest, json: &str) -> Result<TenantConfig, Error> {
-    parse_document(manifest, json, true).map(TenantConfig)
+    check_document(manifest, parse(json)?, true).map(TenantConfig)
+}
+
+/// Validates project configuration that is already parsed.
+///
+/// # Errors
+/// Every problem found.
+pub fn validate_config(manifest: &Manifest, data: &Value) -> Result<Config, Error> {
+    limited(data)?;
+    check_document(manifest, data.clone(), false).map(Config)
+}
+
+/// Validates the configuration of one tenant that is already parsed.
+///
+/// # Errors
+/// Every problem found.
+pub fn validate_tenant_config(manifest: &Manifest, data: &Value) -> Result<TenantConfig, Error> {
+    limited(data)?;
+    check_document(manifest, data.clone(), true).map(TenantConfig)
+}
+
+/// Reads an evaluation context and its time from the JSON form of the TypeScript package.
+pub(crate) fn read_context(data: &Value) -> Result<(Context, u64), Error> {
+    limited(data)?;
+    let mut check = Check::default();
+    let string = |value: &Value, path: &str, check: &mut Check| {
+        if !value.is_string() {
+            check.report(path, IssueCode::Type);
+        }
+    };
+    let strings = |value: &Value, path: &str, check: &mut Check| match value.as_array() {
+        None => check.report(path, IssueCode::Type),
+        Some(items) => items.iter().for_each(|item| string(item, path, check)),
+    };
+    let object = |value: &Value, path: &str, check: &mut Check| {
+        if !value.is_object() {
+            check.report(path, IssueCode::Type);
+        }
+    };
+    let now = whole(0.0, MAX_INTEGER);
+    let fields: [Field; 8] = [
+        ("subjectId", false, &string),
+        ("anonymousId", false, &string),
+        ("tenantId", false, &string),
+        ("channel", false, &string),
+        ("environment", true, &text),
+        ("nowMs", true, &now),
+        ("capabilities", false, &strings),
+        ("attributes", false, &object),
+    ];
+    shape(data, "", &fields, &mut check);
+    check.finish()?;
+    let field = |name: &str| data.get(name).and_then(Value::as_str).map(str::to_owned);
+    let context = Context {
+        subject_id: field("subjectId"),
+        anonymous_id: field("anonymousId"),
+        tenant_id: field("tenantId"),
+        environment: field("environment").unwrap_or_default(),
+        channel: field("channel"),
+        capabilities: data
+            .get("capabilities")
+            .and_then(Value::as_array)
+            .map(|list| {
+                let names = list.iter().filter_map(Value::as_str);
+                names.map(str::to_owned).collect()
+            }),
+        attributes: data["attributes"].as_object().cloned().unwrap_or_default(),
+    };
+    Ok((context, data["nowMs"].as_u64().unwrap_or_default()))
 }

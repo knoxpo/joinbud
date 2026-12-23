@@ -188,6 +188,31 @@ pub struct Decision {
     pub variant: Option<String>,
 }
 
+impl Decision {
+    /// The decision in the JSON form of the TypeScript package.
+    pub fn to_json(&self) -> Value {
+        let mut fields = Map::new();
+        let mut put = |name: &str, value: Value| fields.insert(name.into(), value);
+        put("key", self.key.as_str().into());
+        put("value", self.value.clone());
+        put("status", self.status.as_str().into());
+        put("available", self.available.into());
+        put("reason", self.reason.as_str().into());
+        put("source", self.source.as_str().into());
+        put("revision", self.revision.into());
+        if let Some(revision) = self.tenant_revision {
+            put("tenantRevision", revision.into());
+        }
+        if let Some(rule) = &self.rule_id {
+            put("ruleId", rule.as_str().into());
+        }
+        if let Some(variant) = &self.variant {
+            put("variant", variant.as_str().into());
+        }
+        Value::Object(fields)
+    }
+}
+
 /// A decision without its envelope.
 #[derive(Clone, Copy)]
 struct Outcome<'a> {
