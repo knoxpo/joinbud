@@ -30,14 +30,19 @@ import { ProjectPage, TenantPage } from './overview.tsx';
 import { Journal, Keys, People } from './people.tsx';
 import { Environments, Home, ProjectFeatures, Tenants } from './project.tsx';
 import { Relations } from './relations.tsx';
-import { Scoped, scoped } from './scope.tsx';
+import { Scoped, scoped, useScope } from './scope.tsx';
+import { SegmentPage, Segments } from './segments.tsx';
 import { ProjectSettings } from './settings.tsx';
 import { Shell } from './shell.tsx';
 import { Capabilities, Rules } from './targeting.tsx';
 import { TestPage } from './test.tsx';
 import { Visibility } from './visibility.tsx';
+import { SHARED } from './words.ts';
 
 const NotFound = () => <PageHeader description="This page does not exist.">Not found</PageHeader>;
+
+/** Shared segments have no features. */
+const Start = () => (useScope().environment === SHARED ? <Segments /> : <Features />);
 
 const routes = defineRoutes([
   {
@@ -74,8 +79,10 @@ const routes = defineRoutes([
         path: 'p/:project/e/:environment',
         component: Scoped,
         children: [
-          { id: 'features', path: '', component: scoped(Features) },
+          { id: 'features', path: '', component: scoped(Start) },
           { id: 'feature', path: 'features/:feature', component: scoped(Feature) },
+          { id: 'segments', path: 'segments', component: scoped(Segments) },
+          { id: 'segment', path: 'segments/:segment', component: scoped(SegmentPage) },
           { id: 'drafts', path: 'change-requests', component: scoped(Drafts) },
           { id: 'closed', path: 'change-requests/closed', component: scoped(ClosedDrafts) },
           { id: 'draft', path: 'change-requests/:draft', component: scoped(DraftPage) },

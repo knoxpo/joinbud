@@ -7,18 +7,19 @@ import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { buttonVariants } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
-import { LabelledField, SearchInput, TextField } from '@joinbud/ui/form-fields';
+import { Choice, LabelledField, SearchInput, TextField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import { List, ListItem, Muted, PageHeader, RowIcon } from '@joinbud/ui/page';
 import { Building2Icon, FolderIcon, LayersIcon, ToggleLeftIcon } from 'lucide-react';
 import { useState } from 'react';
-import { type Loaded, Projects, Session, useLoad } from './api.ts';
+import { type Environment, type Loaded, Projects, Session, useLoad } from './api.ts';
 import { NewFeature } from './definition.tsx';
 import { KindIcon, kinds } from './features.tsx';
 import { Ask, Create, Form, Nothing, nameLink, need, reading, Show, useForm } from './kit.tsx';
 import { navigate } from './navigate.ts';
 import { InputError } from './policy.ts';
 import { projectHref, scopeHref } from './scope.tsx';
+import { placeName, SHARED } from './words.ts';
 
 const text = () => field<string>();
 /** An entry with its actions on the other side. */
@@ -244,50 +245,68 @@ export const noProject = <p>This project does not exist, or you have no role in 
 /** Changes how many people have to approve what is published in an environment. */
 export function Approvals({
   project,
-  environment,
-  approvals,
+  place: { name: environment, approvals, reviewedMembers },
   reload,
 }: {
   project: string;
-  environment: string;
-  approvals: number;
+  place: Environment;
   reload: () => Promise<void>;
 }) {
   const session = useInject(Session);
   return (
     <Ask
-      label={`Change ${environment}`}
-      title={`Approvals in ${environment}`}
+      label={`Change ${placeName(environment)}`}
+      title={`Reviews ${environment === SHARED ? 'of shared segments' : `in ${environment}`}`}
       reason={null}
       tone="outline"
       extra={
-        <LabelledField id="approvals" label="Approvals before publishing">
-          <Input
-            id="approvals"
-            name="approvals"
-            type="number"
-            min={0}
-            max={20}
-            required
-            defaultValue={approvals}
+        <>
+          <LabelledField id="approvals" label="Approvals before publishing">
+            <Input
+              id="approvals"
+              name="approvals"
+              type="number"
+              min={0}
+              max={20}
+              required
+              defaultValue={approvals}
+            />
+          </LabelledField>
+          <Choice
+            label="Members of lists"
+            name="members"
+            defaultValue={reviewedMembers ? 'reviewed' : 'direct'}
+            options={[
+              ['direct', 'Change at once, also from other tools'],
+              ['reviewed', 'Change only with a change request'],
+            ]}
           />
-        </LabelledField>
+        </>
       }
       act={async (_, data) => {
         const count = readApprovals(String(data.get('approvals')), []);
         const path = `/admin/projects/${encodeURIComponent(project)}/environments/${encodeURIComponent(environment)}`;
-        await session.send('PUT', path, { approvals: count });
+        await session.send('PUT', path, {
+          approvals: count,
+          reviewedMembers: data.get('members') === 'reviewed',
+        });
         await reload();
       }}
     >
-      <p>With 0, everybody who may publish can do so without a review.</p>
+      <p>
+        With 0, everybody who may publish can do so without a review.
+        {environment === SHARED &&
+          ' Shared segments reach every environment, so the strictest environment counts if it asks for more.'}
+      </p>
     </Ask>
   );
 }
-export const sayApprovals = (approvals: number) =>
-  approvals === 0
-    ? 'Authors publish alone'
-    : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`;
+export const sayApprovals = ({ approvals, reviewedMembers }: Environment) =>
+  `${
+    approvals === 0
+      ? 'Authors publish alone'
+      : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`
+  }${reviewedMembers ? ', also for members of lists' : ''}`;
 
 export function Environments() {
   const { name, loaded, admin, project } = useProject();
@@ -313,25 +332,21 @@ export function Environments() {
           ) : (
             <Card className="py-0" data-flush>
               <List aria-label="Environments">
-                {project.environments.map(({ name: environment, approvals }) => (
-                  <ListItem key={environment} className={row}>
+                {project.environments.map((place) => (
+                  <ListItem key={place.name} className={row}>
                     <RowIcon>
                       <LayersIcon />
                     </RowIcon>
                     <div className="min-w-0 flex-1">
                       <RouterLink
                         className={nameLink}
-                        href={scopeHref({ project: name, environment })}
+                        href={scopeHref({ project: name, environment: place.name })}
                       >
-                        {environment}
+                        {place.name}
                       </RouterLink>
-                      <Muted>{sayApprovals(approvals)}</Muted>
+                      <Muted>{sayApprovals(place)}</Muted>
                     </div>
-                    {admin && (
-                      <Approvals
-                        {...{ project: name, environment, approvals, reload: loaded.reload }}
-                      />
-                    )}
+                    {admin && <Approvals {...{ project: name, place, reload: loaded.reload }} />}
                   </ListItem>
                 ))}
               </List>

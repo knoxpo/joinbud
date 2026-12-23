@@ -6,12 +6,10 @@ import { Choice } from '@joinbud/ui/form-fields';
 import { List, ListItem, Muted, PageHeader, RowIcon } from '@joinbud/ui/page';
 import { CpuIcon, RouteIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-
-import { own } from './feature.tsx';
 import { Rollout } from './features.tsx';
 import { Nothing, nameLink, Show, Tabs } from './kit.tsx';
 import { useStates, WithProject } from './overview.tsx';
-import { attributeNames, attributesIn, describe, say, summarize } from './policy.ts';
+import { attributeNames, attributesIn, describe, own, say, summarize } from './policy.ts';
 import { useDefinitions } from './project.tsx';
 import { projectHref, scopeHref } from './scope.tsx';
 

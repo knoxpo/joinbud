@@ -16,7 +16,7 @@ const refusals: Readonly<Record<string, string>> = {
     'Not done. There are too many. An environment has at most 100 open change requests and 200 saved tests.',
   exists: 'Not done. This name is taken.',
   'in-use':
-    'Not done. Published rules or kill switches still use these definitions. Remove them there first.',
+    'Not done. Published rules, segments or kill switches still use this. Remove it there first.',
   'last-admin': 'Not done. Nobody could administer the server any more.',
   'weak-password': 'Use at least 12 characters.',
   'wrong-password': 'The name or the password is wrong.',
@@ -24,12 +24,30 @@ const refusals: Readonly<Record<string, string>> = {
   'too-many-attempts': 'Too many attempts. Wait five minutes.',
   'wrong-origin':
     'Refused, because this page has another address than the server expects. Check --public-url.',
-  'too-large': 'Not done. This is more than 1 MiB.',
+  'too-large':
+    'Not done. This is too much. A request may have 1 MiB, and a list 50,000 members and 8 MiB.',
 };
+/** Not found is an answer, and not a failure. */
+export const orNothing = (error: unknown) => {
+  if (error instanceof AdminError && error.code === 'not-found') return undefined;
+  throw error;
+};
+/** Nor is it a failure when somebody may not see something that is only good to know. */
+export const orUnseen = (error: unknown) => {
+  if (error instanceof AdminError && error.code === 'denied') return undefined;
+  return orNothing(error);
+};
+
+/** In the place of an environment: the segments that all environments share. */
+export const SHARED = '*';
+export const placeName = (environment: string) =>
+  environment === SHARED ? 'shared segments' : environment;
+
 const problems: Readonly<Record<string, string>> = {
   'unknown-feature': 'has no definition',
   'unknown-field': 'is not a known field',
   'unknown-attribute': 'is not a declared attribute',
+  'unknown-segment': 'uses a segment that does not exist',
   'missing-field': 'is missing',
   'invalid-value': 'is not an accepted value',
   authority: 'is not allowed by the definition',
@@ -43,9 +61,17 @@ const problems: Readonly<Record<string, string>> = {
   visibility: 'needs a feature that applications in the browser cannot see',
 };
 
+/** Where a condition is. The only thing that definitions can forbid there is a list. */
+const inCondition = /\.(if|eligibility|entitlement)$/;
+
 export function sayIssue(issue: Issue & { environment?: string; tenantId?: string }): string {
-  const place = [issue.environment, issue.tenantId].filter(Boolean).join(', ');
-  const path = issue.path.replace(/^features\./, '') || 'The document';
+  const place = [issue.environment && placeName(issue.environment), issue.tenantId]
+    .filter(Boolean)
+    .join(', ');
+  const path =
+    issue.path.replace(/^features\./, '').replace(/^segments\./, 'Segment ') || 'The document';
+  if (issue.code === 'authority' && inCondition.test(issue.path))
+    return `${path} uses a list of people, which everybody could read, because applications decide this feature by themselves${place ? ` (${place})` : ''}`;
   return `${path} ${problems[issue.code] ?? `is not valid (${issue.code})`}${place ? ` (${place})` : ''}`;
 }
 
@@ -83,6 +109,7 @@ export const roleNames: Readonly<Record<string, string>> = {
   'organization-admin': 'Organization admin: everything, with features and attributes',
   'app-client': 'Client: public configuration and reports',
   'app-server': 'Server: complete configuration and reports',
+  'segment-sync': 'Segment sync: changes the members of lists, and reads nothing',
 };
 
 const actions: Readonly<Record<string, string>> = {
@@ -96,11 +123,14 @@ const actions: Readonly<Record<string, string>> = {
   rollback: 'rolled back',
   'emergency.kill': 'switched off',
   'emergency.restore': 'lifted a kill switch for',
+  'segment.members': 'changed the members of',
+  'segments.share': 'changed the shared segments, so this environment got them',
   setup: 'became the first administrator',
   'password.set': 'set a password',
   'project.create': 'created a project',
   'project.change': 'changed the settings of a project',
   'environment.set': 'set up an environment',
+  'segments.change': 'changed where segments belong',
   'tenant.create': 'added a tenant',
   'definitions.change': 'changed features or attributes',
   'user.create': 'added a person',
@@ -114,9 +144,18 @@ const actions: Readonly<Record<string, string>> = {
   'key.create': 'created an API key',
   'key.revoke': 'revoked an API key',
 };
+/** Why members that another tool sent were not applied. */
+export const memberFailures: Readonly<Record<string, string>> = {
+  denied: 'The key that sent them may not change members any more.',
+  'not-found': 'The list does not exist any more.',
+  'approval-required': 'Members need a review now.',
+  'too-large': 'The list would have more than 50,000 members.',
+  invalid: 'All lists together would be too large.',
+};
+
 /** What the audit log of an environment has, to choose from. */
 export const controlActions = Object.entries(actions).filter(([name]) =>
-  /^(draft|publish|rollback|emergency)/.test(name),
+  /^(draft|publish|rollback|emergency|segment\.|segments\.share)/.test(name),
 );
 export const sayAction = (action: string) => actions[action] ?? action;
 

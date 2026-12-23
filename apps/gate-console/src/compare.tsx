@@ -1,8 +1,8 @@
 // What differs: between two environments, for one feature everywhere, and between two people.
-import type { FeatureScope } from '@joinbud/gate';
-import { diffPolicies, type PolicyMap } from '@joinbud/gate/analysis';
+import type { FeatureScope, SegmentMap } from '@joinbud/gate';
+import { diffPolicies, diffSegments, type PolicyMap } from '@joinbud/gate/analysis';
 import { canonicalJson } from '@joinbud/gate/schema';
-import type { Permission } from '@joinbud/gate-server/control';
+import type { Draft, Permission } from '@joinbud/gate-server/control';
 import { useInject } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
@@ -13,14 +13,14 @@ import { Choice } from '@joinbud/ui/form-fields';
 import { Actions, List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import { ArrowLeftRightIcon } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
-import { type Project, Session, useLoad } from './api.ts';
-import { own } from './feature.tsx';
+import { controlPath, type Project, Session, useLoad } from './api.ts';
 import { Rollout } from './features.tsx';
 import { nameLink, Problem, Show, Tabs, useAction } from './kit.tsx';
+import { sayMembers, segmentPath } from './members.tsx';
 import { navigate } from './navigate.ts';
 import { counted, type State, useStates, WithProject } from './overview.tsx';
 import { PersonFields, readPerson, sayPerson } from './person.tsx';
-import { describe, summarize } from './policy.ts';
+import { describe, describeSegment, own, type Segments, segmentsIn, summarize } from './policy.ts';
 import { projectHref, scopeHref } from './scope.tsx';
 import { Decisions } from './test.tsx';
 import { loadSetup, type Person, scopeFor } from './trial.ts';
@@ -93,6 +93,7 @@ function Difference({
   const [mine, theirs]: PolicyMap[] = [from.newest?.content ?? {}, to.newest?.content ?? {}];
   const different = diffPolicies(theirs ?? {}, mine ?? {}).map(({ feature }) => feature);
   const features = only === 'all' ? Object.keys(from.manifest.features) : different;
+  const [ours, others]: Segments[] = [from.newest?.segments ?? {}, to.newest?.segments ?? {}];
   const copy = (list: readonly string[]) =>
     run(async () => {
       const next: Record<string, PolicyMap[string]> = { ...theirs };
@@ -102,73 +103,139 @@ function Difference({
         else delete next[feature];
       }
       const place = { project, environment: to.environment };
-      const { id } = await session
-        .client(place)
-        .createDraft(next, to.newest?.contentRevision ?? 0, {
-          title: `Copy ${list.length === 1 ? list[0] : counted(list.length, 'feature')} from ${from.environment}`,
-        });
+      // Segments that the rules use come along, unless the environment has them.
+      const segments = { ...others };
+      const wanted = list.flatMap((feature) => segmentsIn(own(mine ?? {}, feature)));
+      for (const name of wanted) {
+        const segment = own(ours ?? {}, name);
+        if (!segment || own(segments, name)) continue;
+        segments[name] = segment;
+        wanted.push(...segmentsIn(segment));
+      }
+      const source = controlPath({ project, environment: from.environment });
+      const members: Record<string, unknown> = {};
+      for (const name of Object.keys(from.newest?.members ?? {})) {
+        if (!own(segments, name) || own(others ?? {}, name)) continue;
+        const path = `${source}/segments/${encodeURIComponent(name)}/members`;
+        const { members: ids } = await session.send<{ members: string[] }>('GET', path);
+        members[name] = await session.send('POST', `${controlPath(place)}/lists`, { members: ids });
+      }
+      const { id } = await session.send<Draft>('POST', `${controlPath(place)}/drafts`, {
+        features: next,
+        segments,
+        members,
+        base: to.newest?.contentRevision ?? 0,
+        title: `Copy ${list.length === 1 ? list[0] : counted(list.length, 'feature')} from ${from.environment}`,
+      });
       await navigate(scopeHref(place, `change-requests/${encodeURIComponent(id)}`));
     });
+  const changed = diffSegments((others ?? {}) as SegmentMap, (ours ?? {}) as SegmentMap);
   return (
-    <Section
-      title={
-        different.length === 0
-          ? 'The rules are the same'
-          : `${counted(different.length, 'feature')} with other rules`
-      }
-      hint={`Copying makes a change request for ${to.environment}. It publishes nothing, and leaves kill switches alone.`}
-      flush
-      actions={
-        <>
-          <Choice
-            label="Show"
-            hideLabel
-            className="w-44"
-            value={only}
-            onChange={setOnly}
-            options={[
-              ['different', 'Only differences'],
-              ['all', 'All features'],
-            ]}
-          />
-          {mayCopy && different.length > 1 && (
-            <Button variant="outline" disabled={busy} onClick={() => copy(different)}>
-              Copy all to {to.environment}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <Problem error={error} />
-      <List aria-label="Features" className="empty:hidden">
-        {features.map((feature) => (
-          <ListItem key={feature} className="gap-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-medium">{feature}</h3>
-              {only === 'all' && different.includes(feature) && (
-                <Badge variant="warning">Different</Badge>
-              )}
-              {mayCopy && different.includes(feature) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="ml-auto"
-                  aria-label={`Copy ${feature} to ${to.environment}`}
-                  disabled={busy}
-                  onClick={() => copy([feature])}
-                >
-                  Copy to {to.environment}
-                </Button>
-              )}
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <Rules {...{ project, feature }} state={from} />
-              <Rules {...{ project, feature }} state={to} />
-            </div>
-          </ListItem>
-        ))}
-      </List>
-    </Section>
+    <>
+      <Section
+        title={
+          different.length === 0
+            ? 'The rules are the same'
+            : `${counted(different.length, 'feature')} with other rules`
+        }
+        hint={`Copying makes a change request for ${to.environment}. It publishes nothing, and leaves kill switches alone.`}
+        flush
+        actions={
+          <>
+            <Choice
+              label="Show"
+              hideLabel
+              className="w-44"
+              value={only}
+              onChange={setOnly}
+              options={[
+                ['different', 'Only differences'],
+                ['all', 'All features'],
+              ]}
+            />
+            {mayCopy && different.length > 1 && (
+              <Button variant="outline" disabled={busy} onClick={() => copy(different)}>
+                Copy all to {to.environment}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <Problem error={error} />
+        <List aria-label="Features" className="empty:hidden">
+          {features.map((feature) => (
+            <ListItem key={feature} className="gap-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-medium">{feature}</h3>
+                {only === 'all' && different.includes(feature) && (
+                  <Badge variant="warning">Different</Badge>
+                )}
+                {mayCopy && different.includes(feature) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto"
+                    aria-label={`Copy ${feature} to ${to.environment}`}
+                    disabled={busy}
+                    onClick={() => copy([feature])}
+                  >
+                    Copy to {to.environment}
+                  </Button>
+                )}
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Rules {...{ project, feature }} state={from} />
+                <Rules {...{ project, feature }} state={to} />
+              </div>
+            </ListItem>
+          ))}
+        </List>
+      </Section>
+      {changed.length > 0 && (
+        <Section
+          title={`${counted(changed.length, 'segment')} that differ`}
+          hint="Rules with the same words can mean other people here. Copying a feature brings segments that are missing there, and leaves the others."
+          flush
+        >
+          <List aria-label="Segments">
+            {changed.map(({ segment }) => (
+              <ListItem key={segment} className="gap-3 text-sm">
+                <h3 className="font-medium">{segment}</h3>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {[
+                    { state: from, one: own(ours ?? {}, segment) },
+                    { state: to, one: own(others ?? {}, segment) },
+                  ].map(({ state: { environment, newest }, one }) => (
+                    <div
+                      key={environment}
+                      className="flex min-w-0 flex-col gap-2 rounded-lg border p-3"
+                    >
+                      <RouterLink
+                        className={nameLink}
+                        href={scopeHref(
+                          { project, environment },
+                          one ? segmentPath(segment) : 'segments',
+                        )}
+                      >
+                        {environment}
+                      </RouterLink>
+                      <ul className="flex flex-col gap-1 text-muted-foreground">
+                        {describeSegment(one).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                        {one && !('if' in one) && (
+                          <li>{sayMembers(own(newest?.members ?? {}, segment)?.count ?? 0)}</li>
+                        )}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </ListItem>
+            ))}
+          </List>
+        </Section>
+      )}
+    </>
   );
 }
 

@@ -14,10 +14,14 @@ export interface User {
 export interface Environment {
   readonly name: string;
   readonly approvals: number;
+  /** Whether members of lists change only with a review. */
+  readonly reviewedMembers: boolean;
 }
 export interface Project {
   readonly name: string;
   readonly environments: readonly Environment[];
+  /** The segments that all environments share, unless each has its own. */
+  readonly sharedSegments: Environment | null;
   readonly tenants: readonly string[];
   /** Whom to ask about it. */
   readonly owner: string | null;
@@ -58,6 +62,15 @@ export interface JournalEntry {
   readonly action: string;
   readonly detail: Readonly<Record<string, unknown>>;
 }
+
+/** The address of a scope in the interface of the control plane. */
+export const controlPath = ({ project, environment, tenantId }: ControlScope) =>
+  `/${[
+    ...['projects', project, 'environments', environment],
+    ...(tenantId === undefined ? [] : ['tenants', tenantId]),
+  ]
+    .map(encodeURIComponent)
+    .join('/')}`;
 
 /** Who is signed in, and the requests that need that. */
 export const Session = service(

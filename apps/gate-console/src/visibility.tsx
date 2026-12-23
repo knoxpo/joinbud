@@ -12,9 +12,9 @@ import { type Project, Session, useLoad } from './api.ts';
 import { Nothing, nameLink, Problem, Show, useAction } from './kit.tsx';
 import { WithProject } from './overview.tsx';
 import { useDefinitions } from './project.tsx';
-import { orNothing, projectHref } from './scope.tsx';
+import { projectHref } from './scope.tsx';
 import { type Answer, addSources, saySources, unlessDenied } from './usage.tsx';
-import { visibilities, visibilityOf } from './words.ts';
+import { orNothing, visibilities, visibilityOf } from './words.ts';
 
 /** The configuration that applications of users download, as it is. */
 function Received({ project }: { project: Project }) {

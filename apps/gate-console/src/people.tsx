@@ -42,11 +42,11 @@ import {
   useForm,
 } from './kit.tsx';
 import { InputError, time } from './policy.ts';
-import { roleNames, sayAction } from './words.ts';
+import { placeName, roleNames, SHARED, sayAction } from './words.ts';
 
 const text = () => field<string>();
 const placeOf = ({ environment, tenant }: Grant) =>
-  `${environment || 'all environments'}${
+  `${environment ? placeName(environment) : 'all environments'}${
     tenant === '*' ? ' and all tenants' : tenant && `, tenant ${tenant}`
   }`;
 const roleOf = ({ role }: Grant) => roleNames[role]?.split(':')[0] ?? role;
@@ -94,8 +94,11 @@ function GrantInputs({
   isKey?: boolean;
 }) {
   const project = useSignalValue(fields.project.value);
-  const { environments = [], tenants = [] } =
-    overview.projects.find(({ name }) => name === project) ?? {};
+  const {
+    environments = [],
+    tenants = [],
+    sharedSegments,
+  } = overview.projects.find(({ name }) => name === project) ?? {};
   return (
     <FieldGrid className="grid-cols-1 sm:grid-cols-2">
       <SelectField
@@ -109,6 +112,7 @@ function GrantInputs({
         options={[
           ...(isKey ? [] : [['', 'All environments'] as const]),
           ...environments.map(({ name }) => name),
+          ...(sharedSegments ? [[SHARED, 'Shared segments'] as const] : []),
         ]}
       />
       <SelectField
@@ -368,7 +372,9 @@ function NewKey({
           grant.tenant && grant.tenant !== '*'
             ? `/tenants/${encodeURIComponent(grant.tenant)}`
             : '';
-        const document = grant.role === 'app-client' ? 'client-config' : 'config';
+        const document =
+          { 'app-client': 'client-config', 'segment-sync': 'segments/NAME/members' }[grant.role] ??
+          'config';
         const url = `${location.origin}/api/projects/${encodeURIComponent(grant.project)}/environments/${encodeURIComponent(grant.environment)}${tenant}/${document}`;
         created({ key, url });
         await reload();
@@ -389,7 +395,7 @@ export function Keys() {
   return (
     <>
       <PageHeader
-        description="An application reads its configuration with a key. A key for clients is not a secret, because everybody who has the application can read it."
+        description="An application reads its configuration with a key, and another tool keeps members of lists up to date with one. A key for clients is not a secret, because everybody who has the application can read it."
         actions={
           loaded.value?.overview.projects.length ? (
             <Create
@@ -412,7 +418,14 @@ export function Keys() {
         <Card role="status">
           <CardContent className="flex flex-col gap-4">
             <CopyField label="Key. It is shown only now" text={created.key} />
-            <CopyField label="Address of the configuration" text={created.url} />
+            <CopyField
+              label={
+                created.url.endsWith('/members')
+                  ? 'Address of a list, with its name in the place of NAME'
+                  : 'Address of the configuration'
+              }
+              text={created.url}
+            />
             <Muted>
               Send the key with every request, in the header <code>Authorization: Bearer</code>.
             </Muted>

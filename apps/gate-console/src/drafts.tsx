@@ -1,4 +1,10 @@
-import { type DecisionChange, diffPolicies, type PolicyChange } from '@joinbud/gate/analysis';
+import type { SegmentMap } from '@joinbud/gate';
+import {
+  type DecisionChange,
+  diffPolicies,
+  diffSegments,
+  type PolicyChange,
+} from '@joinbud/gate/analysis';
 import type { Draft } from '@joinbud/gate-server/control';
 import { useInject, useSignalValue } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
@@ -35,13 +41,28 @@ import {
   useOlder,
   Warn,
 } from './kit.tsx';
+import {
+  type MemberChange,
+  SegmentChanges,
+  type SegmentState,
+  segmentPath,
+  segmentsDiffer,
+} from './members.tsx';
 import { navigate } from './navigate.ts';
 import { Misses, PersonFields, readPerson } from './person.tsx';
 import { describe, readTime, say, time } from './policy.ts';
-import { projectHref, type Scope, useScope } from './scope.tsx';
-import { check, loadSetup, type SavedTest, withDraft } from './trial.ts';
+import { type Published, projectHref, type Scope, useScope } from './scope.tsx';
+import {
+  check,
+  loadSetup,
+  proposedBy,
+  type SavedTest,
+  type ServerDraft,
+  segmentsWith,
+  withDraft,
+} from './trial.ts';
 import { unlessDenied } from './usage.tsx';
-import { sayReason } from './words.ts';
+import { placeName, SHARED, sayReason } from './words.ts';
 
 const effects = {
   reassigns: 'assigns everyone anew, so people can lose or gain the value',
@@ -55,10 +76,32 @@ const exact = (policy: PolicyChange['before']) =>
 /** What a change request is called. */
 export const nameOf = ({ title, id }: Draft) => title ?? `Change request ${id.slice(0, 8)}`;
 
+/** What changes between two revisions, or with a change request. */
+export function AllChanges({
+  changes,
+  before,
+  after,
+  ...rest
+}: {
+  changes: readonly PolicyChange[];
+  before: SegmentState;
+  after: SegmentState;
+  counts?: readonly MemberChange[] | undefined;
+  draft?: string | undefined;
+}) {
+  if (!changes.length && !segmentsDiffer(before, after)) return <Muted>Nothing changes.</Muted>;
+  return (
+    <>
+      <SegmentChanges {...{ before, after, ...rest }} />
+      <Changes changes={changes} />
+    </>
+  );
+}
+
 /** What changes for each feature, in sentences. */
-export function Changes({ changes }: { changes: readonly PolicyChange[] }) {
+function Changes({ changes }: { changes: readonly PolicyChange[] }) {
   const { href } = useScope();
-  if (!changes.length) return <Muted>No rules change.</Muted>;
+  if (!changes.length) return null;
   return (
     <List>
       {changes.map(({ feature, before, after, warnings }) => {
@@ -394,8 +437,8 @@ function Simulation({ draft }: { draft: Draft }) {
 }
 
 /** Saved tests with this change request. They inform the people who review it, and stop nothing. */
-function SavedTests({ draft }: { draft: Draft }) {
-  const { project, environment, tenant, href } = useScope();
+function SavedTests({ draft }: { draft: ServerDraft }) {
+  const { project, environment, tenant, href, at } = useScope();
   const session = useInject(Session);
   const parts = ['projects', project, 'environments', environment, 'tests'];
   const path = `/admin/${parts.map(encodeURIComponent).join('/')}`;
@@ -407,7 +450,8 @@ function SavedTests({ draft }: { draft: Draft }) {
       tenant,
       ...tests.map(({ context }) => context.tenantId),
     ]);
-    const next = withDraft(now, draft.content, tenant);
+    const segments = await segmentsWith(now, draft, proposedBy(session, at, draft.id));
+    const next = withDraft(now, draft.content, tenant, segments);
     return tests.map((test) => ({
       name: test.name,
       misses: check(next, test),
@@ -455,7 +499,7 @@ function SavedTests({ draft }: { draft: Draft }) {
   );
 }
 
-function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }) {
+function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<void> }) {
   const scope = useScope();
   const { client, can, href, approvals, newest, environment, tenant } = scope;
   const me = useSignalValue(useInject(Session).user)?.name ?? '';
@@ -470,7 +514,8 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
   /** Applies only what the draft changed to what is published now. */
   const rebase = () =>
     run(async () => {
-      const base = draft.base ? (await client.revision(draft.base)).content : {};
+      const from = draft.base ? await client.revision(draft.base) : undefined;
+      const base = from?.content ?? {};
       const mine = diffPolicies(base, draft.content);
       const theirs = new Set(diffPolicies(base, scope.content).map(({ feature }) => feature));
       const next = { ...scope.content };
@@ -478,8 +523,21 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
         if (after) next[feature] = after;
         else delete next[feature];
       }
-      await client.updateDraft(id, digest, next, newest?.contentRevision ?? 0);
-      setClash(mine.map(({ feature }) => feature).filter((feature) => theirs.has(feature)));
+      const old = from?.segments ?? {};
+      const now = newest?.segments ?? {};
+      const own = diffSegments(old, draft.segments ?? {});
+      const other = new Set(diffSegments(old, now).map(({ segment }) => segment));
+      const segments: Record<string, SegmentMap[string]> = { ...now };
+      for (const { segment } of own) {
+        const after = draft.segments?.[segment];
+        if (after) segments[segment] = after;
+        else delete segments[segment];
+      }
+      await client.updateDraft(id, digest, next, newest?.contentRevision ?? 0, undefined, segments);
+      setClash([
+        ...mine.map(({ feature }) => feature).filter((feature) => theirs.has(feature)),
+        ...own.filter(({ segment }) => other.has(segment)).map(({ segment }) => segment),
+      ]);
       await reload();
     });
   // Whatever fails may be out of date, so the current state is shown with the message.
@@ -560,7 +618,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
           <>
             <Ask
               label="Publish"
-              title={`Publish to ${tenant ?? environment}`}
+              title={`Publish to ${tenant ?? placeName(environment)}`}
               tone="default"
               act={(reason) =>
                 acting(async () => {
@@ -570,7 +628,11 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
                 })
               }
             >
-              <p>Applications get the new rules as soon as they ask for them.</p>
+              <p>
+                {environment === SHARED
+                  ? 'Every environment gets these segments at once, or none if one cannot use them.'
+                  : 'Applications get the new rules as soon as they ask for them.'}
+              </p>
             </Ask>
             {draft.schedule ? (
               <Ask
@@ -624,16 +686,22 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
   );
 }
 
+const nothing: Pick<Published, 'content' | 'segments' | 'shared'> = { content: {} };
+
 export function DraftPage() {
-  const { client, content, href, can } = useScope();
+  const { client, content, newest, href, can, environment } = useScope();
   const id = useRoute().match.params.draft ?? '';
   const loaded = useLoad(href(`drafts/${id}`), async () => {
-    const draft = await client.draft(id);
-    if (draft.status === 'open')
-      return { draft, issues: (await client.validate(id)).issues, base: undefined };
+    const draft: ServerDraft = await client.draft(id);
+    if (draft.status === 'open') {
+      const checked: Awaited<ReturnType<typeof client.validate>> & {
+        readonly memberChanges?: readonly MemberChange[];
+      } = await client.validate(id);
+      return { draft, issues: checked.issues, counts: checked.memberChanges, base: undefined };
+    }
     // A closed one is shown against what it was made for.
-    const base = draft.base ? (await client.revision(draft.base)).content : {};
-    return { draft, issues: [], base };
+    const base: typeof nothing = draft.base ? await client.revision(draft.base) : nothing;
+    return { draft, issues: [], counts: undefined, base };
   });
   const { value } = loaded;
   const edit = value?.draft.status === 'open' && can('draft') && (
@@ -655,9 +723,11 @@ export function DraftPage() {
     <>
       <PageHeader actions={edit}>{value ? nameOf(value.draft) : 'Change request'}</PageHeader>
       <Show loaded={loaded}>
-        {({ draft, issues, base = content }) => {
+        {({ draft, issues, counts, base = { ...newest, content } }) => {
           // From the content whose digest is approved, not from another answer of the server.
-          const changes = diffPolicies(base, draft.content);
+          const changes = diffPolicies(base.content, draft.content);
+          const open = draft.status === 'open';
+          const changed = diffSegments(base.segments ?? {}, draft.segments ?? {});
           return (
             <>
               <div className="flex flex-col gap-2">
@@ -677,8 +747,15 @@ export function DraftPage() {
                 </Warn>
               )}
               <Section title="Changes">
-                <Changes changes={changes} />
-                {draft.status === 'open' && can('draft') && (
+                <AllChanges
+                  changes={changes}
+                  before={base}
+                  // Shared segments and members that nobody proposes stay as they are.
+                  after={{ ...draft, shared: base.shared }}
+                  counts={counts}
+                  draft={open ? id : undefined}
+                />
+                {open && can('draft') && (
                   <ul
                     className="flex flex-wrap gap-2 empty:hidden"
                     aria-label="Edit in this change request"
@@ -693,14 +770,26 @@ export function DraftPage() {
                         </RouterLink>
                       </li>
                     ))}
+                    {changed
+                      .filter(({ after }) => after)
+                      .map(({ segment }) => (
+                        <li key={`segment ${segment}`}>
+                          <RouterLink
+                            className={buttonVariants({ variant: 'outline' })}
+                            href={href(segmentPath(segment), { draft: id })}
+                          >
+                            Edit segment {segment}
+                          </RouterLink>
+                        </li>
+                      ))}
                   </ul>
                 )}
               </Section>
-              {draft.status === 'open' && (
+              {open && (
                 <>
-                  {issues.length === 0 && <SavedTests draft={draft} />}
+                  {issues.length === 0 && environment !== SHARED && <SavedTests draft={draft} />}
                   <Review draft={draft} reload={loaded.reload} />
-                  {can('simulate') && <Simulation draft={draft} />}
+                  {can('simulate') && environment !== SHARED && <Simulation draft={draft} />}
                 </>
               )}
             </>

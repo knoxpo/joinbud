@@ -1,6 +1,16 @@
 import { expect, test } from 'bun:test';
 import type { FeatureDefinition, FeaturePolicy } from '@joinbud/gate';
-import { attributesIn, describe, neverIs, policyForm, readPolicy } from './policy.ts';
+import {
+  attributesIn,
+  conditionForm,
+  describe,
+  hasList,
+  neverIs,
+  policyForm,
+  readCondition,
+  readPolicy,
+  segmentsIn,
+} from './policy.ts';
 
 const attributes = { plan: 'string', seats: 'number' } as const;
 const theme: FeatureDefinition = {
@@ -109,4 +119,29 @@ test('a feature that nobody has is found', () => {
 test('attributes of nested conditions are found', () => {
   const policy = { eligibility: { any: [{ not: pro }, { all: [pro] }] }, assign: 'new' };
   expect(attributesIn(policy)).toEqual(['plan']);
+});
+
+test('a condition can use segments', () => {
+  const both = { all: [{ segment: 'beta' }, { not: { segment: 'staff' } }, pro] };
+  expect(readCondition(conditionForm(both, attributes), attributes, [])).toEqual(both);
+  const policy = {
+    eligibility: both,
+    // A value that looks like a condition is none.
+    ruleAssignments: [{ id: 'r', if: { segment: 'beta' }, value: { segment: 'no' } }],
+  };
+  expect(segmentsIn(policy)).toEqual(['beta', 'staff']);
+  const segments = {
+    list: { identity: 'subjectId' },
+    a: { if: { segment: 'list' } },
+    b: { if: pro },
+  };
+  expect(['list', 'a', 'b'].map((name) => hasList(segments as never, name))).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  const form = conditionForm({ segment: 'beta' }, attributes);
+  const [item] = form.items;
+  const empty = { ...form, items: item ? [{ ...item, value: '' }] : [] };
+  expect(() => readCondition(empty, attributes, [])).toThrow('Choose a segment.');
 });

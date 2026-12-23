@@ -45,6 +45,7 @@ import {
   TestTubeIcon,
   ToggleLeftIcon,
   UsersIcon,
+  UsersRoundIcon,
   WorkflowIcon,
 } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
@@ -54,6 +55,7 @@ import { Find } from './find.tsx';
 import { navigate, usePlace } from './navigate.ts';
 import { projectHref, scopeHref } from './scope.tsx';
 import { UserMenu } from './user.tsx';
+import { placeName, SHARED } from './words.ts';
 
 type Place = ReturnType<typeof usePlace>;
 
@@ -103,9 +105,20 @@ function EnvironmentLinks({ place }: { place: Place }) {
   return (
     <>
       <SidebarMenu>
-        <Item href={href()} icon={<ToggleLeftIcon />} within={page === 'feature'}>
-          Features
-        </Item>
+        {environment !== SHARED && (
+          <Item href={href()} icon={<ToggleLeftIcon />} within={page === 'feature'}>
+            Features
+          </Item>
+        )}
+        {tenant === undefined && (
+          <Item
+            href={href('segments')}
+            icon={<UsersRoundIcon />}
+            within={page === 'segment' || (environment === SHARED && page === 'features')}
+          >
+            Segments
+          </Item>
+        )}
       </SidebarMenu>
       <SidebarGroup label="Changes">
         <Item
@@ -133,6 +146,8 @@ function EnvironmentLinks({ place }: { place: Place }) {
 }
 
 function ProjectLinks({ project, page }: { project: string; page: string }) {
+  const overview = useSignalValue(useInject(Projects).value);
+  const shared = overview?.projects.find(({ name }) => name === project)?.sharedSegments;
   const href = (path: string) => projectHref(project, path);
   return (
     <>
@@ -162,6 +177,14 @@ function ProjectLinks({ project, page }: { project: string; page: string }) {
         >
           Targeting
         </Item>
+        {shared && (
+          <Item
+            href={scopeHref({ project, environment: SHARED }, 'segments')}
+            icon={<UsersRoundIcon />}
+          >
+            Segments
+          </Item>
+        )}
         <Item href={href('/labs')} icon={<FlaskConicalIcon />}>
           Labs
         </Item>
@@ -199,8 +222,9 @@ function above({ page, project = '', environment, tenant }: Place): [href: strin
   if (environment !== undefined) {
     const scope = { project, environment, tenant };
     if (page === 'feature') return [scopeHref(scope), 'features'];
+    if (page === 'segment') return [scopeHref(scope, 'segments'), 'segments'];
     if (page === 'draft') return [scopeHref(scope, 'change-requests'), 'change requests'];
-    return listOf(project, tenant);
+    return listOf(project, environment, tenant);
   }
   if (page === 'definition') return [projectHref(project, '/features'), 'features'];
   if (page === 'tenant') return [tenants, 'tenants'];
@@ -208,21 +232,29 @@ function above({ page, project = '', environment, tenant }: Place): [href: strin
 }
 
 /** Where the environments are listed, of a project or of a tenant. */
-const listOf = (project: string, tenant: string | undefined): [href: string, name: string] =>
-  tenant === undefined
-    ? [projectHref(project, '/environments'), 'environments']
-    : [projectHref(project, `/tenants/${encodeURIComponent(tenant)}`), tenant];
+const listOf = (
+  project: string,
+  environment: string,
+  tenant: string | undefined,
+): [href: string, name: string] =>
+  environment === SHARED
+    ? [projectHref(project), project]
+    : tenant === undefined
+      ? [projectHref(project, '/environments'), 'environments']
+      : [projectHref(project, `/tenants/${encodeURIComponent(tenant)}`), tenant];
 
 /** Leads one level up: from an environment to the list it is in, and from a project to all. */
 function Back({ place: { project = '', environment, tenant } }: { place: Place }) {
   const [href, name] =
-    environment === undefined ? (['/', 'all projects'] as const) : listOf(project, tenant);
+    environment === undefined
+      ? (['/', 'all projects'] as const)
+      : listOf(project, environment, tenant);
   return (
     <SidebarBack link={<RouterLink href={href} aria-label={`Back to ${name}`} />}>
       {environment === undefined
         ? project
         : tenant === undefined
-          ? environment
+          ? placeName(environment)
           : `${tenant} in ${environment}`}
     </SidebarBack>
   );
@@ -305,6 +337,8 @@ const names: Readonly<Record<string, string>> = {
   settings: 'Settings',
   features: 'Features',
   feature: 'Features',
+  segments: 'Segments',
+  segment: 'Segments',
   drafts: 'Change requests',
   closed: 'Change requests',
   draft: 'Change requests',
@@ -320,9 +354,9 @@ const names: Readonly<Record<string, string>> = {
 
 /** The name of the page, after the list it is from. */
 function Trail({ place }: { place: Place }) {
-  const { page, tenant, feature, draft } = place;
+  const { page, tenant, feature, segment, draft } = place;
   const name = names[page];
-  const one = feature ?? draft?.slice(0, 8) ?? (page === 'tenant' ? tenant : undefined);
+  const one = feature ?? segment ?? draft?.slice(0, 8) ?? (page === 'tenant' ? tenant : undefined);
   const [list] = above(place);
   return (
     <Breadcrumb className={`min-w-0 justify-self-center ${page === 'home' ? 'max-sm:hidden' : ''}`}>
@@ -354,7 +388,7 @@ function Switchers({ place, className }: { place: Place; className?: string }) {
   // A feature or a draft of one environment may not exist in another one.
   const same =
     { drafts: 'change-requests', closed: 'change-requests/closed' }[page] ??
-    (['scheduled', 'history', 'audit'].includes(page) ? page : '');
+    (['segments', 'scheduled', 'history', 'audit'].includes(page) ? page : '');
   const look = { plain: true, hideLabel: true, className: `w-auto min-w-0 ${className ?? ''}` };
   return (
     <>
@@ -371,7 +405,7 @@ function Switchers({ place, className }: { place: Place; className?: string }) {
           ]),
         ]}
       />
-      {project !== undefined && environment !== undefined && (
+      {project !== undefined && environment !== undefined && environment !== SHARED && (
         <Choice
           {...look}
           label="Switch environment"
@@ -384,17 +418,20 @@ function Switchers({ place, className }: { place: Place; className?: string }) {
           ]}
         />
       )}
-      {project !== undefined && environment !== undefined && tenants.length > 0 && (
-        <Choice
-          {...look}
-          label="Tenant"
-          value={tenant ?? ''}
-          onChange={(next) =>
-            void navigate(scopeHref({ project, environment, tenant: next || undefined }, same))
-          }
-          options={[['', 'No tenant'], ...tenants]}
-        />
-      )}
+      {project !== undefined &&
+        environment !== undefined &&
+        environment !== SHARED &&
+        tenants.length > 0 && (
+          <Choice
+            {...look}
+            label="Tenant"
+            value={tenant ?? ''}
+            onChange={(next) =>
+              void navigate(scopeHref({ project, environment, tenant: next || undefined }, same))
+            }
+            options={[['', 'No tenant'], ...tenants]}
+          />
+        )}
     </>
   );
 }

@@ -5,7 +5,7 @@ import { parseManifest } from '@joinbud/gate/schema';
 import { useInject } from '@joinbud/react';
 import { RouterLink } from '@joinbud/react/router';
 import { Button, buttonVariants } from '@joinbud/ui/button';
-import { AreaField, LabelledField, SelectField, TextField } from '@joinbud/ui/form-fields';
+import { AreaField, Choice, LabelledField, SelectField, TextField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import {
   Actions,
@@ -22,10 +22,9 @@ import {
 import { DownloadIcon, LayersIcon, UserIcon } from 'lucide-react';
 import { useState } from 'react';
 import { type Person, type Project, Session, useLoad } from './api.ts';
-import { own } from './feature.tsx';
 import { Difference, download, Form, Problem, reading, Show, useAction, useForm } from './kit.tsx';
 import { sayRole } from './people.tsx';
-import { InputError } from './policy.ts';
+import { InputError, own } from './policy.ts';
 import {
   Approvals,
   noProject,
@@ -35,6 +34,7 @@ import {
   useProject,
   Warning,
 } from './project.tsx';
+import { placeName } from './words.ts';
 
 const text = () => field<string>();
 const access = {
@@ -296,6 +296,52 @@ function Export({ project, definitions }: { project: string; definitions: Featur
   );
 }
 
+const modes = {
+  own: 'In each environment, which has segments of its own',
+  shared: 'In the project, so all environments share them',
+} as const;
+
+/** Where segments belong. The server refuses a change once there is one. */
+function SegmentMode({
+  project: { name, sharedSegments },
+  admin,
+  reload,
+}: {
+  project: Project;
+  admin: boolean | undefined;
+  reload: () => Promise<void>;
+}) {
+  const session = useInject(Session);
+  const { busy, error, run } = useAction();
+  const mode = sharedSegments ? 'shared' : 'own';
+  return (
+    <Section
+      title="Segments"
+      hint="Choose before you create the first segment. After that it cannot change."
+    >
+      {admin ? (
+        <Choice
+          label="Where segments belong"
+          value={mode}
+          disabled={busy}
+          onChange={(next) =>
+            next !== mode &&
+            void run(async () => {
+              const path = `/admin/projects/${encodeURIComponent(name)}/segments`;
+              await session.send('PUT', path, { shared: next === 'shared' });
+              await reload();
+            })
+          }
+          options={Object.entries(modes)}
+        />
+      ) : (
+        <p>{modes[mode]}</p>
+      )}
+      <Problem error={error} />
+    </Section>
+  );
+}
+
 export function ProjectSettings() {
   const { name, loaded, admin, project } = useProject();
   const { loaded: definitions, save } = useDefinitions(name);
@@ -332,24 +378,29 @@ export function ProjectSettings() {
                 flush
               >
                 <List aria-label="Reviews">
-                  {project.environments.map(({ name: environment, approvals }) => (
-                    <ListItem key={environment} className="flex-row flex-wrap items-center gap-3">
+                  {[
+                    ...project.environments,
+                    ...(project.sharedSegments ? [project.sharedSegments] : []),
+                  ].map((place) => (
+                    <ListItem key={place.name} className="flex-row flex-wrap items-center gap-3">
                       <RowIcon>
                         <LayersIcon />
                       </RowIcon>
                       <div className="min-w-0 flex-1">
-                        <span className="text-sm font-medium">{environment}</span>
-                        <Muted>{sayApprovals(approvals)}</Muted>
+                        <span className="text-sm font-medium first-letter:uppercase">
+                          {placeName(place.name)}
+                        </span>
+                        <Muted>{sayApprovals(place)}</Muted>
                       </div>
-                      {admin && (
-                        <Approvals
-                          {...{ project: name, environment, approvals, reload: loaded.reload }}
-                        />
-                      )}
+                      {admin && <Approvals {...{ project: name, place, reload: loaded.reload }} />}
                     </ListItem>
                   ))}
                 </List>
               </Section>
+              <SegmentMode
+                key={`segments ${name}`}
+                {...{ project, admin, reload: loaded.reload }}
+              />
               <Show loaded={definitions}>
                 {(stored) => (
                   <>

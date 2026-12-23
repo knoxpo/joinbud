@@ -1,13 +1,19 @@
 // One project and environment, and maybe a tenant: what the pages below it share.
 import type { FeatureManifest } from '@joinbud/gate';
 import type { PolicyMap } from '@joinbud/gate/analysis';
-import { type AdminClient, AdminError } from '@joinbud/gate-admin';
-import type { Permission, Revision } from '@joinbud/gate-server/control';
+import type { AdminClient } from '@joinbud/gate-admin';
+import type { ControlScope, Permission, Revision } from '@joinbud/gate-server/control';
 import { useInject, useSignalValue } from '@joinbud/react';
 import { RouterOutlet, useRoute } from '@joinbud/react/router';
 import { type ComponentType, createContext, useContext } from 'react';
 import { Projects, Session, useLoad } from './api.ts';
 import { Show } from './kit.tsx';
+import type { Segments } from './policy.ts';
+import type { Members } from './trial.ts';
+import { orNothing, orUnseen, SHARED } from './words.ts';
+
+/** What only this server adds to a revision. */
+export type Published = Revision & { readonly members?: Members; readonly shared?: number };
 
 interface Place {
   readonly project: string;
@@ -17,7 +23,9 @@ interface Place {
 interface State {
   readonly manifest: FeatureManifest;
   /** Newest revision, if anything was published. */
-  readonly newest?: Revision | undefined;
+  readonly newest?: Published | undefined;
+  /** Newest revision of the shared segments, where nothing was published yet. */
+  readonly sharing?: Published | undefined;
   readonly permissions: readonly string[];
 }
 export interface Scope extends Place, State {
@@ -27,7 +35,12 @@ export interface Scope extends Place, State {
   readonly defines: boolean;
   readonly content: PolicyMap;
   readonly kills: Revision['kills'];
-  can(permission: Permission): boolean;
+  /** Segments that conditions can use here. */
+  readonly segments: Segments;
+  readonly members: Members;
+  /** For requests that the client of the control plane does not have. */
+  readonly at: ControlScope;
+  can(permission: Permission | 'sync'): boolean;
   /** Address of a page in the same scope. */
   href(path: string, query?: Readonly<Record<string, string>>): string;
   reload(): Promise<void>;
@@ -46,12 +59,6 @@ export function scopeHref(
   return `${base}${path ? `/${path}` : ''}${search.size ? `?${search}` : ''}`;
 }
 
-/** Not found is an answer, and not a failure. */
-export const orNothing = (error: unknown) => {
-  if (error instanceof AdminError && error.code === 'not-found') return undefined;
-  throw error;
-};
-
 const Context = createContext<Scope | undefined>(undefined);
 export function useScope(): Scope {
   const scope = useContext(Context);
@@ -66,11 +73,8 @@ export function Scoped() {
   const { project = '', environment = '' } = match.params;
   const tenant = match.queryParamMap.get('tenant') ?? undefined;
   const place = { project, environment, tenant };
-  const client = session.client({
-    project,
-    environment,
-    ...(tenant === undefined ? {} : { tenantId: tenant }),
-  });
+  const at = { project, environment, ...(tenant === undefined ? {} : { tenantId: tenant }) };
+  const client = session.client(at);
   const loaded = useLoad<State>(scopeHref(place), async () => {
     const access = ['access', project, environment, ...(tenant === undefined ? [] : [tenant])];
     const [permissions, manifest, config] = await Promise.all([
@@ -78,19 +82,35 @@ export function Scoped() {
       client.manifest(),
       client.config().catch(orNothing),
     ]);
-    const newest = config && (await client.revision(config.revision));
-    return { permissions, manifest, newest };
+    const read = async (one: AdminClient, revision: number): Promise<Published> =>
+      one.revision(revision);
+    const newest = config && (await read(client, config.revision));
+    const other = session.client({ project, environment: SHARED });
+    const shared =
+      newest || tenant !== undefined || environment === SHARED
+        ? undefined
+        : await other.config().catch(orUnseen);
+    const sharing = shared && (await read(other, shared.revision));
+    return { permissions, manifest, newest, sharing };
   });
   const details = overview?.projects.find(({ name }) => name === project);
   const { value: state } = loaded;
+  const published = state?.newest ?? state?.sharing;
   const scope: Scope | undefined = state && {
     ...place,
     ...state,
     client,
-    approvals: details?.environments.find(({ name }) => name === environment)?.approvals ?? 0,
+    at,
+    approvals:
+      (environment === SHARED
+        ? details?.sharedSegments
+        : details?.environments.find(({ name }) => name === environment)
+      )?.approvals ?? 0,
     defines: details?.defines ?? false,
     content: state.newest?.content ?? {},
     kills: state.newest?.kills ?? {},
+    segments: published && 'segments' in published.config ? (published.config.segments ?? {}) : {},
+    members: published?.members ?? {},
     can: (permission) => state.permissions.includes(permission),
     href: (path, query) => scopeHref(place, path, query),
     reload: loaded.reload,

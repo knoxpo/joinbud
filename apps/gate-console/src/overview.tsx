@@ -1,6 +1,5 @@
 // A project at a glance, and one of its tenants.
 import type { FeatureManifest } from '@joinbud/gate';
-import type { Revision } from '@joinbud/gate-server/control';
 import { useInject } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Card, CardContent } from '@joinbud/ui/card';
@@ -11,13 +10,14 @@ import { type Project, Session, useLoad } from './api.ts';
 import { nameLink, Show } from './kit.tsx';
 import { summarize } from './policy.ts';
 import { useProjects } from './project.tsx';
-import { orNothing, projectHref, scopeHref } from './scope.tsx';
+import { type Published, projectHref, scopeHref } from './scope.tsx';
 import { Usage, unlessDenied } from './usage.tsx';
+import { orNothing } from './words.ts';
 
 export interface State {
   readonly environment: string;
   readonly manifest: FeatureManifest;
-  readonly newest?: Revision | undefined;
+  readonly newest?: Published | undefined;
   readonly drafts: number;
   /** Applications that reported lately, and how many of them have the newest revision. */
   readonly clients: number;
@@ -42,7 +42,7 @@ export function useStates(project: string, environments: readonly string[], tena
             client.drafts(),
             client.propagation(),
           ]);
-          const newest = config && (await client.revision(config.revision));
+          const newest: Published | undefined = config && (await client.revision(config.revision));
           return { environment, manifest, newest, drafts: drafts.length, clients, current };
         };
         return [environment, await load().catch(unlessDenied)] as const;

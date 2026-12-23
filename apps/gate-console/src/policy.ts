@@ -1,5 +1,11 @@
 // Policies as a form edits them, and as people read them.
-import type { FeatureDefinition, FeatureManifest, FeaturePolicy } from '@joinbud/gate';
+import type {
+  FeatureDefinition,
+  FeatureManifest,
+  FeaturePolicy,
+  ListSegment,
+  SegmentMap,
+} from '@joinbud/gate';
 import type { PolicyMap } from '@joinbud/gate/analysis';
 import { canonicalJson, parseJson } from '@joinbud/gate/schema';
 
@@ -9,6 +15,11 @@ export type Attributes = FeatureManifest['attributes'];
 type Policy = FeaturePolicy & { readonly deny?: boolean };
 type Rule = NonNullable<FeaturePolicy['ruleAssignments']>[number];
 type Condition = NonNullable<FeaturePolicy['eligibility']>;
+/** A segment as reviews have it: the members of a list that the server stores are not there. */
+export type Segment =
+  | SegmentMap[string]
+  | { readonly description?: string; readonly identity: ListSegment['identity'] };
+export type Segments = Readonly<Record<string, Segment>>;
 type Leaf = Extract<Condition, { attribute: string }>;
 
 /** What is wrong with one input. */
@@ -19,6 +30,13 @@ export class InputError extends Error {
     this.path = path;
   }
 }
+
+/** A value of a map, and nothing of its prototype. */
+export const own = <T>(map: { readonly [key: string]: T }, key: string) =>
+  Object.hasOwn(map, key) ? map[key] : undefined;
+
+/** In the place of an attribute, for a condition about a segment. No attribute can have this name. */
+export const segmentChoice = '@segment';
 
 export interface ComparisonForm {
   attribute: string;
@@ -147,6 +165,10 @@ function readComparison(
   path: readonly (string | number)[],
 ): Condition {
   const { attribute, op, value, values } = form;
+  if (attribute === segmentChoice) {
+    if (!value) throw new InputError([...path, 'value'], 'Choose a segment.');
+    return form.negate ? { not: { segment: value } } : { segment: value };
+  }
   const type = typeOf(attributes, attribute);
   if (!type) throw new InputError([...path, 'attribute'], 'Choose an attribute.');
   const at = [...path, op === 'in' ? 'values' : 'value'];
@@ -187,13 +209,17 @@ export function conditionForm(
   const form: ConditionForm = {
     mode,
     items: list.map((item) => {
-      const leaf = ('not' in item ? item.not : item) as Partial<Leaf>;
+      const inner = 'not' in item ? item.not : item;
+      const negate = 'not' in item ? 'not' : '';
+      if ('segment' in inner)
+        return { attribute: segmentChoice, op: 'eq', value: inner.segment, values: [], negate };
+      const leaf = inner as Partial<Leaf>;
       return {
         attribute: leaf.attribute ?? '',
         op: leaf.op ?? '',
         value: Array.isArray(leaf.value) ? '' : String(leaf.value ?? ''),
         values: Array.isArray(leaf.value) ? leaf.value.map(String) : [],
-        negate: 'not' in item ? 'not' : '',
+        negate,
       };
     }),
     json: '',
@@ -419,7 +445,7 @@ export function say(value: unknown): string {
 
 export function sayCondition(condition: Condition, nested = false): string {
   if ('not' in condition) return `not (${sayCondition(condition.not)})`;
-  if ('segment' in condition) return `segment ${condition.segment}`;
+  if ('segment' in condition) return `in segment “${condition.segment}”`;
   if ('attribute' in condition) {
     const { attribute, op, value } = condition;
     const literal =
@@ -536,6 +562,43 @@ export function neverIs(
   if (authority?.user || authority?.tenant === 'assign') return false;
   return ruleAssignments.length === 0 && definition.default !== value;
 }
+
+/** Names of the segments that a policy or a condition uses itself. */
+export function segmentsIn(part: unknown): string[] {
+  if (typeof part !== 'object' || part === null) return [];
+  const { segment } = part as { segment?: unknown };
+  if (typeof segment === 'string') return [segment];
+  // A value of a JSON feature can look like a condition.
+  const { value: _, enforce: __, assign: ___, ...rest } = part as Readonly<Record<string, unknown>>;
+  return [...new Set(Object.values(rest).flatMap(segmentsIn))];
+}
+
+/** Whether a segment is a list, or uses one. */
+export function hasList(segments: Segments, name: string): boolean {
+  const seen = [name];
+  for (const one of seen) {
+    const segment = own(segments, one);
+    if (segment && !('if' in segment)) return true;
+    seen.push(...segmentsIn(segment).filter((used) => !seen.includes(used)));
+  }
+  return false;
+}
+
+export const identityNames: Readonly<Record<string, string>> = {
+  subjectId: 'Users, by subjectId',
+  anonymousId: 'Visitors, by anonymousId',
+  tenantId: 'Tenants, by tenantId',
+};
+/** A segment in sentences, to compare two by line. */
+export const describeSegment = (segment: Segment | undefined): string[] =>
+  segment
+    ? [
+        ...(segment.description ? [segment.description] : []),
+        'if' in segment
+          ? `Everybody for whom: ${sayCondition(segment.if)}`
+          : `A list. ${identityNames[segment.identity]}`,
+      ]
+    : ['Nothing'];
 
 /** Names of the attributes that a policy or a condition depends on. */
 export function attributesIn(part: unknown): string[] {

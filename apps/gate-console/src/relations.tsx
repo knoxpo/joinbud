@@ -5,10 +5,9 @@ import { Badge } from '@joinbud/ui/badge';
 import { List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import { WorkflowIcon } from 'lucide-react';
 import type { Project } from './api.ts';
-import { own } from './feature.tsx';
 import { Nothing, nameLink, Show } from './kit.tsx';
 import { type State, useStates, WithProject } from './overview.tsx';
-import { neverIs, say, summarize } from './policy.ts';
+import { neverIs, own, say, summarize } from './policy.ts';
 import { useDefinitions } from './project.tsx';
 import { projectHref } from './scope.tsx';
 

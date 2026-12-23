@@ -1,6 +1,5 @@
 // Tries features for somebody, and keeps what they should get as tests.
 import type { FeatureManifest, FeatureScope } from '@joinbud/gate';
-import type { Draft } from '@joinbud/gate-server/control';
 import { useInject } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
@@ -25,7 +24,17 @@ import { WithProject } from './overview.tsx';
 import { Misses, PersonFields, readPerson, sayPerson } from './person.tsx';
 import { InputError, say, time } from './policy.ts';
 import { projectHref, scopeHref } from './scope.tsx';
-import { check, loadSetup, type Person, type SavedTest, scopeFor, withDraft } from './trial.ts';
+import {
+  check,
+  loadSetup,
+  type Person,
+  proposedBy,
+  type SavedTest,
+  type ServerDraft,
+  scopeFor,
+  segmentsWith,
+  withDraft,
+} from './trial.ts';
 import { sayReason, sayStep } from './words.ts';
 
 interface Tried {
@@ -254,7 +263,7 @@ function Saved({
 interface Loaded {
   readonly manifest: FeatureManifest;
   readonly tests: readonly SavedTest[];
-  readonly drafts: readonly Draft[];
+  readonly drafts: readonly ServerDraft[];
   readonly permissions: readonly string[];
 }
 
@@ -292,7 +301,19 @@ function TestOf({ project, environment }: { project: Project; environment: strin
       const other = draft
         ? {
             name: nameOf(draft),
-            scope: scopeFor(withDraft(setup, draft.content), person),
+            scope: scopeFor(
+              withDraft(
+                setup,
+                draft.content,
+                undefined,
+                await segmentsWith(
+                  setup,
+                  draft,
+                  proposedBy(session, { project: name, environment }, draft.id),
+                ),
+              ),
+              person,
+            ),
           }
         : place === undefined
           ? undefined

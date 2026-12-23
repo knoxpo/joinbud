@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { FeatureDefinition } from '@joinbud/gate';
-import { toCsv } from './csv.ts';
+import { readCsv, toCsv } from './csv.ts';
 import { DAY, type Life, lifeStage } from './lifecycle.ts';
 
 const definition: FeatureDefinition = { kind: 'boolean', default: false, safeDefault: false };
@@ -35,4 +35,15 @@ test('a table cannot smuggle in formulas or cells', () => {
   for (const at of [';', ',', '\t', '\n', '; ', ';"'])
     expect(toCsv([['a', `b${at}=1+1`]])).toMatch(/[;,\t\n]'["\s]*=1\+1/);
   expect(toCsv([[-1]])).toBe('-1\r\n');
+});
+
+test('a table is read with the separator it has', () => {
+  expect(readCsv('\uFEFFid;name\r\n"u;1";"Say ""hi""\nthere"\r\n\r\nu2;\r\n')).toEqual([
+    ['id', 'name'],
+    ['u;1', 'Say "hi"\nthere'],
+    ['u2', ''],
+  ]);
+  expect(readCsv('u1\nu2')).toEqual([['u1'], ['u2']]);
+  expect(readCsv('')).toEqual([]);
+  expect(readCsv(toCsv([['a', 'b, c']]))).toEqual([['a', 'b, c']]);
 });

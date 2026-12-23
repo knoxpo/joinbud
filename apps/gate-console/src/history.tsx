@@ -6,10 +6,11 @@ import { Disclosure, List, ListItem, Muted, PageHeader, Section } from '@joinbud
 import { Progress } from '@joinbud/ui/progress';
 import { RefreshCwIcon } from 'lucide-react';
 import { useLoad } from './api.ts';
-import { Changes } from './drafts.tsx';
+import { AllChanges } from './drafts.tsx';
 import { Ask, Show, useOlder } from './kit.tsx';
 import { time } from './policy.ts';
-import { useScope } from './scope.tsx';
+import { type Published, useScope } from './scope.tsx';
+import { placeName, SHARED } from './words.ts';
 
 function Applications() {
   const { client, href } = useScope();
@@ -67,12 +68,15 @@ function sayKills(revision: Revision, before: Revision | undefined): string[] {
 
 export function History() {
   const { client, href, can, newest, reload, tenant, environment } = useScope();
-  const loaded = useLoad(`${href('history')} ${newest?.revision}`, () => client.revisions());
-  const { older, button } = useOlder<Revision>(({ revision }) => client.revisions(revision));
+  const loaded = useLoad(
+    `${href('history')} ${newest?.revision}`,
+    () => client.revisions() as Promise<readonly Published[]>,
+  );
+  const { older, button } = useOlder<Published>(({ revision }) => client.revisions(revision));
   return (
     <>
-      <PageHeader>History of {tenant ?? environment}</PageHeader>
-      <Applications />
+      <PageHeader>History of {tenant ?? placeName(environment)}</PageHeader>
+      {environment !== SHARED && <Applications />}
       <Section title="Revisions" flush>
         <Show loaded={loaded}>
           {(first) => {
@@ -100,8 +104,10 @@ export function History() {
                         ))}
                         {complete && (
                           <Disclosure title="Changes">
-                            <Changes
+                            <AllChanges
                               changes={diffPolicies(before?.content ?? {}, revision.content)}
+                              before={before ?? {}}
+                              after={revision}
                             />
                           </Disclosure>
                         )}
@@ -121,10 +127,12 @@ export function History() {
                           >
                             <p>
                               The rules of this revision apply again, as a new revision. Kill
-                              switches stay as they are.
+                              switches and members of lists stay as they are.
                             </p>
-                            <Changes
+                            <AllChanges
                               changes={diffPolicies(newest?.content ?? {}, revision.content)}
+                              before={{ segments: newest?.segments }}
+                              after={{ segments: revision.segments }}
                             />
                           </Ask>
                         )}

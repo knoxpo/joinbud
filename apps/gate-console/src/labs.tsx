@@ -11,12 +11,11 @@ import { Facts, List, ListItem, Muted, PageHeader, RowIcon, Section } from '@joi
 import { FlaskConicalIcon } from 'lucide-react';
 import { type SubmitEvent, useState } from 'react';
 import { type Project, Session } from './api.ts';
-import { own } from './feature.tsx';
 import { Rollout } from './features.tsx';
 import { Nothing, nameLink, Problem, Show, useAction } from './kit.tsx';
 import { type State, useStates, WithProject } from './overview.tsx';
 import { PersonFields, readPerson } from './person.tsx';
-import { say, sayCondition, summarize } from './policy.ts';
+import { own, say, sayCondition, summarize } from './policy.ts';
 import { useDefinitions } from './project.tsx';
 import { projectHref } from './scope.tsx';
 import { loadSetup, scopeFor } from './trial.ts';

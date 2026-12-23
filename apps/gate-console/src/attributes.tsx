@@ -10,10 +10,12 @@ import { TagIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Session, useLoad } from './api.ts';
 import { Ask, Create, Form, need, Problem, reading, Show, useForm } from './kit.tsx';
+import { segmentPath } from './members.tsx';
 import { InputError } from './policy.ts';
 import { type Stored, useDefinitions, useProject } from './project.tsx';
 import { projectHref, scopeHref } from './scope.tsx';
 import { Targeting } from './targeting.tsx';
+import { placeName } from './words.ts';
 
 const text = () => field<string>();
 
@@ -38,7 +40,9 @@ type Uses = Readonly<
   Record<
     string,
     readonly {
-      readonly feature: string;
+      readonly feature?: string;
+      /** In the place of a feature. */
+      readonly segment?: string;
       /** Null where it is a condition of a lab. */
       readonly environment: string | null;
     }[]
@@ -116,10 +120,14 @@ function Attribute({
         <Muted>{about}</Muted>
         {places ? (
           <ul className="flex flex-wrap gap-1.5" aria-label={`Rules that use ${name}`}>
-            {places.map(({ feature, environment }) => {
-              const path = `features/${encodeURIComponent(feature)}`;
+            {places.map(({ feature, segment = '', environment }) => {
+              const path =
+                feature === undefined
+                  ? segmentPath(segment)
+                  : `features/${encodeURIComponent(feature)}`;
+              const name = feature ?? `segment ${segment}`;
               return (
-                <li key={`${feature} ${environment}`} className="max-w-full">
+                <li key={`${name} ${environment}`} className="max-w-full">
                   <Badge
                     variant="outline"
                     className="max-w-full"
@@ -134,7 +142,7 @@ function Attribute({
                     }
                   >
                     <span className="truncate">
-                      {feature} {environment === null ? 'as a lab' : `in ${environment}`}
+                      {name} {environment === null ? 'as a lab' : `in ${placeName(environment)}`}
                     </span>
                   </Badge>
                 </li>

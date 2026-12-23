@@ -21,13 +21,23 @@ import { type SubmitEvent, useState } from 'react';
 import { Session, useLoad } from './api.ts';
 import { toCsv } from './csv.ts';
 import { download, Nothing, Problem, Show, useAction } from './kit.tsx';
+import { sayMembers } from './members.tsx';
 import { WithProject } from './overview.tsx';
 import { readTime, time } from './policy.ts';
 import { useDefinitions } from './project.tsx';
 import { scopeHref, useScope } from './scope.tsx';
-import { controlActions, sayAction } from './words.ts';
+import { controlActions, memberFailures, placeName, SHARED, sayAction } from './words.ts';
 
-type Entry = AuditEntry & { readonly id: number };
+/** What only this server records. */
+interface Members {
+  readonly segment?: string;
+  readonly count?: number;
+  readonly added?: number;
+  readonly removed?: number;
+  /** Everybody whose changes were applied together. */
+  readonly senders?: readonly string[];
+}
+type Entry = AuditEntry & Members & { readonly id: number };
 interface Page {
   readonly entries: readonly Entry[];
   /** Where the next page starts. The server also stops after looking at many entries. */
@@ -35,10 +45,11 @@ interface Page {
 }
 type Filters = Readonly<Record<string, string>>;
 
-const sayEntry = (entry: AuditEntry) =>
+const sayEntry = (entry: Entry) =>
   [
     sayAction(entry.action),
     entry.feature,
+    entry.segment,
     entry.draftId?.slice(0, 8),
     entry.rollbackOf && `to revision ${entry.rollbackOf}`,
   ]
@@ -51,6 +62,7 @@ const featuresOf = (entry: AuditEntry) =>
 const columns = [
   ...['Time', 'Person', 'Action', 'Features', 'Environment', 'Tenant', 'Reason', 'Outcome'],
   ...['Revision', 'Change request', 'Position', 'Hash'],
+  ...['Segment', 'Members', 'Added', 'Removed'],
 ];
 const row = (entry: Entry) => [
   new Date(entry.atMs).toISOString(),
@@ -65,6 +77,10 @@ const row = (entry: Entry) => [
   entry.draftId,
   entry.seq,
   entry.hash,
+  entry.segment,
+  entry.count,
+  entry.added,
+  entry.removed,
 ];
 
 function useAudit(project: string, filters: Filters) {
@@ -119,7 +135,15 @@ function Entries({
                           <span className="text-destructive"> It failed.</span>
                         )}
                       </p>
-                      {entry.reason && <p>{entry.reason}</p>}
+                      {entry.reason && (
+                        <p>{(entry.segment && memberFailures[entry.reason]) ?? entry.reason}</p>
+                      )}
+                      {entry.count !== undefined && (
+                        <p>
+                          {sayMembers(entry.count)}, {entry.added} added and {entry.removed} removed
+                          {entry.senders && `, sent by ${entry.senders.join(' and ')}`}
+                        </p>
+                      )}
                       <Muted>
                         {places && (
                           <>
@@ -134,7 +158,7 @@ function Entries({
                                 'history',
                               )}
                             >
-                              {[entry.scope.tenantId, entry.scope.environment]
+                              {[entry.scope.tenantId, placeName(entry.scope.environment)]
                                 .filter(Boolean)
                                 .join(' in ')}
                             </RouterLink>
@@ -227,7 +251,7 @@ function Log({
   /** Filters that nobody can change. */
   place?: Filters;
   /** To choose from, in the log of a project. */
-  environments?: readonly string[];
+  environments?: readonly (string | readonly [string, string])[];
   tenants?: readonly string[];
   features: readonly string[];
   /** Another one loads the entries again. */
@@ -368,12 +392,15 @@ export function ProjectAudit() {
         Audit log
       </PageHeader>
       <WithProject>
-        {({ environments, tenants }) => (
+        {({ environments, tenants, sharedSegments }) => (
           <Log
             key={name}
             project={name}
             name={name}
-            environments={environments.map((one) => one.name)}
+            environments={[
+              ...environments.map((one) => one.name),
+              ...(sharedSegments ? [[SHARED, 'Shared segments'] as const] : []),
+            ]}
             tenants={tenants}
             features={Object.keys(loaded.value?.definitions.features ?? {})}
           />

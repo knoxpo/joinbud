@@ -34,17 +34,20 @@ import { condition, When } from './condition.tsx';
 import { AboutFields, nameOf, readAbout } from './drafts.tsx';
 import { kinds, Rollout, useStale } from './features.tsx';
 import { Ask, Form, Problem, reading, useForm } from './kit.tsx';
-import { KnownValues, useLoadKnown } from './known.ts';
+import { KnownValues, SegmentNames, useLoadKnown } from './known.ts';
 import { navigate } from './navigate.ts';
 import {
   type ControlPolicy,
   describe,
+  hasList,
   newRule,
+  own,
   type PolicyForm,
   policyForm,
   readJson,
   readPolicy,
   readTime,
+  type Segments,
   say,
   summarize,
   time,
@@ -289,6 +292,8 @@ interface EditorProps {
   readonly feature: string;
   readonly definition: FeatureDefinition;
   readonly policy: ControlPolicy;
+  /** Segments that are only in the change request. */
+  readonly proposed?: Segments | undefined;
   readonly submit: string;
   readonly save: (policy: ControlPolicy) => Promise<unknown>;
   /** Inputs about the change itself. */
@@ -296,9 +301,14 @@ interface EditorProps {
 }
 
 function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
-  const { feature, definition, submit, save, children } = props;
-  const { manifest, tenant } = useScope();
+  const { feature, definition, proposed, submit, save, children } = props;
+  const { manifest, tenant, segments } = useScope();
   const known = useLoadKnown();
+  // Everybody could read who is in a list, so a public feature cannot use one.
+  const all = { ...segments, ...proposed };
+  const usable = Object.keys(all).filter(
+    (name) => definition.visibility !== 'client-resolved' || !hasList(all, name),
+  );
   const model = useForm(() =>
     form({
       structure,
@@ -331,70 +341,76 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
         ];
   return (
     <KnownValues value={known}>
-      <Form model={model} submit={submit} save={save}>
-        <SelectField node={fields.everyone} label="Who gets what" options={choices} />
-        {same && <Value definition={definition} node={fields.value} />}
-        {tenant === undefined && (
-          <>
-            {same && rules.length > 0 && (
+      <SegmentNames value={usable}>
+        <Form model={model} submit={submit} save={save}>
+          <SelectField node={fields.everyone} label="Who gets what" options={choices} />
+          {same && <Value definition={definition} node={fields.value} />}
+          {tenant === undefined && (
+            <>
+              {same && rules.length > 0 && (
+                <Muted>
+                  The rules below are kept, but have no effect while everyone gets one value.
+                </Muted>
+              )}
+              <ol className="flex flex-col gap-4 empty:hidden" aria-label="Rules">
+                {rules.map((node, index) => (
+                  <RuleEditor
+                    key={node.id}
+                    {...{ definition, feature, node, index }}
+                    rules={fields.rules}
+                  />
+                ))}
+              </ol>
+              <Button
+                variant="outline"
+                className="self-start"
+                onClick={() =>
+                  fields.rules.add(
+                    newRule(
+                      definition,
+                      fields.rules.value.peek().map(({ id }) => id),
+                    ),
+                    { source: 'user' },
+                  )
+                }
+              >
+                <PlusIcon />
+                Add rule
+              </Button>
               <Muted>
-                The rules below are kept, but have no effect while everyone gets one value.
+                The first rule that gives somebody a value wins.
+                {usable.length < Object.keys(all).length &&
+                  ' Segments with a list of people are not offered, because applications decide this feature by themselves and everybody can read its rules.'}
               </Muted>
-            )}
-            <ol className="flex flex-col gap-4 empty:hidden" aria-label="Rules">
-              {rules.map((node, index) => (
-                <RuleEditor
-                  key={node.id}
-                  {...{ definition, feature, node, index }}
-                  rules={fields.rules}
-                />
-              ))}
-            </ol>
-            <Button
-              variant="outline"
-              className="self-start"
-              onClick={() =>
-                fields.rules.add(
-                  newRule(
-                    definition,
-                    fields.rules.value.peek().map(({ id }) => id),
-                  ),
-                  { source: 'user' },
-                )
-              }
-            >
-              <PlusIcon />
-              Add rule
-            </Button>
-            <Muted>The first rule that gives somebody a value wins.</Muted>
-            <Disclosure title="Limits for the whole feature">
-              <FieldGroup>
-                <When
-                  attributes={manifest.attributes}
-                  node={fields.eligibility}
-                  legend="Only available if"
-                />
-                <When
-                  attributes={manifest.attributes}
-                  node={fields.entitlement}
-                  legend="Needs an entitlement, so an application can offer an upgrade"
-                />
-                <FieldGrid>
-                  <DateTimeField node={fields.start} label="Available from" />
-                  <DateTimeField node={fields.end} label="Available until" />
-                </FieldGrid>
-                <SelectField
-                  node={fields.lifecycle}
-                  label="Stage"
-                  options={[['', 'As stated for the feature'], ...stages]}
-                  hint="Only a description. It changes no decision."
-                />
-              </FieldGroup>
-            </Disclosure>
-          </>
-        )}
-        {children}
-      </Form>
+              <Disclosure title="Limits for the whole feature">
+                <FieldGroup>
+                  <When
+                    attributes={manifest.attributes}
+                    node={fields.eligibility}
+                    legend="Only available if"
+                  />
+                  <When
+                    attributes={manifest.attributes}
+                    node={fields.entitlement}
+                    legend="Needs an entitlement, so an application can offer an upgrade"
+                  />
+                  <FieldGrid>
+                    <DateTimeField node={fields.start} label="Available from" />
+                    <DateTimeField node={fields.end} label="Available until" />
+                  </FieldGrid>
+                  <SelectField
+                    node={fields.lifecycle}
+                    label="Stage"
+                    options={[['', 'As stated for the feature'], ...stages]}
+                    hint="Only a description. It changes no decision."
+                  />
+                </FieldGroup>
+              </Disclosure>
+            </>
+          )}
+          {children}
+        </Form>
+      </SegmentNames>
     </KnownValues>
   );
 }
@@ -422,9 +438,6 @@ function JsonEditor({ policy, submit, save, children }: EditorProps) {
     </Form>
   );
 }
-
-export const own = <T,>(map: { readonly [key: string]: T }, key: string) =>
-  Object.hasOwn(map, key) ? map[key] : undefined;
 
 function KillSwitch({ feature }: { feature: string }) {
   const { client, kills, can, reload, tenant, environment } = useScope();
@@ -521,6 +534,7 @@ function PolicySection({
     feature,
     definition,
     policy,
+    proposed: draft?.segments,
     save,
     submit: draft
       ? 'Save in the change request'

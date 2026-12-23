@@ -1,13 +1,13 @@
 // Values that a project already uses, to suggest them where somebody types one.
-import type { FeatureManifest } from '@joinbud/gate';
+import type { FeatureManifest, SegmentMap } from '@joinbud/gate';
 import type { PolicyMap } from '@joinbud/gate/analysis';
 import { useInject, useSignalValue } from '@joinbud/react';
 import { useRoute } from '@joinbud/react/router';
 import { createContext, useContext } from 'react';
 import { Projects, Session, useLoad } from './api.ts';
-import { orNothing } from './scope.tsx';
 import type { SavedTest } from './trial.ts';
 import { unlessDenied } from './usage.tsx';
+import { orNothing } from './words.ts';
 
 /** Values by the attribute they belong to, such as `plan` or `channel`. */
 export type Known = Readonly<Record<string, readonly string[]>>;
@@ -16,7 +16,7 @@ export type Known = Readonly<Record<string, readonly string[]>>;
 export function knownValues(
   start: Known,
   manifests: readonly FeatureManifest[],
-  policies: readonly PolicyMap[],
+  policies: readonly (PolicyMap | SegmentMap)[],
   people: readonly Pick<SavedTest, 'context'>[],
 ): Known {
   const known = new Map(Object.entries(start).map(([name, values]) => [name, new Set(values)]));
@@ -53,6 +53,9 @@ export function knownValues(
   );
 }
 
+/** Names of the segments that conditions of a form can use. */
+export const SegmentNames = createContext<readonly string[]>([]);
+
 export const KnownValues = createContext<Known>({});
 export const useKnown = () => useContext(KnownValues);
 
@@ -77,7 +80,8 @@ export function useLoadKnown(): Known {
             session.send<SavedTest[]>('GET', `/admin/${path.map(encodeURIComponent).join('/')}`),
           ]);
           const newest = config && (await client.revision(config.revision));
-          return { manifest, content: newest?.content ?? {}, tests };
+          const segments = config && 'segments' in config ? (config.segments ?? {}) : {};
+          return { manifest, content: newest?.content ?? {}, segments, tests };
         };
         return load().catch(unlessDenied);
       }),
@@ -86,7 +90,7 @@ export function useLoadKnown(): Known {
     return knownValues(
       { environment: environments, tenantId: tenants },
       read.map(({ manifest }) => manifest),
-      read.map(({ content }) => content),
+      read.flatMap(({ content, segments }) => [content, segments]),
       read.flatMap(({ tests }) => tests),
     );
   });

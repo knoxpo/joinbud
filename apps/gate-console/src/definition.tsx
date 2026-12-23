@@ -14,7 +14,7 @@ import { Disclosure, FieldGrid, Muted, PageHeader, Section } from '@joinbud/ui/p
 import { SuggestField, TagsField } from '@joinbud/ui/suggest';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { condition, When } from './condition.tsx';
-import { own, stages } from './feature.tsx';
+import { stages } from './feature.tsx';
 import { Ask, Create, Form, need, Problem, reading, Show, useForm } from './kit.tsx';
 import { KnownValues, useKnown, useLoadKnown } from './known.ts';
 import { navigate } from './navigate.ts';
@@ -23,6 +23,7 @@ import {
   type ConditionForm,
   conditionForm,
   InputError,
+  own,
   readCondition,
   readJson,
   readNumber,

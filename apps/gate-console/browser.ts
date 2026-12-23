@@ -792,6 +792,161 @@ try {
     .waitFor();
   await look(ann, 'compare-people');
 
+  // A list of people from a file. Its members are not in the review, but can be looked at there.
+  await scopePage(ann, 'development', 'Segments');
+  await title(ann, 'Segments in development');
+  await look(ann, 'segments-empty');
+  await panel(ann, 'New segment');
+  await ann.getByText('This is the first segment here.').waitFor();
+  await ann.getByLabel('Name', { exact: true }).fill('beta testers');
+  await choose(ann, 'Who is in it', 'A list of ids');
+  await button(ann, 'Save as a change request').click();
+  await ann.getByText('Use letters, digits, - and _, without spaces.').waitFor();
+  await ann.getByLabel('Name', { exact: true }).fill('beta-testers');
+  await ann.getByLabel('Description (optional)').fill('Signed up for early access');
+  await button(ann, 'Members now (optional)').click();
+  const csv = (name: string, text: string) => ({
+    name,
+    mimeType: 'text/csv',
+    buffer: Buffer.from(text),
+  });
+  const people = 'email;user\na@example.com;customer-1\nb@example.com;customer-2\n';
+  await ann.getByLabel('CSV file').setInputFiles(csv('beta.csv', people));
+  await choose(ann, 'Column with the ids', 'user');
+  await ann.getByText('2 ids, such as customer-1, customer-2').waitFor();
+  await look(ann, 'new-segment');
+  await button(ann, 'Save as a change request').click();
+  await title(ann, 'Add segment beta-testers');
+  await ann.getByText('2 members, before 0. 2 added and 0 removed.').waitFor();
+  await button(ann, 'Show the members of beta-testers').click();
+  await ann
+    .getByRole('list', { name: 'Members of beta-testers' })
+    .getByText('customer-2')
+    .waitFor();
+  await look(ann, 'segment-request');
+  await decide(ann, 'Publish', 'Early access starts');
+  await title(ann, 'History of development');
+  await button(ann, 'Changes').first().click();
+  await ann.getByRole('list', { name: 'Segments that change' }).getByText('2 members').waitFor();
+  await look(ann, 'segment-history');
+
+  // A segment by rules, which uses the list, and a feature that uses it.
+  await sidebar(ann).getByRole('link', { name: 'Segments' }).click();
+  await panel(ann, 'New segment');
+  await ann.getByLabel('Name', { exact: true }).fill('early');
+  await button(ann, 'Add condition').click();
+  await choose(ann, 'Attribute', 'in segment');
+  await choose(ann, 'Segment', 'beta-testers');
+  await button(ann, 'Add condition').click();
+  await choose(ann, 'Combine', 'One condition is enough');
+  await ann.getByLabel('Attribute', { exact: true }).last().click();
+  await ann.getByRole('option', { name: 'plan', exact: true }).click();
+  await ann.getByLabel('Value', { exact: true }).fill('team');
+  await look(ann, 'new-rule-segment');
+  await button(ann, 'Save as a change request').click();
+  await title(ann, 'Add segment early');
+  await decide(ann, 'Publish', 'One name for both');
+  await title(ann, 'History of development');
+  await sidebar(ann).getByRole('link', { name: 'Features' }).click();
+  // Everybody can read the rules of this one, so it cannot use a list, also not through a segment.
+  await link(ann, 'checkout.express').click();
+  await button(ann, 'Add rule').click();
+  await ann.getByText('Segments with a list of people are not offered').waitFor();
+  await sidebar(ann).getByRole('link', { name: 'Features' }).click();
+  await link(ann, 'search.new').click();
+  await title(ann, 'search.new');
+  await button(ann, 'Add rule').click();
+  const rule = ann.getByRole('list', { name: 'Rules' }).getByRole('listitem').last();
+  await rule.getByLabel('Percent', { exact: true }).fill('100');
+  await rule.getByRole('button', { name: 'Add condition' }).click();
+  await choose(ann, 'Attribute', 'in segment', rule);
+  await choose(ann, 'Segment', 'early', rule);
+  await look(ann, 'segment-rule');
+  await button(ann, 'Save as a change request').click();
+  await ann.getByText('in segment “early”').first().waitFor();
+  await decide(ann, 'Publish', 'For early access');
+  await title(ann, 'History of development');
+
+  // Members change at once, and a segment in use stays.
+  await sidebar(ann).getByRole('link', { name: 'Segments' }).click();
+  await look(ann, 'segments');
+  await link(ann, 'beta-testers').click();
+  await title(ann, 'beta-testers');
+  await ann.getByLabel('Or type ids').fill('customer-3\ncustomer-1');
+  await ann.getByText('1 new, 0 removed, 3 members after that.').waitFor();
+  await button(ann, 'Change members').click();
+  await ann.getByText('Done. 3 members now, 1 added and 0 removed.').waitFor();
+  await ann.getByRole('list', { name: 'Members' }).getByText('customer-3').waitFor();
+  await button(ann, 'Keep it up to date from another tool').click();
+  await look(ann, 'segment');
+  await button(ann, 'Remove').click();
+  const removing = ann.getByRole('dialog');
+  await removing.getByText('Rules still use this segment').waitFor();
+  await removing.getByRole('button', { name: 'Remove' }).click();
+  await removing.getByText('It is still used.').waitFor();
+  await ann.keyboard.press('Escape');
+  await sidebar(ann).getByRole('link', { name: 'Audit log' }).click();
+  await ann.getByText('3 members, 1 added and 0 removed').waitFor();
+  await ann.goto(testing);
+  await ann.getByLabel('User', { exact: true }).fill('customer-3');
+  await button(ann, 'Try').first().click();
+  await got
+    .filter({ has: link(ann, 'search.new') })
+    .getByText('(in the share of a rule)')
+    .waitFor();
+
+  // Another environment lacks them. A copy brings what its rules need.
+  await sidebar(ann).getByRole('link', { name: 'Compare' }).click();
+  await ann.getByRole('heading', { name: '2 segments that differ' }).waitFor();
+  await look(ann, 'compare-segments');
+  await button(ann, 'Copy search.new to production').click();
+  await title(ann, 'Copy search.new from development');
+  const come = ann.getByRole('list', { name: 'Segments that change' });
+  await come.getByText('3 members, before 0.').waitFor();
+  await come.getByRole('link', { name: 'Segment early' }).waitFor();
+  await decide(ann, 'Close');
+  await title(ann, 'Change requests');
+
+  // Segments that all environments of a project share.
+  await link(ann, 'JoinBud Gate').click();
+  await panel(ann, 'New project');
+  await ann.getByLabel('Name', { exact: true }).fill('mobile');
+  await button(ann, 'Create project').click();
+  await title(ann, 'mobile');
+  await link(ann, 'Settings').click();
+  await choose(ann, 'Where segments belong', 'In the project, so all environments share them');
+  await sidebar(ann).getByRole('link', { name: 'Segments' }).waitFor();
+  await ann
+    .getByRole('list', { name: 'Reviews' })
+    .getByText('shared segments', { exact: true })
+    .waitFor();
+  await look(ann, 'segment-settings');
+  await sidebar(ann).getByRole('link', { name: 'Segments' }).click();
+  await title(ann, 'Shared segments');
+  await panel(ann, 'New segment');
+  await ann.getByLabel('Name', { exact: true }).fill('staff');
+  await choose(ann, 'Who is in it', 'A list of ids');
+  await button(ann, 'Save as a change request').click();
+  await title(ann, 'Add segment staff');
+  await ann.getByText('0 of 1 needed approvals.').waitFor();
+  await look(ann, 'shared-request');
+  await sidebar(ann).getByRole('link', { name: 'Back to mobile' }).click();
+  await title(ann, 'mobile');
+  await link(ann, 'Environments').click();
+  await main(ann).getByRole('link', { name: 'development' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Segments' }).click();
+  await title(ann, 'Segments in development');
+  await link(ann, 'Change shared segments').click();
+  await title(ann, 'Shared segments');
+  await sidebar(ann).getByRole('link', { name: 'History' }).click();
+  await title(ann, 'History of shared segments');
+  await link(ann, 'JoinBud Gate').click();
+  await ann
+    .getByRole('list', { name: 'Environments of shop' })
+    .getByRole('link', { name: 'development' })
+    .click();
+  await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
+
   // Which features can go, and which are meant to stay.
   await sidebar(ann).getByRole('link', { name: 'Lifecycle' }).click();
   await title(ann, 'Lifecycle');
@@ -822,7 +977,7 @@ try {
   await button(ann, 'Export CSV').click();
   const saved = (await readFile(await (await table).path(), 'utf8')).split('\r\n');
   assert.equal(saved.length, 3, 'a heading, one entry and the end');
-  assert.match(saved[1] ?? '', /,ann,emergency\.kill,checkout\.express,production,/);
+  assert.match(saved[1] ?? '', /,"ann","emergency\.kill","checkout\.express","production",/);
   await scopePage(ann, 'development');
   await choose(ann, 'Switch environment', 'production');
   await title(ann, 'Features in production');

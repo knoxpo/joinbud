@@ -6,13 +6,15 @@ import { FieldLegend, FieldSet } from '@joinbud/ui/field';
 import { AreaField, SelectField } from '@joinbud/ui/form-fields';
 import { SuggestField, TagsField } from '@joinbud/ui/suggest';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { useKnown } from './known.ts';
+import { useContext } from 'react';
+import { SegmentNames, useKnown } from './known.ts';
 import {
   type Attributes,
   attributeNames,
   attributesOf,
   operators,
   operatorsFor,
+  segmentChoice,
 } from './policy.ts';
 
 const text = () => field<string>();
@@ -28,10 +30,12 @@ export const condition = group({ mode: text(), items: array(comparison), json: t
 function Comparison({
   node,
   attributes,
+  segments,
   remove,
 }: {
   node: NodeFor<typeof comparison>;
   attributes: Attributes;
+  segments: readonly string[];
   remove: () => void;
 }) {
   const { attribute, op, value, values, negate } = node.fields;
@@ -40,6 +44,7 @@ function Comparison({
   const type = attributes[name];
   const all = useKnown();
   const known = Object.hasOwn(all, name) ? all[name] : undefined;
+  const inSegment = name === segmentChoice;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] items-end gap-3 rounded-lg bg-muted/50 p-3">
       <SelectField
@@ -53,16 +58,24 @@ function Comparison({
       <SelectField
         node={attribute}
         label="Attribute"
-        options={attributesOf(attributes).map((key) => [key, attributeNames[key] ?? key] as const)}
+        options={[
+          ...(segments.length || inSegment ? [[segmentChoice, 'in segment'] as const] : []),
+          ...attributesOf(attributes).map((key) => [key, attributeNames[key] ?? key] as const),
+        ]}
       />
-      <SelectField
-        node={op}
-        label="Comparison"
-        options={[...new Set([...operatorsFor(attributes, name), operator])].map(
-          (key) => [key, operators[key] ?? key] as const,
-        )}
-      />
-      {operator !== 'exists' &&
+      {inSegment ? (
+        <SelectField node={value} label="Segment" options={[['', 'Choose'], ...segments]} />
+      ) : (
+        <SelectField
+          node={op}
+          label="Comparison"
+          options={[...new Set([...operatorsFor(attributes, name), operator])].map(
+            (key) => [key, operators[key] ?? key] as const,
+          )}
+        />
+      )}
+      {!inSegment &&
+        operator !== 'exists' &&
         (type === 'boolean' ? (
           <SelectField
             node={value}
@@ -101,6 +114,7 @@ export function When({
   legend: string;
   attributes: Attributes;
 }) {
+  const segments = useContext(SegmentNames);
   const mode = useSignalValue(node.fields.mode.value);
   const items = useSignalValue(node.fields.items.controls);
   const add = () =>
@@ -134,6 +148,7 @@ export function When({
               key={item.id}
               node={item}
               attributes={attributes}
+              segments={segments}
               remove={() => node.fields.items.remove(item.id, { source: 'user' })}
             />
           ))}
