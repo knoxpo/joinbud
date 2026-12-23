@@ -107,6 +107,23 @@ const deltaPieces: Array<[string, string, string]> = [
   ['Bindings', '/docs/delta/react', 'React, Preact, Vue and Angular'],
 ];
 
+/** What JoinBud Features covers, for the Features module panel. */
+const featurePieces: Array<[string, string, string]> = [
+  ['Definitions', '/docs/features/definitions', 'Boolean, text, number, JSON and variant features'],
+  ['Targeting', '/docs/features/targeting', 'Conditions, percentage rollouts and time windows'],
+  ['Labs', '/docs/features/labs', 'Features that users switch on for themselves'],
+  ['Delivery', '/docs/features/providers', 'Remote configuration with retries and a cache'],
+  ['Governance', '/docs/features/control-plane', 'Review, audit log, rollback and kill switches'],
+  ['Bindings', '/docs/features/react', 'React, Angular, Vue, Svelte, Delta and OpenFeature'],
+];
+
+/** The order of a decision, shortened from docs/features/how-it-works. */
+const featureSteps: Array<[string, string]> = [
+  ['Is it denied?', 'A kill switch, the time window, eligibility or the tenant can rule it out.'],
+  ['Which source has a value?', 'Policy first, then the tenant, the user, the rules, the default.'],
+  ['Do the other features allow it?', 'Prerequisites must hold, and a group has one winner.'],
+];
+
 /** Joinbud Native, Electron and Tauri, from each project's documented architecture. */
 const stacks = ['Joinbud Native', 'Electron', 'Tauri'];
 
@@ -229,6 +246,7 @@ const apis = [
   ['workspace', '/docs/examples/workspace-zed', '/docs/workspaces', 'Workspaces'],
   ['windows', '/docs/examples/native-windows', '/docs/native', 'Native windows'],
   ['compute', '/docs/examples/compute-resource', '/docs/compute', 'Rust compute'],
+  ['features', '/docs/examples/features-quick-start', '/docs/features', 'Feature flags'],
 ] as const;
 
 const highlights: Array<[string, string]> = [
@@ -505,6 +523,26 @@ const deltaLayers: Array<[layer: string, packages: string[], note: string]> = [
   ['Kernel', ['delta'], 'signal · computed · effect · scope'],
 ];
 
+/** The Features packages as layers, the same way. */
+const featureLayers: Array<[layer: string, packages: string[], note: string]> = [
+  ['Tools', ['features-admin', 'features-cli'], 'Console and command line'],
+  ['Server', ['features-server'], 'Request decisions, control plane'],
+  [
+    'Bindings',
+    [
+      'features-react',
+      'features-angular',
+      'features-vue',
+      'features-svelte',
+      'features-delta',
+      'features-joinbud',
+      'features-openfeature',
+    ],
+    'Hooks, signals, refs, stores',
+  ],
+  ['Engine', ['features'], 'definitions · rules · scopes'],
+];
+
 function FrameworkLayers() {
   return (
     <Layers
@@ -518,6 +556,12 @@ function FrameworkLayers() {
 function DeltaLayers() {
   return (
     <Layers layers={deltaLayers} footer="no dependencies, inspected by @joinbud/delta/devtools" />
+  );
+}
+
+function FeatureLayers() {
+  return (
+    <Layers layers={featureLayers} footer="the engine has no dependencies, the rest is optional" />
   );
 }
 
@@ -567,6 +611,32 @@ function Layers({
         <span className="h-px flex-1 bg-fd-border" />
       </p>
     </figure>
+  );
+}
+
+/** What a module holds, each part linked to its guide. */
+function Pieces({ pieces }: { pieces: Array<[string, string, string]> }) {
+  return (
+    <ul className="mt-4 divide-y text-sm">
+      {pieces.map(([name, href, description]) => (
+        <li key={name}>
+          <Link
+            to={href}
+            className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
+          >
+            <span className="font-medium group-hover:text-fd-primary sm:w-32 sm:shrink-0">
+              {name}
+            </span>
+            <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
+              {description}
+            </span>
+            <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
+              →
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -729,26 +799,7 @@ const modules: Module[] = [
     panel: (
       <>
         <p className="text-sm font-semibold">What it holds</p>
-        <ul className="mt-4 divide-y text-sm">
-          {deltaPieces.map(([name, href, description]) => (
-            <li key={name}>
-              <Link
-                to={href}
-                className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
-              >
-                <span className="font-medium group-hover:text-fd-primary sm:w-32 sm:shrink-0">
-                  {name}
-                </span>
-                <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
-                  {description}
-                </span>
-                <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
-                  →
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Pieces pieces={deltaPieces} />
         <p className="mt-8 border-t pt-6 text-sm font-semibold">
           One changed row in 100,000, time per update
         </p>
@@ -814,6 +865,47 @@ const modules: Module[] = [
             className="underline underline-offset-2 hover:text-fd-foreground"
           >
             performance page
+          </Link>
+          .
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'features',
+    name: 'Features',
+    tone: '#f59e0b',
+    tagline: 'Feature flags and rollouts for any app',
+    body: 'Typed feature flags that decide the same way in the browser, on the server and in tests. Target people, roll out by percentage, let users opt in and switch a feature off without a deployment. The engine has no dependencies and needs no server.',
+    terminal: ['npm i @joinbud/features', 'npm i @joinbud/features-react'],
+    docs: ['Features docs', '/docs/features'],
+    aside: <FeatureLayers />,
+    panel: (
+      <>
+        <p className="text-sm font-semibold">What it holds</p>
+        <Pieces pieces={featurePieces} />
+        <p className="mt-8 border-t pt-6 text-sm font-semibold">How a feature gets its value</p>
+        <p className="mt-1 text-xs text-fd-muted-foreground">
+          The same inputs always give the same decision, and every decision carries its reason.
+        </p>
+        <ol className="mt-4 divide-y text-sm">
+          {featureSteps.map(([name, description], index) => (
+            <li key={name} className="flex gap-4 py-2.5">
+              <span className="font-mono text-xs leading-5 text-fd-primary">{index + 1}</span>
+              <span>
+                <span className="block font-medium">{name}</span>
+                <span className="block text-fd-muted-foreground">{description}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 text-xs text-fd-muted-foreground">
+          A flag in a browser is not an access control: the server still authorizes every operation.{' '}
+          <Link
+            to="/docs/features/how-it-works"
+            className="underline underline-offset-2 hover:text-fd-foreground"
+          >
+            Read the full order
           </Link>
           .
         </p>
@@ -901,7 +993,7 @@ const modules: Module[] = [
 ];
 
 /**
- * All five modules stacked, with a sticky index on wide screens that follows the scroll: the
+ * All modules stacked, with a sticky index on wide screens that follows the scroll: the
  * module crossing the middle of the viewport is the one highlighted.
  */
 function ModuleSwitcher() {
@@ -1128,6 +1220,7 @@ const footerColumns: Array<[string, Array<[string, string]>]> = [
       ['CLI', '/docs/cli'],
       ['Native', '/docs/native'],
       ['Delta', '/docs/delta'],
+      ['Features', '/docs/features'],
       ['Plugins', '/docs/plugins'],
       ['Editors', '/docs/editors'],
     ],
@@ -1363,8 +1456,8 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-24">
-          <SectionTitle aside="Each module stands on its own. Add Delta to an existing React app, or let the CLI scaffold all of it.">
-            Five modules, one model.{' '}
+          <SectionTitle aside="Each module stands on its own. Add Delta or Features to an existing app, or let the CLI scaffold all of it.">
+            Six modules, one model.{' '}
             <span className="text-fd-muted-foreground">Adopt one, or all of them.</span>
           </SectionTitle>
           <ModuleSwitcher />

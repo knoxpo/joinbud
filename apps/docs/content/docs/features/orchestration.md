@@ -47,6 +47,30 @@ Nothing is loaded until the first `apply()` or, unless you switch manually, the 
 
 `dispose` runs once for every prepared instance, including one that is discarded because the selection changed again. So `prepare` must not have effects that `dispose` cannot undo.
 
+One change that the activation follows, when no step fails:
+
+```mermaid
+sequenceDiagram
+  participant F as feature
+  participant A as activation
+  participant O as old instance
+  participant N as new instance
+  F->>A: the decision changed
+  alt feature is unavailable
+    A->>O: deactivate and dispose at once
+    A->>N: load, prepare and activate the unavailable one, if given
+  else another value is selected
+    A->>N: load and prepare
+    Note over O: still active
+    alt selection is still the same
+      A->>O: deactivate, then dispose
+      A->>N: activate
+    else selection changed again
+      A->>N: dispose, then start again
+    end
+  end
+```
+
 | Situation                       | Result                                                              |
 | ------------------------------- | ------------------------------------------------------------------- |
 | Loading or `prepare` fails      | The old instance stays, if the feature still permits it             |

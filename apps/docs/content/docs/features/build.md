@@ -8,6 +8,19 @@ Keep the definitions and the fixed values in a module that both the application 
 
 ::example features-build#define
 
+The two uses of the fixed values:
+
+```mermaid
+flowchart TD
+  V[Definitions and fixed values] --> D[Build: replace the constants]
+  V --> E[Application: engine with static values]
+  D --> B[Bundler drops imports that cannot run]
+  B --> C[Is a constant left in the output?]
+  C -->|yes| F[Build fails]
+  C -->|no| O[Build passes]
+  E --> R[Policy cannot select another value]
+```
+
 Only Boolean and variant features can be fixed, because only they select implementations. A key cannot be fixed if another key continues it, such as `app` next to `app.home`.
 
 ## Write the comparison in front of the import

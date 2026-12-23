@@ -13,6 +13,8 @@ Use entry guards to keep pages behind sign-in or permissions, and to hide featur
 | `canActivateChild` | When any descendant enters, on each ancestor that has it | Sign-in for a whole area                      |
 | `canDeactivate`    | When the route leaves                                    | Unsaved drafts                                |
 
+To put a route behind a feature flag, use the guard from [JoinBud Features](../features/joinbud.md).
+
 Each field takes a list. Guards in a list run one after another, and the first one that does not allow stops the attempt. [The navigation lifecycle](navigation-lifecycle.md#from-a-click-to-the-rendered-page) shows where each kind runs.
 
 ## Entry guards

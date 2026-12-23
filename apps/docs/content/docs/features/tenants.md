@@ -6,6 +6,17 @@ In a product for many organizations, each one may switch features off or choose 
 
 The engine holds the definitions, one project configuration and any number of tenant configurations. A scope belongs to one context. If that context has a `tenantId`, the scope uses the project configuration and the configuration of that tenant, and no other.
 
+Which configurations three scopes of the same engine use:
+
+```mermaid
+flowchart TD
+  TA[Configuration of tenant alder] --> A[Scope with tenantId alder]
+  P[Project configuration] --> A
+  P --> N[Scope without a tenantId]
+  P --> B[Scope with tenantId birch]
+  TB[Configuration of tenant birch] --> B
+```
+
 ::example features-tenants#engine
 
 The definitions decide what tenants may do. With `authority.tenant: 'restrict'` a tenant can only deny. With `assign` it can also choose a value. Without either, a tenant configuration that denies or assigns the feature is refused.

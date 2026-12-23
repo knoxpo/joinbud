@@ -53,6 +53,7 @@ To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn
 | `@joinbud/compute`                   | Optional runtime for functions written in Rust: codecs, worker, native process   |
 | `@joinbud/features`                  | Typed feature flags, rollouts and Labs for any app, without dependencies         |
 | `@joinbud/features-server`           | Decisions for a page, and an optional control plane with review and audit        |
+| `@joinbud/features-*`                | Bindings for frameworks and OpenFeature, an admin console and a command line     |
 
 ## Editors
 

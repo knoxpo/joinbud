@@ -105,6 +105,10 @@ Forms, resources and the router are separate packages:
 
 ::pm add @joinbud/forms @joinbud/resource @joinbud/router
 
+Feature flags are optional. `@joinbud/features` has no dependencies and works with or without the other packages; its [installation page](features/installation.md) lists the additions for frameworks and servers:
+
+::pm add @joinbud/features
+
 The Vite plugin and the compiler are build tools, so add them as development dependencies:
 
 ::pm add -D @joinbud/vite @joinbud/compiler

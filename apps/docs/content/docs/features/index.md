@@ -56,3 +56,6 @@ Everything except the engine is optional.
 - [Quick start](quick-start.md): two features, from definition to a targeted rollout.
 - [How it works](how-it-works.md): the order in which a decision is made.
 - [Installation](installation.md): packages and requirements.
+- [Comparison](compared.md): next to LaunchDarkly, Unleash, Flagsmith and GrowthBook, and what it lacks.
+- [Agent guide](agents.md): the rules in short, written for coding agents.
+- [Performance](performance.md): what was measured, and how to repeat it.

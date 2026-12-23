@@ -41,7 +41,29 @@ On the next visit, pass what you stored to the scope: `features.scope(context, {
 
 ::example features-labs#choose
 
-It returns why a choice was refused:
+An accepted choice, with a save that succeeds and one that fails:
+
+```mermaid
+sequenceDiagram
+  participant P as page
+  participant C as choosePreference
+  participant S as scope
+  participant D as your save function
+  P->>C: choose true
+  C->>S: setPreference, in effect at once
+  Note over C,D: waits for earlier saves of this scope
+  C->>D: save this choice with those already stored
+  alt save succeeds
+    D-->>C: stored
+    C-->>P: ok
+  else save fails
+    D-->>C: error
+    C->>S: return to the last stored choice
+    C-->>P: throw the error
+  end
+```
+
+`choosePreference` returns why a choice was refused:
 
 | Code              | Meaning                                                                 |
 | ----------------- | ----------------------------------------------------------------------- |

@@ -92,7 +92,9 @@
             "features/index",
             "features/installation",
             "features/how-it-works",
-            "features/quick-start"
+            "features/quick-start",
+            "features/agents",
+            "features/compared"
           ]
         },
         {
@@ -136,7 +138,7 @@
         },
         {
           "title": "Reference",
-          "pages": ["features/security"]
+          "pages": ["features/security", "features/performance"]
         }
       ]
     },

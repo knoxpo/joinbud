@@ -42,6 +42,22 @@ try {
       .waitFor();
     // The playground's code listing is highlighted.
     assert.ok((await page.locator('#playground pre.jb-listing .jb-tok-keyword').count()) > 1);
+    // The home page presents every module of the docs, and each links to its guides.
+    for (const [name, href] of [
+      ['framework', '/docs'],
+      ['cli', '/docs/cli'],
+      ['native', '/docs/native'],
+      ['delta', '/docs/delta'],
+      ['features', '/docs/features'],
+      ['plugins', '/docs/plugins'],
+    ])
+      assert.equal(
+        await page
+          .getByRole('region', { name: `joinbud ${name}`, exact: true })
+          .getByRole('link', { name: /docs →$/ })
+          .getAttribute('href'),
+        href,
+      );
     // The install box has a tab per package manager, and copies the chosen command.
     const managers = page.getByRole('tablist', { name: 'Package manager' }).first();
     await managers.getByRole('tab', { name: 'Yarn' }).click();
@@ -164,7 +180,7 @@ try {
     assert.equal(widths.overflow, 'auto');
     assert.ok(widths.table > widths.frame, 'the wide table scrolls inside its frame');
     await phone.close();
-    // The Docs section has Framework, CLI, Native and Plugins modules, picked from a sidebar menu.
+    // The Docs section has a module per product, picked from a sidebar menu.
     await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
     await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();
     await sidebar.getByRole('button', { name: /^Framework/ }).click();

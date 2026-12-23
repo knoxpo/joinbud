@@ -47,6 +47,23 @@ A draft remembers the content revision it started from as `base`. `createDraft` 
 
 **An approval is for exact content.** The reviewer passes the digest of what they looked at. If the draft was edited in the meantime, the approval fails with `conflict`. Everybody who wrote part of a draft is an author, and no author can approve it. An approver can be the one who publishes. An approval stays valid when the reviewer loses the permission later. To withdraw it, save the draft again or archive it.
 
+A draft that needs one approval and is scheduled after it. Until it is published or archived, its `status` is `open`, and `archiveDraft` can close it at any point:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft: createDraft
+  Draft --> Approved: approve, by someone who is no author
+  Approved --> Draft: updateDraft
+  Approved --> Published: publish
+  Approved --> Scheduled: schedule
+  Scheduled --> Draft: updateDraft
+  Scheduled --> Approved: cancelled, or a check fails
+  Scheduled --> Published: runDue after its time, or publish
+  Draft --> Archived: archiveDraft
+  Published --> [*]
+  Archived --> [*]
+```
+
 `publish` takes the newest revision you know, and as an optional last argument the digest of the content you looked at. It creates a revision with the next number, which engines accept because it is larger. It fails when:
 
 | Code                | Cause                                                                                                                                                |

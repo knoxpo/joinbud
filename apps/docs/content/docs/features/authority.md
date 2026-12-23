@@ -71,6 +71,22 @@ A scope gets stored preferences when it is created, and `setPreference` changes 
 - A choice against a feature is stored even when something stronger currently decides.
 - The scope does not save anything. Storing choices is your task, or that of [Labs](labs.md).
 
+What `setPreference` checks for a defined feature, in this order. Clearing a choice with `undefined` needs no check:
+
+```mermaid
+flowchart TD
+  A[May users choose this value?] -->|no| B[invalid-value]
+  A -->|yes| C[May this user choose?]
+  C -->|no| D[not-permitted]
+  C -->|yes| E[Is it the opt-out value?]
+  E -->|yes| S[Choice kept in the scope]
+  E -->|no| F[Is the feature available with the choice?]
+  F -->|no| G[unavailable]
+  F -->|yes| H[Is the choice the value in effect?]
+  H -->|no| I[overruled]
+  H -->|yes| S
+```
+
 Only Boolean and variant features can have preferences. `labs` on a definition limits who may choose and which variants they may choose.
 
 ## Authority is not authorization

@@ -20,6 +20,25 @@ When a server renders a page, the browser should start with the same decisions, 
 
 ## One engine, one scope per request
 
+One page, from the request to the next navigation:
+
+```mermaid
+sequenceDiagram
+  participant B as browser
+  participant S as server
+  participant E as engine
+  B->>S: request the page
+  S->>S: verify the session
+  S->>E: scope(context, pinned)
+  E-->>S: scope of this request
+  S->>S: projectFeatures, public decisions only
+  S-->>B: HTML with the projection
+  B->>B: hydrateFeatures, then the first render
+  B->>S: after a navigation, fetch a projection
+  S-->>B: newer projection
+  B->>B: update, listeners of changed features are called
+```
+
 ::example features-hydration#engine
 
 Load its configuration before you answer requests, for example with [`connect`](providers.md). Until then, features have only what their definitions say.

@@ -34,6 +34,20 @@ A browser must get only [public configuration](server.md#client-configuration). 
 | `stale`        | Only a stored configuration is in effect, nothing was confirmed for `staleAfterMs`, or the configuration has expired |
 | `closed`       | `close()` was called                                                                                                 |
 
+The usual changes between these states. `close()` leads to `closed` from every state:
+
+```mermaid
+stateDiagram-v2
+  [*] --> initializing: connect
+  initializing --> ready: provider delivers a configuration
+  initializing --> stale: only the cache has one
+  ready --> degraded: sync fails, or a newer revision is known
+  degraded --> ready: sync gives the newest known revision
+  ready --> stale: staleAfterMs or expiry passes
+  degraded --> stale: staleAfterMs or expiry passes
+  stale --> ready: provider confirms or delivers one that has not expired
+```
+
 `problem` says what is wrong:
 
 | Code             | Meaning                                                        |

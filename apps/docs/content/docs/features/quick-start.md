@@ -56,5 +56,6 @@ Dispose a scope when its user or request is gone. After that, reading a feature 
 - [Definitions](definitions.md): all kinds of features, and features that depend on each other.
 - [Targeting](targeting.md): conditions, rollouts and time windows.
 - Read features in [React](react.md), [Angular](angular.md), [Vue](vue.md) or [Svelte](svelte.md).
+- [Agent guide](agents.md): the same rules, written for coding agents.
 
 A flag decides what your application shows. It does not protect anything: the server still has to authorize the export itself.

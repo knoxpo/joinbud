@@ -85,6 +85,22 @@ To keep people on their value when weights change, store what they got and pass 
 
 `assignments` maps a rollout key to a value. A stored value counts while the rollout still offers it with a weight above 0. A holdout comes before it. Storing assignments, and recording who saw what, is up to you: the package has no experiment statistics.
 
+How a rule with a rollout is decided for one person:
+
+```mermaid
+flowchart TD
+  A[Do the rule's window and condition hold, if it has any?] -->|no| N[Next rule, or the default after the last]
+  A -->|yes| B[Does the context have the identity?]
+  B -->|no| N
+  B -->|yes| C[Is the person in the holdout?]
+  C -->|yes| N
+  C -->|no| D[Is there a stored value that is still offered?]
+  D -->|yes| V[This value]
+  D -->|no| E[Is the place inside a range of the rollout?]
+  E -->|yes| V
+  E -->|no| N
+```
+
 ## Time windows
 
 ::example features-targeting#window
