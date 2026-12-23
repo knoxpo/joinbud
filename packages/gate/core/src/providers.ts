@@ -2,6 +2,7 @@ import type { FeatureConfig, FeaturePolicy } from './config.js';
 import { any, checkShape, integer, listOf, recordOf, text } from './definitions.js';
 import { createDelivery } from './delivery.js';
 import type { Features } from './engine.js';
+import { type ConnectionHost, defaultHost } from './host.js';
 import { Check, copyJson, type Issue } from './json.js';
 import type { ApplyResult } from './project.js';
 import { parseJson } from './schema.js';
@@ -115,20 +116,7 @@ export interface ConnectionStatus {
   readonly problem?: ConnectionProblem;
 }
 
-/** Timers and clock of the host. */
-export interface ConnectionHost {
-  /** Current time in Unix milliseconds. */
-  now(): number;
-  /**
-   * Run something later.
-   * @param run - What to run.
-   * @param delayMs - Delay.
-   * @returns Cancels it.
-   */
-  schedule(run: () => void, delayMs: number): () => void;
-  /** Number from 0 up to 1, to spread clients out. */
-  random(): number;
-}
+export type { ConnectionHost };
 
 /** Settings of {@link connect}. */
 export interface ConnectionOptions {
@@ -181,20 +169,6 @@ export interface Connection {
 const longest = 2 ** 31 - 1;
 
 const behindProblem: ConnectionProblem = Object.freeze({ code: 'behind', issues: [] });
-
-interface Timers {
-  setTimeout(run: () => void, delayMs: number): unknown;
-  clearTimeout(timer: unknown): void;
-}
-const defaultHost: ConnectionHost = {
-  now: Date.now,
-  random: Math.random,
-  schedule(run, delayMs) {
-    const timers = globalThis as unknown as Timers;
-    const timer = timers.setTimeout(run, delayMs);
-    return () => timers.clearTimeout(timer);
-  },
-};
 
 const isPatch = (update: unknown): update is { readonly patch: true } =>
   typeof update === 'object' && update !== null && (update as ConfigPatch).patch === true;

@@ -12307,7 +12307,7 @@
   {
     "name": "MeasureOptions",
     "description": "What {@link createMeasure} needs.",
-    "signature": "export interface MeasureOptions {\n    readonly url: string;\n    fetch(url: string, init: {\n        readonly method: 'POST';\n        readonly headers: {\n            readonly [name: string]: string;\n        };\n        readonly body: string;\n        readonly keepalive: boolean;\n    }): Promise<{\n        readonly status: number;\n    }>;\n    readonly enabled?: boolean;\n    readonly intervalMs?: number;\n    readonly onError?: (error: unknown) => void;\n}",
+    "signature": "export interface MeasureOptions {\n    readonly url: string;\n    fetch(url: string, init: {\n        readonly method: 'POST';\n        readonly headers: {\n            readonly [name: string]: string;\n        };\n        readonly body: string;\n        readonly keepalive: boolean;\n    }): Promise<{\n        readonly status: number;\n    }>;\n    readonly enabled?: boolean;\n    readonly intervalMs?: number;\n    readonly onError?: (error: unknown) => void;\n    readonly host?: ConnectionHost;\n}",
     "notes": [],
     "packageName": "@joinbud/gate/measure",
     "interfaceTable": true,
@@ -12345,6 +12345,12 @@
         "name": "onError",
         "description": "Receives failures. Nothing here ever throws into the application.",
         "signature": "readonly onError?: (error: unknown) => void;",
+        "notes": []
+      },
+      {
+        "name": "host",
+        "description": "Clock and timers, for tests and unusual hosts.",
+        "signature": "readonly host?: ConnectionHost;",
         "notes": []
       }
     ],

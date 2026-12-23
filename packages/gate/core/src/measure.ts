@@ -1,3 +1,4 @@
+import { type ConnectionHost, defaultHost } from './host.js';
 import { FeaturesError, type JsonValue } from './json.js';
 import type { Exposure } from './orchestration.js';
 
@@ -37,6 +38,8 @@ export interface MeasureOptions {
   readonly intervalMs?: number;
   /** Receives failures. Nothing here ever throws into the application. */
   readonly onError?: (error: unknown) => void;
+  /** Clock and timers, for tests and unusual hosts. */
+  readonly host?: ConnectionHost;
 }
 
 /** Records for one person. */
@@ -72,12 +75,6 @@ export interface Measure {
   flush(): Promise<void>;
 }
 
-interface Timers {
-  setTimeout(run: () => void, delayMs: number): unknown;
-  clearTimeout(timer: unknown): void;
-}
-const timers = globalThis as unknown as Timers;
-
 type Item = { readonly atMs: number } & { readonly [name: string]: JsonValue };
 interface Batch {
   readonly id: string;
@@ -90,8 +87,6 @@ interface Batch {
 const most = 500;
 const waiting = 20;
 const day = 86_400_000;
-/** Half of an id that no other request of a day has. Nothing depends on it being secret. */
-const part = () => Math.random().toString(36).slice(2);
 
 /**
  * Send what people see and do to a JoinBud Gate server, which compares the variants of its
@@ -101,25 +96,26 @@ const part = () => Math.random().toString(36).slice(2);
  * @returns A recorder.
  */
 export function createMeasure(options: MeasureOptions): Measure {
-  const { url, intervalMs = 10_000 } = options;
+  const { url, intervalMs = 10_000, host = defaultHost } = options;
   if (!(intervalMs > 0)) throw new FeaturesError('invalid-options', 'intervalMs must be positive');
   let enabled = options.enabled ?? true;
   let open: Batch | undefined;
   let queue: Batch[] = [];
-  let timer: unknown;
+  let cancel: (() => void) | undefined;
   let sending: Promise<void> | undefined;
 
+  /** Half of an id that no other request of a day has. Nothing depends on it being secret. */
+  const part = () => host.random().toString(36).slice(2);
+
   const wait = (ms = intervalMs) => {
-    if (timer !== undefined || !enabled) return;
-    timer = timers.setTimeout(() => {
-      timer = undefined;
+    if (cancel || !enabled) return;
+    cancel = host.schedule(() => {
+      cancel = undefined;
       void flush();
     }, ms);
-    // A process does not stay alive for this.
-    (timer as { unref?: () => void }).unref?.();
   };
   const send = async (batch: Batch) => {
-    const now = Date.now();
+    const now = host.now();
     // How long ago, because the clock of a device can be wrong.
     const since = (items: readonly Item[]) =>
       items.map(({ atMs, ...item }) => ({
@@ -167,7 +163,7 @@ export function createMeasure(options: MeasureOptions): Measure {
   const add = (kind: 'exposures' | 'events', item: { readonly [name: string]: JsonValue }) => {
     if (!enabled) return;
     open ??= { id: `${part()}${part()}`, exposures: [], events: [], tries: 0 };
-    open[kind].push({ ...item, atMs: Date.now() });
+    open[kind].push({ ...item, atMs: host.now() });
     if (open.exposures.length + open.events.length >= most) void flush();
     else wait();
   };
@@ -194,8 +190,8 @@ export function createMeasure(options: MeasureOptions): Measure {
       if (next) return;
       open = undefined;
       queue = [];
-      timers.clearTimeout(timer);
-      timer = undefined;
+      cancel?.();
+      cancel = undefined;
     },
     flush,
   });
