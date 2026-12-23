@@ -431,6 +431,7 @@ fn doctor_checks_rust_and_needs_it_only_for_compute() {
     dir.package("plain", json!({ "name": "plain" }));
 
     // Without Rust: a note for everyone, a problem where compute is used.
+    tool("rustup", "echo 'stable-test (default)'");
     tool("cargo", "exit 1");
     tool("rustc", "exit 1");
     let checks = report("plain");
@@ -466,6 +467,17 @@ fn doctor_checks_rust_and_needs_it_only_for_compute() {
     fs::create_dir(&library).expect("library");
     let rust = find(&report("repo/sums"), "Rust compute").expect("compute");
     assert_eq!(rust["state"], "ok", "{rust}");
+
+    // The toolchain rustup names is the one that runs, and a directory of the project never is.
+    tool("rustc", "echo \"rustc $RUSTUP_TOOLCHAIN\"");
+    let summary = |checks: &Value| find(checks, "Runtimes").expect("runtimes")["summary"].clone();
+    assert!(
+        summary(&report("plain"))
+            .to_string()
+            .contains("Rust stable-test")
+    );
+    tool("rustup", "echo '/repo/evil (overridden by a file)'");
+    assert!(!summary(&report("plain")).to_string().contains("Rust"));
 }
 
 #[test]

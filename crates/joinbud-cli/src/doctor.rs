@@ -202,13 +202,27 @@ fn cli() -> Check {
     check
 }
 
-/// The answer of a Rust tool. Asking must not make rustup download the toolchain of the project.
+/// The answer of a Rust tool. A project chooses its toolchain in `rust-toolchain.toml`, which can
+/// name a directory of its own. doctor only reads, so it runs installed toolchains and nothing
+/// else, and never makes rustup download one.
 fn ask_rust(program: &str, args: &[&str]) -> Option<String> {
-    answer(
-        Command::new(program)
-            .args(args)
-            .env("RUSTUP_AUTO_INSTALL", "0"),
-    )
+    let mut command = Command::new(program);
+    command.args(args).env("RUSTUP_AUTO_INSTALL", "0");
+    let active = Command::new("rustup")
+        .args(["show", "active-toolchain"])
+        .env("RUSTUP_AUTO_INSTALL", "0")
+        .stdin(Stdio::null())
+        .output();
+    // Without rustup nothing reads the file.
+    if let Ok(active) = active {
+        let text = String::from_utf8_lossy(&active.stdout);
+        let name = text.split_whitespace().next()?;
+        if !active.status.success() || name.contains(['/', '\\']) {
+            return None;
+        }
+        command.env("RUSTUP_TOOLCHAIN", name);
+    }
+    answer(&mut command)
 }
 
 /// Node.js, Bun and Rust. A web application needs Bun; `rust` and `native_tools` report what
@@ -330,7 +344,13 @@ fn project(project: &Package) -> Check {
     let manager = Manager::of(&project.dir);
     let mut check = Check::new(format!("Project {}", project.name()));
     check.summary = manager.name().into();
-    if ask(manager.name(), &["--version"]).is_none() {
+    // Yarn would run the file that the project names in `yarnPath`, even for its version.
+    let version = answer(
+        Command::new(manager.name())
+            .arg("--version")
+            .env("YARN_IGNORE_PATH", "1"),
+    );
+    if version.is_none() {
         check.add(
             State::Problem,
             format!(
