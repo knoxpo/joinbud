@@ -241,11 +241,12 @@ function native() {
   const triple = process.env.JOINBUD_TARGET ?? hostTriple();
   const platform = platforms[triple];
   assert(platform, `No release platform for ${triple}`);
-  run(
-    ['cargo', 'build', '--workspace', '--release', '--locked', '--target', triple],
-    root,
-    nativeEnvironment,
-  );
+  // `joinbud gate serve` contains the console, so it is built first.
+  run([process.execPath, 'run', 'build:gate-console'], root, nativeEnvironment);
+  run(['cargo', 'build', '--workspace', '--release', '--locked', '--target', triple], root, {
+    ...nativeEnvironment,
+    JOINBUD_GATE_CONSOLE: 'required',
+  });
   const built = join(root, 'target', triple, 'release');
   const tools = ['joinbud', 'joinbud-compiler'].map((name) => name + platform.exe);
 

@@ -688,6 +688,7 @@ dependencies = [
  "delta-analysis",
  "joinbud-analysis",
  "joinbud-compiler",
+ "joinbud-gate-server",
  "serde",
  "serde_json",
  "sha2",

@@ -4,8 +4,8 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     match joinbud_gate_server::run(std::env::args().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("error: {message}");
+        Err(error) => {
+            eprintln!("error: {error}");
             ExitCode::FAILURE
         }
     }

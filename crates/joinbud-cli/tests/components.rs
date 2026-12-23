@@ -197,3 +197,33 @@ fn gate_init_prepares_a_directory_once_and_needs_nothing_installed() {
     assert_eq!(report["files"][0], "gate/features.mjs");
     assert!(read("plain/gate/draft.json").contains("\"project\": \"plain\""));
 }
+
+#[test]
+fn gate_serves_and_backs_up_without_a_project() {
+    let dir = Scratch::new("serve");
+    for args in [
+        &["gate", "serve", "--port", "1"][..],
+        &["gate", "serve", "--listen", "0.0.0.0:0"],
+        &["gate", "backup"],
+    ] {
+        assert_eq!(joinbud(&dir.0, args).code, 2, "{args:?}");
+    }
+    assert_eq!(joinbud(&dir.0, &["gate", "backup", "copy.db"]).code, 1);
+
+    let mut server = Command::new(env!("CARGO_BIN_EXE_joinbud"))
+        .args(["gate", "serve", "--listen", "127.0.0.1:0"])
+        .current_dir(&dir.0)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("joinbud runs");
+    let mut first = String::new();
+    // Kept until the end, because the server prints more after the first line.
+    let mut output = std::io::BufReader::new(server.stdout.take().expect("stdout"));
+    std::io::BufRead::read_line(&mut output, &mut first).expect("the address");
+    let backup = joinbud(&dir.0, &["gate", "backup", "copy.db"]);
+    server.kill().expect("stop");
+    server.wait().expect("stopped");
+    assert!(first.contains("http://localhost:"), "{first}");
+    assert_eq!((backup.code, backup.err.as_str()), (0, ""));
+    assert!(dir.0.join("copy.db").is_file());
+}

@@ -35,6 +35,22 @@ Options:
 /// Time between two looks for scheduled publications.
 const SCHEDULE: Duration = Duration::from_secs(5);
 
+/// Why a command did not work, in words for the person who typed it.
+#[derive(Debug)]
+pub enum Error {
+    /// The arguments are wrong.
+    Usage(String),
+    /// The arguments are right, but the command failed.
+    Failed(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (Self::Usage(message) | Self::Failed(message)) = self;
+        f.write_str(message)
+    }
+}
+
 struct Options {
     data: PathBuf,
     listen: SocketAddr,
@@ -96,20 +112,32 @@ fn parse(arguments: impl Iterator<Item = String>) -> Result<Options, String> {
 /// Runs a command of the server, with the arguments after the name of the program.
 ///
 /// # Errors
-/// Returns what to tell the user when the arguments are wrong or the server cannot start.
-pub fn run(mut arguments: impl Iterator<Item = String>) -> Result<(), String> {
+/// Returns what to tell the user when the arguments are wrong or the command fails.
+pub fn run(mut arguments: impl Iterator<Item = String>) -> Result<(), Error> {
     let command = arguments.next().unwrap_or_default();
     if ["", "help", "-h", "--help"].contains(&command.as_str()) {
         print!("{HELP}");
         return Ok(());
     }
-    let options = parse(arguments)?;
+    let options = parse(arguments).map_err(Error::Usage)?;
     match (command.as_str(), &options.rest[..]) {
-        ("serve", []) => start(options),
+        ("serve", []) => {
+            if !options.listen.ip().is_loopback() && options.public.is_none() {
+                return Err(Error::Usage(
+                    "--listen accepts other machines, so --public-url is required".into(),
+                ));
+            }
+            start(options)
+        }
         ("reset-password", [name]) => reset_password(&options, name),
         ("backup", [file]) => backup(&options.data, Path::new(file)),
-        _ => Err(format!("unknown command or missing argument\n\n{HELP}")),
+        _ => {
+            return Err(Error::Usage(
+                "unknown command, or a missing or extra argument. --help lists the commands".into(),
+            ));
+        }
     }
+    .map_err(Error::Failed)
 }
 
 /// Opens a database that must exist, for commands that would otherwise create an empty one.
@@ -164,9 +192,6 @@ fn backup(data: &Path, file: &Path) -> Result<(), String> {
 }
 
 fn start(options: Options) -> Result<(), String> {
-    if !options.listen.ip().is_loopback() && options.public.is_none() {
-        return Err("--listen accepts other machines, so --public-url is required".into());
-    }
     let db = store::open(&options.data).map_err(message)?;
     let runtime = tokio::runtime::Runtime::new().map_err(|error| error.to_string())?;
     runtime.block_on(async {

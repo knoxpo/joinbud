@@ -61,6 +61,7 @@ const MODULE: (&str, &str) = (
     "Compile this TypeScript module to Rust (native)",
 );
 const BUNDLER: (&str, &str) = ("--bundler vite|bun", "Bundler of a web app (default vite)");
+const DATA: (&str, &str) = ("--data <file>", "Database file (default: gate.db)");
 const JSON: (&str, &str) = ("--json", "Print JSON");
 const NOW: (&str, &str) = (
     "--now <ms>",
@@ -255,12 +256,41 @@ pub(crate) const COMPONENTS: &[Component] = &[
         name: "gate",
         about: "Feature flag configuration files",
         // `gate::tests` compares these usage lines with the TypeScript that runs them.
-        // Only `init` is native.
+        // `init` and `gate::SERVER` are native.
         commands: &[
             command(
                 "init",
                 "Add definitions and a first draft to this directory",
                 &[JSON],
+            ),
+            command(
+                "serve",
+                "Start a server with a web console, storage and sign-in",
+                &[
+                    DATA,
+                    (
+                        "--listen <address>",
+                        "Address and port (default: 127.0.0.1:4680)",
+                    ),
+                    (
+                        "--public-url <url>",
+                        "Address people open. Required when other machines can connect",
+                    ),
+                    (
+                        "--trust-proxy",
+                        "Take the address of callers from X-Forwarded-For",
+                    ),
+                ],
+            ),
+            command(
+                "reset-password <name>",
+                "Print a link that sets a new password on that server",
+                &[DATA],
+            ),
+            command(
+                "backup <file>",
+                "Copy the database of that server while it runs",
+                &[DATA],
             ),
             command(
                 "validate <manifest> <config>",

@@ -12,6 +12,7 @@ path = "src/main.rs"
 delta-analysis = { path = "../delta-analysis" }
 joinbud-analysis = { path = "../joinbud-analysis" }
 joinbud-compiler = { path = "../joinbud-compiler" }
+joinbud-gate-server = { path = "../joinbud-gate-server" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "=0.10.9"

@@ -1,5 +1,6 @@
-//! `joinbud gate`: `init` is native, because it runs before anything is installed. The other
-//! commands run in the project's own `@joinbud/gate`: the rules for policies have one
+//! `joinbud gate`: `init` is native, because it runs before anything is installed, and so are the
+//! commands of the self-hosted server, which needs neither Node nor a project. The other commands
+//! run in the project's own `@joinbud/gate`: the rules for policies have one
 //! implementation, and it is the version the application uses.
 use super::components::{Status, usage};
 use super::ui;
@@ -16,6 +17,8 @@ export const definitions = defineFeatures({
   'app.example': { kind: 'boolean', default: false, safeDefault: false },
 });
 ";
+/// Commands of the self-hosted server.
+const SERVER: [&str; 3] = ["serve", "reset-password", "backup"];
 const DRAFT: &str = "gate/draft.json";
 
 /// How the project's package manager adds the package, judged by the nearest lockfile.
@@ -122,6 +125,13 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     if let ["init", rest @ ..] = args {
         return init(rest);
     }
+    if SERVER.contains(&args[0]) {
+        let args = args.iter().map(|&arg| arg.to_owned());
+        return joinbud_gate_server::run(args).map_err(|error| match error {
+            joinbud_gate_server::Error::Usage(message) => usage(message),
+            joinbud_gate_server::Error::Failed(message) => io::Error::other(message),
+        });
+    }
     let script = script()?;
     let start = |runtime: &str| Command::new(runtime).arg(&script).args(args).status();
     let status = match start("node") {
@@ -156,7 +166,14 @@ mod tests {
             .iter()
             .find(|component| component.name == "gate")
             .unwrap();
-        let commands: Vec<_> = gate.commands.iter().filter(|c| c.usage != "init").collect();
+        let commands: Vec<_> = gate
+            .commands
+            .iter()
+            .filter(|command| {
+                let name = command.name();
+                name != "init" && !super::SERVER.contains(&name.as_str())
+            })
+            .collect();
         for command in &commands {
             assert!(
                 source.contains(&format!("'{}'", command.usage)),

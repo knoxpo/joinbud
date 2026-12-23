@@ -37,6 +37,7 @@
     "test:delta:browser": "bun scripts/delta/browser-all.ts",
     "bench:signals:check": "bun scripts/tasks.ts bench:signals:check",
     "build:packages": "bun --filter './packages/*' --filter './packages/gate/*' --filter '!@joinbud/native*' build && bun --filter '@joinbud/native*' build",
+    "build:gate-console": "bun --filter '@joinbud/decorators' --filter '@joinbud/delta' --filter '@joinbud/di' --filter '@joinbud/router' --filter '@joinbud/react' --filter '@joinbud/forms' --filter '@joinbud/resource' --filter '@joinbud/gate' --filter '@joinbud/gate-server' --filter '@joinbud/gate-admin' build && bun run --cwd apps/gate-console build",
     "test:react": "bun scripts/react-browser.ts",
     "test:forms": "bun scripts/forms-browser.ts",
     "test:forms:choices": "bun scripts/forms-choices-browser.ts",

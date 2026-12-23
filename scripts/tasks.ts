@@ -34,6 +34,8 @@ function routes(action: 'generate' | 'check') {
 const tasks: Record<string, () => void> = {
   build() {
     packages();
+    // `joinbud gate serve` contains the console.
+    run('bun', 'run', '--cwd', 'apps/gate-console', 'build');
     native();
     for (const app of ['baseline', 'ownership', 'invoice'])
       run('bun', 'run', '--cwd', `apps/${app}`, 'build');
