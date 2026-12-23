@@ -4,6 +4,7 @@ import { configured, createFeatures, defineFeatures } from '@joinbud/gate';
 import { createMeasure } from '@joinbud/gate/measure';
 import { trackExposure } from '@joinbud/gate/orchestration';
 
+// #region setup
 const definitions = defineFeatures({
   'checkout.short': { kind: 'boolean', default: false, safeDefault: false },
 });
@@ -43,6 +44,8 @@ const features = engine.scope({
 });
 const url = 'https://gate.example.com/api/projects/shop/environments/production/events';
 const key = 'a key of the role app-client';
+// #endregion
+
 const sent: string[] = [];
 const fetch = async (_: string, { body }: RequestInit & { body: string }) => {
   sent.push(body);
