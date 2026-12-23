@@ -3,8 +3,8 @@ use crate::handler::decode;
 use crate::roles;
 use crate::store::{Failure, Scope, json as stored};
 use rusqlite::{Connection, params};
-use serde_json::{Map, Value, json};
-use std::collections::HashMap;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap};
 
 /// Entries in one answer.
 const PAGE: usize = 100;
@@ -21,6 +21,32 @@ pub fn filters(query: &str) -> Result<HashMap<String, String>, Failure> {
             Ok((decode(name)?, decode(&value.replace('+', " "))?))
         })
         .collect()
+}
+
+/// Whether somebody has a permission in a place, given as an environment and a tenant or empty text.
+/// Remembers each answer, because one log names few places in many entries.
+struct Places<'a> {
+    db: &'a Connection,
+    by: &'a str,
+    project: &'a str,
+    permission: &'a str,
+    known: HashMap<(String, String), bool>,
+}
+
+impl Places<'_> {
+    fn allow(&mut self, place: (String, String)) -> Result<bool, Failure> {
+        if let Some(known) = self.known.get(&place) {
+            return Ok(*known);
+        }
+        let scope = Scope {
+            project: self.project.into(),
+            environment: place.0.clone(),
+            tenant: Some(place.1.clone()).filter(|tenant| !tenant.is_empty()),
+        };
+        let may = roles::granted(self.db, self.by, &scope)?.contains(&self.permission);
+        self.known.insert(place, may);
+        Ok(may)
+    }
 }
 
 fn mentions(entry: &Value, feature: &str) -> bool {
@@ -40,7 +66,13 @@ pub fn audit(db: &Connection, by: &str, project: &str, query: &str) -> Result<Va
          WHERE project = ?1 AND rowid < ?2 ORDER BY rowid DESC",
     )?;
     let mut rows = statement.query(params![project, before.unwrap_or(i64::MAX)])?;
-    let mut allowed: HashMap<(String, String), bool> = HashMap::new();
+    let mut places = Places {
+        db,
+        by,
+        project,
+        permission: "audit",
+        known: HashMap::new(),
+    };
     let (mut entries, mut looked, mut next) = (Vec::new(), 0, Value::Null);
     while let Some(row) = rows.next()? {
         let id: i64 = row.get(0)?;
@@ -48,21 +80,7 @@ pub fn audit(db: &Connection, by: &str, project: &str, query: &str) -> Result<Va
         looked += 1;
         let hidden = text("environment").is_some_and(|name| *name != place.0)
             || wanted.get("tenant").is_some_and(|name| *name != place.1);
-        let may = !hidden && {
-            if let Some(known) = allowed.get(&place) {
-                *known
-            } else {
-                let scope = Scope {
-                    project: project.into(),
-                    environment: place.0.clone(),
-                    tenant: Some(place.1.clone()).filter(|tenant| !tenant.is_empty()),
-                };
-                let may = roles::granted(db, by, &scope)?.contains(&"audit");
-                allowed.insert(place, may);
-                may
-            }
-        };
-        if may {
+        if !hidden && places.allow(place)? {
             let mut entry = stored(&row.get::<_, String>(3)?)?;
             let at = entry["atMs"].as_u64().unwrap_or_default();
             if text("actor").is_none_or(|name| entry["actor"] == name.as_str())
@@ -83,22 +101,41 @@ pub fn audit(db: &Connection, by: &str, project: &str, query: &str) -> Result<Va
     Ok(json!({ "entries": entries, "next": next }))
 }
 
-/// When each feature was last changed anywhere: its rules, its kill switch or its definition.
-pub fn changes(db: &Connection, project: &str) -> Result<Value, Failure> {
+/// When each feature was last changed: its definition, or its rules and its kill switch where
+/// somebody may read them.
+pub fn changes(db: &Connection, by: &str, project: &str) -> Result<Value, Failure> {
+    let mut places = Places {
+        db,
+        by,
+        project,
+        permission: "read",
+        known: HashMap::new(),
+    };
+    // The definitions belong to no place.
     let mut statement = db.prepare_cached(
-        "SELECT feature, MAX(at) FROM (
-           SELECT value ->> 'feature' AS feature, body ->> 'atMs' AS at
+        "SELECT environment, tenant, feature, MAX(at) FROM (
+           SELECT environment, tenant, value ->> 'feature' AS feature, body ->> 'atMs' AS at
              FROM audit, json_each(body, '$.changes') WHERE project = ?1
            UNION ALL
-           SELECT value, at_ms FROM journal, json_each(detail, '$.added')
+           SELECT NULL, NULL, value, at_ms FROM journal, json_each(detail, '$.added')
              WHERE action = 'definitions.change' AND detail ->> 'project' = ?1
            UNION ALL
-           SELECT value, at_ms FROM journal, json_each(detail, '$.changed')
+           SELECT NULL, NULL, value, at_ms FROM journal, json_each(detail, '$.changed')
              WHERE action = 'definitions.change' AND detail ->> 'project' = ?1)
-         GROUP BY feature",
+         GROUP BY environment, tenant, feature",
     )?;
-    let rows = statement.query_map([project], |row| {
-        Ok((row.get::<_, String>(0)?, Value::from(row.get::<_, i64>(1)?)))
-    })?;
-    Ok(Value::Object(rows.collect::<Result<Map<_, _>, _>>()?))
+    let mut rows = statement.query([project])?;
+    let mut newest: BTreeMap<String, i64> = BTreeMap::new();
+    while let Some(row) = rows.next()? {
+        let place: Option<String> = row.get(0)?;
+        if let Some(environment) = place
+            && !places.allow((environment, row.get(1)?))?
+        {
+            continue;
+        }
+        let at = row.get(3)?;
+        let known = newest.entry(row.get(2)?).or_insert(at);
+        *known = at.max(*known);
+    }
+    Ok(json!(newest))
 }

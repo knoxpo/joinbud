@@ -1165,6 +1165,10 @@ fn the_audit_log_of_a_project_shows_what_somebody_may_see() {
     let changes = gate.done(&ann, "GET /admin/projects/shop/changes", json!({}));
     assert_eq!(changes["search"], gate.now());
     assert_eq!(changes["chat"], gate.now() - 1_000);
+    // Somebody of one environment does not learn when another one changed.
+    let changes = gate.done(&ops, "GET /admin/projects/shop/changes", json!({}));
+    assert_eq!(changes["search"], gate.now() - 3_000);
+    assert_eq!(changes["chat"], gate.now() - 2_000);
 }
 
 #[test]

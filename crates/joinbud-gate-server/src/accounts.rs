@@ -789,7 +789,7 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             if !defines(db, by, project)? && !reads(db, by, project)? {
                 return refuse("denied");
             }
-            return insight::changes(db, project).map(Reply::ok);
+            return insight::changes(db, by, project).map(Reply::ok);
         }
         ("GET", ["projects", project, "unrecorded"]) => {
             if !defines(db, by, project)? && !reads(db, by, project)? {
