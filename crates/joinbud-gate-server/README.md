@@ -12,14 +12,16 @@ The console is `apps/gate-console`, and its components are in `packages/ui`. Bui
 Without it, the program shows a page that says so. Set `JOINBUD_GATE_CONSOLE=required` to make
 such a build fail.
 
-| File          | Content                                                               |
-| ------------- | --------------------------------------------------------------------- |
-| `store.rs`    | Tables and queries                                                    |
-| `control.rs`  | Rules for drafts, reviews, revisions, kill switches and the audit log |
-| `handler.rs`  | The HTTP interface of `@joinbud/gate-server`                          |
-| `roles.rs`    | Permissions                                                           |
-| `accounts.rs` | People, sessions, links, keys and projects                            |
-| `http.rs`     | Network, cookies, limits and headers                                  |
+| File                                                     | Content                                                               |
+| -------------------------------------------------------- | --------------------------------------------------------------------- |
+| `store.rs`                                               | Tables and queries                                                    |
+| `control.rs`                                             | Rules for drafts, reviews, revisions, kill switches and the audit log |
+| `handler.rs`                                             | The HTTP interface of `@joinbud/gate-server`                          |
+| `roles.rs`                                               | Permissions                                                           |
+| `accounts.rs`                                            | People, sessions, links, keys and projects                            |
+| `segments.rs`, `identities.rs`, `measure.rs`, `stats.rs` | Lists, seen users and experiments                                     |
+| `hooks.rs`, `health.rs`, `pipelines.rs`                  | Webhooks, alerts and releases                                         |
+| `http.rs`                                                | Network, cookies, limits and headers                                  |
 
 `control.rs` and `handler.rs` follow the TypeScript package `packages/gate/server`. Both replay
 `spec/gate/v1/control`, which `packages/gate/server/fixture/record.ts` writes. Change a rule in

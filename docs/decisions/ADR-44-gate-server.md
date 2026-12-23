@@ -34,13 +34,19 @@
 
 **Other systems send members, and the server fetches nothing.** Their key can change members and do nothing else. Changes wait a few seconds and are applied together, under the permission that the key has at that moment.
 
+**Others are told from a table.** A webhook message is written in the transaction of the change, and sent afterwards until it arrives or is given up. So nothing is told that did not happen, and a crash loses nothing. Signatures follow Standard Webhooks, which has libraries. Sending needs HTTPS, and `ureq` with rustls does it without an async runtime. Only administrators of the server choose an address, because it can be inside of the network.
+
+**Monitoring is asked for its opinion, and not for its numbers.** The server stores that a feature is unhealthy, and not why it thinks so. Teams have alerts already, and a second place with thresholds would disagree with them. Using the kill switch by itself is a choice for each feature, and lifting it is left to a person.
+
+**A release is an author, not a power.** Each step is a change request with the rights of whoever started the release, checked again at that moment. It publishes only content that it wrote itself, which its digest proves. It stops at everything unexpected, and never rolls back.
+
 **The console is an ordinary JoinBud application.** It uses `router`, `di`, `forms`, `resource` and `gate-admin`, and is embedded at build time. Its look comes from `packages/ui`, a private package with shadcn/ui components on Base UI that other internal interfaces can use. The content security policy of the server stays strict. A release build fails without it. The reader approves content, not a description: the console builds the differences from the draft whose digest it sends, and can show the exact rules.
 
 ## Consequences
 
 - A change of a rule needs the same work in two languages, and new recordings.
 - The server is one process on one machine. Requests wait for each other at the database.
-- There is no single sign-on, no second factor, no notification and no container image.
+- There is no single sign-on, no second factor, no mail and no container image.
 - Attackers with many addresses are slowed down, not stopped.
 - The journal of administrative actions can only grow, but has no hashes.
 - `joinbud` grew by an HTTP server and SQLite. Building it needs a C compiler.

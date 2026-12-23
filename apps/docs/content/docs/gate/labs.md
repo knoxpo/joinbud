@@ -118,6 +118,6 @@ It keeps choices that are only suppressed for now. Run it when you load or store
 
 ## Next
 
-- [Self-hosting](self-hosting.md#decide-who-gets-what): see and preview Labs in the console.
+- [Self-hosting](console.md#decide-who-gets-what): see and preview Labs in the console.
 - [Lifecycle](lifecycle.md): from the first draft to removing the feature.
 - [Authority](authority.md): who can set which value.

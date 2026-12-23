@@ -104,157 +104,33 @@ connect(
 
 **Your application still contains the definitions.** The server has its own copy, so that it can check rules and show forms. An application refuses a configuration with a feature it does not know, and keeps the one it has. So deploy a new definition before you publish rules for it. The console reminds you.
 
-The [admin client](admin.md) works with this server too. Set `baseUrl` to the address of the server and `/api`. A key can also have the role `emergency-operator`, for a script that switches something off, or `segment-sync`, for a tool that [keeps a list of people up to date](segments.md#members-from-another-tool). No key can write, approve or publish a change request.
+The [admin client](admin.md) works with this server too. Set `baseUrl` to the address of the server and `/api`. A key can also have the role `emergency-operator`, for a script that switches something off, `segment-sync`, for a tool that [keeps a list of people up to date](segments.md#members-from-another-tool), or `monitor`, for a tool that [says which features are unhealthy](integrations.md#alerts-of-your-monitoring). No key can write, approve or publish a change request.
 
-### See what is used
+### Use the console
 
-The overview of a project shows how many features are on in each environment, for everyone or for some. That comes from the published rules.
-
-It also shows how often features are used, and which ones nobody uses. The server cannot know that by itself, because your application decides features without asking it. [`trackExposure`](orchestration.md#report-exposure) tells your code about each use. Count them, and send the counts now and then with the same key:
-
-```ts
-import { trackExposure } from '@joinbud/gate/orchestration';
-
-let uses: Record<string, number> = {};
-const used = trackExposure(scope, ({ key }) => {
-  uses[key] = (uses[key] ?? 0) + 1;
-});
-
-// Where the feature takes effect:
-used('checkout.express');
-
-setInterval(async () => {
-  if (Object.keys(uses).length === 0) return;
-  const body = JSON.stringify({ uses });
-  uses = {};
-  await fetch('https://gate.example.com/api/projects/shop/environments/production/usage', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body,
-  }).catch(() => undefined); // The counts of this minute are lost.
-}, 60_000);
-```
-
-- A tracker reports each value of a feature once. With one tracker for each visit you count visits, and with one for each request you count requests.
-- The server adds the counts to the current day, in UTC, and keeps 90 days. It stores the feature, the number and whether the key is one for clients or for servers, and nothing about the user. Features it has no definition for are left out.
-- For a tenant, send them to `…/environments/production/tenants/acme/usage`. The numbers of an environment include its tenants for people whose role is for all tenants.
-- Everybody can read a key of the role `app-client`, and can send wrong counts with it. Use the numbers to find features to clean up, not to bill anybody.
+What the console offers has its own guide: [The console](console.md). It covers change requests, comparing, targeting, visibility, tests, usage and finding features to remove.
 
 ### People and roles
 
 An administrator adds people and sends each of them a link, with which they choose a password. The link works once, for 72 hours. Administrators manage people, keys and projects. What somebody may do with rules depends on roles, for a project or one of its environments or tenants:
 
-| Role                 | May, besides reading                                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `viewer`             | Nothing                                                                                                            |
-| `developer`          | Write and simulate change requests, see and delete [seen users](identities.md#seen-users)                          |
-| `reviewer`           | Simulate and approve change requests, read the audit log                                                           |
-| `release-operator`   | Publish, plan and roll back, change members of [lists](segments.md), see and delete seen users, read the audit log |
-| `emergency-operator` | Set and lift kill switches, read the audit log                                                                     |
-| `tenant-admin`       | Everything above, in one tenant                                                                                    |
-| `organization-admin` | Everything above, and change the definitions                                                                       |
+| Role                 | May, besides reading                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `viewer`             | Nothing                                                                                                                    |
+| `developer`          | Write and simulate change requests, see and delete [seen users](identities.md#seen-users)                                  |
+| `reviewer`           | Simulate and approve change requests, read the audit log                                                                   |
+| `release-operator`   | Publish, plan and roll back, change members of [lists](segments.md), see and delete seen users, read the audit log         |
+| `emergency-operator` | Set and lift kill switches, report the [health](integrations.md#alerts-of-your-monitoring) of features, read the audit log |
+| `tenant-admin`       | Everything above, in one tenant                                                                                            |
+| `organization-admin` | Everything above, and change the definitions                                                                               |
 
 Without a role somebody sees nothing, except projects that are open. Whoever creates a project owns it and gets `organization-admin` in it. Nobody can approve a change request they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Settings** of the project.
 
 A role for a project does not reach into its tenants, unless you choose all tenants when you give it.
 
-### Settings of a project
-
-The page **Settings** has what belongs to the project as a whole:
-
-- **Owner** is the person to ask about the project. It gives no rights.
-- **Who can see it** is by default only people with a role. You can open the project to everybody who can sign in. They read it like a viewer, but not its tenants. Nobody sees it without an account, and API keys get nothing from it.
-- **Reviews** sets how many people approve a change request in each environment.
-- **Segments** says whether they belong to [each environment or to the project](segments.md#where-segments-belong), and whether members of lists need a review.
-- **Days until a feature is stale** is used by the page [Lifecycle](#find-features-to-remove).
-- **Import and compare** takes the features and attributes of your code as JSON, from a file or pasted. It shows what is new, changed or removed before you replace anything.
-- **Export** copies or downloads them. Published rules are not part of it.
-
-Only administrators change the owner, who can see the project, and the reviews. An `organization-admin` of the project can import.
-
-### Change, review and plan
-
-Every change of rules is a **change request**. The [HTTP interface](http.md) and the packages call it a [draft](control-plane.md#drafts).
-
-- Give it a title and a description, so that a reviewer knows why. A later edit of either needs the approvals again.
-- **Publish later** plans it for a time. Where nobody has to approve, you can choose the time in the form of the feature.
-- **Scheduled** lists what is planned, the next one first. The server publishes it within some seconds of that time. If other content was published in the meantime, it stays open instead, and the audit log says so.
-- **Closed** keeps what was published or closed, with its differences.
-
-### Compare
-
-The page **Compare** of a project answers three questions:
-
-| Tab              | What it shows                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| **Environments** | Features whose rules differ between two environments                                 |
-| **One feature**  | The rules of one feature in every environment                                        |
-| **People**       | What two described people get in one environment, and why. The server stores nothing |
-
-"Copy to production" makes a change request for `production` with the rules of the other environment. It is reviewed like any other, and does not touch kill switches.
-
-### Decide who gets what
-
-The console has a page for each part of the engine that decides about features. You set them in the form of a feature, and see them together here:
-
-| Page            | What it shows                                                                                                                                                                                         |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Targeting**   | [Attributes](targeting.md) with the rules that use them, [capabilities](definitions.md#capabilities) with the features that need them, and all published rules in words                               |
-| **Segments**    | [Groups of people](segments.md) with a name, by rules or as a list. They are on the page of an environment unless the project shares them                                                             |
-| **Identities**  | [One person](identities.md): what they get and why, and a value of their own. It is on the page of an environment                                                                                     |
-| **Experiments** | [Different values for a share of people](experiments.md), and what they do afterwards. With **Metrics**, it is on the page of an environment                                                          |
-| **Labs**        | Features that [users choose for themselves](labs.md), who may choose, and a preview of the list for somebody you describe. Your application stores the choices, and does not send them to this server |
-| **Relations**   | Features that need others, and groups of which only one feature is active. It warns if an environment gives somebody a feature while another one that it needs is off for everyone                    |
-| **Visibility**  | Where each feature is decided, what clients receive, and which uses are counted                                                                                                                       |
-| **Test**        | What every feature decides for somebody you describe, and why                                                                                                                                         |
-
-You see only environments that you may read. An attribute is a fact about a user, such as `plan`. The server knows its name and type, so that it can check rules, but not the values of your users, unless you let it [keep the users it sees](identities.md#seen-users).
-
-While you type a value, the console suggests the ones that your project already uses: in published rules, in the definitions of features and in saved tests. You can enter any other value too.
-
-### Decide what clients know
-
-Each feature has one of three [visibilities](security.md#what-reaches-the-browser). The page **Visibility** lists them, and shows the exact configuration that clients of an environment receive.
-
-| In the console           | Value             | What a client receives           |
-| ------------------------ | ----------------- | -------------------------------- |
-| Client and server decide | `client-resolved` | The rules, which are then public |
-| Only the server decides  | `server-resolved` | The result, without the rules    |
-| Stays on the server      | `server-only`     | Nothing                          |
-
-There is no value for the client alone. The server has the rules of every feature, and gets the same result as the client for the same user.
-
-The page also shows how many uses came from clients and from servers, and has a switch for each feature. With the switch off, the server drops new counts of the feature and keeps the old ones. It changes nothing about who gets the feature.
-
-### Find features to remove
-
-The page **Lifecycle** of a project puts each feature into one group:
-
-| Group                 | Meaning                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------- |
-| Can be removed        | Stale, and no application used it. Remove it from the code first                      |
-| Stale, but still used | Applications still ask for it                                                         |
-| Stale                 | Not changed for 30 days or the number you set, or its review is due. Nobody counts it |
-| New                   | No environment has rules for it                                                       |
-| Live                  | It has rules and changed lately                                                       |
-| Permanent             | You marked it with "It stays for good" in its form. That is the tag `permanent`       |
-
-The server does not read your code. It knows only the uses that applications [send](#see-what-is-used), of at most 90 days. If none send any, or you may not see an environment, the page never says that a feature can be removed.
-
-### Test before you publish
-
-On the page **Test** you describe somebody: the user, the tenant, attributes, capabilities, choices in Labs and the time. It shows the value of every feature, the reason, and each step that led to it. You can compare an environment with another one, or with a change request. The browser works it out with the same engine that applications use, so nothing is published or counted.
-
-Save a person with the values that some features should have, such as "somebody with the plan `pro` gets `reports.export`". The console checks the saved tests of an environment with every change request, and shows the ones that fail to the people who review it. **They never stop a change request,** because a change can be intended.
-
-- Saving needs the role `developer` or another one that writes change requests. Everybody who may read the environment sees the tests.
-- A test of a tenant is only visible to people who may read that tenant.
-- The server stores what you typed. Use invented people, and no real names or identifiers.
-- An environment has at most 200 tests.
-
 ### Open it to your team
 
-The server speaks HTTP. Put a proxy with TLS in front of it, such as the one you already have:
+The server speaks HTTP. For [webhooks](integrations.md#webhooks) it also opens connections to the addresses you enter, and to nothing else. Put a proxy with TLS in front of it, such as the one you already have:
 
 ```sh
 joinbud gate serve --data /var/lib/gate/gate.db --public-url https://gate.example.com --trust-proxy
@@ -278,14 +154,14 @@ joinbud gate reset-password ann --data /var/lib/gate/gate.db
 
 `backup` copies the database while the server runs. To restore, stop the server and start it with the copy. Then follow [the steps after a restore](#back-up-and-restore). `reset-password` prints a link with which an administrator gets back in. Both need access to the file.
 
-The page **Audit log** of an environment lists every change of its rules, and checks the hashes of the log. The one of the project has all environments and tenants whose log you may read. Both can be filtered by person, action, feature and time, and exported as CSV or JSON. **Journal** lists what administrators did: people, roles, keys, saved tests, and projects with their settings and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
+The page **Audit log** of an environment lists every change of its rules, and checks the hashes of the log. The one of the project has all environments and tenants whose log you may read. Both can be filtered by person, action, feature and time, and exported as CSV or JSON. **Journal** lists what administrators did: people, roles, keys, webhooks, pipelines, saved tests, and projects with their settings and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
 
 ### Limits of the server
 
 - It runs as one process on one machine, because the data is in one SQLite file. PostgreSQL is not supported.
 - Sign-in is by name and password. There is no single sign-on and no second factor. Limits on failed sign-ins count per address. An attacker with many addresses is slowed down, not stopped, so do not open the console to the internet without a further barrier.
 - The console does not refresh by itself. Reload the page to see what others changed. A change that is based on something older is refused, so nobody overwrites the work of others.
-- It sends no notifications and has no webhooks.
+- It sends no mail. It tells others through [webhooks](integrations.md#webhooks), also to Slack.
 - Projects, environments and tenants cannot be deleted. People can be disabled, not deleted.
 - The journal has no hashes, unlike the audit log.
 - There is no container image. The program runs on macOS and Linux for ARM and x64, and on Windows for x64.

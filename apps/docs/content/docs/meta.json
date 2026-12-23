@@ -116,9 +116,12 @@
             "gate/providers",
             "gate/server",
             "gate/self-hosting",
+            "gate/console",
             "gate/segments",
             "gate/identities",
             "gate/experiments",
+            "gate/releases",
+            "gate/integrations",
             "gate/build"
           ]
         },

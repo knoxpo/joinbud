@@ -11,9 +11,9 @@ Read this first, because it settles the choice for many teams:
 - **No hosted service.** Nobody runs a server for you. You start [the JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) yourself, or put the [control plane](control-plane.md) into your own.
 - **A small server.** It runs as one process on SQLite, with names and passwords. It has no single sign-on, no PostgreSQL, no container image and [other limits](self-hosting.md#limits-of-the-server). For another database, embed the library and write the [adapter](control-plane.md#write-a-storage-adapter).
 - **Plain experiment statistics.** [Its experiments](experiments.md) have an interval and a chance to beat control for each metric. They have no sequential tests, no variance reduction and no connection to a data warehouse, and they keep no single events.
-- **No watch over a release.** It reads no metrics, so it cannot stop a rollout by itself when errors rise.
+- **It reads no metrics.** A [release](releases.md) stops, and a feature is switched off, only when [your monitoring says so](integrations.md#alerts-of-your-monitoring).
 - **Few languages.** The packages are for TypeScript and JavaScript. A Rust evaluator that follows the same specification is in the repository, but it is not published.
-- **No connections to other tools.** The server sends no notifications and has no webhooks.
+- **Few connections to other tools.** There are [webhooks](integrations.md), also for Slack, and [lists](segments.md#members-from-another-tool) from three analytics tools. There is no plugin for an issue tracker, no search for features in your code, and no mail.
 - **No track record.** It is new and not proven in production.
 
 ## Summary

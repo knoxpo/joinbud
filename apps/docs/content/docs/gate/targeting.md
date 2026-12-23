@@ -134,7 +134,7 @@ Nothing happens by itself when a window opens. The scope has to learn the time:
 
 `scope.explain(key)` lists each step, the rule that matched and the place a person got in a rollout. See [How it works](how-it-works.md#reasons).
 
-The console of a [JoinBud Gate server](self-hosting.md#test-before-you-publish) shows the same steps for somebody you describe.
+The console of a [JoinBud Gate server](console.md#test-before-you-publish) shows the same steps for somebody you describe.
 
 ## Limits
 

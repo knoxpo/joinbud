@@ -86,6 +86,7 @@ See [Tenants](tenants.md).
 - `simulate` reveals policy through its results. In a tenant scope it needs `read` in the project as well, so tenant administrators cannot explore the project's rules with it.
 - One person with two accounts can review their own draft. The control plane knows only identifiers.
 - With `approvals: 0` nobody reviews anything.
+- A [feature that is switched off by itself](integrations.md#switch-off-by-itself) lets everybody with a key of the role `monitor` switch it off. Keep that key as secret as one for emergencies.
 - `emergency` and `rollback` need no review. Give those permissions to few people, and watch the log.
 
 ### What the audit log cannot show
@@ -102,9 +103,10 @@ See [Tenants](tenants.md).
 - [An override](identities.md#give-somebody-a-value) is a rule that lists people, with the same consequences.
 - The JoinBud Gate server can [keep the users it sees](identities.md#seen-users). That is off until an administrator switches it on for an environment. It deletes them after the days you choose.
 - [Experiments](experiments.md#what-is-stored) store a hash of an id for each person, with what they saw and totals of what they did. It is deleted 30 days after the end. A hash of an id is still personal data.
+- [Webhooks](integrations.md#webhooks) send the names of staff and their reasons to the addresses that an administrator entered. They contain nothing about your users, unless somebody wrote it into a reason or a title.
 - Audit entries contain the identifiers of staff, their reasons and notes. Use opaque identifiers there too, and leave personal data out of the text.
 - Contexts sent to `simulate` reach your server. The control plane does not store them, but your request logs might.
-- A test that somebody [saves in the console](self-hosting.md#test-before-you-publish) stores the described person on that server, with every value. Use invented people.
+- A test that somebody [saves in the console](console.md#test-before-you-publish) stores the described person on that server, with every value. Use invented people.
 - The `client` in a report should name an installation, not a person.
 
 ### Exposure events

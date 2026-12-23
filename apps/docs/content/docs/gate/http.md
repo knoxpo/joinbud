@@ -106,23 +106,50 @@ Give each request a `batch`, an id of up to 64 characters. The server ignores a 
 
 A plan has `feature`, `hypothesis`, `identity`, `shareBps`, `days`, `variants` with a `value` and a `weightBps` each, the names of `metrics` with the main one first, and optionally a condition as `if`. The metrics of a project are at `/admin/projects/<project>/metrics`. See [Experiments](experiments.md).
 
+### Health on the JoinBud Gate server
+
+| Route                         | Permission  | Body                                                                             | Answer                                      |
+| ----------------------------- | ----------- | -------------------------------------------------------------------------------- | ------------------------------------------- |
+| `GET health`                  | `read`      |                                                                                  | `features` with their alerts, and `guarded` |
+| `POST health`                 | `health`    | `feature`, `healthy` and optionally `reason` and `source`, or a list of `alerts` | `used`, how many                            |
+| `PUT health/guards/<feature>` | `emergency` | `on`, whether to use the kill switch when it becomes unhealthy                   | `{}`                                        |
+
+`alerts` is what Alertmanager and Grafana send. See [Integrations](integrations.md#alerts-of-your-monitoring).
+
+### Pipelines and releases on the JoinBud Gate server
+
+These belong to a project, below `/admin/projects/<project>`.
+
+| Route                         | Who                                           | Body                              |
+| ----------------------------- | --------------------------------------------- | --------------------------------- |
+| `GET pipelines`               | Everybody in the project                      |                                   |
+| `PUT pipelines/<name>`        | Who may change the definitions                | `identity` and `steps`            |
+| `DELETE pipelines/<name>`     | Who may change the definitions                | `{}`                              |
+| `GET releases`                | `read` in all environments of a release       |                                   |
+| `POST releases`               | `draft` in all environments of the pipeline   | `pipeline`, `feature` and `value` |
+| `POST releases/<id>/continue` | `publish` in the environment of the next step | `{}`                              |
+| `POST releases/<id>/stop`     | Who started it, or `publish`                  | `reason`                          |
+
+A step has an `environment`, `to`, which is `"everyone"`, `{ "shareBps": 1000 }` or `{ "segment": "beta-testers" }`, and optionally `hours` and `person`. A release has a `status` of `running`, `done` or `stopped`. While it runs, `stage` says what it waits for: `review`, `wait` or `person`. See [Release pipelines](releases.md).
+
 ## Errors
 
 A refusal is JSON of the form `{ "error": { "code": "...", "issues": [...] } }`. `issues` is present when a document has problems, and gives a `path` and a `code` for each.
 
 ::example gate-http#errors
 
-| Status | Codes                                    | Meaning                                                                    |
-| ------ | ---------------------------------------- | -------------------------------------------------------------------------- |
-| 400    | `invalid-json`, `invalid-path`           | The body is not a JSON object, or repeats a field, or the URL is malformed |
-| 401    | `unauthenticated`                        | `authenticate` returned `null`                                             |
-| 403    | `denied`, `own-draft`                    | No permission, or an author tried to approve                               |
-| 404    | `not-found`                              | No such route, method, project, revision or draft                          |
-| 409    | `conflict`, `approval-required`, `limit` | The state does not allow it, see [Control plane](control-plane.md)         |
-| 413    | `too-large`                              | The body exceeds `maxBodyBytes`                                            |
-| 415    | `unsupported-media-type`                 | The content type is not `application/json`                                 |
-| 422    | `invalid`                                | An argument or a policy is not valid                                       |
-| 500    | `internal`                               | Something failed. `onError` has the cause                                  |
+| Status | Codes                                      | Meaning                                                                    |
+| ------ | ------------------------------------------ | -------------------------------------------------------------------------- |
+| 400    | `invalid-json`, `invalid-path`             | The body is not a JSON object, or repeats a field, or the URL is malformed |
+| 401    | `unauthenticated`                          | `authenticate` returned `null`                                             |
+| 403    | `denied`, `own-draft`                      | No permission, or an author tried to approve                               |
+| 404    | `not-found`                                | No such route, method, project, revision or draft                          |
+| 409    | `conflict`, `approval-required`, `limit`   | The state does not allow it, see [Control plane](control-plane.md)         |
+| 409    | `unhealthy`, `killed`, `changed`, `closed` | A [release](releases.md#when-it-stops) cannot go on                        |
+| 413    | `too-large`                                | The body exceeds `maxBodyBytes`                                            |
+| 415    | `unsupported-media-type`                   | The content type is not `application/json`                                 |
+| 422    | `invalid`                                  | An argument or a policy is not valid                                       |
+| 500    | `internal`                                 | Something failed. `onError` has the cause                                  |
 
 ## Load configuration into an engine
 
