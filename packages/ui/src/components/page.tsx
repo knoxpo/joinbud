@@ -48,7 +48,7 @@ export function Section({
     <section aria-labelledby={id} className="min-w-0">
       <Card>
         <CardHeader>
-          <h2 id={id} className="text-base leading-snug font-medium">
+          <h2 id={id} className="text-base leading-snug font-semibold tracking-tight">
             {title}
           </h2>
           {hint && <CardDescription className="max-w-2xl">{hint}</CardDescription>}

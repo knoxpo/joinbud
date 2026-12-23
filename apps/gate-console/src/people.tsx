@@ -133,7 +133,7 @@ function PersonItem({
     <ListItem>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium">{name}</h3>
-        {admin && <Badge>administrator</Badge>}
+        {admin && <Badge variant="secondary">administrator</Badge>}
         {disabled && <Badge variant="destructive">disabled</Badge>}
         {invited && <Badge variant="outline">has not signed in yet</Badge>}
       </div>

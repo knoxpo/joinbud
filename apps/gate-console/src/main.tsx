@@ -148,7 +148,7 @@ function Shell() {
         <Navigation />
       </Sidebar>
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-        <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
           <RouterOutlet />
         </div>
       </main>

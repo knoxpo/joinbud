@@ -31,14 +31,14 @@ export function Rollout({ summary }: { summary: Summary }) {
           rx="8"
         />
         <rect
-          className="fill-amber-700 dark:fill-amber-500"
+          className="fill-primary"
           x="1"
           y="1"
           width={share ? 16 + (16 * share) / 100 : 0}
           height="16"
           rx="8"
         />
-        <circle className="fill-white" cx={9 + (16 * share) / 100} cy="9" r="5.5" />
+        <circle className="fill-card" cx={9 + (16 * share) / 100} cy="9" r="5.5" />
       </svg>
       {summary.text}
     </span>

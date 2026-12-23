@@ -242,7 +242,7 @@ function RuleEditor({
     <li>
       <FieldSet className="rounded-lg border p-4">
         <FieldLegend className="float-left mb-0 flex w-full items-center gap-2">
-          <Badge>Rule {index + 1}</Badge>
+          <Badge variant="secondary">Rule {index + 1}</Badge>
           <span className="min-w-0 flex-1">{name}</span>
         </FieldLegend>
         <Actions className="-mt-1 gap-1">

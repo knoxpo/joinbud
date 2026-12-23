@@ -140,7 +140,7 @@ function SidebarMenuButton({ className, render, ...props }: useRender.ComponentP
         props: mergeProps<'button'>(
           {
             className: cn(
-              'flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-primary/10 aria-[current=page]:font-medium aria-[current=page]:text-primary [&>svg]:size-4 [&>svg]:shrink-0',
+              'flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-foreground/[0.08] aria-[current=page]:font-medium aria-[current=page]:text-foreground [&>svg]:size-4 [&>svg]:shrink-0',
               className,
             ),
           },

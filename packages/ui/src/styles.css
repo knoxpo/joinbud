@@ -1,5 +1,5 @@
-/* The look of JoinBud's own interfaces: shadcn/ui's tokens with nearly neutral surfaces and amber
-   accents. Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
+/* The look of JoinBud's own interfaces: shadcn/ui's tokens in black, white and pure greys. Colour is
+   only for what needs attention: red for danger and green for what is new or fine. Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
    An application needs only `@import '@joinbud/ui/styles.css';`. */
 @import "tailwindcss";
 @source ".";
@@ -38,26 +38,27 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-4xl: 999px;
 }
 
 :root {
   color-scheme: light dark;
-  --radius: 0.625rem;
-  --background: light-dark(oklch(0.985 0.004 62), oklch(0.165 0.006 62));
-  --foreground: light-dark(oklch(0.24 0.008 62), oklch(0.94 0.006 62));
-  --card: light-dark(oklch(1 0 0), oklch(0.2 0.008 62));
-  --primary: light-dark(oklch(0.45 0.1 62), oklch(0.83 0.095 62));
-  --primary-foreground: light-dark(oklch(0.99 0.004 62), oklch(0.2 0.03 62));
-  --muted: light-dark(oklch(0.955 0.008 62), oklch(0.25 0.01 62));
-  --muted-foreground: light-dark(oklch(0.45 0.01 62), oklch(0.74 0.012 62));
-  --destructive: light-dark(oklch(0.46 0.16 27), oklch(0.8 0.11 27));
-  --destructive-muted: light-dark(oklch(0.955 0.02 27), oklch(0.27 0.05 27));
-  --success: light-dark(oklch(0.42 0.1 155), oklch(0.82 0.12 155));
-  --success-muted: light-dark(oklch(0.95 0.035 155), oklch(0.27 0.045 155));
-  --border: light-dark(oklch(0.87 0.012 62), oklch(0.33 0.012 62));
-  --input: light-dark(oklch(0.6 0.02 62), oklch(0.57 0.02 62));
-  --sidebar: light-dark(oklch(0.97 0.006 62), oklch(0.185 0.007 62));
+  --radius: 0.375rem;
+  --background: light-dark(#fafafa, #000);
+  --foreground: light-dark(#171717, #ededed);
+  --card: light-dark(#fff, #0a0a0a);
+  --primary: light-dark(#171717, #ededed);
+  --primary-foreground: light-dark(#fff, #0a0a0a);
+  --muted: light-dark(#f2f2f2, #1a1a1a);
+  --muted-foreground: light-dark(#666, #a1a1a1);
+  --destructive: light-dark(#b91c1c, #ff8583);
+  --destructive-muted: light-dark(#fef0f0, #2d1112);
+  --success: light-dark(#15703a, #62c073);
+  --success-muted: light-dark(#ecfdf0, #0b2511);
+  --border: light-dark(#e6e6e6, #262626);
+  /* Edges of inputs have the 3:1 that WCAG asks of controls. */
+  --input: light-dark(#919191, #666);
+  --sidebar: var(--background);
 }
 
 @layer base {
