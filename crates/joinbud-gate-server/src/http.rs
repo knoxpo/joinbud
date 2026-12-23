@@ -135,14 +135,30 @@ impl Server {
     fn attempt(&self, call: &Call<'_>, account: &str) -> Result<[String; 2], Failure> {
         let address = network(call.address);
         // The address comes first, so that one address adds few accounts to the map.
-        let keys = [address.clone(), format!("{address} {account}")];
+        let keys = [address.clone(), format!("{address}\n{account}")];
         let mut attempts = self.attempts.lock().unwrap_or_else(PoisonError::into_inner);
         if attempts.len() >= MAX_COUNTERS {
             attempts.retain(|_, (_, since)| *since + WINDOW > call.request.now);
         }
-        if attempts.len() >= MAX_COUNTERS && !attempts.contains_key(&keys[1]) {
-            // Forgetting a counter would lift a limit, so newcomers wait until some expire.
-            return refuse("too-many-attempts");
+        while attempts.len() >= MAX_COUNTERS && !attempts.contains_key(&keys[1]) {
+            // A full map must neither lift a limit that was reached nor lock out everyone new.
+            let below = |key: &str, count| {
+                count
+                    < if key.contains('\n') {
+                        PER_ACCOUNT
+                    } else {
+                        PER_ADDRESS
+                    }
+            };
+            let oldest = attempts
+                .iter()
+                .filter(|(key, (count, _))| below(key, *count))
+                .min_by_key(|(_, (_, since))| *since)
+                .map(|(key, _)| key.clone());
+            let Some(oldest) = oldest else {
+                return refuse("too-many-attempts");
+            };
+            attempts.remove(&oldest);
         }
         for (key, limit) in keys.iter().zip([PER_ADDRESS, PER_ACCOUNT]) {
             let counter = attempts.entry(key.clone()).or_insert((0, call.request.now));

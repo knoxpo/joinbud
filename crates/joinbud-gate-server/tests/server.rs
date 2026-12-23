@@ -338,7 +338,7 @@ fn failed_sign_ins_are_limited() {
 }
 
 #[test]
-fn many_addresses_do_not_lift_a_limit() {
+fn many_addresses_neither_lift_a_limit_nor_lock_others_out() {
     let gate = Gate::new();
     let nobody = Caller::default();
     // Without a password there is no hash to compute, so this is fast.
@@ -354,7 +354,7 @@ fn many_addresses_do_not_lift_a_limit() {
     (2..20_100).for_each(|n| {
         guess(n);
     });
-    assert_eq!((guess(1), guess(70_000)), (429, 429));
+    assert_eq!((guess(1), guess(70_000)), (429, 422));
     gate.wait(5 * 60_000);
     assert_eq!((guess(1), guess(70_000)), (422, 422));
 }
