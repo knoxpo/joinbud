@@ -532,7 +532,8 @@ const identities: Readonly<Record<string, string>> = {
   tenantId: 'tenants',
 };
 
-function sayRule({ id, if: condition, window, value, rollout }: Rule): string {
+/** Who a rule is for, what they get, and what else decides it. */
+function partsOf({ if: condition, window, value, rollout }: Rule) {
   const when = [
     ...(condition ? [`if ${sayCondition(condition)}`] : []),
     ...(window ? [sayWindow(window)] : []),
@@ -552,7 +553,27 @@ function sayRule({ id, if: condition, window, value, rollout }: Rule): string {
       ? [`${rollout.holdout.percentageBps / 100}% held out by “${rollout.holdout.key}”`]
       : []),
   ];
-  return `Rule “${id}”: ${when ? `${when}: ` : ''}${outcome}${extra.length ? ` (${extra.join(', ')})` : ''}`;
+  return { when, outcome, extra };
+}
+function sayRule(rule: Rule): string {
+  const { when, outcome, extra } = partsOf(rule);
+  return `Rule “${rule.id}”: ${when ? `${when}: ` : ''}${outcome}${extra.length ? ` (${extra.join(', ')})` : ''}`;
+}
+
+/** A rule of a form in one sentence, also while somebody still writes it. */
+export function ruleInWords(
+  form: RuleForm,
+  feature: string,
+  definition: FeatureDefinition,
+  attributes: Attributes,
+): string {
+  try {
+    const { when, outcome } = partsOf(readRule(form, feature, definition, attributes, []));
+    return when ? `${when[0]?.toUpperCase()}${when.slice(1)}: ${outcome}` : `Everyone: ${outcome}`;
+  } catch (error) {
+    if (error instanceof InputError) return `Not complete. ${error.message}`;
+    throw error;
+  }
 }
 
 /** A policy in sentences, one for each part, so that two policies can be compared by line. */

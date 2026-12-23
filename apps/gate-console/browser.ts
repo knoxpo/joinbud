@@ -308,7 +308,7 @@ try {
   await button(ann, 'Add rule').click();
   await ann.getByLabel('Percent', { exact: true }).fill('140');
   await button(ann, 'Save as a change request').click();
-  await ann.getByText('Enter a percentage from 0 to 100.').waitFor();
+  await ann.getByText('Enter a percentage from 0 to 100.', { exact: true }).waitFor();
   await ann.getByLabel('Percent', { exact: true }).fill('40');
   await look(ann, 'feature');
   await button(ann, 'Save as a change request').click();
@@ -330,6 +330,7 @@ try {
   await ben.getByRole('link', { name: /^Change request / }).click();
   await ben.getByText('40% of users: on').waitFor();
   await link(ann, 'Edit checkout.express').click();
+  await ann.getByRole('button', { name: /^Rule 1 .*40% of users: on$/ }).click();
   await ann.getByLabel('Percent', { exact: true }).fill('50');
   await button(ann, 'Save in the change request').click();
   await ann.getByText('50% of users: on').waitFor();
@@ -684,6 +685,7 @@ try {
   // A draft that breaks the test. Reviewers see it, and the server agrees with the page.
   await scopePage(ann, 'development');
   await link(ann, 'search.new').click();
+  await ann.getByRole('button', { name: /^Rule 1 / }).click();
   await ann
     .getByRole('group', { name: /^Who is meant/ })
     .getByLabel('Value', { exact: true })
@@ -866,6 +868,47 @@ try {
   await choose(ann, 'Attribute', 'in segment', rule);
   await choose(ann, 'Segment', 'early', rule);
   await look(ann, 'segment-rule');
+
+  // Rules are cards that close to a sentence, and change places by dragging or with the arrows.
+  const rules = ann.getByRole('list', { name: 'Rules' });
+  const order = () => rules.locator('h3 .font-medium.text-sm').allTextContents();
+  const head = (name: string) =>
+    rules.getByRole('button', { name: new RegExp(`^Rule . ${name} `) });
+  assert.deepEqual(await order(), ['rule-1', 'rule-2']);
+  await head('rule-1').getByText('If plan is “team”: 100% of users: on').waitFor();
+  assert.equal(await head('rule-2').getByText('If in segment').isVisible(), false);
+  await rule.getByLabel('Percent', { exact: true }).fill('140');
+  await rules.getByRole('button', { name: /^Rule 2 rule-2/ }).click();
+  await head('rule-2').getByText('Not complete. Enter a percentage from 0 to 100.').waitFor();
+  await button(ann, 'Save as a change request').click();
+  await rule.getByText('Enter a percentage from 0 to 100.', { exact: true }).last().waitFor();
+  await ann.waitForFunction(() => document.activeElement?.getAttribute('aria-invalid') === 'true');
+  await rule.getByLabel('Percent', { exact: true }).fill('100');
+  await rules.getByRole('button', { name: /^Rule 2 rule-2/ }).click();
+  await head('rule-2').getByText('If in segment “early”: 100% of users: on').waitFor();
+  await look(ann, 'rules-closed');
+  const handle = rules.getByRole('button', { name: 'Move rule 2' });
+  const drag = async () => {
+    await handle.hover();
+    const [from, to] = [await handle.boundingBox(), await head('rule-1').boundingBox()];
+    assert.ok(from && to);
+    await ann.mouse.down();
+    await ann.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 8 });
+  };
+  await drag();
+  await look(ann, 'rules-dragged');
+  await ann.keyboard.press('Escape');
+  await ann.mouse.up();
+  assert.deepEqual(await order(), ['rule-1', 'rule-2'], 'Escape puts it back');
+  await drag();
+  await ann.mouse.up();
+  assert.deepEqual(await order(), ['rule-2', 'rule-1']);
+  await rules.getByRole('button', { name: 'Move rule 1' }).press('ArrowDown');
+  await ann.getByText('Now at place 2 of 2').waitFor();
+  assert.deepEqual(await order(), ['rule-1', 'rule-2']);
+  await ann.waitForFunction(
+    () => document.activeElement?.getAttribute('aria-label') === 'Move rule 2',
+  );
   await button(ann, 'Save as a change request').click();
   await ann.getByText('in segment “early”').first().waitFor();
   await decide(ann, 'Publish', 'For early access');

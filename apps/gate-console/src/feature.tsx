@@ -7,27 +7,14 @@ import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@joinbud/ui/collapsible';
 import { DateTime, DateTimeField } from '@joinbud/ui/date-time';
 import { FieldGroup, FieldLegend, FieldSet } from '@joinbud/ui/field';
 import { AreaField, Choice, SelectField, TextField } from '@joinbud/ui/form-fields';
-import {
-  Actions,
-  Disclosure,
-  Facts,
-  FieldGrid,
-  Muted,
-  PageHeader,
-  Section,
-} from '@joinbud/ui/page';
+import { Disclosure, Facts, FieldGrid, Muted, PageHeader, Section } from '@joinbud/ui/page';
+import { Sortable, SortableHandle, SortableItem } from '@joinbud/ui/sortable';
 import { SuggestField } from '@joinbud/ui/suggest';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  PencilIcon,
-  PlusIcon,
-  TestTubeIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { ChevronDownIcon, PencilIcon, PlusIcon, TestTubeIcon, Trash2Icon } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useLoad } from './api.ts';
 import { condition, When } from './condition.tsx';
@@ -49,6 +36,7 @@ import {
   readJson,
   readPolicy,
   readTime,
+  ruleInWords,
   type Segments,
   say,
   summarize,
@@ -136,157 +124,158 @@ function RuleEditor({
   rules,
   node,
   index,
+  open,
 }: {
   definition: FeatureDefinition;
   feature: string;
   rules: NodeFor<typeof structure>['fields']['rules'];
   node: NodeFor<typeof rule>;
   index: number;
+  /** Whether it starts open, which is for a rule that was just added. */
+  open: boolean;
 }) {
   const { manifest } = useScope();
   const { fields } = node;
   const how = useSignalValue(fields.how.value);
   const name = useSignalValue(fields.id.value);
   const parts = useSignalValue(fields.parts.controls);
-  const count = useSignalValue(rules.controls).length;
-  const move = (to: number) => rules.move(index, to, { source: 'user' });
+  const value = useSignalValue(node.value);
   return (
-    <li>
-      <FieldSet className="rounded-lg border p-4">
-        <FieldLegend className="float-left mb-0 flex w-full items-center gap-2">
-          <Badge variant="secondary">Rule {index + 1}</Badge>
-          <span className="min-w-0 flex-1">{name}</span>
-        </FieldLegend>
-        <Actions className="-mt-1 gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Move rule ${index + 1} up`}
-            disabled={index === 0}
-            onClick={() => move(index - 1)}
-          >
-            <ArrowUpIcon />
-            Up
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Move rule ${index + 1} down`}
-            disabled={index === count - 1}
-            onClick={() => move(index + 1)}
-          >
-            <ArrowDownIcon />
-            Down
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`Remove rule ${index + 1}`}
-            onClick={() => rules.remove(node.id, { source: 'user' })}
-          >
-            <Trash2Icon />
-            Remove
-          </Button>
-        </Actions>
-        <TextField node={fields.id} label="Name" />
-        <When
-          attributes={manifest.attributes}
-          node={fields.when}
-          legend="Who is meant. Without a condition, everyone"
-        />
-        <SelectField
-          node={fields.how}
-          label="What they get"
-          options={[
-            ['value', 'All of them get one value'],
-            ['share', 'A share of them gets one value'],
-            ['split', 'Several values, each for a share'],
-          ]}
-        />
-        {how !== 'split' && (
-          <FieldGrid>
-            <Value definition={definition} node={fields.value} />
-            {how === 'share' && (
-              <TextField node={fields.percent} label="Percent" inputMode="decimal" />
-            )}
-          </FieldGrid>
-        )}
-        {how === 'split' && (
-          <>
-            {parts.map((item, i) => (
-              <FieldGrid key={item.id} className="items-end">
-                <Value definition={definition} node={item.fields.value} label={`Value ${i + 1}`} />
-                <TextField
-                  node={item.fields.percent}
-                  label={`Percent ${i + 1}`}
-                  inputMode="decimal"
-                />
-                <Button
-                  variant="ghost"
-                  className="justify-self-start"
-                  onClick={() => fields.parts.remove(item.id, { source: 'user' })}
-                >
-                  <Trash2Icon />
-                  Remove value {i + 1}
-                </Button>
+    <SortableItem index={index}>
+      <Collapsible defaultOpen={open}>
+        <div className="flex items-start gap-1 py-3 pr-4 pl-2">
+          <SortableHandle label={`Move rule ${index + 1}`} />
+          <h3 className="min-w-0 flex-1">
+            <CollapsibleTrigger className="group flex w-full cursor-pointer items-start gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span className="flex min-h-7 flex-wrap items-center gap-2">
+                  <Badge variant="secondary">Rule {index + 1}</Badge>
+                  <span className="min-w-0 font-medium text-sm wrap-anywhere">{name}</span>
+                </span>
+                <span className="text-muted-foreground text-sm wrap-anywhere group-aria-expanded:hidden">
+                  {ruleInWords(value, feature, definition, manifest.attributes)}
+                </span>
+              </span>
+              <ChevronDownIcon className="mt-1.5 size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded:rotate-180" />
+            </CollapsibleTrigger>
+          </h3>
+        </div>
+        <CollapsibleContent hiddenUntilFound role="group" aria-label={`Rule ${index + 1}`}>
+          <div className="flex flex-col gap-4 border-t p-4">
+            <TextField node={fields.id} label="Name" />
+            <When
+              attributes={manifest.attributes}
+              node={fields.when}
+              legend="Who is meant. Without a condition, everyone"
+            />
+            <SelectField
+              node={fields.how}
+              label="What they get"
+              options={[
+                ['value', 'All of them get one value'],
+                ['share', 'A share of them gets one value'],
+                ['split', 'Several values, each for a share'],
+              ]}
+            />
+            {how !== 'split' && (
+              <FieldGrid>
+                <Value definition={definition} node={fields.value} />
+                {how === 'share' && (
+                  <TextField node={fields.percent} label="Percent" inputMode="decimal" />
+                )}
               </FieldGrid>
-            ))}
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() =>
-                fields.parts.add(
-                  { value: fields.value.value.peek(), percent: '0' },
-                  { source: 'user' },
-                )
-              }
-            >
-              <PlusIcon />
-              Add value
-            </Button>
-          </>
-        )}
-        <Disclosure title="Time and assignment">
-          <FieldGroup>
-            <FieldGrid>
-              <DateTimeField node={fields.start} label="From" />
-              <DateTimeField node={fields.end} label="Until" />
-            </FieldGrid>
-            {how !== 'value' && (
+            )}
+            {how === 'split' && (
               <>
-                <SelectField
-                  node={fields.identity}
-                  label="Keep the choice stable for"
-                  options={[
-                    ['subjectId', 'each user'],
-                    ['anonymousId', 'each visitor'],
-                    ['tenantId', 'each tenant'],
-                  ]}
-                />
-                <TextField
-                  node={fields.key}
-                  label="Name of the assignment"
-                  hint={`Decides who is chosen, so a change chooses other people. Without one it is ${feature}.${name}.`}
-                />
-                <FieldGrid>
-                  <TextField
-                    node={fields.holdoutKey}
-                    label="Holdout"
-                    hint="People in it get no rollout that names it."
-                  />
-                  <TextField
-                    node={fields.holdoutPercent}
-                    label="Percent held out"
-                    inputMode="decimal"
-                  />
-                </FieldGrid>
+                {parts.map((item, i) => (
+                  <FieldGrid key={item.id} className="items-end">
+                    <Value
+                      definition={definition}
+                      node={item.fields.value}
+                      label={`Value ${i + 1}`}
+                    />
+                    <TextField
+                      node={item.fields.percent}
+                      label={`Percent ${i + 1}`}
+                      inputMode="decimal"
+                    />
+                    <Button
+                      variant="ghost"
+                      className="justify-self-start"
+                      onClick={() => fields.parts.remove(item.id, { source: 'user' })}
+                    >
+                      <Trash2Icon />
+                      Remove value {i + 1}
+                    </Button>
+                  </FieldGrid>
+                ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() =>
+                    fields.parts.add(
+                      { value: fields.value.value.peek(), percent: '0' },
+                      { source: 'user' },
+                    )
+                  }
+                >
+                  <PlusIcon />
+                  Add value
+                </Button>
               </>
             )}
-          </FieldGroup>
-        </Disclosure>
-      </FieldSet>
-    </li>
+            <Disclosure title="Time and assignment">
+              <FieldGroup>
+                <FieldGrid>
+                  <DateTimeField node={fields.start} label="From" />
+                  <DateTimeField node={fields.end} label="Until" />
+                </FieldGrid>
+                {how !== 'value' && (
+                  <>
+                    <SelectField
+                      node={fields.identity}
+                      label="Keep the choice stable for"
+                      options={[
+                        ['subjectId', 'each user'],
+                        ['anonymousId', 'each visitor'],
+                        ['tenantId', 'each tenant'],
+                      ]}
+                    />
+                    <TextField
+                      node={fields.key}
+                      label="Name of the assignment"
+                      hint={`Decides who is chosen, so a change chooses other people. Without one it is ${feature}.${name}.`}
+                    />
+                    <FieldGrid>
+                      <TextField
+                        node={fields.holdoutKey}
+                        label="Holdout"
+                        hint="People in it get no rollout that names it."
+                      />
+                      <TextField
+                        node={fields.holdoutPercent}
+                        label="Percent held out"
+                        inputMode="decimal"
+                      />
+                    </FieldGrid>
+                  </>
+                )}
+              </FieldGroup>
+            </Disclosure>
+            <Button
+              variant="outline"
+              className="self-end"
+              aria-label={`Remove rule ${index + 1}`}
+              onClick={() => rules.remove(node.id, { source: 'user' })}
+            >
+              <Trash2Icon />
+              Remove
+            </Button>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </SortableItem>
   );
 }
 
@@ -324,6 +313,7 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
   const { fields } = model;
   const everyone = useSignalValue(fields.everyone.value);
   const rules = useSignalValue(fields.rules.controls);
+  const [saved] = useState(() => new Set(rules.map(({ id }) => id)));
   const same = everyone === 'assign' || everyone === 'enforce';
   const choices =
     tenant === undefined
@@ -354,15 +344,19 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
                   The rules below are kept, but have no effect while everyone gets one value.
                 </Muted>
               )}
-              <ol className="flex flex-col gap-4 empty:hidden" aria-label="Rules">
+              <Sortable
+                aria-label="Rules"
+                onMove={(from, to) => fields.rules.move(from, to, { source: 'user' })}
+              >
                 {rules.map((node, index) => (
                   <RuleEditor
                     key={node.id}
                     {...{ definition, feature, node, index }}
+                    open={!saved.has(node.id)}
                     rules={fields.rules}
                   />
                 ))}
-              </ol>
+              </Sortable>
               <Button
                 variant="outline"
                 className="self-start"

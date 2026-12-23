@@ -10,6 +10,7 @@ import {
   policyForm,
   readCondition,
   readPolicy,
+  ruleInWords,
   segmentsIn,
   withOverride,
 } from './policy.ts';
@@ -190,4 +191,21 @@ test('a condition can use segments', () => {
   const [item] = form.items;
   const empty = { ...form, items: item ? [{ ...item, value: '' }] : [] };
   expect(() => readCondition(empty, attributes, [])).toThrow('Choose a segment.');
+});
+
+test('a rule in a form is one sentence, also before it is complete', () => {
+  const form = policyForm(
+    'theme',
+    { ruleAssignments: [{ id: 'r', if: pro, rollout }] },
+    theme,
+    attributes,
+  )?.rules[0];
+  if (!form) throw new Error('The form shows this rule');
+  const words = (change: Partial<typeof form>) =>
+    ruleInWords({ ...form, ...change }, 'theme', theme, attributes);
+  expect(words({})).toBe('If plan is “pro”: 12.34% of users: “new”');
+  expect(words({ when: conditionForm(undefined, attributes), how: 'value' })).toBe(
+    'Everyone: “new”',
+  );
+  expect(words({ percent: '140' })).toBe('Not complete. Enter a percentage from 0 to 100.');
 });

@@ -35,8 +35,10 @@ import {
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { Loaded } from './api.ts';
 import { InputError } from './policy.ts';
 import { explain, sayIssue } from './words.ts';
@@ -54,6 +56,27 @@ export function useForm<F extends Pick<FormActions<unknown>, 'activate' | 'deact
 }
 
 type Path = InputError['path'];
+
+/** Open the closed parts of a form that have a mistake, and go there if nothing else has one. */
+function reveal(form: HTMLElement, issues: readonly { readonly nodeId: string }[]) {
+  const wrong = issues.map(({ nodeId }) => nodeId);
+  const inputs = [...form.querySelectorAll<HTMLElement>('[data-joinbud-field]')].filter(
+    (input) => wrong.includes(input.dataset.joinbudField ?? '') && input.closest('[hidden]'),
+  );
+  // At once, because an input in a closed part cannot have the focus.
+  flushSync(() => {
+    for (const input of inputs)
+      for (
+        let part = input.closest('[hidden]');
+        part;
+        part = part.parentElement?.closest('[hidden]') ?? null
+      )
+        // What a browser sends when its own search finds something there.
+        part.dispatchEvent(new Event('beforematch'));
+  });
+  const at = (document.activeElement as HTMLElement | null)?.dataset.joinbudField;
+  if (!wrong.includes(at ?? '')) inputs[0]?.focus();
+}
 
 /** A form schema from a function that throws {@link InputError}. */
 export const reading = <I, O>(read: (input: I) => O) => ({
@@ -271,12 +294,19 @@ export function Form<O>({
   const { error, run } = useAction();
   const busy = useSignalValue(model.submitting);
   const close = useContext(Panel);
-  const onSubmit = handleSubmit(model, async (value) => {
-    if (await run(() => save(value))) close?.();
-  });
+  const element = useRef<HTMLFormElement>(null);
+  const onSubmit = handleSubmit(
+    model,
+    async (value) => {
+      if (await run(() => save(value))) close?.();
+    },
+    (result) => {
+      if ('issues' in result && element.current) reveal(element.current, result.issues);
+    },
+  );
   if (close)
     return (
-      <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+      <form ref={element} noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
           <FieldGroup>
             {children}
@@ -292,7 +322,7 @@ export function Form<O>({
       </form>
     );
   return (
-    <form noValidate onSubmit={onSubmit}>
+    <form ref={element} noValidate onSubmit={onSubmit}>
       <FieldGroup>
         {children}
         <Problem error={error} />
