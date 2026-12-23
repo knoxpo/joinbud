@@ -9,6 +9,7 @@ import { configured, createFeatures, defineFeatures, type FeatureConfig } from '
 import { type ConfigurationProvider, connect, httpProvider } from '@joinbud/gate/providers';
 import { clientConfig } from '@joinbud/gate-server';
 import {
+  type ControlPlane,
   type ControlScope,
   type ControlStore,
   createControlPlane,
@@ -39,9 +40,10 @@ const startFeatures = (config?: FeatureConfig) =>
 // #endregion
 
 const directory = mkdtempSync(join(tmpdir(), 'gate-self-hosting-'));
-const configFile = join(directory, 'features.production.json');
+// The files below are relative to the server's directory.
+process.chdir(directory);
 await Bun.write(
-  configFile,
+  'features.production.json',
   JSON.stringify({
     schemaVersion: 1,
     revision: 1,
@@ -54,6 +56,7 @@ await Bun.write(
 
 // #region file
 // Step 1: a file in the repository. A change is a commit and a deployment.
+const configFile = 'features.production.json';
 const fromFile: FeatureConfig = await Bun.file(configFile).json();
 const features = startFeatures(fromFile);
 // #endregion
@@ -81,14 +84,15 @@ async function featuresJson(request: Request): Promise<Response> {
 // #endregion
 
 const files = Bun.serve({ port: 0, fetch: featuresJson });
-const filesUrl = new URL('/features.json', files.url).href;
+// The page of the browser.
+Object.assign(globalThis, { location: files.url });
 
 // #region client
 const browser = startFeatures();
 const connection = connect(
   browser,
   httpProvider({
-    url: filesUrl,
+    url: new URL('/features.json', location.origin).href,
     fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }),
   }),
   { pollMs: 60_000 },
@@ -205,9 +209,8 @@ function sqliteControlStore(db: Database): ControlStore {
 await checkControlStore(() => sqliteControlStore(new Database(':memory:')));
 // #endregion
 
-const databaseFile = join(directory, 'features.sqlite');
-
 // #region control
+const databaseFile = 'features.sqlite';
 const db = new Database(databaseFile);
 const store = sqliteControlStore(db);
 const production: ControlScope = { project: 'shop', environment: 'production' };
@@ -391,7 +394,7 @@ assert.equal(local.config, engineBefore); // still revision 5, although the stor
 
 // #region restore
 /** Publish the newest content again until its revision is larger than any that clients have. */
-async function passRevision(control: typeof restored, highestSeen: number) {
+async function passRevision(control: ControlPlane, highestSeen: number) {
   let { revision } = await control.revision(olga, production);
   while (revision <= highestSeen) {
     const next = await control.rollback(olga, production, revision, revision, 'After a restore');
