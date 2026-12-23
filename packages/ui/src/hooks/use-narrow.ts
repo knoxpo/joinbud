@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-const query = '(max-width: 767px)';
+const query = '(max-width: 1023px)';
 
-/** Whether the page is narrower than Tailwind's `md`, where the sidebar becomes a sheet. */
-export const useIsMobile = () =>
+/** Whether the page is narrower than Tailwind's `lg`, where the sidebar opens over the page. */
+export const useIsNarrow = () =>
   useSyncExternalStore(
     (changed) => {
       const media = matchMedia(query);

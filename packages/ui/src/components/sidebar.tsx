@@ -1,6 +1,7 @@
+import { Dialog } from '@base-ui/react/dialog';
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
-import { ChevronLeftIcon, MenuIcon } from 'lucide-react';
+import { ChevronLeftIcon, EqualIcon, PanelLeftIcon, XIcon } from 'lucide-react';
 import {
   type ComponentProps,
   createContext,
@@ -9,17 +10,17 @@ import {
   useContext,
   useState,
 } from 'react';
-import { useIsMobile } from '../hooks/use-mobile.ts';
+import { useIsNarrow } from '../hooks/use-narrow.ts';
 import { cn } from '../lib/utils.ts';
 import { Button } from './button.tsx';
-import { Sheet, SheetContent, SheetTitle } from './sheet.tsx';
+import { SheetOverlay } from './sheet.tsx';
 
 const Context = createContext<{ open: boolean; setOpen: (open: boolean) => void }>({
   open: false,
   setOpen: () => undefined,
 });
 
-/** Lays out a {@link Sidebar} next to the page, or above it when the window is narrow. */
+/** Lays out a {@link Sidebar} next to the page. */
 function SidebarProvider({ className, ...props }: ComponentProps<'div'>) {
   const [open, setOpen] = useState(false);
   return (
@@ -33,36 +34,79 @@ function SidebarProvider({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-/** Beside the page, or in a sheet that {@link SidebarTrigger} opens when the window is narrow.
- * Following a link closes the sheet. */
-function Sidebar({ title, children }: { title: string; children: ReactNode }) {
+const dock =
+  'flex h-11 w-fit shrink-0 items-center rounded-xl border bg-popover px-1 text-sm text-popover-foreground shadow-lg sm:hidden';
+
+/** Beside the page in a wide window. {@link SidebarTrigger} opens it over the left of the page in
+ * the window of a tablet, and from the bottom on a phone. Following a link closes it. */
+function Sidebar({
+  title,
+  above,
+  find,
+  children,
+}: {
+  title: string;
+  /** What a phone shows above the links, such as switchers. */
+  above?: ReactNode;
+  /** What the bar of a phone shows next to the button of the menu. */
+  find?: ReactNode;
+  children: ReactNode;
+}) {
   const { open, setOpen } = useContext(Context);
-  if (useIsMobile())
+  if (!useIsNarrow())
     return (
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent
-          side="left"
-          className="gap-0 bg-sidebar"
-          onClick={(event) => {
-            if ((event.target as Element).closest('a')) setOpen(false);
-          }}
-        >
-          <SheetTitle className="sr-only">{title}</SheetTitle>
-          {children}
-        </SheetContent>
-      </Sheet>
+      <div
+        data-slot="sidebar"
+        className="sticky top-0 flex h-svh w-64 shrink-0 flex-col border-r bg-sidebar text-sm max-lg:hidden"
+      >
+        {children}
+      </div>
     );
   return (
-    <div
-      data-slot="sidebar"
-      className="sticky top-0 flex h-svh w-64 max-md:hidden shrink-0 flex-col border-r bg-sidebar text-sm"
-    >
-      {children}
-    </div>
+    <>
+      <div
+        data-slot="sidebar-dock"
+        className={cn(
+          dock,
+          'fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto',
+        )}
+      >
+        {find}
+        <SidebarTrigger />
+      </div>
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Portal>
+          <SheetOverlay />
+          <Dialog.Popup
+            data-slot="sidebar"
+            className="fixed z-50 flex flex-col text-sm outline-none transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 max-sm:inset-x-2 max-sm:bottom-[max(1rem,env(safe-area-inset-bottom))] max-sm:max-h-[calc(100svh-4rem)] max-sm:gap-2 max-sm:data-ending-style:translate-y-10 max-sm:data-starting-style:translate-y-10 sm:inset-y-0 sm:left-0 sm:w-64 sm:border-r sm:bg-sidebar sm:data-ending-style:-translate-x-10 sm:data-starting-style:-translate-x-10"
+            onClick={(event) => {
+              if ((event.target as Element).closest('a')) setOpen(false);
+            }}
+          >
+            <Dialog.Title className="sr-only">{title}</Dialog.Title>
+            {above && <div className="flex flex-wrap gap-2 sm:hidden">{above}</div>}
+            <div className="flex min-h-0 flex-1 flex-col max-sm:rounded-xl max-sm:border max-sm:bg-popover">
+              {children}
+            </div>
+            <div className={cn(dock, 'mx-auto')}>
+              {find}
+              <Dialog.Close
+                aria-label="Close menu"
+                render={<Button variant="ghost" size="icon" className="size-9" />}
+              >
+                <XIcon />
+              </Dialog.Close>
+            </div>
+            <Dialog.Close className="sr-only max-sm:hidden">Close menu</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   );
 }
 
-/** Opens the sidebar of a narrow window. */
+/** Opens the sidebar of a narrow window. The bar of a phone has one already. */
 function SidebarTrigger({ className, ...props }: ComponentProps<typeof Button>) {
   const { open, setOpen } = useContext(Context);
   return (
@@ -71,11 +115,12 @@ function SidebarTrigger({ className, ...props }: ComponentProps<typeof Button>) 
       size="icon"
       aria-label="Menu"
       aria-expanded={open}
-      className={cn('md:hidden', className)}
+      className={cn('size-9 lg:hidden', className)}
       onClick={() => setOpen(true)}
       {...props}
     >
-      <MenuIcon />
+      <PanelLeftIcon className="max-sm:hidden" />
+      <EqualIcon className="sm:hidden" />
     </Button>
   );
 }
@@ -84,7 +129,7 @@ function SidebarHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="sidebar-header"
-      className={cn('flex h-14 shrink-0 items-center px-4', className)}
+      className={cn('flex h-14 shrink-0 items-center px-4 max-sm:hidden', className)}
       {...props}
     />
   );

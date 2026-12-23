@@ -19,7 +19,8 @@ There is no build step. The application compiles the source.
 - `form-fields.tsx`: labelled inputs. `TextField`, `AreaField`, `SelectField` and `CheckField` are bound to a form of `@joinbud/forms`. `Choice`, `Segments`, `SearchInput` and `LabelledField` work without one. Use `Segments` for a few short choices, and a select for more.
 - `page.tsx`: what pages are made of, such as `PageHeader`, `Section`, `List`, `RowIcon`, `Facts`, `Disclosure` and `CopyField`.
 - `sheet.tsx`: a panel at an edge of the window. The one on the right is for forms that create something.
-- `sidebar.tsx`: a small sidebar that becomes a sheet in a narrow window. It replaces the larger one of shadcn/ui.
+- `sidebar.tsx`: a small sidebar beside the page. On a tablet it opens over the page from the left. A phone has a bar at the bottom, which opens the links above it. It replaces the larger one of shadcn/ui.
+- `theme.tsx`: `ThemeSwitch` chooses light, dark or what the system says. Call `restoreTheme` before the first render.
 - `csp.tsx`: for applications whose content security policy allows no inline style elements.
 
 A link that looks like a button takes `className={buttonVariants()}`.

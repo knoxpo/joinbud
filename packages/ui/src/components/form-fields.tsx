@@ -1,7 +1,7 @@
 // Labelled inputs. The ones that take a `node` are bound to a form of @joinbud/forms.
 import type { FormNode } from '@joinbud/forms';
 import { type FieldBinding, useField, useTextInput } from '@joinbud/forms/react';
-import { SearchIcon } from 'lucide-react';
+import { ChevronsUpDownIcon, SearchIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, type TextareaHTMLAttributes, useId } from 'react';
 import { cn } from '../lib/utils.ts';
 import { Checkbox } from './checkbox.tsx';
@@ -151,6 +151,7 @@ export function Choice({
             plain &&
               'border-transparent bg-transparent font-medium hover:bg-muted dark:bg-transparent',
           )}
+          {...(plain ? { icon: ChevronsUpDownIcon } : {})}
           {...trigger}
         >
           <SelectValue />

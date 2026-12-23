@@ -7,8 +7,17 @@
 @import "geist/css/mono.css";
 @source ".";
 
-/* light-dark() below follows the system, so this variant does too. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* light-dark() below follows color-scheme, so this variant has to follow the same choice. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+  &:where(:root[data-theme="dark"] *) {
+    @slot;
+  }
+}
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);
 
@@ -69,6 +78,13 @@
   --border: light-dark(#e6e6e6, #262626);
   --input: light-dark(#d9d9d9, #2e2e2e);
   --sidebar: var(--background);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @media (prefers-contrast: more) {
