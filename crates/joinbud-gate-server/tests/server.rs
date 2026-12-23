@@ -351,7 +351,7 @@ fn many_addresses_do_not_lift_a_limit() {
         assert_eq!(guess(1), 422);
     }
     assert_eq!(guess(1), 429);
-    (2..20_000).for_each(|n| {
+    (2..20_100).for_each(|n| {
         guess(n);
     });
     assert_eq!((guess(1), guess(70_000)), (429, 429));
