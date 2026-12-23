@@ -1,8 +1,11 @@
-#!/usr/bin/env node
+// The commands of `joinbud gate`. The `joinbud` executable finds this file in the project's own
+// `@joinbud/gate`, so the rules are always those the application runs.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { diffPolicies, simulate, staleFeatures } from './analysis.js';
+import { change, Refusal, readConfig, readJson, readText } from './cli-files.js';
 import {
   configured,
   createFeatures,
@@ -13,10 +16,8 @@ import {
   FeaturesError,
   type TenantConfig,
   type Validation,
-} from '@joinbud/gate';
-import { diffPolicies, simulate, staleFeatures } from '@joinbud/gate/analysis';
-import { canonicalJson, parseConfig, parseManifest, validateManifest } from '@joinbud/gate/schema';
-import { change, Refusal, readConfig, readJson, readText } from './files.ts';
+} from './index.js';
+import { canonicalJson, parseConfig, parseManifest, validateManifest } from './schema.js';
 
 const options = {
   json: { type: 'boolean' },
@@ -392,7 +393,7 @@ const commands: { readonly [name: string]: Command } = {
       );
       let publishing = 'yes';
       try {
-        const directory = mkdtempSync('.joinbud-gate-');
+        const directory = mkdtempSync('.joinbud-check-');
         try {
           const file = join(directory, 'check.json');
           for (const revision of [1, 2])
@@ -429,7 +430,7 @@ const effects = {
   shrinks: 'takes the value from some people',
 };
 
-const usage = `Usage: joinbud-gate <command> [--json]\n\n${Object.values(commands)
+const usage = `Usage: joinbud gate <command> [--json]\n\n${Object.values(commands)
   .map((command) => `  ${command.usage}`)
   .join('\n')}`;
 
@@ -439,7 +440,7 @@ async function run(argv: string[]): Promise<Output> {
   const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
   if (!command) throw new Refusal(usage, [], 2);
   const wrong = (why: string) =>
-    new Refusal(`${why}\nUsage: joinbud-gate ${command.usage} [--json]`, [], 2);
+    new Refusal(`${why}\nUsage: joinbud gate ${command.usage} [--json]`, [], 2);
   let parsed: { values: Values; positionals: string[] };
   try {
     parsed = parseArgs({ args: rest, options, allowPositionals: true });

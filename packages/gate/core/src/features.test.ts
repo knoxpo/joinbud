@@ -85,7 +85,10 @@ test('A-02: no dependencies, no foreign imports, no host globals', () => {
   expect(build.compilerOptions).toMatchObject({ types: [], lib: ['ES2023'] });
   for (const file of readdirSync(import.meta.dir, { recursive: true }) as string[]) {
     if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+    // The commands of `joinbud gate` run in Node or Bun and are not exported.
+    if (['cli.ts', 'cli-files.ts'].includes(file)) continue;
     const source = readFileSync(`${import.meta.dir}/${file}`, 'utf8');
+    expect([file, source.includes("from './cli")]).toEqual([file, false]);
     expect([file, source.match(/(from |import\(|import )['"](?!\.)[^'"]+['"]/g) ?? []]).toEqual([
       file,
       [],

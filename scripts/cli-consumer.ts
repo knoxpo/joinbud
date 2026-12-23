@@ -177,6 +177,69 @@ export function GeneratedForm() {
   );
 }
 
+/** `joinbud gate` from packed files, in a project whose only JoinBud package is @joinbud/gate. */
+function gateProject() {
+  const project = join(scratch, 'flags');
+  mkdirSync(project);
+  const save = (name: string, value: unknown) =>
+    writeFileSync(
+      join(project, name),
+      typeof value === 'string' ? value : JSON.stringify(value, null, 2),
+    );
+  save('package.json', { name: 'flags', private: true, type: 'module' });
+  run([cli, 'gate', 'doctor'], project, /npm install @joinbud\/gate/);
+  run(
+    [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', project],
+    join(root, 'packages/gate/core'),
+  );
+  const archive = readdirSync(project).find((name) => name.endsWith('.tgz'));
+  assert(archive);
+  run([process.execPath, 'add', `./${archive}`], project);
+  assert(!existsSync(join(project, 'node_modules/.bin')), 'only joinbud is a command');
+  save(
+    'features.mjs',
+    `import { defineFeatures } from '@joinbud/gate';
+export const definitions = defineFeatures({
+  'app.export': { kind: 'boolean', default: false, safeDefault: false },
+});
+`,
+  );
+  const config = (features: object) => ({
+    ...{ schemaVersion: 1, revision: 1, project: 'shop', environment: 'production' },
+    ...{ manifestId: 'default', features },
+  });
+  save('draft.json', config({}));
+  save('context.json', { environment: 'production' });
+  save('contexts.json', [{ environment: 'production' }]);
+  const gate = (...args: string[]) =>
+    JSON.parse(run([cli, 'gate', ...args, '--json'], project)) as Record<string, unknown>;
+  assert.equal(gate('doctor').publishing, true);
+  assert.equal(gate('generate', 'features.mjs').id, 'default');
+  assert.equal(gate('validate', 'features.mjs', 'draft.json').ok, true);
+  const publish = ['publish', 'features.mjs', 'draft.json', '--to', 'live.json', '--expect'];
+  assert.equal(gate(...publish, '0').revision, 1);
+  save('draft.json', config({ 'app.export': { assign: true } }));
+  assert.equal((gate('diff', 'live.json', 'draft.json').changes as []).length, 1);
+  const simulated = gate(
+    ...['simulate', 'features.mjs', 'live.json', 'draft.json', '--contexts', 'contexts.json'],
+  );
+  assert.equal((simulated.changes as []).length, 1);
+  assert.equal(gate(...publish, '1').revision, 2);
+  const explained = gate(
+    ...['explain', 'features.mjs', 'live.json', 'app.export', '--context', 'context.json'],
+  );
+  assert.equal((explained.decision as { value: unknown }).value, true);
+  assert.equal((gate('stale', 'features.mjs', 'live.json').features as []).length, 1);
+  assert.equal(
+    gate('rollback', 'features.mjs', 'live.json', '--to-revision', '1', '--expect', '2').revision,
+    3,
+  );
+  const code = (...args: string[]) =>
+    Bun.spawnSync([cli, 'gate', ...args], { cwd: project, env }).exitCode;
+  assert.equal(code(...publish, '1'), 1);
+  assert.equal(code('publish', 'features.mjs', 'draft.json'), 2);
+}
+
 function freePort() {
   const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
   const port = probe.port;
@@ -246,6 +309,7 @@ async function verify() {
     '#!/bin/sh\necho "$$" >> "$JOINBUD_COMPILER_TRACE"\nexec "$JOINBUD_NATIVE" "$@"\n',
     { mode: 0o755 },
   );
+  gateProject();
   const first = join(scratch, 'archive-source');
   run([cli, 'create', first], scratch);
   run([cli, 'create', app, '--packages', join(first, '.joinbud/packages')], scratch);

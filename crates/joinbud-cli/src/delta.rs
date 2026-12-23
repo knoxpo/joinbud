@@ -10,13 +10,13 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     let (json, files): (Vec<&str>, Vec<&str>) = match args {
         ["explain", rest @ ..] => rest.iter().partition(|arg| **arg == "--json"),
         _ => {
-            return Err(io::Error::other(
+            return Err(super::components::usage(
                 "usage: joinbud delta explain [--json] <file>...",
             ));
         }
     };
     if files.is_empty() {
-        return Err(io::Error::other(
+        return Err(super::components::usage(
             "usage: joinbud delta explain [--json] <file>...",
         ));
     }

@@ -2,6 +2,7 @@
 //! `@joinbud/native` or `@joinbud/native-server` command with Node.js, as it runs Vite or Bun for a
 //! web application. Those packages also work without this CLI.
 use super::app::{bin, err, read_json};
+use super::components::usage;
 use super::ui::{Paint, Stream};
 use serde_json::{Value, json};
 use std::{
@@ -56,10 +57,12 @@ pub(crate) fn target<'a>(
             inline
                 .or_else(|| iter.next().copied())
                 .map(str::to_owned)
-                .ok_or_else(|| err(format!("{label} needs a value")))
+                .ok_or_else(|| usage(format!("{label} needs a value")))
         };
         match name {
-            "--target" => chosen = Some(parse(&value("--target")?)?),
+            "--target" => {
+                chosen = Some(parse(&value("--target")?).map_err(|e| usage(e.to_string()))?)
+            }
             "--entry" => project.entry = Some(value("--entry")?),
             "--native-module" => {
                 project.module = Some(value("--native-module")?);
@@ -76,7 +79,7 @@ pub(crate) fn target<'a>(
         },
     };
     if target == Target::Web && module_flag {
-        return Err(err("--native-module applies only to --target native"));
+        return Err(usage("--native-module applies only to --target native"));
     }
     if target == Target::Web {
         // A web command ignores the native settings a shared package.json may carry.
@@ -166,7 +169,7 @@ pub(crate) fn server(root: &Path, args: &[&str]) -> io::Result<Command> {
             cmd.args(args);
             Ok(cmd)
         }
-        _ => Err(err(
+        _ => Err(usage(
             "Use joinbud server build <entry> or joinbud server run [--listen ADDR] [--timeout-ms N]",
         )),
     }
@@ -292,6 +295,13 @@ pub(crate) fn doctor_rows(runtime: &str) -> Vec<(&'static str, String, bool)> {
 /// Print native doctor rows; fails when one does not pass.
 pub(crate) fn doctor(root: &Path) -> io::Result<()> {
     let paint = Paint::new(Stream::Out);
+    if paint.on() {
+        println!(
+            "\n  {} {}\n",
+            paint.bold_green("joinbud"),
+            paint.dim("doctor (native)")
+        );
+    }
     let rows = doctor_rows(&runtime(root));
     for (label, value, ok) in &rows {
         if paint.on() {
@@ -304,6 +314,9 @@ pub(crate) fn doctor(root: &Path) -> io::Result<()> {
         } else {
             println!("{label} {value}");
         }
+    }
+    if paint.on() {
+        println!();
     }
     if rows.iter().all(|(.., ok)| *ok) {
         Ok(())

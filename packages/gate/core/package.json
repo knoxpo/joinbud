@@ -56,7 +56,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.cli.json && tsc -p tsconfig.build.json",
     "prepack": "bun run build"
   },
   "files": [

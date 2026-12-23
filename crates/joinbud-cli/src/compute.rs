@@ -463,7 +463,7 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         }
         ["build", rest @ ..] => {
             let usage = || {
-                io::Error::other(
+                crate::components::usage(
                     "usage: joinbud compute build <crate-dir>... [--out <file>] [--optimize[=<wasm-opt>]]",
                 )
             };
@@ -487,7 +487,7 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             }
             build(&app, &dirs, file, optimize, &mut io::stdout().lock())
         }
-        _ => Err(io::Error::other(
+        _ => Err(crate::components::usage(
             "usage: joinbud compute check <crate-dir>... | joinbud compute inspect <crate-dir>... [--json] | joinbud compute build <crate-dir>... [--out <file>] [--optimize[=<wasm-opt>]]",
         )),
     }

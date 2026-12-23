@@ -435,16 +435,6 @@
         "@joinbud/gate": "workspace:*",
       },
     },
-    "packages/gate/cli": {
-      "name": "@joinbud/gate-cli",
-      "version": "0.4.0",
-      "bin": {
-        "joinbud-gate": "./dist/cli.js",
-      },
-      "dependencies": {
-        "@joinbud/gate": "workspace:*",
-      },
-    },
     "packages/gate/core": {
       "name": "@joinbud/gate",
       "version": "0.4.0",
@@ -996,8 +986,6 @@
     "@joinbud/gate-admin": ["@joinbud/gate-admin@workspace:packages/gate/admin"],
 
     "@joinbud/gate-angular": ["@joinbud/gate-angular@workspace:packages/gate/angular"],
-
-    "@joinbud/gate-cli": ["@joinbud/gate-cli@workspace:packages/gate/cli"],
 
     "@joinbud/gate-delta": ["@joinbud/gate-delta@workspace:packages/gate/delta"],
 

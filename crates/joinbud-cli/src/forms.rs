@@ -426,7 +426,7 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         ["init"] => init(&dir),
         ["add", kind] => add(&dir, kind, None),
         ["add", kind, "--as", name] => add(&dir, kind, Some(name)),
-        _ => Err(err(
+        _ => Err(super::components::usage(
             "Usage: joinbud forms init or joinbud forms add <kind> [--as NAME]",
         )),
     }

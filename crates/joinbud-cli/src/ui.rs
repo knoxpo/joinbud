@@ -4,6 +4,7 @@
 //! `TERM` is not `dumb`; `FORCE_COLOR` turns them on for piped output. Piped and CI output
 //! stays plain text, so scripts and tests that read it are unaffected. Machine-readable
 //! output (`--json`, `--version`, the LSP transport) never goes through this module.
+use super::components::{COMPONENTS, Command, Component, TOOLS};
 use std::io::IsTerminal;
 use std::time::Duration;
 
@@ -128,131 +129,108 @@ pub(crate) fn size(bytes: u64) -> String {
     }
 }
 
-/// The `joinbud --help` screen.
-pub(crate) fn help() -> String {
-    let p = Paint::new(Stream::Out);
-    let groups: &[(&str, &[(&str, &str)])] = &[
-        (
-            "Create",
-            &[(
-                "create <dir> [--target native] [--link]",
-                "Scaffold a web or native app (--packages DIR: local archives)",
-            )],
-        ),
-        (
-            "Develop",
-            &[
-                (
-                    "dev [--bundler vite|bun]",
-                    "Start the development server with hot replacement",
-                ),
-                (
-                    "check [--entry FILE]",
-                    "Validate routes, providers and TypeScript",
-                ),
-                ("test", "Run the application's test script"),
-                (
-                    "routes generate|check",
-                    "Write or verify .joinbud/routes.ts",
-                ),
-                ("routes inspect [--json]", "List routes and their outlets"),
-                (
-                    "forms init",
-                    "Set up a shared Form UI entry in the application",
-                ),
-                (
-                    "forms add <kind> [--as NAME]",
-                    "Copy an editable Form UI widget into the application",
-                ),
-                (
-                    "compute check <crate-dir>...",
-                    "Verify Rust compute exports and generated bindings",
-                ),
-                (
-                    "compute inspect <crate-dir>... [--json]",
-                    "List Rust compute exports as TypeScript sees them",
-                ),
-                (
-                    "compute build <crate-dir>... [--out <file>]",
-                    "Link every Rust export into one .wasm (joinbud build links only those in use)",
-                ),
-            ],
-        ),
-        (
-            "Build and ship",
-            &[
-                (
-                    "build [--bundler vite|bun]",
-                    "Check, then build for production into dist/",
-                ),
-                ("preview", "Serve the production build locally"),
-                (
-                    "analyze [--json]",
-                    "Explain asset sizes and provider decisions",
-                ),
-                ("bench", "Run and record the bench script"),
-                (
-                    "package --target bun [--out DIR]",
-                    "Package dist/ as a static Bun server",
-                ),
-            ],
-        ),
-        (
-            "Native desktop (--target native, or set by joinbud create)",
-            &[
-                (
-                    "dev | build | check | analyze",
-                    "Run with the app's @joinbud/native and Node.js 24",
-                ),
-                ("run", "Open the last successful native build"),
-                ("server build <entry>", "Build the native HTTP API server"),
-                (
-                    "server run [--listen ADDR]",
-                    "Run the last server build (default 127.0.0.1:3000)",
-                ),
-            ],
-        ),
-        (
-            "Tooling",
-            &[
-                (
-                    "doctor [--editor]",
-                    "Check Bun, TypeScript, Vite, the compiler, compute and native tools",
-                ),
-                ("lsp --stdio", "Run the language server for editors"),
-                ("--version", "Print version and build details"),
-            ],
-        ),
-    ];
-    let mut out = format!(
-        "\n  {} {}  {}\n\n  {}  joinbud {}\n",
+fn heading(p: Paint) -> String {
+    format!(
+        "\n  {} {}  {}\n",
         p.bold_green("joinbud"),
         p.green(&format!("v{}", env!("CARGO_PKG_VERSION"))),
         p.dim("The application suite for TypeScript"),
-        p.bold("Usage"),
-        p.cyan("<command> [options]"),
-    );
-    // One column for every command, sized to the longest, so descriptions line up.
-    let width = groups
-        .iter()
-        .flat_map(|(_, rows)| rows.iter().map(|(command, _)| command.len()))
-        .max()
-        .unwrap_or(0)
-        + 2;
-    for (title, rows) in groups {
-        out.push_str(&format!("\n  {}\n", p.bold(title)));
-        for (command, about) in *rows {
-            // Pad before painting so escape codes do not skew the columns.
-            let padded = format!("{command:<width$}");
-            out.push_str(&format!("    {} {}\n", p.cyan(&padded), p.dim(about)));
-        }
+    )
+}
+
+/// A titled list with aligned descriptions; empty without rows.
+fn section(p: Paint, title: &str, rows: &[(String, &str)], width: usize) -> String {
+    if rows.is_empty() {
+        return String::new();
     }
-    out.push_str(&format!(
-        "\n  {}  {}\n",
+    let mut out = format!("\n  {}\n", p.bold(title));
+    for (name, about) in rows {
+        // Pad before painting so escape codes do not skew the columns.
+        let padded = format!("{name:<width$}");
+        out.push_str(&format!("    {}  {}\n", p.cyan(&padded), p.dim(about)));
+    }
+    out
+}
+
+fn width(rows: &[(String, &str)]) -> usize {
+    rows.iter().map(|(name, _)| name.len()).max().unwrap_or(0)
+}
+
+/// The `joinbud --help` screen.
+pub(crate) fn help() -> String {
+    let p = Paint::new(Stream::Out);
+    let components: Vec<_> = COMPONENTS
+        .iter()
+        .map(|c| (c.name.to_owned(), c.about))
+        .collect();
+    let app: Vec<_> = COMPONENTS
+        .iter()
+        .filter(|c| c.name == "app")
+        .flat_map(|c| c.commands)
+        .map(|c| (c.name(), c.about))
+        .chain([(
+            "run, server".to_owned(),
+            "Short for joinbud native run and joinbud native server",
+        )])
+        .collect();
+    let tools: Vec<_> = TOOLS
+        .iter()
+        .map(|c| (c.usage.to_owned(), c.about))
+        .collect();
+    let width = [&components, &app, &tools]
+        .map(|rows| width(rows))
+        .into_iter()
+        .max()
+        .unwrap_or(0);
+    format!(
+        "{}\n  {}  joinbud {}\n{}{}{}\n  Run {} or {} for details.\n\n  {}  {}\n",
+        heading(p),
+        p.bold("Usage"),
+        p.cyan("<component> <command> [options]"),
+        section(p, "Components", &components, width),
+        section(p, "App commands, which need no component", &app, width),
+        section(p, "Tools", &tools, width),
+        p.cyan("joinbud <component> --help"),
+        p.cyan("joinbud <component> <command> --help"),
         p.bold("Docs"),
         p.cyan("https://knoxpo.github.io/joinbud/")
-    ));
-    out
+    )
+}
+
+/// The `joinbud <component> --help` screen.
+pub(crate) fn component_help(component: &Component, stream: Stream) -> String {
+    let p = Paint::new(stream);
+    let rows: Vec<_> = component
+        .commands
+        .iter()
+        .map(|c| (c.name(), c.about))
+        .collect();
+    format!(
+        "\n  {}\n\n  {}  joinbud {} {}\n{}\n  Run {} for its options.\n",
+        component.about,
+        p.bold("Usage"),
+        component.name,
+        p.cyan("<command> [options]"),
+        section(p, "Commands", &rows, width(&rows)),
+        p.cyan(&format!("joinbud {} <command> --help", component.name)),
+    )
+}
+
+/// The `joinbud <component> <command> --help` screen. `prefix` is what precedes the command.
+pub(crate) fn command_help(prefix: &str, command: &Command) -> String {
+    let p = Paint::new(Stream::Out);
+    let rows: Vec<_> = command
+        .options
+        .iter()
+        .map(|(name, about)| ((*name).to_owned(), *about))
+        .collect();
+    format!(
+        "\n  {}\n\n  {}  {prefix} {}\n{}\n",
+        command.about,
+        p.bold("Usage"),
+        p.cyan(command.usage),
+        section(p, "Options", &rows, width(&rows)),
+    )
 }
 
 #[cfg(test)]
@@ -277,30 +255,32 @@ mod tests {
     }
 
     #[test]
-    fn help_lists_every_command_in_aligned_rows() {
+    fn help_names_every_component_and_command() {
         let text = help();
+        for component in COMPONENTS {
+            assert!(text.contains(&format!("    {} ", component.name)));
+            let own = component_help(component, Stream::Out);
+            for command in component.commands {
+                assert!(own.contains(&format!("    {} ", command.name())));
+                let detail = command_help("joinbud x", command);
+                assert!(detail.contains(&format!("joinbud x {}", command.usage)));
+                for (option, about) in command.options {
+                    assert!(detail.contains(option) && detail.contains(about));
+                }
+            }
+        }
         for command in [
-            "create <dir>",
+            "create",
             "dev",
-            "check [--entry FILE]",
-            "build",
-            "preview",
-            "analyze [--json]",
-            "bench",
-            "package --target bun",
-            "doctor [--editor]",
-            "routes inspect",
-            "compute check <crate-dir>...",
-            "compute inspect <crate-dir>... [--json]",
-            "compute build <crate-dir>... [--out <file>]",
+            "package",
+            "run, server",
             "lsp --stdio",
-            "create <dir> [--target native]",
-            "dev | build | check | analyze",
-            "run",
-            "server build <entry>",
-            "server run [--listen ADDR]",
+            "--version",
         ] {
-            assert!(text.contains(command), "help is missing {command}");
+            assert!(
+                text.contains(&format!("    {command} ")),
+                "help is missing {command}"
+            );
         }
     }
 }

@@ -1,5 +1,6 @@
 //! Contributor-local scaffolding and application commands. Forward foreground
 //! servers through exec on Unix so terminal signals reach Vite and its children.
+use super::components::usage;
 use super::ui::{self, Paint, Stream};
 use joinbud_analysis::{route_project, transform};
 use serde_json::{Value, json};
@@ -604,7 +605,7 @@ fn bundler<'a>(root: &Path, flags: &[&'a str]) -> io::Result<(Bundler, Vec<&'a s
     let parse = |name: &str| match name {
         "vite" => Ok(Bundler::Vite),
         "bun" => Ok(Bundler::Bun),
-        other => Err(err(format!(
+        other => Err(usage(format!(
             "Unknown bundler {other}. Use --bundler vite or --bundler bun"
         ))),
     };
@@ -615,7 +616,7 @@ fn bundler<'a>(root: &Path, flags: &[&'a str]) -> io::Result<(Bundler, Vec<&'a s
         if flag == "--bundler" {
             let name = iter
                 .next()
-                .ok_or_else(|| err("--bundler needs a value: vite or bun"))?;
+                .ok_or_else(|| usage("--bundler needs a value: vite or bun"))?;
             chosen = Some(parse(name)?);
         } else if let Some(name) = flag.strip_prefix("--bundler=") {
             chosen = Some(parse(name)?);
@@ -629,7 +630,7 @@ fn bundler<'a>(root: &Path, flags: &[&'a str]) -> io::Result<(Bundler, Vec<&'a s
             .ok()
             .and_then(|manifest| manifest["joinbud"]["bundler"].as_str().map(str::to_owned))
         {
-            Some(name) => parse(&name)?,
+            Some(name) => parse(&name).map_err(|e| err(e.to_string()))?,
             None => Bundler::Vite,
         },
     };
@@ -968,7 +969,7 @@ fn package(root: &Path, out: &Path) -> io::Result<()> {
 fn create_command(args: &[&str]) -> io::Result<()> {
     let (target, project, rest) = native::target(&Value::Null, args)?;
     if project != native::Project::default() {
-        return Err(err("create takes --target, --link and --packages"));
+        return Err(usage("create takes --target, --link and --packages"));
     }
     let (mut name, mut link, mut packages) = (None, false, None);
     let mut iter = rest.into_iter();
@@ -978,19 +979,19 @@ fn create_command(args: &[&str]) -> io::Result<()> {
             "--packages" => {
                 packages = Some(
                     iter.next()
-                        .ok_or_else(|| err("--packages needs a directory"))?,
+                        .ok_or_else(|| usage("--packages needs a directory"))?,
                 )
             }
             flag if flag.starts_with('-') => {
-                return Err(err(format!("Unknown create option {flag}")));
+                return Err(usage(format!("Unknown create option {flag}")));
             }
             dir if name.is_none() => name = Some(dir),
-            _ => return Err(err("create takes one application directory")),
+            _ => return Err(usage("create takes one application directory")),
         }
     }
-    let name = name.ok_or_else(|| err("Name the application directory: joinbud create <dir>"))?;
+    let name = name.ok_or_else(|| usage("Name the application directory: joinbud create <dir>"))?;
     if link && packages.is_some() {
-        return Err(err("Use either --link or --packages, not both"));
+        return Err(usage("Use either --link or --packages, not both"));
     }
     create(Path::new(name), packages.map(Path::new), link, target)
 }
@@ -1009,7 +1010,7 @@ pub(crate) fn check_command(flags: &[&str]) -> io::Result<()> {
     let root = app_root()?;
     let (target, project, rest) = resolve(&root, flags)?;
     if let Some(extra) = rest.first() {
-        return Err(err(format!("Unknown check option {extra}")));
+        return Err(usage(format!("Unknown check option {extra}")));
     }
     match target {
         Target::Web => check(project.entry.as_deref().map(Path::new)),
@@ -1035,13 +1036,8 @@ pub(crate) fn check_command(flags: &[&str]) -> io::Result<()> {
 }
 
 pub(crate) fn run(args: &[&str]) -> io::Result<()> {
-    match args {
-        ["create", rest @ ..] => return create_command(rest),
-        [] | ["--help"] | ["-h"] | ["help"] => {
-            print!("{}", super::ui::help());
-            return Ok(());
-        }
-        _ => {}
+    if let ["create", rest @ ..] = args {
+        return create_command(rest);
     }
     let root = app_root()?;
     // Native applications delegate to their own @joinbud/native command.
@@ -1056,7 +1052,7 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
                 .iter()
                 .any(|f| *f == "--bundler" || f.starts_with("--bundler="))
             {
-                return Err(err("--bundler applies only to web applications"));
+                return Err(usage("--bundler applies only to web applications"));
             }
             return match *verb {
                 "dev" => server(native::command(&root, "dev", &project, &rest)?),
@@ -1093,22 +1089,35 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         ["package", ..] if native::configured(&root) == Target::Native => Err(err(
             "joinbud package stages a web build. A native build is under .joinbud/native",
         )),
-        ["doctor"] if native::configured(&root) == Target::Native => {
-            let paint = Paint::new(Stream::Out);
-            if paint.on() {
-                println!(
-                    "\n  {} {}\n",
-                    paint.bold_green("joinbud"),
-                    paint.dim("doctor (native)")
-                );
-            }
-            let result = native::doctor(&root);
-            if paint.on() {
-                println!();
-            }
-            result
-        }
+        ["doctor"] if native::configured(&root) == Target::Native => native::doctor(&root),
         _ => web(&root, args),
+    }
+}
+
+/// `joinbud native <command>`: the application commands with the native target.
+pub(crate) fn native_command(args: &[&str]) -> io::Result<()> {
+    match args {
+        ["server", ..] => run(args),
+        ["doctor"] => native::doctor(&app_root()?),
+        ["doctor", extra, ..] => Err(usage(format!("Unknown doctor option {extra}"))),
+        [verb, rest @ ..] => {
+            if rest
+                .iter()
+                .any(|flag| *flag == "--target" || flag.starts_with("--target="))
+            {
+                return Err(usage(format!(
+                    "joinbud native {verb} always has the native target. Leave out --target"
+                )));
+            }
+            let mut flags = vec!["--target", "native"];
+            flags.extend(rest);
+            if *verb == "check" {
+                return check_command(&flags);
+            }
+            flags.insert(0, verb);
+            run(&flags)
+        }
+        [] => Err(usage("Choose a command of joinbud native.")),
     }
 }
 
@@ -1129,7 +1138,7 @@ fn web(root: &Path, args: &[&str]) -> io::Result<()> {
             let started = Instant::now();
             let (chosen, rest) = bundler(&root, flags)?;
             if !rest.is_empty() {
-                return Err(err(format!("Unknown build option {}", rest[0])));
+                return Err(usage(format!("Unknown build option {}", rest[0])));
             }
             check(None)?;
             match chosen {
@@ -1251,9 +1260,10 @@ fn web(root: &Path, args: &[&str]) -> io::Result<()> {
         }
         ["package", "--target", "bun"] => package(&root, Path::new("joinbud-bun")),
         ["package", "--target", "bun", "--out", out] => package(&root, Path::new(out)),
-        _ => Err(err(
-            "Unrecognized command or arguments. Run joinbud --help.",
-        )),
+        _ => Err(usage(format!(
+            "Unrecognized arguments. Run joinbud {} --help.",
+            args.first().unwrap_or(&"")
+        ))),
     }
 }
 

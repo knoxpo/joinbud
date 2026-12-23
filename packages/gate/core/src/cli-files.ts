@@ -1,7 +1,7 @@
 // The default import, not named ones, so that the tests can stop the process before any call.
 import fs from 'node:fs';
-import type { FeatureConfig, Issue } from '@joinbud/gate';
-import { canonicalJson, parseJson } from '@joinbud/gate/schema';
+import type { FeatureConfig, Issue } from './index.js';
+import { canonicalJson, parseJson } from './schema.js';
 
 /** A failure to report to the user, with the exit code it leads to. */
 export class Refusal extends Error {

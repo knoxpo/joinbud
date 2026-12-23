@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "types": ["bun"],
+    "declaration": false,
+    "declarationMap": false,
+    "rewriteRelativeImportExtensions": false
+  },
+  "include": ["src/cli.ts"]
+}
