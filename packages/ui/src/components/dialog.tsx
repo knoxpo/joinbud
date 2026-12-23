@@ -25,7 +25,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-50 bg-black/40 transition-opacity duration-100 supports-backdrop-filter:backdrop-blur-xs data-ending-style:opacity-0 data-starting-style:opacity-0',
+        'fixed inset-0 isolate z-50 bg-black/40 transition-opacity duration-100 dark:bg-black/70 data-ending-style:opacity-0 data-starting-style:opacity-0',
         className,
       )}
       {...props}

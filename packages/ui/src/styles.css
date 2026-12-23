@@ -1,5 +1,5 @@
 /* The look of JoinBud's own interfaces: shadcn/ui's tokens in black, white and pure greys. Colour is
-   only for what needs attention: red for danger and green for what is new or fine. Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
+   only for meaning: blue for links and focus, amber for attention, red for danger, green for new. Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
    An application needs only `@import '@joinbud/ui/styles.css';`. */
 @import "tailwindcss";
 @source ".";
@@ -28,11 +28,15 @@
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
   --color-destructive-muted: var(--destructive-muted);
+  --color-link: var(--link);
+  --color-link-muted: var(--link-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
   --color-success: var(--success);
   --color-success-muted: var(--success-muted);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--primary);
+  --color-ring: var(--link);
   --color-sidebar: var(--sidebar);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -53,12 +57,22 @@
   --muted-foreground: light-dark(#666, #a1a1a1);
   --destructive: light-dark(#b91c1c, #ff8583);
   --destructive-muted: light-dark(#fef0f0, #2d1112);
+  --link: light-dark(#0061c8, #52a8ff);
+  --link-muted: light-dark(#ebf5ff, #06193a);
+  --warning: light-dark(#8f4a00, #ff9f2e);
+  --warning-muted: light-dark(#fff3dc, #3a1f00);
   --success: light-dark(#15703a, #62c073);
   --success-muted: light-dark(#ecfdf0, #0b2511);
   --border: light-dark(#e6e6e6, #262626);
-  /* Edges of inputs have the 3:1 that WCAG asks of controls. */
-  --input: light-dark(#919191, #666);
+  --input: light-dark(#d9d9d9, #2e2e2e);
   --sidebar: var(--background);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: light-dark(#919191, #666);
+    --input: light-dark(#767676, #8f8f8f);
+  }
 }
 
 @layer base {
@@ -70,7 +84,7 @@
     overflow-wrap: anywhere;
   }
   a:not([class]) {
-    @apply font-medium text-primary underline underline-offset-4;
+    @apply text-link underline decoration-link/40 underline-offset-4 hover:decoration-link;
   }
   code {
     @apply font-mono text-[0.9em];

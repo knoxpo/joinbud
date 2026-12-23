@@ -1,7 +1,14 @@
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
-import { MenuIcon } from 'lucide-react';
-import { type ComponentProps, createContext, type ReactNode, useContext, useState } from 'react';
+import { ChevronLeftIcon, MenuIcon } from 'lucide-react';
+import {
+  type ComponentProps,
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  useContext,
+  useState,
+} from 'react';
 import { useIsMobile } from '../hooks/use-mobile.ts';
 import { cn } from '../lib/utils.ts';
 import { Button } from './button.tsx';
@@ -19,7 +26,7 @@ function SidebarProvider({ className, ...props }: ComponentProps<'div'>) {
     <Context value={{ open, setOpen }}>
       <div
         data-slot="sidebar-wrapper"
-        className={cn('flex min-h-svh w-full flex-col md:flex-row', className)}
+        className={cn('flex min-h-svh w-full', className)}
         {...props}
       />
     </Context>
@@ -107,10 +114,25 @@ function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
 function SidebarGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div data-slot="sidebar-group" className="flex flex-col pb-2">
-      <p className="flex h-8 items-center px-2 text-xs font-medium text-muted-foreground">
-        {label}
-      </p>
+      <p className="flex h-8 items-center px-3 text-sm text-muted-foreground">{label}</p>
       <SidebarMenu>{children}</SidebarMenu>
+    </div>
+  );
+}
+
+/** Names the part of the application that the sidebar shows, next to a link that leads out of it. */
+function SidebarBack({ link, children }: { link: ReactElement; children: ReactNode }) {
+  return (
+    <div className="grid h-9 shrink-0 grid-cols-[2.25rem_1fr_2.25rem] items-center">
+      {useRender({
+        render: link as useRender.RenderProp,
+        props: {
+          className:
+            'flex size-9 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+          children: <ChevronLeftIcon className="size-4" />,
+        },
+      })}
+      <p className="truncate text-center text-sm">{children}</p>
     </div>
   );
 }
@@ -121,17 +143,7 @@ function SidebarMenu({ className, ...props }: ComponentProps<'ul'>) {
   );
 }
 
-function SidebarMenuSub({ className, ...props }: ComponentProps<'ul'>) {
-  return (
-    <ul
-      data-slot="sidebar-menu-sub"
-      className={cn('my-0.5 ml-4 flex flex-col gap-0.5 border-l pl-2', className)}
-      {...props}
-    />
-  );
-}
-
-/** One link or button. The link of the current page (`aria-current="page"`) stands out. */
+/** One link or button. The one with `aria-current` stands out. */
 function SidebarMenuButton({ className, render, ...props }: useRender.ComponentProps<'button'>) {
   return (
     <li data-slot="sidebar-menu-item">
@@ -140,7 +152,7 @@ function SidebarMenuButton({ className, render, ...props }: useRender.ComponentP
         props: mergeProps<'button'>(
           {
             className: cn(
-              'flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-foreground/[0.08] aria-[current=page]:font-medium aria-[current=page]:text-foreground [&>svg]:size-4 [&>svg]:shrink-0',
+              'flex min-h-9 w-full items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/10 aria-[current]:text-foreground [&>svg]:size-4 [&>svg]:shrink-0',
               className,
             ),
           },
@@ -155,13 +167,13 @@ function SidebarMenuButton({ className, render, ...props }: useRender.ComponentP
 
 export {
   Sidebar,
+  SidebarBack,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
-  SidebarMenuSub,
   SidebarProvider,
   SidebarTrigger,
 };

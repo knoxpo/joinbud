@@ -1,7 +1,9 @@
 // Labelled inputs. The ones that take a `node` are bound to a form of @joinbud/forms.
 import type { FormNode } from '@joinbud/forms';
 import { type FieldBinding, useField, useTextInput } from '@joinbud/forms/react';
+import { SearchIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, type TextareaHTMLAttributes, useId } from 'react';
+import { cn } from '../lib/utils.ts';
 import { Checkbox } from './checkbox.tsx';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from './field.tsx';
 import { Input } from './input.tsx';
@@ -106,6 +108,7 @@ export function Choice({
   errorId,
   hideLabel,
   className,
+  plain,
   options,
   value,
   defaultValue,
@@ -121,6 +124,8 @@ export function Choice({
     /** Name in the data of a native form. */
     name?: string;
     disabled?: boolean;
+    /** Only the text and an arrow, for a bar. */
+    plain?: boolean;
     onChange?: (value: string) => void;
   }) {
   const own = useId();
@@ -139,7 +144,15 @@ export function Choice({
         defaultValue={defaultValue}
         onValueChange={(next) => onChange?.(next ?? '')}
       >
-        <SelectTrigger id={id} className="w-full data-placeholder:text-foreground" {...trigger}>
+        <SelectTrigger
+          id={id}
+          className={cn(
+            'w-full data-placeholder:text-foreground',
+            plain &&
+              'border-transparent bg-transparent font-medium hover:bg-muted dark:bg-transparent',
+          )}
+          {...trigger}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -150,6 +163,74 @@ export function Choice({
           ))}
         </SelectContent>
       </Select>
+    </LabelledField>
+  );
+}
+
+/** A few choices side by side, of which one is taken. */
+export function Segments({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly (readonly [value: string, label: string])[];
+}) {
+  const name = useId();
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <div className="flex flex-wrap gap-1 rounded-lg border border-input p-1">
+        {options.map(([option, text]) => (
+          <label
+            key={option}
+            className="relative flex h-7 flex-1 items-center justify-center rounded-md px-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground has-checked:bg-foreground/10 has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <input
+              type="radio"
+              className="absolute inset-0 cursor-pointer opacity-0"
+              name={name}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+            />
+            {text}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Narrows a list while somebody types. */
+export function SearchInput({
+  label,
+  value,
+  onChange,
+  className,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <LabelledField id={id} label={label} hideLabel className={className}>
+      <div className="relative">
+        <SearchIcon className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground" />
+        <Input
+          id={id}
+          type="search"
+          className="pl-9"
+          placeholder={`${label}…`}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
     </LabelledField>
   );
 }

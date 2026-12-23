@@ -3,7 +3,7 @@ import { ChevronRightIcon, CopyIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { cn } from '../lib/utils.ts';
 import { Button } from './button.tsx';
-import { Card, CardAction, CardContent, CardDescription, CardHeader } from './card.tsx';
+import { Card, CardContent } from './card.tsx';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './collapsible.tsx';
 import { LabelledField } from './form-fields.tsx';
 import { Input } from './input.tsx';
@@ -31,34 +31,45 @@ export function PageHeader({
   );
 }
 
-/** A card with a heading. */
+/** A heading with a card below it. `flush` is for lists and tables that reach the edges. */
 export function Section({
   title,
   hint,
   actions,
+  flush,
   children,
 }: {
   title: string;
   hint?: ReactNode;
   actions?: ReactNode;
+  flush?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="min-w-0">
-      <Card>
-        <CardHeader>
-          <h2 id={id} className="text-base leading-snug font-semibold tracking-tight">
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 id={id} className="text-base font-medium">
             {title}
           </h2>
-          {hint && <CardDescription className="max-w-2xl">{hint}</CardDescription>}
-          {actions && <CardAction>{actions}</CardAction>}
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">{children}</CardContent>
+          {hint && <Muted className="max-w-2xl">{hint}</Muted>}
+        </div>
+        {actions && <Actions>{actions}</Actions>}
+      </div>
+      <Card data-flush={flush} className={flush ? 'py-0' : undefined}>
+        {flush ? children : <CardContent className="flex flex-col gap-4">{children}</CardContent>}
       </Card>
     </section>
   );
 }
+
+/** The icon at the start of an entry. */
+export const RowIcon = ({ children }: { children: ReactNode }) => (
+  <span className="flex size-8 shrink-0 items-center justify-center rounded-full border text-muted-foreground [&>svg]:size-4">
+    {children}
+  </span>
+);
 
 /** Buttons in a row. */
 export const Actions = ({ className, ...props }: ComponentProps<'div'>) => (
@@ -91,7 +102,10 @@ export function List({
 }
 export const ListItem = ({ className, ...props }: ComponentProps<'li'>) => (
   <li
-    className={cn('flex min-w-0 flex-col gap-2 py-4 first:pt-0 last:pb-0', className)}
+    className={cn(
+      'flex min-w-0 flex-col gap-2 py-4 not-in-data-flush:first:pt-0 not-in-data-flush:last:pb-0 in-data-flush:px-4',
+      className,
+    )}
     {...props}
   />
 );
@@ -168,14 +182,3 @@ export function CopyField({ label, text }: { label: string; text: string }) {
     </LabelledField>
   );
 }
-
-/** Links to pages that belong together. The link of the current page stands out. */
-export const PageLinks = ({ className, ...props }: ComponentProps<'nav'>) => (
-  <nav
-    className={cn(
-      'flex flex-wrap gap-1 [&>a]:-mb-px [&>a]:border-b-2 [&>a]:border-transparent [&>a]:px-3 [&>a]:py-2 [&>a]:text-sm [&>a]:font-medium [&>a]:text-muted-foreground [&>a]:no-underline [&>a:hover]:text-foreground [&>a[aria-current=page]]:border-primary [&>a[aria-current=page]]:text-foreground',
-      className,
-    )}
-    {...props}
-  />
-);
