@@ -32,19 +32,7 @@ Interceptors are listed outermost first. The first one sees the request first an
 
 ::example state-http-interceptors#order
 
-```mermaid
-sequenceDiagram
-  participant Client
-  participant First as first interceptor
-  participant Second as second interceptor
-  participant Transport as fetch
-  Client->>First: request
-  First->>Second: next(request)
-  Second->>Transport: next(request)
-  Transport-->>Second: response
-  Second-->>First: response
-  First-->>Client: response
-```
+::demo data-interceptors Change the order, sign out or map errors, then send the request. An interceptor sees only what the ones listed before it changed on the way out, and responses come back in the opposite order. Without httpErrors a 401 rejects with a plain Error.
 
 Put interceptors that must see the final request, such as signing, last. Put interceptors that should see every outcome, such as logging and timing, first.
 

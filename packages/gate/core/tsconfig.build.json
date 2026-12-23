@@ -1,0 +1,26 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": [],
+    "lib": ["ES2023"],
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "src/index.ts",
+    "src/schema.ts",
+    "src/testing.ts",
+    "src/labs.ts",
+    "src/orchestration.ts",
+    "src/measure.ts",
+    "src/providers.ts",
+    "src/hydration.ts",
+    "src/analysis.ts",
+    "src/build.ts"
+  ]
+}

@@ -1,6 +1,6 @@
 # How it works
 
-This page follows a native app through its whole life: how it is built, how it starts, what happens when the user clicks, how a calculation in Rust gets back to the screen, how the window changes, how development reloads it, and how it stops. Each section has a diagram, and each step names the part of JoinBud that does it. Read it once before you debug, and keep [the host protocol](protocol.md) open for the exact messages.
+This page follows a native app through its whole life: how it is built, how it starts, what happens when the user clicks, how a calculation in Rust gets back to the screen, how the window changes, how development reloads it, and how it stops. Each step names the part of JoinBud that does it. Read it once before you debug, and keep [the host protocol](protocol.md) open for the exact messages.
 
 ## The three processes
 
@@ -18,24 +18,21 @@ The host and the worker talk over the worker's standard input and output, one JS
 
 `joinbud build` turns a React project into those processes. Nothing in your source is rewritten for the desktop: the same entry file could render in a browser.
 
-```mermaid
-flowchart LR
-  Entry["src/App.tsx and its imports"] --> Analyze["analyze: elements, props, classes, imports"]
-  Analyze --> Bundle["bundle: worker.cjs"]
-  CSS["Tailwind CSS"] --> Styles["compile: styles.json"]
-  Crates["compute crates"] --> Cargo["cargo build: compute-server"]
-  Host["GPUI host crate"] --> HostBin["cargo build: host binary"]
-  Bundle --> Generation["build generation and manifest.json"]
-  Styles --> Generation
-  Cargo --> Generation
-  HostBin --> Generation
+```steps What joinbud build does
+# Analyze and bundle | Your code is read, not run
+- worker.cjs: Your code, React and the renderer from @joinbud/native-react in one file
+- Errors stop the build: Imports that cannot run, unknown native elements and computed imports are reported with file, line and column
+# Compile styles | Tailwind classes become GPUI styles
+- [styles.json](styling.md): The host never parses CSS at run time. A class it cannot draw is a warning
+# Build the host | The GPUI host crate is compiled with Cargo
+- Host binary: Cargo reuses its earlier output, so only the first build is slow
+# Build your Rust | Only when the app names compute crates or a nativeModule
+- [compute-server](rust-modules.md): All listed crates in one executable
+# * Record | The new build becomes the current one only after every step succeeded
+- manifest.json: The files, the build profile, the runtime, the toolchain and what is known about each package
 ```
 
-1. **Analyze.** The entry and everything it imports is read without being run. Unsupported elements, props, classes and imports stop the build with a file, line and column. See [the native command line](cli.md).
-2. **Bundle.** Your code, React and the renderer from `@joinbud/native-react` become one `worker.cjs`. Imports of `virtual:joinbud/compute/<crate>` become generated bindings.
-3. **Compile styles.** Every Tailwind class the app uses is compiled once into `styles.json`, so the host never parses CSS at run time. See [styling](styling.md).
-4. **Compile Rust.** The host is built once and reused. Compute crates are linked into one `compute-server`.
-5. **Record.** `manifest.json` lists each file with its hash, the build profile and the toolchain. `joinbud run` opens the last successful generation.
+Imports of `virtual:joinbud/compute/<crate>` become generated bindings in `worker.cjs`. `joinbud run` opens the last successful build. See [the native command line](cli.md).
 
 ## Startup lifecycle
 
@@ -45,8 +42,9 @@ sequenceDiagram
   participant Host as GPUI host
   participant Worker as Worker (Node.js)
   OS->>Host: launch the app
-  Host->>Host: load styles.json, open the main window
+  Host->>Host: load styles.json
   Host->>Worker: spawn node worker.cjs
+  Host->>Host: open the main window
   Note over Worker: mount the renderer, install window and document
   Note over Worker: import your entry, render the default export
   Worker->>Host: commit, revision 1, the whole element tree
@@ -55,11 +53,11 @@ sequenceDiagram
   Note over Worker: effects that read sizes run with real bounds
 ```
 
-The worker mounts the renderer before it imports your code, so `window` and `document` already exist when your modules run at the top level. Until the first commit arrives the host shows an empty window. `console.log` is redirected to standard error, because standard output carries the protocol.
+The worker mounts the renderer before it imports your code, so `window` and `document` already exist when your modules run at the top level. Until the first commit arrives the window says "Loading React…". `console.log` is redirected to standard error, because standard output carries the protocol.
 
 ## Interaction cycle
 
-This is the loop that runs for every click, keystroke and selection. It is the most important diagram on the page.
+This is the loop that runs for every click, keystroke and selection. It is the most important part of this page.
 
 ```mermaid
 sequenceDiagram
@@ -86,6 +84,8 @@ Four rules make this loop predictable:
 - **Ids are stable.** An element keeps its `id` for as long as it is mounted, including when keyed children are reordered. The host uses the id to keep keyboard focus, scroll position, text selection and table selection across commits.
 
 A field the app does not control still updates: when an `input` or `change` event leaves React with nothing to render, the worker commits anyway, so a checkbox shows its tick without an `onChange` handler.
+
+::demo native-interaction Click the button and read the messages it causes. The renderer is the real one and this page plays the host. Two clicks sent for the same revision run the handler once: the second is dropped, because the first already turned "Place order" into "Cancel order". Element ids stay the same across commits.
 
 ## Computation cycle
 
@@ -173,7 +173,7 @@ sequenceDiagram
   Host->>Host: quit
 ```
 
-Put cleanup in effect cleanups: they run on a normal close. If the worker exits first, for example after an uncaught error, the host keeps the last tree on screen and shows the error. A stopped worker is not restarted.
+Put cleanup in effect cleanups: they run on a normal close. If the worker exits first, for example after an uncaught error, the window shows "React worker exited" in place of the app. A stopped worker is not restarted.
 
 ## Where each part lives
 

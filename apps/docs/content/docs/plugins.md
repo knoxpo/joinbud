@@ -1,6 +1,6 @@
 # Plugins
 
-Joinbud's packages run as plain JavaScript with no build step beyond TypeScript. Plugins add what only a build can do: a typed route contract checked at build time, compiled components, analysis of unused services, hot service replacement, Rust functions you can import, and the same diagnostics in your editor. They all drive one Rust program, `joinbud-compiler`, so the bundler, the CLI and the editor never disagree.
+Joinbud's packages run as plain JavaScript with no build step beyond TypeScript. Plugins add what only a build can do: a typed route contract checked at build time, compiled components, analysis of unused services, hot service replacement, Rust functions you can import, and the same diagnostics in your editor. They all use one analysis written in Rust, so the bundler, the CLI and the editor never disagree. The plugins run it through a native program, `joinbud-compiler`; the `joinbud` command has it built in.
 
 ## Which one you need
 
@@ -25,21 +25,21 @@ Then add `joinbud()` before the React plugin in `vite.config.ts`; see [Configure
 
 ## How a build flows
 
-```mermaid
-flowchart LR
-  Source["your TypeScript and TSX"] --> Plugin["Vite or Bun plugin"]
-  Plugin <-->|one file at a time| Compiler["joinbud-compiler"]
-  Compiler --> Routes[".joinbud/routes.ts route contract"]
-  Compiler --> Components["compiled components"]
-  Compiler --> Providers["provider analysis report"]
-  Crates["Rust compute crates"] --> Bindings["typed bindings and a WebAssembly module"]
-  Plugin --> Bundle["bundle and manifest in dist"]
-  Routes --> Bundle
-  Components --> Bundle
-  Bindings --> Bundle
-  Providers --> Receipt["build receipt"]
-  Bundle --> Receipt
-  Receipt --> CLI["joinbud analyze, preview, package"]
+```layers One analysis behind the bundler, the CLI and the editor
+# Where you meet it | Each of these runs the same Rust code
+- [Vite plugin](vite.md): The default. Adds Fast Refresh and hot replacement
+- [Bun plugin](bun.md): The same compiler inside Bun's bundler and development server
+- [joinbud check](cli/check.md): Routes, framework rules and TypeScript in one command
+- [Editor](editors/index.md): Diagnostics and completions while you type
+# * Joinbud's Rust analysis | Reads your source and never runs it
+- [Routes](compiler.md#route-generation): Writes a typed contract from your route declarations
+- [Components](compiler.md#compiled-components): Compiles the ones marked 'use joinbud' to read signals without explicit hooks
+- [Services](compiler.md#provider-analysis): Finds the ones that nothing uses
+- [Rust functions](compute.md): Generates TypeScript bindings for the ones you export
+# What a production build leaves | Read later by joinbud analyze, preview and package
+- [Bundle and manifest](cli/build.md): The files in dist, with a list of every chunk and asset
+- [Compiler report](cli/analyze.md): Each decision with its reason
+- [WebAssembly module](compute.md#what-the-build-does): Only the Rust functions that the bundle calls
 ```
 
 1. **Routes.** Before bundling, the compiler reads your route declarations and writes a typed contract. Your editor and `joinbud check` read the same file.
@@ -50,21 +50,9 @@ flowchart LR
 
 ## In development
 
-```mermaid
-sequenceDiagram
-  actor You
-  participant Dev as Vite dev server
-  participant Compiler as joinbud-compiler
-  participant Browser
-  You->>Dev: save routes.ts
-  Dev->>Compiler: analyze the changed file
-  Compiler-->>Dev: new route contract
-  Dev->>Browser: update routes without a reload
-  You->>Dev: save cart-service.ts
-  Dev->>Browser: replace the service, keep the rest of the app
-```
+::demo tools-save Simulated: choose what you edit under the Vite development server, with or without a mistake, and see what the page shows, what it keeps and what is left for you to do. Of these edits only a change of routes needs a reload, and you decide when.
 
-With Vite, route edits and service edits apply without a page reload. With Bun, a route edit reloads the page. See [Choosing a bundler](vite.md#choosing-a-bundler).
+A service is replaced in place only when it is registered for it; see [Hot service replacement](compiler.md#hot-service-replacement). Without that, Vite treats it as any other module: it updates the components that import it, or reloads the page. With Bun, a route edit reloads the page. See [Choosing a bundler](vite.md#choosing-a-bundler).
 
 ## Basic usage
 

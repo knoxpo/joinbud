@@ -30,24 +30,7 @@ A path is a list of property names and array indexes, checked by TypeScript: `fi
 
 ::example delta-state#store-identity
 
-## Call sequence
-
-Writing one field: the containers on its path are copied, and only that field's readers hear about it:
-
-```mermaid
-sequenceDiagram
-  participant App
-  participant F as field address city
-  participant St as store
-  participant C as readers of city
-  participant T as readers of theme
-  App->>F: set(Mumbai)
-  F->>St: write at address.city
-  St->>St: copy the root and address, share the rest
-  St->>F: city changed
-  F->>C: notify after the batch
-  Note over T: theme kept its value, not notified
-```
+::demo delta-store Write one field and see which readers are notified. Only readers of the written field and of the objects that contain it hear about it, an equal value notifies nobody, and objects off the written path keep their identity.
 
 ## States
 

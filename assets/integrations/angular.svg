@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 36 204 204" role="img" aria-labelledby="t">
+  <title id="t">Joinbud for Angular</title>
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0077b"/>
+      <stop offset="1" stop-color="#7a14f5"/>
+    </linearGradient>
+  </defs>
+  <g class="tool">
+  <g transform="translate(53.0 84.0) scale(6.250)">
+    <path d="M16.712 17.711H7.288l-1.204 2.916L12 24l5.916-3.373zM14.692 0l7.832 16.855.814-12.856zM9.308 0 .662 3.999l.814 12.856zm-.405 13.93h6.198L12 6.396z" fill="url(#b)"/>
+  </g>
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>

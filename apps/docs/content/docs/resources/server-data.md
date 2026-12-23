@@ -10,6 +10,14 @@ On the server, you load a resource once with `preload()`, export its result with
 
 For values that are not resources, use the transfer schema described in [Transferring state and hydration](../rendering/hydration.md). For data the route cannot render without, see [Route resolvers](../routing/resolvers.md).
 
+```steps One load, used on both sides
+# The server calls preload() | One load runs, without activating the resource
+# The server calls transfer() | The encoder picks the public fields, and the record gets a scope, version, key and load time
+# The page carries the record | For example in an inert JSON script element
+# The browser calls seed(record) | The record is accepted only if scope, version and key match, it is still fresh and decode does not throw
+# * The browser calls activate() | A fresh seeded value for the same params is kept, so nothing is fetched. Otherwise the resource loads
+```
+
 ## The transfer policy
 
 A resource can only be transferred if you give it a `transfer` policy. It says how to identify the value, how old it may be, and how to encode and check it:

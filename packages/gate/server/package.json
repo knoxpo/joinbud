@@ -1,0 +1,63 @@
+{
+  "name": "@joinbud/gate-server",
+  "version": "0.4.0",
+  "description": "Server side of @joinbud/gate: projections for hydration, and an optional control plane.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/gate/server"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "feature-flags",
+    "ssr",
+    "hydration"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./control": {
+      "types": "./dist/control.d.ts",
+      "import": "./dist/control.js"
+    },
+    "./handler": {
+      "types": "./dist/handler.d.ts",
+      "import": "./dist/handler.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "import": "./dist/memory.js"
+    },
+    "./roles": {
+      "types": "./dist/roles.d.ts",
+      "import": "./dist/roles.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "@joinbud/gate": "workspace:*"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

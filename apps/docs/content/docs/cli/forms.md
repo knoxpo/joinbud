@@ -15,7 +15,7 @@ joinbud forms add <kind> [--as NAME]
 
 ## Behaviour
 
-Run these commands in a React application with `@joinbud/forms` installed. `init` creates a shared Form UI entry and a project stylesheet. `add` copies the widget implementation and its styles into the app.
+Run these commands in a React application with `@joinbud/forms` installed. [`joinbud add forms`](features.md) installs it and runs `init`. `init` creates a shared Form UI entry and a project stylesheet. `add` copies the widget implementation and its styles into the app.
 
 The commands put widget source and styles under `src/form-ui/widgets` and manage registrations in `src/form-ui/registry.generated.ts`. Import from `src/form-ui/index.ts` to use the shared preset. An unnamed widget overrides its kind across the preset. A named widget is selected by its descriptor's `variant` setting. The custom starter includes a local value type and renderer to adapt.
 

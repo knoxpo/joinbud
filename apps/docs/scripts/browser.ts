@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
 import { createServer, preview } from 'vite';
+import type { ReferencePage } from '../src/model';
 import { galleryAdditions, galleryCount } from './figures';
 import { docsDir, root } from './program';
 
@@ -42,6 +43,22 @@ try {
       .waitFor();
     // The playground's code listing is highlighted.
     assert.ok((await page.locator('#playground pre.jb-listing .jb-tok-keyword').count()) > 1);
+    // The home page presents every module of the docs, and each links to its guides.
+    for (const [name, href] of [
+      ['framework', '/docs'],
+      ['cli', '/docs/cli'],
+      ['native', '/docs/native'],
+      ['delta', '/docs/delta'],
+      ['gate', '/docs/gate'],
+      ['plugins', '/docs/plugins'],
+    ])
+      assert.equal(
+        await page
+          .getByRole('region', { name: `joinbud ${name}`, exact: true })
+          .getByRole('link', { name: /docs →$/ })
+          .getAttribute('href'),
+        href,
+      );
     // The install box has a tab per package manager, and copies the chosen command.
     const managers = page.getByRole('tablist', { name: 'Package manager' }).first();
     await managers.getByRole('tab', { name: 'Yarn' }).click();
@@ -63,6 +80,14 @@ try {
       1,
       'The Joinbud logo links to the home page',
     );
+    // While the logo is hovered its mark plays one sequence after another; then it comes to rest.
+    const mark = page.locator('header a[href="/"] .jb-mark').first();
+    await mark.hover();
+    for (const sequence of ['[data-play="1"]', ':not([data-play="1"])[data-play]'])
+      await page.locator(`header a[href="/"] .jb-mark${sequence}`).first().waitFor();
+    await page.mouse.move(640, 600);
+    await page.waitForTimeout(1300);
+    assert.equal(await mark.getAttribute('data-play'), null, 'The logo rests after the pointer');
     const sidebar = page.locator('#nd-sidebar');
     for (const group of ['Getting started', 'Concepts'])
       assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);
@@ -76,11 +101,19 @@ try {
       await sections.getByRole('link', { name: 'Docs', exact: true }).getAttribute('aria-current'),
       'page',
     );
+    // Every page ends with the copyright and the version.
+    await page
+      .locator('#nd-page footer')
+      .filter({ hasText: /© \d{4} Knoxpo.*v\d+\.\d+/ })
+      .waitFor();
     // The header border runs edge to edge, past the page grid.
     const header = await page.locator('#nd-subnav').boundingBox();
     assert.equal(header?.x, 0, 'The docs header starts at the window edge');
     assert.equal(header?.width, page.viewportSize()?.width, 'The docs header spans the window');
-    await page.getByRole('link', { name: /^v\d+\.\d+\.\d+$/ }).click();
+    await page
+      .locator('#nd-subnav')
+      .getByRole('link', { name: /^v\d+\.\d+\.\d+$/ })
+      .click();
     await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
     assert.ok(await page.getByRole('heading', { name: 'Unreleased', level: 2 }).isVisible());
     await sections.getByRole('link', { name: 'Reference', exact: true }).click();
@@ -164,7 +197,54 @@ try {
     assert.equal(widths.overflow, 'auto');
     assert.ok(widths.table > widths.frame, 'the wide table scrolls inside its frame');
     await phone.close();
-    // The Docs section has Framework, CLI, Native and Plugins modules, picked from a sidebar menu.
+    // Every illustration works on a phone: demos load, nothing throws and no page runs wide.
+    const { pages: published }: { pages: ReferencePage[] } = await page.request
+      .get(`http://127.0.0.1:${address.port}/reference.json`)
+      .then((response) => response.json());
+    const illustrated = published.filter((entry) => entry.html?.includes('<!--jb-block:'));
+    const shown = new Set<string>();
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const small = await browser.newPage({ viewport: { width: 375, height: 812 } });
+        small.on('pageerror', (error) => errors.push(`${small.url()}: ${error.message}`));
+        for (let next = illustrated.pop(); next; next = illustrated.pop()) {
+          await small.goto(`http://127.0.0.1:${address.port}${next.url}`);
+          await small.locator('.jb-figure').first().waitFor();
+          await small.waitForFunction(
+            () => !document.body.textContent?.includes('Loading the demo…'),
+          );
+          assert.equal(await small.getByText('This demo could not be loaded').count(), 0, next.url);
+          assert.equal(
+            await small.evaluate(() => document.documentElement.scrollWidth),
+            375,
+            `${next.url} scrolls sideways`,
+          );
+          for (const name of await small
+            .locator('[data-demo]')
+            .evaluateAll((figures) => figures.map((figure) => figure.getAttribute('data-demo'))))
+            if (name) shown.add(name);
+        }
+        await small.close();
+      }),
+    );
+    const demos = readdirSync(join(docsDir, 'src/demos'))
+      .filter((name) => name.endsWith('.tsx'))
+      .map((name) => name.replace('.tsx', ''));
+    assert.deepEqual([...shown].sort(), demos.sort(), 'Every demo is shown on a page');
+    // A demo runs the real engine: a stronger source outranks a weaker one, a denial beats all.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/gate/authority`);
+    const authority = page.locator('[data-demo="gate-authority"]');
+    await authority.getByText('reason: tenant', { exact: true }).waitFor();
+    await authority.getByRole('group', { name: 'Project enforces' }).getByText('modern').click();
+    await authority.getByText('reason: enforced', { exact: true }).waitFor();
+    await authority.getByRole('switch', { name: 'Kill switch' }).click();
+    await authority.getByText('reason: kill-switch', { exact: true }).waitFor();
+    // Choosing a part of a layers block explains it and links to its guide.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/gate`);
+    await page.getByRole('button', { name: 'Labs', exact: true }).click();
+    await page.locator('.jb-figure').getByRole('link', { name: 'Read the guide' }).click();
+    await page.getByRole('heading', { name: 'Labs', level: 1 }).waitFor();
+    // The Docs section has a module per product, picked from a sidebar menu.
     await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
     await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();
     await sidebar.getByRole('button', { name: /^Framework/ }).click();

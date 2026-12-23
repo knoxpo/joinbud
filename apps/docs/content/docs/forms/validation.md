@@ -73,6 +73,8 @@ A rule that throws, or that runs past the timeout, makes its node invalid with a
 
 Every edit advances the form's revision, cancels a run in progress and resets the results of every rule in the form. Late results from an older revision are discarded, so a slow check can never put a message on a row that has since moved.
 
+::demo data-form-validation Choose a mode, then edit while the slow username check runs. An edit to either field stops the check and resets both results. In the submit mode nothing runs until you call validate(), and an edit makes that call return superseded.
+
 ## Rules that read other state
 
 A rule can read [signals](../signals/index.md), for example a setting that makes a field required. Pass a function that reads them as the third argument of `validateWith`. While the form is active, a change to that state marks the rule's node unvalidated, and the next run uses the new state:

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 36 204 204" role="img" aria-labelledby="t">
+  <title id="t">Joinbud for VS Code</title>
+  <g class="tool">
+  <g transform="translate(38.0 69.0) scale(7.500)">
+    <path fill-rule="evenodd" d="M17.5 2 8 10.6 3.8 7.4 2 8.4v7.2l1.8 1L8 13.4l9.500 8.600 4.500-2.200V4.200zm0 5.300L11.400 12l6.100 4.700z" fill="#0a84d6"/>
+  </g>
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>

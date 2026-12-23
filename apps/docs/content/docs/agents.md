@@ -17,6 +17,8 @@ This page is for coding agents and the people who direct them. It states the men
 | -------------------------------------------- | ------------------------- |
 | Start the development server                 | `joinbud dev`             |
 | Generate routes, check rules, run TypeScript | `joinbud check`           |
+| Add a feature without being asked            | `joinbud add gate --yes`  |
+| See what is wrong with the setup             | `joinbud doctor`          |
 | Check, then build into `dist`                | `joinbud build`           |
 | Run the project's tests                      | `joinbud test`            |
 | Rewrite the saved route contract             | `joinbud routes generate` |
@@ -88,21 +90,22 @@ An action runs once per call and is never retried for you. Refresh the resources
 
 ## Which building block
 
-| You need                                                                      | Use                                  | Package             |
-| ----------------------------------------------------------------------------- | ------------------------------------ | ------------------- |
-| One changing value                                                            | `signal`                             | `@joinbud/delta`    |
-| A value calculated from other signals                                         | `computed`                           | `@joinbud/delta`    |
-| A value that resets from a source but that the user can overwrite             | `linkedSignal`                       | `@joinbud/delta`    |
-| State private to one mounted component, such as an open menu or a draft input | `useSignal`                          | `@joinbud/react`    |
-| A client-side object with several fields, derived values and named changes    | `store`                              | `@joinbud/store`    |
-| Many records by id                                                            | `reactiveMap`, `reactiveSet`         | `@joinbud/store`    |
-| Data that lives on a server, with loading and error states                    | `resource`                           | `@joinbud/resource` |
-| A write to the server                                                         | `action`                             | `@joinbud/resource` |
-| An editable form with validation                                              | `@joinbud/forms`                     | `@joinbud/forms`    |
-| State or behavior with an owner, a lifecycle or dependencies                  | `@injectable` and `serviceOf`        | `@joinbud/di`       |
-| A configuration value with a default                                          | a `providedIn: 'root'` `@injectable` | `@joinbud/di`       |
-| A value that something else must supply                                       | `token`                              | `@joinbud/di`       |
-| A component that owns its own services                                        | `withProviders`                      | `@joinbud/react`    |
+| You need                                                                      | Use                                   | Package             |
+| ----------------------------------------------------------------------------- | ------------------------------------- | ------------------- |
+| One changing value                                                            | `signal`                              | `@joinbud/delta`    |
+| A value calculated from other signals                                         | `computed`                            | `@joinbud/delta`    |
+| A value that resets from a source but that the user can overwrite             | `linkedSignal`                        | `@joinbud/delta`    |
+| State private to one mounted component, such as an open menu or a draft input | `useSignal`                           | `@joinbud/react`    |
+| A client-side object with several fields, derived values and named changes    | `store`                               | `@joinbud/store`    |
+| Many records by id                                                            | `reactiveMap`, `reactiveSet`          | `@joinbud/store`    |
+| Data that lives on a server, with loading and error states                    | `resource`                            | `@joinbud/resource` |
+| A write to the server                                                         | `action`                              | `@joinbud/resource` |
+| An editable form with validation                                              | `@joinbud/forms`                      | `@joinbud/forms`    |
+| State or behavior with an owner, a lifecycle or dependencies                  | `@injectable` and `serviceOf`         | `@joinbud/di`       |
+| A configuration value with a default                                          | a `providedIn: 'root'` `@injectable`  | `@joinbud/di`       |
+| A value that something else must supply                                       | `token`                               | `@joinbud/di`       |
+| A component that owns its own services                                        | `withProviders`                       | `@joinbud/react`    |
+| A switch or rollout that changes without a new build (optional)               | `defineFeatures` and `createFeatures` | `@joinbud/gate`     |
 
 Two questions settle most cases:
 
@@ -117,5 +120,6 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [Signals](signals/index.md), [dependency injection](dependency-injection/index.md) and [React](react.md).
 - [State and data](resources/index.md): stores, resources, actions and the HTTP client.
 - [Forms](forms/index.md), [routing](routing/index.md) and [rendering](rendering/index.md).
+- [JoinBud Gate](gate/index.md): optional feature flags and rollouts, with their own [agent guide](gate/agents.md).
 - [Comparison](compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
 - The API reference has one page per exported symbol, for example [`signal`](/docs/api/delta/signal), [`injectable`](/docs/api/di/injectable) and [`resource`](/docs/api/resource/resource).

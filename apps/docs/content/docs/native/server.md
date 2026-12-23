@@ -64,6 +64,18 @@ The body is the route's input as JSON. The response is the result envelope descr
 
 Two request headers are read. `Authorization` is handed to the registry's `authorize` function unchanged. `X-JoinBud-Timeout-Ms` asks for a shorter deadline than the server's maximum; it cannot raise it. Every response is sent with `Cache-Control: no-store`.
 
+```steps How the server handles one request
+# Accept | At most 256 connections are open at once
+# Check the address and headers | In the Rust host
+- Host header: Must be a loopback name when the server listens on loopback, otherwise 403
+- Route ID: Must have the form of a route ID, otherwise 404
+# Read the body | JSON of at most 64 KiB, within 30 seconds
+# Pass it to the worker | At most 32 calls run at once. Further ones get 503
+# * Run the route | In the worker
+- [Registry](api.md): Checks the exposure, the permission and the input, runs the handler, then checks its output
+# Answer | The result as JSON, with the status from the table above
+```
+
 ## Limits
 
 | Limit                         | Value                               |

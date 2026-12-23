@@ -58,6 +58,8 @@ Concurrent renders that resolve the same service from the same owner share one c
 
 Effects registered with `useSignalEffect` run only in the browser after commit. Server rendering never starts them.
 
+::demo framework-renders Change the quantity or the price and see which components render again. A component that uses a hook renders only for the signals it reads. One that calls the signal directly keeps showing the old value.
+
 ## Example
 
 This example renders a scoped counter on the server. The provider owns the service, `useSignalValue` reads it, and the effect does not run during server rendering:

@@ -143,7 +143,8 @@ Re-checked on December 16 at `4fad2e7`: `bun run quality`, `cargo test --workspa
 Closed after that check, on December 16:
 
 - **Benchmark protocol (PRD 19, A-43).** B-COMPUTE has 30 paired rounds, three list sizes, cold costs, raw observations and a checksum; `benchmarks/records.ts` verifies the archive.
-- **CLI (PRD 18.1).** `joinbud compute check` and `joinbud compute inspect`; `joinbud doctor` reports `cargo` and the WebAssembly target in an application that uses compute.
+- **CLI (PRD 18.1).** `joinbud compute check` and `joinbud compute inspect`; `joinbud doctor` reports the Rust version everywhere, and requires `cargo`, `rustc` and the WebAssembly target in a project or monorepo that uses compute.
+- **CLI and editors.** `joinbud doctor` reports whether VS Code, its forks and Zed have the JoinBud extension at the version of the CLI.
 - **Types.** Enums cross as unions discriminated by `kind`, also as the error of a `Result`. A list of numbers accepts the matching typed array.
 - **Errors.** `isComputeError`; development errors carry their generation.
 - **Build.** After linking, the module's export list is read and must equal the live set (PRD 14.5 step 8).

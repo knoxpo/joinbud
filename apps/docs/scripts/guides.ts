@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { ReferencePage, TocEntry } from '../src/model';
+import { describeBlocks, embedBlocks, extractBlocks } from './blocks';
 import { describeDiagram } from './diagram-text';
 import { content, figures, hash } from './figures';
 import { highlightHtml } from './highlight';
@@ -196,13 +198,26 @@ const url = (page: string) =>
     .replace(/\.md$/, '')
     .replace(/(^|\/)index$/, '')}`.replace(/\/$/, '');
 
+/**
+ * The size of a diagram, so that its place is kept before it loads and the text below does not
+ * move. The style adds the padding and border that style.css gives it.
+ */
+function figureSize(file: string) {
+  const svg = /^<svg[^>]*>/.exec(readFileSync(join(content, file), 'utf8'))?.[0] ?? '';
+  const [width, height] = ['width', 'height'].map(
+    (name) => new RegExp(` ${name}="(\\d+)"`).exec(svg)?.[1],
+  );
+  if (!width || !height) throw new Error(`${file} has no size`);
+  return `width="${width}" height="${height}" style="width: calc(${width}px + 2.5rem + 2px)"`;
+}
+
 /** Pair each light diagram with its dark rendering; CSS shows the one matching the theme. */
 function themedFigures(html: string) {
   return html.replace(
     /<img src="(\/figures\/figure-[0-9a-f]+)\.svg" alt="([^"]*)"\s*\/?>/g,
     (_, src: string, alt: string) =>
-      `<img class="jb-figure-light" src="${src}.svg" alt="${alt}" />` +
-      `<img class="jb-figure-dark" src="${src}.dark.svg" alt="${alt}" />`,
+      `<img class="jb-figure-light" src="${src}.svg" alt="${alt}" ${figureSize(`${src}.svg`)} />` +
+      `<img class="jb-figure-dark" src="${src}.dark.svg" alt="${alt}" ${figureSize(`${src}.dark.svg`)} />`,
   );
 }
 
@@ -409,6 +424,8 @@ export async function guideFiles(): Promise<GuideFile[]> {
     // Embed checked example sources so guides cannot drift from the code CI runs.
     body = await embedExamples(body, path);
     body = await publishLinks(body, path, links);
+    const { text: marked, blocks } = extractBlocks(body, path);
+    body = marked;
     guideMarkdown.set(
       relative(root, path),
       drawings
@@ -416,14 +433,14 @@ export async function guideFiles(): Promise<GuideFile[]> {
           // The caption repeats the sentence above the drawing, so only the description is kept.
           (text, [file, description]) =>
             text.replace(new RegExp(`!\\[.*\\]\\(/figures/${file}\\)`), () => description),
-          `# ${title}\n${body}`,
+          `# ${title}\n${describeBlocks(body, blocks)}`,
         )
         .replace(/^::jb-(?:tabs|end-tabs)[^\n]*\n+/gm, '')
         // The playground is interactive only; Markdown readers get the code examples instead.
         .replace(/^::playground\n+/gm, '')
         .replace(/^::jb-tab (.+)$/gm, '**$1**'),
     );
-    const html = scrollableTables(
+    const rendered = scrollableTables(
       codeTabs(
         themedFigures(
           highlightHtml(
@@ -437,7 +454,8 @@ export async function guideFiles(): Promise<GuideFile[]> {
         ),
       ),
     );
-    const text = Bun.markdown.render(body.replace(/^::jb-[^\n]*$/gm, ''), {
+    const html = embedBlocks(rendered, blocks);
+    const text = Bun.markdown.render(describeBlocks(body, blocks).replace(/^::jb-[^\n]*$/gm, ''), {
       paragraph: (children) => `${children}\n`,
       heading: (children) => `${children}\n`,
     });
@@ -455,7 +473,7 @@ export async function guideFiles(): Promise<GuideFile[]> {
         description,
         section,
         source: relative(root, path),
-        toc: tableOfContents(html),
+        toc: tableOfContents(rendered),
         html,
         searchText: text,
         code: [],

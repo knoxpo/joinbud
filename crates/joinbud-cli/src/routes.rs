@@ -588,10 +588,32 @@ pub(crate) fn check(entry: Option<&Path>) -> io::Result<()> {
     }
 }
 
+/// `joinbud routes generate | check | inspect`.
+pub(crate) fn run(args: &[&str]) -> io::Result<()> {
+    match args {
+        [action @ ("generate" | "check")] => {
+            let generated = joinbud_compiler::generate::routes(
+                &std::env::current_dir().unwrap_or_default(),
+                *action == "check",
+            )?;
+            crate::ui::success(&format!(
+                "Route generation {} (.joinbud/routes.ts)",
+                generated.revision
+            ));
+            Ok(())
+        }
+        ["inspect"] => inspect(false),
+        ["inspect", "--json"] => inspect(true),
+        _ => Err(crate::components::usage(
+            "Use joinbud routes generate, joinbud routes check or joinbud routes inspect [--json]",
+        )),
+    }
+}
+
 /// `joinbud routes inspect [--json]`: the statically analyzed route graph of this package.
 /// Eligibility: `shared` entries render on the server and client; `client` entries require a
 /// client-only decision, so initial SSR reports a configuration error unless a fallback exists.
-pub(crate) fn inspect(json_output: bool) -> io::Result<()> {
+fn inspect(json_output: bool) -> io::Result<()> {
     let cwd = std::env::current_dir()?;
     let root = cwd
         .ancestors()

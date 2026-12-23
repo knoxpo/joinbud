@@ -4,6 +4,21 @@
 
 Services, signals, route definitions and form models are the same objects you would write for the web. The adapter supplies the pieces that differ on the desktop, where there are no links, no inputs and no browser history.
 
+```layers What stays the same and what the adapter adds
+# Your application | The same objects as on the web
+- [Signals](../signals/index.md): State that components read and react to
+- [Services](../dependency-injection/index.md): Classes provided by an injector
+- [Routes](../routing/index.md): Definitions, guards and resolvers
+- [Form models](../forms/index.md): Fields and their validation
+# * @joinbud/native-joinbud | The pieces that differ on the desktop
+- Route provider: NativeRouterProvider renders the matched route, without the browser's focus and scroll handling
+- Route button: NativeRouteButton takes the place of a link
+- Field binding: useNativeField connects a form field to a native control
+- Submit button: NativeSubmitButton validates a form and submits it
+# Native renderer | Draws the result in a window
+- [Commits and events](how-it-works.md): The same as for any other React app
+```
+
 ## Install
 
 The adapter uses your app's copies of the framework packages, so the React contexts are shared:

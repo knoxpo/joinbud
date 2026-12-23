@@ -20,18 +20,7 @@ Without a batch, a subscriber runs after each write, and can see a state that ne
 
 The listener runs once, after the batch, with the final address.
 
-```mermaid
-sequenceDiagram
-  participant You
-  participant S as street and city
-  participant L as subscriber
-  You->>S: batch starts
-  You->>S: street.set
-  You->>S: city.set
-  Note over L: waiting
-  You->>S: batch ends
-  S->>L: one call with the final label
-```
+::demo framework-batching Run the same writes with and without a batch. Without one, a subscriber also receives an address that never existed. An effect runs at most once either way.
 
 ## Reads inside a batch
 

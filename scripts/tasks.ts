@@ -34,6 +34,8 @@ function routes(action: 'generate' | 'check') {
 const tasks: Record<string, () => void> = {
   build() {
     packages();
+    // `joinbud gate serve` contains the console.
+    run('bun', 'run', '--cwd', 'apps/gate-console', 'build');
     native();
     for (const app of ['baseline', 'ownership', 'invoice'])
       run('bun', 'run', '--cwd', `apps/${app}`, 'build');
@@ -76,9 +78,19 @@ const tasks: Record<string, () => void> = {
     native();
     rust('test', '--workspace', '--locked');
     tasks['test:compute']();
-    run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests', 'scripts');
+    run(
+      'bun',
+      'test',
+      'packages',
+      'apps/baseline',
+      'apps/ownership',
+      'apps/gate-console',
+      'tests',
+      'scripts',
+    );
     // Delta adapters and examples in Chrome; DELTA_SKIP_BROWSER=1 skips them, loudly.
     run('bun', 'scripts/delta/browser-all.ts');
+    run('bun', 'scripts/gate/browser.ts');
   },
   'test:streaming'() {
     run('bun', 'apps/streaming/test-host.mjs');
@@ -140,6 +152,12 @@ const tasks: Record<string, () => void> = {
     run('bun', 'benchmarks/delta/memory.ts');
     run('bun', 'benchmarks/delta/startup.ts');
     run('bun', 'benchmarks/delta/size.ts');
+  },
+  'bench:gate'() {
+    run('bun', 'run', '--cwd', 'packages/gate/core', 'build');
+    run('bun', 'benchmarks/gate/evaluate.ts');
+    run('bun', 'benchmarks/gate/contenders.ts');
+    run('bun', 'benchmarks/gate/size.ts');
   },
   'routes:generate'() {
     routes('generate');

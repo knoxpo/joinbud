@@ -107,19 +107,7 @@ A chat app has the same shape one level up: a sidebar of organisations, and for 
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph Worker["Worker: one React tree"]
-    App["App"] --> Main["main window content"]
-    App --> W1["native-window: Inspector"]
-    App --> W2["native-window: Notes (openWindow)"]
-  end
-  Worker -->|one commit| Host["GPUI host"]
-  Host --> M["Main window"]
-  Host --> I["Inspector window"]
-  Host --> N["Notes window"]
-  I -->|close, resize, focus| Worker
-```
+::demo native-windows Change the quantity and close the windows. The renderer is the real one and this page draws the windows. All windows come from one React tree and one commit. Closing a window with onClose lets React decide. Closing one without it leaves the element rendered and the window closed.
 
 The React tree stays in one worker. A `native-window` is an ordinary element in each commit, and the host draws its content in a separate operating-system window instead of in place. Elements keep their IDs wherever they are drawn, so events from any window reach the right handler. The app quits when its last window closes, so closing the main window leaves the others open. The host reports a window's close button, size and focus as `close`, `resize`, `focus` and `blur` events on the `native-window` element. See [the host protocol](protocol.md).
 

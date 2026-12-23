@@ -4,11 +4,22 @@
 
 The package has three parts. Use only the ones you need.
 
-| Import                     | What it gives you                                                                                                 |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `@joinbud/workspace`       | The model: workspaces, panes and tabs, and the operations on them. Plain TypeScript, with no React and no DOM.    |
-| `@joinbud/workspace/react` | `WorkspaceProvider`, the hooks `useWorkspace`, `useTabs` and `useActiveTab`, and `registerTabKind`.               |
-| `@joinbud/workspace/ui`    | A default UI: `WorkspaceView`, `WorkspaceSwitcher`, `TabBar`, `TabPanel` and `SplitView`. Replace any part of it. |
+```layers The three parts of the package
+# @joinbud/workspace/ui | Optional: a default UI, of which you can replace any part
+- [WorkspaceView](#headless-use-and-the-default-ui): The whole window: the switcher and the panes of the active workspace
+- [Switcher](#headless-use-and-the-default-ui): WorkspaceSwitcher lists the workspaces and their children
+- [TabBar and TabPanel](#headless-use-and-the-default-ui): The tabs of one pane, and the content of the active tab
+- [SplitView](#headless-use-and-the-default-ui): Panes side by side or stacked, with dividers
+# @joinbud/workspace/react | Optional: connects the model to your components
+- [Provider](#headless-use-and-the-default-ui): WorkspaceProvider gives your components the store
+- [Hooks](#headless-use-and-the-default-ui): useWorkspace, useTabs and useActiveTab
+- [registerTabKind](#headless-use-and-the-default-ui): Chooses the component that draws a kind of tab
+# * @joinbud/workspace | The model: plain TypeScript, with no React and no DOM
+- [Workspaces, panes and tabs](#concepts): The state, and the operations on it
+- [Persistence](#persistence): Restores each workspace on the next start
+- [History](#history): Back and forward through what had the focus
+- [Keyboard shortcuts](#keyboard-shortcuts): Commands bound to keys, which you can change
+```
 
 ::pm add @joinbud/workspace
 
@@ -36,6 +47,8 @@ The **store** holds the state and runs every operation. Each workspace remembers
 | Keyboard   | `handleKey`, `run`                                                      |
 
 `moveTab` works within a group and across groups, also in another workspace. Closing the last tab of a group closes the group, unless it is the workspace's only group. A split left with one pane is replaced by that pane.
+
+::demo routing-workspace Open files, split panes and close tabs, and watch the layout tree change. A split wraps the pane in the tree, or adds a pane beside it when the pane is already in a split of that direction. Closing the last tab of a pane removes that pane unless it is the only one, and each workspace keeps its own layout. Back returns to what had the focus before.
 
 ## Zed: projects, panes and tabs
 

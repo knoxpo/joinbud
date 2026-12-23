@@ -1,6 +1,6 @@
 # Compiler
 
-Joinbud's packages are ordinary JavaScript and work without any build step beyond TypeScript. The native compiler, written in Rust, adds three optional features on top: a saved, typed route contract generated from your route declarations, compiled components that read signals without explicit hooks, and build-time analysis of unused services. It also powers hot service replacement in development.
+Joinbud's packages are ordinary JavaScript and work without any build step beyond TypeScript. The native compiler, written in Rust, adds three optional features on top: a saved, typed route contract generated from your route declarations, compiled components that read signals without explicit hooks, and build-time analysis of unused services. It also gives services the stable names that hot replacement needs in development.
 
 You use the compiler through a bundler plugin, either the [Vite plugin](vite.md) or the [Bun plugin](bun.md). The [CLI](cli/index.md) runs the same analysis in `joinbud check` and in the language server.
 
@@ -65,6 +65,8 @@ Everything after those declarations is the render, and it can read signals direc
 
 ::example compiler-build#capture
 
+::demo tools-compile Simulated: choose a component and compare it with the output recorded from the compiler. Signals, computed values and services become React hooks, and the rest of the function moves into useRenderValue. A service injected after a return is refused with JB-REACT-001.
+
 Unsupported code, such as state created after the render has started or a hook inside a branch, produces the diagnostic `JB-REACT-001` at its source location, in the build, in `joinbud check` and in your editor. Compiled components opt out of React Compiler memoization; other components remain eligible.
 
 ## Provider analysis
@@ -75,7 +77,7 @@ Creating a top-level token, service or `computed` runs nothing, so the compiler 
 
 ## Ahead-of-time compilation
 
-The `aot` option of the [Vite](vite.md#configure) and [Bun](bun.md) plugins selects which framework areas a production build compiles ahead of time: `router`, `di`, `components` and `forms`. The run-time path every package already has stays the reference, and anything the compiler cannot prove stays on it, unit by unit, with the reason in `joinbud/compiler-report.json` and in [`joinbud analyze`](cli/analyze.md). The strategy is ADR-23 in the repository. Today the router area emits code: the generated [route table](routing/generated-routes.md#what-the-generator-produces), with one report unit per route. For DI the compiler reports provider conflicts in inline `createInjector` lists at build time (`JB-DI-003`, `JB-DI-004`, see [providers](dependency-injection/providers.md)); grouping providers stays at run time, where it costs about 2 µs for 60 providers. The `components` area is the compiled components below. The `forms` area wraps each `group` and `variant` whose members are written out in `formPlan`, with its keys; reading shapes is under 1% of building a form, so this is for the report rather than for speed.
+The `aot` option of the [Vite](vite.md#configure) and [Bun](bun.md) plugins selects which framework areas a production build compiles ahead of time: `router`, `di`, `components` and `forms`. The run-time path every package already has stays the reference, and anything the compiler cannot prove stays on it, unit by unit, with the reason in `joinbud/compiler-report.json` and in [`joinbud analyze`](cli/analyze.md). The strategy is ADR-23 in the repository. Today the router area emits code: the generated [route table](routing/generated-routes.md#what-the-generator-produces), with one report unit per route. For DI the compiler reports provider conflicts in inline `createInjector` lists at build time (`JB-DI-003`, `JB-DI-004`, see [providers](dependency-injection/providers.md)); grouping providers stays at run time, where it costs about 2 µs for 60 providers. The `components` area is the [compiled components](#compiled-components) above. The `forms` area wraps each `group` and `variant` whose members are written out in `formPlan`, with its keys; reading shapes is under 1% of building a form, so this is for the report rather than for speed.
 
 ::example compiler-aot#aot
 
@@ -92,6 +94,8 @@ Each version of a module becomes a `HotDefinition`. Its `create` function receiv
 ::example hot-replacement#definition
 
 A registry from `createHotRegistry` in `@joinbud/devtools` applies each new version. Compatible replacements keep existing callbacks working against the new code. Incompatible ones return a new mount key, so you can remount the owning React subtree, and old callbacks throw instead of running stale code. Keep this code behind a development-only entry, such as `if (import.meta.hot)`.
+
+::demo tools-hot Call a service, then save edits of it. A compatible edit keeps the count and the callback, a new compatibility string starts fresh and makes the old callback throw, and an edit that throws leaves the previous version running.
 
 ::example hot-replacement#replace
 

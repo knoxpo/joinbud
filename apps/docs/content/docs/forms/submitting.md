@@ -10,21 +10,6 @@ For the invoice from the [overview](index.md), `save` receives the summary produ
 
 A submission goes through these steps:
 
-```mermaid
-sequenceDiagram
-  participant App
-  participant Form
-  participant Rules
-  participant Save as save function
-  App->>Form: submit(save)
-  Form->>Rules: validate the current revision
-  Rules-->>Form: valid, with the output
-  Form->>Save: save(output)
-  Save-->>Form: resolves
-  Form->>Form: accept the baseline, clear server errors
-  Form-->>App: status valid
-```
-
 1. If another submission is still running, `submit` returns `'busy'` straight away. The `submitting` signal is true for the whole attempt, so you can disable the Save button with it.
 2. Every applicable rule runs. If any fails, `submit` returns the `'invalid'` or `'failed'` result and never calls `save`.
 3. `save` receives the root schema's output, or the form value if there is no root schema.
@@ -33,6 +18,8 @@ sequenceDiagram
 If the user edits the form while `save` runs, the save still completes, but `submit` returns `'superseded'` and keeps the old baseline. The newer edits stay dirty, ready for the next submission.
 
 If `save` throws or rejects, `submit` rejects with the same error and the baseline stays as it was.
+
+::demo data-form-submit Choose how the server answers, then submit. An accepted save moves the baseline, a refused or failed one leaves it alone. Edit during the save to get superseded, submit twice to get busy, and empty the field to see that save is never called.
 
 ## Server errors
 

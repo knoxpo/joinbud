@@ -8,6 +8,21 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 - The framework runs on `@joinbud/delta`. `@joinbud/signals` is no longer published: import `signal`, `computed`, `effect`, `batch` and `createReactiveScope` from `@joinbud/delta`. A destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope (`scope.run`).
 
+- `joinbud` exits with 2 for wrong usage, such as an unknown command or option. It was 1, which now always means that a check failed or an operation was refused.
+
+### CLI
+
+- New: `joinbud` is one command line composed of components, `joinbud <component> <command>`: `app`, `routes`, `forms`, `native`, `delta`, `compute` and `gate`. Every earlier command still works. `joinbud dev` is short for `joinbud app dev`, and `joinbud native dev` for `joinbud dev --target native`.
+- New: `joinbud <component> --help` and `joinbud <component> <command> --help`, and a suggestion for a mistyped name. `joinbud dev --help` and `joinbud preview --help` now show the help of `joinbud`, not that of Vite.
+
+- New: `joinbud add`, `remove` and `update` change the JoinBud features of any project with its own package manager. They show a plan and ask first. `joinbud init` sets up an existing project. See [features](https://joinbud.knoxpo.com/docs/cli/features/).
+- New: monorepos. `--project <name>` runs any command in one project of an npm, pnpm, Yarn or Bun workspace, and `--all` runs `check`, `test`, `build`, `doctor` or `update` in all of them. At the root of a workspace, commands ask which project you mean. See [Monorepos](https://joinbud.knoxpo.com/docs/cli/monorepos/).
+- New: `joinbud` without a command opens a menu in a terminal, and `joinbud create` without a directory asks for each choice. `create` also takes `--with <features>` and `--install`.
+- New: `joinbud completion` prints Tab completion for Bash, Zsh, Fish and PowerShell.
+- New: `joinbud --version` and `joinbud help` show the CLI logo in a terminal. Piped output is unchanged.
+- Changed: `joinbud doctor` works in any directory, reports every problem with a fix instead of stopping at the first, and checks the workspace, package versions and missing peers. It shows the Rust version, and a missing Rust toolchain or WebAssembly target is a problem in a project that uses `@joinbud/compute`. It looks for VS Code, Cursor, Antigravity, Zed and similar editors, and says when the JoinBud extension is missing or does not match the CLI. It has `--json` and `--verbose`. The layout of its text output is new.
+- Fixed: commands found Vite, TypeScript and other tools only in the application's own `node_modules`, so they failed in workspaces that install packages at the root.
+
 ### Delta
 
 - New: `@joinbud/delta`, a reactive computation engine with no dependencies. Signals, `computed`, `batch`, `effect` and `watch` owned by explicit scopes, `linkedSignal`, `combine`, `mergeSignals`, `select` and `observe`. Subpaths: `/collections` (keyed collections whose `filter`, `map`, `sum`, `count`, `average`, `groupBy`, `distinct`, `min`, `max`, `sortBy`, `limit`, `join` and `leftJoin` are maintained one changed row at a time, with exact integer sums), `/store` (field handles), `/atoms`, `/resources`, `/devtools` (`inspect`, `trace`, `graph`, `whyUpdated`) and an experimental `/transaction`. See [Delta](https://joinbud.knoxpo.com/docs/delta/).
@@ -15,6 +30,32 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - New: `joinbud delta explain` reports collection operators created inside computeds, selectors that read signals, async computeds and writes inside computeds, and explains each computed's dependencies.
 - Changed: `@joinbud/store`, `di`, `react`, `forms`, `resource`, `interop` and `compute` run on `@joinbud/delta`. Breaking: a destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope. `@joinbud/signals` is no longer published; import from `@joinbud/delta`.
 - New: `captureReads` in `@joinbud/delta`, the render-time read capture `@joinbud/react` uses.
+
+### Gate
+
+- New: `@joinbud/gate`, typed feature flags for any app. It has no dependencies and works without JoinBud, a server or a network. Boolean, string, number, JSON and variant features; targeting rules, percentage and weighted rollouts, time windows, prerequisites, exclusion groups and kill switches; one deterministic decision per input, with an explanation. Subpaths: `/schema` (validate untrusted JSON), `/labs` (features users choose), `/orchestration` (load only the selected implementation), `/providers` (polling, push, retries and a last known good configuration), `/hydration`, `/analysis` (compare and simulate configurations, find stale features), `/build` (leave implementations out of a Vite or Bun bundle) and `/testing`. See [JoinBud Gate](https://joinbud.knoxpo.com/docs/gate/).
+- New: `@joinbud/gate-server` sends the decisions of one request to its page, and contains an optional control plane: drafts, approval of exact content, publication, schedules, rollback, emergency kill switches and a hash-chained audit log, with an HTTP handler, roles and a check for storage adapters. Only a memory store is included.
+- New: `@joinbud/gate-react`, `@joinbud/gate-angular`, `@joinbud/gate-vue`, `@joinbud/gate-svelte` and `@joinbud/gate-delta` read features in each framework. `@joinbud/gate-joinbud` adds a route guard and services selected by a feature. `@joinbud/gate-openfeature` provides OpenFeature providers for browsers and servers.
+- New: a [self-hosting guide](https://joinbud.knoxpo.com/docs/gate/self-hosting/) from a file to an embedded control plane, with a storage adapter for SQLite as an example. The [comparison](https://joinbud.knoxpo.com/docs/gate/compared/) covers runtimes, data formats and what self-hosting takes, and the [performance page](https://joinbud.knoxpo.com/docs/gate/performance/) has measurements next to the SDKs of GrowthBook, Unleash, Flagsmith and LaunchDarkly.
+- New: `@joinbud/gate-admin`, a typed client for the control plane and a React console.
+- New: `joinbud gate serve` starts a self-hosted server with a web console, storage in SQLite and sign-in. It manages features, rollouts, reviews, kill switches, tenants, people and API keys in the browser, shows how often features are used, what clients receive and which rules use an attribute, tries features for a described person and checks saved tests with every change request, plans changes, compares environments, features and people, finds features that can be removed, exports the audit log, and offers the HTTP interface of `@joinbud/gate-server`. `joinbud gate backup` and `joinbud gate reset-password` maintain it. See [Self-hosting](https://joinbud.knoxpo.com/docs/gate/self-hosting/#the-joinbud-gate-server).
+- New: segments, groups of people with a name that rules can use, by conditions or as a list of up to 50,000 ids. In `joinbud gate serve` they belong to an environment or to the whole project, change with a review, and lists get members from a CSV file, Amplitude, Mixpanel, Twilio Segment or your own code. A configuration with segments has `schemaVersion: 2`, which earlier versions of `@joinbud/gate` refuse. See [Segments](https://joinbud.knoxpo.com/docs/gate/segments/).
+- New: identities in the console of `joinbud gate serve`. Look up one person, see what they get and why, and give them a value of their own through a change request. An environment can keep the users that applications send. That is off by default. See [Identities](https://joinbud.knoxpo.com/docs/gate/identities/).
+- New: metrics and experiments in `joinbud gate serve`. An experiment starts and ends with a change request, and shows the difference to control with a 95% interval. The new entry point `@joinbud/gate/measure` sends exposures and events, with a switch for consent. See [Experiments](https://joinbud.knoxpo.com/docs/gate/experiments/).
+- New: release pipelines in `joinbud gate serve` bring a value to more and more people, with a change request for each step. They stop when the feature becomes unhealthy or somebody changes it. See [Release pipelines](https://joinbud.knoxpo.com/docs/gate/releases/).
+- New: webhooks of `joinbud gate serve`, signed or as text for Slack, and an address where Grafana, Alertmanager or a script says that a feature is unhealthy. On request the server then uses the kill switch by itself. See [Integrations](https://joinbud.knoxpo.com/docs/gate/integrations/).
+- New: in the console of `joinbud gate serve`, lists have filters with several values that stay in the address, the audit log and the history are timelines, and cards show more about a person, an environment, a feature or a change request when the pointer rests on it. See [The console](https://joinbud.knoxpo.com/docs/gate/console/#find-an-entry).
+- New: each environment in the console of `joinbud gate serve` has a page for its integrations. It can copy exposures and events to ClickHouse, BigQuery, Snowflake or any HTTPS address, and shows which lists other tools keep up to date. See [Integrations](https://joinbud.knoxpo.com/docs/gate/integrations/).
+- New: schedules in `joinbud gate serve`. A feature has a start and an end, or repeats on days of the week in a time zone, and a calendar shows what is planned in an environment or in the whole project. See [Schedules](https://joinbud.knoxpo.com/docs/gate/schedules/).
+- New: `joinbud gate` validates, explains, compares, simulates, publishes and rolls back configuration files, with the rules of the project's own `@joinbud/gate`. See [Command line](https://joinbud.knoxpo.com/docs/gate/cli/).
+- New: `joinbud gate init` writes the first definitions and a first draft into the current directory, before anything is installed, and prints the next commands.
+
+### Documentation
+
+- New: Framework, CLI, Native, Delta, Gate and Plugins each have a mark of their own, drawn from the Joinbud logo. The files are in [`assets/modules`](https://github.com/knoxpo/joinbud/tree/main/assets/modules). The marks and the logo play short animations, in a random order, while you hover their card, unless your system asks for reduced motion.
+- New: every integration has a mark of its own, the other tool's logo under Joinbud's leaves: React, Preact, Vue, Angular, Svelte, OpenFeature, Vite, Bun, Rust, TypeScript, VS Code and Zed. The files are in [`assets/integrations`](https://github.com/knoxpo/joinbud/tree/main/assets/integrations).
+- New: the site takes on the colour of the module you read, in the docs and on the home page. Text stays nearly neutral and meets WCAG AA contrast in light and dark.
+- New: every docs, reference, example, changelog and contributing page ends with a small footer: copyright, licence and version.
 
 ### Packages
 

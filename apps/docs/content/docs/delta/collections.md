@@ -10,6 +10,8 @@ With a signal of an array, a total is `computed(() => lines().reduce(...))`. Cha
 
 A collection records what each write changed, and every view applies only that change: a `sum` subtracts the changed row's old amount and adds its new one, a `filter` tests only the changed row, a sorted view moves only that row. The cost of an edit depends on how many rows changed, not on how many there are. At 100,000 rows, 2,000 single-row edits each followed by reading the total took 0.47 ms in Bun, against 199.44 ms for a full scan ([Performance](performance.md#collections)).
 
+::demo delta-collection Edit one line and compare the function calls. A chain of views calls its functions only for the changed line, so the count is the same for 10 lines and for 100,000, while a loop calls them for every line.
+
 ## Creating a collection
 
 [`collection({ key, initial?, strict? })`](/docs/api/delta/collections/collection) creates a writable collection:
@@ -137,27 +139,6 @@ Every function you pass to an operator, whether a predicate, projection, contrib
 A selector that throws does not stop the write or the other views. Its view, and every view built on it, throws that error when read and keeps its last good rows. The next change upstream recomputes it in full.
 
 ::example delta-collections#failures
-
-## Call sequence
-
-One patch flowing through `filter`, `groupBy` and `sum`. Each step receives only the changed row:
-
-```mermaid
-sequenceDiagram
-  participant App
-  participant C as collection items
-  participant F as filter active
-  participant G as groupBy department sum
-  participant R as readers
-  App->>C: patch(A, quantity 3)
-  C->>C: change set, update A with previous and current
-  C->>F: update A
-  F->>F: predicate on the new row, A stays in
-  F->>G: update A
-  G->>G: subtract A's old amount, add its new one
-  G->>R: notify after the batch
-  Note over C,G: the work depends on the changed rows, not on the row count
-```
 
 ## States
 

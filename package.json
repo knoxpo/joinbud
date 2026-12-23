@@ -6,6 +6,7 @@
   "workspaces": [
     "apps/*",
     "packages/*",
+    "packages/gate/*",
     "editors/vscode"
   ],
   "scripts": {
@@ -32,9 +33,11 @@
     "bench:signals": "bun scripts/tasks.ts bench:signals",
     "bench:signals:compare": "bun scripts/tasks.ts bench:signals:compare",
     "bench:delta": "bun scripts/tasks.ts bench:delta",
+    "bench:gate": "bun scripts/tasks.ts bench:gate",
     "test:delta:browser": "bun scripts/delta/browser-all.ts",
     "bench:signals:check": "bun scripts/tasks.ts bench:signals:check",
-    "build:packages": "bun --filter './packages/*' --filter '!@joinbud/native*' build && bun --filter '@joinbud/native*' build",
+    "build:packages": "bun --filter './packages/*' --filter './packages/gate/*' --filter '!@joinbud/native*' build && bun --filter '@joinbud/native*' build",
+    "build:gate-console": "bun --filter '@joinbud/decorators' --filter '@joinbud/delta' --filter '@joinbud/di' --filter '@joinbud/router' --filter '@joinbud/react' --filter '@joinbud/forms' --filter '@joinbud/resource' --filter '@joinbud/gate' --filter '@joinbud/gate-server' --filter '@joinbud/gate-admin' build && bun run --cwd apps/gate-console build",
     "test:react": "bun scripts/react-browser.ts",
     "test:forms": "bun scripts/forms-browser.ts",
     "test:forms:choices": "bun scripts/forms-choices-browser.ts",
@@ -75,6 +78,11 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@flagsmith/flagsmith": "12.6.1",
+    "@flagsmith/nodejs": "9.5.0",
+    "@growthbook/growthbook": "2.2.0",
+    "@launchdarkly/js-client-sdk": "4.14.8",
+    "@launchdarkly/node-server-sdk": "9.18.1",
     "@preact/signals-core": "1.15.0",
     "@tanstack/db": "1.0.0-rc.1.10",
     "@types/bun": "1.4.5",
@@ -85,6 +93,8 @@
     "ovsx": "1.5.0",
     "playwright-core": "1.66.0",
     "typescript": "7.0.2",
+    "unleash-client": "6.12.2",
+    "unleash-proxy-client": "3.8.3",
     "vite": "8.4.2"
   }
 }

@@ -25,26 +25,7 @@ The `computation` receives the new source value and `previous`, which holds the 
 
 ::example signals-linked#previous
 
-How it behaves, step by step:
-
-```mermaid
-sequenceDiagram
-  participant User
-  participant S as shipping
-  participant O as options
-  User->>S: set express
-  Note over S: manual value, kept
-  User->>O: set a list with express
-  User->>S: read
-  S->>O: did the source change?
-  O-->>S: yes
-  S->>S: computation keeps express
-  User->>O: set a list without express
-  User->>S: read
-  S->>O: did the source change?
-  O-->>S: yes
-  S->>S: computation picks the first option
-```
+::demo framework-linked Choose a shipping option, then change the destination. The first linked signal keeps your choice while it is still offered, and the second one always goes back to the first option.
 
 Like a computed value, a linked signal is lazy: the computation runs when you next read it, not at the moment the source changes.
 

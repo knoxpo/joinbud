@@ -18,9 +18,21 @@ Every signal, computed value and effect is a node in a graph. Edges point from t
 
 There are three kinds of node:
 
-- **Sources** hold values you write: [`signal`](writable.md) and [`linkedSignal`](linked.md).
-- **Derived values** calculate from other nodes and cache the result: [`computed`](computed.md), and the helpers built on it, [`select`, `combine` and `mergeSignals`](selecting.md).
-- **Observers** do something when values change: [effects and watches](effects.md), `subscribe` listeners and React components.
+```layers The reactive graph, from what you write to what reacts
+# Sources | Hold the values you write
+- [signal](writable.md): A value that changes when you set it
+- [linkedSignal](linked.md): A value you can set, which resets when its source changes
+# * Derived values | Calculate from other nodes, and cache the result
+- [computed](computed.md): Any calculation from other signals
+- [select](selecting.md): One field or projection of a signal
+- [combine](selecting.md): Several signals as a tuple
+- [mergeSignals](selecting.md): Several signals as a record
+# Observers | Do something when values change
+- [effect](effects.md): Runs again when any value it read changes
+- [watch](effects.md): Tracks one source, and receives the new and the previous value
+- [subscribe](writable.md): Calls a listener synchronously, without an owner
+- [React components](../react.md): Render again when a signal they read through a hook changes
+```
 
 Here is the graph behind a small cart, with two sources, one derived value and three observers:
 
@@ -65,6 +77,8 @@ This has some useful consequences:
 - **Nothing is wasted.** A computed value that nobody reads never recalculates. A computed value that recalculates to an equal result stops the change there, and its observers do not run.
 - **Reads are consistent.** When two computed values share an input, an observer that reads both sees them updated together, and runs once.
 - **Timing depends on the observer.** `subscribe` listeners and React hooks are checked synchronously, at the end of the write, or at the end of the outermost [batch](batching.md). Effects and watches run on a microtask, in the queue of their [scope](scopes.md).
+
+::demo framework-graph Change a cart and see which computed values recalculate and which effects run. A computed value with the same result stops the change, and a computed value that nobody reads does no work.
 
 ## Using signals in React
 

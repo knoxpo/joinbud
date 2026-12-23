@@ -23,6 +23,28 @@ export function activeSection(pathname: string) {
     .sort((a, b) => b.url.length - a.url.length)[0]?.url;
 }
 
+export const company = 'https://knoxpo.com';
+
+/** Copyright, licence and version: the last line of the home page and the footer of the docs. */
+export function Copyright({ version, className = '' }: { version: string; className?: string }) {
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-6 text-xs text-fd-muted-foreground ${className}`}
+    >
+      <p>
+        Baked with <span className="text-fd-primary">♥</span> in India · © 2026{' '}
+        <a href={company} className="hover:text-fd-foreground">
+          Knoxpo Solutions
+        </a>{' '}
+        · MIT or Apache-2.0
+      </p>
+      <Link to={changelogAnchor(version)} className="font-mono hover:text-fd-foreground">
+        v{version}
+      </Link>
+    </div>
+  );
+}
+
 /** The released version, linking to its changelog entry. */
 export function VersionBadge({ version }: { version: string }) {
   return (
@@ -75,7 +97,7 @@ export function VersionMenu({ version, versions }: { version: string; versions: 
         className="flex items-center gap-2 rounded-lg border bg-fd-secondary/50 p-2 text-start text-fd-secondary-foreground transition-colors hover:bg-fd-accent data-[state=open]:bg-fd-accent"
       >
         <span className="size-5 shrink-0">
-          <IconTile icon={[Tag, '#14b8a6']} />
+          <IconTile icon={[Tag, 'var(--color-fd-primary)']} />
         </span>
         <span className="text-sm font-medium">v{version}</span>
         {version === versions[0]?.version && <LatestBadge />}
@@ -90,7 +112,7 @@ export function VersionMenu({ version, versions }: { version: string; versions: 
             className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-fd-accent hover:text-fd-accent-foreground"
           >
             <span className="size-5 shrink-0 md:mb-auto">
-              <IconTile icon={[Tag, '#14b8a6']} />
+              <IconTile icon={[Tag, 'var(--color-fd-primary)']} />
             </span>
             <span>
               <span className="flex items-center gap-2 text-sm leading-none font-medium">

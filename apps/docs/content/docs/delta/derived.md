@@ -29,6 +29,8 @@ Because `computation` sees the previous value, it can keep a user's choice when 
 
 Typical uses: the selected size of a product whose sizes can change, the current page of a list whose filter can change, a form field's draft that resets when the record it edits changes.
 
+::demo delta-linked Choose size M and switch products. The linked signal keeps the size while the product offers it and otherwise resets, while a plain signal can keep a size that the new product does not offer.
+
 ## Selections
 
 [`select(source, project, equal?)`](/docs/api/delta/select) reads one part of a value. Readers of the selection are told only when that part changes, by `Object.is` or by `equal`. Use it when a large value changes often but a reader needs one piece of it.
@@ -40,28 +42,6 @@ Typical uses: the selected size of a product whose sizes can change, the current
 [`mergeSignals(sources)`](/docs/api/delta/mergeSignals) does the same with a record of signals, returning one object that keeps its identity while every value is unchanged. It is a snapshot of current values, not a merge of event streams.
 
 ::example delta-derived#select
-
-## Call sequence
-
-How a linked signal follows its source and holds a manual write:
-
-```mermaid
-sequenceDiagram
-  participant App
-  participant Src as source sizes
-  participant L as linkedSignal chosen
-  App->>L: chosen()
-  L->>Src: read the source
-  L->>L: computation(list, undefined)
-  L-->>App: first size
-  App->>L: chosen.set(L)
-  L-->>App: L, held until the source changes
-  App->>Src: sizes.set(new list)
-  Src->>L: mark stale
-  App->>L: chosen()
-  L->>L: computation(new list, previous)
-  L-->>App: L if still offered, otherwise the first size
-```
 
 ## States
 

@@ -10,7 +10,7 @@ cd my-app
 bun install
 ```
 
-[`create`](create.md) writes a counter app, a route file, a test, Vite and TypeScript configuration, and `AGENTS.md`. It never touches an existing directory.
+Type `joinbud create` alone to be asked for each choice instead. [`create`](create.md) writes a counter app, a route file, a test, Vite and TypeScript configuration, and `AGENTS.md`. It never touches an existing directory.
 
 ## Develop
 
@@ -18,7 +18,15 @@ bun install
 joinbud dev
 ```
 
-[`dev`](dev.md) starts Vite with the compiler plugin. Editing a component reloads it; editing a service replaces it in place and keeps the rest of the app running.
+[`dev`](dev.md) starts Vite with the compiler plugin. Editing a component replaces it and keeps its state; after a route edit the page asks you to reload. See [what happens when you save](../plugins.md#in-development).
+
+## Add a feature
+
+```sh
+joinbud add gate
+```
+
+[`add`](features.md) shows which packages it installs and which files it writes, then asks. Without a name, it lists the features. `joinbud remove` and `joinbud update` work the same way.
 
 ## Check as you go
 
@@ -71,10 +79,21 @@ joinbud run        # opens the last build
 
 See [how a native app works](../native/how-it-works.md) for what each step does inside.
 
+## Other JoinBud products
+
+Delta and Gate work in projects that use nothing else from JoinBud, and so do their commands:
+
+```sh
+joinbud delta explain src/invoice.ts
+joinbud gate validate features.json draft.json
+```
+
+See [`joinbud delta explain`](../delta/devtools.md#joinbud-delta-explain) and [`joinbud gate`](../gate/cli.md).
+
 ## When something is wrong
 
 ```sh
 joinbud doctor
 ```
 
-[`doctor`](doctor.md) explains what is missing on this machine. `joinbud doctor --editor` explains why an editor extension does not start.
+[`doctor`](doctor.md) lists every problem of this machine and project, with a fix for each. `joinbud doctor --editor` explains why an editor extension does not start.

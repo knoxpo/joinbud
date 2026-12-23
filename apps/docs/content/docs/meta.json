@@ -83,6 +83,72 @@
       ]
     },
     {
+      "title": "Gate",
+      "description": "Feature flags, rollouts and Labs for any app",
+      "sections": [
+        {
+          "title": "Getting started",
+          "pages": [
+            "gate/index",
+            "gate/installation",
+            "gate/how-it-works",
+            "gate/quick-start",
+            "gate/agents",
+            "gate/compared"
+          ]
+        },
+        {
+          "title": "Concepts",
+          "pages": [
+            "gate/definitions",
+            "gate/authority",
+            "gate/targeting",
+            "gate/configuration",
+            "gate/tenants",
+            "gate/labs",
+            "gate/orchestration",
+            "gate/testing"
+          ]
+        },
+        {
+          "title": "Delivery",
+          "pages": [
+            "gate/providers",
+            "gate/server",
+            "gate/self-hosting",
+            "gate/console",
+            "gate/segments",
+            "gate/identities",
+            "gate/experiments",
+            "gate/schedules",
+            "gate/releases",
+            "gate/integrations",
+            "gate/build"
+          ]
+        },
+        {
+          "title": "Governance",
+          "pages": ["gate/control-plane", "gate/http", "gate/admin", "gate/cli", "gate/lifecycle"]
+        },
+        {
+          "title": "Frameworks",
+          "pages": [
+            "gate/react",
+            "gate/angular",
+            "gate/vue",
+            "gate/svelte",
+            "gate/delta",
+            "gate/joinbud",
+            "gate/openfeature"
+          ]
+        },
+        {
+          "title": "Reference",
+          "pages": ["gate/security", "gate/performance"]
+        }
+      ]
+    },
+    {
       "title": "Plugins",
       "description": "Vite, Bun, the compiler and editor extensions",
       "sections": [

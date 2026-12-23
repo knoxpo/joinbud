@@ -8,15 +8,6 @@ Use the main outlet for ordinary page navigation, where one child replaces anoth
 
 `RouterProvider` renders the top-level outlet, which shows the root route. Each route's component then renders `<RouterOutlet />` where its active child should appear. A route without a component renders its main outlet directly, so a group route needs no layout of its own.
 
-```mermaid
-flowchart TD
-  Provider["RouterProvider"] --> Top["top-level outlet"]
-  Top --> Shop["shop: ShopLayout"]
-  Shop -->|main outlet| Product["product: ProductPage"]
-  Shop -->|drawer outlet| Cart["cart: CartDrawer"]
-  Product -->|main outlet| Reviews["reviews: nested page"]
-```
-
 An outlet always belongs to the nearest route rendered above it. Two layouts can each have an outlet called `drawer` without clashing.
 
 ## Named outlets
@@ -34,6 +25,8 @@ A named outlet has no path of its own in the address bar. Its state travels in t
 ::example routing-outlets#open
 
 The result keeps the main page and adds the drawer, so `/products/desk-lamp` becomes `/products/desk-lamp?__jb_outlet=...`. Navigating to it keeps the `product` route instance, its data and its services. Pass `null` instead of the segments to close the outlet and everything inside it. Other open outlets are kept.
+
+::demo routing-outlets Raise the quantity, then open the cart: the product page keeps its state, because its route instance is kept. Opening another product replaces that instance, and the cart closes because the new URL does not name it.
 
 Pass `null` as the owner to address an outlet on the router root itself, for a route declared at the top level with an `outlet`.
 

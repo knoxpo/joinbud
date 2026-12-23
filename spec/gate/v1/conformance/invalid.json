@@ -1,0 +1,4609 @@
+{
+  "format": "joinbud-gate-invalid",
+  "version": 1,
+  "cases": [
+    {
+      "name": "uppercase key",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "App": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "codes": ["invalid-key"],
+      "shape": true
+    },
+    {
+      "name": "feature field named like an internal marker",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "kind!": "boolean"
+          }
+        }
+      },
+      "codes": ["unknown-field"],
+      "shape": true
+    },
+    {
+      "name": "hyphenated key",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a-b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "codes": ["invalid-key"],
+      "shape": true
+    },
+    {
+      "name": "empty segment",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a..b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "codes": ["invalid-key"],
+      "shape": true
+    },
+    {
+      "name": "unknown field",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "defualt": true
+          }
+        }
+      },
+      "codes": ["unknown-field"],
+      "shape": true
+    },
+    {
+      "name": "missing safeDefault",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true
+          }
+        }
+      },
+      "codes": ["missing-field"],
+      "shape": true
+    },
+    {
+      "name": "unsafe Boolean default",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": true
+          }
+        }
+      },
+      "codes": ["unsafe-default"],
+      "shape": true
+    },
+    {
+      "name": "unknown default variant",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "variant",
+            "variants": ["x"],
+            "default": "y",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "safe variant needs capabilities",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x",
+            "variantMetadata": {
+              "x": {
+                "requiredCapabilities": ["c"]
+              }
+            }
+          }
+        }
+      },
+      "codes": ["unsafe-default"],
+      "shape": false
+    },
+    {
+      "name": "default-on operational feature without a bootstrap choice",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "purpose": ["operational"]
+          }
+        }
+      },
+      "codes": ["unsafe-default"],
+      "shape": false
+    },
+    {
+      "name": "unknown prerequisite",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "b",
+                "equals": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["unknown-feature"],
+      "shape": false
+    },
+    {
+      "name": "prerequisite value of the wrong kind",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "b",
+                "equals": "x"
+              }
+            ]
+          },
+          "b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "self dependency",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "a",
+                "equals": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["cycle"],
+      "shape": false
+    },
+    {
+      "name": "dependency cycle",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "b",
+                "equals": true
+              }
+            ]
+          },
+          "b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "c",
+                "equals": true
+              }
+            ]
+          },
+          "c": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "a",
+                "equals": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["cycle"],
+      "shape": false
+    },
+    {
+      "name": "group member depends on another through an outsider",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 1
+            },
+            "requires": [
+              {
+                "feature": "x",
+                "equals": true
+              }
+            ]
+          },
+          "x": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "b",
+                "equals": true
+              }
+            ]
+          },
+          "b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 2
+            }
+          }
+        }
+      },
+      "codes": ["cycle"],
+      "shape": false
+    },
+    {
+      "name": "tied group priorities",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 1
+            }
+          },
+          "b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 1
+            }
+          }
+        }
+      },
+      "codes": ["ambiguous"],
+      "shape": false
+    },
+    {
+      "name": "safe variant competes",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x",
+            "group": {
+              "name": "g",
+              "priority": 1,
+              "activeVariants": ["x"]
+            }
+          }
+        }
+      },
+      "codes": ["unsafe-default"],
+      "shape": false
+    },
+    {
+      "name": "group variants not listed",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x",
+            "group": {
+              "name": "g",
+              "priority": 1
+            }
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "labs without user authority",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "labs": {
+              "label": "A"
+            }
+          }
+        }
+      },
+      "codes": ["authority"],
+      "shape": false
+    },
+    {
+      "name": "labs link with a script scheme",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "A",
+              "feedbackUrl": "javascript:alert(1)"
+            }
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": true
+    },
+    {
+      "name": "reserved attribute name",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "tenantId": "string"
+        },
+        "features": {}
+      },
+      "codes": ["invalid-key"],
+      "shape": false
+    },
+    {
+      "name": "structured default outside its schema",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "number"
+                }
+              }
+            },
+            "default": {
+              "n": 1,
+              "x": 2
+            },
+            "safeDefault": {
+              "n": 1
+            }
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "future manifest version",
+      "document": {
+        "schemaVersion": 2,
+        "id": "m1",
+        "attributes": {},
+        "features": {}
+      },
+      "codes": ["unsupported-version"],
+      "shape": true
+    },
+    {
+      "name": "integer value beyond 2^53 - 1",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "n": {
+            "assign": 9007199254740992
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "unknown policy field",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "killswitch": true
+          }
+        }
+      },
+      "codes": ["unknown-field"],
+      "shape": true
+    },
+    {
+      "name": "undefined feature",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "zzz": {}
+        }
+      },
+      "codes": ["unknown-feature"],
+      "shape": false
+    },
+    {
+      "name": "other manifest",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m2",
+        "features": {}
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "future configuration version",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 3,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "codes": ["unsupported-version"],
+      "shape": true
+    },
+    {
+      "name": "revision zero",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 0,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "codes": ["range"],
+      "shape": true
+    },
+    {
+      "name": "fractional revision",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1.5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "codes": ["type"],
+      "shape": true
+    },
+    {
+      "name": "unsafe revision",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 9007199254740992,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "codes": ["type"],
+      "shape": true
+    },
+    {
+      "name": "enforcement without authority",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "enforce": true
+          }
+        }
+      },
+      "codes": ["authority"],
+      "shape": false
+    },
+    {
+      "name": "wrong value kind",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": "yes"
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "variant that is not shipped",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "v": {
+            "assign": "z"
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": false
+    },
+    {
+      "name": "empty window",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "window": {}
+          }
+        }
+      },
+      "codes": ["missing-field"],
+      "shape": true
+    },
+    {
+      "name": "window that ends before it starts",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "window": {
+              "startMs": 2,
+              "endMs": 2
+            }
+          }
+        }
+      },
+      "codes": ["range"],
+      "shape": false
+    },
+    {
+      "name": "undeclared attribute",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "eligibility": {
+              "attribute": "region",
+              "op": "eq",
+              "value": "IN"
+            }
+          }
+        }
+      },
+      "codes": ["unknown-attribute"],
+      "shape": false
+    },
+    {
+      "name": "regular expression operator",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "eligibility": {
+              "attribute": "plan",
+              "op": "matches",
+              "value": ".*"
+            }
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": true
+    },
+    {
+      "name": "comparison of the wrong type",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "eligibility": {
+              "attribute": "age",
+              "op": "gt",
+              "value": "18"
+            }
+          }
+        }
+      },
+      "codes": ["type"],
+      "shape": true
+    },
+    {
+      "name": "equality of the wrong type",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "eligibility": {
+              "attribute": "age",
+              "op": "eq",
+              "value": "18"
+            }
+          }
+        }
+      },
+      "codes": ["type"],
+      "shape": false
+    },
+    {
+      "name": "empty all",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "eligibility": {
+              "all": []
+            }
+          }
+        }
+      },
+      "codes": ["type"],
+      "shape": true
+    },
+    {
+      "name": "nine nested conditions",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "eligibility": {
+              "not": {
+                "not": {
+                  "not": {
+                    "not": {
+                      "not": {
+                        "not": {
+                          "not": {
+                            "not": {
+                              "attribute": "plan",
+                              "op": "exists"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "codes": ["limit"],
+      "shape": false
+    },
+    {
+      "name": "rule without an outcome",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r"
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["missing-field"],
+      "shape": true
+    },
+    {
+      "name": "rule with two outcomes",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "value": true,
+                "rollout": {
+                  "key": "k",
+                  "identity": "subjectId",
+                  "percentageBps": 1,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["ambiguous"],
+      "shape": true
+    },
+    {
+      "name": "repeated rule id",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "value": true
+              },
+              {
+                "id": "r",
+                "value": false
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["duplicate-id"],
+      "shape": false
+    },
+    {
+      "name": "percentage above 10000",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "k",
+                  "identity": "subjectId",
+                  "percentageBps": 10001,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["range"],
+      "shape": true
+    },
+    {
+      "name": "fractional percentage",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "k",
+                  "identity": "subjectId",
+                  "percentageBps": 0.5,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["type"],
+      "shape": true
+    },
+    {
+      "name": "weights above 10000",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "v": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "k",
+                  "identity": "subjectId",
+                  "allocations": [
+                    {
+                      "value": "x",
+                      "weightBps": 6000
+                    },
+                    {
+                      "value": "y",
+                      "weightBps": 6000
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["range"],
+      "shape": false
+    },
+    {
+      "name": "rollout by address",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "k",
+                  "identity": "ip",
+                  "percentageBps": 1,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["invalid-value"],
+      "shape": true
+    },
+    {
+      "name": "too many rules",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r0",
+                "value": true
+              },
+              {
+                "id": "r1",
+                "value": true
+              },
+              {
+                "id": "r2",
+                "value": true
+              },
+              {
+                "id": "r3",
+                "value": true
+              },
+              {
+                "id": "r4",
+                "value": true
+              },
+              {
+                "id": "r5",
+                "value": true
+              },
+              {
+                "id": "r6",
+                "value": true
+              },
+              {
+                "id": "r7",
+                "value": true
+              },
+              {
+                "id": "r8",
+                "value": true
+              },
+              {
+                "id": "r9",
+                "value": true
+              },
+              {
+                "id": "r10",
+                "value": true
+              },
+              {
+                "id": "r11",
+                "value": true
+              },
+              {
+                "id": "r12",
+                "value": true
+              },
+              {
+                "id": "r13",
+                "value": true
+              },
+              {
+                "id": "r14",
+                "value": true
+              },
+              {
+                "id": "r15",
+                "value": true
+              },
+              {
+                "id": "r16",
+                "value": true
+              },
+              {
+                "id": "r17",
+                "value": true
+              },
+              {
+                "id": "r18",
+                "value": true
+              },
+              {
+                "id": "r19",
+                "value": true
+              },
+              {
+                "id": "r20",
+                "value": true
+              },
+              {
+                "id": "r21",
+                "value": true
+              },
+              {
+                "id": "r22",
+                "value": true
+              },
+              {
+                "id": "r23",
+                "value": true
+              },
+              {
+                "id": "r24",
+                "value": true
+              },
+              {
+                "id": "r25",
+                "value": true
+              },
+              {
+                "id": "r26",
+                "value": true
+              },
+              {
+                "id": "r27",
+                "value": true
+              },
+              {
+                "id": "r28",
+                "value": true
+              },
+              {
+                "id": "r29",
+                "value": true
+              },
+              {
+                "id": "r30",
+                "value": true
+              },
+              {
+                "id": "r31",
+                "value": true
+              },
+              {
+                "id": "r32",
+                "value": true
+              },
+              {
+                "id": "r33",
+                "value": true
+              },
+              {
+                "id": "r34",
+                "value": true
+              },
+              {
+                "id": "r35",
+                "value": true
+              },
+              {
+                "id": "r36",
+                "value": true
+              },
+              {
+                "id": "r37",
+                "value": true
+              },
+              {
+                "id": "r38",
+                "value": true
+              },
+              {
+                "id": "r39",
+                "value": true
+              },
+              {
+                "id": "r40",
+                "value": true
+              },
+              {
+                "id": "r41",
+                "value": true
+              },
+              {
+                "id": "r42",
+                "value": true
+              },
+              {
+                "id": "r43",
+                "value": true
+              },
+              {
+                "id": "r44",
+                "value": true
+              },
+              {
+                "id": "r45",
+                "value": true
+              },
+              {
+                "id": "r46",
+                "value": true
+              },
+              {
+                "id": "r47",
+                "value": true
+              },
+              {
+                "id": "r48",
+                "value": true
+              },
+              {
+                "id": "r49",
+                "value": true
+              },
+              {
+                "id": "r50",
+                "value": true
+              },
+              {
+                "id": "r51",
+                "value": true
+              },
+              {
+                "id": "r52",
+                "value": true
+              },
+              {
+                "id": "r53",
+                "value": true
+              },
+              {
+                "id": "r54",
+                "value": true
+              },
+              {
+                "id": "r55",
+                "value": true
+              },
+              {
+                "id": "r56",
+                "value": true
+              },
+              {
+                "id": "r57",
+                "value": true
+              },
+              {
+                "id": "r58",
+                "value": true
+              },
+              {
+                "id": "r59",
+                "value": true
+              },
+              {
+                "id": "r60",
+                "value": true
+              },
+              {
+                "id": "r61",
+                "value": true
+              },
+              {
+                "id": "r62",
+                "value": true
+              },
+              {
+                "id": "r63",
+                "value": true
+              },
+              {
+                "id": "r64",
+                "value": true
+              },
+              {
+                "id": "r65",
+                "value": true
+              },
+              {
+                "id": "r66",
+                "value": true
+              },
+              {
+                "id": "r67",
+                "value": true
+              },
+              {
+                "id": "r68",
+                "value": true
+              },
+              {
+                "id": "r69",
+                "value": true
+              },
+              {
+                "id": "r70",
+                "value": true
+              },
+              {
+                "id": "r71",
+                "value": true
+              },
+              {
+                "id": "r72",
+                "value": true
+              },
+              {
+                "id": "r73",
+                "value": true
+              },
+              {
+                "id": "r74",
+                "value": true
+              },
+              {
+                "id": "r75",
+                "value": true
+              },
+              {
+                "id": "r76",
+                "value": true
+              },
+              {
+                "id": "r77",
+                "value": true
+              },
+              {
+                "id": "r78",
+                "value": true
+              },
+              {
+                "id": "r79",
+                "value": true
+              },
+              {
+                "id": "r80",
+                "value": true
+              },
+              {
+                "id": "r81",
+                "value": true
+              },
+              {
+                "id": "r82",
+                "value": true
+              },
+              {
+                "id": "r83",
+                "value": true
+              },
+              {
+                "id": "r84",
+                "value": true
+              },
+              {
+                "id": "r85",
+                "value": true
+              },
+              {
+                "id": "r86",
+                "value": true
+              },
+              {
+                "id": "r87",
+                "value": true
+              },
+              {
+                "id": "r88",
+                "value": true
+              },
+              {
+                "id": "r89",
+                "value": true
+              },
+              {
+                "id": "r90",
+                "value": true
+              },
+              {
+                "id": "r91",
+                "value": true
+              },
+              {
+                "id": "r92",
+                "value": true
+              },
+              {
+                "id": "r93",
+                "value": true
+              },
+              {
+                "id": "r94",
+                "value": true
+              },
+              {
+                "id": "r95",
+                "value": true
+              },
+              {
+                "id": "r96",
+                "value": true
+              },
+              {
+                "id": "r97",
+                "value": true
+              },
+              {
+                "id": "r98",
+                "value": true
+              },
+              {
+                "id": "r99",
+                "value": true
+              },
+              {
+                "id": "r100",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["limit"],
+      "shape": true
+    },
+    {
+      "name": "field named like an internal marker",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {},
+        "features!": {
+          "a": {
+            "killSwitch": true
+          }
+        }
+      },
+      "codes": ["unknown-field"],
+      "shape": true
+    },
+    {
+      "name": "rollout key that cannot name a stored assignment",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "constructor",
+                  "identity": "subjectId",
+                  "percentageBps": 1,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["invalid-key"],
+      "shape": false
+    },
+    {
+      "name": "tenant value without authority",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "e": {
+            "assign": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "codes": ["authority"],
+      "shape": false
+    },
+    {
+      "name": "tenant denial without authority",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "deny": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "codes": ["authority"],
+      "shape": false
+    },
+    {
+      "name": "tenant kill switch",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string",
+          "age": "number"
+        },
+        "features": {
+          "n": {
+            "kind": "number",
+            "default": 0,
+            "safeDefault": 0,
+            "schema": {
+              "integer": true
+            }
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "e": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce",
+              "tenant": "restrict"
+            }
+          },
+          "v": {
+            "kind": "variant",
+            "variants": ["x", "y"],
+            "default": "x",
+            "safeDefault": "x"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "e": {
+            "killSwitch": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "codes": ["unknown-field"],
+      "shape": true
+    },
+    {
+      "name": "unknown segment",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {},
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "beta"
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["unknown-segment"],
+      "shape": false
+    },
+    {
+      "name": "unknown segment in a segment",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a": {
+            "if": {
+              "segment": "b"
+            }
+          }
+        },
+        "features": {}
+      },
+      "codes": ["unknown-segment"],
+      "shape": false
+    },
+    {
+      "name": "segments that use each other",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a": {
+            "if": {
+              "segment": "b"
+            }
+          },
+          "b": {
+            "if": {
+              "not": {
+                "segment": "a"
+              }
+            }
+          }
+        },
+        "features": {}
+      },
+      "codes": ["cycle"],
+      "shape": false
+    },
+    {
+      "name": "chain of segments deeper than a condition",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "s0": {
+            "if": {
+              "segment": "s1"
+            }
+          },
+          "s1": {
+            "if": {
+              "segment": "s2"
+            }
+          },
+          "s2": {
+            "if": {
+              "segment": "s3"
+            }
+          },
+          "s3": {
+            "if": {
+              "segment": "s4"
+            }
+          },
+          "s4": {
+            "if": {
+              "segment": "s5"
+            }
+          },
+          "s5": {
+            "if": {
+              "segment": "s6"
+            }
+          },
+          "s6": {
+            "if": {
+              "segment": "s7"
+            }
+          },
+          "s7": {
+            "if": {
+              "segment": "s8"
+            }
+          },
+          "s8": {
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {}
+      },
+      "codes": ["limit"],
+      "shape": false
+    },
+    {
+      "name": "segments with too many conditions together",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "many": {
+            "if": {
+              "any": [
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "plan",
+                  "op": "eq",
+                  "value": "pro"
+                }
+              ]
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "all": [
+                    {
+                      "segment": "many"
+                    },
+                    {
+                      "segment": "many"
+                    }
+                  ]
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["limit"],
+      "shape": false
+    },
+    {
+      "name": "list segment for a public feature",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "visibility": "client-resolved"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "beta": {
+            "identity": "subjectId",
+            "members": ["u1", "u2"]
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "beta"
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["authority"],
+      "shape": false
+    },
+    {
+      "name": "list segment for a public feature through another",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "visibility": "client-resolved"
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "beta": {
+            "identity": "subjectId",
+            "members": ["u1", "u2"]
+          },
+          "b": {
+            "if": {
+              "not": {
+                "segment": "beta"
+              }
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "eligibility": {
+              "segment": "b"
+            }
+          }
+        }
+      },
+      "codes": ["authority"],
+      "shape": false
+    },
+    {
+      "name": "segments in the first version",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "paying": {
+            "description": "Everybody who pays",
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {}
+      },
+      "codes": ["unknown-field"],
+      "shape": false
+    },
+    {
+      "name": "second version without segments",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "codes": ["missing-field"],
+      "shape": false
+    },
+    {
+      "name": "name of a segment",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a.b": {
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {}
+      },
+      "codes": ["invalid-key"],
+      "shape": true
+    },
+    {
+      "name": "empty segment",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a": {}
+        },
+        "features": {}
+      },
+      "codes": ["missing-field"],
+      "shape": true
+    },
+    {
+      "name": "segment with a condition and a list",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a": {
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            },
+            "members": ["u1"]
+          }
+        },
+        "features": {}
+      },
+      "codes": ["unknown-field"],
+      "shape": true
+    },
+    {
+      "name": "list segment without an identity",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a": {
+            "members": ["u1"]
+          }
+        },
+        "features": {}
+      },
+      "codes": ["missing-field"],
+      "shape": true
+    },
+    {
+      "name": "member twice",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a": {
+            "identity": "subjectId",
+            "members": ["u1", "u1"]
+          }
+        },
+        "features": {}
+      },
+      "codes": ["duplicate-id"],
+      "shape": true
+    },
+    {
+      "name": "empty member",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "a": {
+            "identity": "subjectId",
+            "members": [""]
+          }
+        },
+        "features": {}
+      },
+      "codes": ["type"],
+      "shape": true
+    },
+    {
+      "name": "condition with a segment and an attribute",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "paying": {
+            "description": "Everybody who pays",
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "paying",
+                  "op": "exists"
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["unknown-field"],
+      "shape": true
+    },
+    {
+      "name": "segment in a lab",
+      "document": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "L",
+              "eligibility": {
+                "segment": "beta"
+              }
+            }
+          }
+        }
+      },
+      "codes": ["unknown-attribute"],
+      "shape": false
+    },
+    {
+      "name": "tenant configuration of the second version",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "document": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {},
+        "tenantId": "acme"
+      },
+      "codes": ["unsupported-version"],
+      "shape": true
+    }
+  ],
+  "text": [
+    {
+      "name": "repeated field",
+      "json": "{\"a\":1,\"a\":2}",
+      "codes": ["duplicate-key"]
+    },
+    {
+      "name": "repeated escaped field",
+      "json": "{\"a\":1,\"\\u0061\":2}",
+      "codes": ["duplicate-key"]
+    },
+    {
+      "name": "same field in sibling objects",
+      "json": "[{\"a\":1},{\"a\":2}]",
+      "codes": []
+    },
+    {
+      "name": "colon and quote inside text",
+      "json": "{\"a\":\"\\\":\\\"a\",\"b\":\":\"}",
+      "codes": []
+    },
+    {
+      "name": "trailing comma",
+      "json": "{\"a\":1,}",
+      "codes": ["unsafe-json"]
+    },
+    {
+      "name": "not a number",
+      "json": "{\"a\":NaN}",
+      "codes": ["unsafe-json"]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "name": "@joinbud/cli",
   "version": "0.4.0",
-  "description": "The Joinbud command line: create, dev, build, check, package and the native language server.",
+  "description": "The command line for every JoinBud product: apps, Native, Delta, compute and Gate, and the native language server.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",

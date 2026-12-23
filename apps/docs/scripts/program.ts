@@ -1,10 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import ts from 'typescript-api';
-import {
-  documentedNativePackages,
-  documentedPackageNames,
-} from '../../../scripts/framework-packages';
+import { documentedNativePackages, documentedPackages } from '../../../scripts/framework-packages';
 
 export const docsDir = resolve(import.meta.dir, '..');
 export const root = resolve(docsDir, '../..');
@@ -35,8 +32,7 @@ export const examplePaths = [...standaloneExamples, ...contextualExamples.keys()
 /** Each public framework subpath contributes its declaration surface. */
 export function entryPoints(packages = join(root, 'packages')) {
   const entries = new Map<string, string>();
-  for (const name of documentedPackageNames(packages)) {
-    const pkgDir = join(packages, name);
+  for (const [name, pkgDir] of documentedPackages(packages)) {
     const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
     if (!pkg.exports) throw new Error(`Missing public entry point for ${pkg.name}`);
     const paths =

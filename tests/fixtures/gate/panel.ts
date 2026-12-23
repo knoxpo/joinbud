@@ -1,0 +1,1 @@
+export default 'implementation:panel';

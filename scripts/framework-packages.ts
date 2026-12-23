@@ -1,15 +1,23 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Every published workspace package. They share one version and are released together.
+/** Directory of every published workspace package, by npm name without the scope. They share one
+ * version and are released together. A folder without a manifest, such as `gate`, groups packages.
  * A package marked `private` is still in development and is neither released nor documented. */
-export function frameworkPackageNames(directory: string): string[] {
-  return readdirSync(directory)
-    .filter((name) => {
-      const manifest = join(directory, name, 'package.json');
-      return existsSync(manifest) && !JSON.parse(readFileSync(manifest, 'utf8')).private;
-    })
-    .sort();
+export function frameworkPackages(directory: string): Map<string, string> {
+  const subfolders = (parent: string) =>
+    readdirSync(parent, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(parent, entry.name));
+  const hasManifest = (path: string) => existsSync(join(path, 'package.json'));
+  return new Map(
+    subfolders(directory)
+      .flatMap((path) => (hasManifest(path) ? [path] : subfolders(path).filter(hasManifest)))
+      .map((path) => ({ path, ...JSON.parse(readFileSync(join(path, 'package.json'), 'utf8')) }))
+      .filter((manifest) => !manifest.private)
+      .map(({ name, path }): [string, string] => [name.replace('@joinbud/', ''), path])
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
 }
 
 /** Packages that ship a command and no importable API, so the API reference skips them. */
@@ -26,7 +34,10 @@ export const documentedNativePackages = [
   'native-vite',
 ];
 
-/** Packages whose exports the API reference documents: every released one with an API. */
-export function documentedPackageNames(directory: string): string[] {
-  return frameworkPackageNames(directory).filter((name) => !commandOnlyPackages.has(name));
+/** Directories of the packages whose exports the API reference documents: every released one with
+ * an API. */
+export function documentedPackages(directory: string): Map<string, string> {
+  return new Map(
+    [...frameworkPackages(directory)].filter(([name]) => !commandOnlyPackages.has(name)),
+  );
 }

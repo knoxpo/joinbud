@@ -31,26 +31,7 @@ While a new load runs, `state().value` still holds the previous value, so a scre
 
 ::example delta-state#resource-state
 
-## Call sequence
-
-A resource whose source changes while a load is in flight:
-
-```mermaid
-sequenceDiagram
-  participant App
-  participant Src as source customerId
-  participant R as resource
-  participant L as load
-  App->>R: scope.run(resource(...)), then activate()
-  R->>L: load(C1, abortSignal)
-  App->>Src: set(C2)
-  Src->>R: source changed
-  R->>L: abort the C1 load
-  R->>L: load(C2, abortSignal)
-  L-->>R: late C1 result, dropped
-  L-->>R: C2 result
-  R-->>App: state ready, value C2
-```
+::demo delta-resource Answer the requests yourself, in any order. Choosing another customer aborts the request in flight, a late answer to it is dropped, and the old value stays while the new one loads.
 
 ## States
 

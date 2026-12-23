@@ -2,6 +2,15 @@
 
 Native elements are styled with Tailwind CSS v4. The build runs Tailwind over your project, translates the CSS it generates into GPUI styles, and writes them to `styles.json` next to the app. No CSS engine runs in the window: what GPUI can draw is translated, and everything else is skipped with a warning that names the class and where it is used.
 
+```steps From a class name to the window
+# Find | Tailwind's scanner looks for class names in every script the app imports
+# Compile | Tailwind generates the CSS for them, with your theme
+# * Translate | Each declaration becomes a GPUI style, or a warning if GPUI cannot draw it
+- styles.json: The result, written next to the app
+# Resolve | The window looks up each className, token by token, whenever it renders
+- Order: Base classes, then responsive, then dark:, then states such as hover:
+```
+
 ## Set up
 
 Import a stylesheet from the entry. Write it as you would for the web:

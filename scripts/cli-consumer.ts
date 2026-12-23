@@ -177,6 +177,117 @@ export function GeneratedForm() {
   );
 }
 
+/** `joinbud gate` from packed files, in a project whose only JoinBud package is @joinbud/gate. */
+function gateProject() {
+  const project = join(scratch, 'flags');
+  mkdirSync(project);
+  const save = (name: string, value: unknown) =>
+    writeFileSync(
+      join(project, name),
+      typeof value === 'string' ? value : JSON.stringify(value, null, 2),
+    );
+  save('package.json', { name: 'flags', private: true, type: 'module' });
+  run([cli, 'gate', 'doctor'], project, /npm install @joinbud\/gate/);
+  // `init` works before anything is installed. Its files are checked after the installation.
+  run([cli, 'gate', 'init'], project);
+  run(
+    [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', project],
+    join(root, 'packages/gate/core'),
+  );
+  const archive = readdirSync(project).find((name) => name.endsWith('.tgz'));
+  assert(archive);
+  run([process.execPath, 'add', `./${archive}`], project);
+  assert(!existsSync(join(project, 'node_modules/.bin')), 'only joinbud is a command');
+  save(
+    'features.mjs',
+    `import { defineFeatures } from '@joinbud/gate';
+export const definitions = defineFeatures({
+  'app.export': { kind: 'boolean', default: false, safeDefault: false },
+});
+`,
+  );
+  const config = (features: object) => ({
+    ...{ schemaVersion: 1, revision: 1, project: 'shop', environment: 'production' },
+    ...{ manifestId: 'default', features },
+  });
+  save('draft.json', config({}));
+  save('context.json', { environment: 'production' });
+  save('contexts.json', [{ environment: 'production' }]);
+  const gate = (...args: string[]) =>
+    JSON.parse(run([cli, 'gate', ...args, '--json'], project)) as Record<string, unknown>;
+  assert.equal(gate('doctor').publishing, true);
+  assert.equal(gate('generate', 'features.mjs').id, 'default');
+  const started = ['gate/features.mjs', 'gate/draft.json'];
+  assert.equal(gate('validate', ...started).ok, true);
+  assert.equal(gate('publish', ...started, '--to', 'gate/live.json', '--expect', '0').revision, 1);
+  assert.equal(gate('validate', 'features.mjs', 'draft.json').ok, true);
+  const publish = ['publish', 'features.mjs', 'draft.json', '--to', 'live.json', '--expect'];
+  assert.equal(gate(...publish, '0').revision, 1);
+  save('draft.json', config({ 'app.export': { assign: true } }));
+  assert.equal((gate('diff', 'live.json', 'draft.json').changes as []).length, 1);
+  const simulated = gate(
+    ...['simulate', 'features.mjs', 'live.json', 'draft.json', '--contexts', 'contexts.json'],
+  );
+  assert.equal((simulated.changes as []).length, 1);
+  assert.equal(gate(...publish, '1').revision, 2);
+  const explained = gate(
+    ...['explain', 'features.mjs', 'live.json', 'app.export', '--context', 'context.json'],
+  );
+  assert.equal((explained.decision as { value: unknown }).value, true);
+  assert.equal((gate('stale', 'features.mjs', 'live.json').features as []).length, 1);
+  assert.equal(
+    gate('rollback', 'features.mjs', 'live.json', '--to-revision', '1', '--expect', '2').revision,
+    3,
+  );
+  const code = (...args: string[]) =>
+    Bun.spawnSync([cli, 'gate', ...args], { cwd: project, env }).exitCode;
+  assert.equal(code(...publish, '1'), 1);
+  assert.equal(code('publish', 'features.mjs', 'draft.json'), 2);
+}
+
+/** `joinbud add` and `remove` in a monorepo, with each package manager that this machine has. */
+function monorepos() {
+  const archives = join(scratch, 'archives');
+  mkdirSync(archives);
+  run(
+    [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', archives],
+    join(root, 'packages/gate/core'),
+  );
+  const checked: string[] = [];
+  for (const manager of ['bun', 'npm', 'pnpm', 'yarn']) {
+    if (!Bun.which(manager, { PATH: env.PATH ?? '' })) continue;
+    const found = Bun.spawnSync([manager, '--version'], { cwd: scratch, env });
+    if (found.exitCode !== 0) continue;
+    const version = found.stdout.toString().trim();
+    const repo = join(scratch, `repo-${manager}`);
+    const project = join(repo, 'apps/web');
+    mkdirSync(project, { recursive: true });
+    const workspaces = manager === 'pnpm' ? undefined : ['apps/*'];
+    if (manager === 'pnpm')
+      writeFileSync(join(repo, 'pnpm-workspace.yaml'), "packages: ['apps/*']\n");
+    const packageManager = `${manager}@${version}`;
+    for (const [directory, manifest] of [
+      [repo, { name: 'repo', private: true, packageManager, workspaces }],
+      [project, { name: '@acme/web', version: '0.0.0', type: 'module' }],
+    ] as const)
+      writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest, null, 2));
+    const dependencies = () =>
+      JSON.parse(readFileSync(join(project, 'package.json'), 'utf8')).dependencies ?? {};
+    run([cli, 'add', 'gate', '--project', 'web', '--packages', archives, '--yes'], repo);
+    assert(dependencies()['@joinbud/gate'], manager);
+    // The package is found wherever this manager put it.
+    const files = ['gate/features.mjs', 'gate/draft.json'];
+    run([cli, 'gate', 'validate', ...files, '--project=@acme/web'], repo);
+    const report = JSON.parse(run([cli, 'doctor', '--json', '--project', 'web'], repo));
+    assert.equal(report.problems, 0, JSON.stringify(report, null, 2));
+    run([cli, 'remove', 'gate', '--yes'], project);
+    assert(!dependencies()['@joinbud/gate'], manager);
+    assert(existsSync(join(project, 'gate/draft.json')), 'remove keeps the files of the project');
+    checked.push(packageManager);
+  }
+  console.log('Added and removed a feature in a monorepo with', checked.join(', '));
+}
+
 function freePort() {
   const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
   const port = probe.port;
@@ -233,7 +344,8 @@ async function verify() {
   for (const command of ['cargo', 'go', 'rustc'])
     writeFileSync(
       join(scratch, 'bin', command),
-      '#!/bin/sh\necho "$0" >> "$JOINBUD_BUILD_TRACE"\nexit 1\n',
+      // doctor may ask rustc for its version. Nothing else may start a Rust or Go tool.
+      '#!/bin/sh\n[ "$*" = --version ] || echo "$0 $*" >> "$JOINBUD_BUILD_TRACE"\nexit 1\n',
       { mode: 0o755 },
     );
   copyFileSync(process.env.JOINBUD_CLI ?? join(root, 'target/debug/joinbud'), cli);
@@ -246,6 +358,8 @@ async function verify() {
     '#!/bin/sh\necho "$$" >> "$JOINBUD_COMPILER_TRACE"\nexec "$JOINBUD_NATIVE" "$@"\n',
     { mode: 0o755 },
   );
+  gateProject();
+  monorepos();
   const first = join(scratch, 'archive-source');
   run([cli, 'create', first], scratch);
   run([cli, 'create', app, '--packages', join(first, '.joinbud/packages')], scratch);

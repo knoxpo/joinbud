@@ -3,16 +3,14 @@ import { useSignalValue } from '@joinbud/react';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import logo from '../../../assets/logo.svg';
 import { Benchmark } from './bench';
-import { iconNamed } from './icons';
+import { iconNamed, JoinbudMark, PackageMark } from './icons';
 import { builtOn } from './logos';
 import type { ReferencePage, SyntaxToken } from './model';
 import { Playground } from './playground';
-import { siteLinks, VersionBadge } from './site';
+import { Copyright, company, siteLinks, VersionBadge } from './site';
 
 const repository = 'https://github.com/knoxpo/joinbud';
-const company = 'https://knoxpo.com';
 /** The CLI's global install command per package manager, in the order the docs' tabs use. */
 const installs = [
   { manager: 'npm', command: 'npm install -g @joinbud/cli' },
@@ -107,6 +105,24 @@ const deltaPieces: Array<[string, string, string]> = [
   ['Bindings', '/docs/delta/react', 'React, Preact, Vue and Angular'],
 ];
 
+/** What JoinBud Gate covers, for the Gate module panel. */
+const gatePieces: Array<[string, string, string]> = [
+  ['Definitions', '/docs/gate/definitions', 'Boolean, text, number, JSON and variant features'],
+  ['Targeting', '/docs/gate/targeting', 'Conditions, percentage rollouts and time windows'],
+  ['Labs', '/docs/gate/labs', 'Features that users switch on for themselves'],
+  ['Delivery', '/docs/gate/providers', 'Remote configuration with retries and a cache'],
+  ['Governance', '/docs/gate/control-plane', 'Review, audit log, rollback and kill switches'],
+  ['Self-hosting', '/docs/gate/self-hosting', 'From a file to your own server and database'],
+  ['Bindings', '/docs/gate/react', 'React, Angular, Vue, Svelte, Delta and OpenFeature'],
+];
+
+/** The order of a decision, shortened from docs/gate/how-it-works. */
+const gateSteps: Array<[string, string]> = [
+  ['Is it denied?', 'A kill switch, the time window, eligibility or the tenant can rule it out.'],
+  ['Which source has a value?', 'Policy first, then the tenant, the user, the rules, the default.'],
+  ['Do the other features allow it?', 'Prerequisites must hold, and a group has one winner.'],
+];
+
 /** Joinbud Native, Electron and Tauri, from each project's documented architecture. */
 const stacks = ['Joinbud Native', 'Electron', 'Tauri'];
 
@@ -143,6 +159,9 @@ const commands: Array<[string, string]> = [
   ['analyze', 'Report routes and modules'],
   ['package', 'Bundle a deployable Bun server'],
   ['doctor', 'Explain what this machine is missing'],
+  ['native', 'Desktop apps and HTTP servers'],
+  ['delta', 'Check Delta code'],
+  ['gate', 'Check and publish feature flags'],
   ['lsp', 'Language server over stdio'],
 ];
 
@@ -229,6 +248,7 @@ const apis = [
   ['workspace', '/docs/examples/workspace-zed', '/docs/workspaces', 'Workspaces'],
   ['windows', '/docs/examples/native-windows', '/docs/native', 'Native windows'],
   ['compute', '/docs/examples/compute-resource', '/docs/compute', 'Rust compute'],
+  ['gate', '/docs/examples/gate-quick-start', '/docs/gate', 'Feature flags'],
 ] as const;
 
 const highlights: Array<[string, string]> = [
@@ -281,7 +301,7 @@ function InstallCommand({ tone = 'card' }: { tone?: 'card' | 'ink' }) {
         }`}
         aria-label={`Copy install command: ${command}`}
       >
-        <span className="text-fd-primary">$</span>
+        <span className={tone === 'ink' ? 'text-neutral-400' : 'text-fd-primary'}>$</span>
         <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{command}</span>
         <span className="text-xs opacity-60 group-hover:opacity-100">
           {copied ? 'Copied' : 'Copy'}
@@ -505,6 +525,26 @@ const deltaLayers: Array<[layer: string, packages: string[], note: string]> = [
   ['Kernel', ['delta'], 'signal · computed · effect · scope'],
 ];
 
+/** The Gate packages as layers, the same way. */
+const gateLayers: Array<[layer: string, packages: string[], note: string]> = [
+  ['Tools', ['gate-admin'], 'Console; joinbud gate on the command line'],
+  ['Server', ['gate-server'], 'Request decisions, control plane'],
+  [
+    'Bindings',
+    [
+      'gate-react',
+      'gate-angular',
+      'gate-vue',
+      'gate-svelte',
+      'gate-delta',
+      'gate-joinbud',
+      'gate-openfeature',
+    ],
+    'Hooks, signals, refs, stores',
+  ],
+  ['Engine', ['gate'], 'definitions · rules · scopes'],
+];
+
 function FrameworkLayers() {
   return (
     <Layers
@@ -518,6 +558,12 @@ function FrameworkLayers() {
 function DeltaLayers() {
   return (
     <Layers layers={deltaLayers} footer="no dependencies, inspected by @joinbud/delta/devtools" />
+  );
+}
+
+function GateLayers() {
+  return (
+    <Layers layers={gateLayers} footer="the engine has no dependencies, the rest is optional" />
   );
 }
 
@@ -552,8 +598,10 @@ function Layers({
               {packages.map((name) => (
                 <code
                   key={name}
-                  className="border bg-fd-background/60 px-1.5 py-0.5 font-mono text-[11px]"
+                  data-marks
+                  className="inline-flex items-center gap-1 border bg-fd-background/60 px-1.5 py-0.5 font-mono text-[11px]"
                 >
+                  <PackageMark name={name} className="size-4" />
                   {app && index === 0 ? name : `@joinbud/${name}`}
                 </code>
               ))}
@@ -570,12 +618,38 @@ function Layers({
   );
 }
 
-/** A module's product mark, in the module's own tone. */
-function ModuleMark({ name, tone, className }: { name: string; tone: string; className: string }) {
+/** What a module holds, each part linked to its guide. */
+function Pieces({ pieces }: { pieces: Array<[string, string, string]> }) {
+  return (
+    <ul className="mt-4 divide-y text-sm">
+      {pieces.map(([name, href, description]) => (
+        <li key={name}>
+          <Link
+            to={href}
+            className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
+          >
+            <span className="font-medium group-hover:text-fd-primary sm:w-32 sm:shrink-0">
+              {name}
+            </span>
+            <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
+              {description}
+            </span>
+            <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
+              →
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A module's product mark. */
+function ModuleMark({ name, className }: { name: string; className: string }) {
   const icon = iconNamed(name);
   if (!icon) return null;
   const [Glyph] = icon;
-  return <Glyph aria-hidden className={className} style={{ color: tone }} />;
+  return <Glyph className={className} />;
 }
 
 const modules: Module[] = [
@@ -626,8 +700,8 @@ const modules: Module[] = [
     id: 'cli',
     name: 'CLI',
     tone: '#38bdf8',
-    tagline: 'One Rust binary, web and native',
-    body: 'One Rust binary scaffolds, develops, builds, tests, analyzes and packages, for the web and for native. It is also the language server your editor talks to.',
+    tagline: 'One command for every product',
+    body: 'One Rust binary scaffolds, develops, builds, tests, analyzes and packages, for the web and for native. Native, Delta, compute and Gate are components of the same command. It is also the language server your editor talks to.',
     terminal: ['joinbud create my-app', 'joinbud dev', 'joinbud build'],
     docs: ['CLI docs', '/docs/cli'],
     panel: (
@@ -729,26 +803,7 @@ const modules: Module[] = [
     panel: (
       <>
         <p className="text-sm font-semibold">What it holds</p>
-        <ul className="mt-4 divide-y text-sm">
-          {deltaPieces.map(([name, href, description]) => (
-            <li key={name}>
-              <Link
-                to={href}
-                className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:flex sm:items-baseline"
-              >
-                <span className="font-medium group-hover:text-fd-primary sm:w-32 sm:shrink-0">
-                  {name}
-                </span>
-                <span className="col-span-2 row-start-2 text-fd-muted-foreground sm:flex-1">
-                  {description}
-                </span>
-                <span className="col-start-2 row-start-1 text-fd-muted-foreground group-hover:text-fd-primary">
-                  →
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Pieces pieces={deltaPieces} />
         <p className="mt-8 border-t pt-6 text-sm font-semibold">
           One changed row in 100,000, time per update
         </p>
@@ -814,6 +869,47 @@ const modules: Module[] = [
             className="underline underline-offset-2 hover:text-fd-foreground"
           >
             performance page
+          </Link>
+          .
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'gate',
+    name: 'Gate',
+    tone: '#f59e0b',
+    tagline: 'Feature flags and rollouts for any app',
+    body: 'Typed feature flags that decide the same way in the browser, on the server and in tests. Target people, roll out by percentage, let users opt in and switch a feature off without a deployment. The engine has no dependencies and needs no server.',
+    terminal: ['npm i @joinbud/gate', 'npm i @joinbud/gate-react'],
+    docs: ['Gate docs', '/docs/gate'],
+    aside: <GateLayers />,
+    panel: (
+      <>
+        <p className="text-sm font-semibold">What it holds</p>
+        <Pieces pieces={gatePieces} />
+        <p className="mt-8 border-t pt-6 text-sm font-semibold">How a feature gets its value</p>
+        <p className="mt-1 text-xs text-fd-muted-foreground">
+          The same inputs always give the same decision, and every decision carries its reason.
+        </p>
+        <ol className="mt-4 divide-y text-sm">
+          {gateSteps.map(([name, description], index) => (
+            <li key={name} className="flex gap-4 py-2.5">
+              <span className="font-mono text-xs leading-5 text-fd-primary">{index + 1}</span>
+              <span>
+                <span className="block font-medium">{name}</span>
+                <span className="block text-fd-muted-foreground">{description}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 text-xs text-fd-muted-foreground">
+          A flag in a browser is not an access control: the server still authorizes every operation.{' '}
+          <Link
+            to="/docs/gate/how-it-works"
+            className="underline underline-offset-2 hover:text-fd-foreground"
+          >
+            Read the full order
           </Link>
           .
         </p>
@@ -901,16 +997,34 @@ const modules: Module[] = [
 ];
 
 /**
- * All five modules stacked, with a sticky index on wide screens that follows the scroll: the
+ * All modules stacked, with a sticky index on wide screens that follows the scroll: the
  * module crossing the middle of the viewport is the one highlighted.
  */
 function ModuleSwitcher() {
   const [current, setCurrent] = useState(modules[0].id);
+  /** The module in the middle of the viewport, or none above and below the modules. */
+  const [shown, setShown] = useState<string>();
+  useEffect(() => {
+    // Short enough to feel immediate, long enough to skip the gap between two panels.
+    const timer = setTimeout(() => {
+      document.documentElement.dataset.module = shown ?? '';
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  useEffect(
+    () => () => {
+      delete document.documentElement.dataset.module;
+    },
+    [],
+  );
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries)
-          if (entry.isIntersecting) setCurrent(entry.target.id.replace('module-', ''));
+        for (const entry of entries) {
+          const id = entry.target.id.replace('module-', '');
+          if (entry.isIntersecting) setCurrent(id);
+          setShown((last) => (entry.isIntersecting ? id : last === id ? undefined : last));
+        }
       },
       // A thin band across the middle of the viewport, so exactly one module is current.
       { rootMargin: '-45% 0px -54% 0px' },
@@ -945,11 +1059,9 @@ function ModuleSwitcher() {
                 style={{ '--jb-tone': entry.tone } as CSSProperties}
               >
                 <span className="flex items-baseline gap-3">
-                  <span className="font-mono text-xs" style={{ color: entry.tone }}>
-                    0{index + 1}
-                  </span>
+                  <span className="jb-tone-text font-mono text-xs">0{index + 1}</span>
                   <span className="flex items-center gap-2 text-lg font-semibold">
-                    <ModuleMark name={entry.name} tone={entry.tone} className="size-4" />
+                    <ModuleMark name={entry.name} className="size-6" />
                     {entry.name}
                   </span>
                 </span>
@@ -967,13 +1079,14 @@ function ModuleSwitcher() {
             key={module.id}
             id={`module-${module.id}`}
             aria-label={`joinbud ${module.name.toLowerCase()}`}
+            data-marks
             className={`jb-module-panel grid scroll-mt-24 grid-cols-[minmax(0,1fr)] overflow-hidden border bg-fd-card ${module.wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}
             style={{ '--jb-tone': module.tone } as CSSProperties}
           >
             <div className="relative p-6 sm:p-8">
-              <ModuleMark name={module.name} tone={module.tone} className="mb-3 size-8" />
+              <ModuleMark name={module.name} className="mb-3 size-16" />
               <h3 className="jb-display text-5xl">
-                joinbud <span style={{ color: module.tone }}>{module.name.toLowerCase()}</span>
+                joinbud <span className="jb-tone-text">{module.name.toLowerCase()}</span>
               </h3>
               <p className="mt-4 text-[15px] leading-relaxed text-fd-muted-foreground">
                 {module.body}
@@ -981,15 +1094,14 @@ function ModuleSwitcher() {
               <pre className="mt-6 border bg-fd-secondary p-4 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap">
                 {module.terminal.map((line) => (
                   <div key={line} className="ps-[2ch] -indent-[2ch]">
-                    <span style={{ color: module.tone }}>❯ </span>
+                    <span className="jb-tone-text">❯ </span>
                     {line}
                   </div>
                 ))}
               </pre>
               <Link
                 to={module.docs[1]}
-                className="mt-6 inline-flex items-center gap-2 border px-4 py-2 text-sm font-semibold transition hover:border-current"
-                style={{ color: module.tone }}
+                className="jb-tone-text mt-6 inline-flex items-center gap-2 border px-4 py-2 text-sm font-semibold transition hover:border-current"
               >
                 {module.docs[0]} →
               </Link>
@@ -1128,6 +1240,7 @@ const footerColumns: Array<[string, Array<[string, string]>]> = [
       ['CLI', '/docs/cli'],
       ['Native', '/docs/native'],
       ['Delta', '/docs/delta'],
+      ['Gate', '/docs/gate'],
       ['Plugins', '/docs/plugins'],
       ['Editors', '/docs/editors'],
     ],
@@ -1176,12 +1289,12 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
 
 function Footer({ version }: { version: string }) {
   return (
-    <footer className="relative overflow-hidden border-t bg-fd-card/40">
+    <footer data-marks className="relative overflow-hidden border-t bg-fd-card/40">
       <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-10">
         <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.4fr_repeat(5,1fr)]">
           <div>
             <span className="inline-flex items-center gap-2 text-lg font-semibold">
-              <img src={logo} alt="" className="size-8" />
+              <JoinbudMark className="size-8" />
               Joinbud
             </span>
             <p className="mt-4 max-w-xs text-sm text-fd-muted-foreground">
@@ -1216,21 +1329,10 @@ function Footer({ version }: { version: string }) {
             </div>
           ))}
         </div>
-        <img
-          src={logo}
-          alt=""
-          className="pointer-events-none absolute right-6 bottom-16 hidden w-24 md:block"
-        />
-        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t pt-6 text-xs text-fd-muted-foreground">
-          <p>
-            Baked with <span className="text-fd-primary">♥</span> in India · © 2026{' '}
-            <a href={company} className="hover:text-fd-foreground">
-              Knoxpo Solutions
-            </a>{' '}
-            · MIT or Apache-2.0
-          </p>
-          <p className="font-mono">v{version}</p>
+        <div className="absolute right-6 bottom-16 hidden w-24 md:block aspect-square">
+          <JoinbudMark className="size-full" />
         </div>
+        <Copyright version={version} className="mt-14" />
       </div>
     </footer>
   );
@@ -1275,7 +1377,7 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
       nav={{
         title: (
           <span className="inline-flex items-center gap-2 font-semibold">
-            <img src={logo} alt="" className="size-7" />
+            <JoinbudMark className="size-7" />
             Joinbud
           </span>
         ),
@@ -1363,8 +1465,8 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-24">
-          <SectionTitle aside="Each module stands on its own. Add Delta to an existing React app, or let the CLI scaffold all of it.">
-            Five modules, one model.{' '}
+          <SectionTitle aside="Each module stands on its own. Add Delta or Gate to an existing app, or let the CLI scaffold all of it.">
+            Six modules, one model.{' '}
             <span className="text-fd-muted-foreground">Adopt one, or all of them.</span>
           </SectionTitle>
           <ModuleSwitcher />
@@ -1451,7 +1553,7 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
                         className={`w-32 px-3 py-4 text-center font-medium ${index === 3 ? 'jb-col border-t-2 border-fd-primary' : 'text-fd-muted-foreground'}`}
                       >
                         <span className="inline-flex items-center gap-2">
-                          {index === 3 && <img src={logo} alt="" className="size-5" />}
+                          {index === 3 && <JoinbudMark className="size-5" />}
                           {rival.label}
                         </span>
                       </th>
@@ -1560,11 +1662,9 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
               </Link>
             </div>
           </div>
-          <img
-            src={logo}
-            alt=""
-            className="pointer-events-none absolute -right-16 -bottom-24 -z-10 hidden w-[28rem] md:block"
-          />
+          <div className="absolute -right-16 -bottom-24 -z-10 hidden w-[28rem] md:block aspect-square">
+            <JoinbudMark className="size-full" />
+          </div>
         </section>
 
         <Footer version={version} />

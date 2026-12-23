@@ -2,6 +2,8 @@
 
 A native app uses the same `joinbud` command as a web app. `joinbud create --target native` records the target and entry in `package.json`, and [`dev`](../cli/dev.md#native-target), [`build`](../cli/build.md#native-target), [`run`](../cli/run.md), [`check`](../cli/check.md#native-target), [`analyze`](../cli/analyze.md#native-target), [`doctor`](../cli/doctor.md#native-target) and [`lsp`](../cli/lsp.md#native-target) follow it. See [Targets](../cli/index.md#targets).
 
+`native` is also a component of the CLI: `joinbud native dev`, `check`, `build`, `analyze`, `run` and `doctor` are the same commands with the native target, whatever `package.json` says. `joinbud native --help` lists them.
+
 | Command                                         | What it does                                       |
 | ----------------------------------------------- | -------------------------------------------------- |
 | `joinbud analyze [--json]`                      | Check the entry and everything it imports          |
@@ -13,7 +15,7 @@ A native app uses the same `joinbud` command as a web app. `joinbud create --tar
 
 The entry is a `.js`, `.jsx`, `.ts` or `.tsx` file inside the project that default-exports a React component, named by `joinbud.entry` in `package.json`. `joinbud.nativeModule`, or `--native-module <module.ts>` on the command line, selects one TypeScript module to compile to Rust; see [Rust modules](rust-modules.md). In a web app, add `--target native`, and `--entry FILE` when `package.json` names no entry.
 
-The native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Every command exits with status 1 when analysis or the build fails. `@joinbud/native` still installs a `joinbud-native` executable, which `joinbud` uses internally; call `joinbud` instead.
+The native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Every command exits with status 1 when analysis or the build fails, and with 2 for wrong usage. `@joinbud/native` still installs a `joinbud-native` executable, which `joinbud` uses internally; call `joinbud` instead.
 
 ## Diagnostic codes
 

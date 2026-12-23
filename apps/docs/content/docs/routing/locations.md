@@ -34,23 +34,9 @@ When the user goes back or forward, the location emits a pop. The navigation hea
 
 ::example routing-locations#back
 
-That navigation runs the full [lifecycle](navigation-lifecycle.md), guards included. If a leave guard refuses, the browser's URL already shows the earlier entry. The navigation then moves history back to the last committed entry, using the entries' indexes, and ignores the pop that move causes, so the guard is not asked twice:
+That navigation runs the full [lifecycle](navigation-lifecycle.md), guards included. If a leave guard refuses, the browser's URL already shows the earlier entry. The navigation then moves history back to the last committed entry, using the entries' indexes, and ignores the pop that move causes, so the guard is not asked twice.
 
-```mermaid
-sequenceDiagram
-  actor User
-  participant Browser as Browser history
-  participant Nav as Navigation
-  participant Guard as Leave guard
-  User->>Browser: back
-  Browser->>Nav: pop to /products/desk-lamp
-  Nav->>Guard: canDeactivate
-  Guard-->>Nav: false
-  Nav->>Browser: go(+1) to the committed entry
-  Browser->>Nav: pop to /checkout
-  Nav->>Nav: ignore this restoring pop
-  Note over Nav: page, data and draft unchanged
-```
+::demo routing-history Open the product and checkout, mark the draft as unsaved and go back. History moves to the product first, the leave guard refuses, and the navigation moves history forward again while checkout stays on screen.
 
 Restoring needs both entries to be the router's own, in the same lineage. When the target entry is foreign, the navigation cannot know how far to move. It keeps the committed page and calls `onHistoryError` with `RouteError('history-recovery-required')`, so you can offer the user a way back. While a restoration is still in progress, a navigation that would write history rejects with `history-recovery-pending`.
 

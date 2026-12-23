@@ -1,0 +1,20 @@
+[package]
+name = "joinbud-gate-server"
+version = "0.4.0"
+edition.workspace = true
+publish.workspace = true
+description = "Self-hosted JoinBud Gate: the control plane on SQLite, with sign-in and a web console."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+getrandom = "0.4.4"
+joinbud-gate = { path = "../joinbud-gate" }
+ring = "0.17.14"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde_json = "1"
+sha2 = "=0.10.9"
+tokio = { version = "1.54.2", default-features = false, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }

@@ -32,6 +32,8 @@ There is no built-in optimistic update. A resource's `value` is read-only, and o
 
 ::example state-actions#optimistic
 
+::demo data-optimistic Add products while the server accepts or refuses them. Each one is on screen before the answer, and a refused write removes only its own product, even when others were added in the meantime.
+
 To combine a pending change with loaded data, derive the displayed list with a [computed signal](../signals/computed.md) that reads both the resource's `value()` and the store. Once the action succeeds, refresh the resource and clear the pending entry.
 
 ## How it relates to the other pieces

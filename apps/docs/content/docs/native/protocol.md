@@ -76,7 +76,7 @@ Every event carries the `id` of the element and the `revision` the user was look
 | `message`                   | `url`, `data`               | A page on an allowed origin called `window.joinbud.postMessage(data)`                      |
 | `layout`                    | `rects`, `viewport`         | After a frame, for elements whose bounds changed, as `[id, x, y, width, height]`           |
 
-The worker drops a click whose revision is older than its latest commit, because the button the user pressed may no longer mean the same thing. Other events may name an older revision.
+The worker drops a click whose revision is older than its latest commit, because the button the user pressed may no longer mean the same thing. [How it works](how-it-works.md#interaction-cycle) has a demo of this. Other events may name an older revision.
 
 ## Commands
 
@@ -94,7 +94,7 @@ A `native-window` element stays in the tree like any other. The host opens an op
 
 ## Shutdown
 
-When the window closes, the host closes the worker's standard input. The worker unmounts the React tree, which runs effect cleanups, and exits. If the worker exits first, the host keeps the last tree on screen and shows an error.
+When the window closes, the host closes the worker's standard input. The worker unmounts the React tree, which runs effect cleanups, and exits. If the worker exits first, the window shows an error in place of the last tree.
 
 ## Driving the renderer yourself
 

@@ -60,6 +60,8 @@ The attribute makes a function eligible. It does not put it in your application:
 | enum                              | union of `{ kind: 'Variant', ...fields }`      |
 | `Result<T, E>`                    | resolves with `T`, rejects with `DOMAIN_ERROR` |
 
+::demo tools-compute-values Pass a TypeScript value to parameters of different Rust types and see which accept it. An i64 needs a bigint and refuses a number, an integer refuses a fraction or a value out of its range, and Buffer takes only the matching typed array. A refused call fails with INPUT_INVALID before any Rust runs.
+
 `usize`, references other than a `&[T]` parameter of numbers, generics, methods and `async` functions are not supported, and neither is a type that contains itself, directly or through other types; the build warns for each annotated item it skips, and `joinbud compute check <crate>` lists them without building. Add `#[serde(rename_all = "camelCase")]` to a struct to get camel-case field names in TypeScript. Function names are always camel-cased.
 
 An enum's variants are unit variants or have named or positional fields. In TypeScript the variant is named by `kind`, with the Rust variant name: `Discount::Fixed { amount_minor }` is `{ kind: 'Fixed', amount_minor: 250n }`. Positional fields are named `0`, `1` and so on: `Figure::Rect(2.0, 3.0)` is `{ kind: 'Rect', 0: 2, 1: 3 }`. Use `#[serde(rename_all_fields = "camelCase")]` on the enum for camel-case field names. An enum as the error of a `Result` arrives as `error.details`, so application code can branch on its `kind`.
@@ -101,7 +103,7 @@ export default {
 };
 ```
 
-Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. List as many crates as you need; a production build links them into one module.
+Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. [`joinbud doctor`](cli/doctor.md) checks both. List as many crates as you need; a production build links them into one module.
 
 Import the generated bindings from a virtual module named after the crate. Types are written to `.joinbud/compute/<crate>.d.ts`; include that folder in your `tsconfig.json`.
 
@@ -204,6 +206,8 @@ Background calls run one at a time, in order. Cancelling does different things d
 - **Running on the calling thread:** it cannot be interrupted. It finishes and its result is dropped.
 
 Running WebAssembly can only be stopped from another thread. So a call that carries a `signal` or a `timeoutMs` and does not set `background` runs in the worker too, where both work. Pass `background: false` to keep such a call on the calling thread; a cancelled call then finishes and its result is dropped, and `timeoutMs` is ignored. If no worker can be started, a call moved there by default runs on the calling thread instead. `computeResource` passes your `background` setting, so its runs follow the same rule.
+
+::demo tools-compute-thread Simulated: choose the options of a call and see whether it runs in the worker or on the calling thread. A signal or a timeoutMs moves it to the worker unless you pass background: false. On the calling thread a timeoutMs is ignored, and cancelling only drops the result.
 
 Arguments are copied, so a `Uint8Array` you pass is still yours afterwards.
 

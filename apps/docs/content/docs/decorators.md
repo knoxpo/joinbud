@@ -37,6 +37,8 @@ A decorator receives the function and a context, and returns a replacement or no
 
 The context has the function's `name` and `module`, a `metadata` object shared by every decorator on the function, and `addInitializer`. Decorators are evaluated top to bottom and applied bottom to top, as in TC39. `decoratorsOf(fn)` returns the names in source order and the metadata.
 
+::demo tools-decorators Reorder two decorators on one function and see the result change. The one closest to the function wraps it first, so the top one receives the call first and changes the result last. A decorator that does not call the function it was given stops everything below it.
+
 Without the plugin, call what it emits:
 
 ::example decorators-runtime#apply

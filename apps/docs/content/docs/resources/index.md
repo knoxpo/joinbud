@@ -16,16 +16,25 @@ Joinbud splits application data into client state you own, held in stores, and s
 
 ## How they connect
 
-A store publishes its state as signals. A resource reads signals in its `params` function, so a change in the store starts a new load. The loader calls the HTTP client, which talks to the server. The result comes back as the resource's `value` and `status` signals:
+A store publishes its state as signals. A resource reads signals in its `params` function, so a change in the store starts a new load. The loader calls the HTTP client, which talks to the server. The result comes back as the resource's `value` and `status` signals.
 
-```mermaid
-flowchart LR
-  Store[Store] -- state --> Signals((Signals))
-  Signals -- params --> Resource[Resource]
-  Resource -- value and status --> Signals
-  Resource -- loader --> Http[HTTP client]
-  Http -- request --> Server[(Server)]
-  Server -- response --> Http
+```layers From the screen to the server
+# Components, computed values and effects | Read signals, and never fetch by themselves
+# * Signals | Every piece of state is read the same way
+- [Selections](selecting.md): Values derived from a store, which notify only when their own result changes
+- [Status, value and error](resource-lifecycle.md): What a resource says about its copy of the server data
+# State | What your application holds
+- [Store](store.md): Client state you own, changed by your code
+- [Maps and sets](collections.md): Records tracked one key at a time
+- [Resource](resource.md): A copy of server data, loaded again when its params change
+# Requests | How data reaches the server and comes back
+- [Loader](resource.md): The read of a resource, cancelled when it is no longer needed
+- [Action](actions.md): One write, which never repeats by itself
+- [Policies](policies.md): When a read starts, how often it is retried and what is shared
+# HTTP client | Optional: any code that returns a promise can take its place
+- [Interceptors](interceptors.md): Wrap every request, for tokens, errors and logging
+- [Decoder](http-client.md): Turns a successful response into a checked, typed value
+- [Transport](http-client.md): The global fetch, or a fake in tests
 ```
 
 Here is a catalogue service that uses all three. The filters live in a store, the product list is a resource that reads them, and the loader fetches through the HTTP client:

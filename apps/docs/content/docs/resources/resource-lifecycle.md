@@ -38,6 +38,8 @@ Here is a profile resource that loads, fails after a parameter change and keeps 
 
 ::example state-resource-lifecycle#statuses
 
+::demo data-resource-lifecycle Activate the owner, then change the parameter, refresh, cancel or make the server fail. A new parameter aborts the running load, only the latest load publishes a result, and the last good value stays through refreshing, error and cancelled.
+
 ## Refresh and preload results
 
 `refresh()` and `preload()` return a promise of a result instead of rejecting when the load fails:

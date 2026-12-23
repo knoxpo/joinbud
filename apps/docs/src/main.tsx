@@ -29,7 +29,14 @@ import {
   EditOnGitHub,
 } from 'fumadocs-ui/layouts/notebook/page';
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
-import { type CSSProperties, type MouseEvent, StrictMode, useMemo, useState } from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  StrictMode,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   createBrowserRouter,
@@ -41,13 +48,20 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router';
-import logo from '../../../assets/logo.svg';
+import { Illustration } from './blocks';
 import { Home } from './home';
-import { IconTile, iconNamed, withIcons } from './icons';
-import { markdownPath, type ReferencePage, type SyntaxToken } from './model';
+import { animateMarks, IconTile, iconNamed, JoinbudMark, moduleAt, withIcons } from './icons';
+import { type Block, markdownPath, type ReferencePage, type SyntaxToken } from './model';
 import { Playground } from './playground';
 import { restoreSearch } from './search';
-import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
+import {
+  Copyright,
+  MobileSectionLinks,
+  type Release,
+  SectionLinks,
+  VersionBadge,
+  VersionMenu,
+} from './site';
 import './style.css';
 
 interface ReferenceData {
@@ -61,7 +75,7 @@ interface ReferenceData {
 }
 
 /** The modules of the Docs section, picked from the menu at the top of the sidebar. */
-const docsModules = new Set(['Framework', 'CLI', 'Native', 'Delta', 'Plugins']);
+const docsModules = new Set(['Framework', 'CLI', 'Native', 'Delta', 'Gate', 'Plugins']);
 
 /** Deployment base path, for example `/joinbud/` on GitHub Pages. */
 const base = import.meta.env.BASE_URL;
@@ -168,6 +182,7 @@ type GuideSegment =
   | { kind: 'html'; html: string }
   | { kind: 'code'; code: string; lines: number }
   | { kind: 'playground' }
+  | { kind: 'block'; block: Block }
   | {
       kind: 'tabs';
       group?: string;
@@ -181,11 +196,13 @@ type GuideSegment =
 function guideSegments(html: string): GuideSegment[] {
   const segments: GuideSegment[] = [];
   const pattern =
-    /<!--jb-tabs(?::([\w-]+))?-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>|<!--jb-playground-->/g;
+    /<!--jb-tabs(?::([\w-]+))?-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>|<!--jb-playground-->|<!--jb-block:([^>]*)-->/g;
   let last = 0;
   for (const match of html.matchAll(pattern)) {
     if (match.index > last) segments.push({ kind: 'html', html: html.slice(last, match.index) });
     if (match[0] === '<!--jb-playground-->') segments.push({ kind: 'playground' });
+    else if (match[4] !== undefined)
+      segments.push({ kind: 'block', block: JSON.parse(decodeURIComponent(match[4])) });
     else if (match[2] !== undefined) {
       const panels = match[2].split(/<!--jb-tab:([^>]*?)-->/).slice(1);
       const tabs = [];
@@ -223,6 +240,9 @@ function GuideBody({ segments }: { segments: GuideSegment[] }) {
           <Playground />
         </div>
       );
+    if (segment.kind === 'block')
+      // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
+      return <Illustration key={index} block={segment.block} />;
     if (segment.kind === 'html')
       return (
         // biome-ignore lint/security/noDangerouslySetInnerHtml: Static repository Markdown, rendered with raw HTML disabled during the build.
@@ -544,10 +564,22 @@ function AskAi({ page }: { page: ReferencePage }) {
   );
 }
 
-function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] }) {
+/** Shown after the links to the previous and next page, or at the bottom of a short page. */
+function docsFooter(version: string) {
+  return {
+    children: (
+      <footer className="mt-auto w-full pt-8">
+        <Copyright version={version} />
+      </footer>
+    ),
+  };
+}
+
+function Article({ page, data }: { page: ReferencePage; data: ReferenceData }) {
+  const { pages, version } = data;
   const onClick = useInternalLinks();
   return (
-    <DocsPage toc={toc(page)} breadcrumb={{ includeSeparator: true }}>
+    <DocsPage toc={toc(page)} breadcrumb={{ includeSeparator: true }} footer={docsFooter(version)}>
       <DocsTitle>{page.title}</DocsTitle>
       {!page.html && <DocsDescription>{page.description}</DocsDescription>}
       <AskAi page={page} />
@@ -570,9 +602,9 @@ function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] 
   );
 }
 
-function NotFound() {
+function NotFound({ version }: { version: string }) {
   return (
-    <DocsPage>
+    <DocsPage footer={docsFooter(version)}>
       <DocsTitle>Page not found</DocsTitle>
       <DocsDescription>
         This page does not exist. Use search or the sidebar to find what you need.
@@ -614,13 +646,20 @@ function Documentation({ data }: { data: ReferenceData }) {
   const { pathname } = useLocation();
   const page = data.pages.find((entry) => entry.url === pathname.replace(/\/$/, ''));
   const tree = useMemo(() => withIcons(data.tree), [data.tree]);
+  const module = moduleAt(data.tree, pathname);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.module = module;
+    return () => {
+      delete document.documentElement.dataset.module;
+    };
+  }, [module]);
   return (
     <DocsLayout
       tree={tree}
       nav={{
         title: (
           <span className="inline-flex items-center gap-2 font-semibold">
-            <img src={logo} alt="" className="size-7" />
+            <JoinbudMark className="size-7" />
             Joinbud
           </span>
         ),
@@ -650,7 +689,11 @@ function Documentation({ data }: { data: ReferenceData }) {
       }}
       githubUrl={repository}
     >
-      {page ? <Article key={page.url} page={page} pages={data.pages} /> : <NotFound />}
+      {page ? (
+        <Article key={page.url} page={page} data={data} />
+      ) : (
+        <NotFound version={data.version} />
+      )}
     </DocsLayout>
   );
 }
@@ -680,6 +723,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator)
     navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {});
   });
 
+animateMarks();
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing documentation root');
 const root = createRoot(container);

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 36 204 204" role="img" aria-labelledby="t">
+  <title id="t">Joinbud for TypeScript</title>
+  <g class="tool">
+  <g transform="translate(57.0 88.0) scale(5.917)">
+    <rect width="24" height="24" rx="3" fill="#3178c6"/>
+    <path d="M4 10.5h8.4M8.2 10.5V21M20 12.2c-1-1.6-5.600-2-5.600.7 0 3 5.900 1.700 5.900 5 0 3.200-5.300 3.100-6.500 1" fill="none" stroke="#fff" stroke-width="2.300"/>
+  </g>
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>

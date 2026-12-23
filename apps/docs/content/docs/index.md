@@ -6,14 +6,15 @@ Joinbud is pre-1.0. The first release is 0.1.0, and APIs may change between mino
 
 ## Start here
 
-| Step                         | Read                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------- |
-| Install the CLI and packages | [Installation](installation.md)                                                             |
-| See how the pieces run       | [How it works](how-it-works.md): startup, interaction, data and view lifecycles, diagrammed |
-| Build your first app         | [Quick start](quick-start.md)                                                               |
-| Learn one building block     | The concept pages, starting with [signals](signals/index.md)                                |
-| Ship it                      | [CLI basic usage](cli/basic-usage.md)                                                       |
-| Run it on the desktop        | [Native](native/index.md)                                                                   |
+| Step                                | Read                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| Install the CLI and packages        | [Installation](installation.md)                                                             |
+| See how the pieces run              | [How it works](how-it-works.md): startup, interaction, data and view lifecycles, diagrammed |
+| Build your first app                | [Quick start](quick-start.md)                                                               |
+| Learn one building block            | The concept pages, starting with [signals](signals/index.md)                                |
+| Ship it                             | [CLI basic usage](cli/basic-usage.md)                                                       |
+| Run it on the desktop               | [Native](native/index.md)                                                                   |
+| Add feature flags, if you need them | [JoinBud Gate](gate/index.md), which also works without the rest of Joinbud                 |
 
 ## Toolchain
 
@@ -43,6 +44,7 @@ Every package lives under the `@joinbud` scope and ships as ES modules with Type
 | `@joinbud/router`   | Typed route model, matching, navigation and server data (`@joinbud/router/server`)                       |
 | `@joinbud/ssr`      | Per-request rendering, streaming and safe state transfer (`/server`, `/node`, `/rsc`)                    |
 | `@joinbud/http`     | Standard Request/Response HTTP client with composable interceptors                                       |
+| `@joinbud/gate`     | Optional [feature flags](gate/index.md) and rollouts, for any app and without dependencies               |
 | `@joinbud/interop`  | Bridges between signals and RxJS-style observables (`@joinbud/interop/rxjs`)                             |
 | `@joinbud/devtools` | Development-time service replacement and runtime inspection                                              |
 | `@joinbud/compiler` | Host adapter for the native compiler and generated route contracts                                       |
@@ -50,6 +52,27 @@ Every package lives under the `@joinbud` scope and ships as ES modules with Type
 | `@joinbud/cli`      | The `joinbud` command line and language server                                                           |
 
 ## How the pieces fit
+
+```layers The parts of Joinbud
+# Rendering | React is the first renderer
+- [React adapter](react.md): Gives a subtree its own injector, and subscribes components to the signals they show
+- [Server rendering](rendering/index.md): Renders each request with its own injector and streams the result
+# Application building blocks | Install only the ones you use
+- [Router](routing/index.md): Typed routes, each with its own services
+- [Forms](forms/index.md): Trees of signal-backed fields with validation
+- [Resources](resources/index.md): Cancellable reads and explicit actions
+- [Stores](resources/store.md): Structured state, reactive maps and sets
+- [HTTP client](resources/http-client.md): Standard requests with composable interceptors
+- [Gate](gate/index.md): Feature flags and rollouts, which also work on their own
+# * Core | State, and who owns it
+- [Dependency injection](dependency-injection/index.md): Decides who owns each service, and when its work starts and ends
+- [Signals](signals/index.md): Hold every value that changes, and update exactly its readers
+# Native tooling | Works alongside the runtime
+- [Command line](cli/index.md): Creates, checks, runs, builds and packages applications
+- [Compiler](compiler.md): Checks framework code and generates route contracts
+- [Vite plugin](vite.md): Runs the compiler during development and builds
+- [Editors](editors/index.md): Framework diagnostics and completions from the language server
+```
 
 Signals are the base layer. Everything that holds changing state, including form fields, resource status and store snapshots, is a signal, so any of it can be read, derived and observed the same way.
 

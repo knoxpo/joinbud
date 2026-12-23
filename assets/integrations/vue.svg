@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 36 204 204" role="img" aria-labelledby="t">
+  <title id="t">Joinbud for Vue</title>
+  <g class="tool">
+  <g transform="translate(53.0 85.5) scale(6.250)">
+    <path d="M0 2h4.7L12 14.6 19.3 2H24L12 22.8z" fill="#41b883"/>
+    <path d="M4.7 2h4.4L12 7l2.9-5h4.4L12 14.6z" fill="#35495e"/>
+  </g>
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>

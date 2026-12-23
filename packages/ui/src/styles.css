@@ -1,0 +1,126 @@
+/* The look of JoinBud's own interfaces: shadcn/ui's tokens in black, white and pure greys. Colour is
+   only for meaning: blue for links and focus, amber for attention, red for danger, green for new.
+   Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
+   An application needs only `@import '@joinbud/ui/styles.css';`. */
+@import "tailwindcss";
+@import "geist/css/sans.css";
+@import "geist/css/mono.css";
+@source ".";
+
+/* light-dark() below follows color-scheme, so this variant has to follow the same choice. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+  &:where(:root[data-theme="dark"] *) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+
+@theme inline {
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-link: var(--link);
+  --color-link-muted: var(--link-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--link);
+  --color-sidebar: var(--sidebar);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-4xl: 999px;
+}
+
+:root {
+  color-scheme: light dark;
+  --radius: 0.375rem;
+  --background: light-dark(#fafafa, #000);
+  --foreground: light-dark(#171717, #ededed);
+  --card: light-dark(#fff, #0a0a0a);
+  --primary: light-dark(#171717, #ededed);
+  --primary-foreground: light-dark(#fff, #0a0a0a);
+  --muted: light-dark(#f2f2f2, #1a1a1a);
+  --muted-foreground: light-dark(#666, #a1a1a1);
+  --destructive: light-dark(#b91c1c, #ff8583);
+  --destructive-muted: light-dark(#fef0f0, #2d1112);
+  --link: light-dark(#0061c8, #52a8ff);
+  --link-muted: light-dark(#ebf5ff, #06193a);
+  --warning: light-dark(#8f4a00, #ff9f2e);
+  --warning-muted: light-dark(#fff3dc, #3a1f00);
+  --success: light-dark(#15703a, #62c073);
+  --success-muted: light-dark(#ecfdf0, #0b2511);
+  --border: light-dark(#e6e6e6, #262626);
+  --input: light-dark(#d9d9d9, #2e2e2e);
+  --sidebar: var(--background);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: light-dark(#919191, #666);
+    --input: light-dark(#767676, #8f8f8f);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    overflow-wrap: anywhere;
+  }
+  a:not([class]) {
+    @apply text-link underline decoration-link/40 underline-offset-4 hover:decoration-link;
+  }
+  code {
+    @apply font-mono text-[0.9em];
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: it has to win over every component */
+    transition-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the same */
+    animation-duration: 0s !important;
+  }
+}

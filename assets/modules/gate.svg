@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 26 224 208" role="img" aria-labelledby="t">
+  <title id="t">Joinbud Gate: the bud as the knob of a switch that is on</title>
+  <defs>
+    <radialGradient id="b" cx="42%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#ffe2a0"/>
+      <stop offset=".6" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#d17a05"/>
+    </radialGradient>
+  </defs>
+  <g class="gate">
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <rect class="track" x="22" y="90" width="212" height="132" rx="66" fill="url(#b)" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M48 146q5-20 24-27" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>
+  <g class="knob">
+  <circle cx="166" cy="156" r="50" fill="#fdf3cf" stroke="#0f3d2e" stroke-width="10"/>
+  <g class="eyes">
+  <ellipse cx="148" cy="150" rx="9.35" ry="11.9" fill="#0f3d2e"/>
+  <circle cx="151.4" cy="144.9" r="3.825" fill="#fff"/>
+  <ellipse cx="184" cy="150" rx="9.35" ry="11.9" fill="#0f3d2e"/>
+  <circle cx="187.4" cy="144.9" r="3.825" fill="#fff"/>
+  </g>
+  <path d="M155 170q11 13 22 0" fill="none" stroke="#0f3d2e" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  </g>
+</svg>

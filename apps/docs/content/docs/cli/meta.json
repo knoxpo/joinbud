@@ -6,6 +6,8 @@
     "basic-usage",
     "---Create---",
     "create",
+    "features",
+    "monorepos",
     "---Develop---",
     "dev",
     "check",
@@ -13,6 +15,7 @@
     "routes",
     "forms",
     "compute",
+    "gate",
     "---Build and ship---",
     "build",
     "preview",
@@ -22,6 +25,7 @@
     "analyze",
     "---Tools---",
     "doctor",
+    "completion",
     "lsp",
     "version"
   ]

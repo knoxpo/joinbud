@@ -31,15 +31,166 @@ article img.jb-figure-dark,
   color: var(--shiki-dark);
 }
 
-/* Landing page. The homepage wears Joinbud's teal-blue; the docs keep the Fumadocs palette. */
-body:has(.jb-home) {
-  --color-fd-primary: oklch(0.56 0.1 205);
-  --color-fd-primary-foreground: oklch(0.99 0 0);
+/* The site wears the colour of the module being read, or shown on the homepage: a hue and the
+   strength of its accents. Text and surfaces are nearly neutral, so only links, buttons and marks
+   carry the colour. Each token has a fixed OKLCH lightness, so contrast hardly
+   changes with the module: all text has at least the 4.5:1 that WCAG AA asks for. */
+:root {
+  --jb-h: 178;
+  --jb-c: 0.08;
 }
-.dark body:has(.jb-home) {
-  --color-fd-primary: oklch(0.8 0.12 192);
-  --color-fd-primary-foreground: oklch(0.22 0.04 195);
+[data-module="cli"] {
+  --jb-h: 240;
+  --jb-c: 0.11;
 }
+[data-module="native"] {
+  --jb-h: 157;
+  --jb-c: 0.1;
+}
+[data-module="delta"] {
+  --jb-h: 14;
+  --jb-c: 0.15;
+}
+[data-module="gate"] {
+  --jb-h: 62;
+  --jb-c: 0.1;
+}
+[data-module="plugins"] {
+  --jb-h: 281;
+  --jb-c: 0.15;
+}
+:root:root {
+  --color-fd-background: oklch(0.985 0.004 var(--jb-h));
+  --color-fd-foreground: oklch(0.24 0.008 var(--jb-h));
+  --color-fd-primary: oklch(0.45 var(--jb-c) var(--jb-h));
+  --color-fd-primary-foreground: oklch(0.99 0.004 var(--jb-h));
+  --color-fd-border: oklch(0.8 0.02 var(--jb-h) / 0.6);
+  --color-fd-ring: oklch(0.45 var(--jb-c) var(--jb-h));
+  --color-fd-accent: oklch(0.94 0.014 var(--jb-h));
+  --color-fd-accent-foreground: oklch(0.3 0.04 var(--jb-h));
+  --color-fd-muted: oklch(0.955 0.008 var(--jb-h));
+  --color-fd-muted-foreground: oklch(0.42 0.01 var(--jb-h));
+  --color-fd-secondary: oklch(0.93 0.014 var(--jb-h));
+  --color-fd-secondary-foreground: oklch(0.24 0.01 var(--jb-h));
+  --color-fd-card: oklch(0.97 0.006 var(--jb-h));
+  --color-fd-card-foreground: oklch(0.24 0.008 var(--jb-h));
+  --color-fd-popover: oklch(0.99 0.003 var(--jb-h));
+  --color-fd-popover-foreground: oklch(0.24 0.008 var(--jb-h));
+}
+.dark:root:root {
+  --color-fd-background: oklch(0.165 0.006 var(--jb-h));
+  --color-fd-foreground: oklch(0.94 0.004 var(--jb-h));
+  --color-fd-primary: oklch(0.83 0.095 var(--jb-h));
+  --color-fd-primary-foreground: oklch(0.18 0.02 var(--jb-h));
+  --color-fd-border: oklch(0.55 0.02 var(--jb-h) / 0.4);
+  --color-fd-ring: oklch(0.83 0.095 var(--jb-h));
+  --color-fd-accent: oklch(0.29 0.016 var(--jb-h));
+  --color-fd-accent-foreground: oklch(0.92 0.03 var(--jb-h));
+  --color-fd-muted: oklch(0.225 0.008 var(--jb-h));
+  --color-fd-muted-foreground: oklch(0.79 0.008 var(--jb-h));
+  --color-fd-secondary: oklch(0.26 0.012 var(--jb-h));
+  --color-fd-secondary-foreground: oklch(0.94 0.005 var(--jb-h));
+  --color-fd-card: oklch(0.2 0.008 var(--jb-h));
+  --color-fd-card-foreground: oklch(0.94 0.004 var(--jb-h));
+  --color-fd-popover: oklch(0.185 0.007 var(--jb-h));
+  --color-fd-popover-foreground: oklch(0.94 0.004 var(--jb-h));
+}
+/* A module's own colour as text, whatever module the page wears. */
+.jb-tone-text {
+  color: oklch(from var(--jb-tone) 0.45 min(c, 0.14) h);
+}
+.dark .jb-tone-text {
+  color: oklch(from var(--jb-tone) 0.83 min(c, 0.1) h);
+}
+/* Registered as colours, the tokens can fade from one module to the next. */
+@property --color-fd-background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-primary-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-ring {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-accent-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-muted-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-secondary-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-card {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-card-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-popover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --color-fd-popover-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    transition: 350ms ease-out;
+    transition-property:
+      --color-fd-background, --color-fd-foreground, --color-fd-primary, --color-fd-primary-foreground, --color-fd-border, --color-fd-ring, --color-fd-accent, --color-fd-accent-foreground, --color-fd-muted, --color-fd-muted-foreground, --color-fd-secondary, --color-fd-secondary-foreground, --color-fd-card, --color-fd-card-foreground, --color-fd-popover, --color-fd-popover-foreground;
+  }
+}
+
 .jb-display {
   font-family:
     "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", ui-sans-serif, system-ui,
@@ -126,11 +277,13 @@ body:has(.jb-home) {
 }
 .jb-check-part {
   background: color-mix(in oklab, #f59e0b 18%, transparent);
-  color: #d97706;
+  color: #92400e;
+}
+.dark .jb-check-part {
+  color: #fbbf24;
 }
 .jb-check-no {
   color: var(--color-fd-muted-foreground);
-  opacity: 0.7;
 }
 .jb-eyebrow {
   font-family: var(--font-mono, ui-monospace, monospace);
@@ -375,7 +528,7 @@ body:has(.jb-home) {
   color: #0550ae;
 }
 .jb-tok-comment {
-  color: #6e7781;
+  color: #57606a;
   font-style: italic;
 }
 .jb-tok-call {
@@ -675,5 +828,520 @@ html {
   }
   .jb-table-scroll :is(th, td):first-child {
     min-width: 7rem;
+  }
+}
+
+/* Illustrations in guides: blocks written in Markdown and the live demos in src/demos. */
+.jb-figure {
+  --jb-on: #166534;
+  --jb-warn: #92400e;
+  --jb-off: #991b1b;
+  --jb-info: #1e40af;
+  margin-block: 1.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.875rem;
+  background: var(--color-fd-card);
+  color: var(--color-fd-card-foreground);
+  line-height: 1.45;
+}
+.dark .jb-figure {
+  --jb-on: #4ade80;
+  --jb-warn: #fbbf24;
+  --jb-off: #f87171;
+  --jb-info: #60a5fa;
+}
+.jb-figure-title {
+  margin-bottom: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-fd-muted-foreground);
+}
+.jb-figure [data-tone] {
+  --jb-tone: var(--color-fd-muted-foreground);
+}
+.jb-figure [data-tone="on"] {
+  --jb-tone: var(--jb-on);
+}
+.jb-figure [data-tone="warn"] {
+  --jb-tone: var(--jb-warn);
+}
+.jb-figure [data-tone="off"] {
+  --jb-tone: var(--jb-off);
+}
+.jb-figure [data-tone="info"] {
+  --jb-tone: var(--jb-info);
+}
+.jb-figure [data-tone="accent"] {
+  --jb-tone: var(--color-fd-primary);
+}
+.jb-panel {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--jb-tone) 55%, var(--color-fd-border));
+  border-radius: 0.625rem;
+  background: color-mix(in oklab, var(--jb-tone) 7%, var(--color-fd-background));
+  transition:
+    background-color 200ms,
+    border-color 200ms;
+}
+.jb-panel[data-tone="idle"] {
+  border-color: var(--color-fd-border);
+  background: color-mix(in oklab, var(--color-fd-secondary) 45%, var(--color-fd-background));
+}
+.jb-panel[data-dim] {
+  border-style: dashed;
+}
+.jb-badge {
+  flex: none;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jb-tone) 14%, transparent);
+  color: var(--jb-tone);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.jb-badge:is([data-tone="idle"], [data-tone="accent"]) {
+  color: color-mix(in oklab, var(--jb-tone) 60%, var(--color-fd-foreground));
+}
+.jb-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.jb-parts > * {
+  flex: 1 1 8.5rem;
+}
+.jb-part,
+.jb-action,
+.jb-choice label {
+  padding: 0.4375rem 0.75rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  background: var(--color-fd-background);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.jb-action:disabled {
+  opacity: 0.5;
+}
+/* The label is the control; the radio stays reachable by keyboard and screen reader. */
+.jb-choice label {
+  position: relative;
+  padding-block: 0.3125rem;
+}
+button.jb-part:hover,
+.jb-action:hover:not(:disabled),
+.jb-choice label:hover {
+  border-color: color-mix(in oklab, var(--color-fd-primary) 60%, var(--color-fd-border));
+}
+.jb-part[aria-expanded="true"],
+.jb-choice label:has(:checked) {
+  border-color: var(--color-fd-primary);
+  background: color-mix(in oklab, var(--color-fd-primary) 12%, var(--color-fd-background));
+}
+.jb-figure :is(button, input):focus-visible,
+.jb-choice label:has(:focus-visible) {
+  outline: 2px solid var(--color-fd-primary);
+  outline-offset: 2px;
+}
+.jb-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.jb-choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.jb-switch {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  appearance: none;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-fd-muted-foreground) 70%, transparent);
+  transition: background-color 150ms;
+}
+.jb-switch::after {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 999px;
+  background: #fff;
+  transition: translate 150ms;
+}
+.jb-switch:checked {
+  background: var(--jb-on);
+}
+.jb-switch:checked::after {
+  translate: 1rem;
+}
+.jb-switch:disabled {
+  opacity: 0.45;
+}
+/* The bright green of dark mode would hide the white knob. */
+.dark .jb-switch:checked {
+  background: #16a34a;
+}
+.jb-stages {
+  counter-reset: jb-stage;
+}
+.jb-stage {
+  position: relative;
+  padding: 0 0 1.125rem 2.5rem;
+  counter-increment: jb-stage;
+}
+.jb-stage:last-child {
+  padding-bottom: 0;
+}
+.jb-stage::before {
+  content: counter(jb-stage);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 999px;
+  background: var(--color-fd-background);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  text-align: center;
+}
+.jb-stage[data-primary]::before {
+  border-color: var(--color-fd-primary);
+  color: var(--color-fd-primary);
+}
+.jb-stage:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.75rem;
+  bottom: 0.25rem;
+  left: 0.75rem;
+  width: 1px;
+  background: var(--color-fd-border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-panel,
+  .jb-switch,
+  .jb-switch::after {
+    transition: none;
+  }
+}
+
+/* Module marks: the bud and its body move when the mark, or the link around it, is hovered. */
+.jb-mark {
+  display: inline-block;
+  flex-shrink: 0;
+}
+/* A module's mark has its own colours and outline, so it fills the tile without a frame. */
+.jb-tile:has(.jb-mark) {
+  background: none;
+  box-shadow: none;
+}
+.jb-tile .jb-mark {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+.jb-mark.jb-mark.jb-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Not for a part that a `transform` attribute places: the origin would move it. */
+.jb-mark svg :not([transform]) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.jb-mark .leaf-left {
+  transform-origin: 100% 100%;
+}
+.jb-mark .leaf-right {
+  transform-origin: 0 100%;
+}
+.jb-mark svg > g {
+  transform-origin: 50% 100%;
+}
+/* `animateMarks` in icons.tsx plays these in turn. Every sequence ends within its second. */
+.jb-mark[data-play] {
+  .leaf-left {
+    animation: jb-flap 800ms ease-in-out;
+  }
+  .leaf-right {
+    animation: jb-flap 800ms ease-in-out reverse;
+  }
+  .eyes {
+    animation: jb-blink 800ms ease-in-out;
+  }
+}
+/* 1: the mark's own movement */
+.jb-mark[data-play="1"] {
+  .joinbud,
+  .tool {
+    animation: jb-giggle 900ms ease-in-out;
+  }
+  .top {
+    animation: jb-lift 800ms ease-in-out;
+  }
+  .low {
+    animation: jb-lift 800ms ease-in-out;
+    --jb-lift: 10px;
+  }
+  .prompt {
+    animation: jb-nudge 800ms ease-in-out;
+  }
+  .cursor {
+    animation: jb-cursor 330ms steps(1) 3;
+  }
+  .dot {
+    animation: jb-pop 400ms ease-out backwards;
+  }
+  .dot:nth-of-type(2) {
+    animation-delay: 120ms;
+  }
+  .dot:nth-of-type(3) {
+    animation-delay: 240ms;
+  }
+  .native {
+    animation: jb-open 500ms ease-out;
+  }
+  .delta {
+    transform-origin: 50% 62%;
+    animation: jb-roll 1000ms ease-in-out;
+  }
+  .knob {
+    animation: jb-switch 1000ms ease-in-out;
+  }
+  .track {
+    animation: jb-track 1000ms ease-in-out;
+  }
+  .plugins {
+    animation: jb-snap 800ms ease-in-out;
+  }
+  .spin {
+    animation: jb-spin 1000ms ease-in-out;
+  }
+  .bolt {
+    animation: jb-strike 900ms ease-in-out;
+  }
+  .slide {
+    animation: jb-slide 1000ms ease-in-out;
+  }
+  .slide.back {
+    --jb-slide: 15px;
+  }
+}
+/* 2: look around */
+.jb-mark[data-play="2"] {
+  /* An integration's logo is drawn on a 24-unit grid. */
+  .tool {
+    --jb-look: 1.4px;
+  }
+  svg > g {
+    animation: jb-lean 1000ms ease-in-out;
+  }
+  .eyes,
+  .prompt,
+  .cursor {
+    animation: jb-look 1000ms ease-in-out;
+  }
+}
+/* 3: jump */
+.jb-mark[data-play="3"] {
+  svg > g {
+    animation: jb-hop 900ms ease-in-out;
+  }
+  .shadow {
+    animation: jb-shadow 900ms ease-in-out;
+  }
+}
+/* 4: dance */
+.jb-mark[data-play="4"] {
+  svg > g {
+    animation: jb-dance 1000ms ease-in-out;
+  }
+  .leaf-left,
+  .leaf-right {
+    animation-duration: 500ms;
+    animation-iteration-count: 2;
+  }
+}
+@keyframes jb-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes jb-strike {
+  25% {
+    translate: 0 -5px;
+  }
+  50% {
+    translate: 0 2px;
+    scale: 1.15;
+  }
+}
+@keyframes jb-slide {
+  35%,
+  65% {
+    translate: var(--jb-slide, -15px) 0;
+  }
+}
+@keyframes jb-giggle {
+  15%,
+  45%,
+  75% {
+    scale: 1.05 0.94;
+  }
+  30%,
+  60% {
+    scale: 0.97 1.04;
+  }
+}
+@keyframes jb-roll {
+  50% {
+    translate: 0 -24px;
+  }
+  90%,
+  100% {
+    rotate: 360deg;
+  }
+}
+@keyframes jb-lean {
+  20%,
+  40% {
+    rotate: -5deg;
+  }
+  60%,
+  80% {
+    rotate: 5deg;
+  }
+}
+@keyframes jb-look {
+  20%,
+  40% {
+    translate: calc(-1 * var(--jb-look, 10px)) 0;
+  }
+  60%,
+  80% {
+    translate: var(--jb-look, 10px) 0;
+  }
+}
+@keyframes jb-shadow {
+  45% {
+    scale: 0.7;
+    opacity: 0.06;
+  }
+}
+@keyframes jb-dance {
+  12%,
+  62% {
+    rotate: -10deg;
+    translate: -6px 0;
+  }
+  37%,
+  87% {
+    rotate: 10deg;
+    translate: 6px 0;
+  }
+}
+@keyframes jb-flap {
+  25% {
+    rotate: 12deg;
+  }
+  60% {
+    rotate: -8deg;
+  }
+}
+@keyframes jb-blink {
+  40%,
+  60% {
+    scale: 1;
+  }
+  50% {
+    scale: 1 0.1;
+  }
+}
+@keyframes jb-lift {
+  40% {
+    translate: 0 var(--jb-lift, -20px);
+  }
+  70% {
+    translate: 0 4px;
+  }
+}
+@keyframes jb-nudge {
+  30% {
+    translate: 12px 0;
+  }
+}
+@keyframes jb-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes jb-pop {
+  0% {
+    scale: 0;
+  }
+  60% {
+    scale: 1.5;
+  }
+}
+@keyframes jb-open {
+  0% {
+    scale: 0.8;
+  }
+  60% {
+    scale: 1.08;
+  }
+}
+@keyframes jb-hop {
+  20% {
+    scale: 1.08 0.88;
+  }
+  45% {
+    translate: 0 -26px;
+    rotate: -8deg;
+    scale: 0.96 1.06;
+  }
+  75% {
+    translate: 0 0;
+    scale: 1.05 0.94;
+  }
+}
+@keyframes jb-switch {
+  35%,
+  60% {
+    translate: -76px 0;
+  }
+}
+@keyframes jb-track {
+  35%,
+  60% {
+    filter: grayscale(0.8);
+  }
+}
+@keyframes jb-snap {
+  35% {
+    translate: -22px 0;
+    rotate: -6deg;
+  }
+  60% {
+    translate: 8px 0;
   }
 }

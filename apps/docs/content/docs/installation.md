@@ -2,6 +2,24 @@
 
 Joinbud has two parts: the `@joinbud/*` packages your application imports, and the `joinbud` command line, a native executable that scaffolds, checks and builds applications and runs the language server. Add packages per project with your package manager, and install the CLI once per machine.
 
+```layers What gets installed, and where
+# Once for each machine | The command line and your editor extension
+- [joinbud](#install-the-cli): Creates, runs, checks and builds applications. Install it with npm, the script or an archive
+- [joinbud-compiler](compiler.md): Comes with joinbud. The bundler plugins run it
+- [Editor extension](editors/index.md): Optional. It starts the language server from joinbud
+# * In each project, as dependencies | Install only what you import
+- [Signals](signals/index.md): @joinbud/delta
+- [Services](dependency-injection/index.md): @joinbud/di
+- [React](react.md): @joinbud/react
+- [Router](routing/index.md): @joinbud/router
+- [Forms](forms/index.md): @joinbud/forms
+- [Resources](resources/index.md): @joinbud/resource
+- [Gate](gate/index.md): @joinbud/gate
+# In each project, as development dependencies | Used by the build and not by the finished app
+- [Vite plugin](vite.md): @joinbud/vite, or @joinbud/bun for Bun
+- [Compiler client](compiler.md#the-compiler-host): @joinbud/compiler
+```
+
 0.1.0 is the first Joinbud release.
 
 ## Requirements
@@ -93,17 +111,27 @@ The output names the CLI version, the analyzer version, the source revision and 
 joinbud 0.1.0 (analyzer 1, 3f2a9c1b7d4e release)
 ```
 
-Inside an application, `joinbud doctor` checks the compiler handshake and the local Bun, TypeScript and Vite installations. See the [CLI reference](cli/doctor.md).
+`joinbud doctor` checks the compiler, Bun, Rust if you use it, and the TypeScript and Vite of your project, and prints a fix for each problem. See the [CLI reference](cli/doctor.md).
 
 ## Add packages to a project
 
-`joinbud create` writes a project with the core packages already listed. To add Joinbud to an existing project, or to add more packages, install them with your package manager:
+`joinbud create` writes a project with the core packages already listed. To add Joinbud to an existing project, or to add more of it, use [`joinbud add`](cli/features.md). It installs with your package manager, includes the package for your framework and writes the first files:
+
+```sh
+joinbud add gate forms
+```
+
+You can also install the packages yourself:
 
 ::pm add @joinbud/delta @joinbud/di @joinbud/react
 
 Forms, resources and the router are separate packages:
 
 ::pm add @joinbud/forms @joinbud/resource @joinbud/router
+
+Feature flags are optional. `@joinbud/gate` has no dependencies and works with or without the other packages; its [installation page](gate/installation.md) lists the additions for frameworks and servers:
+
+::pm add @joinbud/gate
 
 The Vite plugin and the compiler are build tools, so add them as development dependencies:
 

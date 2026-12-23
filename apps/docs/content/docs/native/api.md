@@ -40,6 +40,8 @@ A handler reports an expected failure by throwing `NativeApiError` with one of t
 | `local`    | Available                           | `NOT_FOUND` |
 | `server`   | `NOT_FOUND`                         | Available   |
 
+::demo native-api Change the route, the caller and the handler, and compare the results of the same call in the same process and over HTTP. Checks run in a fixed order: exposure, then permission, then input, then the handler. An unexpected error becomes INTERNAL without its message.
+
 Put the implementation of a `server` route in a `*.server.ts` file. The desktop app imports only the route declaration; [analysis](compatibility.md) fails if it reaches the implementation.
 
 ## Permissions
@@ -54,7 +56,7 @@ A local caller gets its result as soon as the call is cancelled, even if the han
 
 ## Per-request services
 
-`createScope` on the registry runs for each call and returns the values the handler receives as `ctx.scope`, with an optional cleanup function. Cleanup runs once, after the handler settles, including after cancellation.
+`createScope` on the registry runs for each call and returns the services the handler receives as `ctx.services`, with an optional cleanup function. Cleanup runs once, after the handler settles, including after cancellation.
 
 ## Replacing handlers at run time
 

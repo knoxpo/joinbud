@@ -6,6 +6,15 @@ Joinbud is an application suite for TypeScript: the architecture large applicati
 
 > **Status:** pre-1.0. 0.1.0, the first release, completes Phase 1 (React foundation and native tooling). APIs may change between minor versions. See the [roadmap](ROADMAP.md), the [changelog](CHANGELOG.md) and the [milestone record](docs/status.md).
 
+<p align="center">
+  <a href="https://joinbud.knoxpo.com/docs/"><img src="assets/modules/framework.svg" alt="Framework" title="Framework" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/cli/"><img src="assets/modules/cli.svg" alt="CLI" title="CLI" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/native/"><img src="assets/modules/native.svg" alt="Native" title="Native" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/delta/"><img src="assets/modules/delta.svg" alt="Delta" title="Delta" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/gate/"><img src="assets/modules/gate.svg" alt="Gate" title="Gate" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/plugins/"><img src="assets/modules/plugins.svg" alt="Plugins" title="Plugins" width="56" height="56" /></a>
+</p>
+
 ## Install
 
 Install the CLI globally with your package manager (the launcher needs Node.js 20 or later):
@@ -29,7 +38,7 @@ bun install
 joinbud dev
 ```
 
-`joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine. The CLI's application commands run TypeScript, Vite and tests through Bun, so they need Bun 1.4 or later on your `PATH`.
+`joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine. The other products have components of their own, such as `joinbud gate serve`, a self-hosted server to manage feature flags in the browser; `joinbud --help` lists them. The CLI's application commands run TypeScript, Vite and tests through Bun, so they need Bun 1.4 or later on your `PATH`.
 
 To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn or Bun, for example `npm install @joinbud/delta @joinbud/di @joinbud/react`.
 
@@ -51,6 +60,9 @@ To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn
 | `@joinbud/compiler`, `@joinbud/vite` | Native compiler host and Vite integration                                        |
 | `@joinbud/bun`                       | Bun bundler integration with the same compiler features                          |
 | `@joinbud/compute`                   | Optional runtime for functions written in Rust: codecs, worker, native process   |
+| `@joinbud/gate`                      | JoinBud Gate: typed feature flags and rollouts for any app, without dependencies |
+| `@joinbud/gate-server`               | Decisions for a page, and an optional control plane with review and audit        |
+| `@joinbud/gate-*`                    | Bindings for frameworks and OpenFeature, and an admin console                    |
 
 ## Editors
 

@@ -26,6 +26,8 @@ A matcher recognizes a URL as a **plan**: the matched routes from the root down,
 
 Recognizing a URL never imports components and never runs entry guards, so it is cheap and safe to call. `matcher.prefetch(href)` imports the lazy children and components a URL needs, also without running guards.
 
+::demo routing-match Type a URL and see which routes the real matcher finds, with their parameters. Move the declaration of product.new after product: /products/new then reaches product with the parameter new, because the first complete match wins.
+
 ## Typed IDs and parameters
 
 Build links from route IDs instead of writing paths by hand. `matcher.href` checks the ID and its parameters at compile time, and at run time checks that the URL it builds leads back to the same route:

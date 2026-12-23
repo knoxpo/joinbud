@@ -46,6 +46,8 @@ Then install `editors/zed` as above. Zed only runs the `joinbud` on `PATH`, so w
 
 ## Check that it works
 
+[`joinbud doctor`](../cli/doctor.md#editors) shows whether the extension is installed and matches your CLI. Then try it:
+
 1. Open a folder whose `package.json` depends on an `@joinbud/*` package.
 2. Open a `.ts` or `.tsx` file.
 3. Run **dev: open language server logs** and pick **joinbud** to see the server's output.

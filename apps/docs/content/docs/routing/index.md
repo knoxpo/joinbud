@@ -22,14 +22,26 @@ The same three steps work on a server, in tests and in the browser.
 
 ## The route model
 
-Four objects do all the work:
+A route tree, a matcher, a navigation and a location do all the work. Your views render what the navigation commits:
 
-| Object     | Created with                 | Job                                                                                  |
-| ---------- | ---------------------------- | ------------------------------------------------------------------------------------ |
-| Route tree | `defineRoutes([...])`        | Static declarations: IDs, paths, children, outlets, guards and resolvers             |
-| Matcher    | `createRouteMatcher(routes)` | Turns a URL into a plan of matched routes, and builds URLs from route IDs            |
-| Navigation | `createNavigation(matcher)`  | Runs guards and resolvers for a target, then commits a snapshot of the active routes |
-| Location   | `createBrowserLocation(...)` | Connects the navigation to browser history, or to an in-memory one                   |
+```layers The parts of the router
+# Views | Render the committed routes with @joinbud/react/router
+- [RouterProvider](#rendering-with-react): Gives the views one navigation, and manages the title, focus and scrolling
+- [RouterOutlet](outlets.md): The place in a layout where the active child route renders
+- [RouterLink](#rendering-with-react): A real anchor whose click runs a guarded navigation
+# * Navigation | createNavigation(matcher, options): runs one attempt at a time, then commits a snapshot of the active routes
+- [Lifecycle](navigation-lifecycle.md): The fixed order of steps, and what happens to an attempt that is refused or replaced
+- [Guards](guards.md): Decide whether a navigation may enter or leave a route
+- [Resolvers](resolvers.md): Load the data of a route before it renders
+# Matcher | createRouteMatcher(routes, options): turns a URL into a plan of matched routes, and builds URLs from route IDs
+- [URLs](urls.md): One canonical form, and typed query fields
+- [Outlet links](outlets.md#opening-and-closing-a-named-outlet): URLs that open or close a panel beside the page
+# Route tree | defineRoutes([...]): static declarations
+- [Routes](defining-routes.md): IDs, paths, children, outlets, guards and resolvers
+- [Generated routes](generated-routes.md): The same tree read from your code or a folder by the native compiler
+```
+
+The location is optional. `createBrowserLocation(...)` or `createMemoryLocation(...)` connects the navigation to browser history, or to an in-memory one. See [Locations](locations.md).
 
 Share one route tree and matcher across your app. Create one navigation per application mount, and one per server request.
 
@@ -37,35 +49,34 @@ A URL activates a branch of the tree, from the root route down to a page. Each m
 
 ## A route tree
 
-A shop's routes, with the root layout at the top. Solid edges are the main outlet of each parent. The dashed edge is a named outlet, a second place where a child can render beside the main one:
+A shop's routes, with the root layout at the top. Each child renders in the main outlet of its parent, except `cart`, which has a named outlet, a second place beside the main one:
 
-```mermaid
-flowchart TD
-  App["app, path empty"] -->|main| Home["home, path empty"]
-  App -->|main| Products["products"]
-  App -->|main| Product["product, products/:productId"]
-  App -.->|drawer| Cart["cart"]
-  Product -->|main| Details["product.details, path empty"]
-  Product -->|main| Reviews["product.reviews, reviews"]
+```text
+app                     path ''
+├── home                path ''
+├── products            path 'products'
+├── product             path 'products/:productId'
+│   ├── product.details path ''
+│   └── product.reviews path 'reviews'
+└── cart                path 'cart', outlet 'drawer'
 ```
 
-The URL `/products/desk-lamp/reviews` activates `app`, `product` and `product.reviews`. Opening the cart adds `cart` in the `drawer` outlet, and the product page stays exactly as it was. [Defining routes](defining-routes.md) and [Outlets](outlets.md) cover both halves.
+The URL `/products/desk-lamp/reviews` activates `app`, `product` and `product.reviews`. Opening the cart adds `cart` in the `drawer` outlet, and the product page stays exactly as it was. [Defining routes](defining-routes.md#matching-a-url) and [Outlets](outlets.md#opening-and-closing-a-named-outlet) have demos of both halves.
 
 ## Navigation at a glance
 
 Every navigation, whether from a link, code or the back button, runs the same steps in the same order. Nothing on screen changes until the last step:
 
-```mermaid
-flowchart LR
-  Target["Link, URL or back button"] --> Match["Match the URL"]
-  Match --> Leave["Leave guards"]
-  Leave --> Entry["Entry guards"]
-  Entry --> Resolve["Resolvers"]
-  Resolve --> Commit["Commit and write history"]
-  Commit --> Render["Outlets render"]
+```steps One navigation
+# Match the URL | Find the routes of the target, from a link, code or the back button
+# Leave guards | Ask the routes that would leave
+# Entry guards | Ask the routes that would enter
+# Resolvers | Load the data of the entering routes, parents before children
+# * Commit | Write history and publish the new snapshot
+# Render | The outlets show the new routes
 ```
 
-A guard can stop the navigation at any step, and a newer navigation replaces an older one that is still running. In both cases the current page, its data and its unsaved drafts stay as they are. [The navigation lifecycle](navigation-lifecycle.md) shows each step in detail.
+A guard can stop the navigation, and a newer navigation replaces an older one that is still running. In both cases the current page, its data and its unsaved drafts stay as they are. [The navigation lifecycle](navigation-lifecycle.md) shows each step in detail.
 
 ## Pages in this section
 

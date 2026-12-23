@@ -14,21 +14,7 @@ A computed value does nothing until something reads it. The first read runs the 
 
 ::example signals-computed#lazy
 
-What happens on a read:
-
-```mermaid
-flowchart TD
-  read[Read the computed value] --> before{Calculated before?}
-  before -- No --> run[Run the calculation]
-  before -- Yes --> changed{Did an input change?}
-  changed -- No --> cached[Return the cached value]
-  changed -- Yes --> run
-  run --> equal{Equal to the old value?}
-  equal -- Yes --> keep[Keep the old value]
-  equal -- No --> store[Store the new value]
-```
-
-"Did an input change?" is answered by asking each input in turn, which may recalculate an input that is itself a computed value. This is the "pull" half of [how a change propagates](index.md#how-a-change-propagates).
+To find out whether an input changed, a read asks each input in turn, which may recalculate an input that is itself a computed value. This is the "pull" half of [how a change propagates](index.md#how-a-change-propagates).
 
 A computed value that is observed, by an effect, a subscription or a component, is told when an input changes and marks itself dirty. A computed value that nobody observes is not told anything: it checks its inputs on the next read instead. Its inputs keep no reference to it, so an unobserved computed value can be garbage collected like any other object.
 
@@ -39,6 +25,8 @@ A computed value depends on exactly the signals it read during its last run. Dep
 ::example signals-computed#dynamic
 
 While `unit` is `'C'`, changes to `fahrenheit` are ignored, and the calculation behind it does not run at all. When `unit` becomes `'F'`, the next run reads `fahrenheit` and starts tracking it.
+
+::demo framework-computed Change temperatures, switch the room and read the label. The calculation runs only on a read, and only after a tracked input changed. Warming the room that is not shown keeps the cached result.
 
 Reads inside `untracked(fn)` and calls to `peek()` are never recorded as dependencies.
 

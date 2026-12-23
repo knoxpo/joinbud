@@ -151,6 +151,34 @@ const exampleTopics: Record<string, string[]> = {
     'delta-vue',
     'delta-angular',
   ],
+  Gate: [
+    'gate-quick-start',
+    'gate-definitions',
+    'gate-targeting',
+    'gate-configuration',
+    'gate-tenants',
+    'gate-testing',
+    'gate-analysis',
+    'gate-labs',
+    'gate-orchestration',
+    'gate-measure',
+    'gate-providers',
+    'gate-hydration',
+    'gate-build',
+    'gate-control-plane',
+    'gate-http',
+    'gate-self-hosting',
+    'gate-admin',
+    'gate-react',
+    'gate-angular',
+    'gate-vue',
+    'gate-svelte',
+    'gate-delta',
+    'gate-router',
+    'gate-di',
+    'gate-openfeature-web',
+    'gate-openfeature-server',
+  ],
   Compiler: ['compiler-build', 'compiler-aot', 'bun-build', 'native-analysis', 'hot-replacement'],
   Native: [
     'native-mount',
@@ -211,6 +239,21 @@ const modules: Record<string, { topics: string[]; packages: string[] }> = {
   Delta: {
     topics: ['Delta'],
     packages: ['delta', 'delta-react', 'delta-angular', 'delta-preact', 'delta-vue'],
+  },
+  Gate: {
+    topics: ['Gate'],
+    packages: [
+      'gate',
+      'gate-server',
+      'gate-admin',
+      'gate-react',
+      'gate-angular',
+      'gate-vue',
+      'gate-svelte',
+      'gate-delta',
+      'gate-joinbud',
+      'gate-openfeature',
+    ],
   },
   Plugins: {
     topics: ['Compiler', 'Compute', 'Decorators'],
@@ -315,6 +358,32 @@ const exampleTitles: Record<string, string> = {
   'delta-preact': 'Delta in Preact',
   'delta-vue': 'Delta in Vue',
   'delta-angular': 'Delta and Angular signals',
+  'gate-quick-start': 'First feature flags',
+  'gate-definitions': 'Kinds, defaults and dependencies',
+  'gate-targeting': 'Rules, rollouts and time windows',
+  'gate-configuration': 'Validating and applying configuration',
+  'gate-tenants': 'Features of a multi-tenant product',
+  'gate-testing': 'Forcing features in tests',
+  'gate-analysis': 'Comparing configurations and finding stale features',
+  'gate-labs': 'Labs: features users choose themselves',
+  'gate-orchestration': 'Loading only the selected implementation',
+  'gate-measure': 'Sending exposures and events',
+  'gate-providers': 'Following remote configuration',
+  'gate-hydration': 'Server decisions in the browser',
+  'gate-build': 'Leaving implementations out of a build',
+  'gate-control-plane': 'Review, publication and emergencies',
+  'gate-http': 'Control plane over HTTP',
+  'gate-self-hosting': 'Self-hosting on SQLite',
+  'gate-admin': 'Admin client and console',
+  'gate-react': 'Features in React',
+  'gate-angular': 'Features in Angular',
+  'gate-vue': 'Features in Vue',
+  'gate-svelte': 'Features in Svelte',
+  'gate-delta': 'Features as Delta signals',
+  'gate-router': 'Routes behind a feature',
+  'gate-di': 'Services selected by a feature',
+  'gate-openfeature-web': 'OpenFeature provider for browsers',
+  'gate-openfeature-server': 'OpenFeature provider for servers',
 };
 const titleOf = (slug: string) =>
   exampleTitles[slug] ?? slug[0].toUpperCase() + slug.slice(1).replaceAll('-', ' ');
@@ -528,6 +597,34 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/delta-preact': 'Read Delta signals and collection rows in Preact components.',
   '@joinbud/delta-vue': 'Delta signals and collection rows as read-only Vue refs.',
   '@joinbud/delta-angular': 'Bridge Delta signals and Angular signals, one way each.',
+  '@joinbud/gate': 'Typed feature definitions and their evaluation, without dependencies.',
+  '@joinbud/gate/schema': 'Parse and validate untrusted manifests and configurations.',
+  '@joinbud/gate/testing': 'Isolated engines with forced values.',
+  '@joinbud/gate/labs': 'List what a user may try, and store their choices.',
+  '@joinbud/gate/orchestration':
+    'Load only the implementation a feature selects, and replace it safely.',
+  '@joinbud/gate/measure': 'Send what people see and do to the experiments of a Gate server.',
+  '@joinbud/gate/providers': 'Keep an engine supplied, with retries, a cache and a status.',
+  '@joinbud/gate/hydration': 'Start a client from the decisions a server made.',
+  '@joinbud/gate/analysis': 'Compare and simulate configurations, and find stale features.',
+  '@joinbud/gate/build': 'Leave implementations out of a Vite or Bun bundle.',
+  '@joinbud/gate-server': 'Send the decisions of one request to its page.',
+  '@joinbud/gate-server/control': 'Drafts, reviews, publication, rollback, emergencies and audit.',
+  '@joinbud/gate-server/handler': 'The control plane as a function from request to response.',
+  '@joinbud/gate-server/memory': 'Control plane storage in memory.',
+  '@joinbud/gate-server/roles': 'Roles and their permissions.',
+  '@joinbud/gate-server/testing': 'Check a storage adapter of the control plane.',
+  '@joinbud/gate-admin': 'Typed client for the HTTP interface of the control plane.',
+  '@joinbud/gate-admin/ui': 'A console for the control plane in React.',
+  '@joinbud/gate-react': 'Read features in React components.',
+  '@joinbud/gate-angular': 'Features as Angular signals.',
+  '@joinbud/gate-vue': 'Features as Vue refs.',
+  '@joinbud/gate-svelte': 'Features as Svelte stores.',
+  '@joinbud/gate-delta': 'Features as Delta signals.',
+  '@joinbud/gate-joinbud/router': 'Route guard for a feature.',
+  '@joinbud/gate-joinbud/di': 'Services whose implementation a feature selects.',
+  '@joinbud/gate-openfeature/web': 'OpenFeature provider for browsers.',
+  '@joinbud/gate-openfeature/server': 'OpenFeature provider for servers.',
 };
 const packageCards = [...packages.keys()].map((name) => {
   const exports = entries.filter((entry) => entry.packageName === name);
@@ -625,6 +722,10 @@ for (const page of pages) {
   for (const [, link] of page.html?.matchAll(/href="(\/docs[^"#]*)/g) ?? [])
     if (!urls.has(link.replace(/\/$/, '')))
       throw new Error(`Broken documentation link in ${page.source}: ${link}`);
+  for (const [, data] of page.html?.matchAll(/<!--jb-block:([^>]*)-->/g) ?? [])
+    for (const [, link] of decodeURIComponent(data).matchAll(/"href":"(\/docs[^"#]*)/g))
+      if (!urls.has(link.replace(/\/$/, '')))
+        throw new Error(`Broken illustration link in ${page.source}: ${link}`);
 }
 const index = new Index({ tokenize: 'forward' });
 for (const [id, page] of pages.entries()) {

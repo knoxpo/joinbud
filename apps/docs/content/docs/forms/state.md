@@ -16,7 +16,7 @@ Every node in a form, from the root to a single field, exposes the same set of s
 | `valid`, `invalid`, `pending`    | Shortcuts for one `status` value                                     | Up        |
 | `errors`                         | Issues attached to this node only                                    | None      |
 
-"Up" means a container combines its children's state with its own; "down" means a node inherits its ancestors' state. Each one is a signal, so call it to read it, or subscribe to it. The [overview](index.md#how-state-flows) has a diagram of the tree.
+"Up" means a container combines its children's state with its own; "down" means a node inherits its ancestors' state. Each one is a signal, so call it to read it, or subscribe to it. The [overview](index.md#how-state-flows) shows the whole tree with its state as you edit it.
 
 Every node also has an `id` that stays the same for its whole life, and `isDisposed()`, which tells you whether the node has been removed from the form.
 
@@ -36,6 +36,8 @@ Write a node with `setValue`, and pass `{ source: 'user' }` when the edit comes 
 | `reset()`                                    | Cleared    | Cleared                          | Cleared   |
 
 Use `dirty` to warn about unsaved work, and `modified` to enable a Save button only when something would change. `markDirty()` and `markTouched(false)` set the flags by hand.
+
+::demo data-form-state Edit the name, change it back, write it from code, accept it and reset it. An edit that is changed back stays dirty but is no longer modified, a write from code changes only modified, and commitBaseline() keeps touched while reset() clears it.
 
 ## Disabled, read-only and hidden
 

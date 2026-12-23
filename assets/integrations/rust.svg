@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 36 204 204" role="img" aria-labelledby="t">
+  <title id="t">Joinbud for Rust</title>
+  <g class="tool">
+  <g transform="translate(128.0 159.0) scale(1.500)">
+    <g class="spin">
+      <polygon points="47.5,0.0 40.5,6.4 45.2,14.7 36.5,18.6 38.4,27.9 29.0,29.0 27.9,38.4 18.6,36.5 14.7,45.2 6.4,40.5 0.0,47.5 -6.4,40.5 -14.7,45.2 -18.6,36.5 -27.9,38.4 -29.0,29.0 -38.4,27.9 -36.5,18.6 -45.2,14.7 -40.5,6.4 -47.5,0.0 -40.5,-6.4 -45.2,-14.7 -36.5,-18.6 -38.4,-27.9 -29.0,-29.0 -27.9,-38.4 -18.6,-36.5 -14.7,-45.2 -6.4,-40.5 -0.0,-47.5 6.4,-40.5 14.7,-45.2 18.6,-36.5 27.9,-38.4 29.0,-29.0 38.4,-27.9 36.5,-18.6 45.2,-14.7 40.5,-6.4" fill="none" stroke="#c4532d" stroke-width="5" stroke-linejoin="round"/>
+      <circle r="37" fill="none" stroke="#c4532d" stroke-width="8"/>
+    </g>
+    <path d="M-9-15H4C12-15 12-7 4-7H-9ZM-40 22H0V11H-9V3H1C12 3 6 22 15 22H40V3H34V5C34 13 25 12 24 7C23 2 19-2 18-2C33-10 24-26 12-26H-35V-15H-25V11H-40Z" fill="#c4532d"/>
+  </g>
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>

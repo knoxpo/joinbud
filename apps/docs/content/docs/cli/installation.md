@@ -26,7 +26,15 @@ Then, inside an application, ask the CLI what is missing:
 joinbud doctor
 ```
 
-[`doctor`](doctor.md) shakes hands with the compiler and checks Bun, TypeScript, Vite and `tsconfig.json`. In a native app it also checks Node.js 24, Rust 1.100.1 and the platform graphics toolchain.
+[`doctor`](doctor.md) shakes hands with the compiler, checks Bun, Rust, TypeScript, Vite and `tsconfig.json`, and prints a fix for each problem. Rust is required only when a project uses [compute](../compute.md) or is a native app. In a native app it also checks Node.js 24, Rust 1.100.1 and the platform graphics toolchain.
+
+## Complete commands with Tab
+
+Add this line to `~/.zshrc`. [Completion](completion.md) lists the lines for Bash, Fish and PowerShell.
+
+```sh
+eval "$(joinbud completion zsh)"
+```
 
 ## Requirements
 
@@ -35,6 +43,7 @@ joinbud doctor
 | `joinbud` itself                                     | macOS (Apple silicon or Intel), Linux with glibc, or Windows x64                |
 | `create`, `dev`, `check`, `build`, `test` on the web | Bun 1.4 or later on your `PATH`                                                 |
 | Any command with the native target                   | Node.js 24 and Rust 1.100.1; see [Installing Native](../native/installation.md) |
+| [`joinbud gate`](../gate/cli.md)                     | Node.js 18.20 or later, or Bun, and `@joinbud/gate` in the project              |
 | Editor features                                      | Nothing more: editors start [`joinbud lsp`](lsp.md) for you                     |
 
 ## Next

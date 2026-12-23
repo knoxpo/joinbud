@@ -28,6 +28,8 @@ Three guarantees follow from this push-then-pull design:
 - **Glitch-free.** In a diamond (`a` feeds `b` and `c`, and both feed `d`), `d` runs once, after both `b` and `c` are current. It never sees one new input and one old one.
 - **Cut-off on equality.** A derived value whose new result is equal to the old one (by `Object.is`, or by its `equal` option) does not change its version, so everything below it stays valid and nobody is notified.
 
+::demo delta-graph Write quantity and see which functions ran. A write runs total once although both of its inputs changed, notice does not run while shipping stays equal, and nothing runs until something reads it.
+
 ## When reactions run
 
 Reactions are the eager end of the graph. A write queues the reactions it reached; after the outermost [`batch`](signals.md#writes-and-batches) ends, they run, each pulling the values it needs. A reaction runs at most once per flush however many of its inputs changed.

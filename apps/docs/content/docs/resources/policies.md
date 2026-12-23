@@ -21,6 +21,8 @@ A resource's optional `policy` controls when loads start, how often a failed loa
 
 Durations are whole milliseconds. A negative or fractional value, or `maxAttempts` outside 1 to 16, throws when you create the resource.
 
+::demo data-resource-policies Type quickly with each policy on and off and compare the parameter changes with the loader calls. Debounce loads only the text you stop at, the cache answers a repeated search without a call, and a retry hides a first failure at the cost of another call.
+
 ## Debounce and throttle
 
 With `debounceMs`, each parameter change restarts the wait, so only the last value is loaded:
