@@ -39,6 +39,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - New: Framework, CLI, Native, Delta, Gate and Plugins each have a mark of their own, drawn from the Joinbud logo. The files are in [`assets/modules`](https://github.com/knoxpo/joinbud/tree/main/assets/modules). The marks and the logo play short animations, in a random order, while you hover their card, unless your system asks for reduced motion.
 - New: every integration has a mark of its own, the other tool's logo under Joinbud's leaves: React, Preact, Vue, Angular, Svelte, OpenFeature, Vite, Bun, Rust, TypeScript, VS Code and Zed. The files are in [`assets/integrations`](https://github.com/knoxpo/joinbud/tree/main/assets/integrations).
 - New: the site takes on the colour of the module you read, in the docs and on the home page. Text stays nearly neutral and meets WCAG AA contrast in light and dark.
+- New: every docs, reference, example, changelog and contributing page ends with a small footer: copyright, licence and version.
 
 ### Packages
 

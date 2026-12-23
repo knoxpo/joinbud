@@ -23,6 +23,28 @@ export function activeSection(pathname: string) {
     .sort((a, b) => b.url.length - a.url.length)[0]?.url;
 }
 
+export const company = 'https://knoxpo.com';
+
+/** Copyright, licence and version: the last line of the home page and the footer of the docs. */
+export function Copyright({ version, className = '' }: { version: string; className?: string }) {
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-6 text-xs text-fd-muted-foreground ${className}`}
+    >
+      <p>
+        Baked with <span className="text-fd-primary">♥</span> in India · © 2026{' '}
+        <a href={company} className="hover:text-fd-foreground">
+          Knoxpo Solutions
+        </a>{' '}
+        · MIT or Apache-2.0
+      </p>
+      <Link to={changelogAnchor(version)} className="font-mono hover:text-fd-foreground">
+        v{version}
+      </Link>
+    </div>
+  );
+}
+
 /** The released version, linking to its changelog entry. */
 export function VersionBadge({ version }: { version: string }) {
   return (

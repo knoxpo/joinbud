@@ -8,10 +8,9 @@ import { iconNamed, JoinbudMark, PackageMark } from './icons';
 import { builtOn } from './logos';
 import type { ReferencePage, SyntaxToken } from './model';
 import { Playground } from './playground';
-import { siteLinks, VersionBadge } from './site';
+import { Copyright, company, siteLinks, VersionBadge } from './site';
 
 const repository = 'https://github.com/knoxpo/joinbud';
-const company = 'https://knoxpo.com';
 /** The CLI's global install command per package manager, in the order the docs' tabs use. */
 const installs = [
   { manager: 'npm', command: 'npm install -g @joinbud/cli' },
@@ -1333,16 +1332,7 @@ function Footer({ version }: { version: string }) {
         <div className="absolute right-6 bottom-16 hidden w-24 md:block aspect-square">
           <JoinbudMark className="size-full" />
         </div>
-        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t pt-6 text-xs text-fd-muted-foreground">
-          <p>
-            Baked with <span className="text-fd-primary">♥</span> in India · © 2026{' '}
-            <a href={company} className="hover:text-fd-foreground">
-              Knoxpo Solutions
-            </a>{' '}
-            · MIT or Apache-2.0
-          </p>
-          <p className="font-mono">v{version}</p>
-        </div>
+        <Copyright version={version} className="mt-14" />
       </div>
     </footer>
   );

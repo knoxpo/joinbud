@@ -101,11 +101,19 @@ try {
       await sections.getByRole('link', { name: 'Docs', exact: true }).getAttribute('aria-current'),
       'page',
     );
+    // Every page ends with the copyright and the version.
+    await page
+      .locator('#nd-page footer')
+      .filter({ hasText: /© \d{4} Knoxpo.*v\d+\.\d+/ })
+      .waitFor();
     // The header border runs edge to edge, past the page grid.
     const header = await page.locator('#nd-subnav').boundingBox();
     assert.equal(header?.x, 0, 'The docs header starts at the window edge');
     assert.equal(header?.width, page.viewportSize()?.width, 'The docs header spans the window');
-    await page.getByRole('link', { name: /^v\d+\.\d+\.\d+$/ }).click();
+    await page
+      .locator('#nd-subnav')
+      .getByRole('link', { name: /^v\d+\.\d+\.\d+$/ })
+      .click();
     await page.getByRole('heading', { name: 'Changelog', level: 1 }).waitFor();
     assert.ok(await page.getByRole('heading', { name: 'Unreleased', level: 2 }).isVisible());
     await sections.getByRole('link', { name: 'Reference', exact: true }).click();

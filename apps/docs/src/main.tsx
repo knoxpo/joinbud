@@ -54,7 +54,14 @@ import { animateMarks, IconTile, iconNamed, JoinbudMark, moduleAt, withIcons } f
 import { type Block, markdownPath, type ReferencePage, type SyntaxToken } from './model';
 import { Playground } from './playground';
 import { restoreSearch } from './search';
-import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
+import {
+  Copyright,
+  MobileSectionLinks,
+  type Release,
+  SectionLinks,
+  VersionBadge,
+  VersionMenu,
+} from './site';
 import './style.css';
 
 interface ReferenceData {
@@ -557,10 +564,22 @@ function AskAi({ page }: { page: ReferencePage }) {
   );
 }
 
-function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] }) {
+/** Shown after the links to the previous and next page, or at the bottom of a short page. */
+function docsFooter(version: string) {
+  return {
+    children: (
+      <footer className="mt-auto w-full pt-8">
+        <Copyright version={version} />
+      </footer>
+    ),
+  };
+}
+
+function Article({ page, data }: { page: ReferencePage; data: ReferenceData }) {
+  const { pages, version } = data;
   const onClick = useInternalLinks();
   return (
-    <DocsPage toc={toc(page)} breadcrumb={{ includeSeparator: true }}>
+    <DocsPage toc={toc(page)} breadcrumb={{ includeSeparator: true }} footer={docsFooter(version)}>
       <DocsTitle>{page.title}</DocsTitle>
       {!page.html && <DocsDescription>{page.description}</DocsDescription>}
       <AskAi page={page} />
@@ -583,9 +602,9 @@ function Article({ page, pages }: { page: ReferencePage; pages: ReferencePage[] 
   );
 }
 
-function NotFound() {
+function NotFound({ version }: { version: string }) {
   return (
-    <DocsPage>
+    <DocsPage footer={docsFooter(version)}>
       <DocsTitle>Page not found</DocsTitle>
       <DocsDescription>
         This page does not exist. Use search or the sidebar to find what you need.
@@ -670,7 +689,11 @@ function Documentation({ data }: { data: ReferenceData }) {
       }}
       githubUrl={repository}
     >
-      {page ? <Article key={page.url} page={page} pages={data.pages} /> : <NotFound />}
+      {page ? (
+        <Article key={page.url} page={page} data={data} />
+      ) : (
+        <NotFound version={data.version} />
+      )}
     </DocsLayout>
   );
 }
