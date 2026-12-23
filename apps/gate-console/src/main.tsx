@@ -1,4 +1,5 @@
 import { createInjector } from '@joinbud/di';
+import { AdminError } from '@joinbud/gate-admin';
 import { InjectionProvider, useInject, useSignalValue } from '@joinbud/react';
 import { RouterProvider } from '@joinbud/react/router';
 import {
@@ -7,6 +8,7 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
+import { Button } from '@joinbud/ui/button';
 import { CSPProvider } from '@joinbud/ui/csp';
 import { PageHeader } from '@joinbud/ui/page';
 import { restoreTheme } from '@joinbud/ui/theme';
@@ -110,6 +112,8 @@ const routes = defineRoutes([
 ]);
 
 restoreTheme();
+// Browsers offer it for HTTPS and localhost only. The console works without it.
+if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(() => {});
 const root = createInjector();
 const nav = createNavigation(createRouteMatcher(routes, { rootId: 'gate' }), {
   injector: root,
@@ -136,7 +140,12 @@ function App() {
   if (failure !== undefined)
     return (
       <Entrance title="JoinBud Gate">
-        <Problem error={failure} />
+        {failure instanceof AdminError ? (
+          <Problem error={failure} />
+        ) : (
+          <p role="alert">The server cannot be reached.</p>
+        )}
+        <Button onClick={() => location.reload()}>Try again</Button>
       </Entrance>
     );
   if (user === undefined) return null;

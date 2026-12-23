@@ -1243,6 +1243,18 @@ fn the_program_runs() {
     ] {
         assert!(page.contains(header), "{header}: {page}");
     }
+    for (file, kind) in [
+        ("manifest.webmanifest", "application/manifest+json"),
+        ("sw.js", "text/javascript"),
+        ("gate.svg", "image/svg+xml"),
+        ("icon-512.png", "image/png"),
+    ] {
+        let answer = exchange(&port, &format!("HEAD /{file} HTTP/1.1"));
+        assert!(
+            answer.contains(&format!("content-type: {kind}")),
+            "{file}: {answer}"
+        );
+    }
     let session = exchange(&port, "GET /api/session HTTP/1.1");
     assert!(session.contains("private, no-cache") && session.contains("\"setup\":true"));
     let config = format!("/api{PRODUCTION}/client-config HTTP/1.1");

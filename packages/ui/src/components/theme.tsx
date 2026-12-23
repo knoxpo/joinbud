@@ -16,6 +16,12 @@ const current = () => (document.documentElement.dataset.theme ?? 'system') as Th
 function show(theme: string | null) {
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
   else delete document.documentElement.dataset.theme;
+  // The colour of the window around an installed application.
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[data-theme]')) {
+    const own = meta.dataset.theme;
+    const chosen = document.documentElement.dataset.theme;
+    meta.media = chosen ? (chosen === own ? 'all' : 'not all') : `(prefers-color-scheme: ${own})`;
+  }
   for (const listener of listeners) listener();
 }
 

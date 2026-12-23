@@ -476,7 +476,8 @@ try {
   await ann.getByRole('button', { name: /^When: / }).waitFor();
   await ann.getByLabel('Reason').fill('Overnight');
   await ann.getByRole('dialog').getByRole('button', { name: 'Publish later' }).click();
-  await ann.getByText('ann planned it for').waitFor();
+  // It is due at once, so the server can be faster than this page.
+  await ann.getByText(/ann planned it for|It was published\./).waitFor();
   await look(ann, 'planned');
   for (let i = 0; (await ann.getByText('It was published.').count()) === 0; i++) {
     assert(i < 30, 'the plan is carried out');
@@ -1444,7 +1445,29 @@ try {
   await button(ann, 'Account of ben').waitFor();
   assert.equal(await ann.evaluate(() => 'before' in window), false, 'the page starts anew');
 
+  // Browsers can install the console. Without the server it opens and says so, and what the
+  // server answered is not kept.
+  const chrome = await ann.context().newCDPSession(ann);
+  const { errors, data } = await chrome.send('Page.getAppManifest');
+  assert.deepEqual([errors, JSON.parse(data ?? '{}').name], [[], 'JoinBud Gate']);
+  const { installabilityErrors } = await chrome.send('Page.getInstallabilityErrors');
+  assert.deepEqual(
+    installabilityErrors.map(({ errorId }) => errorId).filter((id) => id !== 'in-incognito'),
+    [],
+  );
+  const kept = await ann.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    const requests = await (await caches.open('joinbud-gate')).keys();
+    return requests.map(({ url }) => new URL(url).pathname);
+  });
+  assert.ok(kept.includes('/') && kept.includes('/app.js'));
+  assert.ok(!kept.some((path) => path.startsWith('/api') || path.startsWith('/p/')), `${kept}`);
   assert.deepEqual(problems, [], 'no errors in the pages');
+  server.kill();
+  await server.exited;
+  await ann.goto(ann.url());
+  await ann.getByRole('alert').getByText('The server cannot be reached.').waitFor();
+  await look(ann, 'unreachable');
   console.log('The console works in the browser.');
 } catch (error) {
   for (const [i, page] of browser

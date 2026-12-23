@@ -17,6 +17,12 @@ fn main() {
         "app.css",
         "Geist-Variable.woff2",
         "GeistMono-Variable.woff2",
+        "gate.svg",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable-512.png",
+        "manifest.webmanifest",
+        "sw.js",
     ] {
         let source = console.join(name);
         println!("cargo:rerun-if-changed={}", source.display());

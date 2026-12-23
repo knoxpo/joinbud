@@ -6,21 +6,17 @@ import { TextField } from '@joinbud/ui/form-fields';
 import { PageHeader, Section } from '@joinbud/ui/page';
 import { ThemeSwitch } from '@joinbud/ui/theme';
 import { type ReactNode, useState } from 'react';
+import mark from '../../../assets/modules/gate.svg';
 import { Session } from './api.ts';
 import { Form, need, reading, useForm } from './kit.tsx';
 import { InputError } from './policy.ts';
 
 const text = () => field<string>();
 
-export function Mark({ className = 'w-8' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 34 26" aria-hidden="true">
-      <path fill="#1f9d6b" d="M17 9C15 4 9 2 5 4c2 5 7 7 12 5ZM17 9c2-6 9-8 13-6-2 6-8 8-13 6Z" />
-      <rect fill="#f59e0b" x="1" y="9" width="32" height="16" rx="8" />
-      <circle fill="#fdf3cf" cx="25" cy="17" r="5.5" />
-    </svg>
-  );
-}
+/** The mark of Gate, the same file as in the documentation. */
+export const Mark = ({ className = 'w-8' }: { className?: string }) => (
+  <img className={className} src={mark} alt="" width={224} height={208} />
+);
 
 export function Entrance({ title, children }: { title: string; children: ReactNode }) {
   return (

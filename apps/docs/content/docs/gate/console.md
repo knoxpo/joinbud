@@ -14,6 +14,12 @@
 - Measure: [Experiments and metrics](experiments.md)
 ```
 
+## Install it as an app
+
+The console can run in a window of its own, on computers and phones. In Chrome or Edge, choose **Install** in the address bar. In Safari, choose **Add to Dock** or **Add to Home Screen**.
+
+Browsers offer this for `localhost` and for addresses with HTTPS, see [Open it to your team](self-hosting.md#open-it-to-your-team). The app needs the server. When it cannot be reached, the app opens and says so. It keeps only the files of the console on the device, and nothing about your projects.
+
 ## Settings of a project
 
 The page **Settings** has what belongs to the project as a whole:

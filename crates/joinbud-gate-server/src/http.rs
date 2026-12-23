@@ -24,8 +24,8 @@ const PER_ADDRESS: u32 = 30;
 const MAX_COUNTERS: usize = 40_000;
 
 const PAGE_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-    connect-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; \
-    frame-ancestors 'none'";
+    connect-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; \
+    form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 /// Where the server is reached, which decides whose requests with a cookie it accepts.
 pub struct Origin {
@@ -373,29 +373,30 @@ fn address_of(server: &Server, peer: SocketAddr, headers: &HeaderMap) -> IpAddr 
     forwarded.unwrap_or_else(|| peer.ip())
 }
 
+/// A file that build.rs took from the console.
+macro_rules! file {
+    ($kind:literal, $name:literal) => {
+        (
+            $kind,
+            include_bytes!(concat!(env!("OUT_DIR"), "/", $name)).as_slice(),
+        )
+    };
+}
+
 fn page(path: &str) -> (&'static str, &'static [u8]) {
     match path {
-        "/app.js" => (
-            "text/javascript; charset=utf-8",
-            include_bytes!(concat!(env!("OUT_DIR"), "/app.js")),
-        ),
-        "/app.css" => (
-            "text/css; charset=utf-8",
-            include_bytes!(concat!(env!("OUT_DIR"), "/app.css")),
-        ),
-        "/Geist-Variable.woff2" => (
-            "font/woff2",
-            include_bytes!(concat!(env!("OUT_DIR"), "/Geist-Variable.woff2")),
-        ),
-        "/GeistMono-Variable.woff2" => (
-            "font/woff2",
-            include_bytes!(concat!(env!("OUT_DIR"), "/GeistMono-Variable.woff2")),
-        ),
+        "/app.js" => file!("text/javascript; charset=utf-8", "app.js"),
+        "/app.css" => file!("text/css; charset=utf-8", "app.css"),
+        "/Geist-Variable.woff2" => file!("font/woff2", "Geist-Variable.woff2"),
+        "/GeistMono-Variable.woff2" => file!("font/woff2", "GeistMono-Variable.woff2"),
+        "/gate.svg" => file!("image/svg+xml", "gate.svg"),
+        "/icon-192.png" => file!("image/png", "icon-192.png"),
+        "/icon-512.png" => file!("image/png", "icon-512.png"),
+        "/icon-maskable-512.png" => file!("image/png", "icon-maskable-512.png"),
+        "/manifest.webmanifest" => file!("application/manifest+json", "manifest.webmanifest"),
+        "/sw.js" => file!("text/javascript; charset=utf-8", "sw.js"),
         // The console decides what other addresses show.
-        _ => (
-            "text/html; charset=utf-8",
-            include_bytes!(concat!(env!("OUT_DIR"), "/index.html")),
-        ),
+        _ => file!("text/html; charset=utf-8", "index.html"),
     }
 }
 
@@ -435,7 +436,7 @@ async fn respond(
         *response.body_mut() = content.into();
         let headers = response.headers_mut();
         headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
-        let cache = if kind == "font/woff2" {
+        let cache = if kind == "font/woff2" || kind.starts_with("image/") {
             "max-age=604800"
         } else {
             "no-cache"
