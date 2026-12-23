@@ -7,13 +7,15 @@ const server = 'http://localhost:4680';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
-    // The server embeds exactly index.html, app.js and app.css, and its policy allows no others.
-    assetsInlineLimit: 64 * 1024,
+    // The server embeds exactly the files that its build.rs names, and its policy allows no fonts
+    // inside the style sheet.
+    assetsInlineLimit: 0,
     modulePreload: false,
     rolldownOptions: {
       output: {
         entryFileNames: 'app.js',
-        assetFileNames: 'app.[ext]',
+        assetFileNames: ({ names: [name = ''] }) =>
+          name.endsWith('.css') ? 'app.css' : '[name].[ext]',
         codeSplitting: false,
       },
     },

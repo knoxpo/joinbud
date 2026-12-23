@@ -11,7 +11,13 @@ fn main() {
     println!("cargo:rerun-if-env-changed=JOINBUD_GATE_CONSOLE");
     // A release sets this, so that it cannot ship without the console.
     let required = env::var_os("JOINBUD_GATE_CONSOLE").is_some_and(|value| value == "required");
-    for name in ["index.html", "app.js", "app.css"] {
+    for name in [
+        "index.html",
+        "app.js",
+        "app.css",
+        "Geist-Variable.woff2",
+        "GeistMono-Variable.woff2",
+    ] {
         let source = console.join(name);
         println!("cargo:rerun-if-changed={}", source.display());
         let content = match fs::read(&source) {

@@ -1,7 +1,10 @@
 /* The look of JoinBud's own interfaces: shadcn/ui's tokens in black, white and pure greys. Colour is
-   only for meaning: blue for links and focus, amber for attention, red for danger, green for new. Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
+   only for meaning: blue for links and focus, amber for attention, red for danger, green for new.
+   Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
    An application needs only `@import '@joinbud/ui/styles.css';`. */
 @import "tailwindcss";
+@import "geist/css/sans.css";
+@import "geist/css/mono.css";
 @source ".";
 
 /* light-dark() below follows the system, so this variant does too. */
@@ -10,8 +13,8 @@
 @custom-variant data-vertical (&[data-orientation="vertical"]);
 
 @theme inline {
-  --font-sans: system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

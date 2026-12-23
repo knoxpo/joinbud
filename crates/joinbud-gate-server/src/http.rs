@@ -22,7 +22,7 @@ const PER_ADDRESS: u32 = 30;
 const MAX_COUNTERS: usize = 40_000;
 
 const PAGE_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-    connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; \
+    connect-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; \
     frame-ancestors 'none'";
 
 /// Where the server is reached, which decides whose requests with a cookie it accepts.
@@ -341,6 +341,14 @@ fn page(path: &str) -> (&'static str, &'static [u8]) {
             "text/css; charset=utf-8",
             include_bytes!(concat!(env!("OUT_DIR"), "/app.css")),
         ),
+        "/Geist-Variable.woff2" => (
+            "font/woff2",
+            include_bytes!(concat!(env!("OUT_DIR"), "/Geist-Variable.woff2")),
+        ),
+        "/GeistMono-Variable.woff2" => (
+            "font/woff2",
+            include_bytes!(concat!(env!("OUT_DIR"), "/GeistMono-Variable.woff2")),
+        ),
         // The console decides what other addresses show.
         _ => (
             "text/html; charset=utf-8",
@@ -385,7 +393,12 @@ async fn respond(
         *response.body_mut() = content.into();
         let headers = response.headers_mut();
         headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
-        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+        let cache = if kind == "font/woff2" {
+            "max-age=604800"
+        } else {
+            "no-cache"
+        };
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
         return response;
     }
     let shared = is_shared(&path);

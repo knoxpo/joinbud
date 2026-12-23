@@ -207,6 +207,11 @@ try {
   await attribute.waitFor({ state: 'detached' });
   await button(ann, 'Remove plan').waitFor();
   await look(ann, 'definitions');
+  const fonts = await ann.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].map(({ family, status }) => `${family}: ${status}`);
+  });
+  assert.deepEqual(fonts.sort(), ['Geist Mono: loaded', 'Geist: loaded']);
   await panel(ann, 'New feature');
   await ann.getByRole('radio', { name: 'Variants' }).check();
   await ann.getByLabel('Variants, separated by commas').waitFor();

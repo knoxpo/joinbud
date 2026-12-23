@@ -24,6 +24,10 @@ There is no build step. The application compiles the source.
 
 A link that looks like a button takes `className={buttonVariants()}`.
 
+## Fonts
+
+`styles.css` loads [Geist](https://vercel.com/font) and Geist Mono from the package `geist`. Copyright (c) 2023 Vercel, in collaboration with basement.studio, under the [SIL Open Font License 1.1](https://openfontlicense.org). The application serves two font files of about 70 kB each. Its content security policy needs `font-src 'self'`.
+
 ## Add a component
 
 Copy its source from `https://ui.shadcn.com/r/styles/base-nova/<name>.json` into `src/components`. Import `cn` from `../lib/utils.ts` instead of the `cn` package, take icons from `lucide-react`, and use `data-starting-style` and `data-ending-style` for motion instead of `animate-in`.
