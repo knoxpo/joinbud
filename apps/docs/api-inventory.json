@@ -1491,7 +1491,8 @@
     "examples": [
       "/docs/examples/gate-admin",
       "/docs/examples/gate-control-plane",
-      "/docs/examples/gate-http"
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-self-hosting"
     ]
   },
   {
@@ -2266,7 +2267,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/gate-control-plane"]
+    "examples": ["/docs/examples/gate-control-plane", "/docs/examples/gate-self-hosting"]
   },
   {
     "name": "CheckedDefaults",
@@ -2677,7 +2678,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/gate-hydration"]
+    "examples": ["/docs/examples/gate-hydration", "/docs/examples/gate-self-hosting"]
   },
   {
     "name": "ClientReport",
@@ -4099,7 +4100,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/gate-providers"]
+    "examples": ["/docs/examples/gate-providers", "/docs/examples/gate-self-hosting"]
   },
   {
     "name": "configured",
@@ -4130,6 +4131,7 @@
       "/docs/examples/gate-quick-start",
       "/docs/examples/gate-react",
       "/docs/examples/gate-router",
+      "/docs/examples/gate-self-hosting",
       "/docs/examples/gate-svelte",
       "/docs/examples/gate-targeting",
       "/docs/examples/gate-tenants",
@@ -4175,7 +4177,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/gate-http", "/docs/examples/gate-providers"]
+    "examples": [
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-providers",
+      "/docs/examples/gate-self-hosting"
+    ]
   },
   {
     "name": "Connection",
@@ -4696,7 +4702,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/gate-control-plane"]
+    "examples": ["/docs/examples/gate-control-plane", "/docs/examples/gate-self-hosting"]
   },
   {
     "name": "ControlStore",
@@ -4785,7 +4791,7 @@
         ]
       }
     ],
-    "examples": []
+    "examples": ["/docs/examples/gate-self-hosting"]
   },
   {
     "name": "createAdminClient",
@@ -4901,7 +4907,8 @@
     "examples": [
       "/docs/examples/gate-admin",
       "/docs/examples/gate-control-plane",
-      "/docs/examples/gate-http"
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-self-hosting"
     ]
   },
   {
@@ -4981,6 +4988,7 @@
       "/docs/examples/gate-quick-start",
       "/docs/examples/gate-react",
       "/docs/examples/gate-router",
+      "/docs/examples/gate-self-hosting",
       "/docs/examples/gate-svelte",
       "/docs/examples/gate-targeting",
       "/docs/examples/gate-tenants",
@@ -5001,7 +5009,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/gate-admin", "/docs/examples/gate-http"]
+    "examples": [
+      "/docs/examples/gate-admin",
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-self-hosting"
+    ]
   },
   {
     "name": "createFormUI",
@@ -6024,6 +6036,7 @@
       "/docs/examples/gate-quick-start",
       "/docs/examples/gate-react",
       "/docs/examples/gate-router",
+      "/docs/examples/gate-self-hosting",
       "/docs/examples/gate-svelte",
       "/docs/examples/gate-targeting",
       "/docs/examples/gate-tenants",
@@ -6861,6 +6874,7 @@
       "/docs/examples/gate-hydration",
       "/docs/examples/gate-providers",
       "/docs/examples/gate-quick-start",
+      "/docs/examples/gate-self-hosting",
       "/docs/examples/gate-targeting",
       "/docs/examples/gate-testing"
     ]
@@ -9699,7 +9713,11 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/gate-http", "/docs/examples/gate-providers"]
+    "examples": [
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-providers",
+      "/docs/examples/gate-self-hosting"
+    ]
   },
   {
     "name": "HttpProviderOptions",
@@ -17942,7 +17960,11 @@
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/gate-admin", "/docs/examples/gate-control-plane"]
+    "examples": [
+      "/docs/examples/gate-admin",
+      "/docs/examples/gate-control-plane",
+      "/docs/examples/gate-self-hosting"
+    ]
   },
   {
     "name": "rolePermissions",

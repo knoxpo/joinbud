@@ -114,6 +114,7 @@ const gatePieces: Array<[string, string, string]> = [
   ['Labs', '/docs/gate/labs', 'Features that users switch on for themselves'],
   ['Delivery', '/docs/gate/providers', 'Remote configuration with retries and a cache'],
   ['Governance', '/docs/gate/control-plane', 'Review, audit log, rollback and kill switches'],
+  ['Self-hosting', '/docs/gate/self-hosting', 'From a file to your own server and database'],
   ['Bindings', '/docs/gate/react', 'React, Angular, Vue, Svelte, Delta and OpenFeature'],
 ];
 

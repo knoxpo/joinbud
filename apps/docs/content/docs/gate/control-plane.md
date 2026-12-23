@@ -190,7 +190,7 @@ It counts the reports of the last five minutes unless you pass another period, a
 
 ## Write a storage adapter
 
-Only a memory store is included, and it loses everything when the process ends, including the audit log. For production, implement [`ControlStore`](/docs/api/gate-server/control/ControlStore) on your database. It has nine methods, and one of them matters most: `commit`.
+Only a memory store is included, and it loses everything when the process ends, including the audit log. For production, implement [`ControlStore`](/docs/api/gate-server/control/ControlStore) on your database. [Self-hosting](self-hosting.md#store-it-in-your-database) shows a complete one for SQLite. It has nine methods, and one of them matters most: `commit`.
 
 - `commit` stores the audit entry, the revision and the draft **all or nothing**, in one transaction.
 - It returns `false`, and stores nothing, unless `audit.seq` is exactly one more than the last of that scope. A unique key on scope and `seq` enforces this between processes.
@@ -215,6 +215,7 @@ Several processes can share a store. When two act on the same state, one commit 
 
 ## Next
 
+- [Self-hosting](self-hosting.md): run it on your own server and database, with backups and upgrades.
 - [HTTP handler](http.md): offer these methods to clients and tools.
 - [Admin client and console](admin.md): use them from scripts and a page.
 - [Lifecycle](lifecycle.md): retire features that are no longer needed.
