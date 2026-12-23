@@ -37,6 +37,8 @@ Add the binding for your framework next to the core:
 
 ::pm add @joinbud/delta @joinbud/delta-react
 
+With the JoinBud command line, [`joinbud add delta`](../cli/features.md) installs the core and picks the binding from your `package.json`.
+
 The others are `@joinbud/delta-preact`, `@joinbud/delta-vue` and `@joinbud/delta-angular`. See [React](react.md), [Preact](preact.md), [Vue](vue.md) and [Angular](angular.md).
 
 ## Static checks

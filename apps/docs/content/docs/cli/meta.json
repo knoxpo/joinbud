@@ -6,6 +6,8 @@
     "basic-usage",
     "---Create---",
     "create",
+    "features",
+    "monorepos",
     "---Develop---",
     "dev",
     "check",
@@ -23,6 +25,7 @@
     "analyze",
     "---Tools---",
     "doctor",
+    "completion",
     "lsp",
     "version"
   ]

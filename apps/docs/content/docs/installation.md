@@ -111,11 +111,17 @@ The output names the CLI version, the analyzer version, the source revision and 
 joinbud 0.1.0 (analyzer 1, 3f2a9c1b7d4e release)
 ```
 
-Inside an application, `joinbud doctor` checks the compiler handshake and the local Bun, TypeScript and Vite installations. See the [CLI reference](cli/doctor.md).
+`joinbud doctor` checks the compiler, Bun, and the TypeScript and Vite of your project, and prints a fix for each problem. See the [CLI reference](cli/doctor.md).
 
 ## Add packages to a project
 
-`joinbud create` writes a project with the core packages already listed. To add Joinbud to an existing project, or to add more packages, install them with your package manager:
+`joinbud create` writes a project with the core packages already listed. To add Joinbud to an existing project, or to add more of it, use [`joinbud add`](cli/features.md). It installs with your package manager, includes the package for your framework and writes the first files:
+
+```sh
+joinbud add gate forms
+```
+
+You can also install the packages yourself:
 
 ::pm add @joinbud/delta @joinbud/di @joinbud/react
 

@@ -17,6 +17,8 @@ This page is for coding agents and the people who direct them. It states the men
 | -------------------------------------------- | ------------------------- |
 | Start the development server                 | `joinbud dev`             |
 | Generate routes, check rules, run TypeScript | `joinbud check`           |
+| Add a feature without being asked            | `joinbud add gate --yes`  |
+| See what is wrong with the setup             | `joinbud doctor`          |
 | Check, then build into `dist`                | `joinbud build`           |
 | Run the project's tests                      | `joinbud test`            |
 | Rewrite the saved route contract             | `joinbud routes generate` |

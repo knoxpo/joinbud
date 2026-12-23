@@ -30,7 +30,7 @@ The command line is composed of [components](index.md), one for each JoinBud pro
 
 ## Application root
 
-Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. Vite, TypeScript and the `@joinbud/*` tools come from that app's own `node_modules`, so two apps on one machine can use different versions. Install dependencies before the first command.
+Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. Vite, TypeScript and the `@joinbud/*` tools come from that app's own `node_modules`, or from one above it in a [monorepo](monorepos.md), so two apps on one machine can use different versions. Install dependencies before the first command.
 
 ## Targets
 

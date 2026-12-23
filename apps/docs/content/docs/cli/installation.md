@@ -26,7 +26,15 @@ Then, inside an application, ask the CLI what is missing:
 joinbud doctor
 ```
 
-[`doctor`](doctor.md) shakes hands with the compiler and checks Bun, TypeScript, Vite and `tsconfig.json`. In a native app it also checks Node.js 24, Rust 1.100.1 and the platform graphics toolchain.
+[`doctor`](doctor.md) shakes hands with the compiler, checks Bun, TypeScript, Vite and `tsconfig.json`, and prints a fix for each problem. In a native app it also checks Node.js 24, Rust 1.100.1 and the platform graphics toolchain.
+
+## Complete commands with Tab
+
+Add this line to `~/.zshrc`. [Completion](completion.md) lists the lines for Bash, Fish and PowerShell.
+
+```sh
+eval "$(joinbud completion zsh)"
+```
 
 ## Requirements
 

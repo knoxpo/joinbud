@@ -15,6 +15,14 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - New: `joinbud` is one command line composed of components, `joinbud <component> <command>`: `app`, `routes`, `forms`, `native`, `delta`, `compute` and `gate`. Every earlier command still works. `joinbud dev` is short for `joinbud app dev`, and `joinbud native dev` for `joinbud dev --target native`.
 - New: `joinbud <component> --help` and `joinbud <component> <command> --help`, and a suggestion for a mistyped name. `joinbud dev --help` and `joinbud preview --help` now show the help of `joinbud`, not that of Vite.
 
+- New: `joinbud add`, `remove` and `update` change the JoinBud features of any project with its own package manager. They show a plan and ask first. `joinbud init` sets up an existing project. See [features](https://joinbud.knoxpo.com/docs/cli/features/).
+- New: monorepos. `--project <name>` runs any command in one project of an npm, pnpm, Yarn or Bun workspace, and `--all` runs `check`, `test`, `build`, `doctor` or `update` in all of them. At the root of a workspace, commands ask which project you mean. See [Monorepos](https://joinbud.knoxpo.com/docs/cli/monorepos/).
+- New: `joinbud` without a command opens a menu in a terminal, and `joinbud create` without a directory asks for each choice. `create` also takes `--with <features>` and `--install`.
+- New: `joinbud completion` prints Tab completion for Bash, Zsh, Fish and PowerShell.
+- New: `joinbud --version` and `joinbud help` show the logo in a terminal. Piped output is unchanged.
+- Changed: `joinbud doctor` works in any directory, reports every problem with a fix instead of stopping at the first, and checks the workspace, package versions and missing peers. It has `--json` and `--verbose`. The layout of its text output is new.
+- Fixed: commands found Vite, TypeScript and other tools only in the application's own `node_modules`, so they failed in workspaces that install packages at the root.
+
 ### Delta
 
 - New: `@joinbud/delta`, a reactive computation engine with no dependencies. Signals, `computed`, `batch`, `effect` and `watch` owned by explicit scopes, `linkedSignal`, `combine`, `mergeSignals`, `select` and `observe`. Subpaths: `/collections` (keyed collections whose `filter`, `map`, `sum`, `count`, `average`, `groupBy`, `distinct`, `min`, `max`, `sortBy`, `limit`, `join` and `leftJoin` are maintained one changed row at a time, with exact integer sums), `/store` (field handles), `/atoms`, `/resources`, `/devtools` (`inspect`, `trace`, `graph`, `whyUpdated`) and an experimental `/transaction`. See [Delta](https://joinbud.knoxpo.com/docs/delta/).

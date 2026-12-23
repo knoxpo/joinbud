@@ -1,40 +1,70 @@
 # joinbud doctor
 
-Diagnose the local toolchain.
+Check this machine, the workspace and the project, and get a fix for each problem.
 
 ```sh
-joinbud doctor [--editor]
+joinbud doctor [--verbose] [--json | --editor]
 ```
 
 ## Flags
 
-| Flag       | Effect                                            |
-| ---------- | ------------------------------------------------- |
-| `--editor` | Print what an editor extension would use, as JSON |
+| Flag        | Effect                                                                 |
+| ----------- | ---------------------------------------------------------------------- |
+| `--verbose` | Show the details of what is fine too, such as the path of the compiler |
+| `--json`    | Print the report as JSON                                               |
+| `--editor`  | Print what an editor extension would use, as JSON                      |
+| `--all`     | Print a report for each JoinBud project of a [monorepo](monorepos.md)  |
 
 ## Behaviour
 
-Run in an application package. `joinbud doctor` performs a handshake with the native compiler, prints the platform and compiler protocol, then runs `bun --version`, `tsc --version` and `vite --version` from the project, and checks that `tsconfig.json` exists. In an application that depends on `@joinbud/compute` it ends with two informational lines saying whether `cargo` and the `wasm32-unknown-unknown` target are installed; their absence is not a failure.
+`doctor` works anywhere. It only reads, and it reports everything it finds instead of stopping at the first problem:
+
+```text
+[✓] JoinBud CLI        0.4.0, macos/aarch64
+[✓] Runtimes           Node.js 24.17.0, Bun 1.4.5
+[!] Workspace          pnpm, 4 packages, 2 with JoinBud
+    ! apps/admin: Older than this CLI: @joinbud/react 0.3.0
+      Fix: joinbud update --project apps/admin
+[✗] Project @acme/web  pnpm, Vite 8.4.2
+    ✗ TypeScript is not installed
+      Fix: pnpm install
+[✓] Features           gate, delta
+
+1 problem, 1 warning.
+```
+
+| Part         | Checks                                                                                                                                                                                 | Shown for                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| JoinBud CLI  | The compiler next to the CLI starts and speaks the same protocol                                                                                                                       | Always                            |
+| Runtimes     | Node.js and Bun. A web application needs Bun 1.4 or later                                                                                                                              | Always                            |
+| Workspace    | The JoinBud packages of the other projects are installed, at the version of the CLI                                                                                                    | [Monorepos](monorepos.md)         |
+| Project      | The package manager is there, the JoinBud packages are installed and match the CLI, and so are the packages they need. For a web application also TypeScript, Vite and `tsconfig.json` | A directory with a `package.json` |
+| Native tools | See [below](#native-target)                                                                                                                                                            | Native applications               |
+| Rust compute | `cargo` and the `wasm32-unknown-unknown` target. They are optional, so they never fail                                                                                                 | Projects with `@joinbud/compute`  |
+| Features     | The installed [features](features.md)                                                                                                                                                  | Projects that have one            |
+
+When the output is not a terminal, the marks are `ok`, `!`, `x` and `-`.
 
 `joinbud doctor --editor` looks for the nearest package that depends on `@joinbud/*`, checks the compiler handshake and prints JSON describing what an editor would use: the project root, the CLI and compiler paths, the protocol and analyzer versions, and the generations of the saved route contract and the last completed build. Use it when an editor extension does not start.
 
 ## Native target
 
-When `package.json` sets the native target, `doctor` adds rows for what a native build needs:
+When `package.json` sets the native target, `doctor` adds what a native build needs:
 
 - Node.js 24 or later;
 - Rust 1.100.1, installed with rustup;
 - the operating system's graphics toolchain: an Xcode toolchain on macOS, the X11, Vulkan or OpenGL and build packages on Linux, Visual Studio Build Tools on Windows.
 
-See [Installing Native](../native/installation.md) for how to install each one.
+`joinbud native doctor` prints only this part. See [Installing Native](../native/installation.md) for how to install each one.
 
 ## Examples
 
 ```sh
 joinbud doctor
-joinbud doctor --editor
+joinbud doctor --project web --verbose
+joinbud doctor --json
 ```
 
 ## Exit status
 
-Non-zero when any check fails. Informational rows never fail.
+1 when there is a problem, otherwise 0. Warnings and notes do not fail.

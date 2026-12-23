@@ -11,7 +11,7 @@ joinbud gate <command> [arguments] [--json]
 
 ## Set up a project
 
-Run `init` in the directory that should hold the feature flags, usually the one with your `package.json`:
+[`joinbud add gate`](features.md) installs `@joinbud/gate`, with the package for your framework, and then runs `init`. To write only the files, run `init` in the directory that should hold the feature flags, usually the one with your `package.json`:
 
 ```sh
 joinbud gate init
