@@ -51,7 +51,7 @@ export function FeatureHealth({ feature }: { feature: string }) {
                   <ul className="ml-4 list-disc">
                     {alerts.map(({ reason, sinceMs }) => (
                       <li key={`${sinceMs} ${reason}`}>
-                        {reason || 'No reason given'}, since {time(sinceMs)}
+                        {reason || 'No reason given'} · since {time(sinceMs)}
                       </li>
                     ))}
                   </ul>
@@ -135,7 +135,7 @@ export function Unhealthy({ project }: { project: Project }) {
               <Badge variant="outline">{environment}</Badge>
             </p>
             <Muted>
-              {alerts.map(({ reason }) => reason || 'No reason given').join(', ')}, since{' '}
+              {alerts.map(({ reason }) => reason || 'No reason given').join(' · ')} · since{' '}
               {time(Math.min(...alerts.map(({ sinceMs }) => sinceMs)))}
             </Muted>
           </ListItem>

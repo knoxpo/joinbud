@@ -1248,7 +1248,7 @@ try {
   await ann.getByRole('switch', { checked: true }).waitFor();
   await report(false, 'Too many errors');
   await ann.reload();
-  await ann.getByText(/^Too many errors, since/).waitFor();
+  await ann.getByText(/^Too many errors · since/).waitFor();
   await button(ann, 'Lift the kill switch').waitFor();
   await look(ann, 'unhealthy');
   await link(ann, 'Back to environments').click();
