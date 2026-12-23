@@ -46,6 +46,18 @@ features.apply(await loadConfiguration());
 | `@joinbud/gate/build`         | Leave implementations out of a bundle                                                                    |
 | `@joinbud/gate/testing`       | Isolated engines with forced values                                                                      |
 
+## Command line
+
+`joinbud gate`, from [`@joinbud/cli`](https://www.npmjs.com/package/@joinbud/cli), checks, compares and publishes configuration files with this package. It needs no server and no other JoinBud package.
+
+```sh
+joinbud gate validate features.json draft.json
+joinbud gate publish features.json draft.json --to live.json --expect 0
+joinbud gate explain features.json live.json app.export --context context.json
+```
+
+See [Command line](https://joinbud.knoxpo.com/docs/gate/cli/) for every command, the files it writes and its limits. Loading a `.ts` or `.js` manifest runs its code.
+
 Behavior is defined by [the specification](https://github.com/knoxpo/joinbud/blob/main/spec/gate/v1/semantics.md).
 
 ## Build-time exclusion

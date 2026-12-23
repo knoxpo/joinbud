@@ -35,6 +35,7 @@ joinbud doctor
 | `joinbud` itself                                     | macOS (Apple silicon or Intel), Linux with glibc, or Windows x64                |
 | `create`, `dev`, `check`, `build`, `test` on the web | Bun 1.4 or later on your `PATH`                                                 |
 | Any command with the native target                   | Node.js 24 and Rust 1.100.1; see [Installing Native](../native/installation.md) |
+| [`joinbud gate`](../gate/cli.md)                     | Node.js 18.20 or later, or Bun, and `@joinbud/gate` in the project              |
 | Editor features                                      | Nothing more: editors start [`joinbud lsp`](lsp.md) for you                     |
 
 ## Next

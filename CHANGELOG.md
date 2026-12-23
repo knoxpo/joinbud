@@ -8,6 +8,13 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 - The framework runs on `@joinbud/delta`. `@joinbud/signals` is no longer published: import `signal`, `computed`, `effect`, `batch` and `createReactiveScope` from `@joinbud/delta`. A destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope (`scope.run`).
 
+- `joinbud` exits with 2 for wrong usage, such as an unknown command or option. It was 1, which now always means that a check failed or an operation was refused.
+
+### CLI
+
+- New: `joinbud` is one command line composed of components, `joinbud <component> <command>`: `app`, `routes`, `forms`, `native`, `delta`, `compute` and `gate`. Every earlier command still works. `joinbud dev` is short for `joinbud app dev`, and `joinbud native dev` for `joinbud dev --target native`.
+- New: `joinbud <component> --help` and `joinbud <component> <command> --help`, and a suggestion for a mistyped name. `joinbud dev --help` and `joinbud preview --help` now show the help of `joinbud`, not that of Vite.
+
 ### Delta
 
 - New: `@joinbud/delta`, a reactive computation engine with no dependencies. Signals, `computed`, `batch`, `effect` and `watch` owned by explicit scopes, `linkedSignal`, `combine`, `mergeSignals`, `select` and `observe`. Subpaths: `/collections` (keyed collections whose `filter`, `map`, `sum`, `count`, `average`, `groupBy`, `distinct`, `min`, `max`, `sortBy`, `limit`, `join` and `leftJoin` are maintained one changed row at a time, with exact integer sums), `/store` (field handles), `/atoms`, `/resources`, `/devtools` (`inspect`, `trace`, `graph`, `whyUpdated`) and an experimental `/transaction`. See [Delta](https://joinbud.knoxpo.com/docs/delta/).
@@ -22,7 +29,8 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - New: `@joinbud/gate-server` sends the decisions of one request to its page, and contains an optional control plane: drafts, approval of exact content, publication, schedules, rollback, emergency kill switches and a hash-chained audit log, with an HTTP handler, roles and a check for storage adapters. Only a memory store is included.
 - New: `@joinbud/gate-react`, `@joinbud/gate-angular`, `@joinbud/gate-vue`, `@joinbud/gate-svelte` and `@joinbud/gate-delta` read features in each framework. `@joinbud/gate-joinbud` adds a route guard and services selected by a feature. `@joinbud/gate-openfeature` provides OpenFeature providers for browsers and servers.
 - New: a [self-hosting guide](https://joinbud.knoxpo.com/docs/gate/self-hosting/) from a file to an embedded control plane, with a storage adapter for SQLite as an example. The [comparison](https://joinbud.knoxpo.com/docs/gate/compared/) covers runtimes, data formats and what self-hosting takes, and the [performance page](https://joinbud.knoxpo.com/docs/gate/performance/) has measurements next to the SDKs of GrowthBook, Unleash, Flagsmith and LaunchDarkly.
-- New: `@joinbud/gate-admin`, a typed client for the control plane and a React console. `@joinbud/gate-cli`, the command `joinbud-gate` to validate, explain, compare, simulate, publish and roll back configuration files.
+- New: `@joinbud/gate-admin`, a typed client for the control plane and a React console.
+- New: `joinbud gate` validates, explains, compares, simulates, publishes and rolls back configuration files, with the rules of the project's own `@joinbud/gate`. See [Command line](https://joinbud.knoxpo.com/docs/gate/cli/).
 
 ### Documentation
 

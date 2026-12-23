@@ -46,9 +46,9 @@ To send decisions to a page, or to run the control plane:
 
 `@joinbud/gate-admin` is the client of that control plane. It needs `react` 19 only for the console in `@joinbud/gate-admin/ui`.
 
-The command line is a development tool:
+The commands for configuration files are part of `@joinbud/gate`. The JoinBud CLI runs them as [`joinbud gate`](cli.md):
 
-::pm add -D @joinbud/gate-cli
+::pm add -g @joinbud/cli
 
 ## Requirements
 

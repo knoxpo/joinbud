@@ -1,6 +1,6 @@
 # joinbud server
 
-Build and run the native HTTP server.
+Build and run the native HTTP server. `joinbud server` is short for `joinbud native server`.
 
 ```sh
 joinbud server build <entry>

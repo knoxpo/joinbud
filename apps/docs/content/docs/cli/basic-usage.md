@@ -71,6 +71,17 @@ joinbud run        # opens the last build
 
 See [how a native app works](../native/how-it-works.md) for what each step does inside.
 
+## Other JoinBud products
+
+Delta and Gate work in projects that use nothing else from JoinBud, and so do their commands:
+
+```sh
+joinbud delta explain src/invoice.ts
+joinbud gate validate features.json draft.json
+```
+
+See [`joinbud delta explain`](../delta/devtools.md#joinbud-delta-explain) and [`joinbud gate`](../gate/cli.md).
+
 ## When something is wrong
 
 ```sh

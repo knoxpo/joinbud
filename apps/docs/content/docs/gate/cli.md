@@ -1,10 +1,18 @@
 # Command line
 
-`joinbud-gate` checks, compares and publishes configuration files. This page describes every command, the files it writes and how to use it in continuous integration. It works on files alone, without a server. Use the [control plane](control-plane.md) instead when you need permissions, reviews or an audit log.
+`joinbud gate` checks, compares and publishes configuration files. This page describes every command, the files it writes and how to use it in continuous integration. It works on files alone, without a server. Use the [control plane](control-plane.md) instead when you need permissions, reviews or an audit log.
 
-::pm add -D @joinbud/gate-cli
+It is the Gate component of the [JoinBud CLI](../cli/index.md). Install the CLI once per machine, and Gate in the project:
 
-It needs Node 18.20 or later. Run it with `npx joinbud-gate`, `bunx joinbud-gate` or from a script in `package.json`.
+::pm add -g @joinbud/cli
+
+::pm add @joinbud/gate
+
+The project needs no other JoinBud package. `joinbud gate` runs the commands inside the project's own `@joinbud/gate`, so they follow exactly the rules of the version your application uses. It looks for the package in the current directory and those above it.
+
+The commands need Node 18.20 or later on your `PATH`. Without Node, they run in Bun.
+
+`joinbud gate --help` lists the commands, and `joinbud gate <command> --help` explains the options of one.
 
 ## Files
 
@@ -57,15 +65,15 @@ A `.ts` manifest needs a runtime that loads TypeScript, such as Node 22.18 or la
 ## A first release
 
 ```sh
-joinbud-gate validate features.json draft.json
-joinbud-gate publish features.json draft.json --to live.json --expect 0
+joinbud gate validate features.json draft.json
+joinbud gate publish features.json draft.json --to live.json --expect 0
 
 # Later, after editing draft.json:
-joinbud-gate diff live.json draft.json
-joinbud-gate publish features.json draft.json --to live.json --expect 1
+joinbud gate diff live.json draft.json
+joinbud gate publish features.json draft.json --to live.json --expect 1
 
 # Return to the policies of revision 1, as revision 3:
-joinbud-gate rollback features.json live.json --to-revision 1 --expect 2
+joinbud gate rollback features.json live.json --to-revision 1 --expect 2
 ```
 
 ## Output and exit codes
@@ -87,7 +95,7 @@ Results go to stdout, errors to stderr. With `--json`, which every command takes
 ### validate
 
 ```sh
-joinbud-gate validate <manifest> <config>
+joinbud gate validate <manifest> <config>
 ```
 
 Checks a project configuration against the definitions. Exits with 1 and lists every problem with its path when it is not valid.
@@ -95,7 +103,7 @@ Checks a project configuration against the definitions. Exits with 1 and lists e
 ### explain
 
 ```sh
-joinbud-gate explain <manifest> <config> <feature> --context <file> [--now <ms>]
+joinbud gate explain <manifest> <config> <feature> --context <file> [--now <ms>]
 ```
 
 Shows how one decision is made, step by step, with the bucket of each rollout. Of the context it prints only the time.
@@ -113,7 +121,7 @@ Time: 1780304400000
 ### diff
 
 ```sh
-joinbud-gate diff <old> <new>
+joinbud gate diff <old> <new>
 ```
 
 Lists the features whose policy differs, and warns about rollouts that take a value from people or give them another one. It needs no manifest and does not validate.
@@ -121,7 +129,7 @@ Lists the features whose policy differs, and warns about rollouts that take a va
 ### simulate
 
 ```sh
-joinbud-gate simulate <manifest> <old> <new> --contexts <file> [--now <ms>]
+joinbud gate simulate <manifest> <old> <new> --contexts <file> [--now <ms>]
 ```
 
 Evaluates every feature for a JSON list of contexts with both configurations, and lists the decisions that change. The contexts must name the environment of the configurations.
@@ -129,7 +137,7 @@ Evaluates every feature for a JSON list of contexts with both configurations, an
 ### publish
 
 ```sh
-joinbud-gate publish <manifest> <draft> --to <file> --expect <revision> [--lift-kill-switch <feature>]
+joinbud gate publish <manifest> <draft> --to <file> --expect <revision> [--lift-kill-switch <feature>]
 ```
 
 Validates a draft and puts it into effect in `<file>`. `--expect` is the revision you believe is there, or 0 when the file does not exist. If somebody published in the meantime, the command refuses. The new revision is one higher, whatever the draft says.
@@ -143,7 +151,7 @@ It also refuses a draft that:
 ### rollback
 
 ```sh
-joinbud-gate rollback <manifest> <file> --to-revision <n> --expect <revision>
+joinbud gate rollback <manifest> <file> --to-revision <n> --expect <revision>
 ```
 
 Publishes the policies of an earlier revision as a new one. Only the policies return: the expiry stays that of the current revision. Kill switches in effect now are kept, and those of the old revision do not come back.
@@ -153,7 +161,7 @@ It refuses when the current revision has expired, when the old policies no longe
 ### stale
 
 ```sh
-joinbud-gate stale <manifest> [config] [--now <ms>]
+joinbud gate stale <manifest> [config] [--now <ms>]
 ```
 
 Lists features that are due for review or removal, with their owners and the reasons. With a configuration it also finds policies that no longer decide anything. See [Lifecycle](lifecycle.md).
@@ -161,7 +169,7 @@ Lists features that are due for review or removal, with their owners and the rea
 ### doctor
 
 ```sh
-joinbud-gate doctor
+joinbud gate doctor
 ```
 
 Shows the version of the runtime, whether it loads `.ts` manifests, and whether the current directory can be published to. It tests that with a temporary directory, which it removes. Exits with 1 when publishing would not work.
@@ -169,7 +177,7 @@ Shows the version of the runtime, whether it loads `.ts` manifests, and whether 
 ### generate
 
 ```sh
-joinbud-gate generate <manifest>
+joinbud gate generate <manifest>
 ```
 
 Prints the manifest as canonical JSON: sorted fields and no spaces, so the same definitions always give the same text. Use it to turn a TypeScript manifest into a file for other tools.
@@ -188,12 +196,16 @@ Prints the manifest as canonical JSON: sorted fields and no spaces, so the same 
 
 ## In continuous integration
 
+Add the CLI to the development dependencies, so that every job uses the version in your lockfile:
+
+::pm add -D @joinbud/cli
+
 Check every change to a draft before it is merged. This script fails for an invalid draft, and for a changed rollout that moves people who already have a value:
 
 ```sh
 set -e
-npx joinbud-gate validate features.ts draft.json
-npx joinbud-gate diff live.json draft.json --json > diff.json
+npx joinbud gate validate features.ts draft.json
+npx joinbud gate diff live.json draft.json --json > diff.json
 jq -e '[.changes[].warnings[]] | length == 0' diff.json
 ```
 

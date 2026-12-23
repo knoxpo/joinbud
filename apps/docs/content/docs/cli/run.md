@@ -4,6 +4,7 @@ Open the last native build.
 
 ```sh
 joinbud run [--target native]
+joinbud native run
 ```
 
 ## Flags

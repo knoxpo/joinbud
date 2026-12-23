@@ -1,8 +1,35 @@
 # CLI
 
-The `joinbud` executable is the one command you need for a Joinbud app, web or desktop. It scaffolds projects, runs the development loop, checks framework rules and TypeScript in one pass, builds and verifies production output, packages a deployable server and serves the same diagnostics to your editor. It is a native binary, installed with a second one, `joinbud-compiler`, that the bundler plugins use. It starts the Bun, TypeScript and Vite your app already depends on.
+The `joinbud` executable is the one command line for every JoinBud product. Each product is a component with commands of its own: `joinbud <component> <command>`. For an app, web or desktop, it scaffolds projects, runs the development loop, checks framework rules and TypeScript in one pass, builds and verifies production output, packages a deployable server and serves the same diagnostics to your editor. It is a native binary, installed with a second one, `joinbud-compiler`, that the bundler plugins use. It starts the Bun, TypeScript and Vite your app already depends on.
 
-```layers The commands, in the order you meet them
+```layers joinbud <component> <command>
+# * app | Web and desktop apps. The word app is optional
+- [create, dev, check, test, build, preview, analyze, bench, package, doctor](#commands): joinbud dev is short for joinbud app dev
+# Parts of an app | Used inside a project
+- [routes](routes.md): generate, check, inspect
+- [forms](forms.md): init, add
+- [native](../native/cli.md): dev, check, build, analyze, run, doctor, server build, server run
+- [compute](compute.md): check, inspect, build
+# Products that work alone | In any project, with or without the framework
+- [delta](../delta/devtools.md#joinbud-delta-explain): explain
+- [gate](../gate/cli.md): validate, explain, diff, simulate, publish, rollback, stale, doctor, generate
+```
+
+## Help
+
+Help works at every level, inside a project or not:
+
+```sh
+joinbud --help
+joinbud gate --help
+joinbud gate publish --help
+```
+
+A mistyped name gets a suggestion: `joinbud gate valdate` answers `Did you mean joinbud gate validate?`.
+
+## The commands of an app
+
+```layers In the order you meet them
 # Start | Once for each app
 - [create](create.md): Writes a web or native app into a new directory
 - [doctor](doctor.md): Says what is missing on this machine
@@ -34,24 +61,41 @@ The `joinbud` executable is the one command you need for a Joinbud app, web or d
 
 ## Commands
 
-| Command                                                   | Purpose                                                       |
-| --------------------------------------------------------- | ------------------------------------------------------------- |
-| [`joinbud create`](create.md)                             | Create a new web or native application                        |
-| [`joinbud dev`](dev.md)                                   | Start the development server or the native development loop   |
-| [`joinbud check`](check.md)                               | Generate routes, check framework rules and run TypeScript     |
-| [`joinbud test`, `joinbud bench`](test.md)                | Run the `test` or `bench` script from `package.json`          |
-| [`joinbud routes generate \| check`](routes.md)           | Write or verify the saved route contract                      |
-| [`joinbud forms init \| add`](forms.md)                   | Copy editable Form UI widgets into the app                    |
-| [`joinbud compute check \| inspect \| build`](compute.md) | Check, inspect or link Rust compute crates                    |
-| [`joinbud build`](build.md)                               | Check, then build for production                              |
-| [`joinbud preview`](preview.md)                           | Serve the web production build                                |
-| [`joinbud run`](run.md)                                   | Open the last native build                                    |
-| [`joinbud package --target bun`](package.md)              | Stage a standalone Bun server for the production build        |
-| [`joinbud server build \| run`](server.md)                | Build and run the native HTTP server                          |
-| [`joinbud analyze`](analyze.md)                           | Report production assets, compiler decisions or native checks |
-| [`joinbud doctor`](doctor.md)                             | Diagnose the local toolchain                                  |
-| [`joinbud lsp --stdio`](lsp.md)                           | Run the language server                                       |
-| [`joinbud --version`, `joinbud --help`](version.md)       | Print version information or a usage summary                  |
+| Command                                                               | Purpose                                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [`joinbud create`](create.md)                                         | Create a new web or native application                        |
+| [`joinbud dev`](dev.md)                                               | Start the development server or the native development loop   |
+| [`joinbud check`](check.md)                                           | Generate routes, check framework rules and run TypeScript     |
+| [`joinbud test`, `joinbud bench`](test.md)                            | Run the `test` or `bench` script from `package.json`          |
+| [`joinbud routes generate \| check \| inspect`](routes.md)            | Write or verify the saved route contract                      |
+| [`joinbud forms init \| add`](forms.md)                               | Copy editable Form UI widgets into the app                    |
+| [`joinbud compute check \| inspect \| build`](compute.md)             | Check, inspect or link Rust compute crates                    |
+| [`joinbud build`](build.md)                                           | Check, then build for production                              |
+| [`joinbud preview`](preview.md)                                       | Serve the web production build                                |
+| [`joinbud native <command>`](../native/cli.md)                        | Run a command with the native target                          |
+| [`joinbud delta explain`](../delta/devtools.md#joinbud-delta-explain) | Find mistakes in Delta code                                   |
+| [`joinbud gate <command>`](../gate/cli.md)                            | Check, compare and publish feature flag configurations        |
+| [`joinbud run`](run.md)                                               | Open the last native build                                    |
+| [`joinbud package --target bun`](package.md)                          | Stage a standalone Bun server for the production build        |
+| [`joinbud server build \| run`](server.md)                            | Build and run the native HTTP server                          |
+| [`joinbud analyze`](analyze.md)                                       | Report production assets, compiler decisions or native checks |
+| [`joinbud doctor`](doctor.md)                                         | Diagnose the local toolchain                                  |
+| [`joinbud lsp --stdio`](lsp.md)                                       | Run the language server                                       |
+| [`joinbud --version`, `joinbud --help`](version.md)                   | Print version information or a usage summary                  |
+
+The commands of `app` need no component name: `joinbud build` and `joinbud app build` are the same command. `joinbud run` and `joinbud server` are short for `joinbud native run` and `joinbud native server`.
+
+## Output and exit codes
+
+Results go to stdout and errors to stderr. Commands that take `--json` print one JSON value to stdout.
+
+| Exit code | Meaning                                                          |
+| --------- | ---------------------------------------------------------------- |
+| 0         | Success                                                          |
+| 1         | A check failed, a tool failed or an operation was refused        |
+| 2         | Wrong usage: an unknown command or option, or a missing argument |
+
+`dev` and `preview` hand over to the development server, so its exit code is the result. With `--json`, the commands of `gate` also print their errors as JSON.
 
 ## The application root
 
@@ -69,7 +113,7 @@ An application has a target: `web`, the default, or `native`, a [JoinBud Native]
 
 `entry` is the file that default-exports the app's React component. An optional `nativeModule` names a TypeScript module to compile to Rust; see [Rust modules](../native/rust-modules.md).
 
-`dev`, `build`, `check`, `analyze`, `run`, `doctor` and `lsp` follow the target, and `preview` and `package` refuse a native app, so a native app needs no flag. Pass `--target web` or `--target native` to override `package.json` for one command, and `--entry FILE` or `--native-module <file.ts>` to override the native entry or module. `--native-module` with the web target is an error. `--bundler` applies to the web target only; combining it with the native target is an error. Native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Each command page has a **Native target** section where the behaviour differs.
+`dev`, `build`, `check`, `analyze`, `run`, `doctor` and `lsp` follow the target, and `preview` and `package` refuse a native app, so a native app needs no flag. Pass `--target web` or `--target native` to override `package.json` for one command (`joinbud native dev` is short for `joinbud dev --target native`), and `--entry FILE` or `--native-module <file.ts>` to override the native entry or module. `--native-module` with the web target is an error. `--bundler` applies to the web target only; combining it with the native target is an error. Native commands delegate to the `@joinbud/native` package installed in the app and run it with Node.js 24. Each command page has a **Native target** section where the behaviour differs.
 
 ## Environment variables
 

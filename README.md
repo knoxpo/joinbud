@@ -38,7 +38,7 @@ bun install
 joinbud dev
 ```
 
-`joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine. The CLI's application commands run TypeScript, Vite and tests through Bun, so they need Bun 1.4 or later on your `PATH`.
+`joinbud check`, `joinbud build`, `joinbud test` and `joinbud package` cover the rest of the loop. `joinbud doctor` explains what is missing on a new machine. The other products have components of their own, such as `joinbud gate validate`; `joinbud --help` lists them. The CLI's application commands run TypeScript, Vite and tests through Bun, so they need Bun 1.4 or later on your `PATH`.
 
 To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn or Bun, for example `npm install @joinbud/delta @joinbud/di @joinbud/react`.
 
@@ -62,7 +62,7 @@ To add Joinbud to an existing project, install the packages with npm, pnpm, Yarn
 | `@joinbud/compute`                   | Optional runtime for functions written in Rust: codecs, worker, native process   |
 | `@joinbud/gate`                      | JoinBud Gate: typed feature flags and rollouts for any app, without dependencies |
 | `@joinbud/gate-server`               | Decisions for a page, and an optional control plane with review and audit        |
-| `@joinbud/gate-*`                    | Bindings for frameworks and OpenFeature, an admin console and a command line     |
+| `@joinbud/gate-*`                    | Bindings for frameworks and OpenFeature, and an admin console                    |
 
 ## Editors
 

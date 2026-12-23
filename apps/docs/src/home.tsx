@@ -160,6 +160,9 @@ const commands: Array<[string, string]> = [
   ['analyze', 'Report routes and modules'],
   ['package', 'Bundle a deployable Bun server'],
   ['doctor', 'Explain what this machine is missing'],
+  ['native', 'Desktop apps and HTTP servers'],
+  ['delta', 'Check Delta code'],
+  ['gate', 'Check and publish feature flags'],
   ['lsp', 'Language server over stdio'],
 ];
 
@@ -525,7 +528,7 @@ const deltaLayers: Array<[layer: string, packages: string[], note: string]> = [
 
 /** The Gate packages as layers, the same way. */
 const gateLayers: Array<[layer: string, packages: string[], note: string]> = [
-  ['Tools', ['gate-admin', 'gate-cli'], 'Console and command line'],
+  ['Tools', ['gate-admin'], 'Console; joinbud gate on the command line'],
   ['Server', ['gate-server'], 'Request decisions, control plane'],
   [
     'Bindings',
@@ -698,8 +701,8 @@ const modules: Module[] = [
     id: 'cli',
     name: 'CLI',
     tone: '#38bdf8',
-    tagline: 'One Rust binary, web and native',
-    body: 'One Rust binary scaffolds, develops, builds, tests, analyzes and packages, for the web and for native. It is also the language server your editor talks to.',
+    tagline: 'One command for every product',
+    body: 'One Rust binary scaffolds, develops, builds, tests, analyzes and packages, for the web and for native. Native, Delta, compute and Gate are components of the same command. It is also the language server your editor talks to.',
     terminal: ['joinbud create my-app', 'joinbud dev', 'joinbud build'],
     docs: ['CLI docs', '/docs/cli'],
     panel: (

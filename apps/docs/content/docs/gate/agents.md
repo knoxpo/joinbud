@@ -76,4 +76,4 @@ This page is for coding agents and the people who direct them. JoinBud Gate is a
 
 Test every value of a feature that the code still handles, and the case in which it is unavailable ([Testing](testing.md)). When a value is not what you expect, `scope.explain(key)` lists the steps up to the one that decided. Its result reveals policy, so do not send it to clients.
 
-For configuration files, run `joinbud-gate validate <manifest> <config>` from `@joinbud/gate-cli` on every change, and `joinbud-gate diff <old> <new>` to see which policies differ ([Command line](cli.md)). `joinbud-gate stale <manifest>` names features that are due for review or removal. When a feature is finished, follow [Remove a feature](lifecycle.md#remove-a-feature).
+For configuration files, run `joinbud gate validate <manifest> <config>` on every change, and `joinbud gate diff <old> <new>` to see which policies differ ([Command line](cli.md)). `joinbud gate stale <manifest>` names features that are due for review or removal. When a feature is finished, follow [Remove a feature](lifecycle.md#remove-a-feature).

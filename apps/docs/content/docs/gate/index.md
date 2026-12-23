@@ -70,7 +70,6 @@ Everything except the engine is optional.
 | `@joinbud/gate`             | Define and evaluate features                                           |
 | `@joinbud/gate-server`      | Send decisions from a server to its page, and run a control plane      |
 | `@joinbud/gate-admin`       | Call the control plane from code, or show its console                  |
-| `@joinbud/gate-cli`         | Check, compare and publish configuration files on the command line     |
 | `@joinbud/gate-react`       | Read features in [React](react.md)                                     |
 | `@joinbud/gate-angular`     | Read features in [Angular](angular.md)                                 |
 | `@joinbud/gate-vue`         | Read features in [Vue](vue.md)                                         |

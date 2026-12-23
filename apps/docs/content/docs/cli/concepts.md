@@ -1,6 +1,6 @@
 # Concepts
 
-Four ideas explain what every `joinbud` command does: the application root it runs in, the target it builds for, the one analysis it shares with your editor, and the build receipt that later commands trust.
+The command line is composed of [components](index.md), one for each JoinBud product. Four ideas explain what the commands for an app do: the application root it runs in, the target it builds for, the one analysis it shares with your editor, and the build receipt that later commands trust.
 
 ## The pieces
 
@@ -9,14 +9,16 @@ Four ideas explain what every `joinbud` command does: the application root it ru
 - [Commands](index.md#commands): Finds your app and its target, then starts the right tool
 - [Framework checks](check.md): The Rust analysis is built in and needs no other process
 - [Language server](lsp.md): The same analysis, for your editor
+- [Delta checks](../delta/devtools.md#joinbud-delta-explain): Built in as well
 # Runtimes on your PATH | Not part of the app
 - Bun: Runs Vite, TypeScript and the Bun bundler
-- Node.js 24: Runs @joinbud/native
+- Node.js: Runs @joinbud/native (24 or later) and the commands of @joinbud/gate
 # Your app's own tools | The versions in its node_modules
 - [Vite](../vite.md): Runs dev and build unless you choose Bun
 - TypeScript: Checks types for joinbud check
 - [@joinbud/bun](../bun.md): Bundles with Bun in place of Vite
 - [@joinbud/native](../native/index.md): Builds and runs desktop apps
+- [@joinbud/gate](../gate/cli.md): Runs joinbud gate with the rules your app uses
 # joinbud-compiler | A second native executable
 - [Started by the bundler plugin](../compiler.md): The same analysis, one process for the whole build
 # Output | What later commands read

@@ -22,7 +22,7 @@ Start with the first step that is enough. The definitions and the code that read
 
 ::example gate-self-hosting#file
 
-The file is reviewed and versioned like the rest of your code. Check it in continuous integration with [`joinbud-gate validate`](cli.md#validate). A server that reads the file at its start needs a restart to see a change.
+The file is reviewed and versioned like the rest of your code. Check it in continuous integration with [`joinbud gate validate`](cli.md#validate). A server that reads the file at its start needs a restart to see a change.
 
 ## Step 2: your own endpoint
 
@@ -36,7 +36,7 @@ The [HTTP provider](providers.md) follows it in browsers and in other servers. I
 
 ::example gate-self-hosting#client
 
-- **Raise `revision` with every change.** A client that already has a revision ignores another document with the same number. [`joinbud-gate publish`](cli.md#publish) does this for you and keeps the earlier revisions.
+- **Raise `revision` with every change.** A client that already has a revision ignores another document with the same number. [`joinbud gate publish`](cli.md#publish) does this for you and keeps the earlier revisions.
 - **Give the request a timeout,** as above. Nothing is retried while a load is under way.
 - **Servers may load the complete document,** but not from a public address.
 
