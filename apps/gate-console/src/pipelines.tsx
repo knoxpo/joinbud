@@ -576,9 +576,7 @@ function PipelinesOf({ project }: { project: Project }) {
                         </Badge>
                         <Badge variant="outline">{release.pipeline}</Badge>
                       </p>
-                      {release.status === 'stopped' && (
-                        <p className="text-sm">{sayWhy(release)}</p>
-                      )}
+                      {release.status === 'stopped' && <p className="text-sm">{sayWhy(release)}</p>}
                       <Muted>
                         Started by {release.by}, ended {time(release.endedMs ?? release.startedMs)}
                       </Muted>
