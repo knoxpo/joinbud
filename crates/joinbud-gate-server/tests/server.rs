@@ -338,6 +338,28 @@ fn failed_sign_ins_are_limited() {
 }
 
 #[test]
+fn many_addresses_do_not_lift_a_limit() {
+    let gate = Gate::new();
+    let nobody = Caller::default();
+    // Without a password there is no hash to compute, so this is fast.
+    let guess = |n: u32| {
+        let from = |call: &mut Call<'_>| call.address = IpAddr::from(n.to_be_bytes());
+        let body = json!({ "code": "guess", "password": "short" });
+        gate.send(&nobody, "POST /link", &body, from).reply.status
+    };
+    for _ in 0..5 {
+        assert_eq!(guess(1), 422);
+    }
+    assert_eq!(guess(1), 429);
+    (2..20_000).for_each(|n| {
+        guess(n);
+    });
+    assert_eq!((guess(1), guess(70_000)), (429, 429));
+    gate.wait(5 * 60_000);
+    assert_eq!((guess(1), guess(70_000)), (422, 422));
+}
+
+#[test]
 fn a_new_password_ends_other_sessions() {
     let gate = Gate::new();
     let admin = gate.admin();

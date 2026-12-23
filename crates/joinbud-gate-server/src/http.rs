@@ -19,7 +19,7 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 const WINDOW: u64 = 5 * 60_000;
 const PER_ACCOUNT: u32 = 5;
 const PER_ADDRESS: u32 = 30;
-const MAX_COUNTERS: usize = 10_000;
+const MAX_COUNTERS: usize = 40_000;
 
 const PAGE_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
     connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; \
@@ -100,7 +100,7 @@ fn text<'a>(body: &'a Value, name: &str) -> &'a str {
 fn network(address: IpAddr) -> String {
     match address.to_canonical() {
         IpAddr::V4(address) => address.to_string(),
-        IpAddr::V6(address) => format!("{:x?}", &address.segments()[..4]),
+        IpAddr::V6(address) => format!("{:x?}", &address.octets()[..7]),
     }
 }
 
@@ -140,9 +140,9 @@ impl Server {
         if attempts.len() >= MAX_COUNTERS {
             attempts.retain(|_, (_, since)| *since + WINDOW > call.request.now);
         }
-        if attempts.len() >= MAX_COUNTERS {
-            // Whoever fills the map must not get rid of a limit that was reached.
-            attempts.retain(|_, (count, _)| *count >= PER_ACCOUNT);
+        if attempts.len() >= MAX_COUNTERS && !attempts.contains_key(&keys[1]) {
+            // Forgetting a counter would lift a limit, so newcomers wait until some expire.
+            return refuse("too-many-attempts");
         }
         for (key, limit) in keys.iter().zip([PER_ADDRESS, PER_ACCOUNT]) {
             let counter = attempts.entry(key.clone()).or_insert((0, call.request.now));
