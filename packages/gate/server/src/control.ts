@@ -1102,7 +1102,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         // The segments that the draft keeps may be older than the content it is based on from now
         // on. Whoever does not say which ones they want would undo what others published.
         if (
-          segments === undefined &&
+          (segments === undefined || segments === null) &&
           old.base !== base &&
           canonicalJson(old.segments ?? {}) !== canonicalJson(current?.segments ?? {})
         )

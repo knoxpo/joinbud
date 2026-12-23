@@ -415,9 +415,10 @@ describe('A-13: rules that a review found broken', () => {
     const newer = await run.control.createDraft(ann, scope, on, 0, undefined, segments);
     await run.control.approve(bob, scope, newer.id, newer.digest);
     await run.control.publish(ann, scope, newer.id, 0, 'r');
-    const update = (given?: object) =>
+    const update = (given?: object | null) =>
       code(run.control.updateDraft(ann, scope, id, digest, on, 1, undefined, given));
-    expect([await update(), await update(segments)]).toEqual(['conflict', 'ok']);
+    const answers = [await update(), await update(null), await update(segments)];
+    expect(answers).toEqual(['conflict', 'conflict', 'ok']);
   });
   test('only the content the publisher saw is published', async () => {
     const run = setup();
