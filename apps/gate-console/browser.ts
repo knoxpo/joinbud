@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type BrowserContext, chromium, type Page } from 'playwright-core';
+import { type BrowserContext, chromium, type Locator, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 
 const repository = join(import.meta.dir, '../..');
@@ -61,7 +61,8 @@ async function look(page: Page, name: string) {
     [{ width: 375, height: 812 }, 'dark'],
   ] as const) {
     await page.setViewportSize(size);
-    await page.emulateMedia({ colorScheme: scheme });
+    // Without motion, so that no picture shows a colour halfway.
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const wide = await page.evaluate(() => {
       const limit = document.documentElement.clientWidth;
       return document.documentElement.scrollWidth <= limit
@@ -72,18 +73,21 @@ async function look(page: Page, name: string) {
     });
     assert.deepEqual(wide, [], `${name} fits ${size.width} pixels`);
     const unnamed = await page.evaluate(() =>
-      [...document.querySelectorAll('input, select, textarea')]
+      [...document.querySelectorAll('input:not([aria-hidden]), textarea, [role=combobox]')]
         .filter((input) => !(input as HTMLInputElement).labels?.length)
         .map((input) => input.outerHTML),
     );
     assert.deepEqual(unnamed, [], `${name} names its inputs`);
     if (process.env.GATE_SCREENSHOTS) {
       const file = `${String(pictures).padStart(2, '0')}-${name}-${size.width}.png`;
-      await page.screenshot({ path: join(process.env.GATE_SCREENSHOTS, file), fullPage: true });
+      // Chrome repeats the top of tall pages when it takes them in one picture of a small window.
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({ width: size.width, height: Math.max(height, size.height) });
+      await page.screenshot({ path: join(process.env.GATE_SCREENSHOTS, file) });
     }
   }
   await page.setViewportSize({ width, height });
-  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
 }
 
 async function open(context: BrowserContext, address: string) {
@@ -101,6 +105,17 @@ async function open(context: BrowserContext, address: string) {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
 const main = (page: Page) => page.getByRole('main');
+/** Choose an option of a select by what they show. */
+async function choose(
+  page: Page,
+  label: string,
+  option: string | RegExp,
+  within: Page | Locator = page,
+) {
+  await within.getByLabel(label, { exact: true }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+  await page.getByRole('listbox').waitFor({ state: 'detached' });
+}
 const title = (page: Page, name: string) =>
   page.getByRole('heading', { name, level: 1, exact: true }).waitFor();
 /** Press a button that asks for a reason, give one, and wait until that is done. */
@@ -110,6 +125,7 @@ async function decide(page: Page, name: string, reason?: string) {
     .click();
   const dialog = page.getByRole('dialog');
   if (reason) await dialog.getByRole('textbox', { name: /^(Reason|Note)/ }).fill(reason);
+  if (name === 'Publish') await look(page, 'dialog');
   await dialog.getByRole('button', { name, exact: true }).click();
   await dialog.waitFor({ state: 'detached' });
 }
@@ -181,7 +197,7 @@ try {
   await ann.getByLabel('Key').fill('checkout.express');
   await ann.getByLabel('Description').fill('One page instead of three');
   await ann.getByLabel('Owner').fill('payments');
-  await ann.getByLabel('Tenants', { exact: true }).selectOption('restrict');
+  await choose(ann, 'Tenants', 'may deny it to their users');
   await look(ann, 'new-feature');
   await button(ann, 'Create feature').click();
   await link(ann, 'checkout.express').waitFor();
@@ -189,7 +205,7 @@ try {
   // A key, and the sample application with it.
   await link(ann, 'API keys').click();
   await ann.getByLabel('Name', { exact: true }).fill('sample');
-  await ann.getByLabel('Environment').selectOption('production');
+  await choose(ann, 'Environment', 'production');
   await button(ann, 'Create key').click();
   const key = await ann.getByLabel('Key. It is shown only now').inputValue();
   const url = await ann.getByLabel('Address of the configuration').inputValue();
@@ -208,10 +224,17 @@ try {
   const invitation = await ann.getByLabel(/^Link for ben/).inputValue();
   await ann.getByText('Manage ben').click();
   const benItem = ann.getByRole('listitem').filter({ hasText: 'Manage ben' });
-  await benItem.getByLabel('Role', { exact: true }).selectOption('reviewer');
+  await choose(ann, 'Role', /^Reviewer/, benItem);
   await benItem.getByRole('button', { name: 'Give role' }).click();
   await benItem.getByText('Reviewer in shop, all environments').waitFor();
+  await ann.getByRole('checkbox', { name: 'Administrator' }).waitFor();
   await look(ann, 'people');
+  await ann.setViewportSize({ width: 375, height: 812 });
+  await button(ann, 'Menu').click();
+  await ann.getByRole('dialog').getByRole('link', { name: 'Journal' }).click();
+  await title(ann, 'Journal of the server');
+  await ann.getByRole('dialog').waitFor({ state: 'detached' });
+  await ann.setViewportSize({ width: 1280, height: 900 });
   const second = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const ben = await open(second, invitation);
   await title(ben, 'Choose a password');
@@ -313,10 +336,10 @@ try {
   await follows(`Revision 4: ${half} of 50 customers`);
 
   // A tenant denies the feature to its own users.
-  await ann.getByLabel('Tenant').selectOption('acme');
+  await choose(ann, 'Tenant', 'acme');
   await title(ann, 'Features in acme');
   await link(ann, 'checkout.express').click();
-  await ann.getByLabel('Who gets what').selectOption('deny');
+  await choose(ann, 'Who gets what', 'Nobody in this tenant has it');
   await button(ann, 'Save as a draft').click();
   await ann.getByText('Denied to this tenant').waitFor();
   await look(ann, 'tenant-draft');
@@ -338,7 +361,7 @@ try {
   for (const feature of ['checkout.express', 'search.new']) {
     await scopePage(ann, 'development');
     await link(ann, feature).click();
-    await ann.getByLabel('Who gets what').selectOption('assign');
+    await choose(ann, 'Who gets what', 'Everyone gets the same value');
     await button(ann, 'Save as a draft').click();
     await ann.getByText('Everyone gets on').waitFor();
     drafts.push(ann.url());

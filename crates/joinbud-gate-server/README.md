@@ -8,7 +8,7 @@ console. The guide is `apps/docs/content/docs/gate/self-hosting.md`, and
 cargo run -p joinbud-gate-server -- serve
 ```
 
-The console is `apps/gate-console`. Build it first with `bun run build:gate-console`.
+The console is `apps/gate-console`, and its components are in `packages/ui`. Build it first with `bun run build:gate-console`.
 Without it, the program shows a page that says so. Set `JOINBUD_GATE_CONSOLE=required` to make
 such a build fail.
 

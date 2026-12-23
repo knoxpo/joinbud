@@ -1,124 +1,27 @@
-import type { FormActions, FormNode } from '@joinbud/forms';
-import {
-  checkboxInput,
-  handleSubmit,
-  selectInput,
-  useField,
-  useTextInput,
-} from '@joinbud/forms/react';
+import type { FormActions } from '@joinbud/forms';
+import { handleSubmit } from '@joinbud/forms/react';
 import { useSignalValue } from '@joinbud/react';
+import { Alert, AlertDescription } from '@joinbud/ui/alert';
+import { Button } from '@joinbud/ui/button';
 import {
-  type ReactNode,
-  type SubmitEvent,
-  type TextareaHTMLAttributes,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+} from '@joinbud/ui/dialog';
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@joinbud/ui/empty';
+import { FieldGroup } from '@joinbud/ui/field';
+import { LabelledField } from '@joinbud/ui/form-fields';
+import { Input } from '@joinbud/ui/input';
+import { Actions, Muted } from '@joinbud/ui/page';
+import { cn } from '@joinbud/ui/utils';
+import { CircleAlertIcon } from 'lucide-react';
+import { type ReactNode, type SubmitEvent, useEffect, useId, useState } from 'react';
 import type { Loaded } from './api.ts';
 import { InputError } from './policy.ts';
 import { explain, sayIssue } from './words.ts';
-
-interface FieldProps<T> {
-  readonly node: FormNode<T>;
-  readonly label: string;
-  readonly hint?: ReactNode;
-}
-
-function Frame({
-  binding,
-  label,
-  hint,
-  children,
-}: Omit<FieldProps<unknown>, 'node'> & {
-  binding: { control: { id: string }; errorId: string; messages: readonly string[] };
-  children: ReactNode;
-}) {
-  return (
-    <div className="field">
-      <label htmlFor={binding.control.id}>{label}</label>
-      {children}
-      {hint && <p className="hint">{hint}</p>}
-      {binding.messages.length > 0 && (
-        <p id={binding.errorId} className="error">
-          {binding.messages.join(' ')}
-        </p>
-      )}
-    </div>
-  );
-}
-
-export function Text({
-  node,
-  label,
-  hint,
-  type = 'text',
-  ...rest
-}: FieldProps<string> & {
-  type?: 'text' | 'password' | 'datetime-local' | 'date';
-  autoComplete?: string;
-  inputMode?: 'decimal';
-  list?: string;
-}) {
-  const binding = useField(node);
-  const input = useTextInput(binding);
-  return (
-    <Frame binding={binding} label={label} hint={hint}>
-      <input
-        spellCheck={false}
-        {...input}
-        {...rest}
-        type={type}
-        {...(type === 'datetime-local' ? { step: 1 } : {})}
-      />
-    </Frame>
-  );
-}
-
-export function Area({ node, label, hint, rows = 4 }: FieldProps<string> & { rows?: number }) {
-  const binding = useField(node);
-  const { type: _, ...input } = useTextInput(binding);
-  return (
-    <Frame binding={binding} label={label} hint={hint}>
-      <textarea
-        spellCheck={false}
-        rows={rows}
-        {...(input as unknown as TextareaHTMLAttributes<HTMLTextAreaElement>)}
-      />
-    </Frame>
-  );
-}
-
-export type Options = readonly (string | readonly [value: string, label: string])[];
-export function Select({ node, label, hint, options }: FieldProps<string> & { options: Options }) {
-  const binding = useField(node);
-  return (
-    <Frame binding={binding} label={label} hint={hint}>
-      <select {...selectInput(binding)}>
-        {options.map((option) => {
-          const [value, text] = typeof option === 'string' ? [option, option] : option;
-          return (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          );
-        })}
-      </select>
-    </Frame>
-  );
-}
-
-export function Check({ node, label, hint }: FieldProps<boolean>) {
-  const binding = useField(node);
-  return (
-    <div className="check">
-      <input {...checkboxInput(binding)} />
-      <label htmlFor={binding.control.id}>{label}</label>
-      {hint && <p className="hint">{hint}</p>}
-    </div>
-  );
-}
 
 /** Keeps a form alive for as long as the component is shown. */
 export function useForm<F extends Pick<FormActions<unknown>, 'activate' | 'deactivate'>>(
@@ -158,20 +61,52 @@ export function need(input: object, ...names: string[]) {
       throw new InputError([name], 'Fill this in.');
 }
 
+/** The link of a row that names it. */
+export const nameLink = 'font-medium underline-offset-4 hover:underline';
+
+/** What a list shows instead of entries. */
+export const Nothing = ({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+}) => (
+  <Empty className="border">
+    <EmptyHeader>
+      <EmptyMedia variant="icon">{icon}</EmptyMedia>
+      <EmptyTitle>{title}</EmptyTitle>
+      <EmptyDescription className="flex flex-col gap-2">{children}</EmptyDescription>
+    </EmptyHeader>
+  </Empty>
+);
+
+/** Something that went wrong, or needs attention. */
+export const Warn = ({ children }: { children: ReactNode }) => (
+  <Alert variant="destructive" className="border-destructive/30 bg-destructive-muted">
+    <CircleAlertIcon />
+    <AlertDescription className="flex flex-col gap-1">{children}</AlertDescription>
+  </Alert>
+);
+
+export const Issues = ({ issues }: { issues: readonly Parameters<typeof sayIssue>[0][] }) => (
+  <ul className="ml-4 list-disc">
+    {issues.map((issue) => (
+      <li key={sayIssue(issue)}>{sayIssue(issue)}</li>
+    ))}
+  </ul>
+);
+
 export function Problem({ error }: { error: unknown }) {
   if (!error) return null;
   const { text, issues } = explain(error);
   return (
-    <div role="alert" className="problem">
+    <Warn>
       <p>{text}</p>
-      {issues.length > 0 && (
-        <ul>
-          {issues.map((issue) => (
-            <li key={sayIssue(issue)}>{sayIssue(issue)}</li>
-          ))}
-        </ul>
-      )}
-    </div>
+      {issues.length > 0 && <Issues issues={issues} />}
+    </Warn>
   );
 }
 
@@ -193,7 +128,7 @@ export function useAction() {
       setBusy(false);
     }
   };
-  return { busy, error, run };
+  return { busy, error, run, clear: () => setError(undefined) };
 }
 
 export function Form<O>({
@@ -201,26 +136,25 @@ export function Form<O>({
   save,
   submit,
   children,
-  after,
 }: {
   model: FormActions<O>;
   save: (value: O) => Promise<unknown>;
   submit: string;
   children: ReactNode;
-  after?: ReactNode;
 }) {
   const { error, run } = useAction();
   const busy = useSignalValue(model.submitting);
   return (
     <form noValidate onSubmit={handleSubmit(model, (value) => run(() => save(value)))}>
-      {children}
-      <Problem error={error} />
-      <div className="actions">
-        <button type="submit" className="primary" disabled={busy}>
-          {submit}
-        </button>
-        {after}
-      </div>
+      <FieldGroup>
+        {children}
+        <Problem error={error} />
+        <Actions>
+          <Button type="submit" disabled={busy}>
+            {submit}
+          </Button>
+        </Actions>
+      </FieldGroup>
     </form>
   );
 }
@@ -232,7 +166,7 @@ export function Ask({
   children,
   reason = 'Reason',
   optional = false,
-  tone,
+  tone = 'outline',
   extra,
   act,
 }: {
@@ -243,59 +177,52 @@ export function Ask({
   /** Label of the text, or null for none. */
   reason?: string | null;
   optional?: boolean;
-  tone?: 'primary' | 'danger';
+  tone?: 'default' | 'outline' | 'destructive';
   /** One more input, such as a time. */
   extra?: ReactNode;
   act: (reason: string, form: FormData) => Promise<unknown>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const { busy, error, run } = useAction();
+  const { busy, error, run, clear } = useAction();
   const id = useId();
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
-  // The event of closing comes later, and the button may be pressed again before it.
-  const show = () => (open ? dialog.current?.showModal() : setOpen(true));
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    if (await run(() => act(String(data.get('reason') ?? ''), data))) dialog.current?.close();
+    if (await run(() => act(String(data.get('reason') ?? ''), data))) setOpen(false);
   };
   return (
-    <>
-      <button type="button" className={tone} onClick={show}>
-        {label}
-      </button>
-      {open && (
-        <dialog
-          ref={dialog}
-          aria-labelledby={`${id}-title`}
-          onClose={() => setOpen(dialog.current?.open ?? false)}
-        >
-          <form onSubmit={submit}>
-            <h2 id={`${id}-title`}>{title}</h2>
-            {children}
-            {extra}
-            {reason !== null && (
-              <div className="field">
-                <label htmlFor={id}>{optional ? `${reason} (optional)` : reason}</label>
-                <input id={id} name="reason" required={!optional} maxLength={2000} />
-              </div>
-            )}
-            <Problem error={error} />
-            <div className="actions">
-              <button type="submit" className={tone ?? 'primary'} disabled={busy}>
-                {label}
-              </button>
-              <button type="button" onClick={() => dialog.current?.close()}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        </dialog>
-      )}
-    </>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) clear();
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger render={<Button variant={tone} className="w-fit" />}>{label}</DialogTrigger>
+      <DialogContent showCloseButton={false}>
+        <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
+          <DialogTitle>{title}</DialogTitle>
+          <div className="flex flex-col gap-3 text-muted-foreground">{children}</div>
+          {extra}
+          {reason !== null && (
+            <LabelledField id={id} label={optional ? `${reason} (optional)` : reason}>
+              <Input id={id} name="reason" required={!optional} maxLength={2000} />
+            </LabelledField>
+          )}
+          <Problem error={error} />
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            <Button
+              type="submit"
+              variant={tone === 'destructive' ? 'destructive' : 'default'}
+              disabled={busy}
+            >
+              {label}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -311,36 +238,8 @@ export function Show<T>({
   return (
     <>
       <Problem error={error} />
-      {value !== undefined ? children(value) : !error && <p className="quiet">Loading…</p>}
+      {value !== undefined ? children(value) : !error && <Muted>Loading…</Muted>}
     </>
-  );
-}
-
-export function Title({ children, side }: { children: ReactNode; side?: ReactNode }) {
-  return (
-    <header className="title">
-      <h1 tabIndex={-1}>{children}</h1>
-      {side && <div className="actions">{side}</div>}
-    </header>
-  );
-}
-
-export function Section({
-  title,
-  children,
-  hint,
-}: {
-  title: string;
-  hint?: ReactNode;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
-      {hint && <p className="hint">{hint}</p>}
-      {children}
-    </section>
   );
 }
 
@@ -353,48 +252,35 @@ export function Difference({
   after: readonly string[];
 }) {
   const gone = before.filter((line) => !after.includes(line));
+  const line = (text: string, i: number, change?: 'Before' | 'After') => {
+    const Text = change === 'Before' ? 'del' : change === 'After' ? 'ins' : 'span';
+    return (
+      <li
+        key={`${change} ${i}`}
+        className={cn(
+          'flex gap-2 px-3 py-1.5',
+          change === 'Before' && 'bg-destructive-muted',
+          change === 'After' && 'bg-success-muted',
+        )}
+      >
+        {change && (
+          <span
+            className={cn(
+              'w-14 shrink-0 text-xs leading-5 font-medium',
+              change === 'Before' ? 'text-destructive' : 'text-success',
+            )}
+          >
+            {change}:
+          </span>
+        )}
+        <Text className="min-w-0 whitespace-pre-wrap [ins]:no-underline">{text}</Text>
+      </li>
+    );
+  };
   return (
-    <ul className="difference">
-      {gone.map((line) => (
-        <li key={`-${line}`} className="removed">
-          <span className="sign">Before:</span> <del>{line}</del>
-        </li>
-      ))}
-      {after.map((line) =>
-        before.includes(line) ? (
-          <li key={line}>{line}</li>
-        ) : (
-          <li key={line} className="added">
-            <span className="sign">After:</span> <ins>{line}</ins>
-          </li>
-        ),
-      )}
+    <ul className="overflow-hidden rounded-lg border text-sm text-foreground">
+      {gone.map((text, i) => line(text, i, 'Before'))}
+      {after.map((text, i) => line(text, i, before.includes(text) ? undefined : 'After'))}
     </ul>
-  );
-}
-
-/** Text to copy, such as a link that is shown once. */
-export function Copy({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState(false);
-  const id = useId();
-  return (
-    <div className="field copy">
-      <label htmlFor={id}>{label}</label>
-      <div>
-        <input id={id} readOnly value={text} onFocus={(event) => event.currentTarget.select()} />
-        <button
-          type="button"
-          onClick={async () => {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-          }}
-        >
-          Copy
-        </button>
-      </div>
-      <p role="status" className="hint">
-        {copied ? 'Copied.' : ''}
-      </p>
-    </div>
   );
 }

@@ -1,6 +1,23 @@
 // People, keys and the journal of the server.
 import { field, form, group } from '@joinbud/forms';
 import { useInject, useSignalValue } from '@joinbud/react';
+import { Badge } from '@joinbud/ui/badge';
+import { Button } from '@joinbud/ui/button';
+import { Card, CardContent } from '@joinbud/ui/card';
+import { CheckField, LabelledField, SelectField, TextField } from '@joinbud/ui/form-fields';
+import { Input } from '@joinbud/ui/input';
+import {
+  Actions,
+  CopyField,
+  Disclosure,
+  FieldGrid,
+  List,
+  ListItem,
+  Muted,
+  PageHeader,
+  Section,
+} from '@joinbud/ui/page';
+import { KeyRoundIcon } from 'lucide-react';
 import { useState } from 'react';
 import {
   type Grant,
@@ -11,22 +28,7 @@ import {
   Session,
   useLoad,
 } from './api.ts';
-import {
-  Ask,
-  Check,
-  Copy,
-  Form,
-  need,
-  Problem,
-  reading,
-  Section,
-  Select,
-  Show,
-  Text,
-  Title,
-  useAction,
-  useForm,
-} from './kit.tsx';
+import { Ask, Form, Nothing, need, Problem, reading, Show, useAction, useForm } from './kit.tsx';
 import { InputError, time } from './policy.ts';
 import { roleNames, sayAction } from './words.ts';
 
@@ -79,13 +81,13 @@ function GrantInputs({
   const { environments = [], tenants = [] } =
     overview.projects.find(({ name }) => name === project) ?? {};
   return (
-    <div className="grid">
-      <Select
+    <FieldGrid className="grid-cols-1 sm:grid-cols-2">
+      <SelectField
         node={fields.project}
         label="Project"
         options={overview.projects.map(({ name }) => name)}
       />
-      <Select
+      <SelectField
         node={fields.environment}
         label="Environment"
         options={[
@@ -93,17 +95,17 @@ function GrantInputs({
           ...environments.map(({ name }) => name),
         ]}
       />
-      <Select
+      <SelectField
         node={fields.tenant}
         label="Tenant"
         options={[['', 'The project itself'], ['*', 'The project and all tenants'], ...tenants]}
       />
-      <Select
+      <SelectField
         node={fields.role}
         label="Role"
         options={roles.map((role) => [role, roleNames[role] ?? role] as const)}
       />
-    </div>
+    </FieldGrid>
   );
 }
 
@@ -128,19 +130,21 @@ function PersonItem({
       await reload();
     });
   return (
-    <li>
-      <h3>{name}</h3>
-      <p className="facts">
-        {admin && <span>administrator</span>}
-        {disabled && <span className="attention">disabled</span>}
-        {invited && <span>has not signed in yet</span>}
-      </p>
-      <ul className="grants" aria-label={`Roles of ${name}`}>
+    <ListItem>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-medium">{name}</h3>
+        {admin && <Badge>administrator</Badge>}
+        {disabled && <Badge variant="destructive">disabled</Badge>}
+        {invited && <Badge variant="outline">has not signed in yet</Badge>}
+      </div>
+      <ul className="flex flex-col gap-1 text-sm empty:hidden" aria-label={`Roles of ${name}`}>
         {grants.map((grant) => (
-          <li key={sayGrant(grant)}>
-            {sayGrant(grant)}{' '}
-            <button
-              type="button"
+          <li key={sayGrant(grant)} className="flex flex-wrap items-center gap-x-2">
+            {sayGrant(grant)}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
               disabled={busy}
               aria-label={`Take the role ${sayGrant(grant)} from ${name}`}
               onClick={() =>
@@ -151,59 +155,63 @@ function PersonItem({
               }
             >
               Take away
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-      {grants.length === 0 && <p className="quiet">No roles.</p>}
+      {grants.length === 0 && <Muted>No roles.</Muted>}
       <Problem error={error} />
       {link && (
-        <Copy
+        <CopyField
           label={`Link for ${name}. It is shown only now, and works once`}
           text={location.origin + link}
         />
       )}
-      <details>
-        <summary>Manage {name}</summary>
-        {overview.projects.length > 0 && (
-          <Form
-            model={model}
-            submit="Give role"
-            save={async (grant) => {
-              await session.send('POST', `${path}/roles`, grant);
-              await reload();
-            }}
-          >
-            <GrantInputs fields={model.fields} overview={overview} roles={overview.roles} />
-          </Form>
-        )}
-        <div className="actions">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                setLink((await session.send<{ link: string }>('POST', `${path}/link`)).link);
+      <Disclosure title={`Manage ${name}`}>
+        <div className="flex flex-col gap-4 rounded-lg border p-4">
+          {overview.projects.length > 0 && (
+            <Form
+              model={model}
+              submit="Give role"
+              save={async (grant) => {
+                await session.send('POST', `${path}/roles`, grant);
                 await reload();
-              })
-            }
-          >
-            New password link
-          </button>
-          <button type="button" disabled={busy} onClick={() => change({ admin: !admin, disabled })}>
-            {admin ? 'Remove as administrator' : 'Make administrator'}
-          </button>
-          <button
-            type="button"
-            className={disabled ? undefined : 'danger'}
-            disabled={busy}
-            onClick={() => change({ admin, disabled: !disabled })}
-          >
-            {disabled ? 'Enable' : 'Disable'}
-          </button>
+              }}
+            >
+              <GrantInputs fields={model.fields} overview={overview} roles={overview.roles} />
+            </Form>
+          )}
+          <Actions>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  setLink((await session.send<{ link: string }>('POST', `${path}/link`)).link);
+                  await reload();
+                })
+              }
+            >
+              New password link
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => change({ admin: !admin, disabled })}
+            >
+              {admin ? 'Remove as administrator' : 'Make administrator'}
+            </Button>
+            <Button
+              variant={disabled ? 'outline' : 'destructive'}
+              disabled={busy}
+              onClick={() => change({ admin, disabled: !disabled })}
+            >
+              {disabled ? 'Enable' : 'Disable'}
+            </Button>
+          </Actions>
         </div>
-      </details>
-    </li>
+      </Disclosure>
+    </ListItem>
   );
 }
 
@@ -235,7 +243,7 @@ export function People() {
   );
   return (
     <>
-      <Title>People</Title>
+      <PageHeader>People</PageHeader>
       <Section
         title="Add somebody"
         hint="They choose their password with a link that you send them."
@@ -250,15 +258,15 @@ export function People() {
             await loaded.reload();
           }}
         >
-          <Text node={model.fields.name} label="Name" />
-          <Check
+          <TextField node={model.fields.name} label="Name" />
+          <CheckField
             node={model.fields.admin}
             label="Administrator"
             hint="Manages people, keys and projects. Rules still need a role."
           />
         </Form>
         {link && (
-          <Copy
+          <CopyField
             label={`Link for ${link.name}. It is shown only now, and works once`}
             text={location.origin + link.link}
           />
@@ -267,7 +275,7 @@ export function People() {
       <Section title="Accounts">
         <Show loaded={loaded}>
           {({ list, overview }) => (
-            <ul className="log" aria-label="Accounts">
+            <List aria-label="Accounts">
               {list.map((person) => (
                 <PersonItem
                   key={person.name}
@@ -276,7 +284,7 @@ export function People() {
                   reload={loaded.reload}
                 />
               ))}
-            </ul>
+            </List>
           )}
         </Show>
       </Section>
@@ -314,20 +322,18 @@ function NewKey({ overview, reload }: { overview: Overview; reload: () => Promis
           await reload();
         }}
       >
-        <div className="field">
-          <label htmlFor="key-name">Name</label>
-          <input id="key-name" value={name} onChange={(event) => setName(event.target.value)} />
-          <p className="hint">Where it is used, for example web shop.</p>
-        </div>
+        <LabelledField id="key-name" label="Name" hint="Where it is used, for example web shop.">
+          <Input id="key-name" value={name} onChange={(event) => setName(event.target.value)} />
+        </LabelledField>
         <GrantInputs fields={model.fields} overview={overview} roles={overview.keyRoles} isKey />
       </Form>
       {created && (
-        <div role="status">
-          <Copy label="Key. It is shown only now" text={created.key} />
-          <Copy label="Address of the configuration" text={created.url} />
-          <p className="hint">
+        <div role="status" className="flex flex-col gap-4 rounded-lg border p-4">
+          <CopyField label="Key. It is shown only now" text={created.key} />
+          <CopyField label="Address of the configuration" text={created.url} />
+          <Muted>
             Send the key with every request, in the header <code>Authorization: Bearer</code>.
-          </p>
+          </Muted>
         </div>
       )}
     </Section>
@@ -339,32 +345,37 @@ export function Keys() {
   const loaded = useAdmin<readonly Key[]>('/admin/keys');
   return (
     <>
-      <Title>API keys</Title>
+      <PageHeader>API keys</PageHeader>
       <Show loaded={loaded}>
         {({ list, overview }) => (
           <>
             {overview.projects.length ? (
               <NewKey overview={overview} reload={loaded.reload} />
             ) : (
-              <p className="empty">Create a project first.</p>
+              <Nothing icon={<KeyRoundIcon />} title="No projects">
+                Create a project first.
+              </Nothing>
             )}
             <Section title="Keys in use">
-              {list.length === 0 && <p className="quiet">No keys.</p>}
-              <ul className="rows" aria-label="Keys in use">
+              {list.length === 0 && <Muted>No keys.</Muted>}
+              <List aria-label="Keys in use">
                 {list.map(({ id, name, grants, createdBy, createdMs }) => (
-                  <li key={id}>
-                    <div>
-                      <strong>{name}</strong>
+                  <ListItem
+                    key={id}
+                    className="flex-row flex-wrap items-center justify-between gap-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <strong className="font-medium">{name}</strong>
                       <p>{grants.map(sayGrant).join('; ')}</p>
-                      <p className="quiet">
+                      <Muted>
                         by {createdBy}, {time(createdMs)}
-                      </p>
+                      </Muted>
                     </div>
                     <Ask
                       label={`Revoke ${name}`}
                       title={`Revoke ${name}`}
                       reason={null}
-                      tone="danger"
+                      tone="destructive"
                       act={async () => {
                         await session.send('DELETE', `/admin/keys/${encodeURIComponent(id)}`);
                         await loaded.reload();
@@ -375,9 +386,9 @@ export function Keys() {
                         what they have, as long as it is valid.
                       </p>
                     </Ask>
-                  </li>
+                  </ListItem>
                 ))}
-              </ul>
+              </List>
             </Section>
           </>
         )}
@@ -400,33 +411,36 @@ export function Journal() {
   const { busy, error, run } = useAction();
   return (
     <>
-      <Title>Journal of the server</Title>
-      <p className="hint">
-        Accounts, roles, keys, projects and definitions. Changes of rules are in the audit log of
-        each environment.
-      </p>
+      <PageHeader description="Accounts, roles, keys, projects and definitions. Changes of rules are in the audit log of each environment.">
+        Journal of the server
+      </PageHeader>
       <Show loaded={loaded}>
         {(first) => {
           const list = [...first, ...older];
           return (
             <>
-              <ol className="log" aria-label="Journal">
-                {list.map(({ id, actor, action, atMs, detail }) => (
-                  <li key={id}>
-                    <p>
-                      <strong>{actor}</strong> {sayAction(action)}
-                    </p>
-                    <p>{sayDetail(detail)}</p>
-                    <p className="quiet">
-                      <time dateTime={new Date(atMs).toISOString()}>{time(atMs)}</time>
-                    </p>
-                  </li>
-                ))}
-              </ol>
+              <Card>
+                <CardContent>
+                  <List ordered aria-label="Journal">
+                    {list.map(({ id, actor, action, atMs, detail }) => (
+                      <ListItem key={id} className="gap-0.5 text-sm">
+                        <p>
+                          <strong className="font-medium">{actor}</strong> {sayAction(action)}
+                        </p>
+                        <p>{sayDetail(detail)}</p>
+                        <Muted>
+                          <time dateTime={new Date(atMs).toISOString()}>{time(atMs)}</time>
+                        </Muted>
+                      </ListItem>
+                    ))}
+                  </List>
+                </CardContent>
+              </Card>
               <Problem error={error} />
               {first.length >= 100 && !done && (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  className="self-start"
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
@@ -438,7 +452,7 @@ export function Journal() {
                   }
                 >
                   Show older
-                </button>
+                </Button>
               )}
             </>
           );

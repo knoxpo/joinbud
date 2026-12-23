@@ -4,21 +4,25 @@ import type { PolicyMap } from '@joinbud/gate/analysis';
 import type { Draft } from '@joinbud/gate-server/control';
 import { useSignalValue } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
-import { useId } from 'react';
-import { useLoad } from './api.ts';
-import { kinds, Switch, useStale } from './features.tsx';
+import { Badge } from '@joinbud/ui/badge';
+import { Button, buttonVariants } from '@joinbud/ui/button';
+import { Card, CardContent } from '@joinbud/ui/card';
+import { FieldGroup, FieldLegend, FieldSet } from '@joinbud/ui/field';
+import { AreaField, Choice, LabelledField, SelectField, TextField } from '@joinbud/ui/form-fields';
+import { Input } from '@joinbud/ui/input';
 import {
-  Area,
-  Ask,
-  Form,
-  Problem,
-  reading,
+  Actions,
+  Disclosure,
+  Facts,
+  FieldGrid,
+  Muted,
+  PageHeader,
   Section,
-  Select,
-  Text,
-  Title,
-  useForm,
-} from './kit.tsx';
+} from '@joinbud/ui/page';
+import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { useLoad } from './api.ts';
+import { kinds, Rollout, useStale } from './features.tsx';
+import { Ask, Form, Problem, reading, useForm } from './kit.tsx';
 import { navigate } from './navigate.ts';
 import {
   attributeNames,
@@ -92,7 +96,7 @@ function Value({
 }) {
   if (definition.kind === 'boolean')
     return (
-      <Select
+      <SelectField
         node={node}
         label={label}
         options={[
@@ -102,13 +106,15 @@ function Value({
       />
     );
   if (definition.kind === 'variant')
-    return <Select node={node} label={label} options={definition.variants} />;
+    return <SelectField node={node} label={label} options={definition.variants} />;
   if (definition.kind === 'json')
-    return <Area node={node} label={label} hint="JSON that fits the schema of this feature." />;
+    return (
+      <AreaField node={node} label={label} hint="JSON that fits the schema of this feature." />
+    );
   return definition.kind === 'number' ? (
-    <Text node={node} label={label} inputMode="decimal" />
+    <TextField node={node} label={label} inputMode="decimal" />
   ) : (
-    <Text node={node} label={label} />
+    <TextField node={node} label={label} />
   );
 }
 
@@ -119,8 +125,8 @@ function Comparison({ node, remove }: { node: NodeFor<typeof comparison>; remove
   const operator = useSignalValue(op.value);
   const type = manifest.attributes[name];
   return (
-    <div className="comparison">
-      <Select
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] items-end gap-3 rounded-lg bg-muted/50 p-3">
+      <SelectField
         node={negate}
         label="Match"
         options={[
@@ -128,14 +134,14 @@ function Comparison({ node, remove }: { node: NodeFor<typeof comparison>; remove
           ['not', 'if not'],
         ]}
       />
-      <Select
+      <SelectField
         node={attribute}
         label="Attribute"
         options={attributesOf(manifest.attributes).map(
           (key) => [key, attributeNames[key] ?? key] as const,
         )}
       />
-      <Select
+      <SelectField
         node={op}
         label="Comparison"
         options={[...new Set([...operatorsFor(manifest.attributes, name), operator])].map(
@@ -144,7 +150,7 @@ function Comparison({ node, remove }: { node: NodeFor<typeof comparison>; remove
       />
       {operator !== 'exists' &&
         (type === 'boolean' ? (
-          <Select
+          <SelectField
             node={value}
             label="Value"
             options={[
@@ -154,11 +160,15 @@ function Comparison({ node, remove }: { node: NodeFor<typeof comparison>; remove
             ]}
           />
         ) : (
-          <Text node={value} label={operator === 'in' ? 'Values, separated by commas' : 'Value'} />
+          <TextField
+            node={value}
+            label={operator === 'in' ? 'Values, separated by commas' : 'Value'}
+          />
         ))}
-      <button type="button" onClick={remove}>
+      <Button variant="ghost" className="justify-self-start" onClick={remove}>
+        <Trash2Icon />
         Remove condition
-      </button>
+      </Button>
     </div>
   );
 }
@@ -172,10 +182,10 @@ function When({ node, legend }: { node: NodeFor<typeof condition>; legend: strin
       { source: 'user' },
     );
   return (
-    <fieldset>
-      <legend>{legend}</legend>
+    <FieldSet>
+      <FieldLegend variant="label">{legend}</FieldLegend>
       {mode === 'json' ? (
-        <Area
+        <AreaField
           node={node.fields.json}
           label="Condition as JSON"
           hint="This condition is nested, which the inputs cannot show."
@@ -183,7 +193,7 @@ function When({ node, legend }: { node: NodeFor<typeof condition>; legend: strin
       ) : (
         <>
           {items.length > 1 && (
-            <Select
+            <SelectField
               node={node.fields.mode}
               label="Combine"
               options={[
@@ -199,12 +209,13 @@ function When({ node, legend }: { node: NodeFor<typeof condition>; legend: strin
               remove={() => node.fields.items.remove(item.id, { source: 'user' })}
             />
           ))}
-          <button type="button" onClick={add}>
+          <Button variant="outline" size="sm" className="self-start" onClick={add}>
+            <PlusIcon />
             Add condition
-          </button>
+          </Button>
         </>
       )}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -228,14 +239,46 @@ function RuleEditor({
   const count = useSignalValue(rules.controls).length;
   const move = (to: number) => rules.move(index, to, { source: 'user' });
   return (
-    <li className="rule">
-      <fieldset>
-        <legend>
-          Rule {index + 1}: {name}
-        </legend>
-        <Text node={fields.id} label="Name" />
+    <li>
+      <FieldSet className="rounded-lg border p-4">
+        <FieldLegend className="float-left mb-0 flex w-full items-center gap-2">
+          <Badge>Rule {index + 1}</Badge>
+          <span className="min-w-0 flex-1">{name}</span>
+        </FieldLegend>
+        <Actions className="-mt-1 gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Move rule ${index + 1} up`}
+            disabled={index === 0}
+            onClick={() => move(index - 1)}
+          >
+            <ArrowUpIcon />
+            Up
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Move rule ${index + 1} down`}
+            disabled={index === count - 1}
+            onClick={() => move(index + 1)}
+          >
+            <ArrowDownIcon />
+            Down
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Remove rule ${index + 1}`}
+            onClick={() => rules.remove(node.id, { source: 'user' })}
+          >
+            <Trash2Icon />
+            Remove
+          </Button>
+        </Actions>
+        <TextField node={fields.id} label="Name" />
         <When node={fields.when} legend="Who is meant. Without a condition, everyone" />
-        <Select
+        <SelectField
           node={fields.how}
           label="What they get"
           options={[
@@ -245,27 +288,37 @@ function RuleEditor({
           ]}
         />
         {how !== 'split' && (
-          <div className="pair">
+          <FieldGrid>
             <Value definition={definition} node={fields.value} />
-            {how === 'share' && <Text node={fields.percent} label="Percent" inputMode="decimal" />}
-          </div>
+            {how === 'share' && (
+              <TextField node={fields.percent} label="Percent" inputMode="decimal" />
+            )}
+          </FieldGrid>
         )}
         {how === 'split' && (
           <>
             {parts.map((item, i) => (
-              <div className="pair" key={item.id}>
+              <FieldGrid key={item.id} className="items-end">
                 <Value definition={definition} node={item.fields.value} label={`Value ${i + 1}`} />
-                <Text node={item.fields.percent} label={`Percent ${i + 1}`} inputMode="decimal" />
-                <button
-                  type="button"
+                <TextField
+                  node={item.fields.percent}
+                  label={`Percent ${i + 1}`}
+                  inputMode="decimal"
+                />
+                <Button
+                  variant="ghost"
+                  className="justify-self-start"
                   onClick={() => fields.parts.remove(item.id, { source: 'user' })}
                 >
+                  <Trash2Icon />
                   Remove value {i + 1}
-                </button>
-              </div>
+                </Button>
+              </FieldGrid>
             ))}
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start"
               onClick={() =>
                 fields.parts.add(
                   { value: fields.value.value.peek(), percent: '0' },
@@ -273,55 +326,50 @@ function RuleEditor({
                 )
               }
             >
+              <PlusIcon />
               Add value
-            </button>
+            </Button>
           </>
         )}
-        <details>
-          <summary>Time and assignment</summary>
-          <div className="pair">
-            <Text node={fields.start} label="From" type="datetime-local" />
-            <Text node={fields.end} label="Until" type="datetime-local" />
-          </div>
-          {how !== 'value' && (
-            <>
-              <Select
-                node={fields.identity}
-                label="Keep the choice stable for"
-                options={[
-                  ['subjectId', 'each user'],
-                  ['anonymousId', 'each visitor'],
-                  ['tenantId', 'each tenant'],
-                ]}
-              />
-              <Text
-                node={fields.key}
-                label="Name of the assignment"
-                hint={`Decides who is chosen, so a change chooses other people. Without one it is ${feature}.${name}.`}
-              />
-              <div className="pair">
-                <Text
-                  node={fields.holdoutKey}
-                  label="Holdout"
-                  hint="People in it get no rollout that names it."
+        <Disclosure title="Time and assignment">
+          <FieldGroup>
+            <FieldGrid>
+              <TextField node={fields.start} label="From" type="datetime-local" />
+              <TextField node={fields.end} label="Until" type="datetime-local" />
+            </FieldGrid>
+            {how !== 'value' && (
+              <>
+                <SelectField
+                  node={fields.identity}
+                  label="Keep the choice stable for"
+                  options={[
+                    ['subjectId', 'each user'],
+                    ['anonymousId', 'each visitor'],
+                    ['tenantId', 'each tenant'],
+                  ]}
                 />
-                <Text node={fields.holdoutPercent} label="Percent held out" inputMode="decimal" />
-              </div>
-            </>
-          )}
-        </details>
-        <div className="actions">
-          <button type="button" disabled={index === 0} onClick={() => move(index - 1)}>
-            Move rule {index + 1} up
-          </button>
-          <button type="button" disabled={index === count - 1} onClick={() => move(index + 1)}>
-            Move rule {index + 1} down
-          </button>
-          <button type="button" onClick={() => rules.remove(node.id, { source: 'user' })}>
-            Remove rule {index + 1}
-          </button>
-        </div>
-      </fieldset>
+                <TextField
+                  node={fields.key}
+                  label="Name of the assignment"
+                  hint={`Decides who is chosen, so a change chooses other people. Without one it is ${feature}.${name}.`}
+                />
+                <FieldGrid>
+                  <TextField
+                    node={fields.holdoutKey}
+                    label="Holdout"
+                    hint="People in it get no rollout that names it."
+                  />
+                  <TextField
+                    node={fields.holdoutPercent}
+                    label="Percent held out"
+                    inputMode="decimal"
+                  />
+                </FieldGrid>
+              </>
+            )}
+          </FieldGroup>
+        </Disclosure>
+      </FieldSet>
     </li>
   );
 }
@@ -369,16 +417,16 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
         ];
   return (
     <Form model={model} submit={submit} save={save}>
-      <Select node={fields.everyone} label="Who gets what" options={choices} />
+      <SelectField node={fields.everyone} label="Who gets what" options={choices} />
       {same && <Value definition={definition} node={fields.value} />}
       {tenant === undefined && (
         <>
           {same && rules.length > 0 && (
-            <p className="hint">
+            <Muted>
               The rules below are kept, but have no effect while everyone gets one value.
-            </p>
+            </Muted>
           )}
-          <ol className="rules" aria-label="Rules">
+          <ol className="flex flex-col gap-4 empty:hidden" aria-label="Rules">
             {rules.map((node, index) => (
               <RuleEditor
                 key={node.id}
@@ -387,8 +435,9 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
               />
             ))}
           </ol>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            className="self-start"
             onClick={() =>
               fields.rules.add(
                 newRule(
@@ -399,27 +448,29 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
               )
             }
           >
+            <PlusIcon />
             Add rule
-          </button>
-          <p className="hint">The first rule that gives somebody a value wins.</p>
-          <details>
-            <summary>Limits for the whole feature</summary>
-            <When node={fields.eligibility} legend="Only available if" />
-            <When
-              node={fields.entitlement}
-              legend="Needs an entitlement, so an application can offer an upgrade"
-            />
-            <div className="pair">
-              <Text node={fields.start} label="Available from" type="datetime-local" />
-              <Text node={fields.end} label="Available until" type="datetime-local" />
-            </div>
-            <Select
-              node={fields.lifecycle}
-              label="Stage"
-              options={[['', 'As in the definition'], ...stages]}
-              hint="Only a description. It changes no decision."
-            />
-          </details>
+          </Button>
+          <Muted>The first rule that gives somebody a value wins.</Muted>
+          <Disclosure title="Limits for the whole feature">
+            <FieldGroup>
+              <When node={fields.eligibility} legend="Only available if" />
+              <When
+                node={fields.entitlement}
+                legend="Needs an entitlement, so an application can offer an upgrade"
+              />
+              <FieldGrid>
+                <TextField node={fields.start} label="Available from" type="datetime-local" />
+                <TextField node={fields.end} label="Available until" type="datetime-local" />
+              </FieldGrid>
+              <SelectField
+                node={fields.lifecycle}
+                label="Stage"
+                options={[['', 'As in the definition'], ...stages]}
+                hint="Only a description. It changes no decision."
+              />
+            </FieldGroup>
+          </Disclosure>
         </>
       )}
     </Form>
@@ -439,7 +490,7 @@ function JsonEditor({ policy, submit, save }: EditorProps) {
   );
   return (
     <Form model={model} submit={submit} save={save}>
-      <Area
+      <AreaField
         node={model.fields.policy}
         label="Policy as JSON"
         rows={12}
@@ -484,13 +535,12 @@ function KillSwitch({ feature }: { feature: string }) {
           <Ask
             label="Switch off now"
             title={`Switch off ${feature}`}
-            tone="danger"
+            tone="destructive"
             extra={
               tenant === undefined && (
-                <div className="field">
-                  <label htmlFor="until">Until (optional)</label>
-                  <input id="until" name="until" type="datetime-local" />
-                </div>
+                <LabelledField id="until" label="Until (optional)">
+                  <Input id="until" name="until" type="datetime-local" />
+                </LabelledField>
               )
             }
             act={(reason, data) => act(true, reason, readTime(String(data.get('until') ?? ''), []))}
@@ -515,17 +565,16 @@ function PolicySection({
   const { client, content, newest, can, href, manifest } = useScope();
   const { match } = useRoute();
   const draftId = match.queryParamMap.get('draft') ?? undefined;
-  const id = useId();
   const drafts = useLoad(href('drafts'), () => client.drafts());
   if (!can('draft'))
     return (
       <Section title="Rules">
-        <ul>
+        <ul className="flex flex-col gap-1 text-sm">
           {describe(own(content, feature)).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <p className="hint">You can read these rules, but not change them.</p>
+        <Muted>You can read these rules, but not change them.</Muted>
       </Section>
     );
   if (!drafts.value) return <Problem error={drafts.error} />;
@@ -554,28 +603,22 @@ function PolicySection({
   return (
     <Section title="Rules" hint="A change becomes a draft first. Nothing is published yet.">
       {drafts.value.length > 0 && (
-        <div className="field">
-          <label htmlFor={id}>Edit</label>
-          <select
-            id={id}
-            value={draft?.id ?? ''}
-            onChange={(event) =>
-              void navigate(
-                href(
-                  `features/${encodeURIComponent(feature)}`,
-                  event.target.value ? { draft: event.target.value } : {},
-                ),
-              )
-            }
-          >
-            <option value="">What is published, as a new draft</option>
-            {drafts.value.map((one) => (
-              <option key={one.id} value={one.id}>
-                Draft {one.id.slice(0, 8)} by {one.authors.join(', ')}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Choice
+          label="Edit"
+          value={draft?.id ?? ''}
+          onChange={(next) =>
+            void navigate(
+              href(`features/${encodeURIComponent(feature)}`, next ? { draft: next } : {}),
+            )
+          }
+          options={[
+            ['', 'What is published, as a new draft'],
+            ...drafts.value.map(
+              (one) =>
+                [one.id, `Draft ${one.id.slice(0, 8)} by ${one.authors.join(', ')}`] as const,
+            ),
+          ]}
+        />
       )}
       {known ? (
         <Editor key={draft?.digest ?? 'new'} {...props} initial={known} />
@@ -595,8 +638,7 @@ export function Feature() {
   if (!definition)
     return (
       <>
-        <Title>{feature}</Title>
-        <p>This feature has no definition.</p>
+        <PageHeader description="This feature has no definition.">{feature}</PageHeader>
         {Object.hasOwn(kills, feature) && <KillSwitch feature={feature} />}
       </>
     );
@@ -612,82 +654,72 @@ export function Feature() {
   const { group: exclusion } = definition;
   return (
     <>
-      <Title
-        side={
+      <PageHeader
+        description={definition.description}
+        actions={
           defines && (
             <RouterLink
-              className="button"
+              className={buttonVariants({ variant: 'outline' })}
               href={`/p/${encodeURIComponent(project)}/definitions/${encodeURIComponent(feature)}`}
             >
+              <PencilIcon />
               Edit definition
             </RouterLink>
           )
         }
       >
         {feature}
-      </Title>
-      <p>{definition.description}</p>
-      <dl className="facts-list">
-        <div>
-          <dt>Now</dt>
-          <dd>
-            <Switch
-              summary={summarize(
-                definition,
-                own(content, feature),
-                own(kills, feature),
-                Date.now(),
-              )}
-            />
-          </dd>
-        </div>
-        <div>
-          <dt>Kind</dt>
-          <dd>
-            {definition.kind === 'variant'
-              ? definition.variants.join(', ')
-              : kinds[definition.kind]}
-          </dd>
-        </div>
-        <div>
-          <dt>Default</dt>
-          <dd>{say(definition.default)}</dd>
-        </div>
-        <div>
-          <dt>When unavailable</dt>
-          <dd>{say(definition.safeDefault)}</dd>
-        </div>
-        <div>
-          <dt>Seen by</dt>
-          <dd>
-            {definition.visibility === 'client-resolved'
-              ? 'servers and applications of users'
-              : 'servers only'}
-          </dd>
-        </div>
-        {definition.lifecycle && (
-          <div>
-            <dt>Stage</dt>
-            <dd>{definition.lifecycle}</dd>
-          </div>
-        )}
-        {definition.owner && (
-          <div>
-            <dt>Owner</dt>
-            <dd>{definition.owner}</dd>
-          </div>
-        )}
-        {stale && (
-          <div>
-            <dt>Needs attention</dt>
-            <dd>{stale}</dd>
-          </div>
-        )}
-      </dl>
+      </PageHeader>
+      <Card>
+        <CardContent>
+          <Facts
+            facts={[
+              [
+                'Now',
+                <Rollout
+                  key="now"
+                  summary={summarize(
+                    definition,
+                    own(content, feature),
+                    own(kills, feature),
+                    Date.now(),
+                  )}
+                />,
+              ],
+              [
+                'Kind',
+                definition.kind === 'variant'
+                  ? definition.variants.join(', ')
+                  : kinds[definition.kind],
+              ],
+              ['Default', say(definition.default)],
+              ['When unavailable', say(definition.safeDefault)],
+              [
+                'Seen by',
+                definition.visibility === 'client-resolved'
+                  ? 'servers and applications of users'
+                  : 'servers only',
+              ],
+              ...(definition.lifecycle ? [['Stage', definition.lifecycle] as const] : []),
+              ...(definition.owner ? [['Owner', definition.owner] as const] : []),
+              ...(stale
+                ? [
+                    [
+                      'Needs attention',
+                      <span key="stale" className="text-destructive">
+                        {stale}
+                      </span>,
+                    ] as const,
+                  ]
+                : []),
+            ]}
+          />
+        </CardContent>
+      </Card>
       <KillSwitch feature={feature} />
       {(needs.length > 0 || neededBy.length > 0 || exclusion) && (
         <Section title="Dependencies">
-          <ul>
+          <ul className="flex flex-col gap-1 text-sm">
             {needs.map((one) => (
               <li key={one.feature}>
                 Needs {link(one.feature)} to be {say(one.equals)}

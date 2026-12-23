@@ -1,9 +1,15 @@
 import { diffPolicies } from '@joinbud/gate/analysis';
 import type { AuditEntry, Revision } from '@joinbud/gate-server/control';
+import { Badge } from '@joinbud/ui/badge';
+import { Button } from '@joinbud/ui/button';
+import { Card, CardContent } from '@joinbud/ui/card';
+import { Disclosure, List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
+import { Progress } from '@joinbud/ui/progress';
+import { RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useLoad } from './api.ts';
 import { Changes } from './drafts.tsx';
-import { Ask, Problem, Section, Show, Title, useAction } from './kit.tsx';
+import { Ask, Problem, Show, useAction } from './kit.tsx';
 import { time } from './policy.ts';
 import { useScope } from './scope.tsx';
 import { sayAction } from './words.ts';
@@ -17,8 +23,9 @@ function useOlder<T>(more: (last: T) => Promise<readonly T[]>) {
     <>
       <Problem error={error} />
       {last !== undefined && !done && first >= 100 && (
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          className="self-start"
           disabled={busy}
           onClick={() =>
             run(async () => {
@@ -29,7 +36,7 @@ function useOlder<T>(more: (last: T) => Promise<readonly T[]>) {
           }
         >
           Show older
-        </button>
+        </Button>
       )}
     </>
   );
@@ -40,35 +47,39 @@ function Applications() {
   const { client, href } = useScope();
   const loaded = useLoad(href('propagation'), () => client.propagation());
   return (
-    <Section title="Applications">
+    <Section
+      title="Applications"
+      actions={
+        <Button variant="outline" size="sm" onClick={() => void loaded.reload()}>
+          <RefreshCwIcon />
+          Refresh
+        </Button>
+      }
+    >
       <Show loaded={loaded}>
         {({ clients, current, revision, states }) => (
           <>
             {clients === 0 ? (
-              <p className="quiet">
+              <Muted>
                 No application reported lately. Applications only appear here if they send reports.
-              </p>
+              </Muted>
             ) : (
               <>
-                <p>
+                <p className="text-sm">
                   {current} of {clients} have revision {revision}.
                 </p>
-                <meter
+                <Progress
                   aria-label="Applications with the newest revision"
-                  min={0}
                   max={clients}
                   value={current}
                 />
-                <p className="hint">
+                <Muted>
                   {Object.entries(states)
                     .map(([state, count]) => `${count} ${state}`)
                     .join(', ')}
-                </p>
+                </Muted>
               </>
             )}
-            <button type="button" onClick={() => void loaded.reload()}>
-              Refresh
-            </button>
           </>
         )}
       </Show>
@@ -92,7 +103,7 @@ export function History() {
   const { older, button } = useOlder<Revision>(({ revision }) => client.revisions(revision));
   return (
     <>
-      <Title>History of {tenant ?? environment}</Title>
+      <PageHeader>History of {tenant ?? environment}</PageHeader>
       <Applications />
       <Section title="Revisions">
         <Show loaded={loaded}>
@@ -100,36 +111,37 @@ export function History() {
             const list = [...first, ...older];
             return (
               <>
-                {list.length === 0 && <p className="quiet">Nothing was published yet.</p>}
-                <ol className="log" aria-label="Revisions">
+                {list.length === 0 && <Muted>Nothing was published yet.</Muted>}
+                <List ordered aria-label="Revisions">
                   {list.map((revision, i) => {
                     const before = list[i + 1];
                     const complete = before !== undefined || revision.revision === 1;
                     return (
-                      <li key={revision.revision}>
-                        <h3>
+                      <ListItem key={revision.revision}>
+                        <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
                           Revision {revision.revision}
-                          {i === 0 && ' (in effect)'}
+                          {i === 0 && <Badge>in effect</Badge>}
                         </h3>
                         {revision.config.issuedAtMs !== undefined && (
-                          <p className="quiet">{time(revision.config.issuedAtMs)}</p>
+                          <Muted>{time(revision.config.issuedAtMs)}</Muted>
                         )}
                         {sayKills(revision, before).map((line) => (
-                          <p key={line}>{line}</p>
+                          <p key={line} className="text-sm">
+                            {line}
+                          </p>
                         ))}
                         {complete && (
-                          <details>
-                            <summary>Changes</summary>
+                          <Disclosure title="Changes">
                             <Changes
                               changes={diffPolicies(before?.content ?? {}, revision.content)}
                             />
-                          </details>
+                          </Disclosure>
                         )}
                         {i > 0 && can('rollback') && (
                           <Ask
                             label={`Roll back to ${revision.revision}`}
                             title={`Roll back to revision ${revision.revision}`}
-                            tone="danger"
+                            tone="outline"
                             act={async (reason) => {
                               await client.rollback(
                                 revision.revision,
@@ -148,10 +160,10 @@ export function History() {
                             />
                           </Ask>
                         )}
-                      </li>
+                      </ListItem>
                     );
                   })}
-                </ol>
+                </List>
                 {button(list.at(-1), first.length)}
               </>
             );
@@ -196,41 +208,50 @@ export function Audit() {
     });
   return (
     <>
-      <Title
-        side={
+      <PageHeader
+        actions={
           allowed && (
-            <button type="button" disabled={busy} onClick={verify}>
+            <Button variant="outline" disabled={busy} onClick={verify}>
+              <ShieldCheckIcon />
               Verify the log
-            </button>
+            </Button>
           )
         }
       >
         Audit log
-      </Title>
+      </PageHeader>
       {!allowed && <p>You do not have permission to read the audit log.</p>}
       <Problem error={error} />
-      <p role="status" className="hash">
+      <p role="status" className="font-mono text-xs empty:hidden">
         {result}
       </p>
       <Show loaded={loaded}>
         {(first) => (
           <>
-            <ol className="log" aria-label="Audit log">
-              {[...first, ...older].map((entry) => (
-                <li key={entry.seq}>
-                  <p>
-                    <strong>{entry.actor}</strong> {sayEntry(entry)}
-                    {entry.revision && `, revision ${entry.revision}`}
-                    {entry.outcome === 'failed' && <span className="attention"> It failed.</span>}
-                  </p>
-                  {entry.reason && <p>{entry.reason}</p>}
-                  <p className="quiet">
-                    {entry.seq}.{' '}
-                    <time dateTime={new Date(entry.atMs).toISOString()}>{time(entry.atMs)}</time>
-                  </p>
-                </li>
-              ))}
-            </ol>
+            <Card>
+              <CardContent>
+                <List ordered aria-label="Audit log">
+                  {[...first, ...older].map((entry) => (
+                    <ListItem key={entry.seq} className="gap-0.5 text-sm">
+                      <p>
+                        <strong>{entry.actor}</strong> {sayEntry(entry)}
+                        {entry.revision && `, revision ${entry.revision}`}
+                        {entry.outcome === 'failed' && (
+                          <span className="text-destructive"> It failed.</span>
+                        )}
+                      </p>
+                      {entry.reason && <p>{entry.reason}</p>}
+                      <Muted>
+                        {entry.seq}.{' '}
+                        <time dateTime={new Date(entry.atMs).toISOString()}>
+                          {time(entry.atMs)}
+                        </time>
+                      </Muted>
+                    </ListItem>
+                  ))}
+                </List>
+              </CardContent>
+            </Card>
             {button(older.at(-1) ?? first.at(-1), first.length)}
           </>
         )}

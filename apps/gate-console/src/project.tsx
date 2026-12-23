@@ -4,25 +4,45 @@ import type { FeatureDefinition, FeatureManifest } from '@joinbud/gate';
 import { parseManifest } from '@joinbud/gate/schema';
 import { useInject, useSignalValue } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
+import { Badge } from '@joinbud/ui/badge';
+import { Button, buttonVariants } from '@joinbud/ui/button';
+import { Card, CardContent } from '@joinbud/ui/card';
+import { FieldLegend, FieldSet } from '@joinbud/ui/field';
+import {
+  AreaField,
+  CheckField,
+  Choice,
+  LabelledField,
+  SelectField,
+  TextField,
+} from '@joinbud/ui/form-fields';
+import { Input } from '@joinbud/ui/input';
+import {
+  Actions,
+  CopyField,
+  Disclosure,
+  FieldGrid,
+  List,
+  ListItem,
+  Muted,
+  PageHeader,
+  Section,
+} from '@joinbud/ui/page';
+import { FolderIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { type Loaded, Projects, Session, useLoad } from './api.ts';
 import { own, stages } from './feature.tsx';
 import { kinds } from './features.tsx';
 import {
-  Area,
   Ask,
-  Check,
-  Copy,
   Difference,
   Form,
+  Nothing,
+  nameLink,
   need,
   Problem,
   reading,
-  Section,
-  Select,
   Show,
-  Text,
-  Title,
   useAction,
   useForm,
 } from './kit.tsx';
@@ -31,6 +51,8 @@ import { InputError, readJson, readTime, readValue, timeText, valueText } from '
 import { scopeHref } from './scope.tsx';
 
 const text = () => field<string>();
+/** An entry with its actions on the other side. */
+const row = 'flex-row flex-wrap items-center justify-between gap-3';
 const at = (project: string, path = '') => `/p/${encodeURIComponent(project)}${path && `/${path}`}`;
 
 function useProjects() {
@@ -73,14 +95,18 @@ function NewProject({ reload }: { reload: () => Promise<void> }) {
           await navigate(at(value.name));
         }}
       >
-        <div className="pair">
-          <Text node={model.fields.name} label="Name" hint="Used in addresses, for example shop." />
-          <Text
+        <FieldGrid>
+          <TextField
+            node={model.fields.name}
+            label="Name"
+            hint="Used in addresses, for example shop."
+          />
+          <TextField
             node={model.fields.id}
             label="Identifier of the definitions"
             hint="The same as id in defineFeatures. Without one, that is default."
           />
-        </div>
+        </FieldGrid>
       </Form>
     </Section>
   );
@@ -91,37 +117,43 @@ export function Home() {
   const admin = useSignalValue(useInject(Session).user)?.admin;
   return (
     <>
-      <Title>Projects</Title>
+      <PageHeader>Projects</PageHeader>
       <Show loaded={loaded}>
         {({ projects }) => (
           <>
             {projects.length === 0 && (
-              <p className="empty">
+              <Nothing icon={<FolderIcon />} title="No projects">
                 {admin
                   ? 'Create the first project. An application usually has one.'
                   : 'You have no role in a project yet. Ask an administrator for one.'}
-              </p>
+              </Nothing>
             )}
             {projects.length > 0 && (
-              <ul className="rows" aria-label="Projects">
-                {projects.map(({ name, environments }) => (
-                  <li key={name}>
-                    <RouterLink href={at(name)}>{name}</RouterLink>
-                    <ul className="inline" aria-label={`Environments of ${name}`}>
-                      {environments.map((environment) => (
-                        <li key={environment.name}>
-                          <RouterLink
-                            className="button"
-                            href={scopeHref({ project: name, environment: environment.name })}
-                          >
-                            {environment.name}
-                          </RouterLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
+              <Card>
+                <CardContent>
+                  <List aria-label="Projects">
+                    {projects.map(({ name, environments }) => (
+                      <ListItem key={name} className={row}>
+                        <RouterLink className={nameLink} href={at(name)}>
+                          {name}
+                        </RouterLink>
+                        <ul className="flex flex-wrap gap-2" aria-label={`Environments of ${name}`}>
+                          {environments.map((environment) => (
+                            <li key={environment.name}>
+                              <RouterLink
+                                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                href={scopeHref({ project: name, environment: environment.name })}
+                              >
+                                {environment.name}
+                              </RouterLink>
+                            </li>
+                          ))}
+                        </ul>
+                      </ListItem>
+                    ))}
+                  </List>
+                </CardContent>
+              </Card>
             )}
             {admin && <NewProject reload={loaded.reload} />}
           </>
@@ -145,8 +177,7 @@ function NewEnvironment({ project, reload }: { project: string; reload: () => Pr
     }),
   );
   return (
-    <details>
-      <summary>Add an environment</summary>
+    <Disclosure title="Add an environment">
       <Form
         model={model}
         submit="Add environment"
@@ -157,12 +188,12 @@ function NewEnvironment({ project, reload }: { project: string; reload: () => Pr
           model.reset();
         }}
       >
-        <div className="pair">
-          <Text node={model.fields.name} label="Name" />
-          <Text node={model.fields.approvals} label="Approvals" inputMode="decimal" />
-        </div>
+        <FieldGrid>
+          <TextField node={model.fields.name} label="Name" />
+          <TextField node={model.fields.approvals} label="Approvals" inputMode="decimal" />
+        </FieldGrid>
       </Form>
-    </details>
+    </Disclosure>
   );
 }
 
@@ -186,8 +217,7 @@ function NewTenant({ project, reload }: { project: string; reload: () => Promise
     }),
   );
   return (
-    <details>
-      <summary>Add a tenant</summary>
+    <Disclosure title="Add a tenant">
       <Form
         model={model}
         submit="Add tenant"
@@ -201,13 +231,13 @@ function NewTenant({ project, reload }: { project: string; reload: () => Promise
           model.reset();
         }}
       >
-        <Text
+        <TextField
           node={model.fields.name}
           label="Tenant"
           hint="The same text as tenantId in your application."
         />
       </Form>
-    </details>
+    </Disclosure>
   );
 }
 
@@ -219,15 +249,18 @@ export function ProjectPage() {
   const project = loaded.value?.projects.find((one) => one.name === name);
   return (
     <>
-      <Title
-        side={
-          <RouterLink className="button" href={at(name, 'definitions')}>
+      <PageHeader
+        actions={
+          <RouterLink
+            className={buttonVariants({ variant: 'outline' })}
+            href={at(name, 'definitions')}
+          >
             Definitions
           </RouterLink>
         }
       >
         {name}
-      </Title>
+      </PageHeader>
       <Show loaded={loaded}>
         {() =>
           !project ? (
@@ -235,27 +268,31 @@ export function ProjectPage() {
           ) : (
             <>
               <Section title="Environments">
-                <ul className="rows" aria-label="Environments">
+                <List aria-label="Environments">
                   {project.environments.map(({ name: environment, approvals }) => (
-                    <li key={environment}>
-                      <RouterLink href={scopeHref({ project: name, environment })}>
-                        {environment}
-                      </RouterLink>
-                      <p>
-                        {approvals === 0
-                          ? 'Authors publish alone'
-                          : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`}
-                      </p>
+                    <ListItem key={environment} className={row}>
+                      <div>
+                        <RouterLink
+                          className={nameLink}
+                          href={scopeHref({ project: name, environment })}
+                        >
+                          {environment}
+                        </RouterLink>
+                        <Muted>
+                          {approvals === 0
+                            ? 'Authors publish alone'
+                            : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`}
+                        </Muted>
+                      </div>
                       {admin && (
                         <Ask
                           label={`Change ${environment}`}
                           title={`Approvals in ${environment}`}
                           reason={null}
-                          tone="primary"
+                          tone="outline"
                           extra={
-                            <div className="field">
-                              <label htmlFor="approvals">Approvals before publishing</label>
-                              <input
+                            <LabelledField id="approvals" label="Approvals before publishing">
+                              <Input
                                 id="approvals"
                                 name="approvals"
                                 type="number"
@@ -264,7 +301,7 @@ export function ProjectPage() {
                                 required
                                 defaultValue={approvals}
                               />
-                            </div>
+                            </LabelledField>
                           }
                           act={async (_, data) => {
                             const count = readApprovals(String(data.get('approvals')), []);
@@ -276,19 +313,21 @@ export function ProjectPage() {
                           <p>With 0, everybody who may publish can do so without a review.</p>
                         </Ask>
                       )}
-                    </li>
+                    </ListItem>
                   ))}
-                </ul>
+                </List>
                 {admin && <NewEnvironment project={name} reload={loaded.reload} />}
               </Section>
               <Section
                 title="Tenants"
                 hint="A tenant can have its own rules for features that allow it."
               >
-                {project.tenants.length === 0 && <p className="quiet">No tenants.</p>}
-                <ul>
+                {project.tenants.length === 0 && <Muted>No tenants.</Muted>}
+                <ul className="flex flex-wrap gap-2 empty:hidden" aria-label="Tenants">
                   {project.tenants.map((tenant) => (
-                    <li key={tenant}>{tenant}</li>
+                    <li key={tenant}>
+                      <Badge variant="secondary">{tenant}</Badge>
+                    </li>
                   ))}
                 </ul>
                 {admin && <NewTenant project={name} reload={loaded.reload} />}
@@ -317,10 +356,10 @@ function useDefinitions(project: string) {
 }
 
 const Warning = () => (
-  <p className="hint">
+  <Muted>
     An application refuses rules for features that its own build does not know, and keeps its last
     configuration. Release the application with a new feature before you publish rules for it.
-  </p>
+  </Muted>
 );
 
 const lines = (value: object) => JSON.stringify(value, null, 1).split('\n');
@@ -364,9 +403,8 @@ function Import({
       hint="Replaces all definitions with the ones of your application. The command joinbud gate generate prints them."
     >
       <Form model={model} submit="Compare" save={async (value) => setNext(value)}>
-        <div className="field">
-          <label htmlFor="file">File</label>
-          <input
+        <LabelledField id="file" label="File">
+          <Input
             id="file"
             type="file"
             accept=".json,application/json"
@@ -375,31 +413,29 @@ function Import({
               if (file) model.fields.json.setValue(await file.text(), { source: 'user' });
             }}
           />
-        </div>
-        <Area node={model.fields.json} label="Definitions as JSON" rows={6} />
+        </LabelledField>
+        <AreaField node={model.fields.json} label="Definitions as JSON" rows={6} />
       </Form>
       {next && (
-        <div role="status">
+        <div role="status" className="flex flex-col gap-4">
           {changed.length === 0 && <p>The features are the same.</p>}
-          <ul className="changes">
+          <List className="empty:hidden">
             {changed.map((name) => {
               const [old, now] = [own(definitions.features, name), own(next.features, name)];
               return (
-                <li key={name}>
-                  <h3>
+                <ListItem key={name}>
+                  <h3 className="text-sm font-medium">
                     {name} {!old ? 'is new' : !now ? 'is removed' : 'changes'}
                   </h3>
                   {old && now && <Difference before={lines(old)} after={lines(now)} />}
-                </li>
+                </ListItem>
               );
             })}
-          </ul>
+          </List>
           <Warning />
           <Problem error={error} />
-          <div className="actions">
-            <button
-              type="button"
-              className="primary"
+          <Actions>
+            <Button
               disabled={busy}
               onClick={() =>
                 run(async () => {
@@ -410,11 +446,11 @@ function Import({
               }
             >
               Replace the definitions
-            </button>
-            <button type="button" onClick={() => setNext(undefined)}>
+            </Button>
+            <Button variant="outline" onClick={() => setNext(undefined)}>
               Cancel
-            </button>
-          </div>
+            </Button>
+          </Actions>
         </div>
       )}
     </Section>
@@ -448,16 +484,18 @@ function Attributes({
       title="Attributes"
       hint="What your application tells about a user, so that conditions can use it. User, visitor, tenant, environment, channel and capabilities always exist."
     >
-      <ul className="rows" aria-label="Attributes">
+      <List className="empty:hidden" aria-label="Attributes">
         {Object.entries(definitions.attributes).map(([name, type]) => (
-          <li key={name}>
-            <span>{name}</span>
-            <span className="quiet">{attributeTypes[type]}</span>
+          <ListItem key={name} className={row}>
+            <div>
+              <span className="text-sm font-medium">{name}</span>
+              <Muted>{attributeTypes[type]}</Muted>
+            </div>
             <Ask
               label={`Remove ${name}`}
               title={`Remove ${name}`}
               reason={null}
-              tone="danger"
+              tone="destructive"
               act={() => {
                 const { [name]: _, ...rest } = definitions.attributes;
                 return change(rest);
@@ -465,11 +503,10 @@ function Attributes({
             >
               <p>This is refused while a published condition uses it.</p>
             </Ask>
-          </li>
+          </ListItem>
         ))}
-      </ul>
-      <details>
-        <summary>Add an attribute</summary>
+      </List>
+      <Disclosure title="Add an attribute">
         <Form
           model={model}
           submit="Add attribute"
@@ -478,16 +515,16 @@ function Attributes({
             model.reset();
           }}
         >
-          <div className="pair">
-            <Text node={model.fields.name} label="Name" />
-            <Select
+          <FieldGrid>
+            <TextField node={model.fields.name} label="Name" />
+            <SelectField
               node={model.fields.type}
               label="Type"
               options={Object.entries(attributeTypes)}
             />
-          </div>
+          </FieldGrid>
         </Form>
-      </details>
+      </Disclosure>
     </Section>
   );
 }
@@ -504,40 +541,42 @@ export function Definitions() {
   const { loaded, save } = useDefinitions(name);
   return (
     <>
-      <Title
-        side={
+      <PageHeader
+        actions={
           defines && (
-            <RouterLink className="button primary" href={at(name, 'new-feature')}>
+            <RouterLink className={buttonVariants()} href={at(name, 'new-feature')}>
+              <PlusIcon />
               New feature
             </RouterLink>
           )
         }
       >
         Definitions of {name}
-      </Title>
+      </PageHeader>
       <Show loaded={loaded}>
         {(stored) => (
           <>
-            <p>
+            <Muted>
               Identifier: <code>{stored.definitions.id}</code>
-            </p>
+            </Muted>
             <Section title="Features">
-              {Object.keys(stored.definitions.features).length === 0 && (
-                <p className="quiet">No features.</p>
-              )}
-              <ul className="rows" aria-label="Definitions">
+              {Object.keys(stored.definitions.features).length === 0 && <Muted>No features.</Muted>}
+              <List className="empty:hidden" aria-label="Definitions">
                 {Object.entries(stored.definitions.features).map(([key, { kind, description }]) => (
-                  <li key={key}>
-                    <div>
-                      <RouterLink href={at(name, `definitions/${encodeURIComponent(key)}`)}>
+                  <ListItem key={key} className={row}>
+                    <div className="min-w-0">
+                      <RouterLink
+                        className={nameLink}
+                        href={at(name, `definitions/${encodeURIComponent(key)}`)}
+                      >
                         {key}
                       </RouterLink>
-                      <p>{description}</p>
+                      <Muted>{description}</Muted>
                     </div>
-                    <span className="quiet">{kinds[kind]}</span>
-                  </li>
+                    <Badge variant="secondary">{kinds[kind]}</Badge>
+                  </ListItem>
                 ))}
-              </ul>
+              </List>
             </Section>
             {defines && (
               <>
@@ -549,7 +588,7 @@ export function Definitions() {
               title="Use in code"
               hint="The definitions as JSON, for example to load them where the application is built."
             >
-              <Copy label="Definitions" text={JSON.stringify(stored.definitions)} />
+              <CopyField label="Definitions" text={JSON.stringify(stored.definitions)} />
             </Section>
           </>
         )}
@@ -726,7 +765,7 @@ function DefinitionEditor({
   const others = Object.keys(features).filter((key) => key !== feature);
   const value = (name: 'default' | 'safeDefault', label: string, hint: string) =>
     kind === 'boolean' ? (
-      <Select
+      <SelectField
         node={fields[name]}
         label={label}
         hint={hint}
@@ -736,9 +775,9 @@ function DefinitionEditor({
         ]}
       />
     ) : kind === 'json' ? (
-      <Area node={fields[name]} label={label} hint={hint} />
+      <AreaField node={fields[name]} label={label} hint={hint} />
     ) : (
-      <Text node={fields[name]} label={label} hint={hint} />
+      <TextField node={fields[name]} label={label} hint={hint} />
     );
   return (
     <Form
@@ -751,41 +790,40 @@ function DefinitionEditor({
     >
       {feature === undefined && (
         <>
-          <Text
+          <TextField
             node={fields.key}
             label="Key"
             hint="The name in your code, for example checkout.express."
           />
-          <div className="field">
-            <label htmlFor="kind">Kind</label>
-            <select
-              id="kind"
-              value={kind}
-              onChange={(event) => {
-                const next = event.target.value;
-                fields.kind.setValue(next, { source: 'user' });
-                fields.default.setValue(starts[next] ?? '', { source: 'user' });
-                fields.safeDefault.setValue(starts[next] ?? '', { source: 'user' });
-              }}
-            >
-              <option value="boolean">On or off</option>
-              <option value="variant">Named variants</option>
-              <option value="string">Text</option>
-              <option value="number">Number</option>
-              <option value="json">Structured value</option>
-            </select>
-          </div>
+          <Choice
+            label="Kind"
+            value={kind}
+            onChange={(next) => {
+              fields.kind.setValue(next, { source: 'user' });
+              fields.default.setValue(starts[next] ?? '', { source: 'user' });
+              fields.safeDefault.setValue(starts[next] ?? '', { source: 'user' });
+            }}
+            options={[
+              ['boolean', 'On or off'],
+              ['variant', 'Named variants'],
+              ['string', 'Text'],
+              ['number', 'Number'],
+              ['json', 'Structured value'],
+            ]}
+          />
         </>
       )}
-      <Text node={fields.description} label="Description" />
-      {kind === 'variant' && <Text node={fields.variants} label="Variants, separated by commas" />}
-      {kind === 'json' && <Area node={fields.schema} label="Schema" rows={6} />}
-      <div className="pair">
+      <TextField node={fields.description} label="Description" />
+      {kind === 'variant' && (
+        <TextField node={fields.variants} label="Variants, separated by commas" />
+      )}
+      {kind === 'json' && <AreaField node={fields.schema} label="Schema" rows={6} />}
+      <FieldGrid>
         {value('default', 'Default', 'What people get when no rule applies.')}
         {kind !== 'boolean' &&
           value('safeDefault', 'Safe value', 'What people get when the feature is unavailable.')}
-      </div>
-      <Select
+      </FieldGrid>
+      <SelectField
         node={fields.visibility}
         label="Who may see it"
         options={[
@@ -794,14 +832,20 @@ function DefinitionEditor({
           ['server-only', 'Servers only'],
         ]}
       />
-      <div className="pair">
-        <Text node={fields.owner} label="Owner" />
-        <Select node={fields.lifecycle} label="Stage" options={[['', 'Not stated'], ...stages]} />
-        <Text node={fields.review} label="Review on" type="datetime-local" />
-      </div>
-      <fieldset>
-        <legend>Who else may decide</legend>
-        <Select
+      <FieldGrid>
+        <TextField node={fields.owner} label="Owner" />
+        <SelectField
+          node={fields.lifecycle}
+          label="Stage"
+          options={[['', 'Not stated'], ...stages]}
+        />
+        <TextField node={fields.review} label="Review on" type="datetime-local" />
+      </FieldGrid>
+      <FieldSet className="rounded-lg border p-4">
+        <FieldLegend variant="label" className="float-left mb-0">
+          Who else may decide
+        </FieldLegend>
+        <SelectField
           node={fields.tenant}
           label="Tenants"
           options={[
@@ -810,42 +854,49 @@ function DefinitionEditor({
             ['assign', 'may deny it or choose a value'],
           ]}
         />
-        <Check node={fields.user} label="Users may choose it for themselves" />
-        <Check
+        <CheckField node={fields.user} label="Users may choose it for themselves" />
+        <CheckField
           node={fields.server}
           label="Rules may force a value on everyone, whatever tenants choose"
         />
-      </fieldset>
-      <fieldset>
-        <legend>Needs other features</legend>
+      </FieldSet>
+      <FieldSet className="rounded-lg border p-4">
+        <FieldLegend variant="label" className="float-left mb-0">
+          Needs other features
+        </FieldLegend>
         {requires.map((item, i) => (
-          <div className="pair" key={item.id}>
-            <Select
+          <FieldGrid key={item.id} className="items-end">
+            <SelectField
               node={item.fields.feature}
               label={`Feature ${i + 1}`}
               options={[['', 'Choose'], ...others]}
             />
-            <Text
+            <TextField
               node={item.fields.equals}
               label={`Value ${i + 1}`}
               hint="true or false for on or off"
             />
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              className="justify-self-start"
               onClick={() => fields.requires.remove(item.id, { source: 'user' })}
             >
+              <Trash2Icon />
               Remove feature {i + 1}
-            </button>
-          </div>
+            </Button>
+          </FieldGrid>
         ))}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
           disabled={!others.length}
           onClick={() => fields.requires.add({ feature: '', equals: 'true' }, { source: 'user' })}
         >
+          <PlusIcon />
           Add feature
-        </button>
-      </fieldset>
+        </Button>
+      </FieldSet>
       <Warning />
     </Form>
   );
@@ -856,27 +907,31 @@ export function DefinitionPage() {
   const { loaded, save } = useDefinitions(project);
   return (
     <>
-      <Title>{feature ?? 'New feature'}</Title>
+      <PageHeader>{feature ?? 'New feature'}</PageHeader>
       <Show loaded={loaded}>
         {(stored) =>
           feature !== undefined && !own(stored.definitions.features, feature) ? (
             <p>This feature has no definition.</p>
           ) : (
             <>
-              <DefinitionEditor
-                key={stored.digest}
-                project={project}
-                feature={feature}
-                stored={stored}
-                save={save}
-              />
+              <Card>
+                <CardContent>
+                  <DefinitionEditor
+                    key={stored.digest}
+                    project={project}
+                    feature={feature}
+                    stored={stored}
+                    save={save}
+                  />
+                </CardContent>
+              </Card>
               {feature !== undefined && (
                 <Section title="Remove">
                   <Ask
                     label="Remove definition"
                     title={`Remove ${feature}`}
                     reason={null}
-                    tone="danger"
+                    tone="destructive"
                     act={async () => {
                       const { [feature]: _, ...features } = stored.definitions.features;
                       await save({ ...stored.definitions, features }, stored.digest);

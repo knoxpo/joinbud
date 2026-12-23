@@ -1,29 +1,40 @@
 // Signing in, and the links that set a password.
 import { field, form, group } from '@joinbud/forms';
 import { useInject, useSignalValue } from '@joinbud/react';
+import { Card, CardContent, CardHeader } from '@joinbud/ui/card';
+import { TextField } from '@joinbud/ui/form-fields';
+import { PageHeader, Section } from '@joinbud/ui/page';
 import { type ReactNode, useState } from 'react';
 import { Session } from './api.ts';
-import { Form, need, reading, Text, Title, useForm } from './kit.tsx';
+import { Form, need, reading, useForm } from './kit.tsx';
 import { InputError } from './policy.ts';
 
 const text = () => field<string>();
 
-export function Mark() {
+export function Mark({ className = 'w-8' }: { className?: string }) {
   return (
-    <svg className="mark" viewBox="0 0 34 26" aria-hidden="true">
-      <path className="leaf" d="M17 9C15 4 9 2 5 4c2 5 7 7 12 5ZM17 9c2-6 9-8 13-6-2 6-8 8-13 6Z" />
-      <rect x="1" y="9" width="32" height="16" rx="8" />
-      <circle cx="25" cy="17" r="5.5" />
+    <svg className={className} viewBox="0 0 34 26" aria-hidden="true">
+      <path fill="#1f9d6b" d="M17 9C15 4 9 2 5 4c2 5 7 7 12 5ZM17 9c2-6 9-8 13-6-2 6-8 8-13 6Z" />
+      <rect fill="#f59e0b" x="1" y="9" width="32" height="16" rx="8" />
+      <circle fill="#fdf3cf" cx="25" cy="17" r="5.5" />
     </svg>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+export function Entrance({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="card">
-      <Mark />
-      <Title>{title}</Title>
-      {children}
+    <main className="grid min-h-svh place-items-center p-4">
+      <div className="flex w-full max-w-sm flex-col items-center gap-6">
+        <Mark className="w-14" />
+        <Card className="w-full">
+          <CardHeader>
+            <h1 tabIndex={-1} className="text-lg font-semibold outline-none">
+              {title}
+            </h1>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">{children}</CardContent>
+        </Card>
+      </div>
     </main>
   );
 }
@@ -44,29 +55,29 @@ export function SignIn() {
   );
   if (setup)
     return (
-      <Card title="Set up JoinBud Gate">
+      <Entrance title="Set up JoinBud Gate">
         <p>
           There is no administrator yet. The server printed a link when it started. Open that link
           to create one.
         </p>
-      </Card>
+      </Entrance>
     );
   return (
-    <Card title="Sign in">
+    <Entrance title="Sign in">
       <Form
         model={model}
         submit="Sign in"
         save={({ name, password }) => session.signIn(name.trim(), password)}
       >
-        <Text node={model.fields.name} label="Name" autoComplete="username" />
-        <Text
+        <TextField node={model.fields.name} label="Name" autoComplete="username" />
+        <TextField
           node={model.fields.password}
           label="Password"
           type="password"
           autoComplete="current-password"
         />
       </Form>
-    </Card>
+    </Entrance>
   );
 }
 
@@ -91,7 +102,7 @@ export function UseLink({ first, code, done }: { first: boolean; code: string; d
     }),
   );
   return (
-    <Card title={first ? 'Create the first administrator' : 'Choose a password'}>
+    <Entrance title={first ? 'Create the first administrator' : 'Choose a password'}>
       <Form
         model={model}
         submit={first ? 'Create administrator' : 'Save password'}
@@ -100,22 +111,22 @@ export function UseLink({ first, code, done }: { first: boolean; code: string; d
           done();
         }}
       >
-        {first && <Text node={model.fields.name} label="Name" autoComplete="username" />}
-        <Text
+        {first && <TextField node={model.fields.name} label="Name" autoComplete="username" />}
+        <TextField
           node={model.fields.password}
           label="Password"
           type="password"
           autoComplete="new-password"
           hint="At least 12 characters."
         />
-        <Text
+        <TextField
           node={model.fields.again}
           label="Password again"
           type="password"
           autoComplete="new-password"
         />
       </Form>
-    </Card>
+    </Entrance>
   );
 }
 
@@ -137,38 +148,40 @@ export function Account() {
   );
   return (
     <>
-      <Title>{user?.name ?? 'Account'}</Title>
-      <Form
-        model={model}
-        submit="Change password"
-        save={async ({ current, password }) => {
-          setSaved(false);
-          await session.send('POST', '/password', { current, password });
-          model.reset();
-          setSaved(true);
-        }}
-      >
-        <Text
-          node={model.fields.current}
-          label="Current password"
-          type="password"
-          autoComplete="current-password"
-        />
-        <Text
-          node={model.fields.password}
-          label="New password"
-          type="password"
-          autoComplete="new-password"
-          hint="At least 12 characters. Your other sessions end."
-        />
-        <Text
-          node={model.fields.again}
-          label="New password again"
-          type="password"
-          autoComplete="new-password"
-        />
-      </Form>
-      <p role="status">{saved ? 'The password was changed.' : ''}</p>
+      <PageHeader>{user?.name ?? 'Account'}</PageHeader>
+      <Section title="Password">
+        <Form
+          model={model}
+          submit="Change password"
+          save={async ({ current, password }) => {
+            setSaved(false);
+            await session.send('POST', '/password', { current, password });
+            model.reset();
+            setSaved(true);
+          }}
+        >
+          <TextField
+            node={model.fields.current}
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+          />
+          <TextField
+            node={model.fields.password}
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            hint="At least 12 characters. Your other sessions end."
+          />
+          <TextField
+            node={model.fields.again}
+            label="New password again"
+            type="password"
+            autoComplete="new-password"
+          />
+        </Form>
+        <p role="status">{saved ? 'The password was changed.' : ''}</p>
+      </Section>
     </>
   );
 }

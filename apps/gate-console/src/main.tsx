@@ -7,9 +7,32 @@ import {
   createRouteMatcher,
   defineRoutes,
 } from '@joinbud/router';
+import { CSPProvider } from '@joinbud/ui/csp';
+import { PageHeader } from '@joinbud/ui/page';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuSub,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@joinbud/ui/sidebar';
+import {
+  CircleUserIcon,
+  FolderIcon,
+  KeyRoundIcon,
+  LayoutGridIcon,
+  LogOutIcon,
+  ScrollTextIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Account, Mark, SignIn, UseLink } from './access.tsx';
+import { Account, Entrance, Mark, SignIn, UseLink } from './access.tsx';
 import { Projects, Session } from './api.ts';
 import { DraftPage, Drafts } from './drafts.tsx';
 import { Feature } from './feature.tsx';
@@ -26,104 +49,114 @@ function Navigation() {
   const user = useSignalValue(session.user);
   const overview = useSignalValue(useInject(Projects).value);
   return (
-    <nav aria-label="Main">
-      <ul>
-        <li>
-          <RouterLink href="/">Projects</RouterLink>
-          <ul>
-            {overview?.projects.map(({ name, environments }) => (
-              <li key={name}>
-                <RouterLink href={`/p/${encodeURIComponent(name)}`}>{name}</RouterLink>
-                <ul>
-                  {environments.map((environment) => (
-                    <li key={environment.name}>
+    <>
+      <SidebarHeader>
+        <Brand />
+      </SidebarHeader>
+      <SidebarContent aria-label="Main">
+        <SidebarMenu>
+          <SidebarMenuButton render={<RouterLink href="/" />}>
+            <LayoutGridIcon />
+            Projects
+          </SidebarMenuButton>
+        </SidebarMenu>
+        {overview?.projects.map(({ name, environments }) => (
+          <SidebarMenu key={name}>
+            <SidebarMenuButton render={<RouterLink href={`/p/${encodeURIComponent(name)}`} />}>
+              <FolderIcon />
+              {name}
+            </SidebarMenuButton>
+            <li>
+              <SidebarMenuSub aria-label={`Environments of ${name}`}>
+                {environments.map((environment) => (
+                  <SidebarMenuButton
+                    key={environment.name}
+                    render={
                       <RouterLink
                         href={scopeHref({ project: name, environment: environment.name })}
-                      >
-                        {environment.name}
-                      </RouterLink>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </li>
+                      />
+                    }
+                  >
+                    {environment.name}
+                  </SidebarMenuButton>
+                ))}
+              </SidebarMenuSub>
+            </li>
+          </SidebarMenu>
+        ))}
         {user?.admin && (
-          <>
-            <li>
-              <RouterLink href="/people">People</RouterLink>
-            </li>
-            <li>
-              <RouterLink href="/keys">API keys</RouterLink>
-            </li>
-            <li>
-              <RouterLink href="/journal">Journal</RouterLink>
-            </li>
-          </>
+          <SidebarGroup label="Server">
+            <SidebarMenuButton render={<RouterLink href="/people" />}>
+              <UsersIcon />
+              People
+            </SidebarMenuButton>
+            <SidebarMenuButton render={<RouterLink href="/keys" />}>
+              <KeyRoundIcon />
+              API keys
+            </SidebarMenuButton>
+            <SidebarMenuButton render={<RouterLink href="/journal" />}>
+              <ScrollTextIcon />
+              Journal
+            </SidebarMenuButton>
+          </SidebarGroup>
         )}
-        <li>
-          <RouterLink href="/account">Account of {user?.name}</RouterLink>
-        </li>
-      </ul>
-      <button type="button" onClick={() => void session.signOut()}>
-        Sign out
-      </button>
-    </nav>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuButton render={<RouterLink href="/account" />}>
+            <CircleUserIcon />
+            <span>
+              <span className="sr-only">Account of </span>
+              {user?.name}
+            </span>
+          </SidebarMenuButton>
+          <SidebarMenuButton onClick={() => void session.signOut()}>
+            <LogOutIcon />
+            Sign out
+          </SidebarMenuButton>
+        </SidebarMenu>
+      </SidebarFooter>
+    </>
   );
 }
 
+const Brand = () => (
+  <RouterLink href="/" className="flex items-center gap-2 font-semibold">
+    <Mark /> JoinBud Gate
+  </RouterLink>
+);
+
 function Shell() {
   const projects = useInject(Projects);
-  const [open, setOpen] = useState(false);
   useEffect(() => {
     projects.activate();
     return () => projects.deactivate();
   }, [projects]);
   return (
-    <div className="shell">
-      <a className="skip" href="#main">
+    <SidebarProvider>
+      <a
+        className="sr-only z-50 rounded-lg bg-card px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        href="#main"
+      >
         Skip to content
       </a>
-      <header>
-        <RouterLink href="/" className="brand">
-          <Mark /> JoinBud Gate
-        </RouterLink>
-        <button
-          type="button"
-          className="menu"
-          aria-expanded={open}
-          aria-controls="navigation"
-          onClick={() => setOpen(!open)}
-        >
-          Menu
-        </button>
-        {/* Choosing a page closes the menu of a small screen. */}
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: the links inside are the controls */}
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: links send a click for the keyboard too */}
-        <div
-          id="navigation"
-          className={open ? 'open' : undefined}
-          onClick={(event) => {
-            if (event.target instanceof HTMLAnchorElement) setOpen(false);
-          }}
-        >
-          <Navigation />
-        </div>
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background px-4 md:hidden">
+        <SidebarTrigger className="-ml-2" />
+        <Brand />
       </header>
-      <main id="main" tabIndex={-1}>
-        <RouterOutlet />
+      <Sidebar title="Navigation">
+        <Navigation />
+      </Sidebar>
+      <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
+          <RouterOutlet />
+        </div>
       </main>
-    </div>
+    </SidebarProvider>
   );
 }
 
-const NotFound = () => (
-  <>
-    <h1 tabIndex={-1}>Not found</h1>
-    <p>This page does not exist.</p>
-  </>
-);
+const NotFound = () => <PageHeader description="This page does not exist.">Not found</PageHeader>;
 
 const routes = defineRoutes([
   {
@@ -183,10 +216,9 @@ function App() {
     return <UseLink first={link?.[1] === 'setup'} code={code} done={() => setPending(false)} />;
   if (failure !== undefined)
     return (
-      <main className="card">
-        <h1>JoinBud Gate</h1>
+      <Entrance title="JoinBud Gate">
         <Problem error={failure} />
-      </main>
+      </Entrance>
     );
   if (user === undefined) return null;
   // The key drops everything one person loaded before another signs in.
@@ -202,8 +234,11 @@ const element = document.getElementById('root');
 if (!element) throw new Error('Missing root');
 createRoot(element).render(
   <StrictMode>
-    <InjectionProvider injector={root}>
-      <App />
-    </InjectionProvider>
+    {/* The policy of the server allows no style elements. */}
+    <CSPProvider disableStyleElements>
+      <InjectionProvider injector={root}>
+        <App />
+      </InjectionProvider>
+    </CSPProvider>
   </StrictMode>,
 );

@@ -3,13 +3,47 @@ import { type DecisionChange, diffPolicies, type PolicyChange } from '@joinbud/g
 import type { Draft } from '@joinbud/gate-server/control';
 import { useInject, useSignalValue } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
+import { Badge } from '@joinbud/ui/badge';
+import { Button, buttonVariants } from '@joinbud/ui/button';
+import { Card } from '@joinbud/ui/card';
+import { Choice, LabelledField } from '@joinbud/ui/form-fields';
+import { Input } from '@joinbud/ui/input';
+import {
+  Actions,
+  Disclosure,
+  FieldGrid,
+  List,
+  ListItem,
+  Muted,
+  PageHeader,
+  Section,
+} from '@joinbud/ui/page';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@joinbud/ui/table';
+import { CircleCheckIcon, FilePenIcon } from 'lucide-react';
 import { type SubmitEvent, useState } from 'react';
 import { Session, useLoad } from './api.ts';
-import { Ask, Difference, Problem, Section, Show, Title, useAction } from './kit.tsx';
+import {
+  Ask,
+  Difference,
+  Issues,
+  Nothing,
+  nameLink,
+  Problem,
+  Show,
+  useAction,
+  Warn,
+} from './kit.tsx';
 import { navigate } from './navigate.ts';
 import { attributeNames, describe, readTime, say, time } from './policy.ts';
 import { type Scope, useScope } from './scope.tsx';
-import { sayIssue } from './words.ts';
 
 const effects = {
   reassigns: 'assigns everyone anew, so people can lose or gain the value',
@@ -23,30 +57,35 @@ const exact = (policy: PolicyChange['before']) =>
 /** What changes for each feature, in sentences. */
 export function Changes({ changes }: { changes: readonly PolicyChange[] }) {
   const { href } = useScope();
-  if (!changes.length) return <p className="quiet">No rules change.</p>;
+  if (!changes.length) return <Muted>No rules change.</Muted>;
   return (
-    <ul className="changes">
-      {changes.map(({ feature, before, after, warnings }) => (
-        <li key={feature}>
-          <h3>
-            <RouterLink href={href(`features/${encodeURIComponent(feature)}`)}>
-              {feature}
-            </RouterLink>
-          </h3>
-          <Difference before={describe(before)} after={describe(after)} />
-          {/* The sentences are for reading. What is approved is this. */}
-          <details open={String(describe(before)) === String(describe(after))}>
-            <summary>Exact rules of {feature}</summary>
-            <Difference before={exact(before)} after={exact(after)} />
-          </details>
-          {warnings.map(({ ruleId, effect }) => (
-            <p key={`${ruleId} ${effect}`} className="attention">
-              Rule “{ruleId}” {effects[effect]}.
-            </p>
-          ))}
-        </li>
-      ))}
-    </ul>
+    <List>
+      {changes.map(({ feature, before, after, warnings }) => {
+        const same = String(describe(before)) === String(describe(after));
+        return (
+          <ListItem key={feature}>
+            <h3 className="text-sm font-medium">
+              <RouterLink
+                className="underline-offset-4 hover:underline"
+                href={href(`features/${encodeURIComponent(feature)}`)}
+              >
+                {feature}
+              </RouterLink>
+            </h3>
+            <Difference before={describe(before)} after={describe(after)} />
+            {/* The sentences are for reading. What is approved is this. */}
+            <Disclosure key={String(same)} defaultOpen={same} title={`Exact rules of ${feature}`}>
+              <Difference before={exact(before)} after={exact(after)} />
+            </Disclosure>
+            {warnings.map(({ ruleId, effect }) => (
+              <p key={`${ruleId} ${effect}`} className="text-sm text-destructive">
+                Rule “{ruleId}” {effects[effect]}.
+              </p>
+            ))}
+          </ListItem>
+        );
+      })}
+    </List>
   );
 }
 
@@ -65,35 +104,55 @@ export function Drafts() {
   const drafts = useLoad(href('drafts'), () => client.drafts());
   return (
     <>
-      <Title>Drafts</Title>
+      <PageHeader>Drafts</PageHeader>
       <Show loaded={drafts}>
         {(list) =>
           list.length === 0 ? (
-            <div className="empty">
-              <p>No open drafts. Change the rules of a feature to start one.</p>
+            <Nothing icon={<FilePenIcon />} title="No open drafts">
+              <p>Change the rules of a feature to start one.</p>
               <RouterLink href={href('')}>Features</RouterLink>
-            </div>
+            </Nothing>
           ) : (
-            <ul className="rows" aria-label="Drafts">
-              {list.map((draft) => (
-                <li key={draft.id}>
-                  <div>
-                    <RouterLink href={href(`drafts/${encodeURIComponent(draft.id)}`)}>
-                      Draft {draft.id.slice(0, 8)}
-                    </RouterLink>
-                    <p>
-                      {outdated(draft, scope)
-                        ? 'Something was published since it was made.'
-                        : diffPolicies(content, draft.content)
-                            .map(({ feature }) => feature)
-                            .join(', ') || 'No changes'}
-                    </p>
-                  </div>
-                  <p className="facts">by {draft.authors.join(', ')}</p>
-                  <p>{state(draft, scope)}</p>
-                </li>
-              ))}
-            </ul>
+            <Card className="py-0">
+              <Table aria-label="Drafts">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Draft</TableHead>
+                    <TableHead className="max-md:hidden">Authors</TableHead>
+                    <TableHead>State</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {list.map((draft) => (
+                    <TableRow key={draft.id}>
+                      <TableCell className="whitespace-normal">
+                        <RouterLink
+                          className={nameLink}
+                          href={href(`drafts/${encodeURIComponent(draft.id)}`)}
+                        >
+                          Draft {draft.id.slice(0, 8)}
+                        </RouterLink>
+                        <Muted>
+                          {outdated(draft, scope)
+                            ? 'Something was published since it was made.'
+                            : diffPolicies(content, draft.content)
+                                .map(({ feature }) => feature)
+                                .join(', ') || 'No changes'}
+                        </Muted>
+                      </TableCell>
+                      <TableCell className="whitespace-normal text-muted-foreground max-md:hidden">
+                        {draft.authors.join(', ')}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={outdated(draft, scope) ? 'destructive' : 'secondary'}>
+                          {state(draft, scope)}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
           )
         }
       </Show>
@@ -140,31 +199,32 @@ function Simulation({ draft }: { draft: Draft }) {
     void run(async () => setChanges(await client.simulate(draft.id, [context])));
   };
   const input = (name: string, label: string, hint?: string) => (
-    <div className="field" key={name}>
-      <label htmlFor={`simulate-${name}`}>{label}</label>
-      <input id={`simulate-${name}`} name={name} />
-      {hint && <p className="hint">{hint}</p>}
-    </div>
+    <LabelledField key={name} id={`simulate-${name}`} label={label} hint={hint}>
+      <Input id={`simulate-${name}`} name={name} />
+    </LabelledField>
   );
   return (
     <Section
       title="Try it"
       hint="Describe somebody, and see which of their features this draft would change. Nothing is stored."
     >
-      <form onSubmit={submit}>
-        <div className="grid">
+      <form onSubmit={submit} className="flex flex-col items-start gap-4">
+        <FieldGrid className="w-full">
           {input('subjectId', 'User')}
           {tenant === undefined && input('tenantId', 'Tenant')}
           {custom.map(([name, type]) =>
             type === 'boolean' ? (
-              <div className="field" key={name}>
-                <label htmlFor={`simulate-${name}`}>{name}</label>
-                <select id={`simulate-${name}`} name={`attribute.${name}`}>
-                  <option value="">unknown</option>
-                  <option value="true">yes</option>
-                  <option value="false">no</option>
-                </select>
-              </div>
+              <Choice
+                key={name}
+                label={name}
+                name={`attribute.${name}`}
+                defaultValue=""
+                options={[
+                  ['', 'unknown'],
+                  ['true', 'yes'],
+                  ['false', 'no'],
+                ]}
+              />
             ) : (
               input(
                 `attribute.${name}`,
@@ -173,50 +233,51 @@ function Simulation({ draft }: { draft: Draft }) {
               )
             ),
           )}
-        </div>
-        <details>
-          <summary>More about them</summary>
-          <div className="grid">
+        </FieldGrid>
+        <Disclosure title="More about them">
+          <FieldGrid className="w-full">
             {input('anonymousId', 'Visitor')}
             {input('channel', 'Channel')}
             {input('capabilities', 'Capabilities', 'Values, separated by commas')}
-          </div>
-        </details>
+          </FieldGrid>
+        </Disclosure>
         <Problem error={error} />
-        <button type="submit" disabled={busy}>
+        <Button type="submit" variant="outline" disabled={busy}>
           Simulate
-        </button>
+        </Button>
       </form>
       <div role="status">
         {changes && (
           <>
             {changes.length === 0 && <p>Nothing changes for them.</p>}
             {changes.length > 0 && (
-              <div className="scroll">
-                <table>
-                  <caption>What changes for them</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Feature</th>
-                      <th scope="col">Now</th>
-                      <th scope="col">With this draft</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {changes.map(({ feature, before, after }) => (
-                      <tr key={feature}>
-                        <th scope="row">{feature}</th>
-                        {[before, after].map((decision, i) => (
-                          <td key={i === 0 ? 'before' : 'after'}>
-                            {attributeNames[String(decision.value)] ?? say(decision.value)}{' '}
-                            <span className="quiet">({reasonText(decision.reason)})</span>
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table className="max-md:**:data-[slot^=table-]:whitespace-normal">
+                <TableCaption className="mt-0 mb-2 caption-top text-left">
+                  What changes for them
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Feature</TableHead>
+                    <TableHead scope="col">Now</TableHead>
+                    <TableHead scope="col">With this draft</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {changes.map(({ feature, before, after }) => (
+                    <TableRow key={feature}>
+                      <TableHead scope="row">{feature}</TableHead>
+                      {[before, after].map((decision, i) => (
+                        <TableCell key={i === 0 ? 'before' : 'after'}>
+                          {attributeNames[String(decision.value)] ?? say(decision.value)}{' '}
+                          <span className="text-muted-foreground">
+                            ({reasonText(decision.reason)})
+                          </span>
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
           </>
         )}
@@ -264,17 +325,20 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
   return (
     <Section title="Review">
       {clash.length > 0 && (
-        <p role="alert" className="problem">
+        <Warn>
           Somebody else changed {clash.join(', ')} too. This draft replaces those changes, so check
           them.
-        </p>
+        </Warn>
       )}
       {draft.approvals.length > 0 && (
-        <ul>
+        <ul className="flex flex-col gap-1 text-sm">
           {draft.approvals.map(({ by, atMs, note }) => (
-            <li key={by}>
-              {by} approved on {time(atMs)}
-              {note && `: ${note}`}
+            <li key={by} className="flex gap-2">
+              <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-success" />
+              <span>
+                {by} approved on {time(atMs)}
+                {note && `: ${note}`}
+              </span>
             </li>
           ))}
         </ul>
@@ -288,9 +352,11 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
           </p>
           <Problem error={error} />
           {can('draft') && (
-            <button type="button" className="primary" disabled={busy} onClick={rebase}>
-              Bring up to date
-            </button>
+            <Actions>
+              <Button disabled={busy} onClick={rebase}>
+                Bring up to date
+              </Button>
+            </Actions>
           )}
         </>
       ) : (
@@ -303,14 +369,14 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
             ` ${draft.schedule.by} planned it for ${time(draft.schedule.atMs)}: ${draft.schedule.reason}`}
         </p>
       )}
-      <div className="actions">
+      <Actions>
         {!old && can('approve') && !wrote && !approved && (
           <Ask
             label="Approve"
             title="Approve this draft"
             reason="Note"
             optional
-            tone="primary"
+            tone="default"
             act={(note) =>
               acting(async () => {
                 await client.approve(id, digest, note || undefined);
@@ -326,7 +392,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
             <Ask
               label="Publish"
               title={`Publish to ${tenant ?? environment}`}
-              tone="primary"
+              tone="default"
               act={(reason) =>
                 acting(async () => {
                   await client.publish(id, newest?.revision ?? 0, reason, digest);
@@ -355,10 +421,9 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
                 label="Publish later"
                 title="Publish later"
                 extra={
-                  <div className="field">
-                    <label htmlFor="at">When</label>
-                    <input id="at" name="at" type="datetime-local" required />
-                  </div>
+                  <LabelledField id="at" label="When">
+                    <Input id="at" name="at" type="datetime-local" required />
+                  </LabelledField>
                 }
                 act={(reason, data) =>
                   acting(async () => {
@@ -378,7 +443,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
             label="Archive"
             title="Archive this draft"
             reason={null}
-            tone="danger"
+            tone="destructive"
             act={() =>
               acting(async () => {
                 await client.archiveDraft(id);
@@ -389,7 +454,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
             <p>It closes without being published. It cannot be opened again.</p>
           </Ask>
         )}
-      </div>
+      </Actions>
     </Section>
   );
 }
@@ -403,37 +468,33 @@ export function DraftPage() {
   });
   return (
     <>
-      <Title>Draft {id.slice(0, 8)}</Title>
+      <PageHeader>Draft {id.slice(0, 8)}</PageHeader>
       <Show loaded={loaded}>
         {({ draft, issues }) => {
           // From the content whose digest is approved, not from another answer of the server.
           const changes = diffPolicies(content, draft.content);
           return (
             <>
-              <p>
+              <Muted>
                 By {draft.authors.join(', ')}. {draft.status === 'published' && 'It was published.'}
                 {draft.status === 'archived' && 'It was archived.'}
-              </p>
+              </Muted>
               {issues.length > 0 && (
-                <div role="alert" className="problem">
+                <Warn>
                   <p>These rules do not fit the definitions, so they cannot be published.</p>
-                  <ul>
-                    {issues.map((issue) => (
-                      <li key={`${issue.path} ${issue.code}`}>{sayIssue(issue)}</li>
-                    ))}
-                  </ul>
-                </div>
+                  <Issues issues={issues} />
+                </Warn>
               )}
               {draft.status === 'open' && (
                 <>
                   <Section title="Changes">
                     <Changes changes={changes} />
                     {can('draft') && (
-                      <ul className="inline" aria-label="Edit in this draft">
+                      <ul className="flex flex-wrap gap-2" aria-label="Edit in this draft">
                         {changes.map(({ feature }) => (
                           <li key={feature}>
                             <RouterLink
-                              className="button"
+                              className={buttonVariants({ variant: 'outline' })}
                               href={href(`features/${encodeURIComponent(feature)}`, { draft: id })}
                             >
                               Edit {feature}

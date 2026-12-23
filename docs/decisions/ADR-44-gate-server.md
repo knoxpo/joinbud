@@ -26,7 +26,7 @@
 
 **The safe setup is the default.** The server listens on this machine only. Other addresses need `--public-url`, and changes with a cookie must come from that origin. A proxy is trusted only with `--trust-proxy`.
 
-**The console is an ordinary JoinBud application.** It uses `router`, `di`, `forms`, `resource` and `gate-admin`, and is embedded at build time. A release build fails without it. The reader approves content, not a description: the console builds the differences from the draft whose digest it sends, and can show the exact rules.
+**The console is an ordinary JoinBud application.** It uses `router`, `di`, `forms`, `resource` and `gate-admin`, and is embedded at build time. Its look comes from `packages/ui`, a private package with shadcn/ui components on Base UI that other internal interfaces can use. The content security policy of the server stays strict. A release build fails without it. The reader approves content, not a description: the console builds the differences from the draft whose digest it sends, and can show the exact rules.
 
 ## Consequences
 
