@@ -3,6 +3,7 @@
 //! Off until an administrator switches it on for an environment, because it stores who uses an
 //! application. Only keys of servers can send, because everybody can read the key of a browser.
 use crate::control::{Control, Outcome, Step, check_integer, check_text, entry};
+use crate::roles;
 use crate::segments::SHARED;
 use crate::store::{Scope, bound, refuse};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -84,6 +85,14 @@ pub fn clean(db: &Connection, now: u64) -> Outcome<()> {
     Ok(())
 }
 
+/// People belong to an environment, and the administrator of one tenant must not reach the others.
+fn whole_environment(scope: &Scope) -> Outcome<()> {
+    if scope.tenant.is_some() {
+        return refuse("not-found");
+    }
+    Ok(())
+}
+
 impl Control<'_> {
     /// The attributes that an environment keeps, or nothing if it keeps no people.
     fn wanted(&self, scope: &Scope) -> Outcome<Option<Vec<String>>> {
@@ -100,9 +109,7 @@ impl Control<'_> {
     /// the environment does not keep any, so an application can always send.
     pub fn identify(&self, scope: &Scope, body: &Value) -> Outcome {
         self.enter("identify", scope)?;
-        if scope.tenant.is_some() {
-            return refuse("not-found");
-        }
+        whole_environment(scope)?;
         let manifest = self.manifest_json(scope)?;
         let Some(people) = body["identities"]
             .as_array()
@@ -164,10 +171,37 @@ impl Control<'_> {
         Ok(json!({ "kept": people.len() }))
     }
 
+    /// The tenants whose people somebody may see, or nothing for every tenant. People without a
+    /// tenant belong to the environment.
+    fn visible(&self, scope: &Scope) -> Outcome<Option<String>> {
+        self.enter("identities", scope)?;
+        whole_environment(scope)?;
+        let mut statement = self.db.prepare_cached(
+            "SELECT DISTINCT tenant FROM grants
+             WHERE subject = ?1 AND project = ?2 AND environment IN ('', ?3) AND tenant <> ''",
+        )?;
+        let places = params![self.by, scope.project, scope.environment];
+        let named = statement
+            .query_map(places, |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut visible = vec![String::new()];
+        for tenant in named {
+            let mut inside = scope.clone();
+            inside.tenant = Some(tenant.clone());
+            if roles::granted(self.db, self.by, &inside)?.contains(&"identities") {
+                if tenant == "*" {
+                    return Ok(None);
+                }
+                visible.push(tenant);
+            }
+        }
+        Ok(Some(json!(visible).to_string()))
+    }
+
     /// Up to 100 people whose id contains a text, those seen last first. The text is in the body
     /// and not in the address, so that no id reaches the log of a proxy.
     pub fn identities(&self, scope: &Scope, body: &Value) -> Outcome {
-        self.enter("identities", scope)?;
+        let visible = self.visible(scope)?;
         self.manifest_json(scope)?;
         let find = match body.get("find") {
             None => "",
@@ -181,9 +215,17 @@ impl Control<'_> {
         let mut statement = self.db.prepare_cached(
             "SELECT id, tenant, first_ms, seen_ms, attributes FROM identities
              WHERE project = ?1 AND environment = ?2 AND (?3 = '' OR instr(lower(id), lower(?3)))
+               AND (?6 IS NULL OR tenant IN (SELECT value FROM json_each(?6)))
              ORDER BY seen_ms DESC, id LIMIT ?4 OFFSET ?5",
         )?;
-        let place = params![scope.project, scope.environment, find, PAGE, bound(offset)];
+        let place = params![
+            scope.project,
+            scope.environment,
+            find,
+            PAGE,
+            bound(offset),
+            visible
+        ];
         let rows = statement.query_map(place, |row| {
             let tenant: String = row.get(1)?;
             let attributes: String = row.get(4)?;
@@ -203,7 +245,7 @@ impl Control<'_> {
 
     /// Forgets one person, or everybody with `all`. The audit log has the number, and no id.
     pub fn forget(&self, scope: &Scope, body: &Value) -> Outcome {
-        self.enter("identities", scope)?;
+        let visible = self.visible(scope)?;
         self.manifest_json(scope)?;
         let id = match (body.get("id"), &body["all"]) {
             (None, Value::Bool(true)) => None,
@@ -211,8 +253,9 @@ impl Control<'_> {
             _ => return refuse("invalid"),
         };
         let count = self.db.execute(
-            "DELETE FROM identities WHERE project = ?1 AND environment = ?2 AND ifnull(id = ?3, 1)",
-            params![scope.project, scope.environment, id],
+            "DELETE FROM identities WHERE project = ?1 AND environment = ?2 AND ifnull(id = ?3, 1)
+               AND (?4 IS NULL OR tenant IN (SELECT value FROM json_each(?4)))",
+            params![scope.project, scope.environment, id, visible],
         )?;
         if count > 0 {
             let mut entry = entry("identities.forget", "identities");

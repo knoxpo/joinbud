@@ -53,6 +53,6 @@ curl https://gate.example.com/api/projects/shop/environments/production/identiti
 - A key for browsers cannot send, because everybody can read it.
 - An environment keeps up to 100,000 people. After that, those seen longest ago go first.
 
-People with the roles `developer`, `release-operator` and `organization-admin` can search and delete them. The audit log says how many were deleted and by whom, and not who they were. **Stop keeping** deletes the whole list. Copies stay in your backups.
+People with the roles `developer`, `release-operator` and `organization-admin` can search and delete them. Users of a tenant are only shown to people whose role reaches that tenant. The audit log says how many were deleted and by whom, and not who they were. **Stop keeping** deletes the whole list. Copies stay in your backups.
 
 Deleting somebody here does not remove their id from an override or a segment.

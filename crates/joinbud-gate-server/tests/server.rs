@@ -1659,6 +1659,57 @@ fn people_are_kept_only_where_an_administrator_wants_it() {
 }
 
 #[test]
+fn seen_people_of_a_tenant_are_hidden_from_those_without_a_role_there() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let setting = "PUT /admin/projects/shop/environments/development/seen";
+    gate.done(&admin, setting, json!({ "days": 30 }));
+    let server = gate.key(&admin, "app-server", "development");
+    let all = json!([{ "id": "u" }, { "id": "a", "tenantId": "acme" }, { "id": "b", "tenantId": "beta" }]);
+    let send = format!("POST {DEVELOPMENT}/identities");
+    gate.done(&server, &send, json!({ "identities": all }));
+    let search = format!("POST {DEVELOPMENT}/identities/search");
+    let forget = format!("POST {DEVELOPMENT}/identities/forget");
+    let ids = |caller: &Caller| -> Vec<String> {
+        let found = gate.done(caller, &search, json!({}));
+        let all = found.as_array().unwrap().iter();
+        all.map(|one| one["id"].as_str().unwrap().into()).collect()
+    };
+
+    for tenant in ["acme", "beta"] {
+        let body = json!({ "name": tenant });
+        gate.done(&admin, "POST /admin/projects/shop/tenants", body);
+    }
+    let give = |name: &str, tenant: &str, role: &str| {
+        let body = json!({
+            "project": "shop", "environment": "development", "tenant": tenant, "role": role,
+        });
+        gate.done(&admin, &format!("POST /admin/users/{name}/roles"), body);
+    };
+    // The administrator of a tenant reaches no list, not even below the address of the tenant.
+    let anna = gate.user(&admin, "anna", "viewer", "development");
+    give("anna", "acme", "tenant-admin");
+    for call in [&search, &forget] {
+        let inside = call.replace("/identities", "/tenants/acme/identities");
+        assert_eq!(gate.refused(&anna, call, json!({ "all": true })), "denied");
+        assert_eq!(
+            gate.refused(&anna, &inside, json!({ "all": true })),
+            "not-found"
+        );
+    }
+
+    let dave = gate.user(&admin, "dave", "developer", "development");
+    assert_eq!(ids(&dave), ["u"]);
+    let deleted = |body: Value| gate.done(&dave, &forget, body)["forgotten"].clone();
+    assert_eq!(deleted(json!({ "id": "a" })), 0);
+    give("dave", "acme", "developer");
+    assert_eq!(ids(&dave), ["a", "u"]);
+    assert_eq!(deleted(json!({ "all": true })), 2);
+    assert_eq!(ids(&admin), ["b"]);
+}
+
+#[test]
 fn only_wanted_attributes_of_people_are_kept() {
     let gate = Gate::new();
     let admin = gate.admin();
