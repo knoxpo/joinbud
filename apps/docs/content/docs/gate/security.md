@@ -100,6 +100,7 @@ See [Tenants](tenants.md).
 - Rules that list people store those people in the configuration, in every revision, and in the audit log. The control plane deletes none of them. Prefer an attribute such as a group, which your host sets.
 - Audit entries contain the identifiers of staff, their reasons and notes. Use opaque identifiers there too, and leave personal data out of the text.
 - Contexts sent to `simulate` reach your server. The control plane does not store them, but your request logs might.
+- A test that somebody [saves in the console](self-hosting.md#test-before-you-publish) stores the described person on that server, with every value. Use invented people.
 - The `client` in a report should name an installation, not a person.
 
 ### Exposure events

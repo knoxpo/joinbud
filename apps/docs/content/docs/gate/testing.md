@@ -37,7 +37,7 @@ If a test needs a feature, force its prerequisites and pass the capabilities too
 
 The scope never reads the system clock, so there are no timers to fake.
 
-To test a configuration file before you publish it, use `validateConfig` from [`@joinbud/gate/schema`](configuration.md#validate-a-document-yourself), or the [command line](cli.md).
+To test a configuration file before you publish it, use `validateConfig` from [`@joinbud/gate/schema`](configuration.md#validate-a-document-yourself), or the [command line](cli.md). A [JoinBud Gate server](self-hosting.md#test-before-you-publish) keeps tests for each environment and checks them with every draft.
 
 ## Test reactions
 

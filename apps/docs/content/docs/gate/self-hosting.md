@@ -136,7 +136,7 @@ setInterval(async () => {
 ```
 
 - A tracker reports each value of a feature once. With one tracker for each visit you count visits, and with one for each request you count requests.
-- The server adds the counts to the current day, in UTC, and keeps 90 days. It stores the feature and the number, and nothing about the user. Features it has no definition for are left out.
+- The server adds the counts to the current day, in UTC, and keeps 90 days. It stores the feature, the number and whether the key is one for clients or for servers, and nothing about the user. Features it has no definition for are left out.
 - For a tenant, send them to `…/environments/production/tenants/acme/usage`. The numbers of an environment include its tenants for people whose role is for all tenants.
 - Everybody can read a key of the role `app-client`, and can send wrong counts with it. Use the numbers to find features to clean up, not to bill anybody.
 
@@ -170,11 +170,44 @@ The page **Settings** has what belongs to the project as a whole:
 
 Only administrators change the owner, who can see the project, and the reviews. An `organization-admin` of the project can import.
 
-### See where an attribute is used
+### Decide who gets what
 
-An attribute is a fact about a user, such as `plan` or `country`. Your application [passes it](targeting.md) when it decides a feature, and rules compare it: `reports.export` is on if `plan` is `pro`. The server knows the names and types, so that it can check rules, but not the values of your users.
+The console has a page for each part of the engine that decides about features. You set them in the form of a feature, and see them together here:
 
-The page **Attributes** lists them, each with the published rules that use it. You see only environments that you may read.
+| Page           | What it shows                                                                                                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Targeting**  | [Attributes](targeting.md) with the rules that use them, [capabilities](definitions.md#capabilities) with the features that need them, and all published rules in words                               |
+| **Labs**       | Features that [users choose for themselves](labs.md), who may choose, and a preview of the list for somebody you describe. Your application stores the choices, and does not send them to this server |
+| **Relations**  | Features that need others, and groups of which only one feature is active. It warns if an environment gives somebody a feature while another one that it needs is off for everyone                    |
+| **Visibility** | Where each feature is decided, what clients receive, and which uses are counted                                                                                                                       |
+| **Test**       | What every feature decides for somebody you describe, and why                                                                                                                                         |
+
+You see only environments that you may read. An attribute is a fact about a user, such as `plan`. The server knows its name and type, so that it can check rules, but not the values of your users.
+
+### Decide what clients know
+
+Each feature has one of three [visibilities](security.md#what-reaches-the-browser). The page **Visibility** lists them, and shows the exact configuration that clients of an environment receive.
+
+| In the console           | Value             | What a client receives           |
+| ------------------------ | ----------------- | -------------------------------- |
+| Client and server decide | `client-resolved` | The rules, which are then public |
+| Only the server decides  | `server-resolved` | The result, without the rules    |
+| Stays on the server      | `server-only`     | Nothing                          |
+
+There is no value for the client alone. The server has the rules of every feature, and gets the same result as the client for the same user.
+
+The page also shows how many uses came from clients and from servers, and has a switch for each feature. With the switch off, the server drops new counts of the feature and keeps the old ones. It changes nothing about who gets the feature.
+
+### Test before you publish
+
+On the page **Test** you describe somebody: the user, the tenant, attributes, capabilities, choices in Labs and the time. It shows the value of every feature, the reason, and each step that led to it. You can compare an environment with another one, or with a draft. The browser works it out with the same engine that applications use, so nothing is published or counted.
+
+Save a person with the values that some features should have, such as "somebody with the plan `pro` gets `reports.export`". The console checks the saved tests of an environment with every draft, and shows the ones that fail to the people who review it. **They never stop a draft,** because a change can be intended.
+
+- Saving needs the role `developer` or another one that writes drafts. Everybody who may read the environment sees the tests.
+- A test of a tenant is only visible to people who may read that tenant.
+- The server stores what you typed. Use invented people, and no real names or identifiers.
+- An environment has at most 200 tests.
 
 ### Open it to your team
 
@@ -202,7 +235,7 @@ joinbud gate reset-password ann --data /var/lib/gate/gate.db
 
 `backup` copies the database while the server runs. To restore, stop the server and start it with the copy. Then follow [the steps after a restore](#back-up-and-restore). `reset-password` prints a link with which an administrator gets back in. Both need access to the file.
 
-The page **Audit log** checks the hashes of the log. **Journal** lists what administrators did: people, roles, keys, and projects with their settings and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
+The page **Audit log** checks the hashes of the log. **Journal** lists what administrators did: people, roles, keys, saved tests, and projects with their settings and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
 
 ### Limits of the server
 
