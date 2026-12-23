@@ -1,15 +1,16 @@
 //! Accounts, keys and requests, against the server without a network, and once with one.
 use joinbud_gate_server::accounts::{create_link, needs_setup, secret};
+use joinbud_gate_server::hooks::{Sender, deliver};
 use joinbud_gate_server::http::{Answer, Call, Origin, Server};
 use joinbud_gate_server::identities::clean;
-use joinbud_gate_server::measure;
 use joinbud_gate_server::segments::run_waiting;
 use joinbud_gate_server::store::{STEPS, open, prepare};
 use joinbud_gate_server::{control, handler::Request};
+use joinbud_gate_server::{measure, pipelines};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{IpAddr, TcpStream};
+use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -2395,4 +2396,613 @@ fn shared_segments_reach_every_environment_or_none() {
         json!({ "name": "*", "approvals": 1, "reviewedMembers": true })
     );
     assert_eq!(project["environments"].as_array().unwrap().len(), 2);
+}
+
+/// Another system that takes one request, answers it with a status, and returns it.
+fn receive(listener: &TcpListener, status: u16) -> std::thread::JoinHandle<(String, Value)> {
+    let listener = listener.try_clone().unwrap();
+    std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream);
+        let (mut head, mut length) = (String::new(), 0);
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            if line.trim().is_empty() {
+                break;
+            }
+            let line = line.to_lowercase();
+            if let Some(size) = line.strip_prefix("content-length: ") {
+                length = size.trim().parse().unwrap();
+            }
+            head += &line;
+        }
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).unwrap();
+        let answer =
+            format!("HTTP/1.1 {status} X\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+        reader.get_mut().write_all(answer.as_bytes()).unwrap();
+        (head, serde_json::from_slice(&body).unwrap())
+    })
+}
+
+const HOOKS: &str = "/admin/projects/shop/hooks";
+
+impl Gate {
+    /// Sends what is due.
+    fn deliver(&self) {
+        let now = || self.now.load(Ordering::Relaxed);
+        deliver(&Sender::default(), HERE, &now, &self.server).unwrap();
+    }
+
+    fn hook(&self, admin: &Caller, listener: &TcpListener, format: &str, events: Value) -> Value {
+        let port = listener.local_addr().unwrap().port();
+        let body = json!({
+            "name": "Team", "url": format!("http://127.0.0.1:{port}/hidden"), "format": format,
+            "events": events, "environments": ["development"],
+        });
+        self.done(admin, &format!("POST {HOOKS}"), body)
+    }
+
+    fn messages(&self, admin: &Caller) -> Value {
+        self.done(admin, &format!("GET {HOOKS}"), json!({}))[0]["messages"].take()
+    }
+
+    fn kill(&self, by: &Caller, place: &str, killed: bool) {
+        let body = json!({ "feature": "chat", "killed": killed, "reason": "Slow <now>" });
+        self.done(by, &format!("POST {place}/emergency"), body);
+    }
+}
+
+#[test]
+fn others_are_told_what_happened_and_nothing_else() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let hook = gate.hook(&admin, &listener, "json", json!(["published"]));
+    assert!(hook["secret"].as_str().unwrap().starts_with("whsec_"));
+    let list = gate.done(&admin, &format!("GET {HOOKS}"), json!({}));
+    assert_eq!(list[0]["host"], "127.0.0.1");
+    assert!(!list.to_string().contains("hidden"), "the address is shown");
+    assert!(!list.to_string().contains("secret"));
+    let editor = gate.user(&admin, "eve", "organization-admin", "");
+    for method in ["GET", "POST"] {
+        let call = format!("{method} {HOOKS}");
+        assert_eq!(gate.refused(&editor, &call, json!({})), "denied");
+    }
+
+    // What was refused, what nobody wants and other environments make no message.
+    let rules = json!({ "chat": { "assign": true } });
+    let draft = gate.draft(
+        &admin,
+        DEVELOPMENT,
+        json!({ "features": rules, "title": "Chat" }),
+    );
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &draft, 5).0, 409);
+    gate.kill(&admin, PRODUCTION, true);
+    gate.kill(&admin, DEVELOPMENT, true);
+    assert_eq!(gate.messages(&admin), json!([]));
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &draft, 1).0, 200);
+    assert_eq!(gate.messages(&admin)[0]["tries"], 0);
+
+    // One that fails is sent again later, with the same id.
+    let first = receive(&listener, 500);
+    gate.deliver();
+    let (failed, _) = first.join().unwrap();
+    assert_eq!(gate.messages(&admin)[0]["status"], 500);
+    gate.deliver(); // too early, and nobody would answer
+    gate.wait(10_000);
+    let second = receive(&listener, 204);
+    gate.deliver();
+    let (head, body) = second.join().unwrap();
+    let line = |head: &str, name: &str| {
+        let mut lines = head.lines().filter_map(|line| line.split_once(": "));
+        lines.find(|line| line.0 == name).unwrap().1.to_owned()
+    };
+    assert_eq!(line(&head, "webhook-id"), line(&failed, "webhook-id"));
+    assert_eq!(
+        line(&head, "webhook-timestamp"),
+        (gate.now() / 1_000).to_string()
+    );
+    assert!(line(&head, "webhook-signature").starts_with("v1,"));
+    assert_eq!(body["type"], "published");
+    let data = &body["data"];
+    assert_eq!(
+        data["text"],
+        "root published \u{201c}Chat\u{201d} in shop / development."
+    );
+    assert_eq!(data["url"], format!("{HERE}/p/shop/e/development/history"));
+    assert_eq!(
+        (&data["revision"], &data["reason"]),
+        (&json!(2), &json!("go"))
+    );
+    let sent = gate.messages(&admin);
+    assert_eq!(
+        (&sent[0]["status"], &sent[0]["nextMs"]),
+        (&json!(204), &Value::Null)
+    );
+
+    // Slack shows text, in which names are only names.
+    let id = hook["id"].as_str().unwrap();
+    let change = format!("PUT {HOOKS}/{id}");
+    let slack = json!({
+        "name": "Team", "format": "slack", "events": ["kill-switch"], "environments": [],
+    });
+    assert_eq!(gate.done(&admin, &change, slack.clone()), json!({}));
+    gate.kill(&admin, PRODUCTION, false);
+    let next = receive(&listener, 200);
+    gate.deliver();
+    let text = next.join().unwrap().1["text"].take();
+    let page = format!("{HERE}/p/shop/e/production/features/chat");
+    assert_eq!(
+        text,
+        format!(
+            "root lifted the kill switch of chat in shop / production.\nSlow &lt;now&gt;\n\
+             <{page}|Open in JoinBud Gate>"
+        )
+    );
+
+    // A test is sent also while it is off, and after some days nobody tries any more.
+    let mut off = slack;
+    off["active"] = false.into();
+    gate.done(&admin, &change, off);
+    gate.kill(&admin, PRODUCTION, true);
+    gate.done(&admin, &format!("POST {HOOKS}/{id}/test"), json!({}));
+    drop(listener);
+    for _ in 0..8 {
+        gate.deliver();
+        gate.wait(12 * HOUR);
+    }
+    let sent = gate.messages(&gate.enter_again());
+    assert_eq!(
+        (&sent[0]["event"], &sent[0]["tries"]),
+        (&json!("test"), &json!(7))
+    );
+    assert!(sent[0]["error"].is_string() && sent[0]["nextMs"].is_null());
+    assert!(
+        !sent.to_string().contains("hidden"),
+        "an error shows the address"
+    );
+}
+
+#[test]
+fn webhooks_are_checked() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let good = json!({
+        "name": "Team", "url": "https://hooks.example.com/x", "format": "slack",
+        "events": ["health"], "environments": [],
+    });
+    for (name, value, code) in [
+        ("url", json!("ftp://example.com"), "invalid"),
+        ("url", json!("https://user@example.com"), "invalid"),
+        ("url", json!("/x"), "invalid"),
+        ("format", json!("xml"), "invalid"),
+        ("events", json!([]), "invalid"),
+        ("events", json!(["nope"]), "invalid"),
+        ("environments", json!(["nope"]), "not-found"),
+        ("name", json!(""), "invalid"),
+    ] {
+        let mut body = good.clone();
+        body[name] = value;
+        assert_eq!(
+            gate.refused(&admin, &format!("POST {HOOKS}"), body),
+            code,
+            "{name}"
+        );
+    }
+    let id = gate.done(&admin, &format!("POST {HOOKS}"), good)["id"].take();
+    let remove = format!("DELETE {HOOKS}/{}", id.as_str().unwrap());
+    let elsewhere = remove.replace("shop", "other");
+    gate.done(&admin, "POST /admin/projects", json!({ "name": "other" }));
+    assert_eq!(gate.refused(&admin, &elsewhere, json!({})), "not-found");
+    gate.done(&admin, &remove, json!({}));
+    assert_eq!(
+        gate.done(&admin, &format!("GET {HOOKS}"), json!({})),
+        json!([])
+    );
+}
+
+/// As Grafana documents it. Alertmanager sends the same fields that count here.
+fn alert(status: &str, feature: &str) -> Value {
+    json!({
+        "receiver": "gate", "status": status, "orgId": 1, "version": "1", "groupKey": "{}:{}",
+        "truncatedAlerts": 0, "groupLabels": {}, "commonLabels": {}, "commonAnnotations": {},
+        "externalURL": "", "title": "[FIRING:2]", "state": "alerting", "message": "",
+        "alerts": [
+            {
+                "status": status, "startsAt": "2026-10-12T09:51:03.157076+02:00",
+                "endsAt": "0001-01-01T00:00:00Z", "fingerprint": "c6eadffa33fcdf37",
+                "labels": { "alertname": "Errors", "feature": feature },
+                "annotations": { "summary": "5 % of requests fail" }, "values": { "B": 5.0 },
+                "generatorURL": "https://play.grafana.org/alerting/1afz29v7z/edit",
+            },
+            { "status": status, "labels": { "alertname": "Disk" }, "annotations": {}, "fingerprint": "f" },
+        ],
+    })
+}
+
+#[test]
+fn monitoring_says_which_features_are_unhealthy() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag(), "search": flag() }));
+    let monitor = gate.key(&admin, "monitor", "development");
+    let at = format!("{DEVELOPMENT}/health");
+    let post = format!("POST {at}");
+    let state = || gate.done(&admin, &format!("GET {at}"), json!({}));
+    for call in [format!("GET {at}"), format!("GET {DEVELOPMENT}/config")] {
+        assert_eq!(gate.refused(&monitor, &call, json!({})), "denied");
+    }
+    let elsewhere = post.replace("development", "production");
+    assert_eq!(
+        gate.refused(&monitor, &elsewhere, alert("firing", "chat")),
+        "denied"
+    );
+    let guard = format!("PUT {at}/guards/chat");
+    assert_eq!(
+        gate.refused(&monitor, &guard, json!({ "on": true })),
+        "denied"
+    );
+
+    // Alerts about other things are left out. Several alerts are one change.
+    assert_eq!(
+        gate.done(&monitor, &post, alert("firing", "nope"))["used"],
+        0
+    );
+    assert_eq!(
+        gate.done(&monitor, &post, alert("firing", "chat"))["used"],
+        1
+    );
+    gate.done(&monitor, &post, alert("firing", "chat"));
+    let plain = json!({ "feature": "chat", "healthy": false, "source": "me", "reason": "Slow" });
+    gate.done(&monitor, &post, plain.clone());
+    let reasons = |state: &Value| -> Vec<Value> {
+        let all = state["features"]["chat"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        all.iter().map(|one| one["reason"].clone()).collect()
+    };
+    let now = state();
+    assert_eq!(reasons(&now), ["5 % of requests fail", "Slow"]);
+    gate.done(&monitor, &post, alert("resolved", "chat"));
+    assert_eq!(reasons(&state()), ["Slow"]);
+    gate.done(
+        &monitor,
+        &post,
+        json!({ "feature": "chat", "healthy": true }),
+    );
+    assert_eq!(state(), json!({ "features": {}, "guarded": [] }));
+    let config = gate.done(&admin, &format!("GET {DEVELOPMENT}/audit"), json!({}));
+    let actions = config.as_array().unwrap().iter().map(|one| &one["action"]);
+    assert_eq!(actions.filter(|one| **one == "health.change").count(), 2);
+
+    // Only a feature that somebody chose is switched off, and stays that way.
+    gate.done(&admin, &guard, json!({ "on": true }));
+    gate.done(
+        &monitor,
+        &post,
+        json!({ "feature": "search", "healthy": false }),
+    );
+    gate.done(&monitor, &post, plain);
+    gate.done(
+        &monitor,
+        &post,
+        json!({ "feature": "chat", "healthy": true }),
+    );
+    let newest = gate.done(&admin, &format!("GET {DEVELOPMENT}/revisions"), json!({}))[0].take();
+    assert_eq!(newest["kills"], json!({ "chat": {} }));
+    assert_eq!(state()["guarded"], json!(["chat"]));
+    gate.verified(&admin, DEVELOPMENT);
+    for body in [
+        json!({ "feature": "chat" }),
+        json!({ "alerts": [{ "status": "odd", "labels": { "feature": "chat" } }] }),
+        json!({ "alerts": 1 }),
+    ] {
+        assert_eq!(gate.refused(&monitor, &post, body), "invalid");
+    }
+}
+
+const RELEASES: &str = "/admin/projects/shop/releases";
+
+impl Gate {
+    /// The administrator again, after the session ended.
+    fn enter_again(&self) -> Caller {
+        let link = create_link(&self.server.database(), Some("root"), self.now()).unwrap();
+        let code = link.split_once("#code=").unwrap().1;
+        self.enter(
+            "POST /link",
+            json!({ "code": code, "password": password() }),
+        )
+    }
+
+    fn pipeline(&self, admin: &Caller, steps: Value) {
+        self.define(admin, json!({ "chat": flag(), "search": flag() }));
+        let body = json!({ "identity": "subjectId", "steps": steps });
+        self.done(admin, "PUT /admin/projects/shop/pipelines/usual", body);
+    }
+
+    fn release(&self, by: &Caller) -> Value {
+        let body = json!({ "pipeline": "usual", "feature": "chat", "value": true });
+        self.done(by, &format!("POST {RELEASES}"), body)
+    }
+
+    /// The newest release, after the server looked at it.
+    fn looked(&self, by: &Caller) -> Value {
+        pipelines::run(&mut self.server.database(), self.now()).unwrap();
+        self.done(by, &format!("GET {RELEASES}"), json!({}))[0].take()
+    }
+
+    fn policy(&self, by: &Caller, place: &str) -> Value {
+        let revisions = self.done(by, &format!("GET {place}/revisions"), json!({}));
+        revisions[0]["content"]["chat"].clone()
+    }
+
+    fn publish_all(&self, by: &Caller, place: &str, features: Value) {
+        let revisions = self.done(by, &format!("GET {place}/revisions"), json!({}));
+        let draft = self.draft(by, place, json!({ "features": features }));
+        let expected = revisions[0]["revision"].as_u64().unwrap_or_default();
+        assert_eq!(self.publish(by, place, &draft, expected).0, 200);
+    }
+}
+
+fn step(environment: &str, to: Value, hours: u64) -> Value {
+    json!({ "environment": environment, "to": to, "hours": hours })
+}
+
+#[test]
+fn a_release_goes_from_step_to_step_and_never_around_a_review() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let bob = gate.user(&admin, "bob", "organization-admin", "");
+    let mut asked = step("development", json!("everyone"), 0);
+    asked["person"] = true.into();
+    gate.pipeline(
+        &admin,
+        json!([
+            step("development", json!({ "shareBps": 1_000 }), 2),
+            step("development", json!({ "shareBps": 5_000 }), 0),
+            asked,
+            step("production", json!("everyone"), 1),
+        ]),
+    );
+    let single = json!({
+        "id": "override-1", "if": { "attribute": "subjectId", "op": "eq", "value": "u1" }, "value": false,
+    });
+    let before = json!({ "chat": { "ruleAssignments": [single] } });
+    gate.publish_all(&admin, DEVELOPMENT, before);
+
+    let started = gate.release(&admin);
+    assert_eq!(
+        (&started["stage"], &started["step"]),
+        (&json!("wait"), &json!(0))
+    );
+    let share = |policy: &Value| policy["ruleAssignments"][1]["rollout"]["percentageBps"].clone();
+    let first = gate.policy(&admin, DEVELOPMENT);
+    assert_eq!(
+        (&first["ruleAssignments"][0], share(&first)),
+        (&single, json!(1_000))
+    );
+    let body = json!({ "pipeline": "usual", "feature": "chat", "value": true });
+    assert_eq!(
+        gate.refused(&bob, &format!("POST {RELEASES}"), body),
+        "conflict"
+    );
+    assert_eq!(gate.looked(&admin)["step"], 0);
+
+    gate.wait(2 * HOUR);
+    assert_eq!(gate.looked(&admin)["step"], 1);
+    let second = gate.policy(&admin, DEVELOPMENT);
+    assert_eq!(share(&second), 5_000);
+    let key = |policy: &Value| policy["ruleAssignments"][1]["rollout"]["key"].clone();
+    assert_eq!(key(&first), key(&second), "people stay in");
+    gate.looked(&admin);
+    let waits = gate.looked(&admin);
+    assert_eq!(
+        (&waits["stage"], &waits["step"]),
+        (&json!("person"), &json!(2))
+    );
+    let all = json!({ "ruleAssignments": [single, { "id": "release", "value": true }] });
+    assert_eq!(gate.policy(&admin, DEVELOPMENT), all);
+
+    // Production needs a second person, and whoever started it is the author.
+    let id = waits["id"].as_str().unwrap();
+    let go = format!("POST {RELEASES}/{id}/continue");
+    assert_eq!(gate.done(&bob, &go, json!({}))["stage"], "review");
+    assert_eq!(gate.refused(&bob, &go, json!({})), "conflict");
+    let open =
+        |by: &Caller| gate.done(by, &format!("GET {PRODUCTION}/drafts"), json!({}))[0].take();
+    let approve = |by: &Caller, draft: &Value| {
+        let id = draft["id"].as_str().unwrap();
+        let call = format!("POST {PRODUCTION}/drafts/{id}/approve");
+        gate.ask(by, &call, json!({ "digest": draft["digest"] })).0
+    };
+    let draft = open(&admin);
+    assert_eq!(draft["authors"], json!(["root"]));
+    assert_eq!(approve(&admin, &draft), 403);
+    assert_eq!(gate.looked(&admin)["stage"], "review");
+
+    // Another feature changes meanwhile, so the request is written again and needs a new approval.
+    assert_eq!(approve(&bob, &draft), 200);
+    let other = json!({ "search": { "assign": true } });
+    let foreign = gate.draft(&admin, PRODUCTION, json!({ "features": other }));
+    assert_eq!(approve(&bob, &foreign), 200);
+    assert_eq!(gate.publish(&admin, PRODUCTION, &foreign, 0).0, 200);
+    assert_eq!(gate.looked(&admin)["stage"], "review");
+    let again = open(&admin);
+    assert_eq!(
+        (&again["id"], &again["approvals"]),
+        (&draft["id"], &json!([]))
+    );
+    assert_eq!(approve(&bob, &again), 200);
+    assert_eq!(gate.looked(&admin)["stage"], "wait");
+    assert_eq!(gate.policy(&admin, PRODUCTION), json!({ "assign": true }));
+    gate.wait(HOUR);
+    assert_eq!(gate.looked(&admin)["status"], "done");
+    for place in [DEVELOPMENT, PRODUCTION] {
+        gate.verified(&admin, place);
+    }
+}
+
+#[test]
+fn a_release_stops_when_something_is_not_as_expected() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let bob = gate.user(&admin, "bob", "organization-admin", "");
+    gate.pipeline(
+        &admin,
+        json!([
+            step("development", json!({ "shareBps": 1_000 }), 1),
+            step("production", json!("everyone"), 0),
+        ]),
+    );
+    let reset =
+        |place: &str| gate.publish_all(&admin, place, json!({ "chat": { "assign": false } }));
+    let stopped = |why: &str| {
+        gate.wait(HOUR);
+        let release = gate.looked(&admin);
+        assert_eq!(
+            (&release["status"], &release["why"]),
+            (&json!("stopped"), &json!(why))
+        );
+    };
+    reset(DEVELOPMENT);
+
+    // What everybody got before stays for those whom the release has not reached.
+    gate.release(&admin);
+    let policy = gate.policy(&admin, DEVELOPMENT);
+    assert_eq!(
+        policy["ruleAssignments"][1],
+        json!({ "id": "before-release", "value": false })
+    );
+    assert!(policy.get("assign").is_none());
+    reset(DEVELOPMENT);
+    stopped("changed");
+
+    gate.release(&admin);
+    let health = format!("POST {DEVELOPMENT}/health");
+    gate.done(
+        &admin,
+        &health,
+        json!({ "feature": "chat", "healthy": false }),
+    );
+    stopped("unhealthy");
+    let start = format!("POST {RELEASES}");
+    let body = json!({ "pipeline": "usual", "feature": "chat", "value": true });
+    assert_eq!(gate.refused(&admin, &start, body.clone()), "unhealthy");
+    gate.done(
+        &admin,
+        &health,
+        json!({ "feature": "chat", "healthy": true }),
+    );
+
+    gate.release(&admin);
+    gate.kill(&admin, DEVELOPMENT, true);
+    stopped("killed");
+    gate.kill(&admin, DEVELOPMENT, false);
+
+    // A closed change request ends it, and an ended release leaves none open.
+    let close = |by: &Caller| {
+        let draft = gate.done(by, &format!("GET {PRODUCTION}/drafts"), json!({}))[0].take();
+        let id = draft["id"].as_str().unwrap().to_owned();
+        gate.done(
+            by,
+            &format!("POST {PRODUCTION}/drafts/{id}/archive"),
+            json!({}),
+        );
+    };
+    gate.release(&admin);
+    gate.wait(HOUR);
+    assert_eq!(gate.looked(&admin)["stage"], "review");
+    close(&bob);
+    stopped("closed");
+    let id = gate.release(&bob)["id"].as_str().unwrap().to_owned();
+    gate.wait(HOUR);
+    assert_eq!(gate.looked(&admin)["stage"], "review");
+    let answer = gate.done(
+        &admin,
+        &format!("POST {RELEASES}/{id}/stop"),
+        json!({ "reason": "Not today" }),
+    );
+    assert_eq!(
+        (&answer["why"], &answer["reason"]),
+        (&json!("person"), &json!("Not today"))
+    );
+    let drafts = gate.done(&admin, &format!("GET {PRODUCTION}/drafts"), json!({}));
+    assert_eq!(drafts, json!([]));
+
+    // It ends with the rights of whoever started it.
+    gate.release(&bob);
+    gate.done(
+        &admin,
+        "PUT /admin/users/bob",
+        json!({ "admin": false, "disabled": true }),
+    );
+    stopped("denied");
+    for place in [DEVELOPMENT, PRODUCTION] {
+        gate.verified(&admin, place);
+    }
+}
+
+#[test]
+fn releases_and_pipelines_are_checked() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.pipeline(
+        &admin,
+        json!([step("development", json!({ "segment": "nope" }), 0)]),
+    );
+    let start = format!("POST {RELEASES}");
+    let body = |feature: &str, value: Value| json!({ "pipeline": "usual", "feature": feature, "value": value });
+    // Nothing is left of a start that was refused.
+    assert_eq!(
+        gate.refused(&admin, &start, body("chat", json!(true))),
+        "invalid"
+    );
+    assert_eq!(
+        gate.done(&admin, &format!("GET {RELEASES}"), json!({})),
+        json!([])
+    );
+    assert_eq!(
+        gate.done(&admin, &format!("GET {DEVELOPMENT}/drafts"), json!({})),
+        json!([])
+    );
+    gate.pipeline(&admin, json!([step("development", json!("everyone"), 0)]));
+    assert_eq!(
+        gate.refused(&admin, &start, body("chat", json!("text"))),
+        "invalid"
+    );
+    assert_eq!(
+        gate.refused(&admin, &start, body("nope", json!(true))),
+        "not-found"
+    );
+    let viewer = gate.user(&admin, "vic", "viewer", "");
+    assert_eq!(
+        gate.refused(&viewer, &start, body("chat", json!(true))),
+        "denied"
+    );
+    let save = "PUT /admin/projects/shop/pipelines/usual";
+    assert_eq!(gate.refused(&viewer, save, json!({})), "denied");
+    let stranger = gate.user(&admin, "sam", "viewer", "production");
+    assert_eq!(
+        gate.done(&stranger, &format!("GET {RELEASES}"), json!({})),
+        json!([])
+    );
+    for steps in [
+        json!([]),
+        json!([step("development", json!({ "shareBps": 10_000 }), 0)]),
+        json!([step(
+            "development",
+            json!({ "shareBps": 5, "segment": "a" }),
+            0
+        )]),
+        json!([step("development", json!("nobody"), 0)]),
+    ] {
+        let body = json!({ "identity": "subjectId", "steps": steps });
+        assert_eq!(gate.refused(&admin, save, body), "invalid");
+    }
+    let body = json!({ "identity": "subjectId", "steps": [step("*", json!("everyone"), 0)] });
+    assert_eq!(gate.refused(&admin, save, body), "not-found");
 }

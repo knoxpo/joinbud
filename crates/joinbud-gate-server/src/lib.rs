@@ -4,10 +4,13 @@
 pub mod accounts;
 pub mod control;
 pub mod handler;
+pub mod health;
+pub mod hooks;
 pub mod http;
 pub mod identities;
 pub mod insight;
 pub mod measure;
+pub mod pipelines;
 pub mod roles;
 pub mod segments;
 pub mod stats;
@@ -39,6 +42,8 @@ Options:
 
 /// Time between two looks for scheduled publications.
 const SCHEDULE: Duration = Duration::from_secs(5);
+/// Time between two looks for messages of webhooks.
+const DELIVERY: Duration = Duration::from_secs(2);
 
 /// Why a command did not work, in words for the person who typed it.
 #[derive(Debug)]
@@ -231,6 +236,7 @@ fn start(options: Options) -> Result<(), String> {
         };
         let server = Arc::new(Server::new(db, origin));
         tokio::spawn(schedule(Arc::clone(&server)));
+        tokio::spawn(deliver(Arc::clone(&server), base));
         let app = axum::Router::new().fallback(http::serve).with_state(server);
         axum::serve(
             listener,
@@ -252,12 +258,32 @@ async fn schedule(server: Arc<Server>) {
             control::run_due(&mut server.database(), now()).map_err(message)?;
             segments::run_waiting(&mut server.database(), now()).map_err(message)?;
             identities::clean(&server.database(), now()).map_err(message)?;
-            measure::clean(&server.database(), now()).map_err(message)
+            measure::clean(&server.database(), now()).map_err(message)?;
+            pipelines::run(&mut server.database(), now()).map_err(message)?;
+            pipelines::clean(&server.database(), now()).map_err(message)
         });
         match work.await {
             Ok(Ok(_)) => {}
             Ok(Err(error)) => eprintln!("error: scheduled publications: {error}"),
             Err(error) => eprintln!("error: scheduled publications: {error}"),
+        }
+    }
+}
+
+/// Sends the messages of webhooks, for as long as the server runs.
+async fn deliver(server: Arc<Server>, base: String) {
+    let (sender, base) = (Arc::new(hooks::Sender::default()), Arc::new(base));
+    let mut interval = tokio::time::interval(DELIVERY);
+    loop {
+        interval.tick().await;
+        let (server, sender, base) = (server.clone(), sender.clone(), base.clone());
+        let work = tokio::task::spawn_blocking(move || {
+            hooks::deliver(&sender, &base, &now, &server).map_err(message)
+        });
+        match work.await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!("error: webhooks: {error}"),
+            Err(error) => eprintln!("error: webhooks: {error}"),
         }
     }
 }

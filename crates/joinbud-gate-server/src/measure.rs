@@ -94,7 +94,7 @@ pub fn clean(db: &Connection, now: u64) -> Outcome<()> {
 }
 
 /// The name is part of the id of a rule and of an address.
-fn check_name(name: &str) -> Outcome<()> {
+pub(crate) fn check_name(name: &str) -> Outcome<()> {
     let allowed = |byte: u8| byte.is_ascii_alphanumeric() || b"_-".contains(&byte);
     if name.is_empty() || name.len() > 64 || !name.bytes().all(allowed) {
         return refuse("invalid");

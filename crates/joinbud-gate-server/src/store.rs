@@ -152,8 +152,38 @@ CREATE TABLE batches (
   FOREIGN KEY (project, environment) REFERENCES environments) STRICT, WITHOUT ROWID;
 CREATE INDEX batch_times ON batches (at_ms);
 ";
+/// Since version 9. A message without `next_ms` arrived or was given up. A feature with alerts is
+/// unhealthy, and one in `guards` is then switched off. A release has a copy of its pipeline.
+const HOOKS: &str = "
+CREATE TABLE hooks (
+  id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects, name TEXT NOT NULL,
+  url TEXT NOT NULL, format TEXT NOT NULL, events TEXT NOT NULL, environments TEXT NOT NULL,
+  secret TEXT NOT NULL, active INTEGER NOT NULL) STRICT;
+CREATE TABLE deliveries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, hook TEXT NOT NULL REFERENCES hooks ON DELETE CASCADE,
+  event TEXT NOT NULL, data TEXT NOT NULL, at_ms INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0, next_ms INTEGER, status INTEGER, error TEXT) STRICT;
+CREATE INDEX of_hook ON deliveries (hook, id);
+CREATE INDEX to_send ON deliveries (next_ms) WHERE next_ms IS NOT NULL;
+CREATE TABLE alerts (
+  project TEXT NOT NULL, environment TEXT NOT NULL, feature TEXT NOT NULL, source TEXT NOT NULL,
+  reason TEXT NOT NULL, at_ms INTEGER NOT NULL,
+  PRIMARY KEY (project, environment, feature, source),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
+CREATE TABLE guards (
+  project TEXT NOT NULL, environment TEXT NOT NULL, feature TEXT NOT NULL,
+  PRIMARY KEY (project, environment, feature),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
+CREATE TABLE pipelines (
+  project TEXT NOT NULL REFERENCES projects, name TEXT NOT NULL, body TEXT NOT NULL,
+  PRIMARY KEY (project, name)) STRICT;
+CREATE TABLE releases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL REFERENCES projects,
+  feature TEXT NOT NULL, status TEXT NOT NULL, body TEXT NOT NULL) STRICT;
+CREATE UNIQUE INDEX one_release ON releases (project, feature) WHERE status = 'running';
+";
 /// What brings a database from each version to the next one.
-pub const STEPS: [&str; 8] = [
+pub const STEPS: [&str; 9] = [
     TABLES,
     USAGE,
     PROJECT_SETTINGS,
@@ -162,6 +192,7 @@ pub const STEPS: [&str; 8] = [
     SEGMENTS,
     IDENTITIES,
     MEASURES,
+    HOOKS,
 ];
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;

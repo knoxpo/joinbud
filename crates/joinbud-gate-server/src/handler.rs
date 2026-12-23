@@ -1,6 +1,6 @@
 //! The HTTP interface of `packages/gate/server/src/handler.ts`, without a server: one request in,
-//! one reply out. `usage`, `lists`, `segments`, `identities`, `experiments`
-//! and `events` are only here.
+//! one reply out. `usage`, `lists`, `segments`, `identities`,
+//! `experiments`, `events` and `health` are only here.
 use crate::control::{Control, hash_of, problems};
 use crate::segments::expanded;
 use crate::store::{Failure, Scope, refuse};
@@ -58,7 +58,8 @@ pub fn answer(failure: Failure) -> Reply {
         "unauthenticated" | "wrong-password" => 401,
         "denied" | "own-draft" | "wrong-origin" => 403,
         "not-found" => 404,
-        "conflict" | "approval-required" | "limit" | "in-use" | "exists" | "last-admin" => 409,
+        "conflict" | "approval-required" | "limit" | "in-use" | "exists" | "last-admin"
+        | "unhealthy" | "killed" | "changed" | "closed" => 409,
         "timeout" => 408,
         "too-large" => 413,
         "unsupported-media-type" => 415,
@@ -257,6 +258,11 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
         }
         ("DELETE", ["experiments", name]) => control.remove_experiment(scope, name),
         ("POST", ["events"]) => control.measured(scope, &read_body(request)?),
+        ("GET", ["health"]) => control.health(scope),
+        ("POST", ["health"]) => control.report_health(scope, &read_body(request)?),
+        ("PUT", ["health", "guards", feature]) => {
+            control.guard(scope, feature, &read_body(request)?)
+        }
         ("POST", ["identities"]) => control.identify(scope, &read_body(request)?),
         ("POST", ["identities", "search"]) => control.identities(scope, &read_body(request)?),
         ("POST", ["identities", "forget"]) => control.forget(scope, &read_body(request)?),

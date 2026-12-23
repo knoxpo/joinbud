@@ -12,6 +12,7 @@ const EVERYTHING: &[&str] = &[
     "publish",
     "rollback",
     "emergency",
+    "health",
     "sync",
     "identities",
     "report",
@@ -35,6 +36,7 @@ pub const KEY_ROLES: &[&str] = &[
     "app-server",
     "emergency-operator",
     "segment-sync",
+    "monitor",
 ];
 
 /// Permissions of a role. An unknown one has none.
@@ -64,7 +66,9 @@ pub fn permissions(role: &str) -> &'static [&'static str] {
         ],
         // Changes the members of lists, and sees nothing.
         "segment-sync" => &["sync"],
-        "emergency-operator" => &["client", "read", "audit", "emergency"],
+        // Says which features cause trouble, and sees nothing.
+        "monitor" => &["health"],
+        "emergency-operator" => &["client", "read", "audit", "emergency", "health"],
         "tenant-admin" => EVERYTHING.split_at(EVERYTHING.len() - 1).0,
         "organization-admin" => EVERYTHING,
         _ => &[],

@@ -355,7 +355,7 @@ impl<'a> Control<'a> {
             .map_err(|error| Failure::Broken(format!("stored definitions: {error}")))
     }
 
-    fn approvals(&self, scope: &Scope) -> Outcome<usize> {
+    pub(crate) fn approvals(&self, scope: &Scope) -> Outcome<usize> {
         let count: Option<i64> = self
             .db
             .query_row(
@@ -437,6 +437,7 @@ impl<'a> Control<'a> {
         let mut audit = Value::Object(entry);
         audit["hash"] = hash_of(&audit).into();
         stream.commit(&audit, revision.as_ref(), draft.as_ref())?;
+        self.tell(scope, &audit, draft.as_ref())?;
         match revision {
             Some(revision) => self.follow_experiments(scope, &fields(&revision["content"])),
             None => Ok(()),
@@ -813,6 +814,10 @@ impl<'a> Control<'a> {
 
     pub fn archive_draft(&self, scope: &Scope, id: &str) -> Outcome {
         self.enter("draft", scope)?;
+        self.close(scope, id)
+    }
+
+    pub(crate) fn close(&self, scope: &Scope, id: &str) -> Outcome {
         let mut draft = without_schedule(self.open(scope, id)?);
         draft["status"] = "archived".into();
         self.save(scope, entry("draft.archive", "draft"), draft)
@@ -1025,7 +1030,7 @@ impl<'a> Control<'a> {
         self.publish_draft(scope, id, reason, Some(expected), body.get("digest"))
     }
 
-    fn publish_draft(
+    pub(crate) fn publish_draft(
         &self,
         scope: &Scope,
         id: &str,
@@ -1168,14 +1173,26 @@ impl<'a> Control<'a> {
         let Some(killed) = body.get("killed").and_then(Value::as_bool) else {
             return refuse("invalid");
         };
+        let until = match body.get("untilMs") {
+            None => None,
+            Some(_) if !killed || scope.tenant.is_some() => return refuse("invalid"),
+            until => Some(check_integer(until, self.now + 1, LATEST)?),
+        };
+        self.switch(scope, feature, killed, until, reason, "emergency")
+    }
+
+    /// Uses the kill switch of a feature, for whoever may do it because of `permission`.
+    pub(crate) fn switch(
+        &self,
+        scope: &Scope,
+        feature: &str,
+        killed: bool,
+        until: Option<u64>,
+        reason: &str,
+        permission: &str,
+    ) -> Outcome {
         let manifest = self.manifest_of(scope)?;
-        let mut kill = json!({});
-        if let Some(until) = body.get("untilMs") {
-            kill["untilMs"] = check_integer(Some(until), self.now + 1, LATEST)?.into();
-            if !killed || scope.tenant.is_some() {
-                return refuse("invalid");
-            }
-        }
+        let kill = until.map_or_else(|| json!({}), |until| json!({ "untilMs": until }));
         if scope.environment == SHARED {
             return refuse("not-found");
         }
@@ -1208,7 +1225,7 @@ impl<'a> Control<'a> {
         } else {
             "emergency.restore"
         };
-        let mut entry = entry(action, "emergency");
+        let mut entry = entry(action, permission);
         entry.insert("reason".into(), reason.into());
         entry.insert("feature".into(), feature.into());
         self.release(

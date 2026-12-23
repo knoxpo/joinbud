@@ -1,12 +1,14 @@
 //! People, their sign-in, API keys, and the projects they manage. The rules for features are in
 //! `control`; this file decides who a caller is and which scopes exist.
 use crate::control::{
-    Parts, build, check_integer, check_text, hash_of, private_dependency, problems, sha256,
+    Control, Parts, build, check_integer, check_text, hash_of, private_dependency, problems, sha256,
 };
 use crate::handler::{Reply, Request, decode, read_body};
+use crate::hooks;
 use crate::identities::set_seen;
 use crate::insight;
 use crate::measure;
+use crate::pipelines;
 use crate::roles::{self, KEY_ROLES, ROLES};
 use crate::segments::{SHARED, are_shared, set_shared};
 use crate::store::{Failure, Scope, Stream, json as stored, refuse};
@@ -838,6 +840,45 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             record(db, now, by, action, &detail)?;
             return Ok(Reply::ok(json!({})));
         }
+        ("GET", ["projects", project, "pipelines"]) => {
+            if !defines(db, by, project)? && !reads(db, by, project)? {
+                return refuse("denied");
+            }
+            return pipelines::list_pipelines(db, project).map(Reply::ok);
+        }
+        ("PUT" | "DELETE", ["projects", project, "pipelines", name]) => {
+            if !defines(db, by, project)? {
+                return refuse("denied");
+            }
+            let (action, detail) = if method == "PUT" {
+                let body = read_body(request)?;
+                (
+                    "pipeline.save",
+                    pipelines::save_pipeline(db, project, name, &body)?,
+                )
+            } else {
+                (
+                    "pipeline.remove",
+                    pipelines::remove_pipeline(db, project, name)?,
+                )
+            };
+            record(db, now, by, action, &detail)?;
+            return Ok(Reply::ok(json!({})));
+        }
+        (_, ["projects", project, "releases", rest @ ..]) => {
+            // Each environment decides what somebody may do there.
+            let control = Control { db, by, now };
+            let answer = match (method, rest) {
+                ("GET", []) => control.releases(project),
+                ("POST", []) => control.start_release(project, &read_body(request)?),
+                ("POST", [id, "continue"]) => {
+                    read_body(request).and_then(|_| control.continue_release(project, id))
+                }
+                ("POST", [id, "stop"]) => control.stop_release(project, id, &read_body(request)?),
+                _ => refuse("not-found"),
+            };
+            return answer.map(Reply::ok);
+        }
         ("GET", ["projects", project, "attributes"]) => {
             return attribute_uses(db, by, project).map(Reply::ok);
         }
@@ -892,6 +933,7 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
         return match &parts[..] {
             ["users"] => list_users(db),
             ["keys"] => list_keys(db),
+            ["projects", project, "hooks"] => hooks::list(db, project),
             ["journal"] => {
                 let before = request
                     .query
@@ -974,6 +1016,23 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             let detail = json!({ "project": project, "shared": shared });
             ("segments.change", detail, json!({}))
         }
+        ("POST", ["projects", project, "hooks"]) => {
+            require_project(db, project)?;
+            let (detail, answer) = hooks::save(db, project, None, &body)?;
+            ("webhook.save", detail, answer)
+        }
+        ("PUT", ["projects", project, "hooks", id]) => {
+            let (detail, answer) = hooks::save(db, project, Some(id), &body)?;
+            ("webhook.save", detail, answer)
+        }
+        ("DELETE", ["projects", project, "hooks", id]) => {
+            ("webhook.remove", hooks::remove(db, project, id)?, json!({}))
+        }
+        ("POST", ["projects", project, "hooks", id, "test"]) => (
+            "webhook.test",
+            hooks::test(db, project, id, by, now)?,
+            json!({}),
+        ),
         ("POST", ["projects", project, "tenants"]) => {
             let name = check_text(body.get("name"), 256)?;
             // These have a meaning in roles or in addresses.
