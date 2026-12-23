@@ -19,7 +19,7 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - New: monorepos. `--project <name>` runs any command in one project of an npm, pnpm, Yarn or Bun workspace, and `--all` runs `check`, `test`, `build`, `doctor` or `update` in all of them. At the root of a workspace, commands ask which project you mean. See [Monorepos](https://joinbud.knoxpo.com/docs/cli/monorepos/).
 - New: `joinbud` without a command opens a menu in a terminal, and `joinbud create` without a directory asks for each choice. `create` also takes `--with <features>` and `--install`.
 - New: `joinbud completion` prints Tab completion for Bash, Zsh, Fish and PowerShell.
-- New: `joinbud --version` and `joinbud help` show the logo in a terminal. Piped output is unchanged.
+- New: `joinbud --version` and `joinbud help` show the CLI logo in a terminal. Piped output is unchanged.
 - Changed: `joinbud doctor` works in any directory, reports every problem with a fix instead of stopping at the first, and checks the workspace, package versions and missing peers. It shows the Rust version, and a missing Rust toolchain or WebAssembly target is a problem in a project that uses `@joinbud/compute`. It looks for VS Code, Cursor, Antigravity, Zed and similar editors, and says when the JoinBud extension is missing or does not match the CLI. It has `--json` and `--verbose`. The layout of its text output is new.
 - Fixed: commands found Vite, TypeScript and other tools only in the application's own `node_modules`, so they failed in workspaces that install packages at the root.
 

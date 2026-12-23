@@ -142,62 +142,34 @@ pub(crate) const SHARED: &[(&str, &str)] = &[
     ("--help, -h", "Explain a component or a command"),
 ];
 
-/// The bud, one letter for each pixel. `assets/logo.svg` is the original.
-const LOGO: [&str; 20] = [
-    ".llll...........ggg.",
-    ".lllllll.....gggggg.",
-    "..llllllll.gggggggg.",
-    "...lllllll.ggggggg..",
-    ".....llllllggggg....",
-    "......yyyyyyyy......",
-    "....hhhyyyyyyyyy....",
-    "...hhyyyyyyyyyyyy...",
-    "..hhyyyyyyyyyyyyyy..",
-    "..hyyyyyyyyyyyyyyo..",
-    ".yyyyewyyyyyyewyyyo.",
-    ".yyyyeeyyyyyyeeyyyo.",
-    ".yyyyeeyyyyyyeeyyyo.",
-    ".yppppyyeyyeyyppppo.",
-    ".yppppyyyeeyyyppppo.",
-    "..yyyyyyyyyyyyyyoo..",
-    "..oyyyyyyyyyyyyooo..",
-    "...oooyyyyyyooooo...",
-    "....oooooooooooo....",
-    "......oooooooo......",
+/// A colour of the logo: 24-bit, and the nearest of the 256 colours.
+type Ink = (&'static str, &'static str);
+const LEFT_LEAF: Ink = ("38;2;70;192;138", "38;5;78");
+const RIGHT_LEAF: Ink = ("38;2;31;157;107", "38;5;36");
+const BODY: Ink = ("38;2;56;189;248", "38;5;75");
+const PROMPT: Ink = ("1;38;2;56;189;248", "1;38;5;75");
+
+/// The mark of the CLI: the bud as a terminal. `assets/modules/cli.svg` is the original.
+/// Only line characters, because terminals draw their curves smoothly.
+const LOGO: [&[(Ink, &str)]; 6] = [
+    &[(LEFT_LEAF, " ┌───╮ "), (RIGHT_LEAF, "╭───┐ ")],
+    &[(LEFT_LEAF, " ╰───┴┬"), (RIGHT_LEAF, "┴───╯ ")],
+    &[(BODY, "╭─────"), (LEFT_LEAF, "┴"), (BODY, "─────╮")],
+    &[(BODY, "│"), (PROMPT, "   ❯ ━━━   "), (BODY, "│")],
+    &[(BODY, "│    ╰─╯    │")],
+    &[(BODY, "╰───────────╯")],
 ];
+const LOGO_WIDTH: usize = 13;
 
-/// The colour of a pixel: 24-bit, and the nearest of the 256 colours.
-fn ink(pixel: u8, exact: bool) -> Option<&'static str> {
-    let (rgb, indexed) = match pixel {
-        b'l' => ("2;70;192;138", "5;78"),
-        b'g' => ("2;31;157;107", "5;36"),
-        b'h' => ("2;253;246;216", "5;230"),
-        b'y' => ("2;246;227;164", "5;222"),
-        b'o' => ("2;233;196;106", "5;179"),
-        b'p' => ("2;244;163;168", "5;217"),
-        b'e' => ("2;15;61;46", "5;22"),
-        b'w' => ("2;255;255;255", "5;231"),
-        _ => return None,
-    };
-    Some(if exact { rgb } else { indexed })
-}
-
-/// The logo in half blocks: every character shows two pixels, one above the other.
 fn logo(exact: bool) -> Vec<String> {
-    LOGO.chunks(2)
-        .map(|rows| {
-            let mut line = String::new();
-            for (above, below) in rows[0].bytes().zip(rows[1].bytes()) {
-                line.push_str(&match (ink(above, exact), ink(below, exact)) {
-                    (None, None) => " ".to_owned(),
-                    (Some(above), None) => format!("\x1b[38;{above}m▀\x1b[0m"),
-                    (None, Some(below)) => format!("\x1b[38;{below}m▄\x1b[0m"),
-                    (Some(above), Some(below)) => {
-                        format!("\x1b[38;{above};48;{below}m▀\x1b[0m")
-                    }
-                });
-            }
-            line
+    LOGO.iter()
+        .map(|spans| {
+            spans
+                .iter()
+                .map(|((rgb, indexed), text)| {
+                    format!("\x1b[{}m{text}\x1b[0m", if exact { rgb } else { indexed })
+                })
+                .collect()
         })
         .collect()
 }
@@ -212,17 +184,22 @@ pub(crate) fn banner(details: &[String]) -> Option<String> {
     let exact = std::env::var("COLORTERM")
         .is_ok_and(|value| matches!(value.as_str(), "truecolor" | "24bit"))
         || std::env::var_os("WT_SESSION").is_some();
-    let logo = logo(exact);
-    let start = logo.len().saturating_sub(details.len()) / 2;
-    Some(
-        logo.iter()
-            .enumerate()
-            .map(|(i, line)| {
-                let detail = i.checked_sub(start).and_then(|i| details.get(i));
-                format!("  {line}    {}\n", detail.map_or("", String::as_str))
-            })
-            .collect(),
-    )
+    Some(beside(&logo(exact), details))
+}
+
+/// The logo and the details in two columns; the shorter one is centred.
+fn beside(logo: &[String], details: &[String]) -> String {
+    let rows = logo.len().max(details.len());
+    let line = |column: &[String], row: usize| {
+        row.checked_sub((rows - column.len()) / 2)
+            .and_then(|row| column.get(row).cloned())
+    };
+    (0..rows)
+        .map(|row| {
+            let mark = line(logo, row).unwrap_or_else(|| " ".repeat(LOGO_WIDTH));
+            format!("  {mark}    {}\n", line(details, row).unwrap_or_default())
+        })
+        .collect()
 }
 
 fn heading(p: Paint) -> String {
@@ -355,13 +332,18 @@ mod tests {
     }
 
     #[test]
-    fn the_logo_is_drawn_in_known_colours() {
+    fn the_logo_keeps_its_shape_and_every_detail() {
         for row in LOGO {
-            assert_eq!(row.len(), 20, "{row}");
-            assert!(row.bytes().all(|p| p == b'.' || ink(p, true).is_some()));
+            let width: usize = row.iter().map(|(_, text)| text.chars().count()).sum();
+            assert_eq!(width, LOGO_WIDTH, "{row:?}");
         }
-        assert_eq!(logo(true).len(), 10);
         assert!(!logo(false).concat().contains(";2;"));
+        for count in [1, 6, 9] {
+            let details: Vec<_> = (0..count).map(|i| format!("detail {i}")).collect();
+            let text = beside(&logo(true), &details);
+            assert!(details.iter().all(|detail| text.contains(detail)));
+            assert_eq!(text.lines().count(), count.max(LOGO.len()));
+        }
     }
 
     #[test]
