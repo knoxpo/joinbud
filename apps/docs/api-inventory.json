@@ -2682,7 +2682,7 @@
       "@param config - Accepted configuration.",
       "@returns Configuration for a client's engine.",
       "@throws {",
-      "@link FeaturesError} when a client-resolved feature depends on one that is not,\nbecause a client could then reach a different decision than the server."
+      "@link FeaturesError} when a client-resolved feature depends on one that is not,\nbecause a client could then reach a different decision than the server, or uses a segment that is\na list, because everybody could read its members."
     ],
     "packageName": "@joinbud/gate-server",
     "interfaceTable": false,

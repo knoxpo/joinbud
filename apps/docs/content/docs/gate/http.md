@@ -34,33 +34,51 @@ If callers sign in with cookies, also **check the `Origin` header** in `authenti
 
 All paths start with `<basePath>/projects/<project>/environments/<environment>/`, followed by `tenants/<tenant>/` for a tenant scope. Encode each part, for example with `encodeURIComponent`.
 
-| Route                       | Permission  | Body or query                                                    | Answer                            |
-| --------------------------- | ----------- | ---------------------------------------------------------------- | --------------------------------- |
-| `GET manifest`              | `read`      |                                                                  | Definitions                       |
-| `GET config`                | `read`      |                                                                  | Newest configuration              |
-| `GET client-config`         | `client`    |                                                                  | Its part for clients              |
-| `GET revisions`             | `read`      | `?before=<revision>`                                             | Up to 100 revisions, newest first |
-| `GET revisions/<revision>`  | `read`      |                                                                  | One revision                      |
-| `GET audit`                 | `audit`     | `?after=<seq>`; without it, the newest                           | Up to 100 entries, oldest first   |
-| `GET audit/verification`    | `audit`     |                                                                  | Result of checking the log        |
-| `GET propagation`           | `read`      | `?periodMs=<ms>`                                                 | Counts of client reports          |
-| `GET drafts`                | `read`      |                                                                  | Open drafts                       |
-| `POST drafts`               | `draft`     | `features`, optional `base`, `title` and `description`           | The new draft                     |
-| `GET drafts/<id>`           | `read`      |                                                                  | One draft                         |
-| `PUT drafts/<id>`           | `draft`     | `digest`, `features`, optional `base`, `title` and `description` | The changed draft                 |
-| `POST drafts/<id>/validate` | `read`      | `{}`                                                             | Problems and differences          |
-| `POST drafts/<id>/simulate` | `simulate`  | `contexts`                                                       | Decisions that would change       |
-| `POST drafts/<id>/approve`  | `approve`   | `digest`, optional `note`                                        | The approved draft                |
-| `POST drafts/<id>/publish`  | `publish`   | `expectedRevision`, `reason`, optional `digest`                  | The new revision and `issues`     |
-| `POST drafts/<id>/schedule` | `publish`   | `reason`, `atMs`, optional `digest`; without `atMs` it cancels   | The changed draft                 |
-| `POST drafts/<id>/archive`  | `draft`     | `{}`                                                             | The closed draft                  |
-| `POST rollback`             | `rollback`  | `to`, `expectedRevision`, `reason`                               | The new revision and `issues`     |
-| `POST emergency`            | `emergency` | `feature`, `killed`, `reason`, optional `untilMs`                | The new revision and `issues`     |
-| `POST reports`              | `report`    | `client`, `state`, optional `revision`                           | 204, empty                        |
+| Route                       | Permission  | Body or query                                                                | Answer                            |
+| --------------------------- | ----------- | ---------------------------------------------------------------------------- | --------------------------------- |
+| `GET manifest`              | `read`      |                                                                              | Definitions                       |
+| `GET config`                | `read`      |                                                                              | Newest configuration              |
+| `GET client-config`         | `client`    |                                                                              | Its part for clients              |
+| `GET revisions`             | `read`      | `?before=<revision>`                                                         | Up to 100 revisions, newest first |
+| `GET revisions/<revision>`  | `read`      |                                                                              | One revision                      |
+| `GET audit`                 | `audit`     | `?after=<seq>`; without it, the newest                                       | Up to 100 entries, oldest first   |
+| `GET audit/verification`    | `audit`     |                                                                              | Result of checking the log        |
+| `GET propagation`           | `read`      | `?periodMs=<ms>`                                                             | Counts of client reports          |
+| `GET drafts`                | `read`      |                                                                              | Open drafts                       |
+| `POST drafts`               | `draft`     | `features`, optional `segments`, `base`, `title` and `description`           | The new draft                     |
+| `GET drafts/<id>`           | `read`      |                                                                              | One draft                         |
+| `PUT drafts/<id>`           | `draft`     | `digest`, `features`, optional `segments`, `base`, `title` and `description` | The changed draft                 |
+| `POST drafts/<id>/validate` | `read`      | `{}`                                                                         | Problems and differences          |
+| `POST drafts/<id>/simulate` | `simulate`  | `contexts`                                                                   | Decisions that would change       |
+| `POST drafts/<id>/approve`  | `approve`   | `digest`, optional `note`                                                    | The approved draft                |
+| `POST drafts/<id>/publish`  | `publish`   | `expectedRevision`, `reason`, optional `digest`                              | The new revision and `issues`     |
+| `POST drafts/<id>/schedule` | `publish`   | `reason`, `atMs`, optional `digest`; without `atMs` it cancels               | The changed draft                 |
+| `POST drafts/<id>/archive`  | `draft`     | `{}`                                                                         | The closed draft                  |
+| `POST rollback`             | `rollback`  | `to`, `expectedRevision`, `reason`                                           | The new revision and `issues`     |
+| `POST emergency`            | `emergency` | `feature`, `killed`, `reason`, optional `untilMs`                            | The new revision and `issues`     |
+| `POST reports`              | `report`    | `client`, `state`, optional `revision`                                       | 204, empty                        |
+
+`segments` in a draft replaces all [segments](targeting.md#segments) of the environment. Without it they stay as they are, and `{}` removes them.
 
 Every request that is not a `GET` needs a JSON object as its body, even an empty one. `simulate` can need further permissions, see [Permissions and roles](control-plane.md). There is no route for `runDue`: call it in your server.
 
 ::example gate-http#call
+
+### Lists on the JoinBud Gate server
+
+[The JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) stores the members of [lists](segments.md) apart from drafts. The handler of this package does not have these routes.
+
+| Route                                                   | Permission | Body                             | Answer                          |
+| ------------------------------------------------------- | ---------- | -------------------------------- | ------------------------------- |
+| `POST lists`                                            | `draft`    | `members`                        | `hash` and `count`, for a draft |
+| `GET drafts/<id>/members/<name>`                        | `read`     |                                  | Members that a draft proposes   |
+| `GET segments/<name>/members`                           | `read`     |                                  | Members of now                  |
+| `POST segments/<name>/members`                          | `sync`     | `replace`, or `add` and `remove` | `count`, `added` and `removed`  |
+| `POST segments/<name>/amplitude`, `mixpanel`, `segment` | `sync`     | What that tool sends             | The tool's expected answer      |
+
+A list in a draft is a segment with `identity` and without `members`. To propose its members, upload them, and name the answer in the draft: `"members": { "beta-testers": { "hash": "…", "count": 2 } }`. A hash is only valid in the environment it was uploaded to. Revisions name members in the same way, and `config` contains them in full.
+
+In a project whose environments share their segments, these belong to the environment `*`. It has drafts, revisions and an audit log, and no features.
 
 ## Errors
 

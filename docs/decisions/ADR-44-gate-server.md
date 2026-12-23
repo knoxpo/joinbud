@@ -26,6 +26,12 @@
 
 **The safe setup is the default.** The server listens on this machine only. Other addresses need `--public-url`, and changes with a cookie must come from that origin. A proxy is trusted only with `--trust-proxy`.
 
+**Segments are part of the configuration, and applications still decide alone.** A segment with rules is reviewed content like a feature. The members of a list are data: they are stored by hash next to the environment they belong to, change without a review unless a setting asks for one, and appear in the audit log as numbers. A configuration says `schemaVersion: 2` only when it has segments, so nothing changes for others. Clients never receive a list, because everybody can read their configuration.
+
+**Shared segments are a stream of their own, the environment `*`.** So reviews, history and the audit log needed no second implementation. A publication there gives every environment a new revision in one transaction, or none. The strictest environment decides how many approvals it needs. A project chooses this before its first segment, because it would later be unclear whose segments and whose reviews remain.
+
+**Other systems send members, and the server fetches nothing.** Their key can change members and do nothing else. Changes wait a few seconds and are applied together, under the permission that the key has at that moment.
+
 **The console is an ordinary JoinBud application.** It uses `router`, `di`, `forms`, `resource` and `gate-admin`, and is embedded at build time. Its look comes from `packages/ui`, a private package with shadcn/ui components on Base UI that other internal interfaces can use. The content security policy of the server stays strict. A release build fails without it. The reader approves content, not a description: the console builds the differences from the draft whose digest it sends, and can show the exact rules.
 
 ## Consequences
