@@ -81,7 +81,9 @@ function Sidebar({
             data-slot="sidebar"
             className="fixed z-50 flex flex-col text-sm outline-none transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 max-sm:inset-x-2 max-sm:bottom-[max(1rem,env(safe-area-inset-bottom))] max-sm:max-h-[calc(100svh-4rem)] max-sm:gap-2 max-sm:data-ending-style:translate-y-10 max-sm:data-starting-style:translate-y-10 sm:inset-y-0 sm:left-0 sm:w-64 sm:border-r sm:bg-sidebar sm:data-ending-style:-translate-x-10 sm:data-starting-style:-translate-x-10"
             onClick={(event) => {
-              if ((event.target as Element).closest('a')) setOpen(false);
+              const link = (event.target as Element).closest('a');
+              // Back changes the links that are shown here, so the sidebar stays.
+              if (link && !link.closest('[data-slot=sidebar-back]')) setOpen(false);
             }}
           >
             <Dialog.Title className="sr-only">{title}</Dialog.Title>
@@ -168,7 +170,10 @@ function SidebarGroup({ label, children }: { label: string; children: ReactNode 
 /** Names the part of the application that the sidebar shows, next to a link that leads out of it. */
 function SidebarBack({ link, children }: { link: ReactElement; children: ReactNode }) {
   return (
-    <div className="grid h-9 shrink-0 grid-cols-[2.25rem_1fr_2.25rem] items-center">
+    <div
+      data-slot="sidebar-back"
+      className="grid h-9 shrink-0 grid-cols-[2.25rem_1fr_2.25rem] items-center"
+    >
       {useRender({
         render: link as useRender.RenderProp,
         props: {
