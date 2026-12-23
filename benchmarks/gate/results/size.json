@@ -1,0 +1,53 @@
+{
+  "format": "joinbud-gate-size",
+  "version": 1,
+  "bundler": "bun 1.4.5",
+  "packages": [
+    "@growthbook/growthbook@2.2.0",
+    "unleash-proxy-client@3.8.3",
+    "@flagsmith/flagsmith@12.6.1",
+    "@launchdarkly/js-client-sdk@4.14.8"
+  ],
+  "rows": {
+    "gate, defaults only": {
+      "decides": "client",
+      "raw": 22081,
+      "gzip": 8133
+    },
+    "gate, configured": {
+      "decides": "client",
+      "raw": 29113,
+      "gzip": 10549
+    },
+    "gate, loads and polls": {
+      "decides": "client",
+      "raw": 35063,
+      "gzip": 12898
+    },
+    "growthbook": {
+      "decides": "client",
+      "raw": 53866,
+      "gzip": 15882
+    },
+    "gate, hydrated": {
+      "decides": "server",
+      "raw": 15968,
+      "gzip": 5958
+    },
+    "unleash": {
+      "decides": "server",
+      "raw": 26547,
+      "gzip": 8105
+    },
+    "flagsmith": {
+      "decides": "server",
+      "raw": 42227,
+      "gzip": 12728
+    },
+    "launchdarkly": {
+      "decides": "server",
+      "raw": 124958,
+      "gzip": 40287
+    }
+  }
+}

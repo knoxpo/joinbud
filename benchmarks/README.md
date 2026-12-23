@@ -45,3 +45,7 @@ Limits: one machine. The paired rounds are Bun only; the browser figures are loo
 | `… --json <path>`                                          | Also writes medians and spreads as JSON                                                      |
 
 Budgets are ratios against alien measured in the same process, so machine speed cancels. Each budget is 1.5× the worst ratio of three runs measured on December 21, 2026 (Apple M5 Max, Bun 1.4.5 and Node 24.17.0), with a floor of 1.5×. They catch regressions; tighten them as the gap closes. V8 and JavaScriptCore have separate sections because the same code ranks differently on each. Each sample starts after a full collection, with the previous graph dead, as after a server request. On V8 that once cost joinbud 2–5× on its hot path, because the object shapes its optimized code relied on died with the graph; `graph.ts` now keeps one live instance of each shape.
+
+## Gate against other feature flag SDKs
+
+`benchmarks/gate/contenders.ts` does the same flag work in Gate, GrowthBook, Unleash, Flagsmith and LaunchDarkly, under Node.js and Bun, from local data and without a network. Every SDK must give the expected answers before it is timed. `benchmarks/gate/size.ts` compares browser clients, and `benchmarks/gate/evaluate.ts` compares Gate with a plain loop. `bun run bench:gate` runs all three and records nothing. Add `--record` to one of the scripts to write its file in `benchmarks/gate/results`. The results and what makes them unequal are on the [performance page](../apps/docs/content/docs/gate/performance.md).
