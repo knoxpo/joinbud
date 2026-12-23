@@ -367,8 +367,16 @@ fn doctor_reports_every_problem_with_a_fix() {
         json!({ "version": "0.1.0", "peerDependencies": { "vite": "8" } }),
     );
     dir.install("app", "@joinbud/gate", json!({ "version": VERSION }));
+    // The package manager is looked for, never started: it could load files of the project.
+    let started = dir.0.join("started");
+    let script = format!("#!/bin/sh\ntouch '{}'\n", started.display());
+    fs::write(dir.0.join("bin/pnpm"), script).expect("write");
     let (code, out, _) = dir.run("app", &["doctor"]);
     assert_eq!(code, 1);
+    assert!(
+        !started.exists() && !out.contains("not on your PATH"),
+        "{out}"
+    );
     for text in [
         "Not installed: @joinbud/di",
         "Fix: pnpm install",

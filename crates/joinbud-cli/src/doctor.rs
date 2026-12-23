@@ -172,6 +172,23 @@ fn ask(program: &str, args: &[&str]) -> Option<String> {
     answer(Command::new(program).args(args))
 }
 
+/// Whether a program is on the PATH. It is not started: Yarn and pnpm load files or versions that
+/// the project names, even to print their own version. Relative entries of the PATH are left out.
+fn on_path(program: &str) -> bool {
+    let names: &[&str] = if cfg!(windows) {
+        &[".exe", ".cmd"]
+    } else {
+        &[""]
+    };
+    env::split_paths(&env::var_os("PATH").unwrap_or_default())
+        .filter(|dir| dir.is_absolute())
+        .any(|dir| {
+            names
+                .iter()
+                .any(|end| dir.join(format!("{program}{end}")).is_file())
+        })
+}
+
 fn answer(command: &mut Command) -> Option<String> {
     let output = command.stdin(Stdio::null()).output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
@@ -344,13 +361,7 @@ fn project(project: &Package) -> Check {
     let manager = Manager::of(&project.dir);
     let mut check = Check::new(format!("Project {}", project.name()));
     check.summary = manager.name().into();
-    // Yarn would run the file that the project names in `yarnPath`, even for its version.
-    let version = answer(
-        Command::new(manager.name())
-            .arg("--version")
-            .env("YARN_IGNORE_PATH", "1"),
-    );
-    if version.is_none() {
+    if !on_path(manager.name()) {
         check.add(
             State::Problem,
             format!(
