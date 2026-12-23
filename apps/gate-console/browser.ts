@@ -365,7 +365,9 @@ try {
     await ann.getByText('By ann.').waitFor();
   }
   await scopePage(ann, 'development');
-  assert.equal(await main(ann).getByText('Everyone: on').count(), 2, 'both are in effect');
+  // The console shows what others changed, here the server, after a reload.
+  await ann.reload();
+  await main(ann).getByText('Everyone: on').nth(1).waitFor();
 
   // The logs.
   await scopePage(ann, 'production', 'Audit log');

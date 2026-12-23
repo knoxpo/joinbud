@@ -78,7 +78,16 @@ const tasks: Record<string, () => void> = {
     native();
     rust('test', '--workspace', '--locked');
     tasks['test:compute']();
-    run('bun', 'test', 'packages', 'apps/baseline', 'apps/ownership', 'tests', 'scripts');
+    run(
+      'bun',
+      'test',
+      'packages',
+      'apps/baseline',
+      'apps/ownership',
+      'apps/gate-console',
+      'tests',
+      'scripts',
+    );
     // Delta adapters and examples in Chrome; DELTA_SKIP_BROWSER=1 skips them, loudly.
     run('bun', 'scripts/delta/browser-all.ts');
     run('bun', 'scripts/gate/browser.ts');

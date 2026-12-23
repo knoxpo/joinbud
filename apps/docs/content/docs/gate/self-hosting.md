@@ -156,6 +156,7 @@ The page **Audit log** checks the hashes of the log. **Journal** lists what admi
 
 - It runs as one process on one machine, because the data is in one SQLite file. PostgreSQL is not supported.
 - Sign-in is by name and password. There is no single sign-on and no second factor. Limits on failed sign-ins count per address. An attacker with many addresses is slowed down, not stopped, so do not open the console to the internet without a further barrier.
+- The console does not refresh by itself. Reload the page to see what others changed. A change that is based on something older is refused, so nobody overwrites the work of others.
 - It sends no notifications, has no webhooks, and calculates no results of experiments.
 - Projects, environments and tenants cannot be deleted. People can be disabled, not deleted.
 - The journal has no hashes, unlike the audit log.

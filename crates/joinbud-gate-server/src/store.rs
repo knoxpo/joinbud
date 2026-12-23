@@ -136,7 +136,7 @@ pub fn prepare(mut db: Connection) -> Result<Connection, Failure> {
     Ok(db)
 }
 
-/// Reads what [`text`] wrote.
+/// Reads a column of JSON text, which this module wrote.
 pub fn json(text: &str) -> Result<Value, Failure> {
     joinbud_gate::parse_json(text).map_err(|error| Failure::Broken(format!("stored JSON: {error}")))
 }
