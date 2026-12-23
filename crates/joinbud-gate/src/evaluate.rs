@@ -249,36 +249,15 @@ fn denied(definition: &Value, reason: Reason, source: Source) -> Outcome<'_> {
 /// override the feature does not accept, overrides outside the environments `development`,
 /// `local` and `test`, or configuration for another manifest, project, environment or tenant.
 pub fn evaluate(manifest: &Manifest, key: &str, input: &Input<'_>) -> Result<Decision, Error> {
-    let graph = &*manifest.0;
     check_input(manifest, input)?;
-    let found = graph.index.get(key).copied();
-    let outcome = match found {
-        Some(i) => {
-            let memo = HashMap::new();
-            Run { graph, input, memo }.decide(i)
-        }
-        None => Outcome {
-            status: Status::Error,
-            ..resolved(&Value::Null, Reason::UnknownFeature, Source::Definition)
-        },
-    };
-    let is_variant = found.is_some_and(|i| graph.definitions[i]["kind"] == "variant");
-    Ok(Decision {
-        key: key.into(),
-        value: outcome.value.clone(),
-        status: outcome.status,
-        available: matches!(outcome.status, Status::Resolved | Status::Fallback),
-        reason: outcome.reason,
-        source: outcome.source,
-        revision: input.config.map_or(0, Config::revision),
-        tenant_revision: input.tenant_config.map(TenantConfig::revision),
-        rule_id: outcome.rule_id.map(Into::into),
-        variant: outcome
-            .value
-            .as_str()
-            .filter(|_| is_variant)
-            .map(Into::into),
-    })
+    Ok(Run::new(manifest, input).decision(key))
+}
+
+/// Evaluates every feature, and checks the input once for all of them.
+pub(crate) fn evaluate_all(manifest: &Manifest, input: &Input<'_>) -> Result<Vec<Decision>, Error> {
+    check_input(manifest, input)?;
+    let mut run = Run::new(manifest, input);
+    Ok(manifest.keys().map(|key| run.decision(key)).collect())
 }
 
 fn check_input(manifest: &Manifest, input: &Input<'_>) -> Result<(), Error> {
@@ -368,6 +347,40 @@ struct Run<'a> {
 }
 
 impl<'a> Run<'a> {
+    fn new(manifest: &'a Manifest, input: &'a Input<'a>) -> Self {
+        let memo = HashMap::new();
+        let graph = &*manifest.0;
+        Self { graph, input, memo }
+    }
+
+    fn decision(&mut self, key: &str) -> Decision {
+        let found = self.graph.index.get(key).copied();
+        let outcome = found.map_or(
+            Outcome {
+                status: Status::Error,
+                ..resolved(&Value::Null, Reason::UnknownFeature, Source::Definition)
+            },
+            |i| self.decide(i),
+        );
+        let is_variant = found.is_some_and(|i| self.graph.definitions[i]["kind"] == "variant");
+        Decision {
+            key: key.into(),
+            value: outcome.value.clone(),
+            status: outcome.status,
+            available: matches!(outcome.status, Status::Resolved | Status::Fallback),
+            reason: outcome.reason,
+            source: outcome.source,
+            revision: self.input.config.map_or(0, Config::revision),
+            tenant_revision: self.input.tenant_config.map(TenantConfig::revision),
+            rule_id: outcome.rule_id.map(Into::into),
+            variant: outcome
+                .value
+                .as_str()
+                .filter(|_| is_variant)
+                .map(Into::into),
+        }
+    }
+
     /// Decides a feature, together with the other members of its exclusion group. The graph check
     /// proved that this recursion ends, and bounded its depth.
     fn decide(&mut self, i: usize) -> Outcome<'a> {

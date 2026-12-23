@@ -1,5 +1,5 @@
 use crate::document::{Config, Manifest, TenantConfig, read_context};
-use crate::evaluate::{Decision, Input, evaluate};
+use crate::evaluate::{Decision, Input, evaluate_all};
 use crate::json::{Error, by_units, equal, number};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -163,9 +163,7 @@ pub fn simulate(
                 tenant_config: tenant.and_then(|id| candidate.tenants.get(id)),
                 ..Input::default()
             };
-            // ponytail: checks the input once per feature; share one run if simulations get slow.
-            let keys = manifest.keys();
-            keys.map(|key| evaluate(manifest, key, &input)).collect()
+            evaluate_all(manifest, &input)
         };
         for (was, is) in input(before)?.into_iter().zip(input(after)?) {
             if was.available != is.available || !equal(&was.value, &is.value) {
