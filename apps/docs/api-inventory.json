@@ -4512,7 +4512,7 @@
           "@param content - Policies by feature.",
           "@param base - As for {@link ControlPlane.createDraft}.",
           "@param about - Title and description. A missing one stays, and an empty one is removed.",
-          "@param segments - Segments by name. Without them, those of the draft stay."
+          "@param segments - Segments by name. Without them, those of the draft stay, or it fails with\n`conflict` when others were published since."
         ]
       },
       {

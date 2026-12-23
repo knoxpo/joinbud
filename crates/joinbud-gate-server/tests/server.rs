@@ -3564,6 +3564,17 @@ fn a_feature_comes_and_goes_at_repeating_times() {
     let mut body = json!({ "features": features, "digest": stale["digest"].take() });
     assert_eq!(gate.refused(&admin, &update, body.clone()), "conflict");
     body["repeats"] = json!({});
+    let stale = gate.done(&admin, &update, body.clone());
+
+    // The same for segments.
+    let segments =
+        json!({ "team": { "if": { "attribute": "subjectId", "op": "eq", "value": "u1" } } });
+    let newer = json!({ "features": features, "segments": segments });
+    let newer = gate.done(&admin, &drafts, newer);
+    publish(&newer, revision.as_u64().unwrap() + 1);
+    body["digest"] = stale["digest"].clone();
+    assert_eq!(gate.refused(&admin, &update, body.clone()), "conflict");
+    body["segments"] = segments;
     gate.done(&admin, &update, body);
     let free = gate.done(&admin, &config, json!({}));
     assert_eq!(free["features"]["chat"], json!({ "assign": true }));

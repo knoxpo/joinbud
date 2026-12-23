@@ -58,7 +58,7 @@ All paths start with `<basePath>/projects/<project>/environments/<environment>/`
 | `POST emergency`            | `emergency` | `feature`, `killed`, `reason`, optional `untilMs`                            | The new revision and `issues`     |
 | `POST reports`              | `report`    | `client`, `state`, optional `revision`                                       | 204, empty                        |
 
-`segments` in a draft replaces all [segments](targeting.md#segments) of the environment. Without it they stay as they are, and `{}` removes them.
+`segments` in a draft replaces all [segments](targeting.md#segments) of the environment. Without it they stay as they are, and `{}` removes them. If others were published since the draft was written, an update without `segments` is refused with `conflict`.
 
 Every request that is not a `GET` needs a JSON object as its body, even an empty one. `simulate` can need further permissions, see [Permissions and roles](control-plane.md). There is no route for `runDue`: call it in your server.
 

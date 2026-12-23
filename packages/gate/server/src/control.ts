@@ -473,7 +473,8 @@ export interface ControlPlane {
    * @param content - Policies by feature.
    * @param base - As for {@link ControlPlane.createDraft}.
    * @param about - Title and description. A missing one stays, and an empty one is removed.
-   * @param segments - Segments by name. Without them, those of the draft stay.
+   * @param segments - Segments by name. Without them, those of the draft stay, or it fails with
+   * `conflict` when others were published since.
    */
   updateDraft(
     by: Principal,
@@ -1098,6 +1099,14 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         const old = await open(at, id);
         if (old.digest !== digest) throw new ControlError('conflict');
         const base = baseOf(current, madeFrom);
+        // The segments that the draft keeps may be older than the content it is based on from now
+        // on. Whoever does not say which ones they want would undo what others published.
+        if (
+          segments === undefined &&
+          old.base !== base &&
+          canonicalJson(old.segments ?? {}) !== canonicalJson(current?.segments ?? {})
+        )
+          throw new ControlError('conflict');
         const {
           title: _title,
           description: _description,
