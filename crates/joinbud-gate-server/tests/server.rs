@@ -2944,7 +2944,9 @@ fn a_release_goes_from_step_to_step_and_never_around_a_review() {
     let other = json!({ "search": { "assign": true } });
     let segments =
         json!({ "team": { "if": { "attribute": "subjectId", "op": "eq", "value": "u1" } } });
-    let body = json!({ "features": other, "segments": segments });
+    let times = json!([{ "days": [1], "from": "09:00", "to": "12:00" }]);
+    let repeats = json!({ "search": { "zone": "UTC", "times": times } });
+    let body = json!({ "features": other, "segments": segments, "repeats": repeats });
     let foreign = gate.draft(&admin, PRODUCTION, body);
     assert_eq!(approve(&bob, &foreign), 200);
     assert_eq!(gate.publish(&admin, PRODUCTION, &foreign, 0).0, 200);
@@ -2959,6 +2961,7 @@ fn a_release_goes_from_step_to_step_and_never_around_a_review() {
     assert_eq!(gate.policy(&admin, PRODUCTION), json!({ "assign": true }));
     let newest = gate.done(&admin, &format!("GET {PRODUCTION}/revisions"), json!({}))[0].take();
     assert_eq!(newest["segments"], segments, "segments of others stay");
+    assert_eq!(newest["repeats"], repeats, "times of others stay");
     gate.wait(HOUR);
     assert_eq!(gate.looked(&admin)["status"], "done");
     for place in [DEVELOPMENT, PRODUCTION] {
@@ -3274,7 +3277,7 @@ fn a_warehouse_gets_what_people_saw_and_did() {
     gate.done(&admin, &save, moved.clone());
     moved["settings"]["url"] = "https://elsewhere.example".into();
     assert_eq!(gate.refused(&admin, &save, moved), "secret-needed");
-    let mut wrong = connection;
+    let mut wrong = connection.clone();
     wrong["settings"]["table"] = "t (x) --".into();
     assert_eq!(gate.refused(&admin, &save, wrong), "invalid");
 
@@ -3283,6 +3286,30 @@ fn a_warehouse_gets_what_people_saw_and_did() {
         let call = format!("{call} {WAREHOUSE}");
         assert_eq!(gate.refused(&ann, &call, json!({})), "denied");
     }
+    // Rows that wait are hashed as well, once somebody chooses it. What was sent decides nothing
+    // about the shape of a row.
+    let mut open = connection.clone();
+    open["ids"] = "plain".into();
+    gate.done(&admin, &save, open);
+    let odd = json!({
+        "batch": "b2",
+        "exposures": [{ "feature": "chat", "ruleId": "r", "value": "x".repeat(20_000), "subjectId": "u1" }],
+        "events": [{ "name": "bought", "feature": "chat", "ruleId": { "a": 1 }, "subjectId": "u1" }],
+    });
+    gate.done(&admin, &events, odd);
+    gate.done(&admin, &save, connection);
+    let taken = receive_text(&listener, 200, "");
+    gate.copy(port);
+    let all = rows(&taken.join().unwrap().1);
+    assert_eq!(all[0]["variant"].as_str().unwrap().len(), 8_192);
+    assert_eq!(
+        (&all[1]["event"], &all[1]["rule"]),
+        (&json!("bought"), &Value::Null)
+    );
+    for row in &all {
+        assert!(row["subject_id"].as_str().unwrap().starts_with("bb82030d"));
+    }
+
     gate.done(&admin, &format!("DELETE {WAREHOUSE}"), json!({}));
     assert_eq!(read(), Value::Null);
 }
@@ -3529,7 +3556,15 @@ fn a_feature_comes_and_goes_at_repeating_times() {
     // Without the times, the feature is there all the time.
     let none = json!({ "features": features, "repeats": {} });
     let none = gate.done(&admin, &drafts, none);
+    let stale = json!({ "features": features });
+    let mut stale = gate.done(&admin, &drafts, stale);
     publish(&none, revision.as_u64().unwrap());
+    // Bringing it up to date must say which times are wanted, or it would bring the old ones back.
+    let update = format!("PUT {DEVELOPMENT}/drafts/{}", stale["id"].as_str().unwrap());
+    let mut body = json!({ "features": features, "digest": stale["digest"].take() });
+    assert_eq!(gate.refused(&admin, &update, body.clone()), "conflict");
+    body["repeats"] = json!({});
+    gate.done(&admin, &update, body);
     let free = gate.done(&admin, &config, json!({}));
     assert_eq!(free["features"]["chat"], json!({ "assign": true }));
 

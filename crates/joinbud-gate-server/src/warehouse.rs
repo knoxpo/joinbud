@@ -17,6 +17,8 @@ use sha2::{Digest, Sha256};
 /// Rows of one request, and those that wait at most. The oldest ones go first.
 const ROWS: i64 = 1_000;
 const WAITING: i64 = 100_000;
+/// Longest value of a feature that is copied, in characters.
+const VARIANT: usize = 8_192;
 /// Time between two requests that are not full. Warehouses prefer few large ones.
 const PAUSE: u64 = 10_000;
 /// Settings of each kind. Names of places in a warehouse are part of statements and addresses.
@@ -235,6 +237,12 @@ pub fn save(
         _ => {}
     }
     let active = body.get("active").is_none_or(|active| active == true);
+    // Rows that wait follow the new choice too. Nothing makes a hash readable again.
+    let plain = "SELECT 1 FROM warehouses
+        WHERE project = ?1 AND environment = ?2 AND body ->> '$.ids' = 'plain'";
+    if settings["ids"] == "hashed" && db.prepare_cached(plain)?.exists([project, environment])? {
+        hash_waiting(db, project, environment)?;
+    }
     db.execute(
         "INSERT INTO warehouses (project, environment, kind, body, secret, active, next_ms)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -253,6 +261,26 @@ pub fn save(
     Ok(
         json!({ "project": project, "environment": environment, "warehouse": kind, "active": active }),
     )
+}
+
+fn hash_waiting(db: &Connection, project: &str, environment: &str) -> Outcome<()> {
+    let waiting = db
+        .prepare_cached(
+            "SELECT id, body FROM warehouse_rows WHERE project = ?1 AND environment = ?2",
+        )?
+        .query_map([project, environment], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<(i64, String)>, _>>()?;
+    let mut update = db.prepare_cached("UPDATE warehouse_rows SET body = ?2 WHERE id = ?1")?;
+    for (id, body) in waiting {
+        let mut row = stored(&body)?;
+        for name in ["subject_id", "anonymous_id"] {
+            if let Some(plain) = row[name].as_str() {
+                row[name] = hex_of(&Sha256::digest(plain)).into();
+            }
+        }
+        update.execute(params![id, row.to_string()])?;
+    }
+    Ok(())
 }
 
 /// Forgets the connection and what waits. The table stays as it is.
@@ -345,27 +373,28 @@ impl Control<'_> {
             .db
             .prepare_cached("SELECT 1 FROM unrecorded WHERE project = ?1 AND feature = ?2")?;
         let mut rows = Vec::new();
-        for one in exposures.iter().chain(events) {
+        // Which of both it is depends on the list it came in, not on the fields that somebody sent.
+        let all = exposures.iter().map(|one| (one, true));
+        for (one, seen) in all.chain(events.iter().map(|one| (one, false))) {
             let mut row = json!({ "source": source });
-            if let Some(feature) = one["feature"]
-                .as_str()
-                .filter(|_| one.get("ruleId").is_some())
-            {
+            if seen {
+                let feature = text(one, "feature");
                 if unrecorded.exists([scope.project.as_str(), feature])? {
                     continue;
                 }
+                let value = &one["value"];
+                let value = value
+                    .as_str()
+                    .map_or_else(|| value.to_string(), str::to_owned);
                 row["event"] = "$exposure".into();
                 row["feature"] = feature.into();
-                row["rule"] = one["ruleId"].clone();
-                row["variant"] = match one["value"].as_str() {
-                    Some(value) => value.to_owned(),
-                    None => one["value"].to_string(),
-                }
-                .into();
+                row["rule"] = text(one, "ruleId").into();
+                // A warehouse refuses a row that is too long, and with it all the others.
+                row["variant"] = value.chars().take(VARIANT).collect::<String>().into();
             } else {
-                row["event"] = one["name"].clone();
-                if let Some(value) = one.get("value") {
-                    row["amount"] = value.clone();
+                row["event"] = text(one, "name").into();
+                if let Some(value) = one["value"].as_f64() {
+                    row["amount"] = value.into();
                 }
             }
             for (from, to) in [

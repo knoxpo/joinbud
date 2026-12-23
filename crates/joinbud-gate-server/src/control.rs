@@ -814,6 +814,15 @@ impl<'a> Control<'a> {
         }
         let current = self.stream(scope).newest()?;
         let base = base_of(current.as_ref(), body.get("base"))?;
+        // Those of the draft may be older than the content it is based on from now on. Whoever does
+        // not say which ones they want would undo what others published.
+        let times = |one: Option<&Value>| fields(one.map_or(&Value::Null, |one| &one["repeats"]));
+        if body["repeats"].is_null()
+            && old["base"] != base
+            && times(Some(&old)) != times(current.as_ref())
+        {
+            return refuse("conflict");
+        }
         let members = fields(parts.get("members").unwrap_or_default());
         let replaces = replaced(&members, current.as_ref(), &old, &body["replaces"])?;
         let mut draft = without_schedule(old);

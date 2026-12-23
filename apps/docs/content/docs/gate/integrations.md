@@ -53,6 +53,8 @@ Any other address gets a `POST` request with one JSON object on each line, and t
 | `source`                 | The key that sent it: `server` or `client`                                           |
 
 - **Ids of users and visitors are hashed** with SHA-256 unless you choose otherwise. Hash your own ids the same way to join them. This hides an id from somebody who only looks. Whoever knows the id can still find its hash.
+- **Switching to hashes** also hashes the rows that still wait on the server. Rows that were sent before stay as they are.
+- **A long value** of a feature is cut after 8,192 characters.
 - **Rows from browsers can be wrong,** because their key is public. Use `source` to leave them out.
 - Everything that arrives after you connect is copied, also for features without an experiment. Features for which the console does not record who saw them are left out.
 

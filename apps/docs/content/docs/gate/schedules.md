@@ -54,7 +54,7 @@ The section **Schedule** of a feature has its next times. Pipelines and experime
 
 ## Over HTTP
 
-A change request takes `repeats` next to `features`. Without it, the times stay as they are, and `{}` removes them.
+A change request takes `repeats` next to `features`. Without it, the times stay as they are, and `{}` removes them. If somebody published other times since you wrote a change request, an update without `repeats` is refused with `conflict`.
 
 ```json
 {

@@ -357,10 +357,11 @@ impl Control<'_> {
             // Other features changed. An approval was for the content before that.
             let mut content = content;
             content.insert(release.feature.clone(), release.body["after"].clone());
-            // Its segments are the ones of now, or publishing would undo what changed in them.
+            // Its segments and repeating times are the ones of now, or publishing would undo what changed in them.
             let mut body = json!({
                 "features": content,
                 "segments": fields(&current["segments"]),
+                "repeats": fields(&current["repeats"]),
                 "members": {},
                 "digest": draft["digest"],
             });
