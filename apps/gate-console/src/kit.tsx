@@ -222,6 +222,7 @@ export function Create({
   hint,
   tone = 'outline',
   compact,
+  plain,
   children,
 }: {
   label: string;
@@ -230,14 +231,20 @@ export function Create({
   tone?: 'default' | 'outline';
   /** Shows only the plus on a phone. */
   compact?: boolean;
+  /** Shows this text without a plus, for something that exists. */
+  plain?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen} disablePointerDismissal>
-      <SheetTrigger render={<Button variant={tone} />}>
-        <PlusIcon />
-        <span className={compact ? 'max-sm:sr-only' : undefined}>{label}</span>
+      <SheetTrigger render={<Button variant={tone} {...(plain ? { 'aria-label': label } : {})} />}>
+        {plain ?? (
+          <>
+            <PlusIcon />
+            <span className={compact ? 'max-sm:sr-only' : undefined}>{label}</span>
+          </>
+        )}
       </SheetTrigger>
       <SheetContent className="gap-0">
         <SheetHeader className="border-b p-6 pr-12">

@@ -19,6 +19,7 @@ import { Audit, ProjectAudit } from './audit.tsx';
 import { Compare, CompareFeature, ComparePeople } from './compare.tsx';
 import { DefinitionPage } from './definition.tsx';
 import { ClosedDrafts, DraftPage, Drafts, MovedDrafts, Scheduled } from './drafts.tsx';
+import { ExperimentPage, Experiments } from './experiments.tsx';
 import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
 import { History } from './history.tsx';
@@ -26,6 +27,7 @@ import { Identities } from './identities.tsx';
 import { Problem } from './kit.tsx';
 import { LabsPage } from './labs.tsx';
 import { Lifecycle } from './lifecycle.tsx';
+import { Metrics } from './metrics.tsx';
 import { provideNavigation } from './navigate.ts';
 import { ProjectPage, TenantPage } from './overview.tsx';
 import { Journal, Keys, People } from './people.tsx';
@@ -85,6 +87,9 @@ const routes = defineRoutes([
           { id: 'segments', path: 'segments', component: scoped(Segments) },
           { id: 'segment', path: 'segments/:segment', component: scoped(SegmentPage) },
           { id: 'identities', path: 'identities', component: scoped(Identities) },
+          { id: 'experiments', path: 'experiments', component: scoped(Experiments) },
+          { id: 'experiment', path: 'experiments/:experiment', component: scoped(ExperimentPage) },
+          { id: 'metrics', path: 'metrics', component: scoped(Metrics) },
           { id: 'drafts', path: 'change-requests', component: scoped(Drafts) },
           { id: 'closed', path: 'change-requests/closed', component: scoped(ClosedDrafts) },
           { id: 'draft', path: 'change-requests/:draft', component: scoped(DraftPage) },

@@ -39,9 +39,11 @@ import {
   LayersIcon,
   LayoutGridIcon,
   RecycleIcon,
+  RulerIcon,
   ScrollTextIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  SplitIcon,
   TagIcon,
   TestTubeIcon,
   ToggleLeftIcon,
@@ -147,6 +149,16 @@ function EnvironmentLinks({ place }: { place: Place }) {
           </Item>
         )}
       </SidebarGroup>
+      {tenant === undefined && environment !== SHARED && (
+        <SidebarGroup label="Measure">
+          <Item href={href('experiments')} icon={<SplitIcon />} within={page === 'experiment'}>
+            Experiments
+          </Item>
+          <Item href={href('metrics')} icon={<RulerIcon />}>
+            Metrics
+          </Item>
+        </SidebarGroup>
+      )}
     </>
   );
 }
@@ -229,6 +241,7 @@ function above({ page, project = '', environment, tenant }: Place): [href: strin
     const scope = { project, environment, tenant };
     if (page === 'feature') return [scopeHref(scope), 'features'];
     if (page === 'segment') return [scopeHref(scope, 'segments'), 'segments'];
+    if (page === 'experiment') return [scopeHref(scope, 'experiments'), 'experiments'];
     if (page === 'draft') return [scopeHref(scope, 'change-requests'), 'change requests'];
     return listOf(project, environment, tenant);
   }
@@ -346,6 +359,9 @@ const names: Readonly<Record<string, string>> = {
   segments: 'Segments',
   segment: 'Segments',
   identities: 'Identities',
+  experiments: 'Experiments',
+  experiment: 'Experiments',
+  metrics: 'Metrics',
   drafts: 'Change requests',
   closed: 'Change requests',
   draft: 'Change requests',
@@ -361,9 +377,14 @@ const names: Readonly<Record<string, string>> = {
 
 /** The name of the page, after the list it is from. */
 function Trail({ place }: { place: Place }) {
-  const { page, tenant, feature, segment, draft } = place;
+  const { page, tenant, feature, segment, experiment, draft } = place;
   const name = names[page];
-  const one = feature ?? segment ?? draft?.slice(0, 8) ?? (page === 'tenant' ? tenant : undefined);
+  const one =
+    feature ??
+    segment ??
+    experiment ??
+    draft?.slice(0, 8) ??
+    (page === 'tenant' ? tenant : undefined);
   const [list] = above(place);
   return (
     <Breadcrumb className={`min-w-0 justify-self-center ${page === 'home' ? 'max-sm:hidden' : ''}`}>

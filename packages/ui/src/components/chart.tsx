@@ -156,6 +156,86 @@ export function Bars({
   );
 }
 
+/** A value on each line, and how much it differs, with an interval around the difference. The
+ * interval is dark when it does not include zero. */
+export function Intervals({
+  label,
+  rows,
+  format,
+}: {
+  label: string;
+  rows: readonly {
+    readonly key: string;
+    readonly name: string;
+    /** The value itself. */
+    readonly value: string;
+    /** The difference, its lowest and its highest. */
+    readonly interval?: readonly [value: number, low: number, high: number];
+    readonly note?: string;
+  }[];
+  format: (difference: number) => string;
+}) {
+  const ends = rows.flatMap(({ interval }) => interval?.map(Math.abs) ?? []);
+  const reach = 1.1 * Math.max(0.01, ...ends);
+  const at = (value: number) => `${50 + (50 * value) / reach}%`;
+  return (
+    <figure className="flex flex-col gap-2 text-sm">
+      <ul aria-label={label} className="flex flex-col divide-y">
+        {rows.map(({ key, name, value, interval, note }) => (
+          <li key={key} className="grid gap-x-6 gap-y-1 py-3 first:pt-0 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-wrap justify-between gap-x-4">
+              <span className="font-medium">{name}</span>
+              <span className="tabular-nums">{value}</span>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              {interval && (
+                <>
+                  <div aria-hidden className="relative h-5">
+                    <span className="absolute inset-y-0 left-1/2 border-l border-muted-foreground/60" />
+                    <span
+                      className={cn(
+                        'absolute inset-y-0 my-auto h-0.5',
+                        interval[1] > 0 || interval[2] < 0 ? 'bg-primary' : 'bg-muted-foreground',
+                      )}
+                      style={{ left: at(interval[1]), right: `calc(100% - ${at(interval[2])})` }}
+                    />
+                    <span
+                      className={cn(
+                        'absolute inset-y-0 my-auto size-2.5 -translate-x-1/2 rounded-full ring-2 ring-card',
+                        interval[1] > 0 || interval[2] < 0 ? 'bg-primary' : 'bg-muted-foreground',
+                      )}
+                      style={{ left: at(interval[0]) }}
+                    />
+                  </div>
+                  <span className="tabular-nums">
+                    {format(interval[0])}{' '}
+                    <span className="text-muted-foreground">
+                      ({format(interval[1])} to {format(interval[2])})
+                    </span>
+                  </span>
+                </>
+              )}
+              {note && <span className="text-muted-foreground">{note}</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {ends.length > 0 && (
+        <div className="grid gap-x-6 text-xs text-muted-foreground sm:grid-cols-2">
+          <div aria-hidden className="flex justify-between sm:col-start-2">
+            <span>{format(-reach)}</span>
+            <span>Same as control</span>
+            <span>{format(reach)}</span>
+          </div>
+          <figcaption className="pt-2 sm:col-start-2">
+            The line is the 95% interval of the difference.
+          </figcaption>
+        </div>
+      )}
+    </figure>
+  );
+}
+
 const tones = {
   strong: 'bg-primary',
   medium: 'bg-muted-foreground',

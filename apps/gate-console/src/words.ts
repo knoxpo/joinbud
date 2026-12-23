@@ -62,6 +62,7 @@ const problems: Readonly<Record<string, string>> = {
 };
 
 /** Where a condition is. The only thing that definitions can forbid there is a list. */
+const ofExperiment = /\.ruleAssignments\.experiment-[^.]*$/;
 const inCondition = /\.(if|eligibility|entitlement)$/;
 
 export function sayIssue(issue: Issue & { environment?: string; tenantId?: string }): string {
@@ -70,6 +71,8 @@ export function sayIssue(issue: Issue & { environment?: string; tenantId?: strin
     .join(', ');
   const path =
     issue.path.replace(/^features\./, '').replace(/^segments\./, 'Segment ') || 'The document';
+  if (issue.code === 'authority' && ofExperiment.test(issue.path))
+    return `${path} belongs to an experiment. Its split cannot change, only its plan before the start. End it instead${place ? ` (${place})` : ''}`;
   if (issue.code === 'authority' && inCondition.test(issue.path))
     return `${path} uses a list of people, which everybody could read, because applications decide this feature by themselves${place ? ` (${place})` : ''}`;
   return `${path} ${problems[issue.code] ?? `is not valid (${issue.code})`}${place ? ` (${place})` : ''}`;
@@ -124,6 +127,8 @@ const actions: Readonly<Record<string, string>> = {
   'emergency.kill': 'switched off',
   'emergency.restore': 'lifted a kill switch for',
   'segment.members': 'changed the members of',
+  'experiment.save': 'planned the experiment',
+  'experiment.remove': 'deleted the experiment',
   'identities.forget': 'deleted seen users',
   'segments.share': 'changed the shared segments, so this environment got them',
   setup: 'became the first administrator',
@@ -135,6 +140,8 @@ const actions: Readonly<Record<string, string>> = {
   'seen.change': 'changed whether seen users are kept',
   'tenant.create': 'added a tenant',
   'definitions.change': 'changed features or attributes',
+  'metric.save': 'saved a metric',
+  'metric.remove': 'removed a metric',
   'user.create': 'added a person',
   'user.change': 'changed an account',
   'user.link': 'created a password link',
@@ -157,7 +164,7 @@ export const memberFailures: Readonly<Record<string, string>> = {
 
 /** What the audit log of an environment has, to choose from. */
 export const controlActions = Object.entries(actions).filter(([name]) =>
-  /^(draft|publish|rollback|emergency|segment\.|segments\.share|identities)/.test(name),
+  /^(draft|publish|rollback|emergency|segment\.|segments\.share|identities|experiment)/.test(name),
 );
 export const sayAction = (action: string) => actions[action] ?? action;
 

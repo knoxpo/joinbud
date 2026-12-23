@@ -31,6 +31,7 @@ import { controlActions, memberFailures, placeName, SHARED, sayAction } from './
 /** What only this server records. */
 interface Members {
   readonly segment?: string;
+  readonly experiment?: string;
   readonly count?: number;
   readonly added?: number;
   readonly removed?: number;
@@ -51,6 +52,7 @@ const sayEntry = (entry: Entry) =>
     sayAction(entry.action),
     entry.feature,
     entry.segment,
+    entry.experiment,
     entry.draftId?.slice(0, 8),
     entry.rollbackOf && `to revision ${entry.rollbackOf}`,
   ]
@@ -79,6 +81,7 @@ const row = (entry: Entry) => [
   entry.seq,
   entry.hash,
   entry.segment,
+  entry.experiment,
   entry.count,
   entry.added,
   entry.removed,

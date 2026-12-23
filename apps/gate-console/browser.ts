@@ -1002,6 +1002,95 @@ try {
   await ann.getByText('Nobody.', { exact: true }).waitFor();
   await sidebar(ann).getByRole('link', { name: 'Audit log' }).click();
   await ann.getByText('1 person').waitFor();
+
+  // An experiment, from the first metric to the result. The kill switch above changed the rules.
+  await ann.reload();
+  await sidebar(ann).getByRole('link', { name: 'Experiments' }).click();
+  await title(ann, 'Experiments in development');
+  await ann.getByText('It needs a metric first').waitFor();
+  await look(ann, 'experiments-empty');
+  await sidebar(ann).getByRole('link', { name: 'Metrics' }).click();
+  await title(ann, 'Metrics');
+  for (const [name, event, kind, direction] of [
+    ['purchases', 'purchase', 'Share of people who did it', 'More is better'],
+    ['wait', 'page-loaded', 'Average of its values for a person', 'Less is better'],
+  ] as const) {
+    const metric = await panel(ann, 'New metric');
+    await metric.getByLabel('Name', { exact: true }).fill(name);
+    await metric.getByLabel('Event', { exact: true }).fill(event);
+    await choose(ann, 'What to compare', kind, metric);
+    await choose(ann, 'Direction', direction, metric);
+    await metric.getByRole('button', { name: 'Save metric' }).click();
+    await metric.waitFor({ state: 'detached' });
+    await main(ann).getByText(`from the event “${event}”`).waitFor();
+  }
+  await look(ann, 'metrics');
+  await sidebar(ann).getByRole('link', { name: 'Experiments' }).click();
+  const plan = await panel(ann, 'New experiment');
+  await choose(ann, 'Feature', 'search.new', plan);
+  await plan.getByLabel('Name', { exact: true }).fill('search');
+  await plan.getByRole('textbox', { name: 'Hypothesis' }).fill('Who finds more buys more.');
+  await plan.getByLabel('Other metrics to watch (optional)').fill('wait');
+  await ann.keyboard.press('Enter');
+  await plan.getByLabel('Percent of variant 1').fill('40');
+  await plan.getByRole('button', { name: 'Save plan' }).click();
+  await plan.getByText('The shares have to add up to 100.').waitFor();
+  await plan.getByLabel('Percent of variant 1').fill('50');
+  await snap(ann, 'new-experiment');
+  await plan.getByRole('button', { name: 'Save plan' }).click();
+  await title(ann, 'search Planned');
+  await look(ann, 'experiment-planned');
+  await button(ann, 'Start').click();
+  await title(ann, 'Start experiment search');
+  await sidebar(ann).getByRole('link', { name: 'Experiments' }).click();
+  await link(ann, 'search').click();
+  await main(ann).getByRole('link', { name: 'a change request' }).click();
+  await decide(ann, 'Publish', 'We want to know');
+  await title(ann, 'History of development');
+  await sidebar(ann).getByRole('link', { name: 'Experiments' }).click();
+  await link(ann, 'search').click();
+  await title(ann, 'search Running');
+  await ann.getByText('Nobody yet.').waitFor();
+  // Invented people: one in five buys with it, and one in ten without.
+  const crowd = Array.from({ length: 400 }, (_, i) => {
+    const value = i % 2 === 1;
+    return { value, who: { subjectId: `visitor-${i}` }, buys: i % 20 < (value ? 4 : 2) };
+  });
+  await call(
+    'POST',
+    `${development}/events`,
+    {
+      batch: 'invented',
+      exposures: crowd.map(({ value, who }) => ({
+        ...{ feature: 'search.new', ruleId: 'experiment-search' },
+        ...{ ...who, value },
+      })),
+      events: crowd.flatMap(({ who, buys }, i) => [
+        { ...who, name: 'page-loaded', value: 200 + (i % 7) },
+        ...(buys ? [{ ...who, name: 'purchase' }] : []),
+      ]),
+    },
+    sender,
+  );
+  await ann.reload();
+  await ann.getByRole('list', { name: 'purchases compared with control' }).waitFor();
+  await ann.getByText('Better, ').waitFor();
+  await ann.getByText('No clear difference, ').waitFor();
+  await look(ann, 'experiment');
+  await ann.getByText('Only servers', { exact: true }).click();
+  await ann.getByText('400 so far. 400 were reported by servers').waitFor();
+  await button(ann, 'End').click();
+  await choose(ann, 'Afterwards', 'As it was before the experiment', ann.getByRole('dialog'));
+  await snap(ann, 'end-experiment');
+  await ann.getByRole('dialog').getByRole('button', { name: 'End' }).click();
+  await title(ann, 'End experiment search');
+  await decide(ann, 'Publish', 'We know enough');
+  await title(ann, 'History of development');
+  await sidebar(ann).getByRole('link', { name: 'Experiments' }).click();
+  await look(ann, 'experiments');
+  await link(ann, 'search').click();
+  await title(ann, 'search Ended');
+  await ann.getByRole('list', { name: 'purchases compared with control' }).waitFor();
   await ann.goto(testing);
 
   // Another environment lacks them. A copy brings what its rules need.

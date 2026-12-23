@@ -95,7 +95,7 @@ export const stages = [
   'archived',
 ];
 
-function Value({
+export function Value({
   definition,
   node,
   label = 'Value',
