@@ -29,9 +29,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { cutReleaseFile, releaseNotes, suggestVersion, unreleasedNotes } from './changelog';
-import { frameworkPackageNames } from './framework-packages';
+import { frameworkPackages } from './framework-packages';
 import { nativeEnvironment } from './native-env';
 
 const root = resolve(import.meta.dir, '..');
@@ -42,7 +42,7 @@ const dirs = {
   vscode: join(out, 'vscode'),
   zed: join(out, 'zed'),
 };
-const packages = frameworkPackageNames(join(root, 'packages'));
+const packages = frameworkPackages(join(root, 'packages'));
 const cliPackage = join(root, 'npm/cli');
 const decoratorsPackage = join(root, 'packages/decorators');
 const licenses = ['LICENSE-MIT', 'LICENSE-APACHE'];
@@ -116,10 +116,10 @@ const tomlVersion = /^version = "([^"]+)"/m;
 /** Every version that must match, keyed by the file that declares it. */
 function versions() {
   const found: Record<string, string> = {};
-  for (const name of packages)
-    found[`packages/${name}/package.json`] = readJson(
-      join(root, 'packages', name, 'package.json'),
-    ).version;
+  for (const directory of packages.values()) {
+    const file = join(directory, 'package.json');
+    found[relative(root, file)] = readJson(file).version;
+  }
   const cli = readJson(join(cliPackage, 'package.json'));
   found['npm/cli/package.json'] = cli.version;
   for (const [name, version] of Object.entries(cli.optionalDependencies as Record<string, string>))
@@ -156,8 +156,8 @@ export function releaseVersion() {
 function setVersion(version: string) {
   assert.match(version, /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/, 'Use a semver version such as 0.1.0');
   cutReleaseFile(version);
-  for (const name of packages) {
-    const file = join(root, 'packages', name, 'package.json');
+  for (const directory of packages.values()) {
+    const file = join(directory, 'package.json');
     const manifest = readJson(file);
     // @joinbud/decorators pins its Node-API platform packages to the same release.
     for (const dep of Object.keys(manifest.optionalDependencies ?? {}))
@@ -216,8 +216,7 @@ function npmPackages() {
   const version = releaseVersion();
   fresh(dirs.npm);
   run([process.execPath, 'run', 'build:packages']);
-  for (const name of packages) {
-    const dir = join(root, 'packages', name);
+  for (const [name, dir] of packages) {
     const targets = (value: unknown): string[] =>
       typeof value === 'string'
         ? [value]
@@ -358,7 +357,7 @@ function smoke() {
     '@joinbud/cli': `file:${tarball('cli')}`,
     [`@joinbud/cli-${platform.npm}`]: `file:${tarball(`cli-${platform.npm}`)}`,
   };
-  for (const name of packages) local[`@joinbud/${name}`] = `file:${tarball(name)}`;
+  for (const name of packages.keys()) local[`@joinbud/${name}`] = `file:${tarball(name)}`;
   writeJson(join(consumer, 'package.json'), {
     name: 'consumer',
     private: true,

@@ -26,7 +26,7 @@ The install:
    - `joinbud` and `joinbud-compiler` run `target/<profile>/…` in this checkout and export `JOINBUD_COMPILER` and `JOINBUD_DEV_ROOT`.
    - `joinbud-cargo` runs Cargo with the project toolchain.
 3. Writes `~/.joinbud-dev/env.sh`, which prepends the shim directory to `PATH` and defines `jb-build`, `jb-watch` and `jb-status`.
-4. Registers every `packages/*` package with `bun link`.
+4. Registers every package in `packages/*` and `packages/gate/*` with `bun link`.
 5. With `--shell zsh` or `--shell bash`, adds one marked block to `~/.zshrc` (respecting `ZDOTDIR`) or `~/.bashrc` that sources `env.sh`. Without it, the command prints the line to add yourself. Running the install again never duplicates the block.
 
 ## Everyday loop
@@ -34,7 +34,7 @@ The install:
 | Command                            | What it does                                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `jb-build` / `bun run dev:build`   | Incremental native build plus package build. `--native` or `--packages` limits it to one side.         |
-| `jb-watch` / `bun run dev:watch`   | Rebuilds when `crates/**` or `packages/*/src/**` change and prints the new build stamp.                |
+| `jb-watch` / `bun run dev:watch`   | Rebuilds when `crates/**` or package sources change and prints the new build stamp.                    |
 | `jb-status` / `bun run dev:status` | Shows where `joinbud` resolves, the running build stamp, binary ages, the shell hook and editor state. |
 
 ## Applications against the live packages
@@ -44,7 +44,7 @@ joinbud create my-app        # links @joinbud/* to this checkout inside a dev in
 cd my-app && bun install && joinbud dev
 ```
 
-Inside a dev install, `create` writes `link:@joinbud/<name>` dependencies, so `bun install` symlinks the application to `packages/*` and package rebuilds show up immediately. Outside a dev install, `create` depends on the published `@joinbud/*` packages that match the CLI version. `--packages DIR` installs from packed tarballs, and `--link` forces linked packages.
+Inside a dev install, `create` writes `link:@joinbud/<name>` dependencies, so `bun install` symlinks the application to the packages of this checkout and package rebuilds show up immediately. Outside a dev install, `create` depends on the published `@joinbud/*` packages that match the CLI version. `--packages DIR` installs from packed tarballs, and `--link` forces linked packages.
 
 ## Editors
 

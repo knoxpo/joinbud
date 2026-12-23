@@ -14,7 +14,7 @@ Joinbud is pre-1.0. The first release is 0.1.0, and APIs may change between mino
 | Learn one building block            | The concept pages, starting with [signals](signals/index.md)                                |
 | Ship it                             | [CLI basic usage](cli/basic-usage.md)                                                       |
 | Run it on the desktop               | [Native](native/index.md)                                                                   |
-| Add feature flags, if you need them | [Features](features/index.md), which also work without the rest of Joinbud                  |
+| Add feature flags, if you need them | [JoinBud Gate](gate/index.md), which also works without the rest of Joinbud                 |
 
 ## Toolchain
 
@@ -44,7 +44,7 @@ Every package lives under the `@joinbud` scope and ships as ES modules with Type
 | `@joinbud/router`   | Typed route model, matching, navigation and server data (`@joinbud/router/server`)                       |
 | `@joinbud/ssr`      | Per-request rendering, streaming and safe state transfer (`/server`, `/node`, `/rsc`)                    |
 | `@joinbud/http`     | Standard Request/Response HTTP client with composable interceptors                                       |
-| `@joinbud/features` | Optional [feature flags](features/index.md) and rollouts, for any app and without dependencies           |
+| `@joinbud/gate`     | Optional [feature flags](gate/index.md) and rollouts, for any app and without dependencies               |
 | `@joinbud/interop`  | Bridges between signals and RxJS-style observables (`@joinbud/interop/rxjs`)                             |
 | `@joinbud/devtools` | Development-time service replacement and runtime inspection                                              |
 | `@joinbud/compiler` | Host adapter for the native compiler and generated route contracts                                       |
@@ -63,7 +63,7 @@ Every package lives under the `@joinbud` scope and ships as ES modules with Type
 - [Resources](resources/index.md): Cancellable reads and explicit actions
 - [Stores](resources/store.md): Structured state, reactive maps and sets
 - [HTTP client](resources/http-client.md): Standard requests with composable interceptors
-- [Features](features/index.md): Feature flags and rollouts, which also work on their own
+- [Gate](gate/index.md): Feature flags and rollouts, which also work on their own
 # * Core | State, and who owns it
 - [Dependency injection](dependency-injection/index.md): Decides who owns each service, and when its work starts and ends
 - [Signals](signals/index.md): Hold every value that changes, and update exactly its readers

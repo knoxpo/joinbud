@@ -107,18 +107,18 @@ const deltaPieces: Array<[string, string, string]> = [
   ['Bindings', '/docs/delta/react', 'React, Preact, Vue and Angular'],
 ];
 
-/** What JoinBud Features covers, for the Features module panel. */
-const featurePieces: Array<[string, string, string]> = [
-  ['Definitions', '/docs/features/definitions', 'Boolean, text, number, JSON and variant features'],
-  ['Targeting', '/docs/features/targeting', 'Conditions, percentage rollouts and time windows'],
-  ['Labs', '/docs/features/labs', 'Features that users switch on for themselves'],
-  ['Delivery', '/docs/features/providers', 'Remote configuration with retries and a cache'],
-  ['Governance', '/docs/features/control-plane', 'Review, audit log, rollback and kill switches'],
-  ['Bindings', '/docs/features/react', 'React, Angular, Vue, Svelte, Delta and OpenFeature'],
+/** What JoinBud Gate covers, for the Gate module panel. */
+const gatePieces: Array<[string, string, string]> = [
+  ['Definitions', '/docs/gate/definitions', 'Boolean, text, number, JSON and variant features'],
+  ['Targeting', '/docs/gate/targeting', 'Conditions, percentage rollouts and time windows'],
+  ['Labs', '/docs/gate/labs', 'Features that users switch on for themselves'],
+  ['Delivery', '/docs/gate/providers', 'Remote configuration with retries and a cache'],
+  ['Governance', '/docs/gate/control-plane', 'Review, audit log, rollback and kill switches'],
+  ['Bindings', '/docs/gate/react', 'React, Angular, Vue, Svelte, Delta and OpenFeature'],
 ];
 
-/** The order of a decision, shortened from docs/features/how-it-works. */
-const featureSteps: Array<[string, string]> = [
+/** The order of a decision, shortened from docs/gate/how-it-works. */
+const gateSteps: Array<[string, string]> = [
   ['Is it denied?', 'A kill switch, the time window, eligibility or the tenant can rule it out.'],
   ['Which source has a value?', 'Policy first, then the tenant, the user, the rules, the default.'],
   ['Do the other features allow it?', 'Prerequisites must hold, and a group has one winner.'],
@@ -246,7 +246,7 @@ const apis = [
   ['workspace', '/docs/examples/workspace-zed', '/docs/workspaces', 'Workspaces'],
   ['windows', '/docs/examples/native-windows', '/docs/native', 'Native windows'],
   ['compute', '/docs/examples/compute-resource', '/docs/compute', 'Rust compute'],
-  ['features', '/docs/examples/features-quick-start', '/docs/features', 'Feature flags'],
+  ['gate', '/docs/examples/gate-quick-start', '/docs/gate', 'Feature flags'],
 ] as const;
 
 const highlights: Array<[string, string]> = [
@@ -523,24 +523,24 @@ const deltaLayers: Array<[layer: string, packages: string[], note: string]> = [
   ['Kernel', ['delta'], 'signal · computed · effect · scope'],
 ];
 
-/** The Features packages as layers, the same way. */
-const featureLayers: Array<[layer: string, packages: string[], note: string]> = [
-  ['Tools', ['features-admin', 'features-cli'], 'Console and command line'],
-  ['Server', ['features-server'], 'Request decisions, control plane'],
+/** The Gate packages as layers, the same way. */
+const gateLayers: Array<[layer: string, packages: string[], note: string]> = [
+  ['Tools', ['gate-admin', 'gate-cli'], 'Console and command line'],
+  ['Server', ['gate-server'], 'Request decisions, control plane'],
   [
     'Bindings',
     [
-      'features-react',
-      'features-angular',
-      'features-vue',
-      'features-svelte',
-      'features-delta',
-      'features-joinbud',
-      'features-openfeature',
+      'gate-react',
+      'gate-angular',
+      'gate-vue',
+      'gate-svelte',
+      'gate-delta',
+      'gate-joinbud',
+      'gate-openfeature',
     ],
     'Hooks, signals, refs, stores',
   ],
-  ['Engine', ['features'], 'definitions · rules · scopes'],
+  ['Engine', ['gate'], 'definitions · rules · scopes'],
 ];
 
 function FrameworkLayers() {
@@ -559,9 +559,9 @@ function DeltaLayers() {
   );
 }
 
-function FeatureLayers() {
+function GateLayers() {
   return (
-    <Layers layers={featureLayers} footer="the engine has no dependencies, the rest is optional" />
+    <Layers layers={gateLayers} footer="the engine has no dependencies, the rest is optional" />
   );
 }
 
@@ -872,24 +872,24 @@ const modules: Module[] = [
     ),
   },
   {
-    id: 'features',
-    name: 'Features',
+    id: 'gate',
+    name: 'Gate',
     tone: '#f59e0b',
     tagline: 'Feature flags and rollouts for any app',
     body: 'Typed feature flags that decide the same way in the browser, on the server and in tests. Target people, roll out by percentage, let users opt in and switch a feature off without a deployment. The engine has no dependencies and needs no server.',
-    terminal: ['npm i @joinbud/features', 'npm i @joinbud/features-react'],
-    docs: ['Features docs', '/docs/features'],
-    aside: <FeatureLayers />,
+    terminal: ['npm i @joinbud/gate', 'npm i @joinbud/gate-react'],
+    docs: ['Gate docs', '/docs/gate'],
+    aside: <GateLayers />,
     panel: (
       <>
         <p className="text-sm font-semibold">What it holds</p>
-        <Pieces pieces={featurePieces} />
+        <Pieces pieces={gatePieces} />
         <p className="mt-8 border-t pt-6 text-sm font-semibold">How a feature gets its value</p>
         <p className="mt-1 text-xs text-fd-muted-foreground">
           The same inputs always give the same decision, and every decision carries its reason.
         </p>
         <ol className="mt-4 divide-y text-sm">
-          {featureSteps.map(([name, description], index) => (
+          {gateSteps.map(([name, description], index) => (
             <li key={name} className="flex gap-4 py-2.5">
               <span className="font-mono text-xs leading-5 text-fd-primary">{index + 1}</span>
               <span>
@@ -902,7 +902,7 @@ const modules: Module[] = [
         <p className="mt-4 text-xs text-fd-muted-foreground">
           A flag in a browser is not an access control: the server still authorizes every operation.{' '}
           <Link
-            to="/docs/features/how-it-works"
+            to="/docs/gate/how-it-works"
             className="underline underline-offset-2 hover:text-fd-foreground"
           >
             Read the full order
@@ -1220,7 +1220,7 @@ const footerColumns: Array<[string, Array<[string, string]>]> = [
       ['CLI', '/docs/cli'],
       ['Native', '/docs/native'],
       ['Delta', '/docs/delta'],
-      ['Features', '/docs/features'],
+      ['Gate', '/docs/gate'],
       ['Plugins', '/docs/plugins'],
       ['Editors', '/docs/editors'],
     ],
@@ -1456,7 +1456,7 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-24">
-          <SectionTitle aside="Each module stands on its own. Add Delta or Features to an existing app, or let the CLI scaffold all of it.">
+          <SectionTitle aside="Each module stands on its own. Add Delta or Gate to an existing app, or let the CLI scaffold all of it.">
             Six modules, one model.{' '}
             <span className="text-fd-muted-foreground">Adopt one, or all of them.</span>
           </SectionTitle>

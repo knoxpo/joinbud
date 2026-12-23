@@ -290,7 +290,7 @@ async function rename(name: string) {
 | A configuration value with a default                                          | a `providedIn: 'root'` `@injectable`  | `@joinbud/di`       |
 | A value that something else must supply                                       | `token`                               | `@joinbud/di`       |
 | A component that owns its own services                                        | `withProviders`                       | `@joinbud/react`    |
-| A switch or rollout that changes without a new build (optional)               | `defineFeatures` and `createFeatures` | `@joinbud/features` |
+| A switch or rollout that changes without a new build (optional)               | `defineFeatures` and `createFeatures` | `@joinbud/gate`     |
 
 Two questions settle most cases:
 
@@ -305,6 +305,6 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [Signals](https://joinbud.knoxpo.com/docs/signals.md), [dependency injection](https://joinbud.knoxpo.com/docs/dependency-injection.md) and [React](https://joinbud.knoxpo.com/docs/react.md).
 - [State and data](https://joinbud.knoxpo.com/docs/resources.md): stores, resources, actions and the HTTP client.
 - [Forms](https://joinbud.knoxpo.com/docs/forms.md), [routing](https://joinbud.knoxpo.com/docs/routing.md) and [rendering](https://joinbud.knoxpo.com/docs/rendering.md).
-- [Features](https://joinbud.knoxpo.com/docs/features.md): optional feature flags and rollouts, with their own [agent guide](https://joinbud.knoxpo.com/docs/features/agents.md).
+- [JoinBud Gate](https://joinbud.knoxpo.com/docs/gate.md): optional feature flags and rollouts, with their own [agent guide](https://joinbud.knoxpo.com/docs/gate/agents.md).
 - [Comparison](https://joinbud.knoxpo.com/docs/compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
 - The API reference has one page per exported symbol, for example [`signal`](https://joinbud.knoxpo.com/docs/api/delta/signal.md), [`injectable`](https://joinbud.knoxpo.com/docs/api/di/injectable.md) and [`resource`](https://joinbud.knoxpo.com/docs/api/resource/resource.md).

@@ -62,7 +62,7 @@ interface ReferenceData {
 }
 
 /** The modules of the Docs section, picked from the menu at the top of the sidebar. */
-const docsModules = new Set(['Framework', 'CLI', 'Native', 'Delta', 'Features', 'Plugins']);
+const docsModules = new Set(['Framework', 'CLI', 'Native', 'Delta', 'Gate', 'Plugins']);
 
 /** Deployment base path, for example `/joinbud/` on GitHub Pages. */
 const base = import.meta.env.BASE_URL;

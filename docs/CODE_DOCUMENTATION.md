@@ -4,7 +4,7 @@ This page lists the documentation rules from PRD §5.5–5.6 and how this reposi
 
 ## TypeScript public API
 
-Every symbol reachable from a `packages/*` export needs a TSDoc `/** ... */` comment. This includes interface members, callable signatures, overloads, and members of inferred return types.
+Every symbol reachable from a `packages/*` or `packages/gate/*` export needs a TSDoc `/** ... */` comment. This includes interface members, callable signatures, overloads, and members of inferred return types.
 
 Enforced by `apps/docs/scripts/coverage.ts`, run by `bun run docs:check` and `bun run docs:generate`:
 

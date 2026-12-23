@@ -49,7 +49,7 @@ try {
       ['cli', '/docs/cli'],
       ['native', '/docs/native'],
       ['delta', '/docs/delta'],
-      ['features', '/docs/features'],
+      ['gate', '/docs/gate'],
       ['plugins', '/docs/plugins'],
     ])
       assert.equal(
@@ -216,15 +216,15 @@ try {
       .map((name) => name.replace('.tsx', ''));
     assert.deepEqual([...shown].sort(), demos.sort(), 'Every demo is shown on a page');
     // A demo runs the real engine: a stronger source outranks a weaker one, a denial beats all.
-    await page.goto(`http://127.0.0.1:${address.port}/docs/features/authority`);
-    const authority = page.locator('[data-demo="features-authority"]');
+    await page.goto(`http://127.0.0.1:${address.port}/docs/gate/authority`);
+    const authority = page.locator('[data-demo="gate-authority"]');
     await authority.getByText('reason: tenant', { exact: true }).waitFor();
     await authority.getByRole('group', { name: 'Project enforces' }).getByText('modern').click();
     await authority.getByText('reason: enforced', { exact: true }).waitFor();
     await authority.getByRole('switch', { name: 'Kill switch' }).click();
     await authority.getByText('reason: kill-switch', { exact: true }).waitFor();
     // Choosing a part of a layers block explains it and links to its guide.
-    await page.goto(`http://127.0.0.1:${address.port}/docs/features`);
+    await page.goto(`http://127.0.0.1:${address.port}/docs/gate`);
     await page.getByRole('button', { name: 'Labs', exact: true }).click();
     await page.locator('.jb-figure').getByRole('link', { name: 'Read the guide' }).click();
     await page.getByRole('heading', { name: 'Labs', level: 1 }).waitFor();

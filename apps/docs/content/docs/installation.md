@@ -14,7 +14,7 @@ Joinbud has two parts: the `@joinbud/*` packages your application imports, and t
 - [Router](routing/index.md): @joinbud/router
 - [Forms](forms/index.md): @joinbud/forms
 - [Resources](resources/index.md): @joinbud/resource
-- [Features](features/index.md): @joinbud/features
+- [Gate](gate/index.md): @joinbud/gate
 # In each project, as development dependencies | Used by the build and not by the finished app
 - [Vite plugin](vite.md): @joinbud/vite, or @joinbud/bun for Bun
 - [Compiler client](compiler.md#the-compiler-host): @joinbud/compiler
@@ -123,9 +123,9 @@ Forms, resources and the router are separate packages:
 
 ::pm add @joinbud/forms @joinbud/resource @joinbud/router
 
-Feature flags are optional. `@joinbud/features` has no dependencies and works with or without the other packages; its [installation page](features/installation.md) lists the additions for frameworks and servers:
+Feature flags are optional. `@joinbud/gate` has no dependencies and works with or without the other packages; its [installation page](gate/installation.md) lists the additions for frameworks and servers:
 
-::pm add @joinbud/features
+::pm add @joinbud/gate
 
 The Vite plugin and the compiler are build tools, so add them as development dependencies:
 

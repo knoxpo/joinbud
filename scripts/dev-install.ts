@@ -25,7 +25,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { frameworkPackageNames } from './framework-packages';
+import { frameworkPackages } from './framework-packages';
 import { nativeEnvironment } from './native-env';
 
 const root = resolve(import.meta.dir, '..');
@@ -42,7 +42,7 @@ const option = (name: string) => {
   return at === -1 ? undefined : args[at + 1];
 };
 const suffix = process.platform === 'win32' ? '.exe' : '';
-const packages = frameworkPackageNames(join(root, 'packages'));
+const packages = frameworkPackages(join(root, 'packages'));
 
 interface State {
   root: string;
@@ -155,12 +155,11 @@ function addToShell(shell: string) {
 
 /** Register each workspace package with `bun link` so `joinbud create --link` can use it live. */
 function linkPackages() {
-  for (const name of packages)
-    run([process.execPath, 'link', '--silent'], join(root, 'packages', name));
+  for (const directory of packages.values()) run([process.execPath, 'link', '--silent'], directory);
 }
 function unlinkPackages() {
-  for (const name of packages)
-    Bun.spawnSync([process.execPath, 'unlink', '--silent'], { cwd: join(root, 'packages', name) });
+  for (const cwd of packages.values())
+    Bun.spawnSync([process.execPath, 'unlink', '--silent'], { cwd });
 }
 
 function codeCli() {
@@ -295,9 +294,11 @@ async function watchSources() {
   watch(join(root, 'crates'), { recursive: true }, (_event, file) => {
     if (file && !ignored.test(file)) schedule('native');
   });
-  for (const name of packages)
-    watch(join(root, 'packages', name, 'src'), { recursive: true }, () => schedule('packages'));
-  console.log(`Watching crates/ and packages/*/src for ${profile} rebuilds. Press Ctrl+C to stop.`);
+  for (const directory of packages.values())
+    watch(join(directory, 'src'), { recursive: true }, () => schedule('packages'));
+  console.log(
+    `Watching crates/ and every package's src for ${profile} rebuilds. Press Ctrl+C to stop.`,
+  );
   schedule('native');
   await new Promise(() => {});
 }

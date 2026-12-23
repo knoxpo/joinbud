@@ -6,6 +6,7 @@
   "workspaces": [
     "apps/*",
     "packages/*",
+    "packages/gate/*",
     "editors/vscode"
   ],
   "scripts": {
@@ -32,10 +33,10 @@
     "bench:signals": "bun scripts/tasks.ts bench:signals",
     "bench:signals:compare": "bun scripts/tasks.ts bench:signals:compare",
     "bench:delta": "bun scripts/tasks.ts bench:delta",
-    "bench:features": "bun scripts/tasks.ts bench:features",
+    "bench:gate": "bun scripts/tasks.ts bench:gate",
     "test:delta:browser": "bun scripts/delta/browser-all.ts",
     "bench:signals:check": "bun scripts/tasks.ts bench:signals:check",
-    "build:packages": "bun --filter './packages/*' --filter '!@joinbud/native*' build && bun --filter '@joinbud/native*' build",
+    "build:packages": "bun --filter './packages/*' --filter './packages/gate/*' --filter '!@joinbud/native*' build && bun --filter '@joinbud/native*' build",
     "test:react": "bun scripts/react-browser.ts",
     "test:forms": "bun scripts/forms-browser.ts",
     "test:forms:choices": "bun scripts/forms-choices-browser.ts",

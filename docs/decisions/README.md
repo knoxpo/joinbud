@@ -45,15 +45,15 @@ Each record states context, the decision as implemented (with file paths), alter
 | [32](ADR-32-delta-native-tooling.md)                   | Delta native tooling: diagnostics yes, compiled plans no              | Accepted                                |
 | [33](ADR-33-delta-integration-and-release.md)          | Delta integration with JoinBud, and release readiness                 | Proposed                                |
 | [34](ADR-34-delta-rust-port.md)                        | Delta for Rust                                                        | Accepted                                |
-| [35](ADR-35-features-standalone-engine.md)             | Standalone feature engine                                             | Accepted (core)                         |
-| [36](ADR-36-features-bucketing.md)                     | Rollout bucketing                                                     | Accepted                                |
-| [37](ADR-37-features-invalidation.md)                  | Feature caching, conflicts and notification                           | Accepted                                |
-| [38](ADR-38-features-delivery.md)                      | Feature providers, modules and projections                            | Accepted                                |
-| [39](ADR-39-features-integrations.md)                  | Feature integrations with frameworks, router, DI and OpenFeature      | Accepted                                |
-| [40](ADR-40-features-control-plane.md)                 | Feature control plane                                                 | Accepted                                |
-| [41](ADR-41-features-build-exclusion.md)               | Build-time exclusion of feature implementations                       | Accepted                                |
-| [42](ADR-42-features-tools.md)                         | Feature command line and admin console                                | Accepted                                |
-| [43](ADR-43-features-rust-evaluator.md)                | Feature evaluator for Rust                                            | Accepted                                |
+| [35](ADR-35-gate-standalone-engine.md)                 | Standalone feature engine                                             | Accepted (core)                         |
+| [36](ADR-36-gate-bucketing.md)                         | Rollout bucketing                                                     | Accepted                                |
+| [37](ADR-37-gate-invalidation.md)                      | Feature caching, conflicts and notification                           | Accepted                                |
+| [38](ADR-38-gate-delivery.md)                          | Feature providers, modules and projections                            | Accepted                                |
+| [39](ADR-39-gate-integrations.md)                      | Feature integrations with frameworks, router, DI and OpenFeature      | Accepted                                |
+| [40](ADR-40-gate-control-plane.md)                     | Feature control plane                                                 | Accepted                                |
+| [41](ADR-41-gate-build-exclusion.md)                   | Build-time exclusion of feature implementations                       | Accepted                                |
+| [42](ADR-42-gate-tools.md)                             | Feature command line and admin console                                | Accepted                                |
+| [43](ADR-43-gate-rust-evaluator.md)                    | Feature evaluator for Rust                                            | Accepted                                |
 
 ## Changing a decision
 

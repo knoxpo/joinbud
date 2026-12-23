@@ -1,0 +1,41 @@
+/* Optional. The console works without it. */
+body {
+  font-family: system-ui, sans-serif;
+  margin: 1rem;
+}
+label {
+  display: block;
+  margin-block: 0.5rem;
+}
+textarea {
+  box-sizing: border-box;
+  display: block;
+  font-family: monospace;
+  width: 100%;
+}
+.gate-table {
+  border-collapse: collapse;
+  margin-block: 0.5rem;
+}
+.gate-table caption {
+  font-weight: bold;
+  text-align: start;
+}
+.gate-table :is(th, td) {
+  border: 1px solid #767676;
+  padding: 0.25rem 0.5rem;
+  text-align: start;
+  vertical-align: top;
+}
+.gate-status {
+  background: Canvas;
+  border: 1px solid #767676;
+  padding: 0.5rem;
+  position: sticky;
+  top: 0;
+}
+.gate-warning,
+.gate-confirm {
+  border: 2px solid #b3261e;
+  padding: 0.5rem;
+}

@@ -1,0 +1,2954 @@
+{
+  "format": "joinbud-gate-decisions",
+  "version": 1,
+  "cases": [
+    {
+      "name": "defaults for every kind",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "app.flag": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          },
+          "app.home": {
+            "kind": "variant",
+            "variants": ["classic", "modern"],
+            "default": "classic",
+            "safeDefault": "classic"
+          },
+          "app.pageSize": {
+            "kind": "number",
+            "default": 25,
+            "safeDefault": 10
+          },
+          "app.title": {
+            "kind": "string",
+            "default": "Hi",
+            "safeDefault": ""
+          },
+          "app.limits": {
+            "kind": "json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "max": {
+                  "type": "number"
+                }
+              }
+            },
+            "default": {
+              "max": 5
+            },
+            "safeDefault": {
+              "max": 1
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "expected": {
+        "app.flag": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "app.home": {
+          "value": "classic",
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "app.pageSize": {
+          "value": 25,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "app.title": {
+          "value": "Hi",
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "app.limits": {
+          "value": {
+            "max": 5
+          },
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a kill switch yields the safe default of every kind",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "app.flag": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          },
+          "app.home": {
+            "kind": "variant",
+            "variants": ["classic", "modern"],
+            "default": "classic",
+            "safeDefault": "classic"
+          },
+          "app.pageSize": {
+            "kind": "number",
+            "default": 25,
+            "safeDefault": 10
+          },
+          "app.title": {
+            "kind": "string",
+            "default": "Hi",
+            "safeDefault": ""
+          },
+          "app.limits": {
+            "kind": "json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "max": {
+                  "type": "number"
+                }
+              }
+            },
+            "default": {
+              "max": 5
+            },
+            "safeDefault": {
+              "max": 1
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "app.flag": {
+            "killSwitch": true,
+            "assign": true
+          },
+          "app.home": {
+            "killSwitch": true,
+            "assign": "modern"
+          },
+          "app.pageSize": {
+            "killSwitch": true,
+            "assign": 3
+          },
+          "app.title": {
+            "killSwitch": true,
+            "assign": "x"
+          },
+          "app.limits": {
+            "killSwitch": true,
+            "assign": {
+              "max": 9
+            }
+          }
+        }
+      },
+      "expected": {
+        "app.flag": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        },
+        "app.home": {
+          "value": "classic",
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        },
+        "app.pageSize": {
+          "value": 10,
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        },
+        "app.title": {
+          "value": "",
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        },
+        "app.limits": {
+          "value": {
+            "max": 1
+          },
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "killSwitch false grants nothing",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "killSwitch": false
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "kill switch until 2000 at 1999",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1999
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "killSwitch": true,
+            "killSwitchUntilMs": 2000,
+            "assign": true
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "kill switch until 2000 at 2000",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 2000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "killSwitch": true,
+            "killSwitchUntilMs": 2000,
+            "assign": true
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "before the first configuration, enforced features wait",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "pay": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce"
+            }
+          },
+          "payDefault": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce"
+            },
+            "bootstrap": "default"
+          },
+          "theme": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          },
+          "wait": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "project": "shop",
+      "expected": {
+        "pay": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-ready",
+          "source": "definition"
+        },
+        "payDefault": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "theme": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "wait": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-ready",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "without a project nothing waits",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "pay": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce"
+            }
+          },
+          "payDefault": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce"
+            },
+            "bootstrap": "default"
+          },
+          "theme": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          },
+          "wait": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "expected": {
+        "pay": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "wait": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "one millisecond before expiry",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          },
+          "b": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "onExpired": "last-known-good"
+          },
+          "c": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1999
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {},
+        "expiresAtMs": 2000
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "at expiry",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          },
+          "b": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "onExpired": "last-known-good"
+          },
+          "c": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 2000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {},
+        "expiresAtMs": 2000
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "expired",
+          "source": "policy"
+        },
+        "b": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an expired tenant configuration affects only features with tenant authority",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          },
+          "b": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "onExpired": "last-known-good"
+          },
+          "c": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 2000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {},
+        "tenantId": "acme",
+        "expiresAtMs": 2000
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "c": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "expired",
+          "source": "tenant"
+        }
+      }
+    },
+    {
+      "name": "half-open feature window at 99",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 99
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true,
+            "window": {
+              "startMs": 100,
+              "endMs": 200
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "outside-window",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "half-open feature window at 100",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 100
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true,
+            "window": {
+              "startMs": 100,
+              "endMs": 200
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "half-open feature window at 199",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 199
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true,
+            "window": {
+              "startMs": 100,
+              "endMs": 200
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "half-open feature window at 200",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 200
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true,
+            "window": {
+              "startMs": 100,
+              "endMs": 200
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "outside-window",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "eligibility denies when unknown and precedes entitlement",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "c": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true,
+            "eligibility": {
+              "attribute": "plan",
+              "op": "ne",
+              "value": "free"
+            }
+          },
+          "b": {
+            "assign": true,
+            "entitlement": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          },
+          "c": {
+            "eligibility": {
+              "attribute": "plan",
+              "op": "exists"
+            },
+            "entitlement": {
+              "attribute": "plan",
+              "op": "exists"
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-eligible",
+          "source": "policy"
+        },
+        "b": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-entitled",
+          "source": "policy"
+        },
+        "c": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-eligible",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "the kill switch reason precedes the window and eligibility reasons",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "killSwitch": true,
+            "window": {
+              "startMs": 5000
+            },
+            "eligibility": {
+              "attribute": "channel",
+              "op": "exists"
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "tenant denial and assignment",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "r": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "s": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "assign"
+            }
+          },
+          "t": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "assign"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "t": {
+            "assign": false
+          }
+        }
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "r": {
+            "deny": true
+          },
+          "s": {
+            "assign": true
+          },
+          "t": {
+            "assign": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "expected": {
+        "r": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "tenant-denied",
+          "source": "tenant",
+          "tenantRevision": 3
+        },
+        "s": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "tenant",
+          "source": "tenant",
+          "tenantRevision": 3
+        },
+        "t": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy",
+          "tenantRevision": 3
+        }
+      }
+    },
+    {
+      "name": "a waiting feature also waits for its tenant",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "w": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "e": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict",
+              "server": "enforce"
+            }
+          },
+          "d": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "n": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "expected": {
+        "w": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-ready",
+          "source": "definition"
+        },
+        "e": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-ready",
+          "source": "definition"
+        },
+        "d": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "n": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an empty tenant configuration ends the wait",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "w": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "e": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict",
+              "server": "enforce"
+            }
+          },
+          "d": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "n": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {},
+        "tenantId": "acme"
+      },
+      "expected": {
+        "w": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition",
+          "tenantRevision": 3
+        }
+      }
+    },
+    {
+      "name": "without a tenant there is nothing to wait for",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "w": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "e": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict",
+              "server": "enforce"
+            }
+          },
+          "d": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "n": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "bootstrap": "unavailable"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "expected": {
+        "w": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "another tenant is unaffected",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "r": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "s": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "assign"
+            }
+          },
+          "t": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "assign"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "other"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "r": {
+            "deny": true
+          },
+          "s": {
+            "assign": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "expected": {
+        "r": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "s": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a tenant assignment cannot override eligibility",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "r": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "restrict"
+            }
+          },
+          "s": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "assign"
+            }
+          },
+          "t": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "tenant": "assign"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "s": {
+            "eligibility": {
+              "attribute": "channel",
+              "op": "eq",
+              "value": "beta"
+            }
+          }
+        }
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "s": {
+            "assign": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "expected": {
+        "s": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-eligible",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "feature capabilities",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requiredCapabilities": ["x", "y"]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "capabilities": ["x"]
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "incompatible-client",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "feature capabilities present",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requiredCapabilities": ["x", "y"]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "capabilities": ["y", "x"]
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "enforcement precedes everything below it",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "server": "enforce",
+              "tenant": "assign",
+              "user": "eligible-preference"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "enforce": false,
+            "assign": true,
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "preferences": {
+        "a": true
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "enforced",
+          "source": "policy",
+          "tenantRevision": 3
+        }
+      }
+    },
+    {
+      "name": "environment precedes tenant",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "server": "enforce",
+              "tenant": "assign",
+              "user": "eligible-preference"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true,
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": false
+          }
+        },
+        "tenantId": "acme"
+      },
+      "preferences": {
+        "a": false
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy",
+          "tenantRevision": 3
+        }
+      }
+    },
+    {
+      "name": "tenant precedes preference",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "server": "enforce",
+              "tenant": "assign",
+              "user": "eligible-preference"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "tenant": {
+        "schemaVersion": 1,
+        "revision": 3,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "assign": true
+          }
+        },
+        "tenantId": "acme"
+      },
+      "preferences": {
+        "a": false
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "tenant",
+          "source": "tenant",
+          "tenantRevision": 3
+        }
+      }
+    },
+    {
+      "name": "an opt-out precedes rules",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "server": "enforce",
+              "tenant": "assign",
+              "user": "eligible-preference"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "preferences": {
+        "a": false
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "preference",
+          "source": "user"
+        }
+      }
+    },
+    {
+      "name": "rules precede the default",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "bootstrap": "default",
+            "authority": {
+              "server": "enforce",
+              "tenant": "assign",
+              "user": "eligible-preference"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "a build value precedes enforcement but not a kill switch",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce"
+            }
+          },
+          "b": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "enforce": false
+          },
+          "b": {
+            "killSwitch": true
+          }
+        }
+      },
+      "static": {
+        "a": true,
+        "b": true
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "static",
+          "source": "build"
+        },
+        "b": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "an override precedes enforcement",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce"
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "test",
+        "nowMs": 0
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "test",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "enforce": false
+          }
+        }
+      },
+      "overrides": {
+        "a": true
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "override",
+          "source": "host"
+        }
+      }
+    },
+    {
+      "name": "a stable user keeps the feature but cannot opt in",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "app.home": {
+            "kind": "variant",
+            "variants": ["classic", "modern", "wild"],
+            "default": "classic",
+            "safeDefault": "classic",
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "Home",
+              "optInVariant": "modern",
+              "optOutVariant": "classic",
+              "channels": ["beta"]
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "channel": "stable"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "preferences": {
+        "app.home": "modern"
+      },
+      "expected": {
+        "app.home": {
+          "value": "classic",
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a beta user opts in",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "app.home": {
+            "kind": "variant",
+            "variants": ["classic", "modern", "wild"],
+            "default": "classic",
+            "safeDefault": "classic",
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "Home",
+              "optInVariant": "modern",
+              "optOutVariant": "classic",
+              "channels": ["beta"]
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "channel": "beta"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "preferences": {
+        "app.home": "modern"
+      },
+      "expected": {
+        "app.home": {
+          "value": "modern",
+          "status": "resolved",
+          "available": true,
+          "reason": "preference",
+          "source": "user",
+          "variant": "modern"
+        }
+      }
+    },
+    {
+      "name": "a variant outside the opt-in pair is ignored",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "app.home": {
+            "kind": "variant",
+            "variants": ["classic", "modern", "wild"],
+            "default": "classic",
+            "safeDefault": "classic",
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "Home",
+              "optInVariant": "modern",
+              "optOutVariant": "classic",
+              "channels": ["beta"]
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "channel": "beta"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "preferences": {
+        "app.home": "wild"
+      },
+      "expected": {
+        "app.home": {
+          "value": "classic",
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a kill switch suppresses a preference",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "app.home": {
+            "kind": "variant",
+            "variants": ["classic", "modern", "wild"],
+            "default": "classic",
+            "safeDefault": "classic",
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "Home",
+              "optInVariant": "modern",
+              "optOutVariant": "classic",
+              "channels": ["beta"]
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "channel": "beta"
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "app.home": {
+            "killSwitch": true
+          }
+        }
+      },
+      "preferences": {
+        "app.home": "modern"
+      },
+      "expected": {
+        "app.home": {
+          "value": "classic",
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "a graduated feature ignores preferences",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "A",
+              "graduated": true
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "preferences": {
+        "a": false
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a preference without user authority is ignored",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "preferences": {
+        "a": true
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "labs eligibility must be known to hold",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "age": "number"
+        },
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "user": "eligible-preference"
+            },
+            "labs": {
+              "label": "A",
+              "eligibility": {
+                "attribute": "age",
+                "op": "gte",
+                "value": 18
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "preferences": {
+        "a": true
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an incompatible variant falls back without trying other sources",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "search": {
+            "kind": "variant",
+            "variants": ["v1", "v2", "v3"],
+            "default": "v1",
+            "safeDefault": "v1",
+            "variantMetadata": {
+              "v2": {
+                "requiredCapabilities": ["search2"]
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "search": {
+            "ruleAssignments": [
+              {
+                "id": "a",
+                "value": "v2"
+              },
+              {
+                "id": "b",
+                "value": "v3"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "search": {
+          "value": "v1",
+          "status": "fallback",
+          "available": true,
+          "reason": "incompatible-variant",
+          "source": "definition",
+          "variant": "v1"
+        }
+      }
+    },
+    {
+      "name": "a compatible variant is used",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "search": {
+            "kind": "variant",
+            "variants": ["v1", "v2", "v3"],
+            "default": "v1",
+            "safeDefault": "v1",
+            "variantMetadata": {
+              "v2": {
+                "requiredCapabilities": ["search2"]
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "capabilities": ["search2"]
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "search": {
+            "ruleAssignments": [
+              {
+                "id": "a",
+                "value": "v2"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "search": {
+          "value": "v2",
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "a",
+          "variant": "v2"
+        }
+      }
+    },
+    {
+      "name": "an unmet prerequisite propagates",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "base": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "mid": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "base",
+                "equals": true
+              }
+            ]
+          },
+          "top": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "mid",
+                "equals": true
+              }
+            ]
+          },
+          "inverse": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "base",
+                "equals": false
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {}
+      },
+      "expected": {
+        "base": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "mid": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "prerequisite",
+          "source": "definition"
+        },
+        "top": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "prerequisite",
+          "source": "definition"
+        },
+        "inverse": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a met prerequisite propagates",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "base": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "mid": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "base",
+                "equals": true
+              }
+            ]
+          },
+          "top": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "mid",
+                "equals": true
+              }
+            ]
+          },
+          "inverse": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "base",
+                "equals": false
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "base": {
+            "assign": true
+          }
+        }
+      },
+      "expected": {
+        "mid": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "top": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "inverse": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "prerequisite",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an unavailable prerequisite is never met, even when false is expected",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "base": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "mid": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "base",
+                "equals": true
+              }
+            ]
+          },
+          "top": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "mid",
+                "equals": true
+              }
+            ]
+          },
+          "inverse": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "base",
+                "equals": false
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "base": {
+            "killSwitch": true
+          }
+        }
+      },
+      "expected": {
+        "inverse": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "prerequisite",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "enforcement does not bypass a prerequisite",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "base": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "authority": {
+              "server": "enforce"
+            },
+            "requires": [
+              {
+                "feature": "base",
+                "equals": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "enforce": true
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "prerequisite",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "the highest active priority wins",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "low": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 1
+            }
+          },
+          "high": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 9
+            }
+          },
+          "mid": {
+            "kind": "variant",
+            "variants": ["off", "on", "alt"],
+            "default": "off",
+            "safeDefault": "off",
+            "group": {
+              "name": "g",
+              "priority": 5,
+              "activeVariants": ["on"]
+            }
+          },
+          "after": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "low",
+                "equals": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "low": {
+            "assign": true
+          },
+          "high": {
+            "assign": true
+          },
+          "mid": {
+            "assign": "on"
+          }
+        }
+      },
+      "expected": {
+        "high": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy"
+        },
+        "mid": {
+          "value": "off",
+          "status": "unavailable",
+          "available": false,
+          "reason": "conflict",
+          "source": "definition"
+        },
+        "low": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "conflict",
+          "source": "definition"
+        },
+        "after": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "prerequisite",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an inactive high priority member does not block",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "low": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 1
+            }
+          },
+          "high": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 9
+            }
+          },
+          "mid": {
+            "kind": "variant",
+            "variants": ["off", "on", "alt"],
+            "default": "off",
+            "safeDefault": "off",
+            "group": {
+              "name": "g",
+              "priority": 5,
+              "activeVariants": ["on"]
+            }
+          },
+          "after": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "low",
+                "equals": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "low": {
+            "assign": true
+          },
+          "mid": {
+            "assign": "alt"
+          }
+        }
+      },
+      "expected": {
+        "high": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "mid": {
+          "value": "alt",
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy",
+          "variant": "alt"
+        },
+        "low": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy"
+        },
+        "after": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a killed member does not compete",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "low": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 1
+            }
+          },
+          "high": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "group": {
+              "name": "g",
+              "priority": 9
+            }
+          },
+          "mid": {
+            "kind": "variant",
+            "variants": ["off", "on", "alt"],
+            "default": "off",
+            "safeDefault": "off",
+            "group": {
+              "name": "g",
+              "priority": 5,
+              "activeVariants": ["on"]
+            }
+          },
+          "after": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false,
+            "requires": [
+              {
+                "feature": "low",
+                "equals": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "low": {
+            "assign": true
+          },
+          "high": {
+            "killSwitch": true,
+            "assign": true
+          }
+        }
+      },
+      "expected": {
+        "high": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "kill-switch",
+          "source": "policy"
+        },
+        "low": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "environment",
+          "source": "policy"
+        }
+      }
+    }
+  ]
+}

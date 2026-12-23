@@ -1,0 +1,678 @@
+{
+  "format": "joinbud-gate-conditions",
+  "version": 1,
+  "attributes": {
+    "plan": "string",
+    "age": "number",
+    "vip": "boolean",
+    "roles": "string[]"
+  },
+  "note": "result null means unknown",
+  "cases": [
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "eq",
+        "value": "pro"
+      },
+      "attributes": {
+        "plan": "pro"
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "eq",
+        "value": "pro"
+      },
+      "attributes": {
+        "plan": "Pro"
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "eq",
+        "value": "pro"
+      },
+      "attributes": {},
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "ne",
+        "value": "pro"
+      },
+      "attributes": {},
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "ne",
+        "value": "pro"
+      },
+      "attributes": {
+        "plan": "free"
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "eq",
+        "value": "pro"
+      },
+      "attributes": {
+        "plan": 7
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "eq",
+        "value": "pro"
+      },
+      "attributes": {
+        "plan": null
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "exists"
+      },
+      "attributes": {
+        "plan": null
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "exists"
+      },
+      "attributes": {},
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "exists"
+      },
+      "attributes": {
+        "plan": ""
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "in",
+        "value": ["a", "b"]
+      },
+      "attributes": {
+        "plan": "b"
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "in",
+        "value": ["a", "b"]
+      },
+      "attributes": {
+        "plan": "c"
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "in",
+        "value": ["a", "b"]
+      },
+      "attributes": {},
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "in",
+        "value": [1, 2]
+      },
+      "attributes": {
+        "age": 2
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "in",
+        "value": [1, 2]
+      },
+      "attributes": {
+        "age": "2"
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "eq",
+        "value": 0
+      },
+      "attributes": {
+        "age": -0.0
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "eq",
+        "value": 1
+      },
+      "attributes": {
+        "age": 1.0
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "gt",
+        "value": 18
+      },
+      "attributes": {
+        "age": 18
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "gte",
+        "value": 18
+      },
+      "attributes": {
+        "age": 18
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "lt",
+        "value": 18
+      },
+      "attributes": {
+        "age": 18
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "lte",
+        "value": 18
+      },
+      "attributes": {
+        "age": 18
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "age",
+        "op": "gt",
+        "value": 18
+      },
+      "attributes": {},
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "vip",
+        "op": "eq",
+        "value": true
+      },
+      "attributes": {
+        "vip": true
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "vip",
+        "op": "ne",
+        "value": true
+      },
+      "attributes": {
+        "vip": false
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "vip",
+        "op": "eq",
+        "value": true
+      },
+      "attributes": {
+        "vip": "true"
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "roles",
+        "op": "contains",
+        "value": "admin"
+      },
+      "attributes": {
+        "roles": ["dev", "admin"]
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "roles",
+        "op": "contains",
+        "value": "admin"
+      },
+      "attributes": {
+        "roles": []
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "roles",
+        "op": "contains",
+        "value": "admin"
+      },
+      "attributes": {},
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "roles",
+        "op": "contains",
+        "value": "admin"
+      },
+      "attributes": {
+        "roles": "admin"
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "roles",
+        "op": "contains",
+        "value": "admin"
+      },
+      "attributes": {
+        "roles": [1]
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "roles",
+        "op": "contains",
+        "value": "admin"
+      },
+      "attributes": {
+        "roles": ["admin", 1]
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "not": {
+          "attribute": "roles",
+          "op": "contains",
+          "value": "admin"
+        }
+      },
+      "attributes": {
+        "roles": ["dev", 1]
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "not": {
+          "attribute": "plan",
+          "op": "eq",
+          "value": "pro"
+        }
+      },
+      "attributes": {},
+      "result": null
+    },
+    {
+      "condition": {
+        "not": {
+          "attribute": "plan",
+          "op": "eq",
+          "value": "pro"
+        }
+      },
+      "attributes": {
+        "plan": "free"
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "not": {
+          "attribute": "plan",
+          "op": "exists"
+        }
+      },
+      "attributes": {},
+      "result": true
+    },
+    {
+      "condition": {
+        "all": [
+          {
+            "attribute": "plan",
+            "op": "eq",
+            "value": "pro"
+          },
+          {
+            "attribute": "age",
+            "op": "gt",
+            "value": 1
+          }
+        ]
+      },
+      "attributes": {
+        "age": 0
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "all": [
+          {
+            "attribute": "plan",
+            "op": "eq",
+            "value": "pro"
+          },
+          {
+            "attribute": "age",
+            "op": "gt",
+            "value": 1
+          }
+        ]
+      },
+      "attributes": {
+        "age": 2
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "all": [
+          {
+            "attribute": "plan",
+            "op": "eq",
+            "value": "pro"
+          },
+          {
+            "attribute": "age",
+            "op": "gt",
+            "value": 1
+          }
+        ]
+      },
+      "attributes": {
+        "plan": "pro",
+        "age": 2
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "any": [
+          {
+            "attribute": "plan",
+            "op": "eq",
+            "value": "pro"
+          },
+          {
+            "attribute": "age",
+            "op": "gt",
+            "value": 1
+          }
+        ]
+      },
+      "attributes": {
+        "age": 2
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "any": [
+          {
+            "attribute": "plan",
+            "op": "eq",
+            "value": "pro"
+          },
+          {
+            "attribute": "age",
+            "op": "gt",
+            "value": 1
+          }
+        ]
+      },
+      "attributes": {
+        "age": 0
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "any": [
+          {
+            "attribute": "plan",
+            "op": "eq",
+            "value": "pro"
+          },
+          {
+            "attribute": "age",
+            "op": "gt",
+            "value": 1
+          }
+        ]
+      },
+      "attributes": {
+        "plan": "x",
+        "age": 0
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "not": {
+          "any": [
+            {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            },
+            {
+              "attribute": "vip",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      "attributes": {
+        "plan": "free"
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "not": {
+          "all": [
+            {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            },
+            {
+              "attribute": "vip",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      "attributes": {
+        "plan": "free"
+      },
+      "result": true
+    }
+  ],
+  "builtins": [
+    {
+      "condition": {
+        "attribute": "environment",
+        "op": "eq",
+        "value": "production"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "channel",
+        "op": "eq",
+        "value": "beta"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "channel": "beta"
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "channel",
+        "op": "exists"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "channel": ""
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "subjectId",
+        "op": "exists"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "result": false
+    },
+    {
+      "condition": {
+        "attribute": "subjectId",
+        "op": "eq",
+        "value": "u"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u"
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "tenantId",
+        "op": "ne",
+        "value": "x"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "capabilities",
+        "op": "contains",
+        "value": "c"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "capabilities": ["c"]
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "capabilities",
+        "op": "contains",
+        "value": "c"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "result": null
+    },
+    {
+      "condition": {
+        "attribute": "anonymousId",
+        "op": "in",
+        "value": ["a"]
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "anonymousId": "a"
+      },
+      "result": true
+    },
+    {
+      "condition": {
+        "attribute": "plan",
+        "op": "eq",
+        "value": "pro"
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "pro"
+      },
+      "result": null
+    }
+  ]
+}

@@ -14,5 +14,7 @@ graphify-out/
 packages/decorators/native/
 packages/*/LICENSE-MIT
 packages/*/LICENSE-APACHE
+packages/gate/*/LICENSE-MIT
+packages/gate/*/LICENSE-APACHE
 npm/*/LICENSE-MIT
 npm/*/LICENSE-APACHE

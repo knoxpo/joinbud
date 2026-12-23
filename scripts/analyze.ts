@@ -20,7 +20,7 @@ const inspected = inspectRuntimeDependencies([
   'apps/baseline/package.json',
   'apps/ownership/package.json',
   'packages/delta/package.json',
-  'packages/features/package.json',
+  'packages/gate/core/package.json',
   'packages/di/package.json',
   'packages/router/package.json',
   'apps/invoice/package.json',

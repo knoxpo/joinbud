@@ -395,11 +395,11 @@ test('guides carry illustrations as data for the page and as text for the Markdo
   const guide = [
     '\x60\x60\x60layers Packages',
     '# * Engine | No dependencies',
-    '- [Rules](/docs/features/targeting): Conditions --> and shares',
+    '- [Rules](/docs/gate/targeting): Conditions --> and shares',
     '- Graph',
     '\x60\x60\x60',
     '',
-    '::demo features-rollout Move the share.',
+    '::demo gate-rollout Move the share.',
   ].join('\n');
   const { text, blocks } = extractBlocks(guide, 'guide.md');
   expect(text).toBe('::jb-block 0\n\n::jb-block 1');
@@ -410,10 +410,10 @@ test('guides carry illustrations as data for the page and as text for the Markdo
   expect(data).toEqual(blocks);
   const twin = describeBlocks(text, blocks);
   expect(twin).toContain('- **Engine**: No dependencies');
-  expect(twin).toContain('- [Rules](/docs/features/targeting): Conditions --> and shares');
+  expect(twin).toContain('- [Rules](/docs/gate/targeting): Conditions --> and shares');
   expect(twin).toContain('Interactive on the website: Move the share.');
   expect(() => extractBlocks('::demo missing Caption.', 'guide.md')).toThrow('Unknown demo');
-  expect(() => extractBlocks('::demo features-rollout', 'guide.md')).toThrow('Malformed');
+  expect(() => extractBlocks('::demo gate-rollout', 'guide.md')).toThrow('Malformed');
   expect(() =>
     extractBlocks('\x60\x60\x60steps Order\nfirst this\n\x60\x60\x60', 'guide.md'),
   ).toThrow('Malformed line');

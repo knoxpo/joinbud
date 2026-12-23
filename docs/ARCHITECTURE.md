@@ -4,7 +4,7 @@ This page maps the repository as it exists on the Phase 2 branch. The requiremen
 
 ## Workspaces
 
-- Bun workspaces (root `package.json`): `apps/*`, `packages/*`, `editors/vscode`. One `bun.lock`.
+- Bun workspaces (root `package.json`): `apps/*`, `packages/*`, `packages/gate/*` (feature flags), `editors/vscode`. One `bun.lock`.
 - Cargo workspace (root `Cargo.toml`): `crates/joinbud-analysis`, `crates/joinbud-compiler`, `crates/joinbud-cli`. One `Cargo.lock`, toolchain in `rust-toolchain.toml`.
 - `compute/` is a separate Cargo workspace with its own toolchain file (adds `wasm32-unknown-unknown`): the `joinbud-compute` SDK crate, its macros and the test fixtures. The root workspace and the CLI do not depend on it ([ADR-09](decisions/ADR-09-native-linking.md)).
 - `editors/zed` is a separate Cargo workspace with its own lockfile and toolchain file. It is not a member of the root workspace (PH-04, [ADR-19](decisions/ADR-19-editor-adapters.md)).

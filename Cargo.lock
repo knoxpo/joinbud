@@ -503,7 +503,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "joinbud-features"
+name = "joinbud-gate"
 version = "0.4.0"
 dependencies = [
  "serde_json",

@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
-import { documentedPackageNames } from '../../../scripts/framework-packages';
+import { documentedPackages } from '../../../scripts/framework-packages';
 
 const run = promisify(execFile);
 const bun = process.versions.bun ? process.execPath : 'bun';
@@ -20,8 +20,8 @@ export function liveReference(): Plugin {
     name: 'joinbud-live-reference',
     apply: 'serve',
     configureServer(server) {
-      const names = new Set(documentedPackageNames(packages));
-      const sources = [...names].map((name) => join(packages, name, 'src'));
+      const directories = [...documentedPackages(packages).values()];
+      const sources = directories.map((directory) => join(directory, 'src'));
       server.watcher.add([guides, content, examples, ...sources]);
       const rebuild = new Set<string>();
       let dirty = false;
@@ -44,15 +44,11 @@ export function liveReference(): Plugin {
       }
       const changed = (file: string) => {
         if (file.startsWith(packages + sep)) {
-          const [name, folder] = relative(packages, file).split(sep);
-          if (
-            !names.has(name) ||
-            folder !== 'src' ||
-            !file.endsWith('.ts') ||
-            file.endsWith('.test.ts')
-          )
-            return;
-          rebuild.add(join(packages, name));
+          const edited = directories.find((directory) =>
+            file.startsWith(join(directory, 'src') + sep),
+          );
+          if (!edited || !file.endsWith('.ts') || file.endsWith('.test.ts')) return;
+          rebuild.add(edited);
         } else if (
           !(file.startsWith(guides + sep) && file.endsWith('.md')) &&
           !file.startsWith(content + sep) &&

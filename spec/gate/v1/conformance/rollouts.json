@@ -1,0 +1,2175 @@
+{
+  "format": "joinbud-gate-rollouts",
+  "version": 1,
+  "algorithm": "fnv1a32-fmix32-v1",
+  "fields": ["project", "environment", "rollout key", "salt", "identity kind", "identity"],
+  "buckets": [
+    {
+      "fields": ["shop", "production", "home", "", "subjectId", "u-1"],
+      "bucket": 9994
+    },
+    {
+      "fields": ["shop", "production", "home", "", "subjectId", "u-2"],
+      "bucket": 5149
+    },
+    {
+      "fields": ["shop", "production", "home", "salt", "subjectId", "u-1"],
+      "bucket": 1935
+    },
+    {
+      "fields": ["shop", "staging", "home", "", "subjectId", "u-1"],
+      "bucket": 9181
+    },
+    {
+      "fields": ["other", "production", "home", "", "subjectId", "u-1"],
+      "bucket": 5938
+    },
+    {
+      "fields": ["shop", "production", "home2", "", "subjectId", "u-1"],
+      "bucket": 6266
+    },
+    {
+      "fields": ["shop", "production", "home", "", "tenantId", "u-1"],
+      "bucket": 8944
+    },
+    {
+      "fields": ["shop", "production", "home", "", "anonymousId", "u-1"],
+      "bucket": 114
+    },
+    {
+      "fields": ["shop", "production", "ab", "c", "subjectId", "x"],
+      "bucket": 4525
+    },
+    {
+      "fields": ["shop", "production", "a", "bc", "subjectId", "x"],
+      "bucket": 897
+    },
+    {
+      "fields": ["shop", "production", "home", "", "subjectId", "\u00e9"],
+      "bucket": 9722
+    },
+    {
+      "fields": ["shop", "production", "home", "", "subjectId", "e\u0301"],
+      "bucket": 6031
+    },
+    {
+      "fields": [
+        "shop",
+        "production",
+        "home",
+        "",
+        "subjectId",
+        "\u0939\u093f\u0928\u094d\u0926\u0940"
+      ],
+      "bucket": 5147
+    },
+    {
+      "fields": ["shop", "production", "home", "", "subjectId", "\ud83d\ude00"],
+      "bucket": 373
+    },
+    {
+      "fields": ["shop", "production", "home", "", "subjectId", "\uffff"],
+      "bucket": 5801
+    },
+    {
+      "fields": ["shop", "production", "home", "", "subjectId", "\u0000"],
+      "bucket": 8603
+    },
+    {
+      "fields": [
+        "shop",
+        "production",
+        "home",
+        "",
+        "subjectId",
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "bucket": 3566
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-0"],
+      "bucket": 428
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-1"],
+      "bucket": 7070
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-2"],
+      "bucket": 4038
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-3"],
+      "bucket": 678
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-4"],
+      "bucket": 5304
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-5"],
+      "bucket": 2348
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-6"],
+      "bucket": 4806
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-7"],
+      "bucket": 8729
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-8"],
+      "bucket": 2550
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-9"],
+      "bucket": 8905
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-10"],
+      "bucket": 1638
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-11"],
+      "bucket": 7468
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-12"],
+      "bucket": 7545
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-13"],
+      "bucket": 8370
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-14"],
+      "bucket": 5890
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-15"],
+      "bucket": 631
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-16"],
+      "bucket": 1641
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-17"],
+      "bucket": 2692
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-18"],
+      "bucket": 8046
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-19"],
+      "bucket": 2716
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-20"],
+      "bucket": 1570
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-21"],
+      "bucket": 4000
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-22"],
+      "bucket": 514
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-23"],
+      "bucket": 1373
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-24"],
+      "bucket": 5638
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-25"],
+      "bucket": 713
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-26"],
+      "bucket": 2141
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-27"],
+      "bucket": 7260
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-28"],
+      "bucket": 4078
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-29"],
+      "bucket": 2668
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-30"],
+      "bucket": 708
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-31"],
+      "bucket": 249
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-32"],
+      "bucket": 9878
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-33"],
+      "bucket": 8084
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-34"],
+      "bucket": 3744
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-35"],
+      "bucket": 4356
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-36"],
+      "bucket": 940
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-37"],
+      "bucket": 6009
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-38"],
+      "bucket": 5607
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-39"],
+      "bucket": 6246
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-40"],
+      "bucket": 4468
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-41"],
+      "bucket": 9181
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-42"],
+      "bucket": 2720
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-43"],
+      "bucket": 6085
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-44"],
+      "bucket": 7908
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-45"],
+      "bucket": 7510
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-46"],
+      "bucket": 403
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-47"],
+      "bucket": 7444
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-48"],
+      "bucket": 406
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-49"],
+      "bucket": 7179
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-50"],
+      "bucket": 5678
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-51"],
+      "bucket": 7787
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-52"],
+      "bucket": 8077
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-53"],
+      "bucket": 5756
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-54"],
+      "bucket": 4726
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-55"],
+      "bucket": 1262
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-56"],
+      "bucket": 8225
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-57"],
+      "bucket": 4120
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-58"],
+      "bucket": 2949
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-59"],
+      "bucket": 1689
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-60"],
+      "bucket": 6396
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-61"],
+      "bucket": 6760
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-62"],
+      "bucket": 6018
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-63"],
+      "bucket": 7507
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-64"],
+      "bucket": 8694
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-65"],
+      "bucket": 8937
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-66"],
+      "bucket": 5418
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-67"],
+      "bucket": 4057
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-68"],
+      "bucket": 7865
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-69"],
+      "bucket": 5223
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-70"],
+      "bucket": 2321
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-71"],
+      "bucket": 7477
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-72"],
+      "bucket": 1777
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-73"],
+      "bucket": 8574
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-74"],
+      "bucket": 5916
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-75"],
+      "bucket": 1177
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-76"],
+      "bucket": 3377
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-77"],
+      "bucket": 3875
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-78"],
+      "bucket": 4068
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-79"],
+      "bucket": 5142
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-80"],
+      "bucket": 5761
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-81"],
+      "bucket": 8020
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-82"],
+      "bucket": 6963
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-83"],
+      "bucket": 1640
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-84"],
+      "bucket": 968
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-85"],
+      "bucket": 8647
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-86"],
+      "bucket": 8148
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-87"],
+      "bucket": 6803
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-88"],
+      "bucket": 7095
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-89"],
+      "bucket": 4297
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-90"],
+      "bucket": 457
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-91"],
+      "bucket": 131
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-92"],
+      "bucket": 5087
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-93"],
+      "bucket": 7946
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-94"],
+      "bucket": 7122
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-95"],
+      "bucket": 255
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-96"],
+      "bucket": 3640
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-97"],
+      "bucket": 3147
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-98"],
+      "bucket": 7401
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-99"],
+      "bucket": 9418
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-100"],
+      "bucket": 3293
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-101"],
+      "bucket": 8274
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-102"],
+      "bucket": 5148
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-103"],
+      "bucket": 8607
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-104"],
+      "bucket": 8137
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-105"],
+      "bucket": 5151
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-106"],
+      "bucket": 3061
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-107"],
+      "bucket": 8871
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-108"],
+      "bucket": 7641
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-109"],
+      "bucket": 4715
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-110"],
+      "bucket": 4586
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-111"],
+      "bucket": 9676
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-112"],
+      "bucket": 8731
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-113"],
+      "bucket": 2316
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-114"],
+      "bucket": 8979
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-115"],
+      "bucket": 6134
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-116"],
+      "bucket": 9848
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-117"],
+      "bucket": 5474
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-118"],
+      "bucket": 7903
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-119"],
+      "bucket": 1668
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-120"],
+      "bucket": 4690
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-121"],
+      "bucket": 3712
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-122"],
+      "bucket": 7286
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-123"],
+      "bucket": 2096
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-124"],
+      "bucket": 372
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-125"],
+      "bucket": 6590
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-126"],
+      "bucket": 4652
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-127"],
+      "bucket": 3151
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-128"],
+      "bucket": 6592
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-129"],
+      "bucket": 5091
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-130"],
+      "bucket": 6904
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-131"],
+      "bucket": 9707
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-132"],
+      "bucket": 9168
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-133"],
+      "bucket": 1746
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-134"],
+      "bucket": 1671
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-135"],
+      "bucket": 3878
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-136"],
+      "bucket": 6900
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-137"],
+      "bucket": 6710
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-138"],
+      "bucket": 178
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-139"],
+      "bucket": 9156
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-140"],
+      "bucket": 121
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-141"],
+      "bucket": 3228
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-142"],
+      "bucket": 7710
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-143"],
+      "bucket": 820
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-144"],
+      "bucket": 3155
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-145"],
+      "bucket": 2796
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-146"],
+      "bucket": 6382
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-147"],
+      "bucket": 8643
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-148"],
+      "bucket": 4992
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-149"],
+      "bucket": 2744
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-150"],
+      "bucket": 5485
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-151"],
+      "bucket": 7579
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-152"],
+      "bucket": 899
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-153"],
+      "bucket": 1331
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-154"],
+      "bucket": 5945
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-155"],
+      "bucket": 1675
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-156"],
+      "bucket": 9514
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-157"],
+      "bucket": 318
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-158"],
+      "bucket": 6688
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-159"],
+      "bucket": 4988
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-160"],
+      "bucket": 2006
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-161"],
+      "bucket": 8603
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-162"],
+      "bucket": 9011
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-163"],
+      "bucket": 4978
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-164"],
+      "bucket": 3604
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-165"],
+      "bucket": 925
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-166"],
+      "bucket": 7132
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-167"],
+      "bucket": 5062
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-168"],
+      "bucket": 7741
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-169"],
+      "bucket": 9038
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-170"],
+      "bucket": 5301
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-171"],
+      "bucket": 2364
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-172"],
+      "bucket": 1629
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-173"],
+      "bucket": 1329
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-174"],
+      "bucket": 4822
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-175"],
+      "bucket": 5621
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-176"],
+      "bucket": 6441
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-177"],
+      "bucket": 1395
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-178"],
+      "bucket": 2202
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-179"],
+      "bucket": 2784
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-180"],
+      "bucket": 9307
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-181"],
+      "bucket": 8533
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-182"],
+      "bucket": 873
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-183"],
+      "bucket": 2896
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-184"],
+      "bucket": 9534
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-185"],
+      "bucket": 2273
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-186"],
+      "bucket": 6856
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-187"],
+      "bucket": 4724
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-188"],
+      "bucket": 9351
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-189"],
+      "bucket": 7385
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-190"],
+      "bucket": 6997
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-191"],
+      "bucket": 3376
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-192"],
+      "bucket": 5914
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-193"],
+      "bucket": 2113
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-194"],
+      "bucket": 5129
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-195"],
+      "bucket": 8377
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-196"],
+      "bucket": 7295
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-197"],
+      "bucket": 2289
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-198"],
+      "bucket": 451
+    },
+    {
+      "fields": ["shop", "production", "seq", "", "subjectId", "u-199"],
+      "bucket": 2777
+    }
+  ],
+  "cases": [
+    {
+      "name": "a bucket equal to the percentage is not selected",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 9994,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a bucket below the percentage is selected",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 9995,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "zero selects nobody",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 0,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "all selects everybody",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "no identity is never assigned",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an empty identity is never assigned",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": ""
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "another identity kind is not substituted",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "anonymousId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a missed rollout falls through to the next rule",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 0,
+                  "value": true
+                }
+              },
+              {
+                "id": "next",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "next"
+        }
+      }
+    },
+    {
+      "name": "the first weighted interval",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "w": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "allocations": [
+                    {
+                      "value": "x",
+                      "weightBps": 9995
+                    },
+                    {
+                      "value": "y",
+                      "weightBps": 0
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "w": {
+          "value": "x",
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r",
+          "variant": "x"
+        }
+      }
+    },
+    {
+      "name": "the second weighted interval starts where the first ends",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "w": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "allocations": [
+                    {
+                      "value": "x",
+                      "weightBps": 9994
+                    },
+                    {
+                      "value": "y",
+                      "weightBps": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "w": {
+          "value": "y",
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r",
+          "variant": "y"
+        }
+      }
+    },
+    {
+      "name": "the unassigned remainder falls through",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "w": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "allocations": [
+                    {
+                      "value": "x",
+                      "weightBps": 9993
+                    },
+                    {
+                      "value": "y",
+                      "weightBps": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "w": {
+          "value": "off",
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a stored assignment survives a weight change",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "w": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "allocations": [
+                    {
+                      "value": "x",
+                      "weightBps": 9999
+                    },
+                    {
+                      "value": "y",
+                      "weightBps": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "assignments": {
+        "home": "y"
+      },
+      "expected": {
+        "w": {
+          "value": "y",
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r",
+          "variant": "y"
+        }
+      }
+    },
+    {
+      "name": "a stored assignment to a removed outcome is dropped",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "w": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "allocations": [
+                    {
+                      "value": "x",
+                      "weightBps": 10000
+                    },
+                    {
+                      "value": "y",
+                      "weightBps": 0
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "assignments": {
+        "home": "y"
+      },
+      "expected": {
+        "w": {
+          "value": "x",
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r",
+          "variant": "x"
+        }
+      }
+    },
+    {
+      "name": "a stored assignment needs an identity",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "w": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "allocations": [
+                    {
+                      "value": "x",
+                      "weightBps": 5000
+                    },
+                    {
+                      "value": "y",
+                      "weightBps": 5000
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "assignments": {
+        "home": "y"
+      },
+      "expected": {
+        "w": {
+          "value": "off",
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a holdout precedes the rollout and stored assignments",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true,
+                  "holdout": {
+                    "key": "hold",
+                    "percentageBps": 10000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "assignments": {
+        "home": true
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an empty holdout holds nobody",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true,
+                  "holdout": {
+                    "key": "hold",
+                    "percentageBps": 0
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "a holdout bucket equal to its percentage is not held out",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true,
+                  "holdout": {
+                    "key": "hold",
+                    "percentageBps": 5590
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rollout",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "a holdout bucket below its percentage is held out",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "rollout": {
+                  "key": "home",
+                  "identity": "subjectId",
+                  "percentageBps": 10000,
+                  "value": true,
+                  "holdout": {
+                    "key": "hold",
+                    "percentageBps": 5591
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u-1"
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "rule window at 9",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "q",
+                "window": {
+                  "startMs": 10,
+                  "endMs": 20
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 9
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "rule window at 10",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "q",
+                "window": {
+                  "startMs": 10,
+                  "endMs": 20
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 10
+      },
+      "expected": {
+        "a": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "q"
+        }
+      }
+    },
+    {
+      "name": "rule window at 20",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {},
+        "features": {
+          "a": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "w": {
+            "kind": "variant",
+            "variants": ["off", "x", "y"],
+            "default": "off",
+            "safeDefault": "off"
+          }
+        }
+      },
+      "config": {
+        "schemaVersion": 1,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "features": {
+          "a": {
+            "ruleAssignments": [
+              {
+                "id": "q",
+                "window": {
+                  "startMs": 10,
+                  "endMs": 20
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 20
+      },
+      "expected": {
+        "a": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    }
+  ]
+}

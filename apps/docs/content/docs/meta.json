@@ -83,62 +83,56 @@
       ]
     },
     {
-      "title": "Features",
+      "title": "Gate",
       "description": "Feature flags, rollouts and Labs for any app",
       "sections": [
         {
           "title": "Getting started",
           "pages": [
-            "features/index",
-            "features/installation",
-            "features/how-it-works",
-            "features/quick-start",
-            "features/agents",
-            "features/compared"
+            "gate/index",
+            "gate/installation",
+            "gate/how-it-works",
+            "gate/quick-start",
+            "gate/agents",
+            "gate/compared"
           ]
         },
         {
           "title": "Concepts",
           "pages": [
-            "features/definitions",
-            "features/authority",
-            "features/targeting",
-            "features/configuration",
-            "features/tenants",
-            "features/labs",
-            "features/orchestration",
-            "features/testing"
+            "gate/definitions",
+            "gate/authority",
+            "gate/targeting",
+            "gate/configuration",
+            "gate/tenants",
+            "gate/labs",
+            "gate/orchestration",
+            "gate/testing"
           ]
         },
         {
           "title": "Delivery",
-          "pages": ["features/providers", "features/server", "features/build"]
+          "pages": ["gate/providers", "gate/server", "gate/build"]
         },
         {
           "title": "Governance",
-          "pages": [
-            "features/control-plane",
-            "features/http",
-            "features/admin",
-            "features/cli",
-            "features/lifecycle"
-          ]
+          "pages": ["gate/control-plane", "gate/http", "gate/admin", "gate/cli", "gate/lifecycle"]
         },
         {
           "title": "Frameworks",
           "pages": [
-            "features/react",
-            "features/angular",
-            "features/vue",
-            "features/svelte",
-            "features/delta",
-            "features/joinbud",
-            "features/openfeature"
+            "gate/react",
+            "gate/angular",
+            "gate/vue",
+            "gate/svelte",
+            "gate/delta",
+            "gate/joinbud",
+            "gate/openfeature"
           ]
         },
         {
           "title": "Reference",
-          "pages": ["features/security", "features/performance"]
+          "pages": ["gate/security", "gate/performance"]
         }
       ]
     },

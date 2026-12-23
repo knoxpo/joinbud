@@ -349,7 +349,7 @@ const deltaHydration = (rows: number) => (a: Json) => {
 };
 
 export const archivedChecks: Record<string, (archived: Json) => void> = {
-  'benchmarks/features/results/evaluate.json': (a) => {
+  'benchmarks/gate/results/evaluate.json': (a) => {
     assert(a.rounds >= 20 && a.features === 1_000);
     const at = (values: number[], q: number) =>
       values.toSorted((x, y) => x - y)[Math.floor(q * (values.length - 1))];

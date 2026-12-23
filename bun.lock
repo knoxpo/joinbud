@@ -114,17 +114,17 @@
         "@joinbud/delta-vue": "workspace:*",
         "@joinbud/devtools": "workspace:*",
         "@joinbud/di": "workspace:*",
-        "@joinbud/features": "workspace:*",
-        "@joinbud/features-admin": "workspace:*",
-        "@joinbud/features-angular": "workspace:*",
-        "@joinbud/features-delta": "workspace:*",
-        "@joinbud/features-joinbud": "workspace:*",
-        "@joinbud/features-openfeature": "workspace:*",
-        "@joinbud/features-react": "workspace:*",
-        "@joinbud/features-server": "workspace:*",
-        "@joinbud/features-svelte": "workspace:*",
-        "@joinbud/features-vue": "workspace:*",
         "@joinbud/forms": "workspace:*",
+        "@joinbud/gate": "workspace:*",
+        "@joinbud/gate-admin": "workspace:*",
+        "@joinbud/gate-angular": "workspace:*",
+        "@joinbud/gate-delta": "workspace:*",
+        "@joinbud/gate-joinbud": "workspace:*",
+        "@joinbud/gate-openfeature": "workspace:*",
+        "@joinbud/gate-react": "workspace:*",
+        "@joinbud/gate-server": "workspace:*",
+        "@joinbud/gate-svelte": "workspace:*",
+        "@joinbud/gate-vue": "workspace:*",
         "@joinbud/http": "workspace:*",
         "@joinbud/interop": "workspace:*",
         "@joinbud/native-api": "workspace:*",
@@ -367,156 +367,6 @@
         "@joinbud/delta": "workspace:*",
       },
     },
-    "packages/features": {
-      "name": "@joinbud/features",
-      "version": "0.4.0",
-    },
-    "packages/features-admin": {
-      "name": "@joinbud/features-admin",
-      "version": "0.4.0",
-      "dependencies": {
-        "@joinbud/features": "workspace:*",
-        "@joinbud/features-server": "workspace:*",
-      },
-      "devDependencies": {
-        "@joinbud/features-react": "workspace:*",
-        "@types/react": "19.3.3",
-        "@types/react-dom": "19.3.0",
-        "@vitejs/plugin-react": "6.3.1",
-        "react": "19.3.1",
-        "react-dom": "19.3.1",
-      },
-      "peerDependencies": {
-        "react": "^19.0.0",
-      },
-      "optionalPeers": [
-        "react",
-      ],
-    },
-    "packages/features-angular": {
-      "name": "@joinbud/features-angular",
-      "version": "0.4.0",
-      "devDependencies": {
-        "@angular/common": "22.3.4",
-        "@angular/compiler": "22.3.4",
-        "@angular/core": "22.3.4",
-        "@angular/platform-browser": "22.3.4",
-        "@angular/platform-server": "22.3.4",
-        "@joinbud/features": "workspace:*",
-        "rxjs": "7.8.2",
-        "zone.js": "0.16.4",
-      },
-      "peerDependencies": {
-        "@angular/core": "^22.0.0",
-        "@joinbud/features": "workspace:*",
-      },
-    },
-    "packages/features-cli": {
-      "name": "@joinbud/features-cli",
-      "version": "0.4.0",
-      "bin": {
-        "joinbud-features": "./dist/cli.js",
-      },
-      "dependencies": {
-        "@joinbud/features": "workspace:*",
-      },
-    },
-    "packages/features-delta": {
-      "name": "@joinbud/features-delta",
-      "version": "0.4.0",
-      "devDependencies": {
-        "@joinbud/delta": "workspace:*",
-        "@joinbud/features": "workspace:*",
-      },
-      "peerDependencies": {
-        "@joinbud/delta": "workspace:*",
-        "@joinbud/features": "workspace:*",
-      },
-    },
-    "packages/features-joinbud": {
-      "name": "@joinbud/features-joinbud",
-      "version": "0.4.0",
-      "devDependencies": {
-        "@joinbud/di": "workspace:*",
-        "@joinbud/features": "workspace:*",
-        "@joinbud/router": "workspace:*",
-      },
-      "peerDependencies": {
-        "@joinbud/di": "workspace:*",
-        "@joinbud/features": "workspace:*",
-        "@joinbud/router": "workspace:*",
-      },
-      "optionalPeers": [
-        "@joinbud/router",
-      ],
-    },
-    "packages/features-openfeature": {
-      "name": "@joinbud/features-openfeature",
-      "version": "0.4.0",
-      "devDependencies": {
-        "@joinbud/features": "workspace:*",
-        "@openfeature/core": "1.12.0",
-        "@openfeature/server-sdk": "1.23.0",
-        "@openfeature/web-sdk": "1.10.0",
-      },
-      "peerDependencies": {
-        "@joinbud/features": "workspace:*",
-        "@openfeature/core": "^1.12.0",
-        "@openfeature/server-sdk": "^1.23.0",
-        "@openfeature/web-sdk": "^1.10.0",
-      },
-      "optionalPeers": [
-        "@openfeature/server-sdk",
-        "@openfeature/web-sdk",
-      ],
-    },
-    "packages/features-react": {
-      "name": "@joinbud/features-react",
-      "version": "0.4.0",
-      "devDependencies": {
-        "@joinbud/features": "workspace:*",
-        "@joinbud/features-server": "workspace:*",
-        "@types/react": "19.3.3",
-        "@types/react-dom": "19.3.0",
-        "@vitejs/plugin-react": "6.3.1",
-        "react": "19.3.1",
-        "react-dom": "19.3.1",
-      },
-      "peerDependencies": {
-        "@joinbud/features": "workspace:*",
-        "react": "^19.0.0",
-      },
-    },
-    "packages/features-server": {
-      "name": "@joinbud/features-server",
-      "version": "0.4.0",
-      "dependencies": {
-        "@joinbud/features": "workspace:*",
-      },
-    },
-    "packages/features-svelte": {
-      "name": "@joinbud/features-svelte",
-      "version": "0.4.0",
-      "devDependencies": {
-        "@joinbud/features": "workspace:*",
-        "svelte": "5.63.0",
-      },
-      "peerDependencies": {
-        "@joinbud/features": "workspace:*",
-      },
-    },
-    "packages/features-vue": {
-      "name": "@joinbud/features-vue",
-      "version": "0.4.0",
-      "devDependencies": {
-        "@joinbud/features": "workspace:*",
-        "vue": "3.5.48",
-      },
-      "peerDependencies": {
-        "@joinbud/features": "workspace:*",
-        "vue": "^3.4.0",
-      },
-    },
     "packages/forms": {
       "name": "@joinbud/forms",
       "version": "0.4.0",
@@ -537,6 +387,156 @@
         "@joinbud/react",
         "react",
       ],
+    },
+    "packages/gate/admin": {
+      "name": "@joinbud/gate-admin",
+      "version": "0.4.0",
+      "dependencies": {
+        "@joinbud/gate": "workspace:*",
+        "@joinbud/gate-server": "workspace:*",
+      },
+      "devDependencies": {
+        "@joinbud/gate-react": "workspace:*",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "@vitejs/plugin-react": "6.3.1",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+      },
+      "optionalPeers": [
+        "react",
+      ],
+    },
+    "packages/gate/angular": {
+      "name": "@joinbud/gate-angular",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@angular/common": "22.3.4",
+        "@angular/compiler": "22.3.4",
+        "@angular/core": "22.3.4",
+        "@angular/platform-browser": "22.3.4",
+        "@angular/platform-server": "22.3.4",
+        "@joinbud/gate": "workspace:*",
+        "rxjs": "7.8.2",
+        "zone.js": "0.16.4",
+      },
+      "peerDependencies": {
+        "@angular/core": "^22.0.0",
+        "@joinbud/gate": "workspace:*",
+      },
+    },
+    "packages/gate/cli": {
+      "name": "@joinbud/gate-cli",
+      "version": "0.4.0",
+      "bin": {
+        "joinbud-gate": "./dist/cli.js",
+      },
+      "dependencies": {
+        "@joinbud/gate": "workspace:*",
+      },
+    },
+    "packages/gate/core": {
+      "name": "@joinbud/gate",
+      "version": "0.4.0",
+    },
+    "packages/gate/delta": {
+      "name": "@joinbud/gate-delta",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@joinbud/delta": "workspace:*",
+        "@joinbud/gate": "workspace:*",
+      },
+      "peerDependencies": {
+        "@joinbud/delta": "workspace:*",
+        "@joinbud/gate": "workspace:*",
+      },
+    },
+    "packages/gate/joinbud": {
+      "name": "@joinbud/gate-joinbud",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@joinbud/di": "workspace:*",
+        "@joinbud/gate": "workspace:*",
+        "@joinbud/router": "workspace:*",
+      },
+      "peerDependencies": {
+        "@joinbud/di": "workspace:*",
+        "@joinbud/gate": "workspace:*",
+        "@joinbud/router": "workspace:*",
+      },
+      "optionalPeers": [
+        "@joinbud/router",
+      ],
+    },
+    "packages/gate/openfeature": {
+      "name": "@joinbud/gate-openfeature",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@joinbud/gate": "workspace:*",
+        "@openfeature/core": "1.12.0",
+        "@openfeature/server-sdk": "1.23.0",
+        "@openfeature/web-sdk": "1.10.0",
+      },
+      "peerDependencies": {
+        "@joinbud/gate": "workspace:*",
+        "@openfeature/core": "^1.12.0",
+        "@openfeature/server-sdk": "^1.23.0",
+        "@openfeature/web-sdk": "^1.10.0",
+      },
+      "optionalPeers": [
+        "@openfeature/server-sdk",
+        "@openfeature/web-sdk",
+      ],
+    },
+    "packages/gate/react": {
+      "name": "@joinbud/gate-react",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@joinbud/gate": "workspace:*",
+        "@joinbud/gate-server": "workspace:*",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "@vitejs/plugin-react": "6.3.1",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "peerDependencies": {
+        "@joinbud/gate": "workspace:*",
+        "react": "^19.0.0",
+      },
+    },
+    "packages/gate/server": {
+      "name": "@joinbud/gate-server",
+      "version": "0.4.0",
+      "dependencies": {
+        "@joinbud/gate": "workspace:*",
+      },
+    },
+    "packages/gate/svelte": {
+      "name": "@joinbud/gate-svelte",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@joinbud/gate": "workspace:*",
+        "svelte": "5.63.0",
+      },
+      "peerDependencies": {
+        "@joinbud/gate": "workspace:*",
+      },
+    },
+    "packages/gate/vue": {
+      "name": "@joinbud/gate-vue",
+      "version": "0.4.0",
+      "devDependencies": {
+        "@joinbud/gate": "workspace:*",
+        "vue": "3.5.48",
+      },
+      "peerDependencies": {
+        "@joinbud/gate": "workspace:*",
+        "vue": "^3.4.0",
+      },
     },
     "packages/http": {
       "name": "@joinbud/http",
@@ -974,29 +974,29 @@
 
     "@joinbud/docs": ["@joinbud/docs@workspace:apps/docs"],
 
-    "@joinbud/features": ["@joinbud/features@workspace:packages/features"],
-
-    "@joinbud/features-admin": ["@joinbud/features-admin@workspace:packages/features-admin"],
-
-    "@joinbud/features-angular": ["@joinbud/features-angular@workspace:packages/features-angular"],
-
-    "@joinbud/features-cli": ["@joinbud/features-cli@workspace:packages/features-cli"],
-
-    "@joinbud/features-delta": ["@joinbud/features-delta@workspace:packages/features-delta"],
-
-    "@joinbud/features-joinbud": ["@joinbud/features-joinbud@workspace:packages/features-joinbud"],
-
-    "@joinbud/features-openfeature": ["@joinbud/features-openfeature@workspace:packages/features-openfeature"],
-
-    "@joinbud/features-react": ["@joinbud/features-react@workspace:packages/features-react"],
-
-    "@joinbud/features-server": ["@joinbud/features-server@workspace:packages/features-server"],
-
-    "@joinbud/features-svelte": ["@joinbud/features-svelte@workspace:packages/features-svelte"],
-
-    "@joinbud/features-vue": ["@joinbud/features-vue@workspace:packages/features-vue"],
-
     "@joinbud/forms": ["@joinbud/forms@workspace:packages/forms"],
+
+    "@joinbud/gate": ["@joinbud/gate@workspace:packages/gate/core"],
+
+    "@joinbud/gate-admin": ["@joinbud/gate-admin@workspace:packages/gate/admin"],
+
+    "@joinbud/gate-angular": ["@joinbud/gate-angular@workspace:packages/gate/angular"],
+
+    "@joinbud/gate-cli": ["@joinbud/gate-cli@workspace:packages/gate/cli"],
+
+    "@joinbud/gate-delta": ["@joinbud/gate-delta@workspace:packages/gate/delta"],
+
+    "@joinbud/gate-joinbud": ["@joinbud/gate-joinbud@workspace:packages/gate/joinbud"],
+
+    "@joinbud/gate-openfeature": ["@joinbud/gate-openfeature@workspace:packages/gate/openfeature"],
+
+    "@joinbud/gate-react": ["@joinbud/gate-react@workspace:packages/gate/react"],
+
+    "@joinbud/gate-server": ["@joinbud/gate-server@workspace:packages/gate/server"],
+
+    "@joinbud/gate-svelte": ["@joinbud/gate-svelte@workspace:packages/gate/svelte"],
+
+    "@joinbud/gate-vue": ["@joinbud/gate-vue@workspace:packages/gate/vue"],
 
     "@joinbud/http": ["@joinbud/http@workspace:packages/http"],
 

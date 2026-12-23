@@ -103,7 +103,7 @@ An action runs once per call and is never retried for you. Refresh the resources
 | A configuration value with a default                                          | a `providedIn: 'root'` `@injectable`  | `@joinbud/di`       |
 | A value that something else must supply                                       | `token`                               | `@joinbud/di`       |
 | A component that owns its own services                                        | `withProviders`                       | `@joinbud/react`    |
-| A switch or rollout that changes without a new build (optional)               | `defineFeatures` and `createFeatures` | `@joinbud/features` |
+| A switch or rollout that changes without a new build (optional)               | `defineFeatures` and `createFeatures` | `@joinbud/gate`     |
 
 Two questions settle most cases:
 
@@ -118,6 +118,6 @@ A service is not an alternative to a signal, store or resource. It is the owner 
 - [Signals](signals/index.md), [dependency injection](dependency-injection/index.md) and [React](react.md).
 - [State and data](resources/index.md): stores, resources, actions and the HTTP client.
 - [Forms](forms/index.md), [routing](routing/index.md) and [rendering](rendering/index.md).
-- [Features](features/index.md): optional feature flags and rollouts, with their own [agent guide](features/agents.md).
+- [JoinBud Gate](gate/index.md): optional feature flags and rollouts, with their own [agent guide](gate/agents.md).
 - [Comparison](compared.md): one app built with plain React, Zustand, Preact Signals and Joinbud.
 - The API reference has one page per exported symbol, for example [`signal`](/docs/api/delta/signal), [`injectable`](/docs/api/di/injectable) and [`resource`](/docs/api/resource/resource).

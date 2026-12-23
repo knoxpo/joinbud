@@ -68,18 +68,18 @@
       "@param options - When to switch, and where failures go.",
       "@returns A handle, to be disposed before the scope. Nothing is loaded until `apply` is called, or the first change."
     ],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-orchestration"]
+    "examples": ["/docs/examples/gate-orchestration"]
   },
   {
     "name": "Activation",
     "description": "Keeps at most one implementation of a feature active.",
     "signature": "export interface Activation<I> {\n    readonly current: I | undefined;\n    apply(): Promise<void>;\n    dispose(): Promise<void>;\n}",
     "notes": ["@typeParam I - Prepared instance."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -109,7 +109,7 @@
     "description": "Settings of {@link activateFeature}.",
     "signature": "export interface ActivationOptions {\n    readonly switch?: 'immediate' | 'manual';\n    readonly onError: (error: unknown) => void;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -259,7 +259,7 @@
     "description": "The control plane of one scope, over HTTP. Every method throws {@link AdminError} when the\ncontrol plane refuses, and whatever `fetch` throws when it cannot be reached. Nothing is sent\ntwice: after a lost connection, read the state before you repeat a change.",
     "signature": "export interface AdminClient {\n    readonly scope: ControlScope;\n    manifest(): Promise<FeatureManifest>;\n    config(): Promise<Revision['config']>;\n    clientConfig(): Promise<Revision['config']>;\n    revisions(before?: number): Promise<readonly Revision[]>;\n    revision(revision: number): Promise<Revision>;\n    audit(after?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(): Promise<AuditVerification>;\n    propagation(periodMs?: number): Promise<Propagation>;\n    drafts(): Promise<readonly Draft[]>;\n    createDraft(features: PolicyMap, base?: number): Promise<Draft>;\n    draft(id: string): Promise<Draft>;\n    updateDraft(id: string, digest: string, features: PolicyMap, base?: number): Promise<Draft>;\n    validate(id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(id: string, digest: string, note?: string): Promise<Draft>;\n    publish(id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    archiveDraft(id: string): Promise<Draft>;\n    rollback(to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(action: Parameters<ControlPlane['emergency']>[2]): Promise<Published>;\n    report(report: Omit<ClientReport, 'atMs'>): Promise<void>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-admin",
+    "packageName": "@joinbud/gate-admin",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -448,7 +448,7 @@
     "description": "Settings of {@link createAdminClient}.",
     "signature": "export interface AdminClientOptions {\n    readonly baseUrl: string;\n    readonly scope: ControlScope;\n    readonly fetch?: (url: string, init: RequestInit) => Promise<Response>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-admin",
+    "packageName": "@joinbud/gate-admin",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -482,18 +482,18 @@
     "description": "Refusal by the control plane, or an answer that did not come from it.",
     "signature": "export declare class AdminError extends Error {\n    readonly status: number;\n    readonly code: string;\n    readonly issues: readonly Issue[];\n    constructor(status: number, code: string, issues?: readonly Issue[]);\n}",
     "notes": [],
-    "packageName": "@joinbud/features-admin",
+    "packageName": "@joinbud/gate-admin",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-admin"]
+    "examples": ["/docs/examples/gate-admin"]
   },
   {
     "name": "AllCondition",
     "description": "Holds when every nested condition holds.",
     "signature": "export interface AllCondition {\n    readonly all: readonly Condition[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -511,7 +511,7 @@
     "description": "One weighted outcome of a rollout.",
     "signature": "export interface Allocation {\n    readonly value: JsonValue;\n    readonly weightBps: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -535,7 +535,7 @@
     "description": "Holds when at least one nested condition holds.",
     "signature": "export interface AnyCondition {\n    readonly any: readonly Condition[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -777,7 +777,7 @@
     "description": "Outcome of offering a configuration to an engine.",
     "signature": "export type ApplyResult = {\n    readonly ok: true;\n    readonly revision: number;\n    readonly changed: readonly string[];\n} | {\n    readonly ok: false;\n    readonly code: 'invalid' | 'scope-mismatch' | 'stale-revision';\n    readonly issues: readonly Issue[];\n    readonly revision?: number;\n};",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -788,7 +788,7 @@
     "description": "Record of a review.",
     "signature": "export interface Approval {\n    readonly by: string;\n    readonly atMs: number;\n    readonly note?: string;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -1039,7 +1039,7 @@
     "description": "Accepts lists.",
     "signature": "export interface ArraySchema {\n    readonly type: 'array';\n    readonly items: ValueSchema;\n    readonly maxItems?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -1240,7 +1240,7 @@
     "description": "Comparison of one context attribute with a literal.",
     "signature": "export interface AttributeCondition {\n    readonly attribute: string;\n    readonly op: 'eq' | 'ne' | 'in' | 'contains' | 'gt' | 'gte' | 'lt' | 'lte' | 'exists';\n    readonly value?: string | number | boolean | readonly (string | number)[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -1270,7 +1270,7 @@
     "description": "Type of a context attribute that rules may refer to.",
     "signature": "export type AttributeType = 'string' | 'number' | 'boolean' | 'string[]';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -1281,7 +1281,7 @@
     "description": "What was done.",
     "signature": "export type AuditAction = 'draft.create' | 'draft.update' | 'draft.approve' | 'draft.schedule' | 'draft.unschedule' | 'draft.archive' | 'publish' | 'rollback' | 'emergency.kill' | 'emergency.restore';",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -1292,7 +1292,7 @@
     "description": "One entry of the audit log. Entries form a chain, because each contains the previous hash.",
     "signature": "export interface AuditEntry {\n    readonly seq: number;\n    readonly atMs: number;\n    readonly actor: string;\n    readonly action: AuditAction;\n    readonly permission: Permission;\n    readonly scope: ControlScope;\n    readonly outcome: 'done' | 'failed';\n    readonly priorRevision: number;\n    readonly revision?: number;\n    readonly draftId?: string;\n    readonly digest?: string;\n    readonly reason?: string;\n    readonly revisionHash?: string;\n    readonly approvals?: readonly Approval[];\n    readonly rollbackOf?: number;\n    readonly feature?: string;\n    readonly changes?: readonly PolicyChange[];\n    readonly previousHash: string;\n    readonly hash: string;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -1418,7 +1418,7 @@
     "description": "Result of checking the audit log.",
     "signature": "export type AuditVerification = {\n    readonly ok: true;\n    readonly length: number;\n    readonly hash: string;\n} | {\n    readonly ok: false;\n    readonly seq: number;\n};",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -1429,7 +1429,7 @@
     "description": "Who, besides project policy and the definition itself, may influence a feature.",
     "signature": "export interface Authority {\n    readonly tenant?: 'restrict' | 'assign';\n    readonly user?: 'eligible-preference';\n    readonly server?: 'enforce';\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -1470,11 +1470,11 @@
     "description": "Decides whether a caller may do something. Only `true` allows it; any other result, and any\nfailure, denies. Look the caller up by `id`: a scheduled publication is authorized again\nwhen it is due, with the identifier alone.",
     "signature": "export type Authorize = (principal: Principal, permission: Permission, scope: ControlScope) => boolean | Promise<boolean>;",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/features-http"]
+    "examples": ["/docs/examples/gate-http"]
   },
   {
     "name": "authorizeByRole",
@@ -1484,14 +1484,14 @@
       "@param rolesOf - Looks up the roles somebody has in exactly this scope. Roles in a project do\nnot carry over to its tenants unless this function says so.",
       "@returns A permission check."
     ],
-    "packageName": "@joinbud/features-server/roles",
+    "packageName": "@joinbud/gate-server/roles",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-admin",
-      "/docs/examples/features-control-plane",
-      "/docs/examples/features-http"
+      "/docs/examples/gate-admin",
+      "/docs/examples/gate-control-plane",
+      "/docs/examples/gate-http"
     ]
   },
   {
@@ -1570,7 +1570,7 @@
     "description": "A feature that is on or off.",
     "signature": "export interface BooleanFeature extends FeatureBase {\n    readonly kind: 'boolean';\n    readonly default: boolean;\n    readonly safeDefault: false;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -1690,7 +1690,7 @@
     "description": "Accepts true and false.",
     "signature": "export interface BooleanSchema {\n    readonly type: 'boolean';\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -2021,7 +2021,7 @@
     "description": "Stored configuration with the time it was last confirmed.",
     "signature": "export interface CachedConfiguration {\n    readonly syncedAtMs: number;\n    readonly config: unknown;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -2143,7 +2143,7 @@
     "description": "Tells a provider that its result is no longer wanted. An `AbortSignal` has this shape.",
     "signature": "export interface Cancellation {\n    readonly aborted: boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -2161,7 +2161,7 @@
     "description": "Configuration to evaluate with.",
     "signature": "export interface Candidate {\n    readonly config?: FeatureConfig;\n    readonly tenants?: readonly TenantConfig[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -2185,11 +2185,11 @@
     "description": "Serialize a manifest or configuration in a canonical form: fields sorted by name, no\nwhitespace. Equal documents produce equal text, so it can be hashed and compared.",
     "signature": "export declare function canonicalJson(value: unknown): string;",
     "notes": ["@param value - Validated document.", "@returns JSON text."],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-configuration"]
+    "examples": ["/docs/examples/gate-configuration"]
   },
   {
     "name": "captureReads",
@@ -2262,18 +2262,18 @@
       "@param create - Gives an empty store.",
       "@throws When the store misbehaves. The message says how."
     ],
-    "packageName": "@joinbud/features-server/testing",
+    "packageName": "@joinbud/gate-server/testing",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-control-plane"]
+    "examples": ["/docs/examples/gate-control-plane"]
   },
   {
     "name": "CheckedDefaults",
     "description": "Compile-time check of the two values every definition carries.",
     "signature": "export type CheckedDefaults<F, T> = {\n    readonly [P in 'default' | 'safeDefault']: F extends {\n        readonly [N in P]: T;\n    } ? unknown : Mismatch<T>;\n};",
     "notes": ["@typeParam F - One feature definition.", "@typeParam T - Values it accepts."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -2284,7 +2284,7 @@
     "description": "Compile-time checks that literal defaults fit their definition.",
     "signature": "export type CheckedFeatures<D> = {\n    readonly [K in keyof D]: D[K] extends {\n        readonly kind: 'variant';\n        readonly variants: readonly (infer V)[];\n    } ? CheckedDefaults<D[K], V> : D[K] extends {\n        readonly kind: 'json';\n        readonly schema: infer S;\n    } ? CheckedDefaults<D[K], SchemaValue<S>> : unknown;\n};",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -2300,11 +2300,11 @@
       "@throws {",
       "@link FeaturesError} naming the file and the expression."
     ],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-build"]
+    "examples": ["/docs/examples/gate-build"]
   },
   {
     "name": "ChoiceEntry",
@@ -2644,11 +2644,11 @@
       "@throws {",
       "@link FeaturesError} with code `superseded`, or whatever `save` threw."
     ],
-    "packageName": "@joinbud/features/labs",
+    "packageName": "@joinbud/gate/labs",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-labs"]
+    "examples": ["/docs/examples/gate-labs"]
   },
   {
     "name": "clearCache",
@@ -2673,18 +2673,18 @@
       "@throws {",
       "@link FeaturesError} when a client-resolved feature depends on one that is not,\nbecause a client could then reach a different decision than the server."
     ],
-    "packageName": "@joinbud/features-server",
+    "packageName": "@joinbud/gate-server",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-hydration"]
+    "examples": ["/docs/examples/gate-hydration"]
   },
   {
     "name": "ClientReport",
     "description": "What a client last said about itself.",
     "signature": "export interface ClientReport {\n    readonly client: string;\n    readonly state: 'initializing' | 'ready' | 'degraded' | 'stale' | 'closed';\n    readonly revision?: number;\n    readonly atMs: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -2786,7 +2786,7 @@
     "description": "Everything one action writes.",
     "signature": "export interface Commit {\n    readonly audit: AuditEntry;\n    readonly revision?: Revision;\n    readonly draft?: Draft;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -3520,7 +3520,7 @@
       "/docs/examples/delta-react",
       "/docs/examples/delta-scopes",
       "/docs/examples/delta-signals",
-      "/docs/examples/features-delta",
+      "/docs/examples/gate-delta",
       "/docs/examples/reactivity",
       "/docs/examples/signals-batching",
       "/docs/examples/signals-computed",
@@ -3926,7 +3926,7 @@
     "description": "Declarative targeting condition. A comparison with a missing attribute is unknown, not false.",
     "signature": "export type Condition = AttributeCondition | AllCondition | AnyCondition | NotCondition;",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -3937,7 +3937,7 @@
     "description": "Fields shared by project and tenant configuration.",
     "signature": "export interface ConfigEnvelope {\n    readonly schemaVersion: 1;\n    readonly revision: number;\n    readonly project: string;\n    readonly environment: string;\n    readonly manifestId: string;\n    readonly issuedAtMs?: number;\n    readonly expiresAtMs?: number;\n    readonly rollbackOf?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -3997,7 +3997,7 @@
     "description": "Changes of a project configuration relative to an exact revision. A patch with any other field\nis not applied, because it may carry a restriction that this version does not know; the\ncomplete configuration is loaded instead.",
     "signature": "export interface ConfigPatch {\n    readonly patch: true;\n    readonly baseRevision: number;\n    readonly revision: number;\n    readonly set?: {\n        readonly [key: string]: FeaturePolicy;\n    };\n    readonly remove?: readonly string[];\n    readonly expiresAtMs?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4038,14 +4038,14 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-providers"]
+    "examples": ["/docs/examples/gate-providers"]
   },
   {
     "name": "ConfigurationCache",
     "description": "Keeps the last accepted configuration across restarts. Use one per project, environment and tenant.",
     "signature": "export interface ConfigurationCache {\n    read(): Promise<unknown>;\n    write(entry: CachedConfiguration): Promise<void>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4062,14 +4062,14 @@
         "notes": ["@param entry - Plain JSON."]
       }
     ],
-    "examples": ["/docs/examples/features-providers"]
+    "examples": ["/docs/examples/gate-providers"]
   },
   {
     "name": "ConfigurationProvider",
     "description": "Source of configuration. What it returns is untrusted and validated by the engine.",
     "signature": "export interface ConfigurationProvider {\n    load(cancellation: Cancellation): Promise<unknown>;\n    subscribe?(receive: (update: unknown) => void, onError: (error: unknown) => void): () => void;\n    close?(): void | Promise<void>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4099,7 +4099,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-providers"]
+    "examples": ["/docs/examples/gate-providers"]
   },
   {
     "name": "configured",
@@ -4109,32 +4109,32 @@
       "@param id - Project whose configuration is accepted.",
       "@returns The value for the `project` option of `createFeatures`."
     ],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-angular",
-      "/docs/examples/features-build",
-      "/docs/examples/features-configuration",
-      "/docs/examples/features-definitions",
-      "/docs/examples/features-delta",
-      "/docs/examples/features-di",
-      "/docs/examples/features-http",
-      "/docs/examples/features-hydration",
-      "/docs/examples/features-labs",
-      "/docs/examples/features-openfeature-server",
-      "/docs/examples/features-openfeature-web",
-      "/docs/examples/features-orchestration",
-      "/docs/examples/features-providers",
-      "/docs/examples/features-quick-start",
-      "/docs/examples/features-react",
-      "/docs/examples/features-router",
-      "/docs/examples/features-svelte",
-      "/docs/examples/features-targeting",
-      "/docs/examples/features-tenants",
-      "/docs/examples/features-testing",
-      "/docs/examples/features-vue"
+      "/docs/examples/gate-angular",
+      "/docs/examples/gate-build",
+      "/docs/examples/gate-configuration",
+      "/docs/examples/gate-definitions",
+      "/docs/examples/gate-delta",
+      "/docs/examples/gate-di",
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-hydration",
+      "/docs/examples/gate-labs",
+      "/docs/examples/gate-openfeature-server",
+      "/docs/examples/gate-openfeature-web",
+      "/docs/examples/gate-orchestration",
+      "/docs/examples/gate-providers",
+      "/docs/examples/gate-quick-start",
+      "/docs/examples/gate-react",
+      "/docs/examples/gate-router",
+      "/docs/examples/gate-svelte",
+      "/docs/examples/gate-targeting",
+      "/docs/examples/gate-tenants",
+      "/docs/examples/gate-testing",
+      "/docs/examples/gate-vue"
     ]
   },
   {
@@ -4171,18 +4171,18 @@
       "@param options - Polling, retries and cache.",
       "@returns The connection, which has started loading."
     ],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-http", "/docs/examples/features-providers"]
+    "examples": ["/docs/examples/gate-http", "/docs/examples/gate-providers"]
   },
   {
     "name": "Connection",
     "description": "Link between a provider and an engine.",
     "signature": "export interface Connection {\n    readonly status: ConnectionStatus;\n    readonly settled: Promise<void>;\n    subscribe(listener: (status: ConnectionStatus) => void): () => void;\n    refresh(): Promise<ConnectionStatus>;\n    close(): Promise<void>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4224,7 +4224,7 @@
     "description": "Timers and clock of the host.",
     "signature": "export interface ConnectionHost {\n    now(): number;\n    schedule(run: () => void, delayMs: number): () => void;\n    random(): number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4254,7 +4254,7 @@
     "description": "Settings of {@link connect}.",
     "signature": "export interface ConnectionOptions {\n    readonly tenantId?: string;\n    readonly pollMs?: number;\n    readonly retryMs?: number;\n    readonly maxRetryMs?: number;\n    readonly staleAfterMs?: number;\n    readonly cache?: ConfigurationCache;\n    readonly maxCacheAgeMs?: number;\n    readonly host?: ConnectionHost;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4314,7 +4314,7 @@
     "description": "Why a connection is not up to date.",
     "signature": "export interface ConnectionProblem {\n    readonly code: 'transport' | 'invalid' | 'unsupported' | 'scope-mismatch' | 'expired' | 'behind' | 'cache';\n    readonly error?: unknown;\n    readonly issues: readonly Issue[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4344,7 +4344,7 @@
     "description": "State of a connection. Decisions do not depend on it.",
     "signature": "export interface ConnectionStatus {\n    readonly state: 'initializing' | 'ready' | 'degraded' | 'stale' | 'closed';\n    readonly revision?: number;\n    readonly syncedAtMs?: number;\n    readonly problem?: ConnectionProblem;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4380,18 +4380,18 @@
     "description": "Refusal by the control plane. Its message contains no input.",
     "signature": "export declare class ControlError extends Error {\n    readonly code: ControlErrorCode;\n    readonly issues: readonly Issue[];\n    constructor(code: ControlErrorCode, issues?: readonly Issue[]);\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-control-plane"]
+    "examples": ["/docs/examples/gate-control-plane"]
   },
   {
     "name": "ControlErrorCode",
     "description": "Why the control plane refused a request.",
     "signature": "export type ControlErrorCode = 'denied' | 'not-found' | 'invalid' | 'conflict' | 'approval-required' | 'own-draft' | 'limit';",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -4402,7 +4402,7 @@
     "description": "Governance of feature configuration. Every method checks the caller's permission first.",
     "signature": "export interface ControlPlane {\n    manifest(by: Principal, scope: ControlScope): Promise<FeatureManifest>;\n    revision(by: Principal, scope: ControlScope, revision?: number): Promise<Revision>;\n    client(by: Principal, scope: ControlScope): Promise<Revision['config']>;\n    revisions(by: Principal, scope: ControlScope, before?: number): Promise<readonly Revision[]>;\n    audit(by: Principal, scope: ControlScope, seq?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(by: Principal, scope: ControlScope): Promise<AuditVerification>;\n    draft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    drafts(by: Principal, scope: ControlScope): Promise<readonly Draft[]>;\n    createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number): Promise<Draft>;\n    updateDraft(by: Principal, scope: ControlScope, id: string, digest: string, content: unknown, base?: number): Promise<Draft>;\n    archiveDraft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    validate(by: Principal, scope: ControlScope, id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(by: Principal, scope: ControlScope, id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(by: Principal, scope: ControlScope, id: string, digest: string, note?: string): Promise<Draft>;\n    publish(by: Principal, scope: ControlScope, id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(by: Principal, scope: ControlScope, id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    runDue(scope: ControlScope): Promise<readonly Published[]>;\n    rollback(by: Principal, scope: ControlScope, to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(by: Principal, scope: ControlScope, action: {\n        readonly feature: string;\n        readonly killed: boolean;\n        readonly reason: string;\n        readonly untilMs?: number;\n    }): Promise<Published>;\n    report(by: Principal, scope: ControlScope, report: Omit<ClientReport, 'atMs'>): Promise<void>;\n    propagation(by: Principal, scope: ControlScope, periodMs?: number): Promise<Propagation>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4619,7 +4619,7 @@
     "description": "Settings of {@link createControlPlane}.",
     "signature": "export interface ControlPlaneOptions {\n    readonly store: ControlStore;\n    readonly authorize: Authorize;\n    readonly manifest: (scope: ControlScope) => FeatureManifest | undefined | Promise<FeatureManifest | undefined>;\n    readonly approvals?: number;\n    readonly now?: () => number;\n    readonly newId?: () => string;\n    readonly onDenied?: (principal: Principal, permission: Permission, scope: ControlScope, error?: unknown) => void;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4673,7 +4673,7 @@
     "description": "What a stream of revisions belongs to: an environment of a project, or one of its tenants.",
     "signature": "export interface ControlScope {\n    readonly project: string;\n    readonly environment: string;\n    readonly tenantId?: string;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4696,14 +4696,14 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-control-plane"]
+    "examples": ["/docs/examples/gate-control-plane"]
   },
   {
     "name": "ControlStore",
-    "description": "Storage of the control plane. An implementation needs one transaction and one unique key:\n`commit` stores all of its parts or none, and refuses an audit entry whose `seq` is not\nexactly one more than the last of that scope. Every write goes through `commit`, so that\nalso rules out lost updates. Compare all fields of a scope; never join them to one string\nwithout escaping. `@joinbud/features-server/testing` checks an implementation.",
+    "description": "Storage of the control plane. An implementation needs one transaction and one unique key:\n`commit` stores all of its parts or none, and refuses an audit entry whose `seq` is not\nexactly one more than the last of that scope. Every write goes through `commit`, so that\nalso rules out lost updates. Compare all fields of a scope; never join them to one string\nwithout escaping. `@joinbud/gate-server/testing` checks an implementation.",
     "signature": "export interface ControlStore {\n    last(scope: ControlScope): Promise<AuditEntry | undefined>;\n    audit(scope: ControlScope, seq: number, limit: number): Promise<readonly AuditEntry[]>;\n    revision(scope: ControlScope, revision?: number): Promise<Revision | undefined>;\n    revisions(scope: ControlScope, before: number, limit: number): Promise<readonly Revision[]>;\n    draft(scope: ControlScope, id: string): Promise<Draft | undefined>;\n    drafts(scope: ControlScope): Promise<readonly Draft[]>;\n    commit(scope: ControlScope, commit: Commit): Promise<boolean>;\n    report(scope: ControlScope, report: ClientReport): Promise<void>;\n    reports(scope: ControlScope, sinceMs: number): Promise<readonly ClientReport[]>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -4797,11 +4797,11 @@
       "@throws {",
       "@link AdminError} with code `invalid-path` when a part of the scope is empty, `.`,\n`..` or not valid Unicode."
     ],
-    "packageName": "@joinbud/features-admin",
+    "packageName": "@joinbud/gate-admin",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-admin"]
+    "examples": ["/docs/examples/gate-admin"]
   },
   {
     "name": "createAtomStore",
@@ -4894,14 +4894,14 @@
       "@param options - Storage, permissions and definitions.",
       "@returns The control plane."
     ],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-admin",
-      "/docs/examples/features-control-plane",
-      "/docs/examples/features-http"
+      "/docs/examples/gate-admin",
+      "/docs/examples/gate-control-plane",
+      "/docs/examples/gate-http"
     ]
   },
   {
@@ -4913,11 +4913,11 @@
       "@param manifest - Result of `defineFeatures`.",
       "@returns Functions that work only with each other."
     ],
-    "packageName": "@joinbud/features-angular",
+    "packageName": "@joinbud/gate-angular",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-angular"]
+    "examples": ["/docs/examples/gate-angular"]
   },
   {
     "name": "createFeatureBindings",
@@ -4928,11 +4928,11 @@
       "@param manifest - Definitions from `defineFeatures`.",
       "@returns The provider and the hook that belongs to it."
     ],
-    "packageName": "@joinbud/features-react",
+    "packageName": "@joinbud/gate-react",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-react"]
+    "examples": ["/docs/examples/gate-react"]
   },
   {
     "name": "createFeatureBindings",
@@ -4943,11 +4943,11 @@
       "@param manifest - Result of `defineFeatures`.",
       "@returns Composables that work only with each other."
     ],
-    "packageName": "@joinbud/features-vue",
+    "packageName": "@joinbud/gate-vue",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-vue"]
+    "examples": ["/docs/examples/gate-vue"]
   },
   {
     "name": "createFeatures",
@@ -4960,32 +4960,32 @@
       "@throws {",
       "@link FeaturesError} for invalid definitions, options or initial configuration."
     ],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-angular",
-      "/docs/examples/features-build",
-      "/docs/examples/features-configuration",
-      "/docs/examples/features-definitions",
-      "/docs/examples/features-delta",
-      "/docs/examples/features-di",
-      "/docs/examples/features-http",
-      "/docs/examples/features-hydration",
-      "/docs/examples/features-labs",
-      "/docs/examples/features-openfeature-server",
-      "/docs/examples/features-openfeature-web",
-      "/docs/examples/features-orchestration",
-      "/docs/examples/features-providers",
-      "/docs/examples/features-quick-start",
-      "/docs/examples/features-react",
-      "/docs/examples/features-router",
-      "/docs/examples/features-svelte",
-      "/docs/examples/features-targeting",
-      "/docs/examples/features-tenants",
-      "/docs/examples/features-testing",
-      "/docs/examples/features-vue"
+      "/docs/examples/gate-angular",
+      "/docs/examples/gate-build",
+      "/docs/examples/gate-configuration",
+      "/docs/examples/gate-definitions",
+      "/docs/examples/gate-delta",
+      "/docs/examples/gate-di",
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-hydration",
+      "/docs/examples/gate-labs",
+      "/docs/examples/gate-openfeature-server",
+      "/docs/examples/gate-openfeature-web",
+      "/docs/examples/gate-orchestration",
+      "/docs/examples/gate-providers",
+      "/docs/examples/gate-quick-start",
+      "/docs/examples/gate-react",
+      "/docs/examples/gate-router",
+      "/docs/examples/gate-svelte",
+      "/docs/examples/gate-targeting",
+      "/docs/examples/gate-tenants",
+      "/docs/examples/gate-testing",
+      "/docs/examples/gate-vue"
     ]
   },
   {
@@ -4997,11 +4997,11 @@
       "@param options - Control plane and authentication.",
       "@returns A function that answers one request. It never rejects."
     ],
-    "packageName": "@joinbud/features-server/handler",
+    "packageName": "@joinbud/gate-server/handler",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-admin", "/docs/examples/features-http"]
+    "examples": ["/docs/examples/gate-admin", "/docs/examples/gate-http"]
   },
   {
     "name": "createFormUI",
@@ -5102,8 +5102,8 @@
       "/docs/examples/di-tokens",
       "/docs/examples/di-without-decorators",
       "/docs/examples/feature",
-      "/docs/examples/features-di",
-      "/docs/examples/features-router",
+      "/docs/examples/gate-di",
+      "/docs/examples/gate-router",
       "/docs/examples/injector",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
@@ -5191,7 +5191,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-router",
+      "/docs/examples/gate-router",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
@@ -5236,7 +5236,7 @@
       "/docs/examples/delta-quick-start",
       "/docs/examples/delta-scopes",
       "/docs/examples/delta-state",
-      "/docs/examples/features-delta",
+      "/docs/examples/gate-delta",
       "/docs/examples/observable",
       "/docs/examples/reactivity",
       "/docs/examples/signals-effects",
@@ -5367,7 +5367,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-router",
+      "/docs/examples/gate-router",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
@@ -5393,11 +5393,11 @@
       "@param options - Engine and context function.",
       "@returns A provider for `OpenFeature.setProviderAndWait`."
     ],
-    "packageName": "@joinbud/features-openfeature/server",
+    "packageName": "@joinbud/gate-openfeature/server",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-openfeature-server"]
+    "examples": ["/docs/examples/gate-openfeature-server"]
   },
   {
     "name": "createTestFeatures",
@@ -5409,11 +5409,11 @@
       "@param options - Forced values and context.",
       "@returns A new engine and scope that share nothing with other tests."
     ],
-    "packageName": "@joinbud/features/testing",
+    "packageName": "@joinbud/gate/testing",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-testing"]
+    "examples": ["/docs/examples/gate-testing"]
   },
   {
     "name": "createTransferWriter",
@@ -5439,11 +5439,11 @@
       "@param options - Engine and context function.",
       "@returns A provider for `OpenFeature.setProviderAndWait`, for one domain."
     ],
-    "packageName": "@joinbud/features-openfeature/web",
+    "packageName": "@joinbud/gate-openfeature/web",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-openfeature-web"]
+    "examples": ["/docs/examples/gate-openfeature-web"]
   },
   {
     "name": "createWorkspace",
@@ -5547,7 +5547,7 @@
     "description": "Immutable result of evaluating one feature.",
     "signature": "export interface Decision<T = JsonValue> {\n    readonly key: string;\n    readonly value: T;\n    readonly status: DecisionStatus;\n    readonly available: boolean;\n    readonly reason: DecisionReason;\n    readonly source: DecisionSource;\n    readonly revision: number;\n    readonly tenantRevision?: number;\n    readonly ruleId?: string;\n    readonly variant?: string;\n}",
     "notes": ["@typeParam T - Value type."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -5619,7 +5619,7 @@
     "description": "A decision that a new configuration changes.",
     "signature": "export interface DecisionChange {\n    readonly context: number;\n    readonly feature: string;\n    readonly before: Decision;\n    readonly after: Decision;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -5655,7 +5655,7 @@
     "description": "Why a decision has its value.",
     "signature": "export type DecisionReason = 'default' | 'static' | 'override' | 'enforced' | 'environment' | 'tenant' | 'preference' | 'rule' | 'rollout' | 'incompatible-variant' | 'not-ready' | 'expired' | 'kill-switch' | 'outside-window' | 'not-eligible' | 'not-entitled' | 'tenant-denied' | 'incompatible-client' | 'prerequisite' | 'conflict' | 'unknown-feature' | 'projected';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -5666,7 +5666,7 @@
     "description": "Who determined a decision.",
     "signature": "export type DecisionSource = 'definition' | 'build' | 'host' | 'policy' | 'tenant' | 'user' | 'server';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -5677,7 +5677,7 @@
     "description": "Whether a decision can be acted on.",
     "signature": "export type DecisionStatus = 'resolved' | 'fallback' | 'unavailable' | 'error';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -6000,35 +6000,35 @@
       "@throws {",
       "@link FeaturesError} listing every problem found."
     ],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-admin",
-      "/docs/examples/features-analysis",
-      "/docs/examples/features-angular",
-      "/docs/examples/features-build",
-      "/docs/examples/features-configuration",
-      "/docs/examples/features-control-plane",
-      "/docs/examples/features-definitions",
-      "/docs/examples/features-delta",
-      "/docs/examples/features-di",
-      "/docs/examples/features-http",
-      "/docs/examples/features-hydration",
-      "/docs/examples/features-labs",
-      "/docs/examples/features-openfeature-server",
-      "/docs/examples/features-openfeature-web",
-      "/docs/examples/features-orchestration",
-      "/docs/examples/features-providers",
-      "/docs/examples/features-quick-start",
-      "/docs/examples/features-react",
-      "/docs/examples/features-router",
-      "/docs/examples/features-svelte",
-      "/docs/examples/features-targeting",
-      "/docs/examples/features-tenants",
-      "/docs/examples/features-testing",
-      "/docs/examples/features-vue"
+      "/docs/examples/gate-admin",
+      "/docs/examples/gate-analysis",
+      "/docs/examples/gate-angular",
+      "/docs/examples/gate-build",
+      "/docs/examples/gate-configuration",
+      "/docs/examples/gate-control-plane",
+      "/docs/examples/gate-definitions",
+      "/docs/examples/gate-delta",
+      "/docs/examples/gate-di",
+      "/docs/examples/gate-http",
+      "/docs/examples/gate-hydration",
+      "/docs/examples/gate-labs",
+      "/docs/examples/gate-openfeature-server",
+      "/docs/examples/gate-openfeature-web",
+      "/docs/examples/gate-orchestration",
+      "/docs/examples/gate-providers",
+      "/docs/examples/gate-quick-start",
+      "/docs/examples/gate-react",
+      "/docs/examples/gate-router",
+      "/docs/examples/gate-svelte",
+      "/docs/examples/gate-targeting",
+      "/docs/examples/gate-tenants",
+      "/docs/examples/gate-testing",
+      "/docs/examples/gate-vue"
     ]
   },
   {
@@ -6053,7 +6053,7 @@
     "description": "Settings of {@link defineFeatures}.",
     "signature": "export interface DefineOptions {\n    readonly id?: string;\n    readonly attributes?: {\n        readonly [name: string]: AttributeType;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6119,7 +6119,7 @@
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-router",
+      "/docs/examples/gate-router",
       "/docs/examples/native-joinbud",
       "/docs/examples/rendering-client",
       "/docs/examples/rendering-routes",
@@ -6169,11 +6169,11 @@
       "@param after - Policies to compare with them.",
       "@returns One entry for each feature whose policy differs, sorted by key."
     ],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-analysis"]
+    "examples": ["/docs/examples/gate-analysis"]
   },
   {
     "name": "DispatchRequest",
@@ -6245,7 +6245,7 @@
     "description": "Proposed content of the next revision.",
     "signature": "export interface Draft {\n    readonly id: string;\n    readonly status: 'open' | 'published' | 'archived';\n    readonly base: number;\n    readonly content: PolicyMap;\n    readonly digest: string;\n    readonly authors: readonly string[];\n    readonly approvals: readonly Approval[];\n    readonly schedule?: Schedule;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6334,7 +6334,7 @@
       "/docs/examples/delta-quick-start",
       "/docs/examples/delta-scopes",
       "/docs/examples/di-lifecycle",
-      "/docs/examples/features-delta",
+      "/docs/examples/gate-delta",
       "/docs/examples/reactivity",
       "/docs/examples/rendering-server-safe",
       "/docs/examples/signals-effects",
@@ -6421,7 +6421,7 @@
     "description": "Identity and attributes a decision is made for. Owned and vouched for by the host.",
     "signature": "export interface EvaluationContext {\n    readonly subjectId?: string;\n    readonly anonymousId?: string;\n    readonly tenantId?: string;\n    readonly environment: string;\n    readonly channel?: string;\n    readonly capabilities?: readonly string[];\n    readonly attributes?: {\n        readonly [name: string]: JsonValue;\n    };\n    readonly nowMs: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6474,14 +6474,14 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-analysis", "/docs/examples/features-targeting"]
+    "examples": ["/docs/examples/gate-analysis", "/docs/examples/gate-targeting"]
   },
   {
     "name": "ExclusionGroup",
     "description": "Membership of a mutual exclusion group.",
     "signature": "export interface ExclusionGroup {\n    readonly name: string;\n    readonly priority: number;\n    readonly activeVariants?: readonly string[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6511,7 +6511,7 @@
     "description": "Diagnostic explanation of one decision. Treat it as sensitive.",
     "signature": "export interface Explanation {\n    readonly decision: Decision;\n    readonly manifestId: string;\n    readonly nowMs: number;\n    readonly contextFields: readonly string[];\n    readonly steps: readonly TraceStep[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6553,7 +6553,7 @@
     "description": "One use of a feature, without anything that identifies the user.",
     "signature": "export interface Exposure {\n    readonly key: string;\n    readonly value: JsonValue;\n    readonly reason: Decision['reason'];\n    readonly ruleId?: string;\n    readonly revision: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6588,14 +6588,14 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-orchestration"]
+    "examples": ["/docs/examples/gate-orchestration"]
   },
   {
     "name": "FeatureBase",
     "description": "Fields shared by every kind of feature.",
     "signature": "export interface FeatureBase {\n    readonly purpose?: readonly Purpose[];\n    readonly visibility?: 'client-resolved' | 'server-resolved' | 'server-only';\n    readonly authority?: Authority;\n    readonly labs?: LabsDefinition;\n    readonly requires?: readonly Prerequisite[];\n    readonly group?: ExclusionGroup;\n    readonly requiredCapabilities?: readonly string[];\n    readonly bootstrap?: 'default' | 'unavailable';\n    readonly onExpired?: 'unavailable' | 'last-known-good';\n    readonly owner?: string;\n    readonly description?: string;\n    readonly lifecycle?: Lifecycle;\n    readonly tags?: readonly string[];\n    readonly links?: readonly string[];\n    readonly reviewAtMs?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6697,7 +6697,7 @@
     "description": "Angular providers and signals for one set of features.",
     "signature": "export interface FeatureBindings<D extends FeatureMap> {\n    provideFeatures(factory: () => FeatureReader<D>): Provider;\n    injectFeature<K extends keyof D & string>(key: K, options?: {\n        injector?: Injector;\n    }): Signal<Decision<FeatureValue<D[K]>>>;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features-angular",
+    "packageName": "@joinbud/gate-angular",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6729,7 +6729,7 @@
     "description": "Provider and hook for one set of definitions.",
     "signature": "export interface FeatureBindings<D extends FeatureMap> {\n    FeaturesProvider(props: FeaturesProviderProps<D>): ReactNode;\n    useFeature<K extends keyof D & string>(key: K): Decision<FeatureValue<D[K]>>;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features-react",
+    "packageName": "@joinbud/gate-react",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6762,7 +6762,7 @@
     "description": "Vue composables for one set of features.",
     "signature": "export interface FeatureBindings<D extends FeatureMap> {\n    provideFeatures(reader: FeatureReader<D>): void;\n    useFeature<K extends keyof D & string>(key: K): Readonly<ShallowRef<Decision<FeatureValue<D[K]>>>>;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features-vue",
+    "packageName": "@joinbud/gate-vue",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6794,7 +6794,7 @@
     "description": "Complete project configuration at one revision.",
     "signature": "export interface FeatureConfig extends ConfigEnvelope {\n    readonly features: {\n        readonly [key: string]: FeaturePolicy;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6854,15 +6854,15 @@
       }
     ],
     "examples": [
-      "/docs/examples/features-analysis",
-      "/docs/examples/features-build",
-      "/docs/examples/features-configuration",
-      "/docs/examples/features-definitions",
-      "/docs/examples/features-hydration",
-      "/docs/examples/features-providers",
-      "/docs/examples/features-quick-start",
-      "/docs/examples/features-targeting",
-      "/docs/examples/features-testing"
+      "/docs/examples/gate-analysis",
+      "/docs/examples/gate-build",
+      "/docs/examples/gate-configuration",
+      "/docs/examples/gate-definitions",
+      "/docs/examples/gate-hydration",
+      "/docs/examples/gate-providers",
+      "/docs/examples/gate-quick-start",
+      "/docs/examples/gate-targeting",
+      "/docs/examples/gate-testing"
     ]
   },
   {
@@ -6870,18 +6870,18 @@
     "description": "Small reference console for one scope of a control plane: features, drafts, revisions, the\naudit log and an emergency switch. It has class names but no styles. After every action it\nloads the state again. It never repeats an action by itself.",
     "signature": "export declare function FeatureConsole(props: FeatureConsoleProps): ReactNode;",
     "notes": ["@param props - Client and offered actions.", "@returns The console."],
-    "packageName": "@joinbud/features-admin/ui",
+    "packageName": "@joinbud/gate-admin/ui",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-admin"]
+    "examples": ["/docs/examples/gate-admin"]
   },
   {
     "name": "FeatureConsoleProps",
     "description": "Properties of {@link FeatureConsole}.",
     "signature": "export interface FeatureConsoleProps {\n    readonly client: AdminClient;\n    readonly can?: (permission: Permission) => boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-admin/ui",
+    "packageName": "@joinbud/gate-admin/ui",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6908,7 +6908,7 @@
     "description": "Code-owned definition of one feature.",
     "signature": "export type FeatureDefinition = BooleanFeature | VariantFeature | StringFeature | NumberFeature | JsonFeature;",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -6923,18 +6923,18 @@
       "@param options - Wanted value and redirect.",
       "@returns A guard that reads `FEATURES` from the injector of the route."
     ],
-    "packageName": "@joinbud/features-joinbud/router",
+    "packageName": "@joinbud/gate-joinbud/router",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-router"]
+    "examples": ["/docs/examples/gate-router"]
   },
   {
     "name": "FeatureGuardOptions",
     "description": "When a feature admits a route, and what happens otherwise.",
     "signature": "export interface FeatureGuardOptions {\n    readonly equals?: string | number | boolean;\n    readonly redirectTo?: string;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-joinbud/router",
+    "packageName": "@joinbud/gate-joinbud/router",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6958,7 +6958,7 @@
     "description": "Implementations a feature selects between.",
     "signature": "export interface FeatureImplementations<T> {\n    readonly feature: string;\n    readonly implementations: Readonly<Record<string, Service<T>>>;\n    readonly fallback: Service<T>;\n}",
     "notes": ["@typeParam T - Type every implementation has."],
-    "packageName": "@joinbud/features-joinbud/di",
+    "packageName": "@joinbud/gate-joinbud/di",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -6988,7 +6988,7 @@
     "description": "Validated definitions that ship with a build.",
     "signature": "export interface FeatureManifest<D extends FeatureMap = FeatureMap> {\n    readonly schemaVersion: 1;\n    readonly id: string;\n    readonly attributes: {\n        readonly [name: string]: AttributeType;\n    };\n    readonly features: D;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7024,7 +7024,7 @@
     "description": "Feature definitions by key.",
     "signature": "export interface FeatureMap {\n    readonly [key: string]: FeatureDefinition;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [],
@@ -7045,18 +7045,18 @@
       "@param implementations - A loader for every value.",
       "@returns A module that loads on demand."
     ],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-build", "/docs/examples/features-orchestration"]
+    "examples": ["/docs/examples/gate-build", "/docs/examples/gate-orchestration"]
   },
   {
     "name": "FeatureModule",
     "description": "Lazily loaded implementations of one feature.",
     "signature": "export interface FeatureModule<T> {\n    load(): Promise<Loaded<T>>;\n    subscribe(listener: () => void): () => void;\n    decision(): Decision;\n}",
     "notes": ["@typeParam T - Implementation type."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7086,7 +7086,7 @@
     "description": "Project policy for one feature.",
     "signature": "export interface FeaturePolicy {\n    readonly killSwitch?: boolean;\n    readonly killSwitchUntilMs?: number;\n    readonly window?: TimeWindow;\n    readonly eligibility?: Condition;\n    readonly entitlement?: Condition;\n    readonly enforce?: JsonValue;\n    readonly assign?: JsonValue;\n    readonly ruleAssignments?: readonly RuleAssignment[];\n    readonly lifecycle?: Lifecycle;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7145,14 +7145,14 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-orchestration", "/docs/examples/features-targeting"]
+    "examples": ["/docs/examples/gate-orchestration", "/docs/examples/gate-targeting"]
   },
   {
     "name": "FeatureReader",
     "description": "Reads and observes decisions. Scopes and hydrated features have these methods, so framework\nadapters and feature modules accept either.",
     "signature": "export interface FeatureReader<D extends FeatureMap = FeatureMap> {\n    readonly manifest: FeatureManifest<D>;\n    isEnabled<K extends KeysOfKind<D, 'boolean'>>(key: K): boolean;\n    variant<K extends KeysOfKind<D, 'variant'>>(key: K): FeatureValue<D[K]>;\n    value<K extends keyof D & string>(key: K): FeatureValue<D[K]>;\n    evaluate<K extends keyof D & string>(key: K): Decision<FeatureValue<D[K]>>;\n    getSnapshot<K extends keyof D & string>(key: K): Decision<FeatureValue<D[K]>>;\n    subscribe<K extends keyof D & string>(key: K, listener: (decision: Decision<FeatureValue<D[K]>>) => void): () => void;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7224,14 +7224,14 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/features-testing", "/docs/examples/features-vue"]
+    "examples": ["/docs/examples/gate-testing", "/docs/examples/gate-vue"]
   },
   {
     "name": "Features",
     "description": "Feature engine: definitions plus the configuration in effect.",
     "signature": "export interface Features<D extends FeatureMap = FeatureMap> {\n    readonly manifest: FeatureManifest<D>;\n    readonly config: FeatureConfig | undefined;\n    scope(context: EvaluationContext, options?: ScopeOptions): FeatureScope<D>;\n    apply(config: unknown, tenantId?: string): ApplyResult;\n    removeTenant(tenantId: string): void;\n    dispose(): void;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7287,18 +7287,18 @@
     "description": "The scope or hydrated features that decide for an injector. Whoever created it disposes it.",
     "signature": "FEATURES: Token<AnyReader>",
     "notes": [],
-    "packageName": "@joinbud/features-joinbud/di",
+    "packageName": "@joinbud/gate-joinbud/di",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/features-di", "/docs/examples/features-router"]
+    "examples": ["/docs/examples/gate-di", "/docs/examples/gate-router"]
   },
   {
     "name": "FeatureScope",
     "description": "Evaluates features for one context.",
     "signature": "export interface FeatureScope<D extends FeatureMap = FeatureMap> extends FeatureReader<D> {\n    readonly context: EvaluationContext;\n    readonly preferences: {\n        readonly [key: string]: JsonValue;\n    };\n    readonly replacements: number;\n    evaluateMany<const K extends keyof D & string>(keys: readonly K[]): {\n        readonly [P in K]: Decision<FeatureValue<D[P]>>;\n    };\n    lookup(key: string): Decision;\n    explain<K extends keyof D & string>(key: K): Explanation;\n    updateContext(context: EvaluationContext): void;\n    refreshTime(nowMs: number): void;\n    setPreference(key: string, value: JsonValue | undefined): PreferenceResult;\n    replacePreferences(preferences: {\n        readonly [key: string]: JsonValue;\n    }): void;\n    dispose(): void;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7451,21 +7451,21 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/features-labs"]
+    "examples": ["/docs/examples/gate-labs"]
   },
   {
     "name": "FeaturesError",
     "description": "Failure raised for a programming or validation error.",
     "signature": "export declare class FeaturesError extends Error {\n    readonly code: FeaturesErrorCode;\n    readonly issues: readonly Issue[];\n    constructor(code: FeaturesErrorCode, message: string, issues?: readonly Issue[]);\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-configuration",
-      "/docs/examples/features-definitions",
-      "/docs/examples/features-labs"
+      "/docs/examples/gate-configuration",
+      "/docs/examples/gate-definitions",
+      "/docs/examples/gate-labs"
     ]
   },
   {
@@ -7473,7 +7473,7 @@
     "description": "Stable causes of a {@link FeaturesError}.",
     "signature": "export type FeaturesErrorCode = 'invalid-definitions' | 'invalid-config' | 'invalid-context' | 'invalid-options' | 'overrides-forbidden' | 'unknown-feature' | 'wrong-kind' | 'load-failed' | 'superseded' | 'invalid-projection' | 'disposed';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -7491,18 +7491,18 @@
       "@returns The signal of this reader and key, the same one on every call. It publishes when value\nor availability changes, and keeps its last decision after the reader is disposed.",
       "@throws FeaturesError for an undefined feature, or a new key of a disposed reader."
     ],
-    "packageName": "@joinbud/features-delta",
+    "packageName": "@joinbud/gate-delta",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-delta"]
+    "examples": ["/docs/examples/gate-delta"]
   },
   {
     "name": "FeaturesOptions",
     "description": "Settings of {@link createFeatures}.",
     "signature": "export interface FeaturesOptions<D extends FeatureMap = FeatureMap> {\n    readonly definitions: FeatureManifest<D>;\n    readonly project?: Project;\n    readonly environment?: string;\n    readonly config?: unknown;\n    readonly static?: {\n        readonly [K in keyof D]?: FeatureValue<D[K]>;\n    };\n    readonly overrides?: {\n        readonly [K in keyof D]?: FeatureValue<D[K]>;\n    };\n    readonly onError?: (error: unknown) => void;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7556,7 +7556,7 @@
     "description": "Properties of {@link FeatureBindings.FeaturesProvider}.",
     "signature": "export interface FeaturesProviderProps<D extends FeatureMap> {\n    readonly features: FeatureReader<D>;\n    readonly children?: ReactNode;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features-react",
+    "packageName": "@joinbud/gate-react",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7586,18 +7586,18 @@
       "@param key - Feature key.",
       "@returns A readable store of the decision."
     ],
-    "packageName": "@joinbud/features-svelte",
+    "packageName": "@joinbud/gate-svelte",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-svelte"]
+    "examples": ["/docs/examples/gate-svelte"]
   },
   {
     "name": "FeatureStore",
     "description": "A readable store by Svelte's store contract, so `$store` works in components.",
     "signature": "export interface FeatureStore<T> {\n    subscribe(run: (value: T) => void): () => void;\n}",
     "notes": ["@typeParam T - Value the store holds."],
-    "packageName": "@joinbud/features-svelte",
+    "packageName": "@joinbud/gate-svelte",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -7618,7 +7618,7 @@
     "description": "Value type of a feature.",
     "signature": "export type FeatureValue<F> = F extends {\n    readonly kind: 'boolean';\n} ? boolean : F extends {\n    readonly kind: 'variant';\n    readonly variants: readonly (infer V)[];\n} ? V : F extends {\n    readonly kind: 'number';\n} ? number : F extends {\n    readonly kind: 'string';\n} ? string : F extends {\n    readonly kind: 'json';\n    readonly schema: infer S;\n} ? SchemaValue<S> : JsonValue;",
     "notes": ["@typeParam F - Feature definition type."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -8217,7 +8217,7 @@
       "/docs/examples/delta-quick-start",
       "/docs/examples/delta-scopes",
       "/docs/examples/delta-state",
-      "/docs/examples/features-delta",
+      "/docs/examples/gate-delta",
       "/docs/examples/reactivity",
       "/docs/examples/signals-effects",
       "/docs/examples/signals-react-effect"
@@ -9223,7 +9223,7 @@
     "description": "Settings of {@link createFeaturesHandler}.",
     "signature": "export interface HandlerOptions<Req extends Request = Request> {\n    readonly control: ControlPlane;\n    readonly authenticate: (request: Req) => Principal | null | Promise<Principal | null>;\n    readonly basePath?: string;\n    readonly maxBodyBytes?: number;\n    readonly onError?: (error: unknown) => void;\n}",
     "notes": ["@typeParam Req - Request type of the host."],
-    "packageName": "@joinbud/features-server/handler",
+    "packageName": "@joinbud/gate-server/handler",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -9303,7 +9303,7 @@
     "description": "Subjects withheld from every rollout that names the same holdout.",
     "signature": "export interface Holdout {\n    readonly key: string;\n    readonly percentageBps: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -9695,18 +9695,18 @@
       "@param options - Address and transport.",
       "@returns A provider for {@link connect}."
     ],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-http", "/docs/examples/features-providers"]
+    "examples": ["/docs/examples/gate-http", "/docs/examples/gate-providers"]
   },
   {
     "name": "HttpProviderOptions",
     "description": "Settings of {@link httpProvider}.",
     "signature": "export interface HttpProviderOptions {\n    readonly url: string;\n    fetch(url: string, init: {\n        readonly headers: {\n            readonly [name: string]: string;\n        };\n    }): Promise<HttpResponse>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -9734,7 +9734,7 @@
     "description": "The part of a `fetch` response that {@link httpProvider} uses.",
     "signature": "export interface HttpResponse {\n    readonly status: number;\n    readonly headers: {\n        get(name: string): string | null;\n    };\n    text(): Promise<string>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/providers",
+    "packageName": "@joinbud/gate/providers",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -9770,7 +9770,7 @@
     "description": "Features as a server decided them.",
     "signature": "export interface HydratedFeatures<D extends FeatureMap = FeatureMap> extends FeatureReader<D> {\n    update(projection: unknown): boolean;\n    follow(scope: FeatureReader<D>): () => void;\n    dispose(): void;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features/hydration",
+    "packageName": "@joinbud/gate/hydration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -9870,7 +9870,7 @@
         ]
       }
     ],
-    "examples": ["/docs/examples/features-hydration", "/docs/examples/features-react"]
+    "examples": ["/docs/examples/gate-hydration", "/docs/examples/gate-react"]
   },
   {
     "name": "hydrateFeatures",
@@ -9885,14 +9885,14 @@
       "@throws {",
       "@link FeaturesError} when the projection is invalid or made for something else."
     ],
-    "packageName": "@joinbud/features/hydration",
+    "packageName": "@joinbud/gate/hydration",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-hydration",
-      "/docs/examples/features-react",
-      "/docs/examples/features-vue"
+      "/docs/examples/gate-hydration",
+      "/docs/examples/gate-react",
+      "/docs/examples/gate-vue"
     ]
   },
   {
@@ -9900,7 +9900,7 @@
     "description": "What a projection must have been made for.",
     "signature": "export interface HydrationOptions {\n    readonly environment: string;\n    readonly tenantId?: string;\n    readonly audience?: string;\n    readonly onError?: (error: unknown) => void;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/hydration",
+    "packageName": "@joinbud/gate/hydration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -9997,7 +9997,7 @@
     "description": "Kind of identity a rollout is assigned by.",
     "signature": "export type IdentityKind = 'subjectId' | 'anonymousId' | 'tenantId';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -10008,7 +10008,7 @@
     "description": "Implementation names a feature selects between.",
     "signature": "export type ImplementationName<F> = F extends {\n    readonly kind: 'variant';\n} ? FeatureValue<F> & string : 'on' | 'off';",
     "notes": ["@typeParam F - Feature definition."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -10024,7 +10024,7 @@
       "@typeParam U - Implementation used while the feature is unavailable.",
       "@typeParam F - Implementation used after a failure."
     ],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -10146,7 +10146,7 @@
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
       "/docs/examples/di-without-decorators",
-      "/docs/examples/features-di",
+      "/docs/examples/gate-di",
       "/docs/examples/injector",
       "/docs/examples/rendering-request-scopes",
       "/docs/examples/rendering-server-safe",
@@ -10694,7 +10694,7 @@
     "description": "Why one part of a definition, configuration or context was rejected.",
     "signature": "export interface Issue {\n    readonly path: string;\n    readonly code: IssueCode;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -10718,7 +10718,7 @@
     "description": "Stable causes of a rejected input.",
     "signature": "export type IssueCode = 'type' | 'missing-field' | 'unknown-field' | 'unsupported-version' | 'limit' | 'range' | 'unsafe-json' | 'duplicate-key' | 'invalid-key' | 'invalid-value' | 'unsafe-default' | 'unknown-feature' | 'unknown-attribute' | 'duplicate-id' | 'authority' | 'ambiguous' | 'cycle';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -10936,7 +10936,7 @@
     "description": "A feature that carries structured configuration.",
     "signature": "export interface JsonFeature extends FeatureBase {\n    readonly kind: 'json';\n    readonly schema: ValueSchema;\n    readonly default: JsonValue;\n    readonly safeDefault: JsonValue;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -11062,11 +11062,11 @@
     "description": "A portable JSON value. Every value the engine stores or returns has this shape.",
     "signature": "export type JsonValue = null | boolean | number | string | readonly JsonValue[] | {\n    readonly [key: string]: JsonValue;\n};",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/features-labs"]
+    "examples": ["/docs/examples/gate-labs"]
   },
   {
     "name": "JSX",
@@ -11137,7 +11137,7 @@
     "description": "Keys of the features with one kind, or any text when the definitions are only known at run time.",
     "signature": "export type KeysOfKind<D, Kind extends FeatureDefinition['kind']> = string extends keyof D ? string : {\n    [K in keyof D]: D[K] extends {\n        readonly kind: Kind;\n    } ? K : never;\n}[keyof D] & string;",
     "notes": ["@typeParam D - Feature definitions.", "@typeParam Kind - Kind to select."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -11148,7 +11148,7 @@
     "description": "A kill switch set by {@link ControlPlane.emergency}.",
     "signature": "export interface Kill {\n    readonly untilMs?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -11193,7 +11193,7 @@
     "description": "How a feature appears in a Labs screen and what a user may choose.",
     "signature": "export interface LabsDefinition {\n    readonly label: string;\n    readonly description?: string;\n    readonly optInVariant?: string;\n    readonly optOutVariant?: string;\n    readonly channels?: readonly string[];\n    readonly eligibility?: Condition;\n    readonly releaseNotesUrl?: string;\n    readonly feedbackUrl?: string;\n    readonly graduated?: boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -11259,7 +11259,7 @@
     "description": "A feature a user may try, as a Labs page shows it.",
     "signature": "export interface LabsFeature {\n    readonly key: string;\n    readonly label: string;\n    readonly description?: string;\n    readonly releaseNotesUrl?: string;\n    readonly feedbackUrl?: string;\n    readonly optIn: JsonValue;\n    readonly optOut: JsonValue;\n    readonly preference: JsonValue | undefined;\n    readonly decision: Decision;\n    readonly active: boolean;\n    readonly editable: boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/labs",
+    "packageName": "@joinbud/gate/labs",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -11470,7 +11470,7 @@
     "description": "Stage of a feature's life. Descriptive only: it never changes evaluation.",
     "signature": "export type Lifecycle = 'draft' | 'internal' | 'alpha' | 'beta' | 'preview' | 'ga' | 'deprecated' | 'retired' | 'archived';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -11481,7 +11481,7 @@
     "description": "Steps of replacing one implementation by another. Every step may be asynchronous. A step must\nnot wait for {@link Activation.apply}, which waits for the step.",
     "signature": "export interface Lifecycle<T, I> {\n    prepare(loaded: Loaded<T>): I | Promise<I>;\n    activate?(instance: I): void | Promise<void>;\n    deactivate?(instance: I): void | Promise<void>;\n    dispose?(instance: I): void | Promise<void>;\n}",
     "notes": ["@typeParam T - Implementation type.", "@typeParam I - Prepared instance."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -11596,11 +11596,11 @@
       "@param scope - Scope of the user.",
       "@returns Entries in definition order."
     ],
-    "packageName": "@joinbud/features/labs",
+    "packageName": "@joinbud/gate/labs",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-labs"]
+    "examples": ["/docs/examples/gate-labs"]
   },
   {
     "name": "liveComputeExports",
@@ -11636,7 +11636,7 @@
     "description": "A loaded implementation.",
     "signature": "export interface Loaded<T> {\n    readonly name: string;\n    readonly decision: Decision;\n    readonly implementation: T | undefined;\n    readonly failure?: unknown;\n}",
     "notes": ["@typeParam T - Implementation type."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -11672,7 +11672,7 @@
     "description": "What the loaders of a feature give.",
     "signature": "export type LoadedBy<L> = {\n    [K in keyof L]: LoaderResult<L[K]>;\n}[keyof L];",
     "notes": ["@typeParam L - Loaders by name."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -11683,7 +11683,7 @@
     "description": "Loads one implementation, usually with a dynamic import.",
     "signature": "export type Loader<T> = () => T | Promise<T>;",
     "notes": ["@typeParam T - Implementation type."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -11724,7 +11724,7 @@
     "description": "What a loader gives. Distributes over a loader that may be undefined.",
     "signature": "export type LoaderResult<F> = F extends () => infer R ? Awaited<R> : never;",
     "notes": ["@typeParam F - Loader."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -11735,7 +11735,7 @@
     "description": "Loaders by implementation name.",
     "signature": "export type Loaders<N extends string> = {\n    readonly [K in N]: Loader<unknown> | undefined;\n};",
     "notes": ["@typeParam N - Implementation names."],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -12116,14 +12116,14 @@
       "@param maxClients - Client reports kept in each scope. The oldest is forgotten first.",
       "@returns An empty store."
     ],
-    "packageName": "@joinbud/features-server/memory",
+    "packageName": "@joinbud/gate-server/memory",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-admin",
-      "/docs/examples/features-control-plane",
-      "/docs/examples/features-http"
+      "/docs/examples/gate-admin",
+      "/docs/examples/gate-control-plane",
+      "/docs/examples/gate-http"
     ]
   },
   {
@@ -12147,11 +12147,11 @@
       "@param account - Choices stored with the account.",
       "@returns Pruned preferences for the account."
     ],
-    "packageName": "@joinbud/features/labs",
+    "packageName": "@joinbud/gate/labs",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-labs"]
+    "examples": ["/docs/examples/gate-labs"]
   },
   {
     "name": "mergeSignals",
@@ -12177,7 +12177,7 @@
     "description": "Error type shown at a literal that does not fit. The definition itself keeps its type.",
     "signature": "export interface Mismatch<T> {\n    readonly expected: T;\n}",
     "notes": ["@typeParam T - Accepted values."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -14958,7 +14958,7 @@
     "description": "Holds when the nested condition is known not to hold.",
     "signature": "export interface NotCondition {\n    readonly not: Condition;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15002,7 +15002,7 @@
     "description": "A feature that carries a finite number.",
     "signature": "export interface NumberFeature extends FeatureBase {\n    readonly kind: 'number';\n    readonly default: number;\n    readonly safeDefault: number;\n    readonly schema?: Omit<NumberSchema, 'type'>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15146,7 +15146,7 @@
     "description": "Accepts finite numbers.",
     "signature": "export interface NumberSchema {\n    readonly type: 'number';\n    readonly min?: number;\n    readonly max?: number;\n    readonly integer?: boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15182,7 +15182,7 @@
     "description": "Accepts objects with exactly the listed fields.",
     "signature": "export interface ObjectSchema {\n    readonly type: 'object';\n    readonly properties: {\n        readonly [name: string]: ValueSchema;\n    };\n    readonly optional?: readonly string[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15494,11 +15494,11 @@
       "@param text - Untrusted JSON text.",
       "@returns A frozen configuration, or every problem found."
     ],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-configuration"]
+    "examples": ["/docs/examples/gate-configuration"]
   },
   {
     "name": "parseJson",
@@ -15508,11 +15508,11 @@
       "@param text - Untrusted JSON text.",
       "@returns The parsed value, or the problem found."
     ],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-configuration"]
+    "examples": ["/docs/examples/gate-configuration"]
   },
   {
     "name": "parseManifest",
@@ -15522,11 +15522,11 @@
       "@param text - Untrusted JSON text.",
       "@returns A frozen manifest, or every problem found."
     ],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-configuration"]
+    "examples": ["/docs/examples/gate-configuration"]
   },
   {
     "name": "parseRouteUrl",
@@ -15551,11 +15551,11 @@
       "@param text - Untrusted JSON text.",
       "@returns A frozen configuration, or every problem found."
     ],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-tenants"]
+    "examples": ["/docs/examples/gate-tenants"]
   },
   {
     "name": "path",
@@ -15602,18 +15602,18 @@
     "description": "One permission. `client` covers the public part of the configuration only.",
     "signature": "export type Permission = (typeof permissions)[number];",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/features-admin"]
+    "examples": ["/docs/examples/gate-admin"]
   },
   {
     "name": "permissions",
     "description": "Every permission the control plane asks for.",
     "signature": "permissions: readonly [\n    'client',\n    'read',\n    'audit',\n    'draft',\n    'simulate',\n    'approve',\n    'publish',\n    'rollback',\n    'emergency',\n    'report'\n]",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -15641,7 +15641,7 @@
     "description": "Difference in the policy of one feature.",
     "signature": "export interface PolicyChange {\n    readonly feature: string;\n    readonly before?: FeaturePolicy | TenantPolicy;\n    readonly after?: FeaturePolicy | TenantPolicy;\n    readonly warnings: readonly RolloutWarning[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15677,7 +15677,7 @@
     "description": "Policies by feature key, of a project or of a tenant.",
     "signature": "export interface PolicyMap {\n    readonly [key: string]: FeaturePolicy | TenantPolicy;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [],
@@ -15707,7 +15707,7 @@
     "description": "Outcome of storing a preference in a scope.",
     "signature": "export type PreferenceResult = {\n    readonly ok: true;\n} | {\n    readonly ok: false;\n    readonly code: 'unknown-feature' | 'not-permitted' | 'invalid-value' | 'unavailable' | 'overruled';\n};",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -15718,11 +15718,11 @@
     "description": "Stored preferences by feature key.",
     "signature": "export interface Preferences {\n    readonly [key: string]: JsonValue;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/labs",
+    "packageName": "@joinbud/gate/labs",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/features-labs"]
+    "examples": ["/docs/examples/gate-labs"]
   },
   {
     "name": "preloadFormWidgets",
@@ -15796,7 +15796,7 @@
     "description": "Requirement on another feature's final decision.",
     "signature": "export interface Prerequisite {\n    readonly feature: string;\n    readonly equals: string | number | boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15820,7 +15820,7 @@
     "description": "Authenticated caller.",
     "signature": "export interface Principal {\n    readonly id: string;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15838,7 +15838,7 @@
     "description": "Configuration support for one project. Create it with {@link configured}; its members serve\nthe engine and are not meant to be called or implemented by applications.",
     "signature": "export interface Project {\n    readonly id: string;\n    readonly policies: Policies;\n    admit(graph: Compiled, environment: string, read: () => State, input: unknown, tenantId?: string): Change;\n    forget(state: State, tenantId: string): State | undefined;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15885,7 +15885,7 @@
     "description": "The part of a decision that a client may see.",
     "signature": "export interface ProjectedDecision {\n    readonly value: JsonValue;\n    readonly status: 'resolved' | 'fallback' | 'unavailable';\n}",
     "notes": [],
-    "packageName": "@joinbud/features/hydration",
+    "packageName": "@joinbud/gate/hydration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -15916,29 +15916,29 @@
       "@throws {",
       "@link FeaturesError} when `keys` names an unknown or a server-only feature."
     ],
-    "packageName": "@joinbud/features-server",
+    "packageName": "@joinbud/gate-server",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
     "examples": [
-      "/docs/examples/features-hydration",
-      "/docs/examples/features-react",
-      "/docs/examples/features-vue"
+      "/docs/examples/gate-hydration",
+      "/docs/examples/gate-react",
+      "/docs/examples/gate-vue"
     ]
   },
   {
     "name": "Projection",
     "description": "Decisions a server made for one client. Safe to show to that client, and to nobody else.",
-    "signature": "export interface Projection {\n    readonly format: 'joinbud-features-projection';\n    readonly schemaVersion: 1;\n    readonly manifestId: string;\n    readonly environment: string;\n    readonly tenantId?: string;\n    readonly revision: number;\n    readonly tenantRevision?: number;\n    readonly nowMs: number;\n    readonly audience?: string;\n    readonly decisions: {\n        readonly [key: string]: ProjectedDecision;\n    };\n}",
+    "signature": "export interface Projection {\n    readonly format: 'joinbud-gate-projection';\n    readonly schemaVersion: 1;\n    readonly manifestId: string;\n    readonly environment: string;\n    readonly tenantId?: string;\n    readonly revision: number;\n    readonly tenantRevision?: number;\n    readonly nowMs: number;\n    readonly audience?: string;\n    readonly decisions: {\n        readonly [key: string]: ProjectedDecision;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features/hydration",
+    "packageName": "@joinbud/gate/hydration",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
       {
         "name": "format",
         "description": "Discriminator.",
-        "signature": "readonly format: 'joinbud-features-projection';",
+        "signature": "readonly format: 'joinbud-gate-projection';",
         "notes": []
       },
       {
@@ -16003,7 +16003,7 @@
     "description": "Settings of {@link projectFeatures}.",
     "signature": "export interface ProjectionOptions<D extends FeatureMap = FeatureMap> {\n    readonly keys?: readonly (keyof D & string)[];\n    readonly audience?: string;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features-server",
+    "packageName": "@joinbud/gate-server",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -16027,7 +16027,7 @@
     "description": "How far the current revision has spread.",
     "signature": "export interface Propagation {\n    readonly revision: number;\n    readonly publishedAtMs?: number;\n    readonly clients: number;\n    readonly current: number;\n    readonly states: {\n        readonly [state: string]: number;\n    };\n    readonly revisions: {\n        readonly [revision: string]: number;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -16137,7 +16137,7 @@
       "@param options - The feature and its implementations.",
       "@returns A provider for `createInjector`, `createChild` or a route."
     ],
-    "packageName": "@joinbud/features-joinbud/di",
+    "packageName": "@joinbud/gate-joinbud/di",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [
@@ -16154,7 +16154,7 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-di"]
+    "examples": ["/docs/examples/gate-di"]
   },
   {
     "name": "Provider",
@@ -16237,7 +16237,7 @@
     "description": "Settings of a provider.",
     "signature": "export interface ProviderOptions<D extends FeatureMap = FeatureMap> {\n    readonly engine: Features<D>;\n    readonly context: (of: OpenFeatureContext) => EvaluationContext;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features-openfeature/web",
+    "packageName": "@joinbud/gate-openfeature/web",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -16264,7 +16264,7 @@
     "description": "Settings of a provider.",
     "signature": "export interface ProviderOptions<D extends FeatureMap = FeatureMap> {\n    readonly engine: Features<D>;\n    readonly context: (of: OpenFeatureContext) => EvaluationContext;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features-openfeature/server",
+    "packageName": "@joinbud/gate-openfeature/server",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -16295,18 +16295,18 @@
       "@param preferences - Stored preferences.",
       "@returns The preferences worth keeping."
     ],
-    "packageName": "@joinbud/features/labs",
+    "packageName": "@joinbud/gate/labs",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-labs"]
+    "examples": ["/docs/examples/gate-labs"]
   },
   {
     "name": "Published",
     "description": "Outcome of an action that published a revision.",
     "signature": "export interface Published {\n    readonly revision: Revision;\n    readonly issues: readonly Issue[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -16330,7 +16330,7 @@
     "description": "Why a feature exists. Purposes may overlap and never change evaluation.",
     "signature": "export type Purpose = 'developer' | 'operational' | 'release' | 'experiment' | 'entitlement' | 'labs' | 'infrastructure' | 'migration' | 'product';",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -17896,7 +17896,7 @@
     "description": "One published revision. Never changes.",
     "signature": "export interface Revision {\n    readonly revision: number;\n    readonly contentRevision: number;\n    readonly content: PolicyMap;\n    readonly kills: {\n        readonly [feature: string]: Kill;\n    };\n    readonly config: FeatureConfig | TenantConfig;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -17938,29 +17938,29 @@
     "description": "Roles with a common division of duties.",
     "signature": "export type Role = 'viewer' | 'developer' | 'reviewer' | 'release-operator' | 'emergency-operator' | 'tenant-admin' | 'organization-admin';",
     "notes": [],
-    "packageName": "@joinbud/features-server/roles",
+    "packageName": "@joinbud/gate-server/roles",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/features-admin", "/docs/examples/features-control-plane"]
+    "examples": ["/docs/examples/gate-admin", "/docs/examples/gate-control-plane"]
   },
   {
     "name": "rolePermissions",
     "description": "Permissions of each role. `tenant-admin` applies in tenant scopes only.",
     "signature": "rolePermissions: Readonly<Record<Role, readonly Permission[]>>",
     "notes": [],
-    "packageName": "@joinbud/features-server/roles",
+    "packageName": "@joinbud/gate-server/roles",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
-    "examples": ["/docs/examples/features-admin"]
+    "examples": ["/docs/examples/gate-admin"]
   },
   {
     "name": "Rollout",
     "description": "Stable assignment of a share of identities.",
     "signature": "export interface Rollout {\n    readonly key: string;\n    readonly identity: IdentityKind;\n    readonly salt?: string;\n    readonly percentageBps?: number;\n    readonly value?: JsonValue;\n    readonly allocations?: readonly Allocation[];\n    readonly holdout?: Holdout;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -18014,7 +18014,7 @@
     "description": "How a changed rollout moves people who already have an assignment. Looks at one rollout alone:\na rule before it can also take people over. {@link simulate} shows the combined effect.",
     "signature": "export interface RolloutWarning {\n    readonly ruleId: string;\n    readonly effect: 'reassigns' | 'moves' | 'shrinks';\n}",
     "notes": [],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -18768,7 +18768,7 @@
     "description": "Every route below a scope. `:id` stands for one path segment.",
     "signature": "routes: Readonly<Record<string, (call: Call) => Promise<unknown>>>",
     "notes": ["@internal"],
-    "packageName": "@joinbud/features-server/handler",
+    "packageName": "@joinbud/gate-server/handler",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -18959,7 +18959,7 @@
     "description": "One ordered targeting rule. The first rule that assigns a value wins.",
     "signature": "export interface RuleAssignment {\n    readonly id: string;\n    readonly if?: Condition;\n    readonly window?: TimeWindow;\n    readonly value?: JsonValue;\n    readonly rollout?: Rollout;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -19083,7 +19083,7 @@
     "description": "Planned publication of a draft.",
     "signature": "export interface Schedule {\n    readonly atMs: number;\n    readonly by: string;\n    readonly reason: string;\n}",
     "notes": [],
-    "packageName": "@joinbud/features-server/control",
+    "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -19113,7 +19113,7 @@
     "description": "TypeScript type described by a {@link ValueSchema}.",
     "signature": "export type SchemaValue<S> = S extends {\n    readonly type: 'boolean';\n} ? boolean : S extends {\n    readonly type: 'number';\n} ? number : S extends {\n    readonly type: 'string';\n} ? S extends {\n    readonly enum: readonly (infer E)[];\n} ? E : string : S extends {\n    readonly type: 'array';\n    readonly items: infer I;\n} ? readonly SchemaValue<I>[] : S extends {\n    readonly type: 'object';\n    readonly properties: infer P;\n} ? S extends {\n    readonly optional: readonly (infer O)[];\n} ? {\n    readonly [K in Exclude<keyof P, O>]: SchemaValue<P[K]>;\n} & {\n    readonly [K in Extract<keyof P, O>]?: SchemaValue<P[K]>;\n} : {\n    readonly [K in keyof P]: SchemaValue<P[K]>;\n} : JsonValue;",
     "notes": ["@typeParam S - Schema type."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -19166,7 +19166,7 @@
     "description": "Settings of one evaluation scope.",
     "signature": "export interface ScopeOptions {\n    readonly preferences?: {\n        readonly [key: string]: JsonValue;\n    };\n    readonly assignments?: {\n        readonly [rolloutKey: string]: JsonValue;\n    };\n    readonly pinned?: boolean;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -19325,14 +19325,14 @@
       "@param data - Projection or client configuration.",
       "@returns JSON without characters that could end the element."
     ],
-    "packageName": "@joinbud/features-server",
+    "packageName": "@joinbud/gate-server",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
     "examples": [
-      "/docs/examples/features-hydration",
-      "/docs/examples/features-react",
-      "/docs/examples/features-vue"
+      "/docs/examples/gate-hydration",
+      "/docs/examples/gate-react",
+      "/docs/examples/gate-vue"
     ]
   },
   {
@@ -19421,7 +19421,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/di-without-decorators", "/docs/examples/features-di"]
+    "examples": ["/docs/examples/di-without-decorators", "/docs/examples/gate-di"]
   },
   {
     "name": "Service",
@@ -19710,11 +19710,11 @@
       "@throws {",
       "@link FeaturesError} when a configuration or a context is invalid."
     ],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-analysis"]
+    "examples": ["/docs/examples/gate-analysis"]
   },
   {
     "name": "SourceEdit",
@@ -19913,7 +19913,7 @@
     "description": "A feature that may need attention.",
     "signature": "export interface StaleFeature {\n    readonly feature: string;\n    readonly owner?: string;\n    readonly reasons: readonly StaleReason[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -19948,18 +19948,18 @@
       "@param config - Project configuration in effect.",
       "@returns The features found, with their owners."
     ],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-analysis"]
+    "examples": ["/docs/examples/gate-analysis"]
   },
   {
     "name": "StaleReason",
     "description": "Why a feature may need attention.",
     "signature": "export type StaleReason = 'review-due' | 'end-of-life' | 'window-ended' | 'kill-switch-lapsed' | 'same-for-everyone';",
     "notes": [],
-    "packageName": "@joinbud/features/analysis",
+    "packageName": "@joinbud/gate/analysis",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -19970,7 +19970,7 @@
     "description": "Files of a finished Vite build by name, as far as the check reads them.",
     "signature": "export interface StaticBundle {\n    readonly [file: string]: {\n        readonly type: 'chunk';\n        readonly code: string;\n    } | {\n        readonly type: 'asset';\n        readonly source: string | Uint8Array;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [],
@@ -19981,7 +19981,7 @@
     "description": "Policy that assigns a value this build cannot give.",
     "signature": "export interface StaticConflict {\n    readonly feature: string;\n    readonly path: string;\n    readonly value: JsonValue;\n    readonly fixed: JsonValue;\n}",
     "notes": [],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20025,11 +20025,11 @@
       "@throws {",
       "@link FeaturesError} when the values or the configuration are invalid."
     ],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-build"]
+    "examples": ["/docs/examples/gate-build"]
   },
   {
     "name": "staticDefines",
@@ -20043,11 +20043,11 @@
       "@throws {",
       "@link FeaturesError} for an undefined feature, a value it does not accept, a kind other\nthan Boolean and variant, or a key that is the beginning of another key."
     ],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-build"]
+    "examples": ["/docs/examples/gate-build"]
   },
   {
     "name": "staticFeatures",
@@ -20061,18 +20061,18 @@
       "@throws {",
       "@link FeaturesError} for the same reasons as {@link staticDefines}."
     ],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-build"]
+    "examples": ["/docs/examples/gate-build"]
   },
   {
     "name": "StaticFeaturesPlugin",
     "description": "The plugin {@link staticFeatures} returns, typed structurally so this package needs no `vite`.",
     "signature": "export interface StaticFeaturesPlugin {\n    readonly name: 'joinbud-static-features';\n    config(): {\n        define: Record<string, string>;\n    };\n    readonly generateBundle: {\n        readonly order: 'post';\n        handler(options: unknown, bundle: StaticBundle): void;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20114,7 +20114,7 @@
     "description": "Values fixed by a build. Only Boolean and variant features select between implementations, so\nonly they can be fixed here.",
     "signature": "export type StaticValues<D extends FeatureMap = FeatureMap> = {\n    readonly [K in KeysOfKind<D, 'boolean' | 'variant'>]?: FeatureValue<D[K]>;\n};",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features/build",
+    "packageName": "@joinbud/gate/build",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -20243,7 +20243,7 @@
     "description": "A feature that carries text.",
     "signature": "export interface StringFeature extends FeatureBase {\n    readonly kind: 'string';\n    readonly default: string;\n    readonly safeDefault: string;\n    readonly schema?: Omit<StringSchema, 'type'>;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20381,7 +20381,7 @@
     "description": "Accepts text.",
     "signature": "export interface StringSchema {\n    readonly type: 'string';\n    readonly enum?: readonly string[];\n    readonly maxBytes?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20672,7 +20672,7 @@
     "description": "Complete configuration of one tenant at one revision.",
     "signature": "export interface TenantConfig extends ConfigEnvelope {\n    readonly tenantId: string;\n    readonly features: {\n        readonly [key: string]: TenantPolicy;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20737,14 +20737,14 @@
         "notes": []
       }
     ],
-    "examples": ["/docs/examples/features-hydration"]
+    "examples": ["/docs/examples/gate-hydration"]
   },
   {
     "name": "TenantPolicy",
     "description": "What a tenant decided about one feature.",
     "signature": "export interface TenantPolicy {\n    readonly deny?: boolean;\n    readonly assign?: JsonValue;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20768,7 +20768,7 @@
     "description": "An isolated engine with one scope.",
     "signature": "export interface TestFeatures<D extends FeatureMap = FeatureMap> {\n    readonly engine: Features<D>;\n    readonly scope: FeatureScope<D>;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features/testing",
+    "packageName": "@joinbud/gate/testing",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20792,7 +20792,7 @@
     "description": "Settings of {@link createTestFeatures}.",
     "signature": "export interface TestOptions<D extends FeatureMap = FeatureMap> {\n    readonly values?: {\n        readonly [K in keyof D]?: FeatureValue<D[K]>;\n    };\n    readonly context?: Partial<Omit<EvaluationContext, 'environment'>>;\n}",
     "notes": ["@typeParam D - Feature definitions."],
-    "packageName": "@joinbud/features/testing",
+    "packageName": "@joinbud/gate/testing",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20858,7 +20858,7 @@
     "description": "Half-open time window: `startMs <= now < endMs`.",
     "signature": "export interface TimeWindow {\n    readonly startMs?: number;\n    readonly endMs?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -20955,7 +20955,7 @@
       "/docs/examples/di-testing",
       "/docs/examples/di-tokens",
       "/docs/examples/di-without-decorators",
-      "/docs/examples/features-di",
+      "/docs/examples/gate-di",
       "/docs/examples/rendering-request-scopes",
       "/docs/examples/rendering-server-safe",
       "/docs/examples/route-server",
@@ -21196,7 +21196,7 @@
     "description": "One step of a diagnostic trace.",
     "signature": "export interface TraceStep {\n    readonly stage: 'bootstrap' | 'expiry' | 'kill-switch' | 'window' | 'eligibility' | 'entitlement' | 'tenant' | 'capabilities' | 'preference' | 'rule' | 'rollout' | 'candidate' | 'variant' | 'prerequisite' | 'group';\n    readonly outcome: 'pass' | 'deny' | 'match' | 'miss' | 'unknown' | 'ignored';\n    readonly id?: string;\n    readonly bucket?: number;\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -21237,11 +21237,11 @@
       "@param report - Receives each different value, reason and rule of a feature once.",
       "@returns A function that records one use. It never throws because of `report`."
     ],
-    "packageName": "@joinbud/features/orchestration",
+    "packageName": "@joinbud/gate/orchestration",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-orchestration"]
+    "examples": ["/docs/examples/gate-orchestration"]
   },
   {
     "name": "transaction",
@@ -22099,11 +22099,11 @@
       "@param input - Untrusted configuration.",
       "@returns A frozen copy, or every problem found."
     ],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-configuration"]
+    "examples": ["/docs/examples/gate-configuration"]
   },
   {
     "name": "validateManifest",
@@ -22113,11 +22113,11 @@
       "@param input - Untrusted manifest.",
       "@returns A frozen manifest, or every problem found."
     ],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-configuration"]
+    "examples": ["/docs/examples/gate-configuration"]
   },
   {
     "name": "validateTenantConfig",
@@ -22128,11 +22128,11 @@
       "@param input - Untrusted configuration.",
       "@returns A frozen copy, or every problem found."
     ],
-    "packageName": "@joinbud/features/schema",
+    "packageName": "@joinbud/gate/schema",
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/features-tenants"]
+    "examples": ["/docs/examples/gate-tenants"]
   },
   {
     "name": "validateWith",
@@ -22160,7 +22160,7 @@
     "description": "Outcome of validating untrusted input.",
     "signature": "export type Validation<T> = {\n    readonly ok: true;\n    readonly value: T;\n} | {\n    readonly ok: false;\n    readonly issues: readonly Issue[];\n};",
     "notes": ["@typeParam T - Validated type."],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -22217,7 +22217,7 @@
     "description": "Portable description of a typed value.",
     "signature": "export type ValueSchema = BooleanSchema | StringSchema | NumberSchema | ArraySchema | ObjectSchema;",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": false,
     "runtimeEntry": false,
     "members": [],
@@ -22280,7 +22280,7 @@
     "description": "A feature that selects one of several named implementations.",
     "signature": "export interface VariantFeature extends FeatureBase {\n    readonly kind: 'variant';\n    readonly variants: readonly string[];\n    readonly default: string;\n    readonly safeDefault: string;\n    readonly variantMetadata?: {\n        readonly [variant: string]: VariantMetadata;\n    };\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
@@ -22412,7 +22412,7 @@
     "description": "Facts about one variant.",
     "signature": "export interface VariantMetadata {\n    readonly deprecated?: boolean;\n    readonly requiredCapabilities?: readonly string[];\n}",
     "notes": [],
-    "packageName": "@joinbud/features",
+    "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [

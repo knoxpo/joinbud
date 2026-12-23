@@ -1,0 +1,58 @@
+{
+  "name": "@joinbud/gate-joinbud",
+  "version": "0.4.0",
+  "description": "JoinBud Router guards and DI providers driven by @joinbud/gate.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/knoxpo/joinbud.git",
+    "directory": "packages/gate/joinbud"
+  },
+  "homepage": "https://github.com/knoxpo/joinbud#readme",
+  "bugs": "https://github.com/knoxpo/joinbud/issues",
+  "keywords": [
+    "feature-flags",
+    "joinbud"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./router": {
+      "types": "./dist/router.d.ts",
+      "import": "./dist/router.js"
+    },
+    "./di": {
+      "types": "./dist/di.d.ts",
+      "import": "./dist/di.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
+  },
+  "peerDependencies": {
+    "@joinbud/di": "workspace:*",
+    "@joinbud/gate": "workspace:*",
+    "@joinbud/router": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@joinbud/router": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@joinbud/di": "workspace:*",
+    "@joinbud/gate": "workspace:*",
+    "@joinbud/router": "workspace:*"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
