@@ -106,12 +106,12 @@ export function Features() {
         <Nothing icon={<ToggleLeftIcon />} title="No features">
           <p>
             {tenant === undefined
-              ? 'There are no features yet. Define one here, or import the definitions from your code.'
-              : 'No feature gives tenants a choice. Allow it in the definition of a feature.'}
+              ? 'There are no features yet. Create one here, or import the ones of your code in the settings of the project.'
+              : 'No feature gives tenants a choice. Allow it where the feature is described.'}
           </p>
           {defines && (
-            <RouterLink href={`/p/${encodeURIComponent(project)}/definitions`}>
-              Definitions
+            <RouterLink href={`/p/${encodeURIComponent(project)}/features`}>
+              Features of {project}
             </RouterLink>
           )}
         </Nothing>

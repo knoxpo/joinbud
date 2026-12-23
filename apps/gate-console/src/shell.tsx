@@ -25,7 +25,6 @@ import {
   SidebarTrigger,
 } from '@joinbud/ui/sidebar';
 import {
-  BracesIcon,
   Building2Icon,
   ChartColumnIcon,
   ChevronLeftIcon,
@@ -35,7 +34,9 @@ import {
   LayersIcon,
   LayoutGridIcon,
   ScrollTextIcon,
+  SettingsIcon,
   ShieldCheckIcon,
+  TagIcon,
   ToggleLeftIcon,
   UsersIcon,
 } from 'lucide-react';
@@ -103,14 +104,20 @@ function ProjectLinks({ project, page }: { project: string; page: string }) {
       <Item href={href('')} icon={<ChartColumnIcon />}>
         Overview
       </Item>
-      <Item href={href('/definitions')} icon={<BracesIcon />} within={page === 'definition'}>
-        Definitions
+      <Item href={href('/features')} icon={<ToggleLeftIcon />} within={page === 'definition'}>
+        Features
+      </Item>
+      <Item href={href('/attributes')} icon={<TagIcon />}>
+        Attributes
       </Item>
       <Item href={href('/environments')} icon={<LayersIcon />}>
         Environments
       </Item>
       <Item href={href('/tenants')} icon={<Building2Icon />} within={page === 'tenant'}>
         Tenants
+      </Item>
+      <Item href={href('/settings')} icon={<SettingsIcon />}>
+        Settings
       </Item>
     </SidebarMenu>
   );
@@ -125,7 +132,7 @@ function above({ page, project = '', environment, tenant }: Place): [href: strin
     if (page === 'draft') return [scopeHref(scope, 'drafts'), 'drafts'];
     return listOf(project, tenant);
   }
-  if (page === 'definition') return [projectHref(project, '/definitions'), 'definitions'];
+  if (page === 'definition') return [projectHref(project, '/features'), 'features'];
   if (page === 'tenant') return [tenants, 'tenants'];
   return project && page !== 'project' ? [projectHref(project), project] : ['/', 'all projects'];
 }
@@ -216,8 +223,10 @@ const names: Readonly<Record<string, string>> = {
   environments: 'Environments',
   tenants: 'Tenants',
   tenant: 'Tenants',
-  definitions: 'Definitions',
-  definition: 'Definitions',
+  definitions: 'Features',
+  definition: 'Features',
+  attributes: 'Attributes',
+  settings: 'Settings',
   features: 'Features',
   feature: 'Features',
   drafts: 'Drafts',

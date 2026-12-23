@@ -154,9 +154,27 @@ An administrator adds people and sends each of them a link, with which they choo
 | `tenant-admin`       | Everything above, in one tenant                 |
 | `organization-admin` | Everything above, and change the definitions    |
 
-Without a role somebody sees nothing. Whoever creates a project gets `organization-admin` in it. Nobody can approve a draft they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Environments** of the project.
+Without a role somebody sees nothing, except projects that are open. Whoever creates a project owns it and gets `organization-admin` in it. Nobody can approve a draft they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Settings** of the project.
 
 A role for a project does not reach into its tenants, unless you choose all tenants when you give it.
+
+### Settings of a project
+
+The page **Settings** has what belongs to the project as a whole:
+
+- **Owner** is the person to ask about the project. It gives no rights.
+- **Who can see it** is by default only people with a role. You can open the project to everybody who can sign in. They read it like a viewer, but not its tenants. Nobody sees it without an account, and API keys get nothing from it.
+- **Reviews** sets how many people approve a draft in each environment.
+- **Import and compare** takes the features and attributes of your code as JSON, from a file or pasted. It shows what is new, changed or removed before you replace anything.
+- **Export** copies or downloads them. Published rules are not part of it.
+
+Only administrators change the owner, who can see the project, and the reviews. An `organization-admin` of the project can import.
+
+### See where an attribute is used
+
+An attribute is a fact about a user, such as `plan` or `country`. Your application [passes it](targeting.md) when it decides a feature, and rules compare it: `reports.export` is on if `plan` is `pro`. The server knows the names and types, so that it can check rules, but not the values of your users.
+
+The page **Attributes** lists them, each with the published rules that use it. You see only environments that you may read.
 
 ### Open it to your team
 
@@ -184,7 +202,7 @@ joinbud gate reset-password ann --data /var/lib/gate/gate.db
 
 `backup` copies the database while the server runs. To restore, stop the server and start it with the copy. Then follow [the steps after a restore](#back-up-and-restore). `reset-password` prints a link with which an administrator gets back in. Both need access to the file.
 
-The page **Audit log** checks the hashes of the log. **Journal** lists what administrators did: people, roles, keys, projects and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
+The page **Audit log** checks the hashes of the log. **Journal** lists what administrators did: people, roles, keys, and projects with their settings and definitions. **History** shows how many applications have the newest revision, if they [report it](control-plane.md#propagation).
 
 ### Limits of the server
 

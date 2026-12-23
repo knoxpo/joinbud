@@ -14,6 +14,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Account, Entrance, SignIn, UseLink } from './access.tsx';
 import { Session } from './api.ts';
+import { Attributes } from './attributes.tsx';
 import { DraftPage, Drafts } from './drafts.tsx';
 import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
@@ -22,8 +23,9 @@ import { Problem } from './kit.tsx';
 import { provideNavigation } from './navigate.ts';
 import { ProjectPage, TenantPage } from './overview.tsx';
 import { Journal, Keys, People } from './people.tsx';
-import { DefinitionPage, Definitions, Environments, Home, Tenants } from './project.tsx';
+import { DefinitionPage, Environments, Home, ProjectFeatures, Tenants } from './project.tsx';
 import { Scoped, scoped } from './scope.tsx';
+import { ProjectSettings } from './settings.tsx';
 import { Shell } from './shell.tsx';
 
 const NotFound = () => <PageHeader description="This page does not exist.">Not found</PageHeader>;
@@ -43,8 +45,10 @@ const routes = defineRoutes([
       { id: 'environments', path: 'p/:project/environments', component: Environments },
       { id: 'tenants', path: 'p/:project/tenants', component: Tenants },
       { id: 'tenant', path: 'p/:project/tenants/:tenant', component: TenantPage },
-      { id: 'definitions', path: 'p/:project/definitions', component: Definitions },
-      { id: 'definition', path: 'p/:project/definitions/:feature', component: DefinitionPage },
+      { id: 'definitions', path: 'p/:project/features', component: ProjectFeatures },
+      { id: 'definition', path: 'p/:project/features/:feature', component: DefinitionPage },
+      { id: 'attributes', path: 'p/:project/attributes', component: Attributes },
+      { id: 'settings', path: 'p/:project/settings', component: ProjectSettings },
       {
         id: 'scope',
         path: 'p/:project/e/:environment',

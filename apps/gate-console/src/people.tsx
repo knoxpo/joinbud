@@ -45,10 +45,14 @@ import { InputError, time } from './policy.ts';
 import { roleNames, sayAction } from './words.ts';
 
 const text = () => field<string>();
-const sayGrant = ({ project, environment, tenant, role }: Grant) =>
-  `${roleNames[role]?.split(':')[0] ?? role} in ${project}, ${environment || 'all environments'}${
+const placeOf = ({ environment, tenant }: Grant) =>
+  `${environment || 'all environments'}${
     tenant === '*' ? ' and all tenants' : tenant && `, tenant ${tenant}`
   }`;
+const roleOf = ({ role }: Grant) => roleNames[role]?.split(':')[0] ?? role;
+/** A role, where the project is known. */
+export const sayRole = (grant: Grant) => `${roleOf(grant)} in ${placeOf(grant)}`;
+const sayGrant = (grant: Grant) => `${roleOf(grant)} in ${grant.project}, ${placeOf(grant)}`;
 
 const grantStructure = group({
   project: text(),
@@ -481,7 +485,7 @@ export function Journal() {
   const { busy, error, run } = useAction();
   return (
     <>
-      <PageHeader description="Accounts, roles, keys, projects and definitions. Changes of rules are in the audit log of each environment.">
+      <PageHeader description="Accounts, roles, keys and projects, with their features and attributes. Changes of rules are in the audit log of each environment.">
         Journal of the server
       </PageHeader>
       <Show loaded={loaded}>

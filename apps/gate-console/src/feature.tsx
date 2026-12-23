@@ -466,7 +466,7 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
               <SelectField
                 node={fields.lifecycle}
                 label="Stage"
-                options={[['', 'As in the definition'], ...stages]}
+                options={[['', 'As stated for the feature'], ...stages]}
                 hint="Only a description. It changes no decision."
               />
             </FieldGroup>
@@ -632,7 +632,7 @@ export function Feature() {
   if (!definition)
     return (
       <>
-        <PageHeader description="This feature has no definition.">{feature}</PageHeader>
+        <PageHeader description="This feature does not exist.">{feature}</PageHeader>
         {Object.hasOwn(kills, feature) && <KillSwitch feature={feature} />}
       </>
     );
@@ -654,10 +654,10 @@ export function Feature() {
           defines && (
             <RouterLink
               className={buttonVariants({ variant: 'outline' })}
-              href={`/p/${encodeURIComponent(project)}/definitions/${encodeURIComponent(feature)}`}
+              href={`/p/${encodeURIComponent(project)}/features/${encodeURIComponent(feature)}`}
             >
               <PencilIcon />
-              Edit definition
+              Edit feature
             </RouterLink>
           )
         }

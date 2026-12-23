@@ -30,7 +30,7 @@ function useTargets({ project, environment, tenant }: Place): readonly Target[] 
         name,
         `Feature in ${environment ?? project}`,
         environment === undefined
-          ? projectHref(project ?? '', `/definitions/${encodeURIComponent(name)}`)
+          ? projectHref(project ?? '', `/features/${encodeURIComponent(name)}`)
           : scopeHref(
               { project: project ?? '', environment, tenant },
               `features/${encodeURIComponent(name)}`,
@@ -46,7 +46,7 @@ function useTargets({ project, environment, tenant }: Place): readonly Target[] 
           scopeHref({ project: name, environment: one.name }),
         ],
       ),
-      ...['Definitions', 'Environments', 'Tenants'].map(
+      ...['Features', 'Attributes', 'Environments', 'Tenants', 'Settings'].map(
         (page): Target => [page, `Project ${name}`, projectHref(name, `/${page.toLowerCase()}`)],
       ),
     ]),

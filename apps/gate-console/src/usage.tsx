@@ -142,7 +142,7 @@ export function Usage({
                     name: (
                       <RouterLink
                         className={nameLink}
-                        href={projectHref(project, `/definitions/${encodeURIComponent(key)}`)}
+                        href={projectHref(project, `/features/${encodeURIComponent(key)}`)}
                       >
                         {key}
                       </RouterLink>

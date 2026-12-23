@@ -19,6 +19,10 @@ export interface Project {
   readonly name: string;
   readonly environments: readonly Environment[];
   readonly tenants: readonly string[];
+  /** Whom to ask about it. */
+  readonly owner: string | null;
+  /** Whether everybody with an account may read it. */
+  readonly open: boolean;
   /** Whether this person may change the definitions. */
   readonly defines: boolean;
 }

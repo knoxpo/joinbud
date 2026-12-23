@@ -2,7 +2,7 @@
 // that a sample application follows. Run with `bun run --cwd apps/gate-console test:browser`,
 // after building the packages. GATE_SCREENSHOTS names a folder for pictures of every page.
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type BrowserContext, chromium, type Locator, type Page } from 'playwright-core';
@@ -211,18 +211,20 @@ try {
   await tenant.getByRole('button', { name: 'Add tenant' }).click();
   await tenant.waitFor({ state: 'detached' });
   await main(ann).getByRole('link', { name: 'acme' }).waitFor();
-  await link(ann, 'Definitions').click();
+  await link(ann, 'Attributes').click();
+  await title(ann, 'Attributes');
   const attribute = await panel(ann, 'Add attribute');
   await attribute.getByLabel('Name', { exact: true }).fill('plan');
   await attribute.getByRole('button', { name: 'Add attribute' }).click();
   await attribute.waitFor({ state: 'detached' });
   await button(ann, 'Remove plan').waitFor();
-  await look(ann, 'definitions');
   const fonts = await ann.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts].map(({ family, status }) => `${family}: ${status}`);
   });
   assert.deepEqual(fonts.sort(), ['Geist Mono: loaded', 'Geist: loaded']);
+  await link(ann, 'Features').click();
+  await title(ann, 'Features');
   await panel(ann, 'New feature');
   await ann.getByRole('radio', { name: 'Variants' }).check();
   await ann.getByLabel('Variants, separated by commas').waitFor();
@@ -237,6 +239,7 @@ try {
   await look(ann, 'new-feature');
   await button(ann, 'Create feature').click();
   await link(ann, 'checkout.express').waitFor();
+  await look(ann, 'project-features');
 
   // A key, and the sample application with it.
   await link(ann, 'API keys').click();
@@ -397,17 +400,43 @@ try {
   await main(ann).getByRole('link', { name: 'production' }).click();
   await title(ann, 'Features in acme');
   await sidebar(ann).getByRole('link', { name: 'Back to acme' }).click();
-  await sidebar(ann).getByRole('link', { name: 'Definitions' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Settings' }).click();
+  await title(ann, 'Settings');
   const definitions = JSON.parse(
     await ann.getByRole('textbox', { name: 'Definitions', exact: true }).inputValue(),
   );
   definitions.features['search.new'] = { kind: 'boolean', default: false, safeDefault: false };
+  definitions.attributes.country = 'string';
   await ann.getByLabel('Definitions as JSON').fill(JSON.stringify(definitions));
   await button(ann, 'Compare').click();
   await ann.getByRole('heading', { name: 'search.new is new' }).waitFor();
+  await ann.getByRole('heading', { name: 'Attribute country is new' }).waitFor();
   await look(ann, 'import');
-  await button(ann, 'Replace the definitions').click();
+  await button(ann, 'Replace features and attributes').click();
+  await ann.getByRole('heading', { name: 'search.new is new' }).waitFor({ state: 'detached' });
+  const file = ann.waitForEvent('download');
+  await button(ann, 'Download').click();
+  assert.deepEqual(
+    JSON.parse(await readFile(await (await file).path(), 'utf8')),
+    definitions,
+    'the file has what was imported',
+  );
+  // An owner, and everybody with an account may look.
+  await choose(ann, 'Owner', 'ben');
+  await choose(ann, 'Who can see it', 'Everybody who can sign in, to read');
+  await button(ann, 'Save settings').click();
+  await ann.getByText('Saved.').waitFor();
+  await look(ann, 'settings');
+  await sidebar(ann).getByRole('link', { name: 'Features' }).click();
   await link(ann, 'search.new').waitFor();
+  // Ben is a reviewer, who reads the features and cannot change them.
+  await ben.goto(ann.url());
+  await link(ben, 'search.new').click();
+  await ben.getByText('You can read this.').waitFor();
+  assert(await button(ben, 'Save feature').isDisabled(), 'readers do not save');
+  await sidebar(ben).getByRole('link', { name: 'Settings' }).click();
+  await ben.getByText('Everybody who can sign in, to read').waitFor();
+  assert.equal(await button(ben, 'Save settings').count(), 0);
   const drafts: string[] = [];
   for (const feature of ['checkout.express', 'search.new']) {
     await scopePage(ann, 'development');
@@ -479,6 +508,25 @@ try {
   await look(ann, 'overview');
   await choose(ann, 'Environment', 'development', main(ann));
   await ann.getByText('No use was counted in this period.').waitFor();
+  await scopePage(ann, 'development');
+
+  // The page of the attributes names the published rules that use them.
+  await link(ann, 'search.new').click();
+  await choose(ann, 'Who gets what', /^Rules decide/);
+  await button(ann, 'Add rule').click();
+  await button(ann, 'Add condition').first().click();
+  await choose(ann, 'Attribute', 'plan');
+  await ann.getByRole('textbox', { name: 'Value', exact: true }).fill('pro');
+  await look(ann, 'condition');
+  await button(ann, 'Save as a draft').click();
+  await decide(ann, 'Publish', 'Only for pro');
+  await title(ann, 'History of development');
+  await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Attributes' }).click();
+  await ann.getByRole('list', { name: 'Rules that use plan' }).waitFor();
+  await look(ann, 'attributes');
+  await link(ann, 'search.new in development').click();
+  await title(ann, 'search.new');
   await scopePage(ann, 'development');
 
   // The logs.

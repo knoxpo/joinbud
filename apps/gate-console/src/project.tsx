@@ -2,7 +2,6 @@
 
 import { array, field, form, group } from '@joinbud/forms';
 import type { FeatureDefinition, FeatureManifest } from '@joinbud/gate';
-import { parseManifest } from '@joinbud/gate/schema';
 import { useInject, useSignalValue } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
@@ -20,18 +19,15 @@ import {
   TextField,
 } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
+import { FieldGrid, List, ListItem, Muted, PageHeader, RowIcon, Section } from '@joinbud/ui/page';
 import {
-  Actions,
-  CopyField,
-  FieldGrid,
-  List,
-  ListItem,
-  Muted,
-  PageHeader,
-  RowIcon,
-  Section,
-} from '@joinbud/ui/page';
-import { Building2Icon, FolderIcon, LayersIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+  Building2Icon,
+  FolderIcon,
+  LayersIcon,
+  PlusIcon,
+  ToggleLeftIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { type Loaded, Projects, Session, useLoad } from './api.ts';
 import { own, stages } from './feature.tsx';
@@ -39,7 +35,6 @@ import { KindIcon, kinds } from './features.tsx';
 import {
   Ask,
   Create,
-  Difference,
   Form,
   Nothing,
   nameLink,
@@ -47,7 +42,6 @@ import {
   Problem,
   reading,
   Show,
-  useAction,
   useForm,
 } from './kit.tsx';
 import { navigate } from './navigate.ts';
@@ -267,16 +261,63 @@ function NewTenant({ project, reload }: { project: string; reload: () => Promise
 }
 
 /** The project of the address, for the pages that list its parts. */
-function useProject() {
+export function useProject() {
   const name = useRoute().match.params.project ?? '';
   const loaded = useProjects();
   const admin = useSignalValue(useInject(Session).user)?.admin;
   return { name, loaded, admin, project: loaded.value?.projects.find((one) => one.name === name) };
 }
-const noProject = <p>This project does not exist, or you have no role in it.</p>;
+export const noProject = <p>This project does not exist, or you have no role in it.</p>;
+
+/** Changes how many people have to approve what is published in an environment. */
+export function Approvals({
+  project,
+  environment,
+  approvals,
+  reload,
+}: {
+  project: string;
+  environment: string;
+  approvals: number;
+  reload: () => Promise<void>;
+}) {
+  const session = useInject(Session);
+  return (
+    <Ask
+      label={`Change ${environment}`}
+      title={`Approvals in ${environment}`}
+      reason={null}
+      tone="outline"
+      extra={
+        <LabelledField id="approvals" label="Approvals before publishing">
+          <Input
+            id="approvals"
+            name="approvals"
+            type="number"
+            min={0}
+            max={20}
+            required
+            defaultValue={approvals}
+          />
+        </LabelledField>
+      }
+      act={async (_, data) => {
+        const count = readApprovals(String(data.get('approvals')), []);
+        const path = `/admin/projects/${encodeURIComponent(project)}/environments/${encodeURIComponent(environment)}`;
+        await session.send('PUT', path, { approvals: count });
+        await reload();
+      }}
+    >
+      <p>With 0, everybody who may publish can do so without a review.</p>
+    </Ask>
+  );
+}
+export const sayApprovals = (approvals: number) =>
+  approvals === 0
+    ? 'Authors publish alone'
+    : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`;
 
 export function Environments() {
-  const session = useInject(Session);
   const { name, loaded, admin, project } = useProject();
   return (
     <>
@@ -312,40 +353,12 @@ export function Environments() {
                       >
                         {environment}
                       </RouterLink>
-                      <Muted>
-                        {approvals === 0
-                          ? 'Authors publish alone'
-                          : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`}
-                      </Muted>
+                      <Muted>{sayApprovals(approvals)}</Muted>
                     </div>
                     {admin && (
-                      <Ask
-                        label={`Change ${environment}`}
-                        title={`Approvals in ${environment}`}
-                        reason={null}
-                        tone="outline"
-                        extra={
-                          <LabelledField id="approvals" label="Approvals before publishing">
-                            <Input
-                              id="approvals"
-                              name="approvals"
-                              type="number"
-                              min={0}
-                              max={20}
-                              required
-                              defaultValue={approvals}
-                            />
-                          </LabelledField>
-                        }
-                        act={async (_, data) => {
-                          const count = readApprovals(String(data.get('approvals')), []);
-                          const path = `/admin/projects/${encodeURIComponent(name)}/environments/${encodeURIComponent(environment)}`;
-                          await session.send('PUT', path, { approvals: count });
-                          await loaded.reload();
-                        }}
-                      >
-                        <p>With 0, everybody who may publish can do so without a review.</p>
-                      </Ask>
+                      <Approvals
+                        {...{ project: name, environment, approvals, reload: loaded.reload }}
+                      />
                     )}
                   </ListItem>
                 ))}
@@ -408,11 +421,11 @@ export function Tenants() {
   );
 }
 
-interface Stored {
+export interface Stored {
   readonly definitions: FeatureManifest;
   readonly digest: string;
 }
-function useDefinitions(project: string) {
+export function useDefinitions(project: string) {
   const session = useInject(Session);
   const path = `/admin/projects/${encodeURIComponent(project)}/definitions`;
   const loaded = useLoad(path, () => session.send<Stored>('GET', path));
@@ -423,222 +436,41 @@ function useDefinitions(project: string) {
   return { loaded, save };
 }
 
-const Warning = () => (
+export const Warning = () => (
   <Muted>
     An application refuses rules for features that its own build does not know, and keeps its last
     configuration. Release the application with a new feature before you publish rules for it.
   </Muted>
 );
 
-const lines = (value: object) => JSON.stringify(value, null, 1).split('\n');
-
-function Import({
-  stored: { definitions, digest },
-  save,
-}: {
-  stored: Stored;
-  save: (definitions: FeatureManifest, digest: string) => Promise<void>;
-}) {
-  const [next, setNext] = useState<FeatureManifest>();
-  const { error, run, busy } = useAction();
-  const model = useForm(() =>
-    form({
-      structure: group({ json: text() }),
-      initialValue: () => ({ json: '' }),
-      mode: 'submit',
-      schema: reading(({ json }: { json: string }) => {
-        const parsed = parseManifest(json);
-        if (parsed.ok) return parsed.value;
-        const [{ path, code }] = parsed.issues;
-        throw new InputError(
-          ['json'],
-          `These are not valid definitions: ${path || 'document'}, ${code}.`,
-        );
-      }),
-    }),
-  );
-  const names = next
-    ? [...new Set([...Object.keys(definitions.features), ...Object.keys(next.features)])].sort()
-    : [];
-  const changed = names.filter(
-    (name) =>
-      JSON.stringify(own(definitions.features, name)) !==
-      JSON.stringify(next && own(next.features, name)),
-  );
-  return (
-    <Section
-      title="Import from code"
-      hint="Replaces all definitions with the ones of your application. The command joinbud gate generate prints them."
-    >
-      <Form model={model} submit="Compare" save={async (value) => setNext(value)}>
-        <LabelledField id="file" label="File">
-          <Input
-            id="file"
-            type="file"
-            accept=".json,application/json"
-            onChange={async (event) => {
-              const file = event.target.files?.[0];
-              if (file) model.fields.json.setValue(await file.text(), { source: 'user' });
-            }}
-          />
-        </LabelledField>
-        <AreaField node={model.fields.json} label="Definitions as JSON" rows={6} />
-      </Form>
-      {next && (
-        <div role="status" className="flex flex-col gap-4">
-          {changed.length === 0 && <p>The features are the same.</p>}
-          <List className="empty:hidden">
-            {changed.map((name) => {
-              const [old, now] = [own(definitions.features, name), own(next.features, name)];
-              return (
-                <ListItem key={name}>
-                  <h3 className="text-sm font-medium">
-                    {name} {!old ? 'is new' : !now ? 'is removed' : 'changes'}
-                  </h3>
-                  {old && now && <Difference before={lines(old)} after={lines(now)} />}
-                </ListItem>
-              );
-            })}
-          </List>
-          <Warning />
-          <Problem error={error} />
-          <Actions>
-            <Button
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await save(next, digest);
-                  setNext(undefined);
-                  model.reset();
-                })
-              }
-            >
-              Replace the definitions
-            </Button>
-            <Button variant="outline" onClick={() => setNext(undefined)}>
-              Cancel
-            </Button>
-          </Actions>
-        </div>
-      )}
-    </Section>
-  );
-}
-
-interface EditStored {
-  readonly stored: Stored;
-  readonly save: (definitions: FeatureManifest, digest: string) => Promise<void>;
-}
-
-function NewAttribute({ stored: { definitions, digest }, save }: EditStored) {
-  const model = useForm(() =>
-    form({
-      structure: group({ name: text(), type: text() }),
-      initialValue: () => ({ name: '', type: 'string' }),
-      mode: 'submit',
-      schema: reading((input: { name: string; type: string }) => {
-        need(input, 'name');
-        if (Object.hasOwn(definitions.attributes, input.name))
-          throw new InputError(['name'], 'This attribute exists.');
-        return input;
-      }),
-    }),
-  );
-  return (
-    <Form
-      model={model}
-      submit="Add attribute"
-      save={({ name, type }) =>
-        save(
-          {
-            ...definitions,
-            attributes: { ...definitions.attributes, [name]: type },
-          } as FeatureManifest,
-          digest,
-        )
-      }
-    >
-      <TextField node={model.fields.name} label="Name" />
-      <SelectField node={model.fields.type} label="Type" options={Object.entries(attributeTypes)} />
-    </Form>
-  );
-}
-
-function Attributes({ stored, save }: EditStored) {
-  const { definitions, digest } = stored;
-  return (
-    <Section
-      title="Attributes"
-      hint="What your application tells about a user, so that conditions can use it. User, visitor, tenant, environment, channel and capabilities always exist."
-      flush
-      actions={
-        <Create label="Add attribute">
-          <NewAttribute stored={stored} save={save} />
-        </Create>
-      }
-    >
-      {Object.keys(definitions.attributes).length === 0 && (
-        <Muted className="p-4">No attributes.</Muted>
-      )}
-      <List className="empty:hidden" aria-label="Attributes">
-        {Object.entries(definitions.attributes).map(([name, type]) => (
-          <ListItem key={name} className={row}>
-            <div>
-              <span className="text-sm font-medium">{name}</span>
-              <Muted>{attributeTypes[type]}</Muted>
-            </div>
-            <Ask
-              label={`Remove ${name}`}
-              title={`Remove ${name}`}
-              reason={null}
-              tone="destructive"
-              act={() => {
-                const { [name]: _, ...rest } = definitions.attributes;
-                return save({ ...definitions, attributes: rest }, digest);
-              }}
-            >
-              <p>This is refused while a published condition uses it.</p>
-            </Ask>
-          </ListItem>
-        ))}
-      </List>
-    </Section>
-  );
-}
-const attributeTypes: Readonly<Record<string, string>> = {
-  string: 'text',
-  number: 'number',
-  boolean: 'yes or no',
-  'string[]': 'list of texts',
-};
-
-export function Definitions() {
-  const name = useRoute().match.params.project ?? '';
-  const defines = useProjects().value?.projects.find((one) => one.name === name)?.defines;
-  const { loaded, save } = useDefinitions(name);
+/** What the code can ask for, whoever gets it. */
+export function ProjectFeatures() {
+  const { name, project } = useProject();
+  const { loaded } = useDefinitions(name);
   return (
     <>
-      <PageHeader actions={defines && <NewFeature project={name} done={loaded.reload} />}>
-        Definitions of {name}
+      <PageHeader
+        description="Everything your code can ask for. Each environment decides who gets it."
+        actions={project?.defines && <NewFeature project={name} done={loaded.reload} />}
+      >
+        Features
       </PageHeader>
       <Show loaded={loaded}>
-        {(stored) => (
-          <>
-            <Muted>
-              Identifier: <code>{stored.definitions.id}</code>
-            </Muted>
-            <Section title="Features" flush>
-              {Object.keys(stored.definitions.features).length === 0 && (
-                <Muted className="p-4">No features.</Muted>
-              )}
-              <List className="empty:hidden" aria-label="Definitions">
-                {Object.entries(stored.definitions.features).map(([key, { kind, description }]) => (
+        {({ definitions: { features } }) =>
+          Object.keys(features).length === 0 ? (
+            <Nothing icon={<ToggleLeftIcon />} title="No features">
+              <p>Create the first one here, or import the ones of your code in the settings.</p>
+            </Nothing>
+          ) : (
+            <Card className="py-0" data-flush>
+              <List aria-label="Features">
+                {Object.entries(features).map(([key, { kind, description }]) => (
                   <ListItem key={key} className={row}>
                     <KindIcon kind={kind} />
                     <div className="min-w-0 flex-1">
                       <RouterLink
                         className={nameLink}
-                        href={at(name, `definitions/${encodeURIComponent(key)}`)}
+                        href={at(name, `features/${encodeURIComponent(key)}`)}
                       >
                         {key}
                       </RouterLink>
@@ -648,21 +480,9 @@ export function Definitions() {
                   </ListItem>
                 ))}
               </List>
-            </Section>
-            {defines && (
-              <>
-                <Attributes stored={stored} save={save} />
-                <Import key={`import ${stored.digest}`} stored={stored} save={save} />
-              </>
-            )}
-            <Section
-              title="Use in code"
-              hint="The definitions as JSON, for example to load them where the application is built."
-            >
-              <CopyField label="Definitions" text={JSON.stringify(stored.definitions)} />
-            </Section>
-          </>
-        )}
+            </Card>
+          )
+        }
       </Show>
     </>
   );
@@ -853,7 +673,7 @@ function DefinitionEditor({
   return (
     <Form
       model={model}
-      submit={feature === undefined ? 'Create feature' : 'Save definition'}
+      submit={feature === undefined ? 'Create feature' : 'Save feature'}
       save={async ({ key, definition }) => {
         await save({ ...definitions, features: { ...features, [key]: definition } }, digest);
         await done();
@@ -997,6 +817,7 @@ function NewDefinition({ project, done }: { project: string; done: () => Promise
 
 export function DefinitionPage() {
   const { project = '', feature = '' } = useRoute().match.params;
+  const defines = useProject().project?.defines;
   const { loaded, save } = useDefinitions(project);
   return (
     <>
@@ -1004,38 +825,45 @@ export function DefinitionPage() {
       <Show loaded={loaded}>
         {(stored) =>
           !own(stored.definitions.features, feature) ? (
-            <p>This feature has no definition.</p>
+            <p>This feature does not exist.</p>
           ) : (
             <>
+              {!defines && (
+                <Muted>You can read this. Organization admins of the project can change it.</Muted>
+              )}
               <Card>
                 <CardContent>
-                  <DefinitionEditor
-                    key={stored.digest}
-                    feature={feature}
-                    stored={stored}
-                    save={save}
-                    done={() => navigate(at(project, 'definitions'))}
-                  />
+                  <fieldset disabled={!defines} className="min-w-0">
+                    <DefinitionEditor
+                      key={stored.digest}
+                      feature={feature}
+                      stored={stored}
+                      save={save}
+                      done={() => navigate(at(project, 'features'))}
+                    />
+                  </fieldset>
                 </CardContent>
               </Card>
-              <Section title="Remove">
-                <Ask
-                  label="Remove definition"
-                  title={`Remove ${feature}`}
-                  reason={null}
-                  tone="destructive"
-                  act={async () => {
-                    const { [feature]: _, ...features } = stored.definitions.features;
-                    await save({ ...stored.definitions, features }, stored.digest);
-                    await navigate(at(project, 'definitions'));
-                  }}
-                >
-                  <p>
-                    This is refused while published rules or kill switches use it. Remove the code
-                    that asks for the feature first.
-                  </p>
-                </Ask>
-              </Section>
+              {defines && (
+                <Section title="Remove">
+                  <Ask
+                    label="Remove feature"
+                    title={`Remove ${feature}`}
+                    reason={null}
+                    tone="destructive"
+                    act={async () => {
+                      const { [feature]: _, ...features } = stored.definitions.features;
+                      await save({ ...stored.definitions, features }, stored.digest);
+                      await navigate(at(project, 'features'));
+                    }}
+                  >
+                    <p>
+                      This is refused while published rules or kill switches use it. Remove the code
+                      that asks for the feature first.
+                    </p>
+                  </Ask>
+                </Section>
+              )}
             </>
           )
         }

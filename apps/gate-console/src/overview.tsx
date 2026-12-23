@@ -103,7 +103,7 @@ function ProjectOverview({ project }: { project: Project }) {
         const known = states.flatMap(([, state]) => (state ? [state] : []));
         const features = Object.keys(known[0]?.manifest.features ?? {});
         const figures = [
-          ['Features', features.length, '/definitions'],
+          ['Features', features.length, '/features'],
           ['Environments', environments.length, '/environments'],
           ['Tenants', tenants.length, '/tenants'],
         ] as const;
