@@ -7,9 +7,9 @@ import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
+import { DateTime, DateTimeField } from '@joinbud/ui/date-time';
 import { FieldGroup, FieldLegend, FieldSet } from '@joinbud/ui/field';
-import { AreaField, Choice, LabelledField, SelectField, TextField } from '@joinbud/ui/form-fields';
-import { Input } from '@joinbud/ui/input';
+import { AreaField, Choice, SelectField, TextField } from '@joinbud/ui/form-fields';
 import {
   Actions,
   Disclosure,
@@ -334,8 +334,8 @@ function RuleEditor({
         <Disclosure title="Time and assignment">
           <FieldGroup>
             <FieldGrid>
-              <TextField node={fields.start} label="From" type="datetime-local" />
-              <TextField node={fields.end} label="Until" type="datetime-local" />
+              <DateTimeField node={fields.start} label="From" />
+              <DateTimeField node={fields.end} label="Until" />
             </FieldGrid>
             {how !== 'value' && (
               <>
@@ -460,8 +460,8 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
                 legend="Needs an entitlement, so an application can offer an upgrade"
               />
               <FieldGrid>
-                <TextField node={fields.start} label="Available from" type="datetime-local" />
-                <TextField node={fields.end} label="Available until" type="datetime-local" />
+                <DateTimeField node={fields.start} label="Available from" />
+                <DateTimeField node={fields.end} label="Available until" />
               </FieldGrid>
               <SelectField
                 node={fields.lifecycle}
@@ -536,13 +536,7 @@ function KillSwitch({ feature }: { feature: string }) {
             label="Switch off now"
             title={`Switch off ${feature}`}
             tone="destructive"
-            extra={
-              tenant === undefined && (
-                <LabelledField id="until" label="Until (optional)">
-                  <Input id="until" name="until" type="datetime-local" />
-                </LabelledField>
-              )
-            }
+            extra={tenant === undefined && <DateTime name="until" label="Until (optional)" />}
             act={(reason, data) => act(true, reason, readTime(String(data.get('until') ?? ''), []))}
           >
             <p>

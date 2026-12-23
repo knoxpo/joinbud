@@ -1,4 +1,5 @@
 // Projects: their environments and tenants, and the definitions of their features.
+
 import { array, field, form, group } from '@joinbud/forms';
 import type { FeatureDefinition, FeatureManifest } from '@joinbud/gate';
 import { parseManifest } from '@joinbud/gate/schema';
@@ -7,6 +8,7 @@ import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
+import { DateTimeField } from '@joinbud/ui/date-time';
 import { FieldLegend, FieldSet } from '@joinbud/ui/field';
 import {
   AreaField,
@@ -908,7 +910,7 @@ function DefinitionEditor({
           label="Stage"
           options={[['', 'Not stated'], ...stages]}
         />
-        <TextField node={fields.review} label="Review on" type="datetime-local" />
+        <DateTimeField node={fields.review} label="Review on" />
       </FieldGrid>
       <FieldSet className="rounded-lg border p-4">
         <FieldLegend variant="label" className="float-left mb-0">

@@ -427,7 +427,15 @@ try {
   // Now, in the time zone of the page. The server looks for due publications every few seconds.
   await button(ann, 'Publish later').click();
   const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString();
-  await ann.getByLabel('When').fill(now.slice(0, 16));
+  // The calendar with the keyboard: today has the focus, and the hour can be typed.
+  await button(ann, 'When').press('Enter');
+  await ann.getByRole('gridcell', { selected: false }).first().waitFor();
+  await ann.waitForFunction(() => document.activeElement?.ariaLabel?.startsWith('Today'));
+  await ann.keyboard.press('Enter');
+  await ann.getByLabel('Time', { exact: true }).fill(now.slice(11, 16));
+  await snap(ann, 'calendar');
+  await button(ann, 'Done').click();
+  await ann.getByRole('button', { name: /^When: / }).waitFor();
   await ann.getByLabel('Reason').fill('Overnight');
   await ann.getByRole('dialog').getByRole('button', { name: 'Publish later' }).click();
   await ann.getByText('ann planned it for').waitFor();

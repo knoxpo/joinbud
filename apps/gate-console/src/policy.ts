@@ -101,7 +101,7 @@ function readShare(text: string, path: readonly (string | number)[]): number {
   throw new InputError(path, 'Enter a percentage from 0 to 100.');
 }
 
-/** A time for an input of type `datetime-local`, in the time zone of the browser. */
+/** A time as the date fields keep it, in the time zone of the browser. */
 export function timeText(ms: number | undefined): string {
   if (ms === undefined) return '';
   const date = new Date(ms);

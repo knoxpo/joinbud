@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card } from '@joinbud/ui/card';
+import { DateTime } from '@joinbud/ui/date-time';
 import { Choice, LabelledField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import {
@@ -420,11 +421,7 @@ function Review({ draft, reload }: { draft: Draft; reload: () => Promise<void> }
               <Ask
                 label="Publish later"
                 title="Publish later"
-                extra={
-                  <LabelledField id="at" label="When">
-                    <Input id="at" name="at" type="datetime-local" required />
-                  </LabelledField>
-                }
+                extra={<DateTime name="at" label="When" required />}
                 act={(reason, data) =>
                   acting(async () => {
                     const at = readTime(String(data.get('at')), []);
