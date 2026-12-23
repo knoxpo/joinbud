@@ -117,6 +117,7 @@
             "gate/server",
             "gate/self-hosting",
             "gate/segments",
+            "gate/identities",
             "gate/build"
           ]
         },

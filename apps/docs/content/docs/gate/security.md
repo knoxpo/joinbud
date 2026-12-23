@@ -99,6 +99,8 @@ See [Tenants](tenants.md).
 - `explain` names the context fields that were present, not their values. Its result can still allow conclusions about a person.
 - Rules that list people store those people in the configuration, in every revision, and in the audit log. The control plane deletes none of them. Prefer an attribute such as a group, which your host sets.
 - [Lists on the JoinBud Gate server](segments.md#what-is-stored) are kept outside of drafts and the audit log, and are deleted about a day after nothing uses them any more. Every server that loads the configuration has them.
+- [An override](identities.md#give-somebody-a-value) is a rule that lists people, with the same consequences.
+- The JoinBud Gate server can [keep the users it sees](identities.md#seen-users). That is off until an administrator switches it on for an environment. It deletes them after the days you choose.
 - Audit entries contain the identifiers of staff, their reasons and notes. Use opaque identifiers there too, and leave personal data out of the text.
 - Contexts sent to `simulate` reach your server. The control plane does not store them, but your request logs might.
 - A test that somebody [saves in the console](self-hosting.md#test-before-you-publish) stores the described person on that server, with every value. Use invented people.

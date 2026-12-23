@@ -144,15 +144,15 @@ setInterval(async () => {
 
 An administrator adds people and sends each of them a link, with which they choose a password. The link works once, for 72 hours. Administrators manage people, keys and projects. What somebody may do with rules depends on roles, for a project or one of its environments or tenants:
 
-| Role                 | May, besides reading                                                                    |
-| -------------------- | --------------------------------------------------------------------------------------- |
-| `viewer`             | Nothing                                                                                 |
-| `developer`          | Write and simulate change requests                                                      |
-| `reviewer`           | Simulate and approve change requests, read the audit log                                |
-| `release-operator`   | Publish, plan and roll back, change members of [lists](segments.md), read the audit log |
-| `emergency-operator` | Set and lift kill switches, read the audit log                                          |
-| `tenant-admin`       | Everything above, in one tenant                                                         |
-| `organization-admin` | Everything above, and change the definitions                                            |
+| Role                 | May, besides reading                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `viewer`             | Nothing                                                                                                            |
+| `developer`          | Write and simulate change requests, see and delete [seen users](identities.md#seen-users)                          |
+| `reviewer`           | Simulate and approve change requests, read the audit log                                                           |
+| `release-operator`   | Publish, plan and roll back, change members of [lists](segments.md), see and delete seen users, read the audit log |
+| `emergency-operator` | Set and lift kill switches, read the audit log                                                                     |
+| `tenant-admin`       | Everything above, in one tenant                                                                                    |
+| `organization-admin` | Everything above, and change the definitions                                                                       |
 
 Without a role somebody sees nothing, except projects that are open. Whoever creates a project owns it and gets `organization-admin` in it. Nobody can approve a change request they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Settings** of the project.
 
@@ -201,12 +201,13 @@ The console has a page for each part of the engine that decides about features. 
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Targeting**  | [Attributes](targeting.md) with the rules that use them, [capabilities](definitions.md#capabilities) with the features that need them, and all published rules in words                               |
 | **Segments**   | [Groups of people](segments.md) with a name, by rules or as a list. They are on the page of an environment unless the project shares them                                                             |
+| **Identities** | [One person](identities.md): what they get and why, and a value of their own. It is on the page of an environment                                                                                     |
 | **Labs**       | Features that [users choose for themselves](labs.md), who may choose, and a preview of the list for somebody you describe. Your application stores the choices, and does not send them to this server |
 | **Relations**  | Features that need others, and groups of which only one feature is active. It warns if an environment gives somebody a feature while another one that it needs is off for everyone                    |
 | **Visibility** | Where each feature is decided, what clients receive, and which uses are counted                                                                                                                       |
 | **Test**       | What every feature decides for somebody you describe, and why                                                                                                                                         |
 
-You see only environments that you may read. An attribute is a fact about a user, such as `plan`. The server knows its name and type, so that it can check rules, but not the values of your users.
+You see only environments that you may read. An attribute is a fact about a user, such as `plan`. The server knows its name and type, so that it can check rules, but not the values of your users, unless you let it [keep the users it sees](identities.md#seen-users).
 
 While you type a value, the console suggests the ones that your project already uses: in published rules, in the definitions of features and in saved tests. You can enter any other value too.
 

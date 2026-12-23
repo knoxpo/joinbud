@@ -68,17 +68,27 @@ Every request that is not a `GET` needs a JSON object as its body, even an empty
 
 [The JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) stores the members of [lists](segments.md) apart from drafts. The handler of this package does not have these routes.
 
-| Route                                                   | Permission | Body                             | Answer                          |
-| ------------------------------------------------------- | ---------- | -------------------------------- | ------------------------------- |
-| `POST lists`                                            | `draft`    | `members`                        | `hash` and `count`, for a draft |
-| `GET drafts/<id>/members/<name>`                        | `read`     |                                  | Members that a draft proposes   |
-| `GET segments/<name>/members`                           | `read`     |                                  | Members of now                  |
-| `POST segments/<name>/members`                          | `sync`     | `replace`, or `add` and `remove` | `count`, `added` and `removed`  |
-| `POST segments/<name>/amplitude`, `mixpanel`, `segment` | `sync`     | What that tool sends             | The tool's expected answer      |
+| Route                                                   | Permission | Body                             | Answer                                      |
+| ------------------------------------------------------- | ---------- | -------------------------------- | ------------------------------------------- |
+| `POST lists`                                            | `draft`    | `members`                        | `hash` and `count`, for a draft             |
+| `GET drafts/<id>/members/<name>`                        | `read`     |                                  | Proposed `members`, and those it `replaces` |
+| `GET segments/<name>/members`                           | `read`     |                                  | Members of now                              |
+| `POST segments/<name>/members`                          | `sync`     | `replace`, or `add` and `remove` | `count`, `added` and `removed`              |
+| `POST segments/<name>/amplitude`, `mixpanel`, `segment` | `sync`     | What that tool sends             | The tool's expected answer                  |
 
-A list in a draft is a segment with `identity` and without `members`. To propose its members, upload them, and name the answer in the draft: `"members": { "beta-testers": { "hash": "…", "count": 2 } }`. A hash is only valid in the environment it was uploaded to. Revisions name members in the same way, and `config` contains them in full.
+A list in a draft is a segment with `identity` and without `members`. To propose its members, upload them, and name the answer in the draft: `"members": { "beta-testers": { "hash": "…", "count": 2 } }`. A hash is only valid in the environment it was uploaded to. The answer has `replaces`, the hash of the list that these members replace. If that list changes before the publication, publishing answers with `conflict`, so that nobody who was removed comes back. You can send `replaces` yourself, with the hash of the list you worked with, and get the `conflict` at once if it is not the one of now. Revisions name members in the same way, and `config` contains them in full.
 
 In a project whose environments share their segments, these belong to the environment `*`. It has drafts, revisions and an audit log, and no features.
+
+### Seen users on the JoinBud Gate server
+
+| Route                    | Permission   | Body                                | Answer                           |
+| ------------------------ | ------------ | ----------------------------------- | -------------------------------- |
+| `POST identities`        | `identify`   | `identities`, a list of up to 1,000 | `kept`, how many                 |
+| `POST identities/search` | `identities` | Optional `find` and `skip`          | Up to 100, those seen last first |
+| `POST identities/forget` | `identities` | `id`, or `all: true`                | `forgotten`, how many            |
+
+Each of `identities` has an `id`, and can have a `tenantId` and `attributes`. See [Identities](identities.md#seen-users). Ids are never part of an address, because proxies log addresses.
 
 ## Errors
 
