@@ -26,7 +26,11 @@ test('a feature moves from new to removable', () => {
 });
 
 test('a table cannot smuggle in formulas or cells', () => {
-  expect(toCsv([['a', 'b,c', 'd"e', 'f\ng', 1, undefined]])).toBe('a,"b,c","d""e","f\ng",1,\r\n');
-  for (const text of ['=1+1', '+1', '-1', '@x', '\tx']) expect(toCsv([[text]])).toStartWith(`'`);
+  expect(toCsv([['a', 'b,c', 'd"e', 'f\ng', 1, undefined]])).toBe(
+    '"a","b,c","d""e","f\ng",1,""\r\n',
+  );
+  for (const text of ['=1+1', '+1', '-1', '@x', '\tx', ' =1'])
+    expect(toCsv([[text]])).toStartWith(`"'`);
+  expect(toCsv([['a;=1+1']])).toBe('"a;=1+1"\r\n');
   expect(toCsv([[-1]])).toBe('-1\r\n');
 });

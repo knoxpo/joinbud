@@ -61,16 +61,19 @@ function LifecycleOf({ project }: { project: Project }) {
                   .filter(([, state]) => !state)
                   .map(([environment]) => environment);
                 const reasons = new Map<string, Set<StaleReason>>();
-                for (const { newest } of seen)
-                  for (const found of staleFeatures(
-                    manifest,
-                    now,
-                    newest?.config as Parameters<typeof staleFeatures>[2],
-                  ))
-                    reasons.set(
-                      found.feature,
-                      new Set([...(reasons.get(found.feature) ?? []), ...found.reasons]),
-                    );
+                // One environment where everybody gets the same says nothing about the others.
+                const differs = new Set<string>();
+                for (const { newest } of seen) {
+                  const config = newest?.config as Parameters<typeof staleFeatures>[2];
+                  const found = new Map(
+                    staleFeatures(manifest, now, config).map((one) => [one.feature, one.reasons]),
+                  );
+                  for (const [key, list] of found)
+                    reasons.set(key, new Set([...(reasons.get(key) ?? []), ...list]));
+                  for (const key of Object.keys(newest?.content ?? {}))
+                    if (!found.get(key)?.includes('same-for-everyone')) differs.add(key);
+                }
+                for (const key of differs) reasons.get(key)?.delete('same-for-everyone');
                 const groups = new Map<LifeStage, string[]>();
                 const features = Object.entries(manifest.features);
                 for (const [key, definition] of features) {
