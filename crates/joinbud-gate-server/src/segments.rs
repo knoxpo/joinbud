@@ -56,18 +56,25 @@ pub fn emptied(config: &Value) -> Value {
 }
 
 /// A configuration with the members of its lists.
-pub fn expanded(db: &Connection, project: &str, config: &Value, members: &Value) -> Outcome {
+pub fn expanded(db: &Connection, scope: &Scope, config: &Value, members: &Value) -> Outcome {
     filled(config, |name| {
         members[name]["hash"]
             .as_str()
-            .map_or_else(|| Ok(json!([])), |hash| read(db, project, hash))
+            .map_or_else(|| Ok(json!([])), |hash| read(db, scope, hash))
     })
 }
 
-fn read(db: &Connection, project: &str, hash: &str) -> Outcome {
+/// Where the lists of an environment are. A hash from another one names nothing here, so nobody
+/// gets members of an environment that they may not read by proposing its hash.
+const HOME: &str = "CASE WHEN EXISTS (SELECT 1 FROM environments WHERE project = ?1 AND name = '*')
+  THEN '*' ELSE ?2 END";
+
+fn read(db: &Connection, scope: &Scope, hash: &str) -> Outcome {
     let text: Option<String> = db
-        .prepare_cached("SELECT ids FROM lists WHERE project = ?1 AND hash = ?2")?
-        .query_row([project, hash], |row| row.get(0))
+        .prepare_cached(&format!(
+            "SELECT ids FROM lists WHERE project = ?1 AND environment = {HOME} AND hash = ?3"
+        ))?
+        .query_row([&scope.project, &scope.environment, hash], |row| row.get(0))
         .optional()?;
     let Some(text) = text else {
         return Err(Failure::Broken(format!("list {hash} is missing")));
@@ -75,10 +82,11 @@ fn read(db: &Connection, project: &str, hash: &str) -> Outcome {
     serde_json::from_str(&text).map_err(|error| Failure::Broken(format!("stored list: {error}")))
 }
 
-fn stored(db: &Connection, project: &str, hash: &Value) -> Outcome<bool> {
-    let mut statement =
-        db.prepare_cached("SELECT 1 FROM lists WHERE project = ?1 AND hash = ?2")?;
-    Ok(statement.exists(params![project, hash.as_str()])?)
+fn stored(db: &Connection, scope: &Scope, hash: &Value) -> Outcome<bool> {
+    let mut statement = db.prepare_cached(&format!(
+        "SELECT 1 FROM lists WHERE project = ?1 AND environment = {HOME} AND hash = ?3"
+    ))?;
+    Ok(statement.exists(params![scope.project, scope.environment, hash.as_str()])?)
 }
 
 /// Reads members from a request. Repeated ones count once.
@@ -98,16 +106,25 @@ fn ids(value: Option<&Value>) -> Outcome<BTreeSet<String>> {
 }
 
 /// Stores a list, and returns its hash and its length.
-fn store(db: &Connection, project: &str, now: u64, ids: &BTreeSet<String>) -> Outcome {
+fn store(db: &Connection, scope: &Scope, now: u64, ids: &BTreeSet<String>) -> Outcome {
     if ids.len() > MEMBERS {
         return refuse("too-large");
     }
     let text = json!(ids).to_string();
     let hash = sha256(text.as_bytes());
     db.execute(
-        "INSERT INTO lists VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT (project, hash) DO UPDATE SET at_ms = ?4",
-        params![project, hash, ids.len() as i64, now as i64, text],
+        &format!(
+            "INSERT INTO lists VALUES (?1, {HOME}, ?3, ?4, ?5, ?6)
+             ON CONFLICT (project, environment, hash) DO UPDATE SET at_ms = ?5"
+        ),
+        params![
+            scope.project,
+            scope.environment,
+            hash,
+            ids.len() as i64,
+            now as i64,
+            text
+        ],
     )?;
     Ok(json!({ "hash": hash, "count": ids.len() }))
 }
@@ -115,16 +132,16 @@ fn store(db: &Connection, project: &str, now: u64, ids: &BTreeSet<String>) -> Ou
 /// Deletes lists that nothing has used for a day.
 fn clean(db: &Connection, project: &str, now: u64) -> Outcome<()> {
     db.execute(
-        "DELETE FROM lists WHERE project = ?1 AND hash NOT IN (
-           SELECT value ->> 'hash' FROM revisions AS one, json_each(body, '$.members')
+        "DELETE FROM lists WHERE project = ?1 AND (environment, hash) NOT IN (
+           SELECT environment, value ->> 'hash' FROM revisions AS one, json_each(body, '$.members')
            WHERE project = ?1 AND revision = (
              SELECT MAX(revision) FROM revisions WHERE project = one.project
              AND environment = one.environment AND tenant = one.tenant)
            UNION
-           SELECT value ->> 'hash' FROM drafts, json_each(body, '$.members')
+           SELECT environment, value ->> 'hash' FROM drafts, json_each(body, '$.members')
            WHERE project = ?1 AND status = 'open')
-         AND (at_ms < ?2 OR hash NOT IN (
-           SELECT hash FROM lists WHERE project = ?1 ORDER BY at_ms DESC LIMIT ?3))",
+         AND (at_ms < ?2 OR rowid NOT IN (
+           SELECT rowid FROM lists WHERE project = ?1 ORDER BY at_ms DESC LIMIT ?3))",
         params![project, now.saturating_sub(KEEP) as i64, KEEP_AT_MOST],
     )?;
     Ok(())
@@ -387,9 +404,11 @@ impl Control<'_> {
             let found: Option<(i64, i64)> = self
                 .db
                 .query_row(
-                    "SELECT count, length(CAST(ids AS BLOB)) FROM lists
-                     WHERE project = ?1 AND hash = ?2",
-                    params![scope.project, list["hash"].as_str()],
+                    &format!(
+                        "SELECT count, length(CAST(ids AS BLOB)) FROM lists
+                         WHERE project = ?1 AND environment = {HOME} AND hash = ?3"
+                    ),
+                    params![scope.project, scope.environment, list["hash"].as_str()],
                     |row| Ok((row.get(0)?, row.get(1)?)),
                 )
                 .optional()?;
@@ -460,8 +479,8 @@ impl Control<'_> {
         proposed: &Fields,
     ) -> Outcome {
         let list = |entry: &Value| match entry["hash"].as_str() {
-            Some(hash) if stored(self.db, &scope.project, &entry["hash"])? => {
-                ids(Some(&read(self.db, &scope.project, hash)?))
+            Some(hash) if stored(self.db, scope, &entry["hash"])? => {
+                ids(Some(&read(self.db, scope, hash)?))
             }
             _ => Ok(BTreeSet::new()),
         };
@@ -482,7 +501,7 @@ impl Control<'_> {
     pub(crate) fn forgotten(&self, scope: &Scope, members: &Fields) -> Outcome<Vec<Value>> {
         let mut issues = Vec::new();
         for (name, list) in members {
-            if !stored(self.db, &scope.project, &list["hash"])? {
+            if !stored(self.db, scope, &list["hash"])? {
                 issues.push(problem(format!("segments.{name}.members"), "missing-field"));
             }
         }
@@ -493,12 +512,7 @@ impl Control<'_> {
     pub fn upload(&self, scope: &Scope, body: &Value) -> Outcome {
         self.enter("draft", scope)?;
         self.manifest_json(scope)?;
-        let list = store(
-            self.db,
-            &scope.project,
-            self.now,
-            &ids(body.get("members"))?,
-        )?;
+        let list = store(self.db, scope, self.now, &ids(body.get("members"))?)?;
         clean(self.db, &scope.project, self.now)?;
         Ok(list)
     }
@@ -506,13 +520,12 @@ impl Control<'_> {
     /// The members that a draft proposes, for the people who review it.
     pub fn draft_members(&self, scope: &Scope, id: &str, name: &str) -> Outcome {
         self.enter("read", scope)?;
-        // Not any hash, because that could be the list of an environment they may not read.
         let draft = self.find(scope, id)?;
         let list = &draft["members"][name]["hash"];
         let Some(hash) = list.as_str().filter(|_| draft["status"] == "open") else {
             return refuse("not-found");
         };
-        Ok(json!({ "members": read(self.db, &scope.project, hash)? }))
+        Ok(json!({ "members": read(self.db, scope, hash)? }))
     }
 
     /// The members of one list.
@@ -522,7 +535,7 @@ impl Control<'_> {
         let segment = &newest["config"]["segments"][name];
         let members = if is_stored(segment) {
             match newest["members"][name]["hash"].as_str() {
-                Some(hash) => read(self.db, &scope.project, hash)?,
+                Some(hash) => read(self.db, scope, hash)?,
                 None => json!([]),
             }
         } else if let Some(members) = segment.get("members") {
@@ -693,7 +706,7 @@ impl Control<'_> {
         let old = &current["members"][name];
         let before: BTreeSet<String> = match old["hash"].as_str() {
             None => BTreeSet::new(),
-            Some(hash) => ids(Some(&read(self.db, &scope.project, hash)?))?,
+            Some(hash) => ids(Some(&read(self.db, scope, hash)?))?,
         };
         let mut after = before.clone();
         for (change, ids) in changes {
@@ -705,11 +718,19 @@ impl Control<'_> {
         if added + removed == 0 {
             return Ok(summary);
         }
-        let list = store(self.db, &scope.project, self.now, &after)?;
+        let list = store(self.db, scope, self.now, &after)?;
         // It stays for another day.
         self.db.execute(
-            "UPDATE lists SET at_ms = ?3 WHERE project = ?1 AND hash = ?2",
-            params![scope.project, old["hash"].as_str(), self.now as i64],
+            &format!(
+                "UPDATE lists SET at_ms = ?4
+                 WHERE project = ?1 AND environment = {HOME} AND hash = ?3"
+            ),
+            params![
+                scope.project,
+                scope.environment,
+                old["hash"].as_str(),
+                self.now as i64
+            ],
         )?;
         let mut members = fields(&current["members"]);
         members.insert(name.into(), list);

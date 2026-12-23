@@ -861,7 +861,7 @@ impl<'a> Control<'a> {
                 .map(|(key, _)| key.clone())
                 .collect();
             if unfit.is_empty() {
-                return expanded(self.db, &scope.project, &config, &published["members"]);
+                return expanded(self.db, scope, &config, &published["members"]);
             }
             for key in unfit {
                 content.remove(&key);
@@ -906,7 +906,7 @@ impl<'a> Control<'a> {
         from["kills"] = now["kills"].clone();
         let (revision, _) = self.compose(scope, &manifest, (next, next), &from, &segments, None);
         let (config, members) = (&revision["config"], &revision["members"]);
-        let config = expanded(self.db, &scope.project, config, members)?;
+        let config = expanded(self.db, scope, config, members)?;
         let project = Scope {
             tenant: None,
             ..scope.clone()

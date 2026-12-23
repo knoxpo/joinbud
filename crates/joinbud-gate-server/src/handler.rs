@@ -190,7 +190,7 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
             let Some(config) = &reply.body else {
                 return Ok(reply);
             };
-            let body = Some(expanded(db, project, config, &revision["members"])?);
+            let body = Some(expanded(db, scope, config, &revision["members"])?);
             return Ok(Reply { body, ..reply });
         }
         ("GET", ["client-config"]) => {

@@ -97,13 +97,13 @@ CREATE INDEX closed ON drafts (project, environment, tenant, ifnull(closed_ms, 0
   WHERE status <> 'open';
 ";
 /// Since version 6. The environment `*` holds the segments that all others share. Lists of members
-/// are stored by hash, and `waiting` has changes to them that other systems sent.
+/// are stored by hash where they belong, and `waiting` has changes to them that other systems sent.
 const SEGMENTS: &str = "
 ALTER TABLE environments ADD COLUMN reviewed_members INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE lists (
-  project TEXT NOT NULL REFERENCES projects, hash TEXT NOT NULL, count INTEGER NOT NULL,
-  at_ms INTEGER NOT NULL, ids TEXT NOT NULL,
-  PRIMARY KEY (project, hash)) STRICT;
+  project TEXT NOT NULL REFERENCES projects, environment TEXT NOT NULL, hash TEXT NOT NULL,
+  count INTEGER NOT NULL, at_ms INTEGER NOT NULL, ids TEXT NOT NULL,
+  PRIMARY KEY (project, environment, hash)) STRICT;
 CREATE TABLE waiting (
   id INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects, environment TEXT NOT NULL,
   segment TEXT NOT NULL, at_ms INTEGER NOT NULL, by TEXT NOT NULL,

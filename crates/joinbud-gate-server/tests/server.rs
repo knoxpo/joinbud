@@ -1474,6 +1474,14 @@ fn members_can_need_an_approval() {
         gate.refused(&admin, &format!("POST {DEVELOPMENT}/drafts"), invented),
         "invalid"
     );
+    // Also not those of another environment, which they may not be allowed to read.
+    let sent = json!({ "members": ["u7"] });
+    let elsewhere = gate.done(&admin, &format!("POST {PRODUCTION}/lists"), sent.clone());
+    let proposed = json!({ "features": {}, "members": { "beta": elsewhere } });
+    let create = format!("POST {DEVELOPMENT}/drafts");
+    assert_eq!(gate.refused(&admin, &create, proposed.clone()), "invalid");
+    gate.done(&admin, &format!("POST {DEVELOPMENT}/lists"), sent);
+    gate.done(&admin, &create, proposed);
     gate.verified(&admin, DEVELOPMENT);
 }
 
