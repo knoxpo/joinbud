@@ -1353,9 +1353,12 @@ fn members_of_a_list_change_without_a_review() {
         json!([{ "segment": "beta", "count": 2, "added": 2, "removed": 0 }])
     );
     let context = json!({ "contexts": [{ "subjectId": "u1", "nowMs": 1 }, { "subjectId": "u3", "nowMs": 1 }] });
-    let proposed = format!("GET {DEVELOPMENT}/lists/{}", list["hash"].as_str().unwrap());
-    let proposed = gate.done(&admin, &proposed, json!({}));
-    assert_eq!(proposed["members"], json!(["u1", "u2"]));
+    for name in ["other", "beta"] {
+        let call = format!("GET {at}/members/{name}");
+        let (status, answer) = gate.ask(&admin, &call, json!({}));
+        assert_eq!(status, if name == "beta" { 200 } else { 404 });
+        assert!(name == "other" || answer["members"] == json!(["u1", "u2"]));
+    }
     let changes = gate.done(&admin, &format!("POST {at}/simulate"), context);
     assert_eq!(changes.as_array().unwrap().len(), 1);
     let (status, answer) = gate.publish(&admin, DEVELOPMENT, &draft, 0);

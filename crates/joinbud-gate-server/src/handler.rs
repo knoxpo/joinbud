@@ -234,7 +234,7 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
             });
         }
         ("POST", ["lists"]) => control.upload(scope, &read_body(request)?),
-        ("GET", ["lists", hash]) => control.list(scope, hash),
+        ("GET", ["drafts", id, "members", name]) => control.draft_members(scope, id, name),
         ("GET", ["segments", name, "members"]) => control.members(scope, name),
         ("POST", ["segments", name, "members"]) => {
             control.change_members(scope, name, &read_body(request)?)

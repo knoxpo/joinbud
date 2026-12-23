@@ -370,7 +370,7 @@ impl<'a> Control<'a> {
             .map_or_else(|| refuse("not-found"), Ok)
     }
 
-    fn find(&self, scope: &Scope, id: &str) -> Outcome {
+    pub(crate) fn find(&self, scope: &Scope, id: &str) -> Outcome {
         check_text(Some(&id.into()), 256)?;
         self.stream(scope)
             .draft(id)?

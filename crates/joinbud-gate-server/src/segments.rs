@@ -504,11 +504,14 @@ impl Control<'_> {
     }
 
     /// The members that a draft proposes, for the people who review it.
-    pub fn list(&self, scope: &Scope, hash: &str) -> Outcome {
+    pub fn draft_members(&self, scope: &Scope, id: &str, name: &str) -> Outcome {
         self.enter("read", scope)?;
-        if !stored(self.db, &scope.project, &hash.into())? {
+        // Not any hash, because that could be the list of an environment they may not read.
+        let draft = self.find(scope, id)?;
+        let list = &draft["members"][name]["hash"];
+        let Some(hash) = list.as_str().filter(|_| draft["status"] == "open") else {
             return refuse("not-found");
-        }
+        };
         Ok(json!({ "members": read(self.db, &scope.project, hash)? }))
     }
 
