@@ -1,5 +1,5 @@
 //! The HTTP interface of `packages/gate/server/src/handler.ts`, without a server: one request in,
-//! one reply out.
+//! one reply out. `usage` is only here.
 use crate::control::{Control, hash_of, problems};
 use crate::store::{Failure, Scope, refuse};
 use joinbud_gate::parse_json;
@@ -218,6 +218,14 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
         ("POST", ["emergency"]) => control.emergency(scope, &read_body(request)?),
         ("POST", ["reports"]) => {
             control.report(scope, &read_body(request)?)?;
+            return Ok(Reply {
+                status: 204,
+                ..Reply::default()
+            });
+        }
+        ("GET", ["usage"]) => control.usage(scope, query("days").as_ref()),
+        ("POST", ["usage"]) => {
+            control.use_features(scope, &read_body(request)?)?;
             return Ok(Reply {
                 status: 204,
                 ..Reply::default()

@@ -106,6 +106,40 @@ connect(
 
 The [admin client](admin.md) works with this server too. Set `baseUrl` to the address of the server and `/api`. A key can also have the role `emergency-operator`, for a script that switches something off. No key can write, approve or publish a draft.
 
+### See what is used
+
+The overview of a project shows how many features are on in each environment, for everyone or for some. That comes from the published rules.
+
+It also shows how often features are used, and which ones nobody uses. The server cannot know that by itself, because your application decides features without asking it. [`trackExposure`](orchestration.md#report-exposure) tells your code about each use. Count them, and send the counts now and then with the same key:
+
+```ts
+import { trackExposure } from '@joinbud/gate/orchestration';
+
+let uses: Record<string, number> = {};
+const used = trackExposure(scope, ({ key }) => {
+  uses[key] = (uses[key] ?? 0) + 1;
+});
+
+// Where the feature takes effect:
+used('checkout.express');
+
+setInterval(async () => {
+  if (Object.keys(uses).length === 0) return;
+  const body = JSON.stringify({ uses });
+  uses = {};
+  await fetch('https://gate.example.com/api/projects/shop/environments/production/usage', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body,
+  }).catch(() => undefined); // The counts of this minute are lost.
+}, 60_000);
+```
+
+- A tracker reports each value of a feature once. With one tracker for each visit you count visits, and with one for each request you count requests.
+- The server adds the counts to the current day, in UTC, and keeps 90 days. It stores the feature and the number, and nothing about the user. Features it has no definition for are left out.
+- For a tenant, send them to `…/environments/production/tenants/acme/usage`. The numbers of an environment include its tenants.
+- Everybody can read a key of the role `app-client`, and can send wrong counts with it. Use the numbers to find features to clean up, not to bill anybody.
+
 ### People and roles
 
 An administrator adds people and sends each of them a link, with which they choose a password. The link works once, for 72 hours. Administrators manage people, keys and projects. What somebody may do with rules depends on roles, for a project or one of its environments or tenants:
@@ -120,7 +154,7 @@ An administrator adds people and sends each of them a link, with which they choo
 | `tenant-admin`       | Everything above, in one tenant                 |
 | `organization-admin` | Everything above, and change the definitions    |
 
-Without a role somebody sees nothing. Whoever creates a project gets `organization-admin` in it. Nobody can approve a draft they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page of the project.
+Without a role somebody sees nothing. Whoever creates a project gets `organization-admin` in it. Nobody can approve a draft they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Environments** of the project.
 
 A role for a project does not reach into its tenants, unless you choose all tenants when you give it.
 

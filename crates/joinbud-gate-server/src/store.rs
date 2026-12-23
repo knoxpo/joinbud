@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 /// Raised by one with every change of the tables below.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 
 /// An absent tenant is stored as empty text, which is no valid name.
 const TABLES: &str = "
@@ -53,6 +53,16 @@ CREATE TABLE journal (
   id INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL,
   actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL) STRICT;
 ";
+
+/// Since version 2. A day is counted from 1970, in UTC.
+const USAGE: &str = "
+CREATE TABLE usage (
+  project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
+  feature TEXT NOT NULL, day INTEGER NOT NULL, uses INTEGER NOT NULL,
+  PRIMARY KEY (project, environment, tenant, feature, day)) STRICT;
+";
+/// Days for which uses are kept.
+pub const USAGE_DAYS: u64 = 90;
 
 /// Why a request had no effect.
 #[derive(Debug)]
@@ -122,8 +132,11 @@ pub fn prepare(mut db: Connection) -> Result<Connection, Failure> {
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     match tx.query_row("PRAGMA user_version", [], |row| row.get(0))? {
         VERSION => {}
-        0 => {
-            tx.execute_batch(TABLES)?;
+        old @ 0..VERSION => {
+            if old == 0 {
+                tx.execute_batch(TABLES)?;
+            }
+            tx.execute_batch(USAGE)?;
             tx.pragma_update(None, "user_version", VERSION)?;
         }
         other => {
@@ -326,6 +339,59 @@ impl Stream<'_> {
             since,
             -1,
         )
+    }
+}
+
+/// Uses of features by day, which applications count themselves.
+impl Stream<'_> {
+    pub fn add_uses(&self, day: u64, uses: &[(&str, u64)]) -> Result<(), Failure> {
+        let Scope {
+            project,
+            environment,
+            ..
+        } = self.scope;
+        let tenant = self.scope.tenant();
+        let mut statement = self.db.prepare_cached(
+            "INSERT INTO usage VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT DO UPDATE SET uses = uses + ?6",
+        )?;
+        for (feature, count) in uses {
+            statement.execute(params![
+                project,
+                environment,
+                tenant,
+                feature,
+                bound(day),
+                bound(*count)
+            ])?;
+        }
+        self.db.execute(
+            "DELETE FROM usage WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND day <= ?4",
+            params![project, environment, tenant, bound(day) - bound(USAGE_DAYS)],
+        )?;
+        Ok(())
+    }
+
+    /// Feature, day and uses, after a day. An environment includes its tenants.
+    pub fn uses(&self, after: i64) -> Result<Vec<(String, i64, i64)>, Failure> {
+        let mut statement = self.db.prepare_cached(
+            "SELECT feature, day, SUM(uses) FROM usage
+             WHERE project = ?1 AND environment = ?2 AND (?3 = '' OR tenant = ?3) AND day > ?4
+             GROUP BY feature, day",
+        )?;
+        let Scope {
+            project,
+            environment,
+            ..
+        } = self.scope;
+        let rows = statement
+            .query_map(
+                params![project, environment, self.scope.tenant(), after],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )?
+            .collect::<Result<_, _>>()?;
+        Ok(rows)
     }
 }
 

@@ -50,6 +50,9 @@ fn blank(text: &str) -> bool {
         .all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
+/// Milliseconds.
+const DAY: u64 = 86_400_000;
+
 pub fn check_text(value: Option<&Value>, max: usize) -> Outcome<&str> {
     match value.and_then(Value::as_str) {
         Some(text) if !blank(text) && text.encode_utf16().count() <= max => Ok(text),
@@ -1010,6 +1013,47 @@ impl<'a> Control<'a> {
             report["revision"] = check_integer(Some(revision), 1, MAX_INTEGER)?.into();
         }
         self.stream(scope).report(&report)
+    }
+
+    /// Adds uses of features that an application counted, to today. Features without a definition
+    /// are left out, because an application can be newer than the definitions here.
+    pub fn use_features(&self, scope: &Scope, body: &Value) -> Outcome<()> {
+        self.enter("report", scope)?;
+        let manifest = self.manifest_json(scope)?;
+        let Some(uses) = body["uses"].as_object().filter(|uses| uses.len() <= 1_000) else {
+            return refuse("invalid");
+        };
+        let mut known = Vec::new();
+        for (feature, count) in uses {
+            let count = check_integer(Some(count), 1, 1_000_000)?;
+            if manifest["features"].get(feature).is_some() {
+                known.push((feature.as_str(), count));
+            }
+        }
+        self.stream(scope).add_uses(self.now / DAY, &known)
+    }
+
+    /// Uses of each feature on the last days, oldest first. The last one is today.
+    pub fn usage(&self, scope: &Scope, days: Option<&Value>) -> Outcome {
+        self.enter("read", scope)?;
+        self.manifest_json(scope)?;
+        let days = match days {
+            None => 30,
+            number => check_integer(number, 1, store::USAGE_DAYS)?,
+        };
+        let today = self.now / DAY;
+        let before = today as i64 - days as i64;
+        let mut features: BTreeMap<String, Vec<i64>> = BTreeMap::new();
+        for (feature, day, uses) in self.stream(scope).uses(before)? {
+            let list = features
+                .entry(feature)
+                .or_insert_with(|| vec![0; days as usize]);
+            // A clock that was set back leaves days that are still to come.
+            if let Some(slot) = list.get_mut((day - before - 1) as usize) {
+                *slot = uses;
+            }
+        }
+        Ok(json!({ "todayMs": today * DAY, "features": features }))
     }
 
     /// Summarizes the reports of the last period.

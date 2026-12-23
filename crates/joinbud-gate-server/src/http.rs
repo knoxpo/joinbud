@@ -319,7 +319,9 @@ impl Server {
 /// Whether browsers of an application on another origin may use this path with a key.
 fn is_shared(path: &str) -> bool {
     path.starts_with("/api/projects/")
-        && (path.ends_with("/client-config") || path.ends_with("/reports"))
+        && (["/client-config", "/reports", "/usage"]
+            .iter()
+            .any(|end| path.ends_with(end)))
 }
 
 fn address_of(server: &Server, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {

@@ -719,6 +719,107 @@ fn two_servers_share_one_file() {
 }
 
 #[test]
+fn uses_are_counted_by_day() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag(), "mail": flag() }));
+    gate.done(
+        &admin,
+        "POST /admin/projects/shop/tenants",
+        json!({ "name": "acme" }),
+    );
+    let key = |tenant: &str, role: &str| {
+        let made = gate.done(
+            &admin,
+            "POST /admin/keys",
+            json!({
+                "name": "web", "project": "shop", "environment": "production",
+                "tenant": tenant, "role": role,
+            }),
+        );
+        Caller {
+            key: made["key"].as_str().map(Into::into),
+            ..Caller::default()
+        }
+    };
+    let (app, acme) = (key("", "app-client"), key("acme", "app-client"));
+    let server = key("", "app-server");
+    let usage = &format!("{PRODUCTION}/usage");
+    let (post, of_acme) = (
+        &format!("POST {usage}"),
+        &format!("{PRODUCTION}/tenants/acme/usage"),
+    );
+    gate.done(&app, post, json!({ "uses": { "chat": 2, "unknown": 5 } }));
+    gate.done(&app, post, json!({ "uses": { "chat": 1 } }));
+    gate.wait(24 * HOUR);
+    gate.done(&app, post, json!({ "uses": { "mail": 4 } }));
+    gate.done(
+        &acme,
+        &format!("POST {of_acme}"),
+        json!({ "uses": { "chat": 7 } }),
+    );
+    let read = |path: &str| {
+        let answer = gate.done(&server, &format!("GET {path}"), json!({}));
+        answer["features"].clone()
+    };
+    // The environment includes its tenants.
+    assert_eq!(
+        read(&format!("{usage}?days=2")),
+        json!({ "chat": [3, 7], "mail": [0, 4] })
+    );
+    assert_eq!(
+        read(&format!("{usage}?days=1")),
+        json!({ "chat": [7], "mail": [4] })
+    );
+    // Who counts cannot read, and a number that no application counts is refused.
+    assert_eq!(
+        gate.refused(&app, &format!("GET {usage}"), json!({})),
+        "denied"
+    );
+    for uses in [
+        json!([]),
+        json!({ "chat": 0 }),
+        json!({ "chat": -1 }),
+        json!({ "chat": 1.5 }),
+        json!({ "chat": 1_000_001 }),
+    ] {
+        assert_eq!(gate.refused(&app, post, json!({ "uses": uses })), "invalid");
+    }
+    assert_eq!(
+        gate.refused(&server, &format!("GET {usage}?days=91"), json!({})),
+        "invalid"
+    );
+    // Old days leave.
+    gate.wait(90 * 24 * HOUR);
+    gate.done(&app, post, json!({ "uses": { "chat": 1 } }));
+    let left: i64 = gate
+        .server
+        .database()
+        .query_row("SELECT COUNT(*) FROM usage WHERE tenant = ''", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(left, 1);
+}
+
+#[test]
+fn an_older_database_is_brought_up_to_date() {
+    let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
+    db.execute_batch(
+        "INSERT INTO projects VALUES ('shop', '{}'); DROP TABLE usage; PRAGMA user_version = 1;",
+    )
+    .unwrap();
+    let db = prepare(db).unwrap();
+    let count = |table: &str| -> i64 {
+        db.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    };
+    assert_eq!((count("projects"), count("usage")), (1, 0));
+}
+
+#[test]
 fn a_newer_database_is_refused() {
     let db = Connection::open_in_memory().unwrap();
     db.pragma_update(None, "user_version", 99).unwrap();
