@@ -255,6 +255,7 @@ function monorepos() {
   );
   const checked: string[] = [];
   for (const manager of ['bun', 'npm', 'pnpm', 'yarn']) {
+    if (!Bun.which(manager, { PATH: env.PATH ?? '' })) continue;
     const found = Bun.spawnSync([manager, '--version'], { cwd: scratch, env });
     if (found.exitCode !== 0) continue;
     const version = found.stdout.toString().trim();
