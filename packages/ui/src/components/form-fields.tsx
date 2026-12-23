@@ -171,11 +171,13 @@ export function Choice({
 /** A few choices side by side, of which one is taken. */
 export function Segments({
   label,
+  hideLabel,
   value,
   onChange,
   options,
 }: {
   label: string;
+  hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
   options: readonly (readonly [value: string, label: string])[];
@@ -183,7 +185,7 @@ export function Segments({
   const name = useId();
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <legend className={hideLabel ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</legend>
       <div className="flex flex-wrap gap-1 rounded-lg border border-input p-1">
         {options.map(([option, text]) => (
           <label

@@ -160,8 +160,10 @@ function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
 /** Links under a small heading. */
 function SidebarGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div data-slot="sidebar-group" className="flex flex-col pb-2">
-      <p className="flex h-8 items-center px-3 text-sm text-muted-foreground">{label}</p>
+    <div data-slot="sidebar-group" className="flex flex-col pt-3">
+      <p className="flex h-7 items-center px-3 text-xs font-medium text-muted-foreground">
+        {label}
+      </p>
       <SidebarMenu>{children}</SidebarMenu>
     </div>
   );
@@ -182,7 +184,7 @@ function SidebarBack({ link, children }: { link: ReactElement; children: ReactNo
           children: <ChevronLeftIcon className="size-4" />,
         },
       })}
-      <p className="truncate text-center text-sm">{children}</p>
+      <p className="truncate text-center text-sm font-semibold">{children}</p>
     </div>
   );
 }
@@ -202,7 +204,7 @@ function SidebarMenuButton({ className, render, ...props }: useRender.ComponentP
         props: mergeProps<'button'>(
           {
             className: cn(
-              'flex min-h-9 w-full items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/10 aria-[current]:text-foreground [&>svg]:size-4 [&>svg]:shrink-0',
+              'flex min-h-9 w-full items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm text-foreground/85 outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/10 aria-[current]:font-medium aria-[current]:text-foreground [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:stroke-[1.75] [&>svg]:text-muted-foreground aria-[current]:[&>svg]:text-foreground',
               className,
             ),
           },
