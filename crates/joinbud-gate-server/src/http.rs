@@ -57,7 +57,7 @@ pub struct Server {
     origin: Origin,
     attempts: Mutex<HashMap<String, (u32, u64)>>,
     /// Password hashes need 19 MiB each, so only a few run at a time.
-    hashing: Semaphore,
+    hashing: Arc<Semaphore>,
 }
 
 /// A request with everything that identifies the caller.
@@ -110,7 +110,7 @@ impl Server {
             db: Mutex::new(db),
             origin,
             attempts: Mutex::default(),
-            hashing: Semaphore::new(2),
+            hashing: Arc::new(Semaphore::new(2)),
         }
     }
 
@@ -134,16 +134,17 @@ impl Server {
     /// Counts an attempt before it is checked, so that parallel ones cannot pass together.
     fn attempt(&self, call: &Call<'_>, account: &str) -> Result<[String; 2], Failure> {
         let address = network(call.address);
-        let keys = [format!("{address} {account}"), address];
+        // The address comes first, so that one address adds few accounts to the map.
+        let keys = [address.clone(), format!("{address} {account}")];
         let mut attempts = self.attempts.lock().unwrap_or_else(PoisonError::into_inner);
         if attempts.len() >= MAX_COUNTERS {
             attempts.retain(|_, (_, since)| *since + WINDOW > call.request.now);
-            // Somebody with that many addresses is not stopped by a count for each of them.
-            if attempts.len() >= MAX_COUNTERS {
-                attempts.clear();
-            }
         }
-        for (key, limit) in keys.iter().zip([PER_ACCOUNT, PER_ADDRESS]) {
+        if attempts.len() >= MAX_COUNTERS {
+            // Whoever fills the map must not get rid of a limit that was reached.
+            attempts.retain(|_, (count, _)| *count >= PER_ACCOUNT);
+        }
+        for (key, limit) in keys.iter().zip([PER_ADDRESS, PER_ACCOUNT]) {
             let counter = attempts.entry(key.clone()).or_insert((0, call.request.now));
             if counter.1 + WINDOW <= call.request.now {
                 *counter = (0, call.request.now);
@@ -157,7 +158,7 @@ impl Server {
     }
 
     /// Takes a successful attempt back.
-    fn succeeded(&self, [account, address]: &[String; 2]) {
+    fn succeeded(&self, [address, account]: &[String; 2]) {
         let mut attempts = self.attempts.lock().unwrap_or_else(PoisonError::into_inner);
         attempts.remove(account);
         if let Some(counter) = attempts.get_mut(address) {
@@ -392,13 +393,15 @@ async fn respond(
             let hashes =
                 ["/session", "/link", "/password"].contains(&api) && parts.method == "POST";
             // Waiting here costs no thread. The semaphore is never closed.
-            let guard = if hashes {
-                server.hashing.acquire().await.ok()
+            let permit = if hashes {
+                Arc::clone(&server.hashing).acquire_owned().await.ok()
             } else {
                 None
             };
             let shared_server = Arc::clone(&server);
             let work = tokio::task::spawn_blocking(move || {
+                // Held until the work ends, also when the caller has gone away.
+                let _permit = permit;
                 let get = |name: HeaderName| parts.headers.get(name)?.to_str().ok();
                 let new_id = accounts::secret().unwrap_or_default();
                 let call = Call {
@@ -420,9 +423,8 @@ async fn respond(
                 };
                 shared_server.respond(&call)
             });
-            let result = work.await;
-            drop(guard);
-            result.unwrap_or_else(|_| answer(Failure::Broken("a request panicked".into())).into())
+            work.await
+                .unwrap_or_else(|_| answer(Failure::Broken("a request panicked".into())).into())
         }
         Err(code) => answer(Failure::Refused(code, Vec::new())).into(),
     };

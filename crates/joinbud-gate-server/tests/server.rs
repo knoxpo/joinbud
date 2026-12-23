@@ -318,6 +318,17 @@ fn failed_sign_ins_are_limited() {
     );
     gate.wait(5 * 60_000);
     gate.enter("POST /session", body(&good));
+    // One address cannot go through many accounts.
+    let from = |call: &mut Call<'_>| call.address = IpAddr::from([10, 0, 0, 2]);
+    let statuses: Vec<u16> = (0..31)
+        .map(|n| {
+            let guess = json!({ "name": format!("user{n}"), "password": "wrong" });
+            gate.send(&nobody, "POST /session", &guess, from)
+                .reply
+                .status
+        })
+        .collect();
+    assert_eq!((statuses[29], statuses[30]), (401, 429));
     // An account that does not exist looks the same.
     let unknown = json!({ "name": "nobody", "password": "wrong" });
     assert_eq!(
