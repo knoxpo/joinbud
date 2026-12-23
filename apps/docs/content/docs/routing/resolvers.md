@@ -12,13 +12,11 @@ Use a resolver for data the page cannot render without, such as the product on a
 
 Resolvers run after every entry guard of the navigation has passed, so a resolver never loads data for a page the user may not open. The order within one navigation:
 
-```mermaid
-flowchart TD
-  Guards["All entry guards pass"] --> Parent["product resolvers start together"]
-  Parent --> ParentDone["product data settles"]
-  ParentDone --> Child["reviews resolvers start, with parentData"]
-  Child --> ChildDone["reviews data settles"]
-  ChildDone --> Commit["Commit: data published with the snapshot"]
+```steps From guards to data, for a product with a reviews page
+# Entry guards | All of them pass before any resolver starts
+# Resolvers of product | They start together and settle as a group
+# Resolvers of reviews | They start together, with the data of product as parentData
+# * Commit | The data of both routes is published with the snapshot
 ```
 
 A route's own resolvers start together and settle as a group. A child's resolvers start only after its parent's have settled, and read them as `ctx.parentData`. Nothing is published until every route in the plan has resolved.

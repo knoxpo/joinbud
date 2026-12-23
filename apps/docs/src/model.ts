@@ -81,5 +81,22 @@ export interface TocEntry {
   depth: number;
 }
 
+/** One box of a `layers` block, or one step of a `steps` block. */
+export interface BlockGroup {
+  /** Heading of the group. */
+  name: string;
+  /** Short text beside the heading. */
+  note?: string;
+  /** Drawn as the subject of the illustration. */
+  primary: boolean;
+  /** Named parts inside the group. */
+  parts: Array<{ name: string; href?: string; text: string }>;
+}
+
+/** An illustration in a guide. `scripts/blocks.ts` documents how to write one. */
+export type Block =
+  | { kind: 'layers' | 'steps'; title: string; groups: BlockGroup[] }
+  | { kind: 'demo'; name: string; title: string };
+
 /** Path of a page's Markdown twin, written beside its route for agents and "Copy as Markdown". */
 export const markdownPath = (url: string) => (url === '/docs' ? '/docs/index.md' : `${url}.md`);

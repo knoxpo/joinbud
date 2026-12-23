@@ -52,20 +52,9 @@ Use `action` when one user operation changes several keys in separate steps. A s
 
 ## How an update flows
 
-```mermaid
-sequenceDiagram
-  participant Action
-  participant Store
-  participant Selection
-  participant Reader as Component or effect
-  Action->>Store: patch changed keys
-  Store->>Store: publish a new frozen snapshot
-  Store->>Selection: state changed
-  Selection->>Selection: recompute, compare with last result
-  Selection-->>Reader: notify only if the result changed
-```
-
 Every update produces a new snapshot. Selections then decide, one by one, whether their own result changed. That is why a component that reads `itemCount` does not re-render when only the coupon changes.
+
+::demo data-store-flow Patch one key and see who is notified. A selection stays quiet when its result is the same, patching an equal value notifies nobody, two patches in action() notify once, and a selection that builds a new array is notified by every change.
 
 ## How it relates to the other pieces
 

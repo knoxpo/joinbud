@@ -13,19 +13,7 @@ This page explains how the engine reaches a decision, what a decision contains, 
 
 The engine first looks for a reason to deny the feature. Only if there is none does it choose a value.
 
-```mermaid
-flowchart TD
-  A[Denied? Not ready, expired, kill switch, window, eligibility, entitlement, tenant, capabilities] -->|yes| U[Unavailable, safeDefault]
-  A -->|no| B[Choose a value: first source that has one]
-  B --> C[Does the client support the variant?]
-  C -->|no| F[Fall back to safeDefault]
-  C -->|yes| D[Are all prerequisites met?]
-  F --> D
-  D -->|no| U
-  D -->|yes| E[Is a member of the group with a larger priority active?]
-  E -->|yes, and this one is active| U
-  E -->|otherwise| R[Available, with the value]
-```
+::demo features-decision Follow one decision through the steps that explain() reports: expiry, kill switch, entitlement, the user's choice, a rule, the client's capabilities and a prerequisite. The first step that denies the feature ends the list. A client without WebGPU gets the safe variant with the status fallback, and the feature stays available.
 
 ### 1. Denials
 

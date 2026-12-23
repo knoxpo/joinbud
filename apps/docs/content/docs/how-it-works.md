@@ -4,16 +4,25 @@ The concept pages each explain one building block. This page shows them working 
 
 ## The layers
 
-```mermaid
-flowchart TB
-  React["React components: render only"] -->|useInject| DI["Injectors: own services and their lifetimes"]
-  React -->|useSignalValue, useRenderValue| Signals["Signals: hold every changing value"]
-  DI --> Services["Services: state and behaviour"]
-  Services --> Signals
-  Services --> Data["Resources, actions, stores, forms"]
-  Data --> Signals
-  Router["Router: one child injector per matched route"] --> DI
-  SSR["SSR: one injector per request"] --> DI
+```layers What runs when the app is open
+# React components | They render, and own no application state
+- [useInject](react.md): Finds a service, without subscribing to anything
+- [useSignalValue](react.md): Subscribes the component to one signal
+- [useRenderValue](react.md): Subscribes the component to every signal a calculation reads
+# Injectors | They own services and decide how long each one lives
+- [Application](dependency-injection/index.md): One root injector, shared by every screen
+- [Screen](dependency-injection/react.md): A child injector for each mounted provider
+- [Route](routing/index.md): A child injector for each matched route
+- [Server request](rendering/request-scopes.md): A fresh injector for each request
+# Services | State and behaviour, in plain TypeScript
+- [Resources](resources/resource.md): Read data while their owner is active
+- [Actions](resources/actions.md): Write data, one explicit call at a time
+- [Stores](resources/store.md): Group related state and the methods that change it
+- [Forms](forms/index.md): Hold what the user enters, with its validation
+# * Signals | They hold every value that changes
+- [Writable signals](signals/writable.md): The values your code sets
+- [Computed values](signals/computed.md): Values calculated from other signals
+- [Effects](signals/effects.md): Work that runs after a value changed
 ```
 
 Read it bottom up. [Signals](signals/index.md) hold every value that changes. [Services](dependency-injection/index.md) own those signals and the work around them. Injectors give each service an owner: the application, a screen, a route or a server request. [React](react.md) only reads: it resolves services and subscribes to exactly the signals it shows.
@@ -68,16 +77,7 @@ sequenceDiagram
 
 ## Computation cycle
 
-```mermaid
-flowchart LR
-  Write["signal.set or update"] --> Stale["dependents marked stale"]
-  Stale --> Read{"read by a render, effect or another computed?"}
-  Read -->|no| Idle["no work"]
-  Read -->|yes| Recalc["computed recalculates"]
-  Recalc --> Equal{"equal to the last value?"}
-  Equal -->|yes| Stop["readers of it do not rerun"]
-  Equal -->|no| Propagate["readers rerun"]
-```
+::demo framework-graph Change a cart and see which computed values recalculate and which effects run. A computed value with the same result stops the change, and a computed value that nobody reads does no work.
 
 Derived values are pure functions in `computed`. They are lazy, cached and compared, so a long chain of derived values only costs work when its result is read and only spreads when it changes. Heavy calculations can move to Rust with [compute](compute.md) and come back as a resource.
 

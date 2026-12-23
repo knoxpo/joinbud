@@ -33,6 +33,8 @@ A Boolean `safeDefault` is always `false`. For a variant feature it must be a va
 
 ## Relations between features
 
+::demo features-dependencies AI reporting requires advanced reporting and the AI engine, and shares a group with report tips. Turn off a requirement: AI reporting becomes unavailable with the reason prerequisite, and report tips, which had the reason conflict, take its place.
+
 ::example features-definitions#related
 
 ### Prerequisites

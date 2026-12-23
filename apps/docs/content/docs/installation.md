@@ -2,6 +2,24 @@
 
 Joinbud has two parts: the `@joinbud/*` packages your application imports, and the `joinbud` command line, a native executable that scaffolds, checks and builds applications and runs the language server. Add packages per project with your package manager, and install the CLI once per machine.
 
+```layers What gets installed, and where
+# Once for each machine | The command line and your editor extension
+- [joinbud](#install-the-cli): Creates, runs, checks and builds applications. Install it with npm, the script or an archive
+- [joinbud-compiler](compiler.md): Comes with joinbud. The bundler plugins run it
+- [Editor extension](editors/index.md): Optional. It starts the language server from joinbud
+# * In each project, as dependencies | Install only what you import
+- [Signals](signals/index.md): @joinbud/delta
+- [Services](dependency-injection/index.md): @joinbud/di
+- [React](react.md): @joinbud/react
+- [Router](routing/index.md): @joinbud/router
+- [Forms](forms/index.md): @joinbud/forms
+- [Resources](resources/index.md): @joinbud/resource
+- [Features](features/index.md): @joinbud/features
+# In each project, as development dependencies | Used by the build and not by the finished app
+- [Vite plugin](vite.md): @joinbud/vite, or @joinbud/bun for Bun
+- [Compiler client](compiler.md#the-compiler-host): @joinbud/compiler
+```
+
 0.1.0 is the first Joinbud release.
 
 ## Requirements

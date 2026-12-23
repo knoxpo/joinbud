@@ -29,16 +29,6 @@ Both hooks return a function that cancels the registration. They throw `onActiva
 
 An injector is created inactive. It resolves services on demand at any point in its life, and only starts their work while it is active:
 
-```mermaid
-stateDiagram-v2
-  [*] --> Inactive: createInjector or createChild
-  Inactive --> Active: activate
-  Active --> Inactive: deactivate
-  Inactive --> Disposed: dispose
-  Active --> Disposed: dispose
-  Disposed --> [*]
-```
-
 ::example di-lifecycle#injector
 
 - **Create.** `createInjector()` or `createChild()` returns an inactive injector. Nothing runs.
@@ -46,6 +36,8 @@ stateDiagram-v2
 - **Activate.** `activate()` runs every `onActivate` of its committed services, in the order they were committed. Repeat calls do nothing.
 - **Deactivate.** `deactivate()` runs their cleanups in reverse order. The instances and their state stay, so a later `activate()` starts the same instances again.
 - **Dispose.** `dispose()` is final. Repeat calls do nothing. Lookups, `activate()` and `createChild()` on it, or on any of its descendants, throw `Injector has been disposed`.
+
+::demo framework-service-life Call the injector's methods in any order and read what its services do. The cart injects the API, so the API is built and started first, and stopped and disposed last.
 
 Each injector activates only its own services. Activating a child does not activate its parent, and a root service resolved through an active child waits until the root itself is active. In React, every `InjectionProvider` activates its own injector; outside React, you activate each one yourself.
 

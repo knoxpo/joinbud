@@ -18,7 +18,7 @@ bun install
 joinbud dev
 ```
 
-[`dev`](dev.md) starts Vite with the compiler plugin. Editing a component reloads it; editing a service replaces it in place and keeps the rest of the app running.
+[`dev`](dev.md) starts Vite with the compiler plugin. Editing a component replaces it and keeps its state; after a route edit the page asks you to reload. See [what happens when you save](../plugins.md#in-development).
 
 ## Check as you go
 

@@ -17,30 +17,36 @@ The core packages do not care where they run. Signals, injectors and the router 
 | What you must change | Nothing                                                      | No module-level state, browser APIs only in `onActivate`, a transfer schema, and a server entry |
 | Packages             | `@joinbud/router`, `@joinbud/react`                          | Also `@joinbud/ssr` and `@joinbud/router/server`                                                |
 
+```layers What lives where with server-side rendering
+# Browser | One root injector per tab, active until the tab closes
+- [Hydration](hydration.md): Starts from the values the server rendered with
+- [Navigation](../routing/index.md): Runs client guards, then asks the server for route data
+- [Active services](client-rendering.md): Timers, listeners and effects run only here
+# * Shared code | The same modules on both sides
+- [Components and services](server-safe.md): No state in modules, and browser APIs only in onActivate
+- [Route paths and components](routes.md#shared-and-server-only-declarations): Guards and resolvers may differ on each side
+- [Transfer schema](hydration.md#define-what-may-be-transferred): The only service state that may cross to the browser
+# Server | One root injector per request, never activated
+- [Request scope](request-scopes.md): Owns the services and the I/O of one request
+- [Routes and data](routes.md): Guards and resolvers with access to secrets
+- [Streaming](streaming.md): Sends the page while React renders it
+```
+
 Start with CSR if search engines and first paint on slow devices do not matter to you. Code that follows the rules in [Making client code server-safe](server-safe.md) can move to SSR later without being rewritten.
 
 ## A request's journey
 
 With SSR, the first page load passes through the server once. After that, the browser owns the app and asks the server only for route data:
 
-```mermaid
-flowchart TD
-  Request["GET /products/desk-lamp"] --> Scope["Request injector"]
-  Scope --> Match["Route match"]
-  Match --> Guards["Server guards"]
-  Guards --> Resolvers["Server resolvers"]
-  Resolvers --> Stream["Render and stream HTML"]
-  Stream --> Transfer["Transfer state in the page"]
-  Transfer --> Hydrate["Browser hydrates"]
-  Hydrate --> Navigate["Client navigation"]
-  Navigate -->|POST route data| Guards
+```steps From the first request to later navigations
+# Request injector | The server creates a fresh injector for the request, with the signed-in user and other request values as providers
+# Match and guards | The router recognizes the URL, and server guards decide access before any resolver runs. A denial, a missing route or a redirect ends here with a plain response
+# Resolvers | They load the data of the page
+# Render and stream | React renders the tree and streams it: the shell first, slower Suspense boundaries later
+# Transfer | Only the fields you approve are written into the page as JSON. The injector of the request is released when the stream ends
+# * Hydrate | The browser restores those values, hydrates the HTML and activates its own root injector
+# Later navigations | The browser posts the route plan to the server, which authorizes and resolves it again
 ```
-
-1. The server creates a fresh injector for the request, with the signed-in user and other request values as providers.
-2. The router recognizes the URL. Server guards decide access before any resolver runs. A denial, a missing route or a redirect ends here with a plain response.
-3. Resolvers load the page's data. React renders the tree and streams it: the shell first, slower Suspense boundaries later.
-4. Only the fields you approve are written into the page as JSON. The request's injector is released when the stream ends.
-5. The browser restores those values, hydrates the HTML and activates its own root injector. Later navigations post the route plan to the server, which authorizes and resolves it again.
 
 ## Pages in this section
 

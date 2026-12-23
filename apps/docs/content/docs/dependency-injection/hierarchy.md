@@ -24,24 +24,6 @@ Each editor lists `EditorDraft`, so each gets its own. Neither lists `ApiClient`
 
 `injector.get(key)` and `inject(key)` follow the same steps:
 
-```mermaid
-flowchart TD
-  Start[get key] --> Skip{skipSelf?}
-  Skip -- yes --> Up[move to parent]
-  Skip -- no --> Here
-  Up --> Here{provider here?}
-  Here -- yes --> Use[build or reuse here]
-  Here -- no --> Root{root and providedIn root?}
-  Root -- yes --> Use
-  Root -- no --> Self{self?}
-  Self -- yes --> Miss{optional?}
-  Self -- no --> Parent{has parent?}
-  Parent -- yes --> Up
-  Parent -- no --> Miss
-  Miss -- yes --> None[return undefined]
-  Miss -- no --> Fail[throw Missing provider]
-```
-
 1. Start at the requesting injector, or at its parent with `skipSelf`.
 2. If this injector lists a provider for the key, it is the owner. Stop.
 3. If this injector is a root and the key is a `providedIn: 'root'` service, the root binds it and becomes the owner. Stop.
@@ -49,6 +31,8 @@ flowchart TD
 5. If no injector matches, throw `Missing provider: <name>` with how to fix it (in React development builds, also the component that asked), or return `undefined` with `optional`.
 
 The owner then returns its cached instance, or runs the factory once and caches the result.
+
+::demo framework-injector-tree Choose which injectors provide a theme, where the lookup starts and its options. The nearest provider on the way to the root wins, the root falls back to a root service, and a miss throws.
 
 ## Where an instance lives
 

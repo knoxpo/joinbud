@@ -4,6 +4,8 @@ A feature often selects between two implementations, and a user should download 
 
 ::example features-orchestration#define
 
+::demo features-module Search has three versions, and the configuration assigns one. Opening search runs only the loader of the selected version, once. Assigning another version loads nothing until search is opened again, and the kill switch selects the unavailable implementation instead of any version.
+
 ## Bind loaders to a feature
 
 `featureModule` takes one loader for each variant, or `on` and `off` for a Boolean feature. TypeScript reports a missing one. In an application a loader is a dynamic import, `() => import('./canvas-chart')`, which your bundler turns into a separate file. The example uses functions that write to a log instead:

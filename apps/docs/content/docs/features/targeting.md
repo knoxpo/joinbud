@@ -57,6 +57,8 @@ The engine hashes the identity to one of 10,000 places and selects those below t
 - Raising the percentage keeps everyone who already had the feature. Lowering it takes the feature from some of them.
 - Real shares come close to the percentage but do not hit it exactly, above all with few people.
 
+::demo features-rollout Move the share and watch who is selected. Raising it keeps everyone who already had the feature, and a different rollout key selects other people.
+
 The project, the environment, the rollout's `key` and `salt`, and the kind of identity are part of the hash. Changing any of these assigns everyone anew. Changing the revision, a condition or another feature does not. Two rollouts with the same key, salt and identity select the same people. Give them different keys to make them independent.
 
 ### Choosing the identity

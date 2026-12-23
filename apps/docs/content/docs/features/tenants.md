@@ -6,16 +6,7 @@ In a product for many organizations, each one may switch features off or choose 
 
 The engine holds the definitions, one project configuration and any number of tenant configurations. A scope belongs to one context. If that context has a `tenantId`, the scope uses the project configuration and the configuration of that tenant, and no other.
 
-Which configurations three scopes of the same engine use:
-
-```mermaid
-flowchart TD
-  TA[Configuration of tenant alder] --> A[Scope with tenantId alder]
-  P[Project configuration] --> A
-  P --> N[Scope without a tenantId]
-  P --> B[Scope with tenantId birch]
-  TB[Configuration of tenant birch] --> B
-```
+::demo features-tenants Three scopes of one engine. Each uses the project configuration and only the configuration of its own tenant, and the scope without a tenant uses no tenant's. While a tenant's configuration is not loaded, public links are unavailable there with the reason not-ready, because the feature has bootstrap set to unavailable.
 
 ::example features-tenants#engine
 

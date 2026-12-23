@@ -718,6 +718,10 @@ for (const page of pages) {
   for (const [, link] of page.html?.matchAll(/href="(\/docs[^"#]*)/g) ?? [])
     if (!urls.has(link.replace(/\/$/, '')))
       throw new Error(`Broken documentation link in ${page.source}: ${link}`);
+  for (const [, data] of page.html?.matchAll(/<!--jb-block:([^>]*)-->/g) ?? [])
+    for (const [, link] of decodeURIComponent(data).matchAll(/"href":"(\/docs[^"#]*)/g))
+      if (!urls.has(link.replace(/\/$/, '')))
+        throw new Error(`Broken illustration link in ${page.source}: ${link}`);
 }
 const index = new Index({ tokenize: 'forward' });
 for (const [id, page] of pages.entries()) {

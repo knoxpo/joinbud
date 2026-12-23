@@ -25,26 +25,9 @@ Rows are added with `append`, `prepend` or `insert`, which return the new row's 
 
 ## Row identity
 
-A row's node is created once and follows the row. Moving or swapping rows changes their positions but keeps each node, with its `id`, its touched flag and its validation messages. Replacing rows creates new nodes and disposes of the old ones:
+A row's node is created once and follows the row. Moving or swapping rows changes their positions but keeps each node, with its `id`, its touched flag and its validation messages. Replacing rows creates new nodes and disposes of the old ones.
 
-```mermaid
-flowchart LR
-  subgraph start[Start]
-    s0[0: Hosting, node A]
-    s1[1: Setup, node B]
-  end
-  subgraph moved[After move 1 to 0]
-    m0[0: Setup, node B]
-    m1[1: Hosting, node A]
-  end
-  subgraph replaced[After setValue]
-    r0[0: Setup, node C]
-    r1[1: Hosting, node D]
-  end
-  s0 --> m1
-  s1 --> m0
-  moved --> replaced
-```
+::demo data-form-rows Leave a field to mark its row as touched, then change the list. Moving a row keeps every node with its state, writing the same list replaces every node, and reconcile keeps the rows whose key matches.
 
 Writing the whole list, even with equal values, creates fresh rows:
 

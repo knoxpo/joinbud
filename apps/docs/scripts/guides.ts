@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { ReferencePage, TocEntry } from '../src/model';
+import { describeBlocks, embedBlocks, extractBlocks } from './blocks';
 import { describeDiagram } from './diagram-text';
 import { content, figures, hash } from './figures';
 import { highlightHtml } from './highlight';
@@ -409,6 +410,8 @@ export async function guideFiles(): Promise<GuideFile[]> {
     // Embed checked example sources so guides cannot drift from the code CI runs.
     body = await embedExamples(body, path);
     body = await publishLinks(body, path, links);
+    const { text: marked, blocks } = extractBlocks(body, path);
+    body = marked;
     guideMarkdown.set(
       relative(root, path),
       drawings
@@ -416,14 +419,14 @@ export async function guideFiles(): Promise<GuideFile[]> {
           // The caption repeats the sentence above the drawing, so only the description is kept.
           (text, [file, description]) =>
             text.replace(new RegExp(`!\\[.*\\]\\(/figures/${file}\\)`), () => description),
-          `# ${title}\n${body}`,
+          `# ${title}\n${describeBlocks(body, blocks)}`,
         )
         .replace(/^::jb-(?:tabs|end-tabs)[^\n]*\n+/gm, '')
         // The playground is interactive only; Markdown readers get the code examples instead.
         .replace(/^::playground\n+/gm, '')
         .replace(/^::jb-tab (.+)$/gm, '**$1**'),
     );
-    const html = scrollableTables(
+    const rendered = scrollableTables(
       codeTabs(
         themedFigures(
           highlightHtml(
@@ -437,7 +440,8 @@ export async function guideFiles(): Promise<GuideFile[]> {
         ),
       ),
     );
-    const text = Bun.markdown.render(body.replace(/^::jb-[^\n]*$/gm, ''), {
+    const html = embedBlocks(rendered, blocks);
+    const text = Bun.markdown.render(describeBlocks(body, blocks).replace(/^::jb-[^\n]*$/gm, ''), {
       paragraph: (children) => `${children}\n`,
       heading: (children) => `${children}\n`,
     });
@@ -455,7 +459,7 @@ export async function guideFiles(): Promise<GuideFile[]> {
         description,
         section,
         source: relative(root, path),
-        toc: tableOfContents(html),
+        toc: tableOfContents(rendered),
         html,
         searchText: text,
         code: [],

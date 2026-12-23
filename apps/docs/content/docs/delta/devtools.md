@@ -30,13 +30,15 @@ The devtools module is loaded only when imported, so production bundles that do 
 
 ## Explaining updates
 
-[`whyUpdated(signal, report)`](/docs/api/delta/devtools/whyUpdated) calls `report` after each change of the signal with the upstream nodes that changed since the previous one: sources first, then the computed values between them and the target. Use it when a component re-renders and you do not know why.
+[`whyUpdated(signal, report)`](/docs/api/delta/devtools/whyUpdated) calls `report` after each change of the signal with the upstream nodes that changed since the previous one: sources first, then the computed values between them and the target. A node that the signal did not read before this change is listed too. Use it when a component re-renders and you do not know why.
 
 [`trace(signal, label, options?)`](/docs/api/delta/devtools/trace) records each change into a bounded log, `limit` entries long (100 by default), oldest dropped first. It keeps values only with `values: true`, so sensitive data is not retained by accident.
 
 Both subscribe, which keeps the signal observed until you call their stop function. `whyUpdated` walks the upstream graph on every change, so use it in development.
 
 ::example delta-devtools#why
+
+::demo delta-why Change an input and see why total updated. The report names the changed signals and the computed values between them and total, and discount appears only while total reads it.
 
 ## `joinbud delta explain`
 

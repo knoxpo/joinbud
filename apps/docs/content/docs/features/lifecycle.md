@@ -4,6 +4,17 @@ Most features are temporary. This page shows how to compare a new configuration 
 
 The functions come from `@joinbud/features/analysis`. They read documents and return results. They never change an engine.
 
+```steps A typical path of a feature, with the lifecycle value for each stage
+# Development | draft: the code is merged, and the feature is off by default
+# Internal preview | internal: a rule turns it on for your own people
+# Labs or beta | alpha, beta or preview: interested users opt in, or a channel gets it
+# Progressive rollout | still beta or preview: a rollout share grows from a few percent to everyone
+# General availability | ga: everyone has it, and its Labs entry is graduated
+# Retirement | deprecated, retired or archived: the losing code and then the definition are removed
+```
+
+This is a recommendation. The engine does not enforce an order, and a feature may skip stages.
+
 ## Give every feature an owner
 
 `owner` names a team, `reviewAtMs` is the date on which it should reconsider the feature, and `lifecycle` states the stage, such as `beta`, `ga` or `deprecated`:

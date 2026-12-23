@@ -42,9 +42,10 @@ import {
   useNavigate,
 } from 'react-router';
 import logo from '../../../assets/logo.svg';
+import { Illustration } from './blocks';
 import { Home } from './home';
 import { IconTile, iconNamed, withIcons } from './icons';
-import { markdownPath, type ReferencePage, type SyntaxToken } from './model';
+import { type Block, markdownPath, type ReferencePage, type SyntaxToken } from './model';
 import { Playground } from './playground';
 import { restoreSearch } from './search';
 import { MobileSectionLinks, type Release, SectionLinks, VersionBadge, VersionMenu } from './site';
@@ -168,6 +169,7 @@ type GuideSegment =
   | { kind: 'html'; html: string }
   | { kind: 'code'; code: string; lines: number }
   | { kind: 'playground' }
+  | { kind: 'block'; block: Block }
   | {
       kind: 'tabs';
       group?: string;
@@ -181,11 +183,13 @@ type GuideSegment =
 function guideSegments(html: string): GuideSegment[] {
   const segments: GuideSegment[] = [];
   const pattern =
-    /<!--jb-tabs(?::([\w-]+))?-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>|<!--jb-playground-->/g;
+    /<!--jb-tabs(?::([\w-]+))?-->([\s\S]*?)<!--jb-end-tabs-->|<pre class="shiki[^"]*"[^>]*>([\s\S]*?)<\/pre>|<!--jb-playground-->|<!--jb-block:([^>]*)-->/g;
   let last = 0;
   for (const match of html.matchAll(pattern)) {
     if (match.index > last) segments.push({ kind: 'html', html: html.slice(last, match.index) });
     if (match[0] === '<!--jb-playground-->') segments.push({ kind: 'playground' });
+    else if (match[4] !== undefined)
+      segments.push({ kind: 'block', block: JSON.parse(decodeURIComponent(match[4])) });
     else if (match[2] !== undefined) {
       const panels = match[2].split(/<!--jb-tab:([^>]*?)-->/).slice(1);
       const tabs = [];
@@ -223,6 +227,9 @@ function GuideBody({ segments }: { segments: GuideSegment[] }) {
           <Playground />
         </div>
       );
+    if (segment.kind === 'block')
+      // biome-ignore lint/suspicious/noArrayIndexKey: Segments of static HTML never reorder.
+      return <Illustration key={index} block={segment.block} />;
     if (segment.kind === 'html')
       return (
         // biome-ignore lint/security/noDangerouslySetInnerHtml: Static repository Markdown, rendered with raw HTML disabled during the build.

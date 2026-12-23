@@ -4,22 +4,31 @@ Four ideas explain what every `joinbud` command does: the application root it ru
 
 ## The pieces
 
-```mermaid
-flowchart LR
-  CLI["joinbud"] --> Compiler["joinbud-compiler: Rust analysis"]
-  CLI --> Tools["your app's Bun, TypeScript and Vite"]
-  CLI --> Native["@joinbud/native on Node.js 24"]
-  Compiler --> Plugin["Vite or Bun plugin"]
-  Compiler --> LSP["joinbud lsp in your editor"]
-  Plugin --> Dist["dist and the build receipt"]
-  Native --> Generation[".joinbud/native generation"]
+```layers What joinbud runs, and what each part produces
+# * joinbud | One native executable
+- [Commands](index.md#commands): Finds your app and its target, then starts the right tool
+- [Framework checks](check.md): The Rust analysis is built in and needs no other process
+- [Language server](lsp.md): The same analysis, for your editor
+# Runtimes on your PATH | Not part of the app
+- Bun: Runs Vite, TypeScript and the Bun bundler
+- Node.js 24: Runs @joinbud/native
+# Your app's own tools | The versions in its node_modules
+- [Vite](../vite.md): Runs dev and build unless you choose Bun
+- TypeScript: Checks types for joinbud check
+- [@joinbud/bun](../bun.md): Bundles with Bun in place of Vite
+- [@joinbud/native](../native/index.md): Builds and runs desktop apps
+# joinbud-compiler | A second native executable
+- [Started by the bundler plugin](../compiler.md): The same analysis, one process for the whole build
+# Output | What later commands read
+- [dist](#the-build-receipt): The web bundle, its manifest and the compiler report
+- [.joinbud/native](../native/cli.md#build-output): A new generation for each successful native build
 ```
 
-`joinbud` does not bundle JavaScript itself. It finds your app, checks the toolchain, runs the compiler, and starts the tools your app already depends on. The compiler is the same one the [Vite](../vite.md) and [Bun](../bun.md) plugins call during a build and the language server calls as you type, so a rule that fails in `check` fails in the editor too.
+`joinbud` does not bundle JavaScript itself. It finds your app, analyzes it, and starts the tools your app already depends on. The analysis is the same one the [Vite](../vite.md) and [Bun](../bun.md) plugins use during a build and the language server uses as you type, so a rule that fails in `check` fails in the editor too.
 
 ## Application root
 
-Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. Every tool is started from that app's own `node_modules`, so two apps on one machine can use different versions. Install dependencies before the first command.
+Application commands run in the nearest directory, at or above the current one, that contains a `package.json`. Vite, TypeScript and the `@joinbud/*` tools come from that app's own `node_modules`, so two apps on one machine can use different versions. Install dependencies before the first command.
 
 ## Targets
 
@@ -38,22 +47,20 @@ See [Targets](index.md#targets) for the flags that override `package.json` for o
 
 ## Command lifecycle
 
-Every application command follows the same steps, and stops at the first one that fails:
+Every application command starts by finding the application root. Those that depend on the target read it next. `build` goes through every stage and stops at the first one that fails:
 
-```mermaid
-flowchart TD
-  Start["joinbud command"] --> Root["find the application root"]
-  Root --> Target["read the target from package.json"]
-  Target --> Handshake["start joinbud-compiler"]
-  Handshake --> Analyze["analyze routes, providers and rules"]
-  Analyze --> Ok{"errors?"}
-  Ok -->|yes| Report["print file:line:column CODE message, exit non-zero"]
-  Ok -->|no| Tool["run Vite, Bun, tsc or @joinbud/native"]
-  Tool --> Verify["verify the output"]
-  Verify --> Done["exit 0"]
+```steps What joinbud build does for a web app
+# Find the application root | The nearest package.json, at or above the current directory
+# Read the target | A --target flag, then joinbud.target in package.json, then web
+# Check | The same as joinbud check
+- Routes: The contract is written again, if the app has a joinbud.routes.json
+- Framework rules: Printed as file:line:column CODE message
+- TypeScript: Runs even when the framework rules failed
+# Bundle | Vite or Bun, only when the check passed
+# Verify | The manifest has an entry, and every file it names exists in dist
 ```
 
-`check` stops after reporting; `build` continues to the bundler only when `check` passes, then verifies that every file the manifest names exists. Both framework and TypeScript errors are printed in one pass, even when the first fails.
+`check` ends after the third stage. `dev` skips it and goes straight to the bundler, so run `check` yourself or keep your editor open. Both framework and TypeScript errors are printed in one pass, even when the first fails.
 
 ## The build receipt
 

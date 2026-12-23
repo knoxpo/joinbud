@@ -13,7 +13,7 @@ Both plugins run the same compiler, generate the same route contract and write t
 | Server and client policy selection                             | Yes                            | Yes                                    |
 | Compiler report and build receipt for `analyze` and the editor | Yes                            | Yes                                    |
 | Development server                                             | Vite, with React Fast Refresh  | Bun's HTML dev server, with hot reload |
-| Route edits without a reload, hot service replacement          | Yes                            | Not yet: a route edit reloads the page |
+| Page kept after a route edit, hot service replacement          | Yes                            | Not yet: a route edit reloads the page |
 | Vite and Rollup plugins                                        | Yes                            | No; Bun plugins only                   |
 | Extra installs                                                 | `vite`, `@vitejs/plugin-react` | None beyond Bun                        |
 

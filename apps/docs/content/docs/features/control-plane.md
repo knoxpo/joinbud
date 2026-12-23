@@ -8,6 +8,8 @@ It is a library that runs inside your server, on your database and with your sig
 
 The code on this page is the checked example [Review, publication and emergencies](/docs/examples/features-control-plane).
 
+::demo features-control-plane Act as four people with different roles on a real control plane in memory. Publishing without an approval is refused with approval-required, and changing an approved draft removes the approval. A kill switch needs no review and survives a rollback. Every successful step adds an entry to the audit log.
+
 ## Set it up
 
 [`createControlPlane`](/docs/api/features-server/control/createControlPlane) needs three things: a store, a permission check, and the [definitions](definitions.md) of each project and environment.

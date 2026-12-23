@@ -16,6 +16,8 @@ When a server renders a page, the browser should start with the same decisions, 
 | `server-resolved` | yes                        | no                                 |
 | `server-only`     | no                         | no                                 |
 
+::demo features-projection One feature with a rule for the plan pro. Its visibility decides what leaves the server: nothing, the decision for this user in the projection, or also the policy with its rule in the client configuration.
+
 `server-only` is the default. Note that definitions which the browser imports are in its bundle, including the keys and descriptions of private features. Do not put secrets in them.
 
 ## One engine, one scope per request

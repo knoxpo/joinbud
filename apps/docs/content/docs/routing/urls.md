@@ -18,6 +18,8 @@ The canonical form is what the router writes into history and compares when it d
 - Only ASCII letters, digits and `-._~` stay unescaped. Escapes use uppercase hex.
 - The fragment is kept for the browser, but never takes part in matching, guards or server requests.
 
+::demo routing-url Edit a URL and see its canonical form, its decoded parameter and its typed query fields, or the code it is rejected with. The route is products/:category with the fields page, sort and tag.
+
 ## Typed query fields
 
 Declare a route's query fields with `defineQuery` and the built-in codecs. Matched values arrive decoded in `queryParams`, and a value equal to its default is left out of built URLs:

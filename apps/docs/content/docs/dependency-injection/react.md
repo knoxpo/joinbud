@@ -17,6 +17,8 @@ The React-specific API is covered in [React](../react.md). This page focuses on 
 
 Each mounted `EditorScreen` owns one `EditorDraft`. Its autosave runs only while the screen is mounted, and stops when the screen unmounts. The Without React tab performs the same steps with the injector API, which is also a good way to test a service.
 
+::demo framework-mount Mount and unmount two editors. Each has its own draft, which starts on mount and is disposed on unmount, so an editor mounted again starts at zero. Both share the notes, which belong to the root.
+
 ## Providers on a component
 
 `withProviders` gives a component its own injector, as if its body were wrapped in an `InjectionProvider`. Everything the component renders, at any depth, resolves through that injector first and then through its ancestors:

@@ -37,6 +37,34 @@ You do not need it for a value that is the same for everyone and changes only wi
 
 Everything except the engine is optional.
 
+```layers How the packages fit together
+# Management | Optional: change features while the application runs
+- [Admin console](admin.md): A React console and a typed client for the control plane
+- [Labs](labs.md): Lets users switch chosen features on or off for themselves
+- [Command line](cli.md): Checks, compares and publishes configuration files
+- [Control plane](control-plane.md): Drafts, reviews, publication, rollback and an audit log
+# Integrations | Optional: install only the one you use
+- [React](react.md): Hooks that read features in components
+- [Angular](angular.md): Features as Angular signals
+- [Vue](vue.md): Features as Vue refs
+- [Svelte](svelte.md): Features as Svelte stores
+- [Delta](delta.md): Features as Delta signals
+- [JoinBud](joinbud.md): Route guards, and services selected by a feature
+- [OpenFeature](openfeature.md): Serves an application that uses the OpenFeature API
+# * @joinbud/features | The engine, without dependencies
+- [Definitions](definitions.md): Which features exist, with their types and defaults
+- [Rules and rollouts](targeting.md): Conditions, stable percentages and time windows
+- [Authority](authority.md): Who may set a value, and what always wins
+- [Dependencies](definitions.md#relations-between-features): Prerequisites, and groups with at most one active feature
+- [Snapshots and subscriptions](how-it-works.md#subscriptions): Listeners run only when a value or its availability changes
+- [Module loading](orchestration.md): Loads only the implementation that was selected
+# Configuration | Optional: without one, features have their defaults
+- [File or object](configuration.md): A JSON document from your repository or your own code
+- [Remote provider](providers.md): Your endpoint, with retries, a cache and a status
+- [Tenant settings](tenants.md): One configuration for each tenant
+- [Server decisions](server.md): The decisions of one request, sent with its page
+```
+
 | Package                         | Use it to                                                              |
 | ------------------------------- | ---------------------------------------------------------------------- |
 | `@joinbud/features`             | Define and evaluate features                                           |

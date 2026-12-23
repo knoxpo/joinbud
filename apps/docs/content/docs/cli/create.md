@@ -6,6 +6,8 @@ Create a new application.
 joinbud create <directory> [--target web|native] [--link | --packages DIR]
 ```
 
+::demo tools-create Simulated: compose the command from what you are building and where the packages come from, and see the package.json it writes. The registry is the default, --target native selects a desktop app, and a directory name with a space or a dot is refused.
+
 ## Flags
 
 | Flag                   | Effect                                                                                                                      |

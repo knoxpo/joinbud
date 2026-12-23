@@ -57,6 +57,8 @@ A web view runs someone else's code next to your app, so it is shut in by defaul
 - **The page gets nothing else.** It cannot call your handlers, read files or reach Node.js or Bun. It gets exactly what your `onMessage` handler chooses to do with its messages. Treat message data as untrusted input and check it before acting on it.
 - **Only web addresses load.** `file:`, `javascript:` and other schemes are refused.
 
+::demo native-webview Simulated: choose where a page tries to go and see whether the host allows it. Only the scheme, the host and the port count, and they must match exactly. A blocked navigation still reaches onNavigate with allowed: false.
+
 ## Platform support
 
 | Platform | Engine            | Notes                                                                     |

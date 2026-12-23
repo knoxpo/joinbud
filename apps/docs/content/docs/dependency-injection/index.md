@@ -47,13 +47,13 @@ Each mounted `TodoScreen` gets its own `TodoList`. `useInject` never subscribes 
 
 An application has one root injector and a child injector per screen, route or feature. Shared services live in the root, which in the browser exists without you creating it. Per-screen services live in the child that lists them: a `withProviders` component, an `InjectionProvider` or a `createChild` call.
 
-```mermaid
-flowchart TD
-  Root[App root injector] --> A[Editor A injector]
-  Root --> B[Editor B injector]
-  Root --- Shared[(ApiUrl and Api)]
-  A --- DraftA[(InvoiceDraft for A)]
-  B --- DraftB[(InvoiceDraft for B)]
+```layers An application with two editors open
+# Editor components | Ask for a service with useInject
+# Editor A injector, Editor B injector | One for each mounted editor, disposed when it closes
+- [InvoiceDraft](tokens-and-services.md): Listed in the providers of each editor, so each has its own draft
+# * App root injector | One for the application
+- [Api](tokens-and-services.md): A root service, so both editors share one client
+- [ApiUrl](providers.md): Configuration that the root service reads
 ```
 
 When Editor A asks for `InvoiceDraft`, it finds the provider in its own injector. When it asks for `Api`, it finds nothing locally and walks up to the root, so both editors share one client. [Injector hierarchy](hierarchy.md) covers lookup in detail.

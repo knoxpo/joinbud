@@ -18,19 +18,9 @@ The server's declaration adds the resolver, which may read a database and drop p
 
 ## Rendering the document
 
-`prepareRouteDocument(request, matcher, options)` handles a `GET` or `HEAD`. It creates a fresh root injector and navigation for the request, runs server guards and then resolvers. It returns one of two things:
+`prepareRouteDocument(request, matcher, options)` handles a `GET` or `HEAD`. It creates a fresh root injector and navigation for the request, runs server guards and then resolvers. It returns either a prepared document or a `Response`: 403 for a denial, 307 for a redirect, and 404 when no route matches or a resolver throws `record-not-found`.
 
-```mermaid
-flowchart TD
-  Get["GET request"] --> Prepare["prepareRouteDocument"]
-  Prepare --> Guards["Guards, then resolvers"]
-  Guards -->|denied| Forbidden["Response 403"]
-  Guards -->|no match or record-not-found| NotFound["Response 404"]
-  Guards -->|redirect| Redirect["Response 307"]
-  Guards -->|committed| Prepared["Prepared document"]
-  Prepared --> Render["Render and stream"]
-  Render --> Close["close"]
-```
+::demo routing-document Choose a URL and a user and see what prepareRouteDocument returns. Only signed-in admins may open /admin. For the desk lamp, the supplier cost stays on the server because selectData does not select it.
 
 Send a `Response` as it is. A prepared document has a `navigation` to render with `RouterProvider`, a `transfer` to embed in the page, and a `close()` method that releases the request's route owners:
 

@@ -12,6 +12,25 @@ A component binds to one field with `useField`, and spreads the props returned b
 
 This page explains the model: how a form is built from nodes, and how their state moves through the tree. The pages in this section cover each kind of node and each stage of a form's life.
 
+```layers The parts of a form
+# Your interface | React components, or any code that reads signals
+- [Bindings](react-bindings.md): Connect a node to a native control, with its label, state and messages
+- [Interface kit](form-ui.md): Ready-made React fields and editors
+# * form() | The root node, which owns the whole tree
+- [State](state.md): Baseline, reset and snapshots
+- [Validation](validation.md): Runs the rules and puts each issue on its node
+- [Submitting](submitting.md): Validates, calls your save function and accepts the saved values
+# Containers | Nodes that hold other nodes
+- [Group](group.md): Named children
+- [Array](array.md): Rows that can grow, shrink and move
+- [Record](record.md): Children whose keys are data
+- [Tuple](tuple.md): A fixed number of positions
+- [Nullable](nullable.md): Null, or one subtree
+- [Variant](variant.md): One of several groups
+# Fields | The leaves, each with one value
+- [Field](field.md): A text, a number, or an object or list that one control edits as a whole
+```
+
 ## Structure and initial value
 
 You describe a form with two things:
@@ -29,19 +48,7 @@ The structure is explicit because the value alone can't say what you mean. An em
 
 ## The form tree
 
-Each descriptor becomes one node when the form is built. Container nodes (groups, arrays, records, tuples, nullable branches and variants) hold child nodes. Fields are the leaves. An order with line items builds this tree:
-
-```mermaid
-flowchart TD
-  order[order: group] --> customer[customer: field]
-  order --> lines[lines: array]
-  lines --> row0[row 0: group]
-  lines --> row1[row 1: group]
-  row0 --> product0[product: field]
-  row0 --> quantity0[quantity: field]
-  row1 --> product1[product: field]
-  row1 --> quantity1[quantity: field]
-```
+Each descriptor becomes one node when the form is built. Container nodes (groups, arrays, records, tuples, nullable branches and variants) hold child nodes. Fields are the leaves. An order with line items is a group named `order`. It holds a `customer` field and a `lines` array, and each row of the array is a group with a `product` and a `quantity` field.
 
 The form you get back from `form()` is the root node, with extra methods such as `validate()` and `submit()`. You reach the others from it: `.fields` on a group, `.at(index)` on an array, `.controls()` on records and tuples, and `.branch()` on nullable branches and variants.
 
@@ -51,15 +58,7 @@ Every node has an `id` that stays the same for as long as the node lives, even w
 
 Every node exposes the same signals, whatever its kind: `value`, `dirty`, `modified`, `touched`, `status`, `errors` and a few more, described in [Node state](state.md). Some of them are computed from the children, and some are passed down from the parents:
 
-```mermaid
-flowchart TD
-  order[order form] -- disabled, readonly, hidden --> lines[lines array]
-  lines -- disabled, readonly, hidden --> row[row group]
-  row -- disabled, readonly, hidden --> quantity[quantity field]
-  quantity -. value, dirty, touched, status .-> row
-  row -. value, dirty, touched, status .-> lines
-  lines -. value, dirty, touched, status .-> order
-```
+::demo data-form-tree Edit a field and watch which nodes report it. Dirty, modified, touched and an invalid status move up to every ancestor and leave the sibling row alone. Disabling the list moves down to every row in it.
 
 - **Up from the leaves:** a container's `value` is assembled from its children's values. `dirty`, `touched` and `modified` are true when they are true for the node or any descendant. `status` combines the node's own validation with its children's statuses, so one invalid field makes every ancestor invalid.
 - **Down from the root:** `disabled`, `readonly` and `hidden` are true when they are set on the node or any ancestor. Disable a list and every row in it is disabled.

@@ -38,6 +38,8 @@ Each time the scope is activated, a watch starts over. Changes made while the sc
 
 A callback may return a cleanup, which runs before the next call and when the watch stops.
 
+::demo framework-effects Change the title, the author or both, and pause the scope. The effect runs once for any number of writes and cleans up first. The watch ignores the author, and does not report what changed during the pause.
+
 ## Read without tracking
 
 Inside an effect, `untracked(fn)` runs `fn` without recording its reads. Use it for values you need but should not react to:

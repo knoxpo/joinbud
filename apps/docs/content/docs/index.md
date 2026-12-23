@@ -53,6 +53,27 @@ Every package lives under the `@joinbud` scope and ships as ES modules with Type
 
 ## How the pieces fit
 
+```layers The parts of Joinbud
+# Rendering | React is the first renderer
+- [React adapter](react.md): Gives a subtree its own injector, and subscribes components to the signals they show
+- [Server rendering](rendering/index.md): Renders each request with its own injector and streams the result
+# Application building blocks | Install only the ones you use
+- [Router](routing/index.md): Typed routes, each with its own services
+- [Forms](forms/index.md): Trees of signal-backed fields with validation
+- [Resources](resources/index.md): Cancellable reads and explicit actions
+- [Stores](resources/store.md): Structured state, reactive maps and sets
+- [HTTP client](resources/http-client.md): Standard requests with composable interceptors
+- [Features](features/index.md): Feature flags and rollouts, which also work on their own
+# * Core | State, and who owns it
+- [Dependency injection](dependency-injection/index.md): Decides who owns each service, and when its work starts and ends
+- [Signals](signals/index.md): Hold every value that changes, and update exactly its readers
+# Native tooling | Works alongside the runtime
+- [Command line](cli/index.md): Creates, checks, runs, builds and packages applications
+- [Compiler](compiler.md): Checks framework code and generates route contracts
+- [Vite plugin](vite.md): Runs the compiler during development and builds
+- [Editors](editors/index.md): Framework diagnostics and completions from the language server
+```
+
 Signals are the base layer. Everything that holds changing state, including form fields, resource status and store snapshots, is a signal, so any of it can be read, derived and observed the same way.
 
 Dependency injection organizes that state into services. An injector owns the services it constructs and gives each one a lifecycle: pure construction first, then activation for external work, then disposal. Injectors nest, so a feature or a route can have its own instances while sharing application-wide ones.

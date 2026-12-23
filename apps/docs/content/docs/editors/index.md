@@ -15,12 +15,19 @@ Every editor needs the `joinbud` CLI, because the extensions start the language 
 
 ## How the pieces fit
 
-```mermaid
-flowchart LR
-  Editor[Editor extension] -->|starts| CLI[joinbud lsp --stdio]
-  CLI -->|analyzes with| Compiler[joinbud-compiler]
-  CLI -->|diagnostics, completions, hovers| Editor
-  TS[TypeScript server] -->|types, rename, completion| Editor
+```layers How an editor gets its answers
+# Your editor | Shows both sets of answers side by side
+- [VS Code](vscode.md): An extension, also for VSCodium, Cursor and other forks
+- [Zed](zed.md): A dev extension from the Joinbud repository
+- [Any other editor](#other-editors): Its own language server client, pointed at joinbud lsp --stdio
+# Language servers | They run next to each other
+- TypeScript server: Types, ordinary completion and rename
+- [joinbud lsp](../cli/lsp.md): Routes, services, compiled components and Rust exports
+# * Joinbud's Rust analysis | Built into the joinbud command. Check reports the same findings, except those about Rust
+- [Routes](../routing/index.md): IDs, paths, outlets and parameters, from the route declarations
+- [Services](../dependency-injection/index.md): What is provided, what is injected, and what is missing
+- [Compiled components](../compiler.md#compiled-components): What 'use joinbud' does not support
+- [Rust compute](../compute.md#in-the-editor): Functions that cannot be exported, and bindings that are out of date
 ```
 
 The extension is a thin client. Updating the CLI updates the analysis, so keep the extension and the CLI on the same release, and restart the language server after updating the CLI.

@@ -1,6 +1,27 @@
 # CLI
 
-The `joinbud` executable is the one command you need for a Joinbud app, web or desktop. It scaffolds projects, runs the development loop, checks framework rules and TypeScript in one pass, builds and verifies production output, packages a deployable server and serves the same diagnostics to your editor. It is a native binary that works alongside a second executable, `joinbud-compiler`, and starts the Bun, TypeScript and Vite your app already depends on.
+The `joinbud` executable is the one command you need for a Joinbud app, web or desktop. It scaffolds projects, runs the development loop, checks framework rules and TypeScript in one pass, builds and verifies production output, packages a deployable server and serves the same diagnostics to your editor. It is a native binary, installed with a second one, `joinbud-compiler`, that the bundler plugins use. It starts the Bun, TypeScript and Vite your app already depends on.
+
+```layers The commands, in the order you meet them
+# Start | Once for each app
+- [create](create.md): Writes a web or native app into a new directory
+- [doctor](doctor.md): Says what is missing on this machine
+# * Develop | Every day
+- [dev](dev.md): Runs the app and updates it as you save
+- [check](check.md): Generates routes, then checks framework rules and TypeScript
+- [test and bench](test.md): Run the scripts of your package.json
+- [routes](routes.md): Writes or verifies the route contract
+- [forms](forms.md): Copies form widgets that you can edit into the app
+- [compute](compute.md): Checks, inspects or links Rust crates
+# Build | For production
+- [build](build.md): Writes a verified bundle, or a native app
+- [analyze](analyze.md): Explains what is in the build and why
+- [preview](preview.md): Serves a web build on this machine
+- [run](run.md): Opens the last native build
+# Ship | For web apps and native APIs
+- [package](package.md): Puts a web build into a standalone Bun server
+- [server](server.md): Builds and runs an HTTP server for native API handlers
+```
 
 ## Start here
 

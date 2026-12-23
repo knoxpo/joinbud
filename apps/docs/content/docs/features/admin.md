@@ -72,6 +72,8 @@ It loads its data in the browser. Rendered on a server it gives only a heading, 
 
 The console is a reference. Use it as it is for a small team, or read its source and build your own on the client.
 
+::demo features-console A small console of your own, built on the client. It reads the newest revision and sends one emergency request for each kill switch, which publishes a new revision. The handler and the control plane answer in this page, and the requests are listed.
+
 - It edits policies as JSON. A new draft starts from the current policies, without those that no longer fit the definitions. The console names what it left out.
 - It does one action at a time, except that an emergency does not wait for others. It needs the definitions and the revisions to show anything. Give `fetch` a time limit, and keep another way to call `emergency`, such as a script with the client.
 - It does not refresh by itself. It loads the state again after each action and with the **Reload** button. If something was changed in the meantime, it says so and leaves the decision to you.

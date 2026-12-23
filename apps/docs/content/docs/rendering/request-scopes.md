@@ -25,6 +25,8 @@ Request services read request values with `inject`, like any other service. This
 
 Two requests that run at the same time each build their own repository with their own user. Neither can see the other's cache.
 
+::demo routing-request-scopes Add items to the carts of two open requests: each scope has its own cart, while a module variable mixes both. Start a query and let the client leave: the scope stays in closing until the query has settled, and only then releases its services.
+
 ## Closing the scope
 
 When you stream a page, the stream functions close the scope for you once the response ends. See [Rendering to HTML and streaming](streaming.md). For any other response, close it yourself:

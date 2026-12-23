@@ -17,35 +17,14 @@ A [`batch`](signals.md#writes-and-batches) delays notifications but keeps every 
 
 ::example delta-transactions#transaction
 
+::demo delta-transaction Place an order whose payment fails, with each kind of write. A transaction puts the stock back and tells the subscriber nothing. A batch keeps the first write and tells the subscriber, so stock is taken without an order.
+
 ## Limits
 
 - Transactions do not nest.
 - Only Delta state is restored. Network requests, timers, promises and values that escaped the callback are not.
 - After a rollback, values and collection order are restored, but revision counters and snapshot identities still advance.
 - An effect whose inputs were touched can run once more after a rollback, with the restored values.
-
-## Call sequence
-
-A transaction that commits, and one that throws:
-
-```mermaid
-sequenceDiagram
-  participant App
-  participant Tx as transaction
-  participant G as Delta state
-  participant Sub as subscribers and effects
-  App->>Tx: transaction(callback)
-  Tx->>G: start recording an undo step per write
-  App->>G: stock.patch, orders.insert
-  G-->>Tx: undo steps
-  alt callback returns
-    Tx->>Sub: commit, notify once
-  else callback throws
-    Tx->>G: run the undo steps, newest first
-    Note over Sub: nobody is notified
-    Tx-->>App: rethrow the error
-  end
-```
 
 ## States
 

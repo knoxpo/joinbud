@@ -70,6 +70,8 @@ A first visit runs every entry guard and resolver. Moving to a sibling page runs
 
 ::example routing-lifecycle#order
 
+::demo routing-lifecycle Navigate between the pages and read which guards and resolvers ran. The account route keeps its injector while you move between its children, and gets a new one after you left. Let orders load slowly and go elsewhere before it finishes: that attempt ends as superseded, and its data is never published.
+
 ## Results
 
 `navigate` resolves to a result. Failures that are bugs or broken input reject the promise instead:
@@ -145,14 +147,7 @@ A callback that ignores its `abortSignal` can still finish later, but its result
 
 ## Route owners
 
-Each route instance owns a child injector, created under its parent route's injector with the route's `providers`. The navigation creates it when the route first takes part in an attempt, so guards and resolvers can already resolve the route's services:
-
-```mermaid
-flowchart TD
-  App["App injector"] --> Account["account injector, kept"]
-  Account --> Orders["orders injector, retired after commit"]
-  Account --> Settings["settings injector, created by the attempt"]
-```
+Each route instance owns a child injector, created under its parent route's injector with the route's `providers`. The navigation creates it when the route first takes part in an attempt, so guards and resolvers can already resolve the route's services. [The demo above](#watching-the-order) numbers these injectors.
 
 - Services a guard or resolver creates are staged. They are committed only if the navigation commits, and discarded if it is denied, fails or is superseded.
 - An injector created for a route that never commits is released when the attempt ends.

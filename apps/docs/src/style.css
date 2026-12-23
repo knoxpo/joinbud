@@ -677,3 +677,214 @@ html {
     min-width: 7rem;
   }
 }
+
+/* Illustrations in guides: blocks written in Markdown and the live demos in src/demos. */
+.jb-figure {
+  --jb-on: #166534;
+  --jb-warn: #92400e;
+  --jb-off: #991b1b;
+  --jb-info: #1e40af;
+  margin-block: 1.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.875rem;
+  background: var(--color-fd-card);
+  color: var(--color-fd-card-foreground);
+  line-height: 1.45;
+}
+.dark .jb-figure {
+  --jb-on: #4ade80;
+  --jb-warn: #fbbf24;
+  --jb-off: #f87171;
+  --jb-info: #60a5fa;
+}
+.jb-figure-title {
+  margin-bottom: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-fd-muted-foreground);
+}
+.jb-figure [data-tone] {
+  --jb-tone: var(--color-fd-muted-foreground);
+}
+.jb-figure [data-tone="on"] {
+  --jb-tone: var(--jb-on);
+}
+.jb-figure [data-tone="warn"] {
+  --jb-tone: var(--jb-warn);
+}
+.jb-figure [data-tone="off"] {
+  --jb-tone: var(--jb-off);
+}
+.jb-figure [data-tone="info"] {
+  --jb-tone: var(--jb-info);
+}
+.jb-figure [data-tone="accent"] {
+  --jb-tone: var(--color-fd-primary);
+}
+.jb-panel {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--jb-tone) 55%, var(--color-fd-border));
+  border-radius: 0.625rem;
+  background: color-mix(in oklab, var(--jb-tone) 7%, var(--color-fd-background));
+  transition:
+    background-color 200ms,
+    border-color 200ms;
+}
+.jb-panel[data-tone="idle"] {
+  border-color: var(--color-fd-border);
+  background: color-mix(in oklab, var(--color-fd-secondary) 45%, var(--color-fd-background));
+}
+.jb-panel[data-dim] {
+  border-style: dashed;
+}
+.jb-badge {
+  flex: none;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jb-tone) 14%, transparent);
+  color: var(--jb-tone);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.jb-badge:is([data-tone="idle"], [data-tone="accent"]) {
+  color: color-mix(in oklab, var(--jb-tone) 60%, var(--color-fd-foreground));
+}
+.jb-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.jb-parts > * {
+  flex: 1 1 8.5rem;
+}
+.jb-part,
+.jb-action,
+.jb-choice label {
+  padding: 0.4375rem 0.75rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  background: var(--color-fd-background);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.jb-action:disabled {
+  opacity: 0.5;
+}
+/* The label is the control; the radio stays reachable by keyboard and screen reader. */
+.jb-choice label {
+  position: relative;
+  padding-block: 0.3125rem;
+}
+button.jb-part:hover,
+.jb-action:hover:not(:disabled),
+.jb-choice label:hover {
+  border-color: color-mix(in oklab, var(--color-fd-primary) 60%, var(--color-fd-border));
+}
+.jb-part[aria-expanded="true"],
+.jb-choice label:has(:checked) {
+  border-color: var(--color-fd-primary);
+  background: color-mix(in oklab, var(--color-fd-primary) 12%, var(--color-fd-background));
+}
+.jb-figure :is(button, input):focus-visible,
+.jb-choice label:has(:focus-visible) {
+  outline: 2px solid var(--color-fd-primary);
+  outline-offset: 2px;
+}
+.jb-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.jb-choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.jb-switch {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  appearance: none;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-fd-muted-foreground) 70%, transparent);
+  transition: background-color 150ms;
+}
+.jb-switch::after {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 999px;
+  background: #fff;
+  transition: translate 150ms;
+}
+.jb-switch:checked {
+  background: var(--jb-on);
+}
+.jb-switch:checked::after {
+  translate: 1rem;
+}
+.jb-switch:disabled {
+  opacity: 0.45;
+}
+/* The bright green of dark mode would hide the white knob. */
+.dark .jb-switch:checked {
+  background: #16a34a;
+}
+.jb-stages {
+  counter-reset: jb-stage;
+}
+.jb-stage {
+  position: relative;
+  padding: 0 0 1.125rem 2.5rem;
+  counter-increment: jb-stage;
+}
+.jb-stage:last-child {
+  padding-bottom: 0;
+}
+.jb-stage::before {
+  content: counter(jb-stage);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 999px;
+  background: var(--color-fd-background);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  text-align: center;
+}
+.jb-stage[data-primary]::before {
+  border-color: var(--color-fd-primary);
+  color: var(--color-fd-primary);
+}
+.jb-stage:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.75rem;
+  bottom: 0.25rem;
+  left: 0.75rem;
+  width: 1px;
+  background: var(--color-fd-border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-panel,
+  .jb-switch,
+  .jb-switch::after {
+    transition: none;
+  }
+}

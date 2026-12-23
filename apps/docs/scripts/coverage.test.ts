@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { describeBlocks, embedBlocks, extractBlocks } from './blocks';
 import { checkBrowserAsset } from './check-assets';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
@@ -388,6 +389,34 @@ test('A-48: guides embed named example regions and reject unknown or malformed o
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('guides carry illustrations as data for the page and as text for the Markdown twin', () => {
+  const guide = [
+    '\x60\x60\x60layers Packages',
+    '# * Engine | No dependencies',
+    '- [Rules](/docs/features/targeting): Conditions --> and shares',
+    '- Graph',
+    '\x60\x60\x60',
+    '',
+    '::demo features-rollout Move the share.',
+  ].join('\n');
+  const { text, blocks } = extractBlocks(guide, 'guide.md');
+  expect(text).toBe('::jb-block 0\n\n::jb-block 1');
+  const html = embedBlocks(Bun.markdown.html(text), blocks);
+  const data = [...html.matchAll(/<!--jb-block:([^>]*)-->/g)].map(([, json]) =>
+    JSON.parse(decodeURIComponent(json)),
+  );
+  expect(data).toEqual(blocks);
+  const twin = describeBlocks(text, blocks);
+  expect(twin).toContain('- **Engine**: No dependencies');
+  expect(twin).toContain('- [Rules](/docs/features/targeting): Conditions --> and shares');
+  expect(twin).toContain('Interactive on the website: Move the share.');
+  expect(() => extractBlocks('::demo missing Caption.', 'guide.md')).toThrow('Unknown demo');
+  expect(() => extractBlocks('::demo features-rollout', 'guide.md')).toThrow('Malformed');
+  expect(() =>
+    extractBlocks('\x60\x60\x60steps Order\nfirst this\n\x60\x60\x60', 'guide.md'),
+  ).toThrow('Malformed line');
 });
 
 test('wraps every guide table in a horizontal scroller', () => {

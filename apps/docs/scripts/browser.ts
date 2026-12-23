@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
 import { createServer, preview } from 'vite';
+import type { ReferencePage } from '../src/model';
 import { galleryAdditions, galleryCount } from './figures';
 import { docsDir, root } from './program';
 
@@ -180,6 +181,53 @@ try {
     assert.equal(widths.overflow, 'auto');
     assert.ok(widths.table > widths.frame, 'the wide table scrolls inside its frame');
     await phone.close();
+    // Every illustration works on a phone: demos load, nothing throws and no page runs wide.
+    const { pages: published }: { pages: ReferencePage[] } = await page.request
+      .get(`http://127.0.0.1:${address.port}/reference.json`)
+      .then((response) => response.json());
+    const illustrated = published.filter((entry) => entry.html?.includes('<!--jb-block:'));
+    const shown = new Set<string>();
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const small = await browser.newPage({ viewport: { width: 375, height: 812 } });
+        small.on('pageerror', (error) => errors.push(`${small.url()}: ${error.message}`));
+        for (let next = illustrated.pop(); next; next = illustrated.pop()) {
+          await small.goto(`http://127.0.0.1:${address.port}${next.url}`);
+          await small.locator('.jb-figure').first().waitFor();
+          await small.waitForFunction(
+            () => !document.body.textContent?.includes('Loading the demo…'),
+          );
+          assert.equal(await small.getByText('This demo could not be loaded').count(), 0, next.url);
+          assert.equal(
+            await small.evaluate(() => document.documentElement.scrollWidth),
+            375,
+            `${next.url} scrolls sideways`,
+          );
+          for (const name of await small
+            .locator('[data-demo]')
+            .evaluateAll((figures) => figures.map((figure) => figure.getAttribute('data-demo'))))
+            if (name) shown.add(name);
+        }
+        await small.close();
+      }),
+    );
+    const demos = readdirSync(join(docsDir, 'src/demos'))
+      .filter((name) => name.endsWith('.tsx'))
+      .map((name) => name.replace('.tsx', ''));
+    assert.deepEqual([...shown].sort(), demos.sort(), 'Every demo is shown on a page');
+    // A demo runs the real engine: a stronger source outranks a weaker one, a denial beats all.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/features/authority`);
+    const authority = page.locator('[data-demo="features-authority"]');
+    await authority.getByText('reason: tenant', { exact: true }).waitFor();
+    await authority.getByRole('group', { name: 'Project enforces' }).getByText('modern').click();
+    await authority.getByText('reason: enforced', { exact: true }).waitFor();
+    await authority.getByRole('switch', { name: 'Kill switch' }).click();
+    await authority.getByText('reason: kill-switch', { exact: true }).waitFor();
+    // Choosing a part of a layers block explains it and links to its guide.
+    await page.goto(`http://127.0.0.1:${address.port}/docs/features`);
+    await page.getByRole('button', { name: 'Labs', exact: true }).click();
+    await page.locator('.jb-figure').getByRole('link', { name: 'Read the guide' }).click();
+    await page.getByRole('heading', { name: 'Labs', level: 1 }).waitFor();
     // The Docs section has a module per product, picked from a sidebar menu.
     await page.goto(`http://127.0.0.1:${address.port}/docs/signals`);
     await page.getByRole('heading', { name: 'Signals', level: 1 }).waitFor();

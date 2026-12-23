@@ -32,6 +32,8 @@ From strongest to weakest:
 
 ::example features-definitions#precedence
 
+::demo features-authority Set each source and see which one decides. A stronger source outranks the ones below it, and a denial beats all of them.
+
 Two consequences are easy to miss:
 
 - `assign` in the project configuration also outranks tenants and users. To set a starting value that they may change, use a rule without a condition.

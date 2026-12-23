@@ -4,6 +4,27 @@ JoinBud Delta is a reactive state engine for JavaScript and TypeScript. One smal
 
 It stands on its own. React, Preact, Vue and Angular read it through small bindings, and so can plain TypeScript on a server, in a worker or in a test.
 
+```layers How the packages fit together
+# Frameworks | Optional: install the one you use, or none
+- [React](react.md): Hooks that read signals and collection rows in components
+- [Preact](preact.md): The same reads for Preact components
+- [Vue](vue.md): Delta values as Vue refs
+- [Angular](angular.md): Delta values as Angular signals, and the other way
+# Building blocks | Subpaths of @joinbud/delta, loaded only when imported
+- [Collections](collections.md): Keyed rows with filters, totals, groups, order and joins kept up to date per changed row
+- [Stores](stores.md): One object with a signal for each field
+- [Atoms](atoms.md): State described once, with separate values for each owner
+- [Resources](resources.md): Asynchronous data that follows a reactive source
+- [Transactions](transactions.md): Writes that all happen or none do. Experimental
+- [Devtools](devtools.md): Inspects the graph and explains why a value changed
+# * @joinbud/delta | The core graph, without dependencies
+- [Signals](signals.md): Values you write
+- [Computed values](signals.md#computed-values): Values derived from others, cached and calculated when read
+- [Derived values](derived.md): Linked, selected and combined values
+- [Effects and watches](scopes.md): Code that runs after a change
+- [Scopes](scopes.md#scopes): Own effects and stop them together
+```
+
 ## What is in it
 
 | Package                                               | What it gives you                                                                                                                                                                                                                                                                                                                 |

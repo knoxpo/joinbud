@@ -2,6 +2,8 @@
 
 Labs lets your users switch chosen features on or off for themselves, such as a new layout they want to try early. This page shows how to offer the choice, save it, carry it over at sign-in and clean up when the feature is finished. The code is the checked example [Labs](/docs/examples/features-labs).
 
+::demo features-labs Try three features as a user of this Labs page. Every choice is stored as JSON, also an opt-out. With the kill switch on, a stored choice stays in the list without effect, and opting in is refused with the code unavailable.
+
 ## Offer a feature
 
 Two fields of a [definition](definitions.md) matter. `authority.user` allows a user's choice to count, and `labs` describes it for a settings page:

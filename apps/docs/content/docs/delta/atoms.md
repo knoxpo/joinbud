@@ -33,29 +33,13 @@ The instances are ordinary Delta signals on the shared graph, so a `computed`, a
 
 ::example delta-state#atoms
 
+::demo delta-atoms Add items in two requests that use the same atoms. Each atom store keeps its own values, while one shared signal mixes both requests.
+
 ## Releasing a store
 
 Pass `scope` to release every instance when that scope is disposed. On a server, create a scope and an atom store per request:
 
 ::example delta-state#atoms-scope
-
-## Call sequence
-
-The same atom descriptions, used by two atom stores, such as two server requests:
-
-```mermaid
-sequenceDiagram
-  participant M as module
-  participant A as atom store A
-  participant B as atom store B
-  participant G as graph
-  M->>M: atom, atomDerive and atomAction descriptions
-  A->>G: bind(countAtom) creates A's signal
-  B->>G: bind(countAtom) creates B's signal
-  A->>G: run(reset, 9), one batch
-  Note over B: B's instance is unchanged
-  A->>G: scope disposed, A's instances released
-```
 
 ## States
 

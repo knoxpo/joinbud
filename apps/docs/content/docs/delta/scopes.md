@@ -33,6 +33,8 @@ Create the scope, create its reactions inside `scope.run`, then activate it:
 
 ::example delta-scopes#scope
 
+::demo delta-scope Activate the scopes, change count and stop them. An effect runs only while its scope is active, its cleanup runs before the next run and when the scope stops, and disposing the parent also disposes the child.
+
 ### Kinds of scope
 
 There is one scope type; what makes scopes different is what owns them and the options they are created with:

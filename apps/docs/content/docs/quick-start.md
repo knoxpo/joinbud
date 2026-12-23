@@ -74,7 +74,7 @@ export function increment() {
 }
 ```
 
-Save the file and the browser picks up the change while the server keeps running. Component edits in `src/main.tsx` and CSS edits in `src/style.css` are applied the same way, through Vite and React Fast Refresh.
+Save the file and the browser picks up the change while the server keeps running. An edit in `src/style.css` is applied without a reload. An edit in `src/main.tsx` or `src/counter.ts` reloads the page, so the count starts at 0 again. Once you move a component into a file that exports only components, React Fast Refresh replaces it and keeps its state. See [what happens when you save](plugins.md#in-development).
 
 To try the router, add a route to `src/routes.ts`:
 
@@ -86,7 +86,7 @@ export const routes = defineRoutes([
 ]);
 ```
 
-The Vite plugin regenerates `.joinbud/routes.ts` on save. Read [Routing](routing/index.md) to render routes with outlets and links.
+The Vite plugin regenerates `.joinbud/routes.ts` on save, and the page shows a notice that asks you to reload. Read [Routing](routing/index.md) to render routes with outlets and links.
 
 ## Check, test and build
 

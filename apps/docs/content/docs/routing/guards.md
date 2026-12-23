@@ -35,20 +35,13 @@ This shop keeps its account pages behind sign-in. The guard sits on the `account
 
 A guard returns a `GuardDecision`:
 
-```mermaid
-flowchart LR
-  Guard["Guard decision"] -->|true| Next["Next guard or step"]
-  Guard -->|false| Denied["denied, nothing changes"]
-  Guard -->|redirectTo| Redirect["redirect result"]
-  Redirect -->|maxRedirects above 0| Follow["navigate to the new URL"]
-  Redirect -->|default| Caller["your code decides"]
-```
-
 - `true` lets the attempt continue.
 - `false` ends it as `denied`. The current page, its data and its drafts stay as they were. In `canMatch`, `false` means "try the next route" instead.
 - `{ redirectTo: '/login' }` ends it with a `redirect` result. The URL must be root-relative.
 
 Anything else rejects the navigation with `invalid-guard-decision`. A guard that throws rejects it with the error.
+
+::demo routing-guards Choose what each guard returns and see how a navigation from /editor to /admin ends. canMatch is asked first and its false leads to the not-found page, a refusal keeps the editor, and a redirect is followed only when maxRedirects allows it.
 
 ## Redirects
 

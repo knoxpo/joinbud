@@ -62,6 +62,8 @@ stateDiagram-v2
 
 The status never influences a decision. When a load fails or a document is refused, the last good configuration stays in effect. To stop features after some time without contact, publish the configuration with `expiresAtMs`. Once it has expired, every feature is unavailable, except those defined with `onExpired: 'last-known-good'`. The engine reads no clock, so move the time of long-lived scopes with `scope.refreshTime(Date.now())`.
 
+::demo features-connection A client with a real connection and a clock that you move. Cut it off and wait: the last good configuration keeps working, a kill switch does not arrive, and after an hour the configuration expires. Then app.search is unavailable, while app.drafts, defined with last-known-good, stays on.
+
 ## Polling and retries
 
 - `pollMs` loads again after that time, varied by up to 10 percent so that clients spread out. Without it, only failures are retried.
