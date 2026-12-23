@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { Link } from 'react-router';
+import { PackageMark } from './icons';
 import { Arrow } from './kit';
 import type { Block, BlockGroup } from './model';
 
@@ -111,10 +112,18 @@ function Layers({ groups }: { groups: BlockGroup[] }) {
                           setOpen({ ...open, [group.name]: chosen === part ? undefined : part })
                         }
                       >
+                        <PackageMark
+                          name={part.name}
+                          className="mr-1.5 size-4 align-[-0.1875rem]"
+                        />
                         {part.name}
                       </button>
                     ) : (
                       <span key={part.name} className="jb-part">
+                        <PackageMark
+                          name={part.name}
+                          className="mr-1.5 size-4 align-[-0.1875rem]"
+                        />
                         {part.name}
                       </span>
                     ),

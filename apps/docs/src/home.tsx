@@ -4,7 +4,7 @@ import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Benchmark } from './bench';
-import { iconNamed, JoinbudMark } from './icons';
+import { iconNamed, JoinbudMark, PackageMark } from './icons';
 import { builtOn } from './logos';
 import type { ReferencePage, SyntaxToken } from './model';
 import { Playground } from './playground';
@@ -596,8 +596,10 @@ function Layers({
               {packages.map((name) => (
                 <code
                   key={name}
-                  className="border bg-fd-background/60 px-1.5 py-0.5 font-mono text-[11px]"
+                  data-marks
+                  className="inline-flex items-center gap-1 border bg-fd-background/60 px-1.5 py-0.5 font-mono text-[11px]"
                 >
+                  <PackageMark name={name} className="size-4" />
                   {app && index === 0 ? name : `@joinbud/${name}`}
                 </code>
               ))}

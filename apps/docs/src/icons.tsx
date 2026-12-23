@@ -2,7 +2,6 @@ import type * as PageTree from 'fumadocs-core/page-tree';
 import {
   AppWindow,
   ArrowLeftRight,
-  Atom,
   AtSign,
   BookOpen,
   Bot,
@@ -10,19 +9,15 @@ import {
   Braces,
   Bug,
   Cable,
-  Calculator,
   ChartColumn,
   CheckCheck,
   CloudDownload,
   Code,
-  Component,
   Cpu,
   Database,
   Download,
   Eye,
   FilePlus,
-  FileType,
-  Flag,
   FlaskConical,
   GitPullRequest,
   Globe,
@@ -39,15 +34,12 @@ import {
   Package,
   Palette,
   Play,
-  Plug,
-  Puzzle,
   Rocket,
   Route,
   Scale,
   Server,
   Shapes,
   ShieldCheck,
-  SquareTerminal,
   Stethoscope,
   Tag,
   Target,
@@ -65,6 +57,18 @@ import {
   type SVGProps,
   useId,
 } from 'react';
+import angular from '../../../assets/integrations/angular.svg?raw';
+import bun from '../../../assets/integrations/bun.svg?raw';
+import openfeature from '../../../assets/integrations/openfeature.svg?raw';
+import preact from '../../../assets/integrations/preact.svg?raw';
+import react from '../../../assets/integrations/react.svg?raw';
+import rust from '../../../assets/integrations/rust.svg?raw';
+import svelte from '../../../assets/integrations/svelte.svg?raw';
+import typescript from '../../../assets/integrations/typescript.svg?raw';
+import vite from '../../../assets/integrations/vite.svg?raw';
+import vscode from '../../../assets/integrations/vscode.svg?raw';
+import vue from '../../../assets/integrations/vue.svg?raw';
+import zed from '../../../assets/integrations/zed.svg?raw';
 import joinbud from '../../../assets/logo.svg?raw';
 import cli from '../../../assets/modules/cli.svg?raw';
 import delta from '../../../assets/modules/delta.svg?raw';
@@ -78,10 +82,12 @@ export type Icon = [LucideIcon | ComponentType<SVGProps<SVGSVGElement>>, tone: s
 type MarkProps = SVGProps<SVGSVGElement>;
 
 /**
- * The Joinbud logo, or a module's mark: the logo with a body of its own, from `assets`. It is drawn
- * inline, so that its parts can move (`.jb-mark` in style.css).
+ * The Joinbud logo, or a mark made from it, from `assets`: a module has a body of its own, and an
+ * integration has the other tool's logo under Joinbud's leaves. It is drawn inline, so that its
+ * parts can move (`.jb-mark` in style.css). By default it is a little larger than the line icons
+ * around it, in the same space.
  */
-function Mark({ svg, className = 'size-4' }: { svg: string; className?: string }) {
+function Mark({ svg, className = 'size-5 -m-0.5' }: { svg: string; className?: string }) {
   const id = useId();
   const html = svg
     .replace(/<title.*<\/title>/, '') // it would show as a tooltip
@@ -97,6 +103,8 @@ function Mark({ svg, className = 'size-4' }: { svg: string; className?: string }
   );
 }
 
+/** What reacts to the pointer as one. */
+const cards = 'a, button, [data-marks]';
 const playing = new WeakSet<HTMLElement>();
 /** The number of `data-play` sequences in style.css. The first is the mark's own movement. */
 const sequences = 4;
@@ -109,7 +117,7 @@ function play(mark: HTMLElement, last = 0) {
   setTimeout(() => {
     delete mark.dataset.play;
     setTimeout(() => {
-      if (mark.closest(':is(a, button, [data-marks]):hover')) play(mark, next);
+      if (mark.closest(cards)?.matches(':hover')) play(mark, next);
       else playing.delete(mark);
     }, 200);
   }, 1000);
@@ -122,9 +130,12 @@ export function animateMarks() {
     let card = event.target instanceof Element ? event.target : null;
     if (event.type === 'focusin' && !card?.matches(':focus-visible')) return;
     while (card) {
-      card = card.closest('a, button, [data-marks]');
-      const marks = card?.querySelectorAll<HTMLElement>('.jb-mark');
-      if (marks?.length) {
+      card = card.closest(cards);
+      // A mark in a nested card moves with that card only.
+      const marks = [...(card?.querySelectorAll<HTMLElement>('.jb-mark') ?? [])].filter(
+        (mark) => mark.closest(cards) === card,
+      );
+      if (marks.length) {
         for (const mark of marks) if (!playing.has(mark)) play(mark);
         return;
       }
@@ -145,12 +156,51 @@ const GateMark = ({ className }: MarkProps) => <Mark svg={gate} className={class
 const NativeMark = ({ className }: MarkProps) => <Mark svg={native} className={className} />;
 const PluginsMark = ({ className }: MarkProps) => <Mark svg={plugins} className={className} />;
 
+const AngularMark = ({ className }: MarkProps) => <Mark svg={angular} className={className} />;
+const BunMark = ({ className }: MarkProps) => <Mark svg={bun} className={className} />;
+const OpenFeatureMark = ({ className }: MarkProps) => (
+  <Mark svg={openfeature} className={className} />
+);
+const PreactMark = ({ className }: MarkProps) => <Mark svg={preact} className={className} />;
+const ReactMark = ({ className }: MarkProps) => <Mark svg={react} className={className} />;
+const RustMark = ({ className }: MarkProps) => <Mark svg={rust} className={className} />;
+const SvelteMark = ({ className }: MarkProps) => <Mark svg={svelte} className={className} />;
+const TypeScriptMark = ({ className }: MarkProps) => (
+  <Mark svg={typescript} className={className} />
+);
+const ViteMark = ({ className }: MarkProps) => <Mark svg={vite} className={className} />;
+const VsCodeMark = ({ className }: MarkProps) => <Mark svg={vscode} className={className} />;
+const VueMark = ({ className }: MarkProps) => <Mark svg={vue} className={className} />;
+const ZedMark = ({ className }: MarkProps) => <Mark svg={zed} className={className} />;
+
+/** The marks a package or a binding can go by: `Vue`, `gate-vue` and `@joinbud/delta-vue`. */
+const marks: Record<string, ComponentType<MarkProps>> = {
+  angular: AngularMark,
+  bun: BunMark,
+  cli: CliMark,
+  delta: DeltaMark,
+  gate: GateMark,
+  joinbud: JoinbudMark,
+  openfeature: OpenFeatureMark,
+  preact: PreactMark,
+  react: ReactMark,
+  svelte: SvelteMark,
+  vite: ViteMark,
+  vue: VueMark,
+};
+
+/** The mark of the tool that a package or a binding is for, if it is for one. */
+export function PackageMark({ name, className }: { name: string; className?: string }) {
+  const Glyph = marks[slug(name).split('-').at(-1) ?? ''];
+  return Glyph && <Glyph className={className} />;
+}
+
 /** One icon and colour per concept, shared by its guide, its API package and its example topic. */
 const concepts: Record<string, Icon> = {
   signals: [Zap, '#f59e0b'],
   di: [Boxes, '#0ea5e9'],
   'dependency-injection': [Boxes, '#0ea5e9'],
-  react: [Atom, '#06b6d4'],
+  react: [ReactMark, '#06b6d4'],
   forms: [TextCursorInput, '#ec4899'],
   resource: [CloudDownload, '#14b8a6'],
   resources: [CloudDownload, '#14b8a6'],
@@ -159,87 +209,56 @@ const concepts: Record<string, Icon> = {
   ssr: [Server, '#f97316'],
   rendering: [Server, '#f97316'],
   compiler: [Cpu, '#84cc16'],
-  vite: [Plug, '#a855f7'],
-  bun: [Plug, '#f59e0b'],
+  vite: [ViteMark, '#a855f7'],
+  bun: [BunMark, '#f59e0b'],
   store: [Database, '#6366f1'],
   http: [Globe, '#3b82f6'],
   interop: [ArrowLeftRight, '#f43f5e'],
   devtools: [Bug, '#ef4444'],
   workspace: [LayoutPanelLeft, '#22c55e'],
   workspaces: [LayoutPanelLeft, '#22c55e'],
-  compute: [Calculator, '#f97316'],
+  compute: [RustMark, '#f97316'],
   'server-rendering': [Server, '#f97316'],
-  native: [AppWindow, '#0d9488'],
+  native: [NativeMark, '#0d9488'],
   'native-api': [Cable, '#0d9488'],
   'native-compat': [ShieldCheck, '#0d9488'],
-  'native-joinbud': [Component, '#0d9488'],
-  'native-react': [Atom, '#0d9488'],
-  'native-types': [FileType, '#0d9488'],
-  'native-vite': [Plug, '#0d9488'],
+  'native-joinbud': [JoinbudMark, '#0d9488'],
+  'native-react': [ReactMark, '#0d9488'],
+  'native-types': [TypeScriptMark, '#0d9488'],
+  'native-vite': [ViteMark, '#0d9488'],
   decorators: [AtSign, '#d946ef'],
   delta: [DeltaMark, '#f43f5e'],
-  'delta-react': [Atom, '#f43f5e'],
-  'delta-preact': [Atom, '#f43f5e'],
-  'delta-vue': [Component, '#f43f5e'],
-  'delta-angular': [Shapes, '#f43f5e'],
+  'delta-react': [ReactMark, '#f43f5e'],
+  'delta-preact': [PreactMark, '#f43f5e'],
+  'delta-vue': [VueMark, '#f43f5e'],
+  'delta-angular': [AngularMark, '#f43f5e'],
   gate: [GateMark, '#f59e0b'],
   'gate-server': [Server, '#f59e0b'],
   'gate-admin': [LayoutPanelLeft, '#f59e0b'],
-  'gate-react': [Atom, '#f59e0b'],
-  'gate-angular': [Shapes, '#f59e0b'],
-  'gate-vue': [Component, '#f59e0b'],
-  'gate-svelte': [Component, '#f59e0b'],
+  'gate-react': [ReactMark, '#f59e0b'],
+  'gate-angular': [AngularMark, '#f59e0b'],
+  'gate-vue': [VueMark, '#f59e0b'],
+  'gate-svelte': [SvelteMark, '#f59e0b'],
   'gate-delta': [DeltaMark, '#f59e0b'],
-  'gate-joinbud': [Boxes, '#f59e0b'],
-  'gate-openfeature': [Flag, '#f59e0b'],
+  'gate-joinbud': [JoinbudMark, '#f59e0b'],
+  'gate-openfeature': [OpenFeatureMark, '#f59e0b'],
   compared: [Scale, '#64748b'],
   'compared-with-react': [Scale, '#64748b'],
   comparison: [Scale, '#64748b'],
 };
 
-/** Simplified editor marks for the editor pages, drawn like Lucide glyphs. */
-function VsCodeMark(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
-      <path
-        fill="#0a84d6"
-        fillRule="evenodd"
-        d="M17.5 2 8 10.6 3.8 7.4 2 8.4v7.2l1.8 1L8 13.4l9.5 8.6 4.5-2.2V4.2zm0 5.3L11.4 12l6.1 4.7z"
-      />
-    </svg>
-  );
-}
-
-function ZedMark(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M8 8h8l-8 8h8" />
-    </svg>
-  );
-}
-
 /** Pages that are not a concept, by URL. */
 const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
-  '/docs': BookOpen,
+  '/docs': FrameworkMark,
   '/docs/installation': Download,
   '/docs/how-it-works': Workflow,
   '/docs/quick-start': Rocket,
   '/docs/agents': Bot,
-  '/docs/plugins': Puzzle,
+  '/docs/plugins': PluginsMark,
   '/docs/api': Library,
   '/docs/examples': FlaskConical,
   '/docs/architecture': Network,
-  '/docs/cli': SquareTerminal,
+  '/docs/cli': CliMark,
   '/docs/editors': Code,
   '/docs/editors/vscode': VsCodeMark,
   '/docs/editors/zed': ZedMark,
@@ -254,7 +273,7 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/docs/cli/test': FlaskConical,
   '/docs/cli/routes': Route,
   '/docs/cli/forms': TextCursorInput,
-  '/docs/cli/compute': Calculator,
+  '/docs/cli/compute': RustMark,
   '/docs/cli/build': Hammer,
   '/docs/cli/preview': Eye,
   '/docs/cli/run': MonitorPlay,
@@ -268,21 +287,21 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/docs/native/quick-start': Rocket,
   '/docs/native/how-it-works': Workflow,
   '/docs/native/basic-usage': BookOpen,
-  '/docs/native/cli': SquareTerminal,
+  '/docs/native/cli': CliMark,
   '/docs/native/elements': Shapes,
   '/docs/native/styling': Palette,
-  '/docs/native/rust-modules': Cpu,
+  '/docs/native/rust-modules': RustMark,
   '/docs/native/compatibility': ShieldCheck,
   '/docs/native/windows': AppWindow,
   '/docs/native/webview': Globe,
   '/docs/native/api': Cable,
   '/docs/native/server': Server,
-  '/docs/native/vite': Plug,
-  '/docs/native/joinbud-adapter': Component,
+  '/docs/native/vite': ViteMark,
+  '/docs/native/joinbud-adapter': JoinbudMark,
   '/docs/native/editor': Code,
   '/docs/native/protocol': Network,
   '/docs/native/packaging': Package,
-  '/docs/delta': BookOpen,
+  '/docs/delta': DeltaMark,
   '/docs/delta/installation': Download,
   '/docs/delta/how-it-works': Workflow,
   '/docs/delta/quick-start': Rocket,
@@ -297,13 +316,13 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/docs/delta/collections': Layers,
   '/docs/delta/transactions': ShieldCheck,
   '/docs/delta/devtools': Bug,
-  '/docs/delta/react': Atom,
-  '/docs/delta/preact': Atom,
-  '/docs/delta/vue': Component,
-  '/docs/delta/angular': Shapes,
+  '/docs/delta/react': ReactMark,
+  '/docs/delta/preact': PreactMark,
+  '/docs/delta/vue': VueMark,
+  '/docs/delta/angular': AngularMark,
   '/docs/delta/migration': ArrowLeftRight,
   '/docs/delta/performance': ChartColumn,
-  '/docs/gate': BookOpen,
+  '/docs/gate': GateMark,
   '/docs/gate/installation': Download,
   '/docs/gate/how-it-works': Workflow,
   '/docs/gate/quick-start': Rocket,
@@ -322,15 +341,15 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/docs/gate/control-plane': GitPullRequest,
   '/docs/gate/http': Globe,
   '/docs/gate/admin': LayoutPanelLeft,
-  '/docs/gate/cli': SquareTerminal,
+  '/docs/gate/cli': CliMark,
   '/docs/gate/lifecycle': History,
-  '/docs/gate/react': Atom,
-  '/docs/gate/angular': Shapes,
-  '/docs/gate/vue': Component,
-  '/docs/gate/svelte': Component,
+  '/docs/gate/react': ReactMark,
+  '/docs/gate/angular': AngularMark,
+  '/docs/gate/vue': VueMark,
+  '/docs/gate/svelte': SvelteMark,
   '/docs/gate/delta': DeltaMark,
-  '/docs/gate/joinbud': Boxes,
-  '/docs/gate/openfeature': Flag,
+  '/docs/gate/joinbud': JoinbudMark,
+  '/docs/gate/openfeature': OpenFeatureMark,
   '/docs/gate/security': ShieldCheck,
   '/docs/gate/agents': Bot,
   '/docs/gate/compared': Scale,

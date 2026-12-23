@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 36 204 204" role="img" aria-labelledby="t">
+  <title id="t">Joinbud for React</title>
+  <g class="tool">
+  <g transform="translate(128.0 165.0) scale(6.723)">
+    <g class="spin">
+      <ellipse rx="11" ry="4.2" transform="rotate(0)" fill="none" stroke="#149eca" stroke-width="1.5"/>
+      <ellipse rx="11" ry="4.2" transform="rotate(60)" fill="none" stroke="#149eca" stroke-width="1.5"/>
+      <ellipse rx="11" ry="4.2" transform="rotate(120)" fill="none" stroke="#149eca" stroke-width="1.5"/>
+    </g>
+    <circle r="2.3" fill="#149eca"/>
+  </g>
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>

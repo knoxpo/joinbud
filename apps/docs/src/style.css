@@ -1053,6 +1053,7 @@ button.jb-part:hover,
   box-shadow: none;
 }
 .jb-tile .jb-mark {
+  margin: 0;
   width: 100%;
   height: 100%;
 }
@@ -1062,7 +1063,8 @@ button.jb-part:hover,
   height: 100%;
   overflow: visible;
 }
-.jb-mark svg * {
+/* Not for a part that a `transform` attribute places: the origin would move it. */
+.jb-mark svg :not([transform]) {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -1089,7 +1091,8 @@ button.jb-part:hover,
 }
 /* 1: the mark's own movement */
 .jb-mark[data-play="1"] {
-  .joinbud {
+  .joinbud,
+  .tool {
     animation: jb-giggle 900ms ease-in-out;
   }
   .top {
@@ -1130,9 +1133,25 @@ button.jb-part:hover,
   .plugins {
     animation: jb-snap 800ms ease-in-out;
   }
+  .spin {
+    animation: jb-spin 1000ms ease-in-out;
+  }
+  .bolt {
+    animation: jb-strike 900ms ease-in-out;
+  }
+  .slide {
+    animation: jb-slide 1000ms ease-in-out;
+  }
+  .slide.back {
+    --jb-slide: 15px;
+  }
 }
 /* 2: look around */
 .jb-mark[data-play="2"] {
+  /* An integration's logo is drawn on a 24-unit grid. */
+  .tool {
+    --jb-look: 1.4px;
+  }
   svg > g {
     animation: jb-lean 1000ms ease-in-out;
   }
@@ -1160,6 +1179,26 @@ button.jb-part:hover,
   .leaf-right {
     animation-duration: 500ms;
     animation-iteration-count: 2;
+  }
+}
+@keyframes jb-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes jb-strike {
+  25% {
+    translate: 0 -5px;
+  }
+  50% {
+    translate: 0 2px;
+    scale: 1.15;
+  }
+}
+@keyframes jb-slide {
+  35%,
+  65% {
+    translate: var(--jb-slide, -15px) 0;
   }
 }
 @keyframes jb-giggle {
@@ -1195,11 +1234,11 @@ button.jb-part:hover,
 @keyframes jb-look {
   20%,
   40% {
-    translate: -10px 0;
+    translate: calc(-1 * var(--jb-look, 10px)) 0;
   }
   60%,
   80% {
-    translate: 10px 0;
+    translate: var(--jb-look, 10px) 0;
   }
 }
 @keyframes jb-shadow {

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 36 204 204" role="img" aria-labelledby="t">
+  <title id="t">Joinbud for Bun</title>
+  <g class="tool">
+  <g transform="translate(35.9 63.9) scale(7.679)">
+    <path d="M12 4.2c5.9 0 10.6 4.3 10.6 9 0 3.8-4.7 6.6-10.6 6.6S1.4 17 1.4 13.2c0-4.7 4.7-9 10.6-9z" fill="#fbf0df" stroke="#3b2c21" stroke-width="1.2"/>
+    <path d="M8.5 6.2c.5 1.2.4 2.3-.3 3.3M11.3 5.6c.5 1 .5 2.1 0 3.2M14.2 6c.6 1 .7 2 .3 3.1" fill="none" stroke="#ccbea7" stroke-linecap="round" stroke-width=".9"/>
+    <g class="eyes">
+      <circle cx="8.6" cy="13" r="1.5" fill="#3b2c21"/>
+      <circle cx="15.4" cy="13" r="1.5" fill="#3b2c21"/>
+    </g>
+    <path d="M10.4 14.8h3.2c0 1-.7 1.8-1.6 1.8s-1.6-.8-1.6-1.8z" fill="#b71422"/>
+    <ellipse cx="6.5" cy="15.2" rx="1.4" ry=".8" fill="#febbd0"/>
+    <ellipse cx="17.5" cy="15.2" rx="1.4" ry=".8" fill="#febbd0"/>
+  </g>
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>
