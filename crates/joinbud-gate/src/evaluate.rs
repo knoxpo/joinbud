@@ -46,8 +46,21 @@ impl Context {
         }
     }
 
-    fn holds(&self, condition: &Value) -> bool {
-        holds(condition, &|name| self.read(name)) == Some(true)
+    /// Whether a condition is known to hold, with the segments of a configuration.
+    fn holds(&self, condition: &Value, config: Option<&Document>) -> bool {
+        self.truth(condition, config) == Some(true)
+    }
+
+    fn truth(&self, condition: &Value, config: Option<&Document>) -> Option<bool> {
+        holds(condition, &|name| self.read(name), &|name| {
+            let config = config?;
+            let segment = config.data["segments"].get(name)?;
+            if let Some(condition) = segment.get("if") {
+                return self.truth(condition, Some(config));
+            }
+            let identity = self.read(segment["identity"].as_str()?)?;
+            Some(config.members.get(name)?.contains(identity.as_str()?))
+        })
     }
 
     /// Whether the client has every capability of a list. An absent list needs none.
@@ -482,7 +495,11 @@ impl<'a> Run<'a> {
                 .get("killSwitchUntilMs")
                 .and_then(number)
                 .is_some_and(|until| now >= until);
-            let fails = |name| policy.get(name).is_some_and(|part| !context.holds(part));
+            let fails = |name| {
+                policy
+                    .get(name)
+                    .is_some_and(|part| !context.holds(part, config))
+            };
             let reason = if policy["killSwitch"] == true && !lapsed {
                 Some(Reason::KillSwitch)
             } else if !inside(policy.get("window"), now) {
@@ -544,8 +561,11 @@ impl<'a> Run<'a> {
 
     fn rule(&self, rule: &'a Value) -> Option<Outcome<'a>> {
         let context = &self.input.context;
+        let config = self.input.config.map(|config| &config.0);
         if !inside(rule.get("window"), self.input.now_ms as f64)
-            || rule.get("if").is_some_and(|test| !context.holds(test))
+            || rule
+                .get("if")
+                .is_some_and(|test| !context.holds(test, config))
         {
             return None;
         }
@@ -617,7 +637,7 @@ fn permitted(definition: &Value, value: &Value, context: &Context) -> bool {
             ))
         && labs
             .get("eligibility")
-            .is_none_or(|condition| context.holds(condition))
+            .is_none_or(|condition| context.holds(condition, None))
         && accepts(definition, value)
         && (!labs.is_object()
             || definition["kind"] != "variant"

@@ -86,6 +86,30 @@ describe('A-10: projections', () => {
     expect(clientConfig(manifest, full as never)).toEqual(
       config(3, { banner: { assign: 'x' } }) as never,
     );
+    const plan = { attribute: 'environment', op: 'exists' };
+    const segments = {
+      inner: { if: plan },
+      outer: { description: 'Our best customers', if: { not: { segment: 'inner' } } },
+      secret: { identity: 'subjectId', members: ['u1'] },
+    };
+    const rule = (segment: string) => ({
+      ruleAssignments: [{ id: 'r', if: { segment }, value: segment === 'outer' ? 'x' : true }],
+    });
+    const policies = { banner: rule('outer'), billing: rule('secret') };
+    const second = { schemaVersion: 2, segments };
+    expect(clientConfig(manifest, config(4, policies, second) as never)).toEqual(
+      config(
+        4,
+        { banner: rule('outer') },
+        {
+          schemaVersion: 2,
+          segments: { inner: { if: plan }, outer: { if: { not: { segment: 'inner' } } } },
+        },
+      ) as never,
+    );
+    expect(clientConfig(manifest, config(5, { billing: rule('secret') }, second) as never)).toEqual(
+      config(5) as never,
+    );
     const leaky = defineFeatures({
       secret: flag,
       shown: {

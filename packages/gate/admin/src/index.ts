@@ -1,5 +1,10 @@
-import type { EvaluationContext, FeatureManifest, Issue } from '@joinbud/gate';
-import type { DecisionChange, PolicyChange, PolicyMap } from '@joinbud/gate/analysis';
+import type { EvaluationContext, FeatureManifest, Issue, SegmentMap } from '@joinbud/gate';
+import type {
+  DecisionChange,
+  PolicyChange,
+  PolicyMap,
+  SegmentChange,
+} from '@joinbud/gate/analysis';
 import type {
   AuditEntry,
   AuditVerification,
@@ -104,9 +109,15 @@ export interface AdminClient {
    * content was published since, the server refuses with `conflict`. Without it, the draft would
    * undo that content.
    * @param about - Title and description.
+   * @param segments - Segments by name. Without them, those in effect stay.
    * @returns The new draft.
    */
-  createDraft(features: PolicyMap, base?: number, about?: DraftAbout): Promise<Draft>;
+  createDraft(
+    features: PolicyMap,
+    base?: number,
+    about?: DraftAbout,
+    segments?: SegmentMap,
+  ): Promise<Draft>;
   /**
    * Read one draft.
    * @param id - Draft.
@@ -120,6 +131,7 @@ export interface AdminClient {
    * @param features - Complete new policies.
    * @param base - As for {@link AdminClient.createDraft}.
    * @param about - Title and description. A missing one stays, and an empty one is removed.
+   * @param segments - Segments by name. Without them, those of the draft stay.
    * @returns The changed draft.
    */
   updateDraft(
@@ -128,15 +140,18 @@ export interface AdminClient {
     features: PolicyMap,
     base?: number,
     about?: DraftAbout,
+    segments?: SegmentMap,
   ): Promise<Draft>;
   /**
    * Check a draft against the current definitions and compare it with the newest content.
    * @param id - Draft.
    * @returns Problems and differences.
    */
-  validate(
-    id: string,
-  ): Promise<{ readonly issues: readonly Issue[]; readonly changes: readonly PolicyChange[] }>;
+  validate(id: string): Promise<{
+    readonly issues: readonly Issue[];
+    readonly changes: readonly PolicyChange[];
+    readonly segmentChanges?: readonly SegmentChange[];
+  }>;
   /**
    * Show which decisions a draft would change.
    * @param id - Draft.
@@ -273,10 +288,11 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     verifyAudit: async () => get('audit/verification'),
     propagation: async (periodMs) => get(`propagation${query('periodMs', periodMs)}`),
     drafts: async () => get('drafts'),
-    createDraft: async (features, base, about) => post('drafts', { ...about, features, base }),
+    createDraft: async (features, base, about, segments) =>
+      post('drafts', { ...about, features, base, segments }),
     draft: async (id) => get(`drafts/${segment(id)}`),
-    updateDraft: async (id, digest, features, base, about) =>
-      send('PUT', `drafts/${segment(id)}`, { ...about, digest, features, base }),
+    updateDraft: async (id, digest, features, base, about, segments) =>
+      send('PUT', `drafts/${segment(id)}`, { ...about, digest, features, base, segments }),
     validate: async (id) => post(`drafts/${segment(id)}/validate`),
     simulate: async (id, contexts) => post(`drafts/${segment(id)}/simulate`, { contexts }),
     approve: async (id, digest, note) => post(`drafts/${segment(id)}/approve`, { digest, note }),

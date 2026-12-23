@@ -1,10 +1,10 @@
 use crate::document::Attributes;
 use crate::json::{Check, IssueCode, equal, join, number};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::borrow::Cow;
 
 const CONDITIONS: usize = 256;
-const DEPTH: usize = 8;
+pub(crate) const DEPTH: usize = 8;
 
 /// Context fields available to every condition without a declaration.
 pub(crate) const BUILT_IN: [(&str, &str); 6] = [
@@ -26,29 +26,93 @@ fn type_of(value: &Value) -> &'static str {
     }
 }
 
+/// What a condition amounts to, together with the segments it uses.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Size {
+    nodes: usize,
+    depth: usize,
+    /// Whether it depends on a list of members, which must not become public.
+    pub(crate) listed: bool,
+}
+
+/// What is known of a segment, or what is wrong with using it.
+pub(crate) type Found = Result<Size, IssueCode>;
+/// Finds out the size of a segment, and reports its problems.
+type Find<'a> = &'a dyn Fn(&str, &mut Check) -> Found;
+
+/// What a condition may refer to.
+pub(crate) struct Known<'a> {
+    pub(crate) attributes: &'a Attributes,
+    /// Absent where no segment may be used.
+    pub(crate) segment: Option<Find<'a>>,
+}
+
+impl Size {
+    pub(crate) fn list() -> Self {
+        Self {
+            listed: true,
+            ..Self::default()
+        }
+    }
+}
+
 pub(crate) fn check_condition(
     input: &Value,
     path: &str,
-    attributes: &Attributes,
+    known: &Known<'_>,
     check: &mut Check,
+) -> Size {
+    let mut size = Size::default();
+    check_part(input, path, known, check, 1, &mut size);
+    size
+}
+
+fn check_segment(
+    fields: &Map<String, Value>,
+    path: &str,
+    size: Found,
+    check: &mut Check,
+    depth: usize,
+    count: &mut Size,
 ) {
-    check_part(input, path, attributes, check, 1, &mut 0);
+    if fields.len() != 1 {
+        check.report(path, IssueCode::UnknownField);
+    }
+    match size {
+        Err(code) => check.report(join(path, "segment"), code),
+        Ok(size) => {
+            // The limits hold as if the condition of the segment stood here.
+            count.nodes += size.nodes;
+            count.depth = count.depth.max(depth + size.depth);
+            count.listed |= size.listed;
+            if count.nodes > CONDITIONS || count.depth > DEPTH {
+                check.report(join(path, "segment"), IssueCode::Limit);
+            }
+        }
+    }
 }
 
 fn check_part(
     input: &Value,
     path: &str,
-    attributes: &Attributes,
+    known: &Known<'_>,
     check: &mut Check,
     depth: usize,
-    count: &mut usize,
+    count: &mut Size,
 ) {
     let Some(fields) = input.as_object() else {
         return check.report(path, IssueCode::Type);
     };
-    *count += 1;
-    if *count > CONDITIONS || depth > DEPTH {
+    count.nodes += 1;
+    if count.nodes > CONDITIONS || depth > DEPTH {
         return check.report(path, IssueCode::Limit);
+    }
+    count.depth = count.depth.max(depth);
+    if let (Some(find), Some(name)) = (known.segment, fields.get("segment")) {
+        let size = name
+            .as_str()
+            .map_or(Err(IssueCode::Type), |name| find(name, check));
+        return check_segment(fields, path, size, check, depth, count);
     }
     for group in ["all", "any", "not"] {
         let Some(part) = fields.get(group) else {
@@ -59,13 +123,13 @@ fn check_part(
         }
         let at = join(path, group);
         if group == "not" {
-            return check_part(part, &at, attributes, check, depth + 1, count);
+            return check_part(part, &at, known, check, depth + 1, count);
         }
         let Some(items) = part.as_array().filter(|items| !items.is_empty()) else {
             return check.report(at, IssueCode::Type);
         };
         for (i, item) in items.iter().enumerate() {
-            check_part(item, &join(&at, i), attributes, check, depth + 1, count);
+            check_part(item, &join(&at, i), known, check, depth + 1, count);
         }
         return;
     }
@@ -75,7 +139,7 @@ fn check_part(
         }
     }
     let attribute = fields.get("attribute").and_then(Value::as_str);
-    let Some(kind) = attribute.and_then(|name| attributes.get(name)) else {
+    let Some(kind) = attribute.and_then(|name| known.attributes.get(name)) else {
         return check.report(join(path, "attribute"), IssueCode::UnknownAttribute);
     };
     let value = fields.get("value");
@@ -99,10 +163,12 @@ fn check_part(
 }
 
 /// Evaluates a validated condition. `None` means unknown: a needed attribute is absent or has
-/// another type. `read` returns an attribute, or `None` when it is absent.
+/// another type. `read` returns an attribute, or `None` when it is absent. `member` tells whether a
+/// segment has the person.
 pub(crate) fn holds<'a>(
     condition: &Value,
     read: &dyn Fn(&str) -> Option<Cow<'a, Value>>,
+    member: &dyn Fn(&str) -> Option<bool>,
 ) -> Option<bool> {
     // `all` stops at the first false part and `any` at the first true one.
     for (group, stop) in [("all", false), ("any", true)] {
@@ -111,7 +177,7 @@ pub(crate) fn holds<'a>(
         };
         let mut result = Some(!stop);
         for item in items {
-            match holds(item, read) {
+            match holds(item, read, member) {
                 Some(truth) if truth == stop => return Some(stop),
                 Some(_) => {}
                 None => result = None,
@@ -120,7 +186,10 @@ pub(crate) fn holds<'a>(
         return result;
     }
     if let Some(part) = condition.get("not") {
-        return holds(part, read).map(|truth| !truth);
+        return holds(part, read, member).map(|truth| !truth);
+    }
+    if let Some(name) = condition.get("segment") {
+        return member(name.as_str()?);
     }
     let actual = read(condition.get("attribute")?.as_str()?);
     let op = condition.get("op")?.as_str()?;
@@ -156,4 +225,18 @@ pub(crate) fn holds<'a>(
         "lt" => left < right,
         _ => left <= right,
     })
+}
+
+/// Adds the names of the segments a condition refers to directly.
+pub(crate) fn segments_in<'a>(condition: &'a Value, found: &mut Vec<&'a str>) {
+    if let Some(name) = condition.get("segment").and_then(Value::as_str) {
+        found.push(name);
+    }
+    for group in ["all", "any", "not"] {
+        match condition.get(group) {
+            Some(Value::Array(parts)) => parts.iter().for_each(|part| segments_in(part, found)),
+            Some(part) => segments_in(part, found),
+            None => {}
+        }
+    }
 }

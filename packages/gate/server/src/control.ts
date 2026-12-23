@@ -4,13 +4,16 @@ import {
   type FeatureManifest,
   FeaturesError,
   type Issue,
+  type SegmentMap,
   type TenantConfig,
 } from '@joinbud/gate';
 import {
   type DecisionChange,
   diffPolicies,
+  diffSegments,
   type PolicyChange,
   type PolicyMap,
+  type SegmentChange,
   simulate,
 } from '@joinbud/gate/analysis';
 import { canonicalJson, validateConfig, validateTenantConfig } from '@joinbud/gate/schema';
@@ -75,6 +78,8 @@ export interface Revision {
   readonly contentRevision: number;
   /** Reviewed policies, without kill switches set in an emergency. */
   readonly content: PolicyMap;
+  /** Reviewed segments. Absent when there are none. */
+  readonly segments?: SegmentMap;
   /** Kill switches in force, by feature. */
   readonly kills: { readonly [feature: string]: Kill };
   /** Configuration for engines: the content with the kill switches applied. */
@@ -109,7 +114,9 @@ export interface Draft extends DraftAbout {
   readonly base: number;
   /** Proposed policies. */
   readonly content: PolicyMap;
-  /** SHA-256 of `base` and `content`. An approval is only valid for this digest. */
+  /** Proposed segments. Absent when there are none. */
+  readonly segments?: SegmentMap;
+  /** SHA-256 of `base`, `content` and `segments`. An approval is only valid for this digest. */
   readonly digest: string;
   /** Everyone who wrote part of it. None of them can approve it. */
   readonly authors: readonly string[];
@@ -178,6 +185,8 @@ export interface AuditEntry {
   readonly feature?: string;
   /** Difference between the published configuration and the one before. */
   readonly changes?: readonly PolicyChange[];
+  /** Difference between the published segments and those before. Absent when there is none. */
+  readonly segmentChanges?: readonly SegmentChange[];
   /** Hash of the previous entry. Empty for the first. */
   readonly previousHash: string;
   /** SHA-256 of the canonical JSON of all other fields. */
@@ -444,6 +453,7 @@ export interface ControlPlane {
    * @param base - `contentRevision` of the revision the content was made from, 0 for none. If
    * newer content was published since, the draft is refused with `conflict` instead of undoing it.
    * @param about - Title and description.
+   * @param segments - Segments by name. Without them, those in effect stay.
    */
   createDraft(
     by: Principal,
@@ -451,6 +461,7 @@ export interface ControlPlane {
     content: unknown,
     base?: number,
     about?: DraftAbout,
+    segments?: unknown,
   ): Promise<Draft>;
   /**
    * Replace the content of an open draft, starting from the newest content. Removes approvals
@@ -462,6 +473,7 @@ export interface ControlPlane {
    * @param content - Policies by feature.
    * @param base - As for {@link ControlPlane.createDraft}.
    * @param about - Title and description. A missing one stays, and an empty one is removed.
+   * @param segments - Segments by name. Without them, those of the draft stay.
    */
   updateDraft(
     by: Principal,
@@ -471,6 +483,7 @@ export interface ControlPlane {
     content: unknown,
     base?: number,
     about?: DraftAbout,
+    segments?: unknown,
   ): Promise<Draft>;
   /**
    * Close a draft without publishing it. Needs `draft`.
@@ -490,7 +503,11 @@ export interface ControlPlane {
     by: Principal,
     scope: ControlScope,
     id: string,
-  ): Promise<{ readonly issues: readonly Issue[]; readonly changes: readonly PolicyChange[] }>;
+  ): Promise<{
+    readonly issues: readonly Issue[];
+    readonly changes: readonly PolicyChange[];
+    readonly segmentChanges?: readonly SegmentChange[];
+  }>;
   /**
    * Show which decisions a draft would change. Nothing is stored. Needs `simulate`. The scope
    * sets the environment, and the tenant of a tenant scope. Decisions reveal policy, so this also
@@ -644,6 +661,23 @@ function baseOf(current: Revision | undefined, known: unknown): number {
   }
   return base;
 }
+/** What is reviewed. Without segments there is no field for them. */
+type Reviewed = Pick<Draft, 'content' | 'segments'>;
+const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const reviewed = ({ content, segments }: Reviewed): Reviewed => ({
+  content,
+  ...(segments && Object.keys(segments).length ? { segments } : {}),
+});
+const isEmpty = (segments: unknown) =>
+  segments === undefined || (isObject(segments) && !Object.keys(segments).length);
+/** Differences in segments, for a place that has none otherwise. */
+function segmentChanges(before: SegmentMap = {}, after: SegmentMap = {}) {
+  const changes = diffSegments(before, after);
+  return changes.length ? { segmentChanges: changes } : {};
+}
+const segmentsOf = (config: Revision['config'] | undefined) =>
+  config && 'segments' in config ? config.segments : undefined;
 /** Latest time a `Date` can hold, which is also the limit in a configuration. */
 const latest = 8_640_000_000_000_000;
 /** Refused although nothing is known to be wrong with the action, so a schedule is kept. */
@@ -727,7 +761,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     scope: ControlScope,
     manifest: FeatureManifest,
     revision: number,
-    content: unknown,
+    { content, segments }: { readonly content: unknown; readonly segments?: unknown },
     kills: Revision['kills'] = {},
     rollbackOf?: number,
   ) {
@@ -755,12 +789,13 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       };
     }
     const config = {
-      schemaVersion: 1,
+      schemaVersion: segments === undefined ? 1 : 2,
       revision,
       ...scope,
       manifestId: manifest.id,
       issuedAtMs: now(),
       ...(rollbackOf === undefined ? {} : { rollbackOf }),
+      ...(segments === undefined ? {} : { segments }),
       features,
     } as FeatureConfig | TenantConfig;
     const checked = (scope.tenantId === undefined ? validateConfig : validateTenantConfig)(
@@ -772,10 +807,17 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     return { config, issues: [...checked.issues, ...lost.filter(({ path }) => !known.has(path))] };
   }
   /** Validate the content of a draft and return a private copy. */
-  function reviewable(scope: ControlScope, manifest: FeatureManifest, content: unknown) {
-    if (typeof content !== 'object' || content === null || Array.isArray(content))
-      throw new ControlError('invalid', [{ path: 'features', code: 'type' }]);
-    const { config, issues } = build(scope, manifest, 1, content);
+  function reviewable(
+    scope: ControlScope,
+    manifest: FeatureManifest,
+    content: unknown,
+    segments: unknown,
+  ): Reviewed {
+    if (!isObject(content)) throw new ControlError('invalid', [{ path: 'features', code: 'type' }]);
+    const { config, issues } = build(scope, manifest, 1, {
+      content,
+      ...(isEmpty(segments) ? {} : { segments }),
+    });
     const switches = Object.entries(config.features).flatMap(([feature, policy]) =>
       ['killSwitch', 'killSwitchUntilMs']
         .filter((field) => Object.hasOwn(Object(policy), field))
@@ -783,7 +825,8 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     );
     if (issues.length || switches.length)
       throw new ControlError('invalid', [...issues, ...switches]);
-    return config.features;
+    const checked = segmentsOf(config);
+    return { content: config.features, ...(checked ? { segments: checked } : {}) };
   }
 
   const lines = new Map<string, Promise<unknown>>();
@@ -834,6 +877,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
               revision: revision.revision,
               revisionHash: await hashOf(revision),
               changes: diffPolicies(current?.config.features ?? {}, revision.config.features),
+              ...segmentChanges(segmentsOf(current?.config), segmentsOf(revision.config)),
             }
           : {}),
         seq: (last?.seq ?? 0) + 1,
@@ -892,17 +936,17 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       // Publishing a draft written for older content would silently undo what came since.
       if (draft.base !== (current?.contentRevision ?? 0)) throw new ControlError('conflict');
       // Approval is for exact content, so make sure that this is it.
-      if ((await hashOf({ base: draft.base, content: draft.content })) !== draft.digest)
+      if ((await hashOf({ base: draft.base, ...reviewed(draft) })) !== draft.digest)
         throw new ControlError('invalid', [{ path: 'digest', code: 'invalid-value' }]);
       if (draft.approvals.length < approvals) throw new ControlError('approval-required');
       const number = (current?.revision ?? 0) + 1;
       const kills = current?.kills ?? {};
-      const { config, issues } = build(scope, manifest, number, draft.content, kills);
+      const { config, issues } = build(scope, manifest, number, reviewed(draft), kills);
       if (issues.length) throw new ControlError('invalid', issues);
       const revision = {
         revision: number,
         contentRevision: number,
-        content: draft.content,
+        ...reviewed(draft),
         kills,
         config,
       };
@@ -950,7 +994,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       const newest = (await store.revision(at))?.revision ?? 0;
       let [seq, previousHash] = [0, ''];
       /** The previous revision. */
-      let known: Pick<Revision, 'revision' | 'contentRevision' | 'content' | 'kills'> = {
+      let known: Omit<Revision, 'config'> = {
         revision: 0,
         contentRevision: 0,
         content: {},
@@ -981,7 +1025,8 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
             if (!revision || (await hashOf(revision)) !== entry.revisionHash)
               return { ok: false, seq };
             // A database may have been changed between the review and the publication.
-            const { content, kills } = revision;
+            const { kills } = revision;
+            const content = reviewed(revision);
             const base = known.contentRevision;
             let sound: boolean;
             if (entry.feature !== undefined) {
@@ -990,15 +1035,16 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
               const { [entry.feature]: _before, ...othersBefore } = known.kills;
               sound =
                 equal(others, othersBefore) &&
-                equal(content, known.content) &&
+                equal(content, reviewed(known)) &&
                 revision.contentRevision === base;
             } else {
               sound = equal(kills, known.kills) && revision.contentRevision === entry.revision;
-              if (entry.rollbackOf !== undefined)
-                sound &&= equal(content, (await store.revision(at, entry.rollbackOf))?.content);
-              else
+              if (entry.rollbackOf !== undefined) {
+                const target = await store.revision(at, entry.rollbackOf);
+                sound &&= target !== undefined && equal(content, reviewed(target));
+              } else
                 sound &&=
-                  (await hashOf({ base, content })) === entry.digest &&
+                  (await hashOf({ base, ...content })) === entry.digest &&
                   entry.approvals?.every(
                     ({ by }) => reviews.has(review(entry, by)) && !authors.has(author(entry, by)),
                   ) === true;
@@ -1019,12 +1065,13 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     async drafts(by, scope) {
       return store.drafts(await enter(by, 'read', scope));
     },
-    async createDraft(by, scope, input, madeFrom, about) {
+    async createDraft(by, scope, input, madeFrom, about, segments) {
       const at = await enter(by, 'draft', scope);
-      const content = reviewable(at, await manifestOf(at), input);
+      const manifest = await manifestOf(at);
       const text = described(about);
       const id = newId();
       return act(by, at, async (current) => {
+        const content = reviewable(at, manifest, input, segments ?? current?.segments);
         if (await store.draft(at, id)) throw new ControlError('conflict');
         if ((await store.drafts(at)).length >= page) throw new ControlError('limit');
         const base = baseOf(current, madeFrom);
@@ -1033,28 +1080,36 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
           status: 'open',
           ...text,
           base,
-          content,
-          digest: await hashOf({ base, content }),
+          ...content,
+          digest: await hashOf({ base, ...content }),
           authors: [by.id],
           approvals: [],
         };
         return { entry: { action: 'draft.create', permission: 'draft' }, draft, result: draft };
       });
     },
-    async updateDraft(by, scope, id, digest, input, madeFrom, about) {
+    async updateDraft(by, scope, id, digest, input, madeFrom, about, segments) {
       const at = await enter(by, 'draft', scope);
-      const content = reviewable(at, await manifestOf(at), input);
+      const manifest = await manifestOf(at);
+      // If somebody changes the draft after this, the digest below is another one.
+      const known = segments ?? (await store.draft(at, id))?.segments;
+      const content = reviewable(at, manifest, input, known);
       return act(by, at, async (current) => {
         const old = await open(at, id);
         if (old.digest !== digest) throw new ControlError('conflict');
         const base = baseOf(current, madeFrom);
-        const { title: _title, description: _description, ...rest } = without(old);
+        const {
+          title: _title,
+          description: _description,
+          segments: _segments,
+          ...rest
+        } = without(old);
         const draft: Draft = {
           ...rest,
           ...described(about, old),
           base,
-          content,
-          digest: await hashOf({ base, content }),
+          ...content,
+          digest: await hashOf({ base, ...content }),
           authors: [...new Set([...old.authors, by.id])],
           approvals: [],
         };
@@ -1076,8 +1131,9 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         await store.revision(at),
       ];
       return {
-        issues: build(at, manifest, 1, draft.content, current?.kills).issues,
+        issues: build(at, manifest, 1, reviewed(draft), current?.kills).issues,
         changes: diffPolicies(current?.content ?? {}, draft.content),
+        ...segmentChanges(current?.segments, draft.segments),
       };
     },
     async simulate(by, scope, id, contexts) {
@@ -1104,25 +1160,36 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         at,
         manifest,
         (current?.revision ?? 0) + 1,
-        draft.content,
+        reviewed(draft),
         current?.kills,
       );
       /** A published configuration, without policies that no longer fit the definitions. */
       const usable = <C extends Revision['config']>(where: ControlScope, published: Revision) => {
         const content = { ...published.content };
+        const segments = { ...published.segments };
+        const number = published.revision;
         for (;;) {
           const { config, issues } = build(
             where,
             manifest,
-            published.revision,
-            content,
+            number,
+            reviewed({ content, segments }),
             published.kills,
           );
+          const at = (path: string) => issues.some((issue) => `${issue.path}.`.startsWith(path));
+          const broken = Object.keys(segments).filter((name) => at(`segments.${name}.`));
+          for (const name of broken) delete segments[name];
+          if (broken.length) continue;
           // The path may also be that of a longer name, so each candidate is checked alone.
           const unfit = Object.keys(content).filter(
             (key) =>
-              issues.some(({ path }) => `${path}.`.startsWith(`features.${key}.`)) &&
-              build(where, manifest, published.revision, { [key]: content[key] }).issues.length,
+              at(`features.${key}.`) &&
+              build(
+                where,
+                manifest,
+                number,
+                reviewed({ content: { [key]: content[key] }, segments }),
+              ).issues.length,
           );
           if (!unfit.length) return config as C;
           for (const key of unfit) delete content[key];
@@ -1252,10 +1319,10 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         if (current.revision !== expectedRevision) throw new ControlError('conflict');
         const number = current.revision + 1;
         const { kills } = current;
-        const { config, issues } = build(at, manifest, number, target.content, kills, to);
+        const content = reviewed(target);
+        const { config, issues } = build(at, manifest, number, content, kills, to);
         if (issues.length) throw new ControlError('invalid', issues);
-        const { content } = target;
-        const revision = { revision: number, contentRevision: number, content, kills, config };
+        const revision = { revision: number, contentRevision: number, ...content, kills, config };
         return {
           entry: { action: 'rollback', permission: 'rollback', reason, rollbackOf: to },
           revision,
@@ -1286,10 +1353,10 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
           ? { ...rest, [feature]: untilMs === undefined ? {} : { untilMs } }
           : rest;
         const number = (current?.revision ?? 0) + 1;
-        const content = current?.content ?? {};
+        const content = reviewed(current ?? { content: {} });
         const { config, issues } = build(at, manifest, number, content, kills);
         const contentRevision = current?.contentRevision ?? 0;
-        const revision = { revision: number, contentRevision, content, kills, config };
+        const revision = { revision: number, contentRevision, ...content, kills, config };
         const action = killed ? 'emergency.kill' : 'emergency.restore';
         return {
           entry: { action, permission: 'emergency', reason, feature },

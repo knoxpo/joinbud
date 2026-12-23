@@ -7,7 +7,7 @@ This document defines what every implementation must decide. The TypeScript engi
 | Document              | Owner    | Contents                                                                  |
 | --------------------- | -------- | ------------------------------------------------------------------------- |
 | Manifest              | code     | feature keys, kinds, defaults, authority, visibility, dependencies        |
-| Project configuration | policy   | kill switches, windows, eligibility, assignments, rules                   |
+| Project configuration | policy   | kill switches, windows, eligibility, assignments, rules, segments         |
 | Tenant configuration  | a tenant | denials and, where allowed, values                                        |
 | Preferences           | a user   | choices by feature key                                                    |
 | Context               | the host | identity, environment, channel, capabilities, attributes, evaluation time |
@@ -17,10 +17,10 @@ This document defines what every implementation must decide. The TypeScript engi
 - Data must be plain JSON. NaN, infinities, half surrogate pairs, accessors, symbols, functions, and the field names `__proto__`, `constructor` and `prototype` are rejected. `-0` is read as `0`.
 - Unknown fields are rejected, never ignored: an older build must not silently skip a restriction it does not understand.
 - Repeated object fields are rejected where the input is JSON text. An already parsed object no longer shows them.
-- Limits: 10,000 features; 100 rules per feature; 256 conditions per tree, nested at most 8 deep; value schemas nested at most 16 deep; 1,000 list items; 4,096 UTF-8 bytes per string, including field names; 16 MiB per text document; a dependency chain of 256.
+- Limits: 10,000 features; 100 rules per feature; 256 conditions per tree, nested at most 8 deep; value schemas nested at most 16 deep; 1,000 list items, or 50,000 members of a segment; 4,096 UTF-8 bytes per string, including field names; 16 MiB per text document; a dependency chain of 256.
 - Integers must be at most 2^53 - 1 in magnitude, so that every language represents them exactly.
 - A rollout key must not be `__proto__`, `constructor` or `prototype`, because hosts store assignments under it.
-- Feature keys are dot-separated segments matching `[a-z][a-zA-Z0-9_]*`. Variant names match `[a-zA-Z0-9][a-zA-Z0-9_-]*`. Keys must not be reused for another purpose.
+- Feature keys are dot-separated segments matching `[a-z][a-zA-Z0-9_]*`. Names of variants and segments match `[a-zA-Z0-9][a-zA-Z0-9_-]*`. Keys must not be reused for another purpose.
 - An invalid document has no effect. The previously accepted one stays in force.
 
 ### Accepting a configuration
@@ -115,6 +115,18 @@ A condition evaluates to true, false or unknown.
 
 Unknown never grants anything: a rule does not match, and eligibility denies.
 
+### Segments
+
+A project configuration may define segments: named groups of people. `{ "segment": "beta-testers" }` is a condition, and has no other field.
+
+- A segment has either a condition (`if`) or a list (`identity` and `members`). `identity` is `subjectId`, `anonymousId` or `tenantId`.
+- A segment with a condition is what that condition is: true, false or unknown.
+- A segment with a list is true when the identity is a member and false when it is not. It is unknown when the identity is absent or empty. An empty list has no members. Members are compared like text.
+- A condition may use only segments of the same configuration. Segments may use each other without a cycle. The limits for conditions apply as if the condition of each segment stood where it is used. A list counts as one part.
+- `labs.eligibility` in a manifest must not use a segment, because a manifest has none.
+- The policies of a `client-resolved` feature are public. They must not use a list, directly or through other segments, or the configuration is invalid (`authority`).
+- A configuration for clients contains only the segments that its features use.
+
 ## 8. Bucketing
 
 Algorithm `fnv1a32-fmix32-v1` maps an identity to a bucket from 0 to 9999.
@@ -153,3 +165,4 @@ Observers are notified when `value` or `available` changes. A change of any othe
 - Changing any decision for unchanged inputs needs a new algorithm identifier or schema version.
 - An implementation must reject a schema version it does not know.
 - New optional fields need a new schema version, because unknown fields are rejected.
+- A project configuration has `schemaVersion: 2` if and only if it has `segments`, which may be empty. Everything else has `schemaVersion: 1`. So an implementation that does not know segments keeps its last configuration as soon as they are used, and is not affected before.

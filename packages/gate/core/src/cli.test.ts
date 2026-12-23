@@ -502,6 +502,25 @@ describe('rollback', () => {
     expect((await rollback(1, 2)).code).toBe(1);
   });
 
+  test('restores the segments of that time, and compares them without naming members', async () => {
+    const segments = { beta: { identity: 'subjectId', members: ['u1', 'u2'] } };
+    write('one.json', config({}, { schemaVersion: 2, segments }));
+    write('two.json', config());
+    await publish('one.json', 0);
+    await publish('two.json', 1);
+    expect(read('live.json')).not.toHaveProperty('segments');
+    expect((await rollback(1, 2)).code).toBe(0);
+    expect(read('live.json')).toMatchObject({ schemaVersion: 2, segments });
+    const { value } = await json('diff', 'two.json', 'one.json');
+    expect(value).toEqual({
+      changes: [],
+      segments: [{ segment: 'beta', after: { identity: 'subjectId', size: 2 }, added: 2 }],
+    });
+    expect((await rollback(2, 3)).code).toBe(0);
+    expect(read('live.json')).toMatchObject({ schemaVersion: 1 });
+    expect(read('live.json')).not.toHaveProperty('segments');
+  });
+
   test('other files in the history do not count as revisions', async () => {
     write('one.json', config());
     expect((await publish('one.json', 0)).code).toBe(0);

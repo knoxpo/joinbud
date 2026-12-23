@@ -1,7 +1,13 @@
 /** Compare two configurations, try the new one on sample contexts, and list stale features. */
 import assert from 'node:assert/strict';
 import { defineFeatures, type EvaluationContext, type FeatureConfig } from '@joinbud/gate';
-import { diffPolicies, simulate, staleFeatures } from '@joinbud/gate/analysis';
+import {
+  diffPolicies,
+  diffSegments,
+  simulate,
+  staleFeatures,
+  usedSegments,
+} from '@joinbud/gate/analysis';
 
 // #region documents
 const definitions = defineFeatures(
@@ -69,6 +75,30 @@ assert.deepEqual(
     ['app.home', [{ ruleId: 'gradual', effect: 'shrinks' }]],
   ],
 );
+
+// #region segments
+const before = { testers: { identity: 'subjectId', members: ['user-1', 'user-2'] } } as const;
+const after = {
+  testers: { identity: 'subjectId', members: ['user-2', 'user-3', 'user-4'] },
+  payers: { if: { attribute: 'plan', op: 'eq', value: 'pro' } },
+} as const;
+for (const { segment, added, removed } of diffSegments(before, after))
+  console.log(segment, added, removed);
+// payers undefined undefined
+// testers 2 1
+
+const policies = [{ eligibility: { segment: 'testers' } }];
+console.log([...usedSegments(after, policies)]); // ['testers'], so `payers` decides nothing
+// #endregion
+
+assert.deepEqual(
+  diffSegments(before, after).map(({ segment, added, removed }) => [segment, added, removed]),
+  [
+    ['payers', undefined, undefined],
+    ['testers', 2, 1],
+  ],
+);
+assert.deepEqual([...usedSegments(after, policies)], ['testers']);
 
 // #region simulate
 // In practice, a sample of the contexts your server evaluated.

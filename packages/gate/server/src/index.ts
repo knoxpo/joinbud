@@ -5,7 +5,9 @@ import {
   type FeatureMap,
   type FeatureScope,
   FeaturesError,
+  type SegmentMap,
 } from '@joinbud/gate';
+import { usedSegments } from '@joinbud/gate/analysis';
 import type { Projection } from '@joinbud/gate/hydration';
 
 /**
@@ -82,7 +84,8 @@ export const serializeForHtml = (data: Projection | ConfigEnvelope): string =>
 
 /**
  * Remove what a client must not see from a configuration: the policies of every feature that is
- * not `client-resolved`. The policies that remain, including their rules, are public.
+ * not `client-resolved`, and the segments that the others do not use. What remains, including the
+ * conditions, is public.
  * @typeParam C - Project or tenant configuration.
  * @param manifest - Definitions of the configuration.
  * @param config - Accepted configuration.
@@ -111,8 +114,24 @@ export function clientConfig<C extends ConfigEnvelope & { readonly features: obj
         `Client-resolved feature "${key}" depends on "${secret}", which is not`,
       );
   }
+  const policies = Object.fromEntries(
+    Object.entries(config.features).filter(([key]) => isPublic(key)),
+  );
+  const { segments = {}, ...rest } = config as C & { readonly segments?: SegmentMap };
+  const used = [...usedSegments(segments, Object.values(policies))].sort();
   return {
-    ...config,
-    features: Object.fromEntries(Object.entries(config.features).filter(([key]) => isPublic(key))),
-  };
+    ...rest,
+    schemaVersion: used.length ? 2 : 1,
+    ...(used.length
+      ? {
+          segments: Object.fromEntries(
+            used.map((name) => {
+              const { description: _, ...segment } = segments[name];
+              return [name, segment];
+            }),
+          ),
+        }
+      : {}),
+    features: policies,
+  } as unknown as C;
 }

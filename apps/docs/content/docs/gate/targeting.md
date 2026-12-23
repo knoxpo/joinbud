@@ -45,6 +45,23 @@ A comparison with an attribute that is missing or has another type is neither tr
 
 ::example gate-targeting#evaluate
 
+## Segments
+
+A segment is a group of people with a name, for example your beta testers. Conditions refer to it by the name, so a group that several features use is described once:
+
+::example gate-targeting#segments
+
+There are two kinds:
+
+- **Rules:** `if` has a condition. Whoever it holds for is in the segment. It may refer to other segments, but not to itself in a circle.
+- **A list:** `members` has up to 50,000 ids, and `identity` says what they are: `subjectId`, `anonymousId` or `tenantId`. If the context lacks this id, the condition is [unknown](#missing-attributes).
+
+A configuration with segments has `schemaVersion: 2`. A version of the package from before segments refuses it and keeps the last configuration it has, so update your applications before you publish the first segment. Only the project's configuration has segments. Conditions of tenants cannot define their own.
+
+> The configuration for clients is public. A feature that clients decide by themselves cannot use a list, because everybody could read the ids. The configuration is refused then.
+
+A [JoinBud Gate server](segments.md) manages segments, imports lists from files and takes them from other tools.
+
 ## Percentage rollouts
 
 A rollout gives a value to a stable share of identities. Shares are written in basis points: 100 is 1%, 10,000 is everyone.

@@ -1,4 +1,4 @@
-import { type Condition, holds } from './conditions.js';
+import { holds } from './conditions.js';
 import type { FeatureConfig, TenantConfig } from './config.js';
 import { accepts, type Compiled, type FeatureDefinition } from './definitions.js';
 import { type JsonValue, own } from './json.js';
@@ -164,8 +164,6 @@ export interface Subject {
   readonly key: string;
   readonly definition: FeatureDefinition;
   readonly input: Input;
-  /** Whether a condition is known to hold. */
-  test(condition: Condition): boolean | undefined;
   /** Record a gate in the trace, and tell whether it lets the feature through. */
   gate(stage: TraceStep['stage'], open: boolean | undefined): boolean;
   readonly trace?: TraceStep[];
@@ -225,8 +223,7 @@ function candidate(
     });
     return open === true;
   };
-  const test = (condition: Condition) => holds(condition, reader(context));
-  const subject: Subject = { key, definition, input, test, gate, trace };
+  const subject: Subject = { key, definition, input, gate, trace };
 
   const denial = project?.deny(subject);
   if (denial) return deny(...denial);

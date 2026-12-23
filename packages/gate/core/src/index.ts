@@ -6,6 +6,7 @@ export type {
   AttributeType,
   Condition,
   NotCondition,
+  SegmentCondition,
 } from './conditions.js';
 export type {
   Allocation,
@@ -13,8 +14,12 @@ export type {
   FeatureConfig,
   FeaturePolicy,
   Holdout,
+  ListSegment,
   Rollout,
   RuleAssignment,
+  RuleSegment,
+  Segment,
+  SegmentMap,
   TenantConfig,
   TenantPolicy,
   TimeWindow,

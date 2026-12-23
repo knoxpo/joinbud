@@ -1,4 +1,4 @@
-import type { Check, JsonValue } from './json.js';
+import type { Check, JsonObject, JsonValue } from './json.js';
 import { isObject, join, limits } from './json.js';
 
 /** Type of a context attribute that rules may refer to. */
@@ -32,8 +32,19 @@ export interface NotCondition {
   readonly not: Condition;
 }
 
+/** Holds for the members of a segment, which the project configuration contains. */
+export interface SegmentCondition {
+  /** Name of the segment. */
+  readonly segment: string;
+}
+
 /** Declarative targeting condition. A comparison with a missing attribute is unknown, not false. */
-export type Condition = AttributeCondition | AllCondition | AnyCondition | NotCondition;
+export type Condition =
+  | AttributeCondition
+  | AllCondition
+  | AnyCondition
+  | NotCondition
+  | SegmentCondition;
 
 /** Context fields available to every condition without a declaration. */
 export const builtinAttributes: Readonly<Record<string, AttributeType>> = Object.freeze({
@@ -47,13 +58,28 @@ export const builtinAttributes: Readonly<Record<string, AttributeType>> = Object
 
 const operators = new Set(['eq', 'ne', 'in', 'contains', 'gt', 'gte', 'lt', 'lte', 'exists']);
 
+/** What a condition amounts to, together with the segments it uses. */
+export interface Size {
+  nodes: number;
+  depth?: number;
+  /** Whether it depends on a list of members, which must not become public. */
+  listed?: boolean;
+}
+
+/** What a condition may refer to. */
+export interface Known {
+  readonly attributes: ReadonlyMap<string, AttributeType>;
+  /** Measures each part, and checks one that names a segment. True means that this is done. */
+  readonly visit?: (input: JsonObject, path: string, depth: number, count: Size) => boolean;
+}
+
 export function checkCondition(
   input: JsonValue,
   path: string,
-  attributes: ReadonlyMap<string, AttributeType>,
+  known: Known,
   check: Check,
   depth = 1,
-  count = { nodes: 0 },
+  count: Size = { nodes: 0 },
 ) {
   if (!isObject(input)) return check.report(path, 'type');
   if (++count.nodes > limits.conditions) return check.report(path, 'limit');
@@ -65,19 +91,20 @@ export function checkCondition(
     if (names.length !== 1) check.report(path, 'unknown-field');
     if (!Array.isArray(items) || items.length === 0) return check.report(join(path, group), 'type');
     items.forEach((item: JsonValue, i) => {
-      checkCondition(item, join(join(path, group), i), attributes, check, depth + 1, count);
+      checkCondition(item, join(join(path, group), i), known, check, depth + 1, count);
     });
     return;
   }
   if ('not' in input) {
     if (names.length !== 1) check.report(path, 'unknown-field');
-    return checkCondition(input.not, join(path, 'not'), attributes, check, depth + 1, count);
+    return checkCondition(input.not, join(path, 'not'), known, check, depth + 1, count);
   }
+  if (known.visit?.(input, path, depth, count)) return;
   for (const name of names)
     if (name !== 'attribute' && name !== 'op' && name !== 'value')
       check.report(join(path, name), 'unknown-field');
   const { attribute, op, value } = input;
-  const type = typeof attribute === 'string' ? attributes.get(attribute) : undefined;
+  const type = typeof attribute === 'string' ? known.attributes.get(attribute) : undefined;
   if (!type) return check.report(join(path, 'attribute'), 'unknown-attribute');
   if (typeof op !== 'string' || !operators.has(op))
     return check.report(join(path, 'op'), 'invalid-value');
@@ -99,15 +126,19 @@ export function checkCondition(
 /** Three-valued result: `undefined` means a needed attribute is missing or has another type. */
 export type Truth = boolean | undefined;
 
-/** Evaluate a validated condition. `read` returns the attribute, or undefined when absent. */
+/**
+ * Evaluate a validated condition. `read` returns the attribute, or undefined when absent, and
+ * `member` tells whether a segment has the person.
+ */
 export function holds(
   condition: Condition,
   read: (attribute: string) => JsonValue | undefined,
+  member?: (segment: string) => Truth,
 ): Truth {
   if ('all' in condition) {
     let result: Truth = true;
     for (const item of condition.all) {
-      const truth = holds(item, read);
+      const truth = holds(item, read, member);
       if (truth === false) return false;
       if (truth === undefined) result = undefined;
     }
@@ -116,16 +147,17 @@ export function holds(
   if ('any' in condition) {
     let result: Truth = false;
     for (const item of condition.any) {
-      const truth = holds(item, read);
+      const truth = holds(item, read, member);
       if (truth === true) return true;
       if (truth === undefined) result = undefined;
     }
     return result;
   }
   if ('not' in condition) {
-    const truth = holds(condition.not, read);
+    const truth = holds(condition.not, read, member);
     return truth === undefined ? undefined : !truth;
   }
+  if ('segment' in condition) return member?.(condition.segment);
   const actual = read(condition.attribute);
   const expected = condition.value;
   if (condition.op === 'exists') return actual !== undefined;
@@ -144,4 +176,13 @@ export function holds(
   if (condition.op === 'gt') return left > right;
   if (condition.op === 'gte') return left >= right;
   return condition.op === 'lt' ? left < right : left <= right;
+}
+
+/** Names of the segments a condition refers to directly. */
+export function segmentsIn(condition: Condition | undefined): string[] {
+  if (!condition) return [];
+  if ('segment' in condition) return [condition.segment];
+  if ('not' in condition) return segmentsIn(condition.not);
+  if ('all' in condition) return condition.all.flatMap(segmentsIn);
+  return 'any' in condition ? condition.any.flatMap(segmentsIn) : [];
 }

@@ -683,7 +683,7 @@ describe('A-08 and A-11: providers', () => {
     const problems = [
       [offline, 'transport'],
       [() => config(1, { nope: {} }), 'invalid'],
-      [() => ({ ...config(1), schemaVersion: 2 }), 'unsupported'],
+      [() => ({ ...config(1), schemaVersion: 3 }), 'unsupported'],
       [() => ({ ...config(1), project: 'other' }), 'scope-mismatch'],
       [() => ({ ...config(1), manifestId: 'other' }), 'scope-mismatch'],
       [() => config(1, {}, { tenantId: 'acme' }), 'scope-mismatch'],

@@ -41,6 +41,12 @@ None of these changes a decision. A feature past its review date keeps working. 
 
 A warning looks at one rollout alone. Other rules, windows and conditions can add to its effect or hide it. The next function shows the combined result.
 
+### Segments
+
+`diffSegments` does the same for [segments](targeting.md#segments). It counts the members that a list gained and lost, and does not return their ids. `usedSegments` names the segments that decide something, directly or through another segment:
+
+::example gate-analysis#segments
+
 ## Try a configuration on a sample
 
 `simulate` evaluates every feature for a list of contexts, once with the current and once with the new configuration, and returns the decisions whose value or availability differs:

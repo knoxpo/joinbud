@@ -175,6 +175,54 @@ assert.ok(first.every((id) => later.has(id)));
 assert.equal(selected(0).length, 0);
 assert.equal(selected(10_000).length, 1_000);
 
+// #region segments
+const segmented: FeatureConfig = {
+  schemaVersion: 2,
+  revision: 20,
+  project: 'shop',
+  environment: 'production',
+  manifestId: 'shop-1',
+  segments: {
+    'beta-testers': { identity: 'subjectId', members: ['user-7', 'user-9'] },
+    'loyal-germans': {
+      if: {
+        all: [
+          { attribute: 'country', op: 'eq', value: 'DE' },
+          { attribute: 'orders', op: 'gte', value: 10 },
+        ],
+      },
+    },
+  },
+  features: {
+    'checkout.express': {
+      ruleAssignments: [
+        {
+          id: 'early',
+          if: { any: [{ segment: 'beta-testers' }, { segment: 'loyal-germans' }] },
+          value: true,
+        },
+      ],
+    },
+  },
+};
+// #endregion
+
+{
+  const engine = createFeatures({
+    definitions,
+    project: configured('shop'),
+    environment: 'production',
+    config: segmented,
+  });
+  const early = (subjectId: string, attributes = {}) =>
+    engine
+      .scope({ environment: 'production', nowMs: Date.UTC(2027, 1, 1), subjectId, attributes })
+      .lookup('checkout.express').value;
+  assert.equal(early('user-7'), true);
+  assert.equal(early('user-8'), false);
+  assert.equal(early('user-8', { country: 'DE', orders: 12 }), true);
+}
+
 // #region sticky
 // The host stored this person's variant, so a later change of the weights does not move them.
 const returning = features.scope(visitor, { assignments: { 'layout-2027': 'guided' } });

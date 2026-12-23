@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { diffPolicies, simulate, staleFeatures } from './analysis.ts';
+import { diffPolicies, diffSegments, simulate, staleFeatures } from './analysis.ts';
 import type { FeatureConfig, FeaturePolicy, Rollout } from './config.ts';
 import { defineFeatures } from './definitions.ts';
 
@@ -98,6 +98,31 @@ describe('comparing policies', () => {
     }
     expect([...seen.keys()].sort()).toEqual(['moves', 'reassigns', 'shrinks', 'undefined']);
   });
+});
+
+test('segments are compared by what changed, and lists by number', () => {
+  const list = (...members: string[]) => ({ identity: 'subjectId', members }) as const;
+  const rule = (value: string) => ({ if: { attribute: 'plan', op: 'eq', value } }) as const;
+  expect(
+    diffSegments({ a: list('1', '2'), b: rule('x') }, { a: list('2', '1'), b: rule('x') }),
+  ).toEqual([]);
+  expect(
+    diffSegments(
+      { a: list('1', '2'), b: rule('x'), d: list('1') },
+      { a: list('2', '3', '4'), b: rule('y'), c: rule('z') },
+    ),
+  ).toEqual([
+    {
+      segment: 'a',
+      before: { identity: 'subjectId', size: 2 },
+      after: { identity: 'subjectId', size: 3 },
+      added: 2,
+      removed: 1,
+    },
+    { segment: 'b', before: rule('x'), after: rule('y') },
+    { segment: 'c', after: rule('z') },
+    { segment: 'd', before: { identity: 'subjectId', size: 1 }, removed: 1 },
+  ]);
 });
 
 test('simulation shows only decisions that differ, and refuses invalid input', () => {

@@ -1303,6 +1303,16 @@
           },
           "additionalProperties": false,
           "required": ["not"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "segment": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["segment"]
         }
       ]
     },
@@ -1491,7 +1501,7 @@
       "type": "object",
       "properties": {
         "schemaVersion": {
-          "const": 1
+          "enum": [1, 2]
         },
         "revision": {
           "type": "integer",
@@ -1529,6 +1539,15 @@
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/policy"
+          }
+        },
+        "segments": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/segment"
           }
         }
       },
@@ -1600,6 +1619,47 @@
         "manifestId",
         "features",
         "tenantId"
+      ]
+    },
+    "segment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "if": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["if"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "identity": {
+              "$ref": "#/$defs/identity"
+            },
+            "members": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "maxItems": 50000,
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false,
+          "required": ["identity", "members"]
+        }
       ]
     }
   }

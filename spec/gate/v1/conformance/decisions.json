@@ -2949,6 +2949,905 @@
           "source": "policy"
         }
       }
+    },
+    {
+      "name": "a segment holds for the people of its condition",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "attributes": {
+          "plan": "pro"
+        }
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "paying": {
+            "description": "Everybody who pays",
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "paying"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "paying"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        },
+        "out": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a segment does not hold for others",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "attributes": {
+          "plan": "free"
+        }
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "paying": {
+            "description": "Everybody who pays",
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "paying"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "paying"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "out": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "a segment is unknown when its condition is",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "paying": {
+            "description": "Everybody who pays",
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "paying"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "paying"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "out": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a list segment holds for its members",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u2"
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "beta": {
+            "identity": "subjectId",
+            "members": ["u1", "u2"]
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "beta"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "beta"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        },
+        "out": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a list segment does not hold for others",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u3"
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "beta": {
+            "identity": "subjectId",
+            "members": ["u1", "u2"]
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "beta"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "beta"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "out": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "a list segment is unknown without the identity",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "anonymousId": "u1"
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "beta": {
+            "identity": "subjectId",
+            "members": ["u1", "u2"]
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "beta"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "beta"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "out": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "an empty list segment has nobody",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u1"
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "beta": {
+            "identity": "subjectId",
+            "members": []
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "beta"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "beta"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        },
+        "out": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
+    },
+    {
+      "name": "a list segment can have tenants",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "tenantId": "acme"
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "big": {
+            "identity": "tenantId",
+            "members": ["acme"]
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "big"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "big"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        },
+        "out": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "a segment can use other segments",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          },
+          "out": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u9",
+        "attributes": {
+          "plan": "pro"
+        }
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "paying": {
+            "description": "Everybody who pays",
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          },
+          "beta": {
+            "identity": "subjectId",
+            "members": ["u1", "u2"]
+          },
+          "early": {
+            "if": {
+              "any": [
+                {
+                  "segment": "beta"
+                },
+                {
+                  "segment": "paying"
+                }
+              ]
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "early"
+                },
+                "value": true
+              }
+            ]
+          },
+          "out": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "not": {
+                    "segment": "early"
+                  }
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        },
+        "out": {
+          "value": false,
+          "status": "resolved",
+          "available": true,
+          "reason": "default",
+          "source": "definition"
+        }
+      }
+    },
+    {
+      "name": "eligibility can need a segment",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": true,
+            "safeDefault": false
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "subjectId": "u3"
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "beta": {
+            "identity": "subjectId",
+            "members": ["u1", "u2"]
+          }
+        },
+        "features": {
+          "in": {
+            "eligibility": {
+              "segment": "beta"
+            }
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": false,
+          "status": "unavailable",
+          "available": false,
+          "reason": "not-eligible",
+          "source": "policy"
+        }
+      }
+    },
+    {
+      "name": "a public feature can use a segment without a list",
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "m1",
+        "attributes": {
+          "plan": "string"
+        },
+        "features": {
+          "in": {
+            "kind": "boolean",
+            "default": false,
+            "safeDefault": false,
+            "visibility": "client-resolved"
+          }
+        }
+      },
+      "context": {
+        "environment": "production",
+        "nowMs": 1000,
+        "attributes": {
+          "plan": "pro"
+        }
+      },
+      "config": {
+        "schemaVersion": 2,
+        "revision": 5,
+        "project": "shop",
+        "environment": "production",
+        "manifestId": "m1",
+        "segments": {
+          "paying": {
+            "description": "Everybody who pays",
+            "if": {
+              "attribute": "plan",
+              "op": "eq",
+              "value": "pro"
+            }
+          }
+        },
+        "features": {
+          "in": {
+            "ruleAssignments": [
+              {
+                "id": "r",
+                "if": {
+                  "segment": "paying"
+                },
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "in": {
+          "value": true,
+          "status": "resolved",
+          "available": true,
+          "reason": "rule",
+          "source": "policy",
+          "ruleId": "r"
+        }
+      }
     }
   ]
 }

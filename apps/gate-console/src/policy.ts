@@ -419,6 +419,7 @@ export function say(value: unknown): string {
 
 export function sayCondition(condition: Condition, nested = false): string {
   if ('not' in condition) return `not (${sayCondition(condition.not)})`;
+  if ('segment' in condition) return `segment ${condition.segment}`;
   if ('attribute' in condition) {
     const { attribute, op, value } = condition;
     const literal =

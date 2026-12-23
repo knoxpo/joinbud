@@ -1,5 +1,5 @@
 import type { IdentityKind } from './bucket.js';
-import { type Condition, checkCondition } from './conditions.js';
+import { type Condition, checkCondition, type Known, type Size, segmentsIn } from './conditions.js';
 import {
   accepts,
   any,
@@ -12,19 +12,23 @@ import {
   integer,
   type Lifecycle,
   lifecycles,
+  listOf,
   oneOf,
   type Shape,
   text,
+  variantPattern,
 } from './definitions.js';
 import {
   Check,
   copyJson,
   type Issue,
+  type IssueCode,
   isObject,
   type JsonObject,
   type JsonValue,
   join,
   limits,
+  own,
   unsafeKeys,
 } from './json.js';
 
@@ -108,8 +112,8 @@ export interface FeaturePolicy {
 
 /** Fields shared by project and tenant configuration. */
 export interface ConfigEnvelope {
-  /** Version of the portable configuration format. */
-  readonly schemaVersion: 1;
+  /** Version of the portable format. 2 if and only if it has segments, which tenants never do. */
+  readonly schemaVersion: 1 | 2;
   /** Increases with every publication, including rollbacks. */
   readonly revision: number;
   /** Project the configuration belongs to. */
@@ -126,8 +130,37 @@ export interface ConfigEnvelope {
   readonly rollbackOf?: number;
 }
 
+/** People who fulfil a condition. */
+export interface RuleSegment {
+  /** What the segment is for. */
+  readonly description?: string;
+  /** Condition for being in the segment. It may use other segments. */
+  readonly if: Condition;
+}
+
+/** People who are on a list. */
+export interface ListSegment {
+  /** What the segment is for. */
+  readonly description?: string;
+  /** Identity the members are given by. */
+  readonly identity: IdentityKind;
+  /** Identifiers of the members, each once. Without an identity, membership is unknown. */
+  readonly members: readonly string[];
+}
+
+/** Named group of people that conditions refer to. */
+export type Segment = RuleSegment | ListSegment;
+
+/** Segments by name. */
+export interface SegmentMap {
+  /** One segment. */
+  readonly [name: string]: Segment;
+}
+
 /** Complete project configuration at one revision. */
 export interface FeatureConfig extends ConfigEnvelope {
+  /** Segments that conditions use. A list cannot decide a `client-resolved` feature. */
+  readonly segments?: SegmentMap;
   /** Policy by feature key. */
   readonly features: { readonly [key: string]: FeaturePolicy };
 }
@@ -166,8 +199,12 @@ export type Validation<T> =
       readonly issues: readonly Issue[];
     };
 
+/** Members of one segment that lists them. */
+const memberLimit = 50_000;
 const maxTime = 8_640_000_000_000_000;
 const time = integer(0, maxTime);
+
+const identity = oneOf('subjectId', 'anonymousId', 'tenantId');
 
 const checkWindow = (value: JsonValue, path: string, check: Check) => {
   const before = check.count;
@@ -201,12 +238,81 @@ function exclusive(input: JsonObject, a: string, b: string, path: string, check:
     check.report(path, 'missing-field');
 }
 
-function policyShape(definition: FeatureDefinition, graph: Compiled): Shape {
+/** Check every segment, and return what a condition may refer to. */
+function checkSegments(segments: JsonValue, graph: Compiled, check: Check): Known {
+  const { attributes } = graph;
+  if (!isObject(segments)) {
+    check.report('segments', 'type');
+    return { attributes };
+  }
+  const sizes = new Map<string, Size>();
+  const open = new Set<string>();
+  const sizeOf = (name: string): Size | IssueCode => {
+    const done = sizes.get(name);
+    if (done) return done;
+    if (!Object.hasOwn(segments, name)) return 'unknown-segment';
+    if (open.has(name)) return 'cycle';
+    if (open.size === limits.conditionDepth) return 'limit';
+    const path = join('segments', name);
+    const input = segments[name];
+    const listed = isObject(input) && !Object.hasOwn(input, 'if');
+    const size: Size = { nodes: 0, listed };
+    open.add(name);
+    if (!variantPattern.test(name)) check.report(path, 'invalid-key');
+    checkShape(
+      input,
+      path,
+      listed
+        ? { description: text, 'identity!': identity, 'members!': listOf(text) }
+        : {
+            description: text,
+            'if!': (condition, at) => checkCondition(condition, at, known, check, 1, size),
+          },
+      check,
+    );
+    open.delete(name);
+    sizes.set(name, size);
+    return size;
+  };
+  const known: Known = {
+    attributes,
+    visit(input, path, depth, count) {
+      const { segment } = input;
+      const at = join(path, 'segment');
+      const deep = (to: number) => {
+        count.depth = Math.max(count.depth ?? 0, to);
+      };
+      deep(depth);
+      if (segment === undefined) return false;
+      if (Object.keys(input).length !== 1) check.report(path, 'unknown-field');
+      const size = typeof segment === 'string' ? sizeOf(segment) : 'type';
+      if (typeof size === 'string') {
+        check.report(at, size);
+        return true;
+      }
+      // The limits hold as if the condition of the segment stood here.
+      count.nodes += size.nodes;
+      deep(depth + (size.depth ?? 0));
+      count.listed ||= size.listed;
+      if (count.nodes > limits.conditions || (count.depth ?? 0) > limits.conditionDepth)
+        check.report(at, 'limit');
+      return true;
+    },
+  };
+  for (const name of Object.keys(segments)) sizeOf(name);
+  return known;
+}
+
+function policyShape(definition: FeatureDefinition, known: Known): Shape {
   const value = (input: JsonValue, path: string, check: Check) => {
     if (!accepts(definition, input)) check.report(path, 'invalid-value');
   };
-  const condition = (input: JsonValue, path: string, check: Check) =>
-    checkCondition(input, path, graph.attributes, check);
+  const condition = (input: JsonValue, path: string, check: Check) => {
+    const size: Size = { nodes: 0 };
+    checkCondition(input, path, known, check, 1, size);
+    // The configuration of clients is public, and a list of people must not be.
+    if (size.listed && definition.visibility === 'client-resolved') check.report(path, 'authority');
+  };
   const share = integer(0, 10_000);
   const rollout = (input: JsonValue, path: string, check: Check) => {
     checkShape(
@@ -218,7 +324,7 @@ function policyShape(definition: FeatureDefinition, graph: Compiled): Shape {
           // Hosts store assignments under this name.
           if (unsafeKeys.has(key as string)) check.report(at, 'invalid-key');
         },
-        'identity!': oneOf('subjectId', 'anonymousId', 'tenantId'),
+        'identity!': identity,
         salt: (salt, at) => {
           if (typeof salt !== 'string') check.report(at, 'type');
         },
@@ -296,13 +402,29 @@ export function checkConfig(
   expected?: boolean,
 ): Validation<FeatureConfig | TenantConfig> {
   const check = new Check();
+  check.items = (path, depth) =>
+    depth === 3 && path.startsWith('segments.') && path.endsWith('.members')
+      ? memberLimit
+      : undefined;
   const data = copyJson(input, '', check);
   const tenant = expected ?? (isObject(data) && Object.hasOwn(data, 'tenantId'));
-  if (!check.issues.length)
-    checkShape(data, '', tenant ? { ...envelope, 'tenantId!': text } : envelope, check);
+  if (!check.issues.length) {
+    const second = !tenant && isObject(data) && data.schemaVersion === 2;
+    const more: Shape = tenant ? { 'tenantId!': text } : second ? { 'segments!': any } : {};
+    checkShape(
+      data,
+      '',
+      { ...envelope, ...more, ...(second ? { 'schemaVersion!': any } : {}) },
+      check,
+    );
+  }
   if (isObject(data) && !check.issues.length) {
     if (data.manifestId !== graph.manifest.id) check.report('manifestId', 'invalid-value');
-    const { features } = data;
+    const { features, segments } = data;
+    const known =
+      segments === undefined
+        ? { attributes: graph.attributes }
+        : checkSegments(segments, graph, check);
     if (!isObject(features)) check.report('features', 'type');
     else
       for (const key of Object.keys(features)) {
@@ -313,7 +435,7 @@ export function checkConfig(
           checkShape(
             features[key],
             path,
-            tenant ? tenantShape(definition) : policyShape(definition, graph),
+            tenant ? tenantShape(definition) : policyShape(definition, known),
             check,
           );
       }
@@ -321,6 +443,30 @@ export function checkConfig(
   return check.issues.length
     ? { ok: false, issues: Object.freeze(check.issues) }
     : { ok: true, value: data as unknown as FeatureConfig };
+}
+
+/** Names of the segments that policies use directly. */
+export const segmentsOf = (policies: readonly FeaturePolicy[]): string[] =>
+  policies.flatMap(({ eligibility, entitlement, ruleAssignments = [] }) =>
+    [eligibility, entitlement, ...ruleAssignments.map((rule) => rule.if)].flatMap(segmentsIn),
+  );
+
+/**
+ * Names of the segments that decide features, directly or through other segments.
+ * @param segments - Segments of a configuration.
+ * @param policies - Policies of the features.
+ * @returns Every name once.
+ */
+export function usedSegments(
+  segments: SegmentMap,
+  policies: readonly FeaturePolicy[],
+): ReadonlySet<string> {
+  const used = new Set(segmentsOf(policies));
+  for (const name of used) {
+    const segment = own(segments, name);
+    if (segment && 'if' in segment) for (const next of segmentsIn(segment.if)) used.add(next);
+  }
+  return used;
 }
 
 /**

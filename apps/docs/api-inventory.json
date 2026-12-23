@@ -257,7 +257,7 @@
   {
     "name": "AdminClient",
     "description": "The control plane of one scope, over HTTP. Every method throws {@link AdminError} when the\ncontrol plane refuses, and whatever `fetch` throws when it cannot be reached. Nothing is sent\ntwice: after a lost connection, read the state before you repeat a change.",
-    "signature": "export interface AdminClient {\n    readonly scope: ControlScope;\n    manifest(): Promise<FeatureManifest>;\n    config(): Promise<Revision['config']>;\n    clientConfig(): Promise<Revision['config']>;\n    revisions(before?: number): Promise<readonly Revision[]>;\n    revision(revision: number): Promise<Revision>;\n    audit(after?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(): Promise<AuditVerification>;\n    propagation(periodMs?: number): Promise<Propagation>;\n    drafts(): Promise<readonly Draft[]>;\n    createDraft(features: PolicyMap, base?: number, about?: DraftAbout): Promise<Draft>;\n    draft(id: string): Promise<Draft>;\n    updateDraft(id: string, digest: string, features: PolicyMap, base?: number, about?: DraftAbout): Promise<Draft>;\n    validate(id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(id: string, digest: string, note?: string): Promise<Draft>;\n    publish(id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    archiveDraft(id: string): Promise<Draft>;\n    rollback(to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(action: Parameters<ControlPlane['emergency']>[2]): Promise<Published>;\n    report(report: Omit<ClientReport, 'atMs'>): Promise<void>;\n}",
+    "signature": "export interface AdminClient {\n    readonly scope: ControlScope;\n    manifest(): Promise<FeatureManifest>;\n    config(): Promise<Revision['config']>;\n    clientConfig(): Promise<Revision['config']>;\n    revisions(before?: number): Promise<readonly Revision[]>;\n    revision(revision: number): Promise<Revision>;\n    audit(after?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(): Promise<AuditVerification>;\n    propagation(periodMs?: number): Promise<Propagation>;\n    drafts(): Promise<readonly Draft[]>;\n    createDraft(features: PolicyMap, base?: number, about?: DraftAbout, segments?: SegmentMap): Promise<Draft>;\n    draft(id: string): Promise<Draft>;\n    updateDraft(id: string, digest: string, features: PolicyMap, base?: number, about?: DraftAbout, segments?: SegmentMap): Promise<Draft>;\n    validate(id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n        readonly segmentChanges?: readonly SegmentChange[];\n    }>;\n    simulate(id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(id: string, digest: string, note?: string): Promise<Draft>;\n    publish(id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    archiveDraft(id: string): Promise<Draft>;\n    rollback(to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(action: Parameters<ControlPlane['emergency']>[2]): Promise<Published>;\n    report(report: Omit<ClientReport, 'atMs'>): Promise<void>;\n}",
     "notes": [],
     "packageName": "@joinbud/gate-admin",
     "interfaceTable": true,
@@ -335,11 +335,12 @@
       {
         "name": "createDraft",
         "description": "Propose the complete policies of the next revision.",
-        "signature": "createDraft(features: PolicyMap, base?: number, about?: DraftAbout): Promise<Draft>;",
+        "signature": "createDraft(features: PolicyMap, base?: number, about?: DraftAbout, segments?: SegmentMap): Promise<Draft>;",
         "notes": [
           "@param features - Policies by feature.",
           "@param base - `contentRevision` of the revision they were made from, 0 for none. If newer\ncontent was published since, the server refuses with `conflict`. Without it, the draft would\nundo that content.",
           "@param about - Title and description.",
+          "@param segments - Segments by name. Without them, those in effect stay.",
           "@returns The new draft."
         ]
       },
@@ -352,20 +353,21 @@
       {
         "name": "updateDraft",
         "description": "Replace the content of a draft. Removes its approvals and its schedule.",
-        "signature": "updateDraft(id: string, digest: string, features: PolicyMap, base?: number, about?: DraftAbout): Promise<Draft>;",
+        "signature": "updateDraft(id: string, digest: string, features: PolicyMap, base?: number, about?: DraftAbout, segments?: SegmentMap): Promise<Draft>;",
         "notes": [
           "@param id - Draft.",
           "@param digest - Digest of the content you saw.",
           "@param features - Complete new policies.",
           "@param base - As for {@link AdminClient.createDraft}.",
           "@param about - Title and description. A missing one stays, and an empty one is removed.",
+          "@param segments - Segments by name. Without them, those of the draft stay.",
           "@returns The changed draft."
         ]
       },
       {
         "name": "validate",
         "description": "Check a draft against the current definitions and compare it with the newest content.",
-        "signature": "validate(id: string): Promise<{\n    readonly issues: readonly Issue[];\n    readonly changes: readonly PolicyChange[];\n}>;",
+        "signature": "validate(id: string): Promise<{\n    readonly issues: readonly Issue[];\n    readonly changes: readonly PolicyChange[];\n    readonly segmentChanges?: readonly SegmentChange[];\n}>;",
         "notes": ["@param id - Draft.", "@returns Problems and differences."]
       },
       {
@@ -1292,7 +1294,7 @@
   {
     "name": "AuditEntry",
     "description": "One entry of the audit log. Entries form a chain, because each contains the previous hash.",
-    "signature": "export interface AuditEntry {\n    readonly seq: number;\n    readonly atMs: number;\n    readonly actor: string;\n    readonly action: AuditAction;\n    readonly permission: Permission;\n    readonly scope: ControlScope;\n    readonly outcome: 'done' | 'failed';\n    readonly priorRevision: number;\n    readonly revision?: number;\n    readonly draftId?: string;\n    readonly digest?: string;\n    readonly reason?: string;\n    readonly revisionHash?: string;\n    readonly approvals?: readonly Approval[];\n    readonly rollbackOf?: number;\n    readonly feature?: string;\n    readonly changes?: readonly PolicyChange[];\n    readonly previousHash: string;\n    readonly hash: string;\n}",
+    "signature": "export interface AuditEntry {\n    readonly seq: number;\n    readonly atMs: number;\n    readonly actor: string;\n    readonly action: AuditAction;\n    readonly permission: Permission;\n    readonly scope: ControlScope;\n    readonly outcome: 'done' | 'failed';\n    readonly priorRevision: number;\n    readonly revision?: number;\n    readonly draftId?: string;\n    readonly digest?: string;\n    readonly reason?: string;\n    readonly revisionHash?: string;\n    readonly approvals?: readonly Approval[];\n    readonly rollbackOf?: number;\n    readonly feature?: string;\n    readonly changes?: readonly PolicyChange[];\n    readonly segmentChanges?: readonly SegmentChange[];\n    readonly previousHash: string;\n    readonly hash: string;\n}",
     "notes": [],
     "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
@@ -1398,6 +1400,12 @@
         "name": "changes",
         "description": "Difference between the published configuration and the one before.",
         "signature": "readonly changes?: readonly PolicyChange[];",
+        "notes": []
+      },
+      {
+        "name": "segmentChanges",
+        "description": "Difference between the published segments and those before. Absent when there is none.",
+        "signature": "readonly segmentChanges?: readonly SegmentChange[];",
         "notes": []
       },
       {
@@ -2666,7 +2674,7 @@
   },
   {
     "name": "clientConfig",
-    "description": "Remove what a client must not see from a configuration: the policies of every feature that is\nnot `client-resolved`. The policies that remain, including their rules, are public.",
+    "description": "Remove what a client must not see from a configuration: the policies of every feature that is\nnot `client-resolved`, and the segments that the others do not use. What remains, including the\nconditions, is public.",
     "signature": "export declare function clientConfig<C extends ConfigEnvelope & {\n    readonly features: object;\n}>(manifest: FeatureManifest, config: C): C;",
     "notes": [
       "@typeParam C - Project or tenant configuration.",
@@ -3927,7 +3935,7 @@
   {
     "name": "Condition",
     "description": "Declarative targeting condition. A comparison with a missing attribute is unknown, not false.",
-    "signature": "export type Condition = AttributeCondition | AllCondition | AnyCondition | NotCondition;",
+    "signature": "export type Condition = AttributeCondition | AllCondition | AnyCondition | NotCondition | SegmentCondition;",
     "notes": [],
     "packageName": "@joinbud/gate",
     "interfaceTable": false,
@@ -3938,7 +3946,7 @@
   {
     "name": "ConfigEnvelope",
     "description": "Fields shared by project and tenant configuration.",
-    "signature": "export interface ConfigEnvelope {\n    readonly schemaVersion: 1;\n    readonly revision: number;\n    readonly project: string;\n    readonly environment: string;\n    readonly manifestId: string;\n    readonly issuedAtMs?: number;\n    readonly expiresAtMs?: number;\n    readonly rollbackOf?: number;\n}",
+    "signature": "export interface ConfigEnvelope {\n    readonly schemaVersion: 1 | 2;\n    readonly revision: number;\n    readonly project: string;\n    readonly environment: string;\n    readonly manifestId: string;\n    readonly issuedAtMs?: number;\n    readonly expiresAtMs?: number;\n    readonly rollbackOf?: number;\n}",
     "notes": [],
     "packageName": "@joinbud/gate",
     "interfaceTable": true,
@@ -3946,8 +3954,8 @@
     "members": [
       {
         "name": "schemaVersion",
-        "description": "Version of the portable configuration format.",
-        "signature": "readonly schemaVersion: 1;",
+        "description": "Version of the portable format. 2 if and only if it has segments, which tenants never do.",
+        "signature": "readonly schemaVersion: 1 | 2;",
         "notes": []
       },
       {
@@ -4408,7 +4416,7 @@
   {
     "name": "ControlPlane",
     "description": "Governance of feature configuration. Every method checks the caller's permission first.",
-    "signature": "export interface ControlPlane {\n    manifest(by: Principal, scope: ControlScope): Promise<FeatureManifest>;\n    revision(by: Principal, scope: ControlScope, revision?: number): Promise<Revision>;\n    client(by: Principal, scope: ControlScope): Promise<Revision['config']>;\n    revisions(by: Principal, scope: ControlScope, before?: number): Promise<readonly Revision[]>;\n    audit(by: Principal, scope: ControlScope, seq?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(by: Principal, scope: ControlScope): Promise<AuditVerification>;\n    draft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    drafts(by: Principal, scope: ControlScope): Promise<readonly Draft[]>;\n    createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number, about?: DraftAbout): Promise<Draft>;\n    updateDraft(by: Principal, scope: ControlScope, id: string, digest: string, content: unknown, base?: number, about?: DraftAbout): Promise<Draft>;\n    archiveDraft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    validate(by: Principal, scope: ControlScope, id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n    }>;\n    simulate(by: Principal, scope: ControlScope, id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(by: Principal, scope: ControlScope, id: string, digest: string, note?: string): Promise<Draft>;\n    publish(by: Principal, scope: ControlScope, id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(by: Principal, scope: ControlScope, id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    runDue(scope: ControlScope): Promise<readonly Published[]>;\n    rollback(by: Principal, scope: ControlScope, to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(by: Principal, scope: ControlScope, action: {\n        readonly feature: string;\n        readonly killed: boolean;\n        readonly reason: string;\n        readonly untilMs?: number;\n    }): Promise<Published>;\n    report(by: Principal, scope: ControlScope, report: Omit<ClientReport, 'atMs'>): Promise<void>;\n    propagation(by: Principal, scope: ControlScope, periodMs?: number): Promise<Propagation>;\n}",
+    "signature": "export interface ControlPlane {\n    manifest(by: Principal, scope: ControlScope): Promise<FeatureManifest>;\n    revision(by: Principal, scope: ControlScope, revision?: number): Promise<Revision>;\n    client(by: Principal, scope: ControlScope): Promise<Revision['config']>;\n    revisions(by: Principal, scope: ControlScope, before?: number): Promise<readonly Revision[]>;\n    audit(by: Principal, scope: ControlScope, seq?: number): Promise<readonly AuditEntry[]>;\n    verifyAudit(by: Principal, scope: ControlScope): Promise<AuditVerification>;\n    draft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    drafts(by: Principal, scope: ControlScope): Promise<readonly Draft[]>;\n    createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number, about?: DraftAbout, segments?: unknown): Promise<Draft>;\n    updateDraft(by: Principal, scope: ControlScope, id: string, digest: string, content: unknown, base?: number, about?: DraftAbout, segments?: unknown): Promise<Draft>;\n    archiveDraft(by: Principal, scope: ControlScope, id: string): Promise<Draft>;\n    validate(by: Principal, scope: ControlScope, id: string): Promise<{\n        readonly issues: readonly Issue[];\n        readonly changes: readonly PolicyChange[];\n        readonly segmentChanges?: readonly SegmentChange[];\n    }>;\n    simulate(by: Principal, scope: ControlScope, id: string, contexts: readonly EvaluationContext[]): Promise<readonly DecisionChange[]>;\n    approve(by: Principal, scope: ControlScope, id: string, digest: string, note?: string): Promise<Draft>;\n    publish(by: Principal, scope: ControlScope, id: string, expectedRevision: number, reason: string, digest?: string): Promise<Published>;\n    schedule(by: Principal, scope: ControlScope, id: string, atMs: number | undefined, reason: string, digest?: string): Promise<Draft>;\n    runDue(scope: ControlScope): Promise<readonly Published[]>;\n    rollback(by: Principal, scope: ControlScope, to: number, expectedRevision: number, reason: string): Promise<Published>;\n    emergency(by: Principal, scope: ControlScope, action: {\n        readonly feature: string;\n        readonly killed: boolean;\n        readonly reason: string;\n        readonly untilMs?: number;\n    }): Promise<Published>;\n    report(by: Principal, scope: ControlScope, report: Omit<ClientReport, 'atMs'>): Promise<void>;\n    propagation(by: Principal, scope: ControlScope, periodMs?: number): Promise<Propagation>;\n}",
     "notes": [],
     "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
@@ -4481,19 +4489,20 @@
       {
         "name": "createDraft",
         "description": "Propose the complete policies of the next revision. Needs `draft`. A scope holds at most 100\nopen drafts. Kill switches are not part of a draft; see {@link ControlPlane.emergency}.",
-        "signature": "createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number, about?: DraftAbout): Promise<Draft>;",
+        "signature": "createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number, about?: DraftAbout, segments?: unknown): Promise<Draft>;",
         "notes": [
           "@param by - Caller.",
           "@param scope - Project, environment and optional tenant.",
           "@param content - Policies by feature.",
           "@param base - `contentRevision` of the revision the content was made from, 0 for none. If\nnewer content was published since, the draft is refused with `conflict` instead of undoing it.",
-          "@param about - Title and description."
+          "@param about - Title and description.",
+          "@param segments - Segments by name. Without them, those in effect stay."
         ]
       },
       {
         "name": "updateDraft",
         "description": "Replace the content of an open draft, starting from the newest content. Removes approvals\nand the schedule. Needs `draft`.",
-        "signature": "updateDraft(by: Principal, scope: ControlScope, id: string, digest: string, content: unknown, base?: number, about?: DraftAbout): Promise<Draft>;",
+        "signature": "updateDraft(by: Principal, scope: ControlScope, id: string, digest: string, content: unknown, base?: number, about?: DraftAbout, segments?: unknown): Promise<Draft>;",
         "notes": [
           "@param by - Caller.",
           "@param scope - Project, environment and optional tenant.",
@@ -4501,7 +4510,8 @@
           "@param digest - Digest of the content the caller saw.",
           "@param content - Policies by feature.",
           "@param base - As for {@link ControlPlane.createDraft}.",
-          "@param about - Title and description. A missing one stays, and an empty one is removed."
+          "@param about - Title and description. A missing one stays, and an empty one is removed.",
+          "@param segments - Segments by name. Without them, those of the draft stay."
         ]
       },
       {
@@ -4517,7 +4527,7 @@
       {
         "name": "validate",
         "description": "Check a draft against the current definitions, which may have changed since it was\nwritten, and compare it with the newest content. Needs `read`.",
-        "signature": "validate(by: Principal, scope: ControlScope, id: string): Promise<{\n    readonly issues: readonly Issue[];\n    readonly changes: readonly PolicyChange[];\n}>;",
+        "signature": "validate(by: Principal, scope: ControlScope, id: string): Promise<{\n    readonly issues: readonly Issue[];\n    readonly changes: readonly PolicyChange[];\n    readonly segmentChanges?: readonly SegmentChange[];\n}>;",
         "notes": [
           "@param by - Caller.",
           "@param scope - Project, environment and optional tenant.",
@@ -6193,6 +6203,21 @@
     "examples": ["/docs/examples/gate-analysis"]
   },
   {
+    "name": "diffSegments",
+    "description": "Compare two sets of segments. Lists are counted, so that the result names nobody.",
+    "signature": "export declare function diffSegments(before: SegmentMap, after: SegmentMap): readonly SegmentChange[];",
+    "notes": [
+      "@param before - Segments in effect.",
+      "@param after - Segments to compare with them.",
+      "@returns One entry for each segment that differs, sorted by name."
+    ],
+    "packageName": "@joinbud/gate/analysis",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/gate-analysis"]
+  },
+  {
     "name": "DispatchRequest",
     "description": "One request handed to a registry by a transport.",
     "signature": "export interface DispatchRequest extends RequestOptions {\n    readonly requestId?: string;\n    readonly routeId: string;\n    readonly input: unknown;\n    readonly transport: TransportKind;\n}",
@@ -6260,7 +6285,7 @@
   {
     "name": "Draft",
     "description": "Proposed content of the next revision.",
-    "signature": "export interface Draft extends DraftAbout {\n    readonly id: string;\n    readonly status: 'open' | 'published' | 'archived';\n    readonly base: number;\n    readonly content: PolicyMap;\n    readonly digest: string;\n    readonly authors: readonly string[];\n    readonly approvals: readonly Approval[];\n    readonly schedule?: Schedule;\n}",
+    "signature": "export interface Draft extends DraftAbout {\n    readonly id: string;\n    readonly status: 'open' | 'published' | 'archived';\n    readonly base: number;\n    readonly content: PolicyMap;\n    readonly segments?: SegmentMap;\n    readonly digest: string;\n    readonly authors: readonly string[];\n    readonly approvals: readonly Approval[];\n    readonly schedule?: Schedule;\n}",
     "notes": [],
     "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
@@ -6291,8 +6316,14 @@
         "notes": []
       },
       {
+        "name": "segments",
+        "description": "Proposed segments. Absent when there are none.",
+        "signature": "readonly segments?: SegmentMap;",
+        "notes": []
+      },
+      {
         "name": "digest",
-        "description": "SHA-256 of `base` and `content`. An approval is only valid for this digest.",
+        "description": "SHA-256 of `base`, `content` and `segments`. An approval is only valid for this digest.",
         "signature": "readonly digest: string;",
         "notes": []
       },
@@ -6845,12 +6876,18 @@
   {
     "name": "FeatureConfig",
     "description": "Complete project configuration at one revision.",
-    "signature": "export interface FeatureConfig extends ConfigEnvelope {\n    readonly features: {\n        readonly [key: string]: FeaturePolicy;\n    };\n}",
+    "signature": "export interface FeatureConfig extends ConfigEnvelope {\n    readonly segments?: SegmentMap;\n    readonly features: {\n        readonly [key: string]: FeaturePolicy;\n    };\n}",
     "notes": [],
     "packageName": "@joinbud/gate",
     "interfaceTable": true,
     "runtimeEntry": false,
     "members": [
+      {
+        "name": "segments",
+        "description": "Segments that conditions use. A list cannot decide a `client-resolved` feature.",
+        "signature": "readonly segments?: SegmentMap;",
+        "notes": []
+      },
       {
         "name": "features",
         "description": "Policy by feature key.",
@@ -6859,8 +6896,8 @@
       },
       {
         "name": "schemaVersion",
-        "description": "Version of the portable configuration format.",
-        "signature": "readonly schemaVersion: 1;",
+        "description": "Version of the portable format. 2 if and only if it has segments, which tenants never do.",
+        "signature": "readonly schemaVersion: 1 | 2;",
         "notes": []
       },
       {
@@ -10774,7 +10811,7 @@
   {
     "name": "IssueCode",
     "description": "Stable causes of a rejected input.",
-    "signature": "export type IssueCode = 'type' | 'missing-field' | 'unknown-field' | 'unsupported-version' | 'limit' | 'range' | 'unsafe-json' | 'duplicate-key' | 'invalid-key' | 'invalid-value' | 'unsafe-default' | 'unknown-feature' | 'unknown-attribute' | 'duplicate-id' | 'authority' | 'ambiguous' | 'cycle';",
+    "signature": "export type IssueCode = 'type' | 'missing-field' | 'unknown-field' | 'unsupported-version' | 'limit' | 'range' | 'unsafe-json' | 'duplicate-key' | 'invalid-key' | 'invalid-value' | 'unsafe-default' | 'unknown-feature' | 'unknown-attribute' | 'unknown-segment' | 'duplicate-id' | 'authority' | 'ambiguous' | 'cycle';",
     "notes": [],
     "packageName": "@joinbud/gate",
     "interfaceTable": false,
@@ -11659,6 +11696,36 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/gate-labs"]
+  },
+  {
+    "name": "ListSegment",
+    "description": "People who are on a list.",
+    "signature": "export interface ListSegment {\n    readonly description?: string;\n    readonly identity: IdentityKind;\n    readonly members: readonly string[];\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "description",
+        "description": "What the segment is for.",
+        "signature": "readonly description?: string;",
+        "notes": []
+      },
+      {
+        "name": "identity",
+        "description": "Identity the members are given by.",
+        "signature": "readonly identity: IdentityKind;",
+        "notes": []
+      },
+      {
+        "name": "members",
+        "description": "Identifiers of the members, each once. Without an identity, membership is unknown.",
+        "signature": "readonly members: readonly string[];",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "liveComputeExports",
@@ -17952,7 +18019,7 @@
   {
     "name": "Revision",
     "description": "One published revision. Never changes.",
-    "signature": "export interface Revision {\n    readonly revision: number;\n    readonly contentRevision: number;\n    readonly content: PolicyMap;\n    readonly kills: {\n        readonly [feature: string]: Kill;\n    };\n    readonly config: FeatureConfig | TenantConfig;\n}",
+    "signature": "export interface Revision {\n    readonly revision: number;\n    readonly contentRevision: number;\n    readonly content: PolicyMap;\n    readonly segments?: SegmentMap;\n    readonly kills: {\n        readonly [feature: string]: Kill;\n    };\n    readonly config: FeatureConfig | TenantConfig;\n}",
     "notes": [],
     "packageName": "@joinbud/gate-server/control",
     "interfaceTable": true,
@@ -17974,6 +18041,12 @@
         "name": "content",
         "description": "Reviewed policies, without kill switches set in an emergency.",
         "signature": "readonly content: PolicyMap;",
+        "notes": []
+      },
+      {
+        "name": "segments",
+        "description": "Reviewed segments. Absent when there are none.",
+        "signature": "readonly segments?: SegmentMap;",
         "notes": []
       },
       {
@@ -19059,6 +19132,30 @@
     "examples": []
   },
   {
+    "name": "RuleSegment",
+    "description": "People who fulfil a condition.",
+    "signature": "export interface RuleSegment {\n    readonly description?: string;\n    readonly if: Condition;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "description",
+        "description": "What the segment is for.",
+        "signature": "readonly description?: string;",
+        "notes": []
+      },
+      {
+        "name": "if",
+        "description": "Condition for being in the segment. It may use other segments.",
+        "signature": "readonly if: Condition;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
     "name": "runInInjectionContext",
     "description": "Install a synchronous lookup owner for a callback, restoring the previous one on return.",
     "signature": "export declare function runInInjectionContext<T>(injector: Injector | Resolution, fn: () => T): T;",
@@ -19251,6 +19348,99 @@
         "notes": []
       }
     ],
+    "examples": []
+  },
+  {
+    "name": "Segment",
+    "description": "Named group of people that conditions refer to.",
+    "signature": "export type Segment = RuleSegment | ListSegment;",
+    "notes": [],
+    "packageName": "@joinbud/gate",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "SegmentChange",
+    "description": "Difference in one segment.",
+    "signature": "export interface SegmentChange {\n    readonly segment: string;\n    readonly before?: SegmentSummary;\n    readonly after?: SegmentSummary;\n    readonly added?: number;\n    readonly removed?: number;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate/analysis",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "segment",
+        "description": "Name of the segment.",
+        "signature": "readonly segment: string;",
+        "notes": []
+      },
+      {
+        "name": "before",
+        "description": "Previous segment, if there was one.",
+        "signature": "readonly before?: SegmentSummary;",
+        "notes": []
+      },
+      {
+        "name": "after",
+        "description": "New segment, if there is one.",
+        "signature": "readonly after?: SegmentSummary;",
+        "notes": []
+      },
+      {
+        "name": "added",
+        "description": "Members that a list gained.",
+        "signature": "readonly added?: number;",
+        "notes": []
+      },
+      {
+        "name": "removed",
+        "description": "Members that a list lost.",
+        "signature": "readonly removed?: number;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "SegmentCondition",
+    "description": "Holds for the members of a segment, which the project configuration contains.",
+    "signature": "export interface SegmentCondition {\n    readonly segment: string;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "segment",
+        "description": "Name of the segment.",
+        "signature": "readonly segment: string;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "SegmentMap",
+    "description": "Segments by name.",
+    "signature": "export interface SegmentMap {\n    readonly [name: string]: Segment;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "SegmentSummary",
+    "description": "A segment without the identifiers of people.",
+    "signature": "export type SegmentSummary = RuleSegment | (Omit<ListSegment, 'members'> & {\n    readonly size: number;\n});",
+    "notes": [],
+    "packageName": "@joinbud/gate/analysis",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
     "examples": []
   },
   {
@@ -20752,8 +20942,8 @@
       },
       {
         "name": "schemaVersion",
-        "description": "Version of the portable configuration format.",
-        "signature": "readonly schemaVersion: 1;",
+        "description": "Version of the portable format. 2 if and only if it has segments, which tenants never do.",
+        "signature": "readonly schemaVersion: 1 | 2;",
         "notes": []
       },
       {
@@ -20877,15 +21067,15 @@
         "notes": []
       },
       {
-        "name": "context.tenantId",
-        "description": "Tenant the user acts in.",
-        "signature": "readonly tenantId?: string;",
-        "notes": []
-      },
-      {
         "name": "context.anonymousId",
         "description": "Stable identifier the application issued to an anonymous visitor.",
         "signature": "readonly anonymousId?: string;",
+        "notes": []
+      },
+      {
+        "name": "context.tenantId",
+        "description": "Tenant the user acts in.",
+        "signature": "readonly tenantId?: string;",
         "notes": []
       },
       {
@@ -21748,6 +21938,21 @@
     "runtimeEntry": false,
     "members": [],
     "examples": ["/docs/examples/delta-react"]
+  },
+  {
+    "name": "usedSegments",
+    "description": "Names of the segments that decide features, directly or through other segments.",
+    "signature": "export declare function usedSegments(segments: SegmentMap, policies: readonly FeaturePolicy[]): ReadonlySet<string>;",
+    "notes": [
+      "@param segments - Segments of a configuration.",
+      "@param policies - Policies of the features.",
+      "@returns Every name once."
+    ],
+    "packageName": "@joinbud/gate/analysis",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/gate-analysis"]
   },
   {
     "name": "useField",

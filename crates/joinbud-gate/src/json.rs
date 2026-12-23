@@ -3,6 +3,8 @@ use std::fmt;
 
 /// Entries in one list.
 pub(crate) const ITEMS: usize = 1_000;
+/// Members of one segment that lists them.
+const MEMBERS: usize = 50_000;
 /// UTF-8 bytes in one string.
 pub(crate) const STRING_BYTES: usize = 4_096;
 /// Nesting of a structured value.
@@ -63,6 +65,8 @@ codes! {
         UnknownFeature = "unknown-feature",
         /// An attribute is neither declared nor built in.
         UnknownAttribute = "unknown-attribute",
+        /// A segment is not in the configuration.
+        UnknownSegment = "unknown-segment",
         /// A list repeats an entry.
         DuplicateId = "duplicate-id",
         /// The source may not influence the feature.
@@ -151,7 +155,11 @@ impl Check {
         match value {
             Value::String(text) => self.text(text, path),
             Value::Array(items) => {
-                if depth > DOCUMENT_DEPTH || items.len() > ITEMS {
+                // Only a segment of a configuration can list so many.
+                let members =
+                    depth == 3 && path.starts_with("segments.") && path.ends_with(".members");
+                let most = if members { MEMBERS } else { ITEMS };
+                if depth > DOCUMENT_DEPTH || items.len() > most {
                     return self.report(path.as_str(), IssueCode::Limit);
                 }
                 for (i, item) in items.iter().enumerate() {

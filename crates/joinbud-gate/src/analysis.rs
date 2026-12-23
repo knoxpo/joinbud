@@ -1,8 +1,9 @@
+use crate::conditions::segments_in;
 use crate::document::{Config, Manifest, TenantConfig, read_context};
 use crate::evaluate::{Decision, Input, evaluate_all};
 use crate::json::{Error, by_units, equal, number};
 use serde_json::{Map, Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Values of a rollout with their shares in basis points.
 fn shares(rollout: &Value) -> Vec<(&Value, f64)> {
@@ -125,6 +126,85 @@ pub fn diff_policies(before: &Map<String, Value>, after: &Map<String, Value>) ->
             Some(change.into())
         })
         .collect()
+}
+
+/// Names of the segments that policies use directly, or through other segments.
+pub fn used_segments<'a>(
+    segments: &'a Map<String, Value>,
+    policies: impl IntoIterator<Item = &'a Value>,
+) -> BTreeSet<&'a str> {
+    let mut open = Vec::new();
+    for policy in policies {
+        for name in ["eligibility", "entitlement"] {
+            segments_in(&policy[name], &mut open);
+        }
+        for rule in rules(Some(policy)) {
+            segments_in(&rule["if"], &mut open);
+        }
+    }
+    let mut used = BTreeSet::new();
+    while let Some(name) = open.pop() {
+        if used.insert(name)
+            && let Some(segment) = segments.get(name)
+        {
+            segments_in(&segment["if"], &mut open);
+        }
+    }
+    used
+}
+
+/// Compares two sets of segments, given by name.
+///
+/// Gives one entry for each segment that differs, sorted by name, in the JSON form of the
+/// TypeScript package: `segment`, `before`, `after`, `added` and `removed`. Lists are counted, so
+/// that the result names nobody.
+pub fn diff_segments(before: &Map<String, Value>, after: &Map<String, Value>) -> Vec<Value> {
+    fn members<'a>(map: &'a Map<String, Value>, name: &str) -> HashSet<&'a str> {
+        let list = map.get(name).and_then(|one| one["members"].as_array());
+        list.into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect()
+    }
+    let summary = |map: &Map<String, Value>, name: &str| {
+        let segment = map.get(name)?;
+        let Some(list) = segment["members"].as_array() else {
+            return Some(segment.clone());
+        };
+        let fields = segment.as_object()?.iter();
+        let kept = fields.filter(|(name, _)| *name != "members");
+        let mut brief: Map<String, Value> = kept.map(|(k, v)| (k.clone(), v.clone())).collect();
+        brief.insert("size".into(), list.len().into());
+        Some(brief.into())
+    };
+    let mut names: Vec<&String> = before.keys().chain(after.keys()).collect();
+    names.sort_by(|a, b| by_units(a, b));
+    names.dedup();
+    let changes = names.into_iter().filter_map(|name| {
+        let (had, has) = (members(before, name), members(after, name));
+        let (added, removed) = (has.difference(&had).count(), had.difference(&has).count());
+        let (old, new) = (summary(before, name), summary(after, name));
+        if let (Some(old), Some(new)) = (&old, &new)
+            && equal(old, new)
+            && added + removed == 0
+        {
+            return None;
+        }
+        let mut change = Map::new();
+        change.insert("segment".into(), name.as_str().into());
+        for (field, segment) in [("before", old), ("after", new)] {
+            if let Some(segment) = segment {
+                change.insert(field.into(), segment);
+            }
+        }
+        for (field, count) in [("added", added), ("removed", removed)] {
+            if count > 0 {
+                change.insert(field.into(), count.into());
+            }
+        }
+        Some(change.into())
+    });
+    changes.collect()
 }
 
 /// Configuration to evaluate with.

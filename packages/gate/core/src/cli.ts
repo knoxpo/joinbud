@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { diffPolicies, simulate, staleFeatures } from './analysis.js';
+import { diffPolicies, diffSegments, simulate, staleFeatures } from './analysis.js';
 import { change, Refusal, readConfig, readJson, readText } from './cli-files.js';
 import {
   configured,
@@ -108,11 +108,21 @@ function timed(contexts: readonly unknown[], now: string | undefined) {
  */
 function tenantsOf(
   contexts: readonly EvaluationContext[],
-  { schemaVersion, project, environment, manifestId }: FeatureConfig,
+  { project, environment, manifestId }: FeatureConfig,
 ): TenantConfig[] {
   return [...new Set(contexts.map(({ tenantId }) => tenantId))].flatMap((tenantId) =>
     tenantId
-      ? [{ schemaVersion, revision: 1, project, environment, manifestId, tenantId, features: {} }]
+      ? [
+          {
+            schemaVersion: 1,
+            revision: 1,
+            project,
+            environment,
+            manifestId,
+            tenantId,
+            features: {},
+          },
+        ]
       : [],
   );
 }
@@ -209,16 +219,22 @@ const commands: { readonly [name: string]: Command } = {
     usage: 'diff <old> <new>',
     count: [2, 2],
     run([old, now]) {
-      const [a, b] = [old, now].map((file) => present(readConfig(file), file).features);
+      const [a, b] = [old, now].map((file) => present(readConfig(file), file));
       let changes: ReturnType<typeof diffPolicies>;
+      let segments: ReturnType<typeof diffSegments>;
       try {
-        changes = diffPolicies(a, b);
+        changes = diffPolicies(a.features, b.features);
+        segments = diffSegments(a.segments ?? {}, b.segments ?? {});
       } catch {
         throw new Refusal('The policies cannot be compared. Run validate on both files.');
       }
       return {
-        json: { changes },
+        json: { changes, ...(segments.length ? { segments } : {}) },
         text: lines(
+          ...segments.map(
+            ({ segment, before, after }) =>
+              `segment ${segment}: ${!before ? 'added' : !after ? 'removed' : 'changed'}`,
+          ),
           ...changes.flatMap(({ feature, before, after, warnings }) => {
             const fields = Object.keys({ ...before, ...after }).filter(
               (field) =>
@@ -232,7 +248,7 @@ const commands: { readonly [name: string]: Command } = {
               ),
             ];
           }),
-          `${changes.length} changed`,
+          `${changes.length + segments.length} changed`,
         ),
       };
     },
@@ -351,10 +367,19 @@ const commands: { readonly [name: string]: Command } = {
             ];
           }),
         );
+        // The policies refer to the segments of their time.
+        const { segments: _segments, ...rest } = Object(current) as FeatureConfig;
+        const { segments } = old;
         // Everything else, such as the expiry, stays as it is now.
         return document(
           definitions,
-          { ...current, features, rollbackOf: wanted },
+          {
+            ...rest,
+            schemaVersion: segments ? 2 : 1,
+            ...(segments ? { segments } : {}),
+            features,
+            rollbackOf: wanted,
+          },
           expected + 1,
           `Revision ${wanted} of ${file}`,
         );

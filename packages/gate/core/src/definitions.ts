@@ -366,7 +366,7 @@ export type CheckedDefaults<F, T> = {
 };
 
 const keyPattern = /^[a-z][a-zA-Z0-9_]*(\.[a-z][a-zA-Z0-9_]*)*$/;
-const variantPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+export const variantPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const attributePattern = /^[a-z][a-zA-Z0-9_]*$/;
 const purposes = [
   'developer',
@@ -520,7 +520,7 @@ function checkSchema(input: JsonValue, path: string, check: Check, depth = 1): b
 
 const sets = new WeakMap<readonly string[], ReadonlySet<string>>();
 /** Membership in a frozen list, without scanning it for every value of a large document. */
-function among(list: readonly string[], value: string): boolean {
+export function among(list: readonly string[], value: string): boolean {
   let set = sets.get(list);
   if (!set) {
     set = new Set(list);
@@ -619,7 +619,7 @@ function checkFeature(
       optInVariant: text,
       optOutVariant: text,
       channels: listOf(text),
-      eligibility: (condition, to) => checkCondition(condition, to, attributes, check),
+      eligibility: (condition, to) => checkCondition(condition, to, { attributes }, check),
       releaseNotesUrl: link,
       feedbackUrl: link,
       graduated: flag,

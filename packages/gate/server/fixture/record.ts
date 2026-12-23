@@ -268,6 +268,70 @@ const scenarios = [
     }
     await ask('bob', 'GET audit/verification');
   }),
+  await record('segments are part of what is reviewed', async (ask) => {
+    const paying = { description: 'Pays', if: { attribute: 'plan', op: 'eq', value: 'pro' } };
+    const testers = { identity: 'subjectId', members: ['u1', 'u2'] };
+    const big = { attribute: 'seats', op: 'gt', value: 10 };
+    const large = { if: { all: [big, { segment: 'paying' }] } };
+    const rule = (segment: string, value: unknown) => ({
+      ruleAssignments: [{ id: 'r', if: { segment }, value }],
+    });
+    const both = { theme: rule('large', 'new'), beta: rule('testers', true) };
+    for (const [content, segments] of [
+      [both, { paying, large }],
+      [{ theme: rule('testers', 'new') }, { testers }],
+      [{}, { paying: { if: { segment: 'paying' } } }],
+      [{}, { 'a b': paying }],
+      [{}, []],
+      [{}, null],
+      [{}, 'text'],
+    ])
+      await ask('ann', 'POST drafts', { features: content, segments });
+    await ask('ann', `POST ${acme}/drafts`, { features: {}, segments: { paying } });
+    const draft = await ask('ann', 'POST drafts', {
+      features: both,
+      segments: { paying, testers, large },
+    });
+    const at = `drafts/${draft.id}`;
+    await ask('ann', `POST ${at}/validate`);
+    await ask('ann', `POST ${at}/simulate`, {
+      contexts: [
+        { subjectId: 'u1', nowMs: 1 },
+        { subjectId: 'u3', nowMs: 1, attributes: { plan: 'pro', seats: 11 } },
+      ],
+    });
+    await ask('bob', `POST ${at}/approve`, { digest: draft.digest });
+    const publish = (id: string, expectedRevision: number) =>
+      ask('rel', `POST drafts/${id}/publish`, { expectedRevision, reason: 'release' });
+    // The approval was for other segments.
+    const changed = await ask('ann', `PUT ${at}`, {
+      digest: draft.digest,
+      features: both,
+      segments: { paying, testers: { ...testers, members: ['u2', 'u3', 'u4'] }, large },
+    });
+    await publish(draft.id, 0);
+    await ask('bob', `POST ${at}/approve`, { digest: changed.digest });
+    await publish(draft.id, 0);
+    await ask('vic', 'GET config');
+    await ask('vic', 'GET client-config');
+    await ask('eme', 'POST emergency', { feature: 'beta', killed: true, reason: 'broken' });
+    // Somebody who does not know segments keeps them.
+    const old = await ask('ann', 'POST drafts', { features: { beta: both.beta } });
+    await ask('ann', `PUT drafts/${old.id}`, { digest: old.digest, features: both });
+    await ask('ann', `PUT drafts/${old.id}`, {
+      digest: old.digest,
+      features: both,
+      segments: {},
+    });
+    const gone = await ask('ann', 'POST drafts', { features: {}, segments: {} });
+    await ask('ann', `POST drafts/${gone.id}/validate`);
+    await ask('bob', `POST drafts/${gone.id}/approve`, { digest: gone.digest });
+    await publish(gone.id, 2);
+    await ask('vic', 'GET client-config');
+    await ask('rel', 'POST rollback', { to: 1, expectedRevision: 3, reason: 'back' });
+    await ask('bob', 'GET audit?after=6');
+    await ask('bob', 'GET audit/verification');
+  }),
   await record('a draft cannot undo what it has not seen', async (ask) => {
     const old = await ask('ann', 'POST drafts', { features: {} });
     await ask('bob', `POST drafts/${old.id}/approve`, { digest: old.digest });

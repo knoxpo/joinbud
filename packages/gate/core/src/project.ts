@@ -1,14 +1,24 @@
 import { bucket, type IdentityKind } from './bucket.js';
+import { type Condition, holds, segmentsIn } from './conditions.js';
 import {
   checkConfig,
   type FeatureConfig,
   type Rollout,
   type RuleAssignment,
+  type SegmentMap,
+  segmentsOf,
   type TenantConfig,
   type TimeWindow,
 } from './config.js';
-import { type Compiled, spread } from './definitions.js';
-import type { Assigned, Input, Policies, Subject, TraceStep } from './evaluator.js';
+import { among, type Compiled, spread } from './definitions.js';
+import {
+  type Assigned,
+  type Input,
+  type Policies,
+  reader,
+  type Subject,
+  type TraceStep,
+} from './evaluator.js';
 import { type Issue, type JsonObject, type JsonValue, jsonEqual, own } from './json.js';
 
 /** Outcome of offering a configuration to an engine. */
@@ -144,8 +154,21 @@ function assign(rollout: Rollout, input: Input, trace?: TraceStep[]): JsonValue 
   return undefined;
 }
 
-function applyRule(rule: RuleAssignment, { input, test, trace }: Subject): Assigned | undefined {
-  const truth = inside(rule.window, input.context.nowMs) && (!rule.if || test(rule.if));
+/** Whether a condition is known to hold, with the segments of the configuration. */
+function test({ context, config }: Input, condition: Condition): boolean | undefined {
+  const read = reader(context);
+  const member = (name: string): boolean | undefined => {
+    const segment = own(config?.segments, name);
+    if (!segment) return undefined;
+    if ('if' in segment) return holds(segment.if, read, member);
+    const identity = read(segment.identity);
+    return identity === undefined ? undefined : among(segment.members, identity as string);
+  };
+  return holds(condition, read, member);
+}
+
+function applyRule(rule: RuleAssignment, { input, trace }: Subject): Assigned | undefined {
+  const truth = inside(rule.window, input.context.nowMs) && (!rule.if || test(input, rule.if));
   trace?.push({
     stage: 'rule',
     outcome: truth === undefined ? 'unknown' : truth ? 'match' : 'miss',
@@ -163,7 +186,7 @@ function applyRule(rule: RuleAssignment, { input, test, trace }: Subject): Assig
 }
 
 const policies: Policies = {
-  deny({ key, definition, input, test, gate }) {
+  deny({ key, definition, input, gate }) {
     const { context, config, tenant } = input;
     const now = context.nowMs;
     const policy = own(config?.features, key);
@@ -183,8 +206,10 @@ const policies: Policies = {
       if (killSwitch && !gate('kill-switch', until !== undefined && now >= until))
         return ['kill-switch', 'policy'];
       if (window && !gate('window', inside(window, now))) return ['outside-window', 'policy'];
-      if (eligibility && !gate('eligibility', test(eligibility))) return ['not-eligible', 'policy'];
-      if (entitlement && !gate('entitlement', test(entitlement))) return ['not-entitled', 'policy'];
+      if (eligibility && !gate('eligibility', test(input, eligibility)))
+        return ['not-eligible', 'policy'];
+      if (entitlement && !gate('entitlement', test(input, entitlement)))
+        return ['not-entitled', 'policy'];
     }
     if (local && !gate('tenant', !local.deny)) return ['tenant-denied', 'tenant'];
     return undefined;
@@ -218,6 +243,29 @@ const difference = (
     const [a, b] = [own(before, key), own(after, key)];
     return a === b || (a !== undefined && b !== undefined && jsonEqual(a, b)) ? [] : [i];
   });
+
+/** Features whose segments differ, also those of a segment they use. */
+function resegmented(graph: Compiled, before: FeatureConfig | undefined, after: FeatureConfig) {
+  const [old, now]: SegmentMap[] = [before?.segments ?? {}, after.segments ?? {}];
+  const changed = new Set(
+    Object.keys(now).filter((name) => {
+      const [a, b] = [own(old, name), now[name]];
+      return !a || !jsonEqual(a as unknown as JsonValue, b as unknown as JsonValue);
+    }),
+  );
+  if (!changed.size) return [];
+  // A chain of segments is no longer than a condition is deep, so this ends soon.
+  for (let size = 0; size !== changed.size; ) {
+    size = changed.size;
+    for (const [name, segment] of Object.entries(now))
+      if ('if' in segment && segmentsIn(segment.if).some((used) => changed.has(used)))
+        changed.add(name);
+  }
+  return graph.keys.flatMap((key, i) => {
+    const policy = own(after.features, key);
+    return policy && segmentsOf([policy]).some((name) => changed.has(name)) ? [i] : [];
+  });
+}
 
 /**
  * Let an engine evaluate against a project's configuration. A separate function, so that a
@@ -253,11 +301,16 @@ export function configured(id: string): Project {
         return {
           result: { ok: false, code: 'stale-revision', issues: [], revision: old?.revision },
         };
-      const changed = difference(
-        graph,
-        old?.features as unknown as JsonObject,
-        config.features as unknown as JsonObject,
-      );
+      const changed = [
+        ...new Set([
+          ...difference(
+            graph,
+            old?.features as unknown as JsonObject,
+            config.features as unknown as JsonObject,
+          ),
+          ...('tenantId' in config ? [] : resegmented(graph, state.config, config)),
+        ]),
+      ].sort((a, b) => a - b);
       // Arrival and expiry change every feature that waits for them, whatever its policy says.
       const everything = !old || old.expiresAtMs !== config.expiresAtMs;
       const affected = spread(graph, everything ? graph.keys.keys() : changed);

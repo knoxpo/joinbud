@@ -1,10 +1,11 @@
-use crate::conditions::{BUILT_IN, check_condition};
+use crate::conditions::{BUILT_IN, DEPTH, Found, Known, Size, check_condition};
 use crate::evaluate::Context;
 use crate::json::{
     Check, Error, ITEMS, IssueCode, MAX_INTEGER, STRING_BYTES, VALUE_DEPTH, integer, join, limited,
     number, parse, unsafe_key,
 };
 use serde_json::{Map, Value};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -78,11 +79,16 @@ pub(crate) struct Graph {
     pub(crate) groups: Vec<Vec<usize>>,
 }
 
+/// Members of the segments that list them.
+pub(crate) type Members = HashMap<String, HashSet<String>>;
+
 /// A validated configuration, with the manifest it was validated against.
 #[derive(Clone, Debug)]
 pub(crate) struct Document {
     pub(crate) manifest: Manifest,
+    /// Without the lists of members, which are only in `members`.
     pub(crate) data: Value,
+    pub(crate) members: Arc<Members>,
 }
 
 impl Document {
@@ -394,7 +400,11 @@ fn check_feature(input: &Value, path: &str, attributes: &Attributes, check: &mut
     };
     let labs = |value: &Value, at: &str, check: &mut Check| {
         let condition = |part: &Value, at: &str, check: &mut Check| {
-            check_condition(part, at, attributes, check);
+            let known = Known {
+                attributes,
+                segment: None,
+            };
+            check_condition(part, at, &known, check);
         };
         let fields: [Field; 9] = [
             ("label", true, &text),
@@ -796,11 +806,7 @@ fn check_rollout(input: &Value, path: &str, value: Rule, check: &mut Check) {
     };
     let fields: [Field; 7] = [
         ("key", true, &key),
-        (
-            "identity",
-            true,
-            &one_of(&["subjectId", "anonymousId", "tenantId"]),
-        ),
+        ("identity", true, &one_of(IDENTITIES)),
         ("salt", false, &salt),
         ("percentageBps", false, &share),
         ("value", false, value),
@@ -820,7 +826,7 @@ fn check_policy(
     input: &Value,
     path: &str,
     definition: &Value,
-    attributes: &Attributes,
+    known: &Known<'_>,
     check: &mut Check,
 ) {
     let value = |input: &Value, at: &str, check: &mut Check| {
@@ -828,8 +834,13 @@ fn check_policy(
             check.report(at, IssueCode::InvalidValue);
         }
     };
-    let condition =
-        |input: &Value, at: &str, check: &mut Check| check_condition(input, at, attributes, check);
+    let condition = |input: &Value, at: &str, check: &mut Check| {
+        let size = check_condition(input, at, known, check);
+        // The configuration of clients is public, and a list of people must not be.
+        if size.listed && definition["visibility"] == "client-resolved" {
+            check.report(at, IssueCode::Authority);
+        }
+    };
     let rollout =
         |input: &Value, at: &str, check: &mut Check| check_rollout(input, at, &value, check);
     let enforce = |input: &Value, at: &str, check: &mut Check| {
@@ -898,11 +909,92 @@ fn check_tenant_policy(input: &Value, path: &str, definition: &Value, check: &mu
     shape(input, path, &fields, check);
 }
 
-fn check_document(manifest: &Manifest, data: Value, tenant: bool) -> Result<Document, Error> {
+const IDENTITIES: &[&str] = &["subjectId", "anonymousId", "tenantId"];
+
+/// The segments of one configuration while they are checked.
+struct Segments<'a> {
+    data: &'a Map<String, Value>,
+    attributes: &'a Attributes,
+    sizes: RefCell<HashMap<String, Size>>,
+    /// Segments whose conditions are being read, which none of them may use again.
+    open: RefCell<Vec<String>>,
+}
+
+impl Segments<'_> {
+    fn size(&self, name: &str, check: &mut Check) -> Found {
+        if let Some(size) = self.sizes.borrow().get(name) {
+            return Ok(*size);
+        }
+        let input = self.data.get(name).ok_or(IssueCode::UnknownSegment)?;
+        if self.open.borrow().iter().any(|open| open == name) {
+            return Err(IssueCode::Cycle);
+        }
+        if self.open.borrow().len() == DEPTH {
+            return Err(IssueCode::Limit);
+        }
+        let path = join("segments", name);
+        self.open.borrow_mut().push(name.into());
+        if !is_variant(name) {
+            check.report(path.as_str(), IssueCode::InvalidKey);
+        }
+        let listed = input.is_object() && input.get("if").is_none();
+        let size = RefCell::new(if listed {
+            Size::list()
+        } else {
+            Size::default()
+        });
+        if listed {
+            let fields: [Field; 3] = [
+                ("description", false, &text),
+                ("identity", true, &one_of(IDENTITIES)),
+                ("members", true, &list_of(text)),
+            ];
+            shape(input, &path, &fields, check);
+        } else {
+            let find = |name: &str, check: &mut Check| self.size(name, check);
+            let known = Known {
+                attributes: self.attributes,
+                segment: Some(&find),
+            };
+            let condition = |part: &Value, at: &str, check: &mut Check| {
+                size.replace(check_condition(part, at, &known, check));
+            };
+            let fields: [Field; 2] = [("description", false, &text), ("if", true, &condition)];
+            shape(input, &path, &fields, check);
+        }
+        self.open.borrow_mut().pop();
+        let size = size.into_inner();
+        self.sizes.borrow_mut().insert(name.into(), size);
+        Ok(size)
+    }
+}
+
+/// Takes the lists of members out of a valid configuration, for looking people up.
+fn take_members(data: &mut Value) -> Members {
+    let segments = data.get_mut("segments").and_then(Value::as_object_mut);
+    let lists = segments
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, segment)| {
+            let Value::Array(list) = segment.get_mut("members")?.take() else {
+                return None;
+            };
+            let ids = list.into_iter().filter_map(|id| match id {
+                Value::String(id) => Some(id),
+                _ => None,
+            });
+            Some((name.clone(), ids.collect()))
+        });
+    lists.collect()
+}
+
+fn check_document(manifest: &Manifest, mut data: Value, tenant: bool) -> Result<Document, Error> {
     let graph = &*manifest.0;
     let revision = whole(1.0, MAX_INTEGER);
+    // Only a configuration with segments has the second version.
+    let second = !tenant && data.get("schemaVersion").and_then(number) == Some(2.0);
     let mut fields: Vec<Field> = vec![
-        ("schemaVersion", true, &version),
+        ("schemaVersion", true, if second { &any } else { &version }),
         ("revision", true, &revision),
         ("project", true, &text),
         ("environment", true, &text),
@@ -915,6 +1007,9 @@ fn check_document(manifest: &Manifest, data: Value, tenant: bool) -> Result<Docu
     if tenant {
         fields.push(("tenantId", true, &text));
     }
+    if second {
+        fields.push(("segments", true, &any));
+    }
     let mut check = Check::default();
     shape(&data, "", &fields, &mut check);
     check.finish()?;
@@ -922,6 +1017,25 @@ fn check_document(manifest: &Manifest, data: Value, tenant: bool) -> Result<Docu
     if data["manifestId"] != graph.id.as_str() {
         check.report("manifestId", IssueCode::InvalidValue);
     }
+    let none = Map::new();
+    let segments = Segments {
+        data: data["segments"].as_object().unwrap_or(&none),
+        attributes: &graph.attributes,
+        sizes: RefCell::default(),
+        open: RefCell::default(),
+    };
+    if second && !data["segments"].is_object() {
+        check.report("segments", IssueCode::Type);
+    }
+    for name in segments.data.keys() {
+        // Its problems are reported on the way.
+        let _ = segments.size(name, &mut check);
+    }
+    let find = |name: &str, check: &mut Check| segments.size(name, check);
+    let known = Known {
+        attributes: &graph.attributes,
+        segment: if second { Some(&find) } else { None },
+    };
     let Some(features) = data["features"].as_object() else {
         check.report("features", IssueCode::Type);
         return Err(Error {
@@ -938,13 +1052,15 @@ fn check_document(manifest: &Manifest, data: Value, tenant: bool) -> Result<Docu
         if tenant {
             check_tenant_policy(policy, &path, definition, &mut check);
         } else {
-            check_policy(policy, &path, definition, &graph.attributes, &mut check);
+            check_policy(policy, &path, definition, &known, &mut check);
         }
     }
     check.finish()?;
+    let members = Arc::new(take_members(&mut data));
     Ok(Document {
         manifest: manifest.clone(),
         data,
+        members,
     })
 }
 

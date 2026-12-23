@@ -30,6 +30,7 @@ export type IssueCode =
   | 'unsafe-default'
   | 'unknown-feature'
   | 'unknown-attribute'
+  | 'unknown-segment'
   | 'duplicate-id'
   | 'authority'
   | 'ambiguous'
@@ -86,6 +87,8 @@ export class Check {
   readonly issues: Issue[] = [];
   count = 0;
   nodes = 0;
+  /** Entries that a list may have, where that is not the usual number. */
+  items?: (path: string, depth: number) => number | undefined;
   report(path: string, code: IssueCode): void {
     if (this.count++ < 100) this.issues.push({ path, code });
   }
@@ -143,12 +146,12 @@ function copy(input: unknown, path: string, check: Check, depth: number): JsonVa
     check.report(path, 'unsafe-json');
     return null;
   }
-  if (list && input.length > limits.items) {
+  if (list && input.length > (check.items?.(path, depth) ?? limits.items)) {
     check.report(path, 'limit');
     return null;
   }
   const names = Reflect.ownKeys(input);
-  if (names.length > limits.features) {
+  if (!list && names.length > limits.features) {
     check.report(path, 'limit');
     return null;
   }
