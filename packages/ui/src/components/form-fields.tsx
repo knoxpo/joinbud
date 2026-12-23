@@ -63,7 +63,7 @@ export function TextField({
   type = 'text',
   ...rest
 }: NodeProps<string> & {
-  type?: 'text' | 'password' | 'datetime-local' | 'date';
+  type?: 'text' | 'password';
   autoComplete?: string;
   inputMode?: 'decimal';
 }) {
@@ -71,13 +71,7 @@ export function TextField({
   const input = useTextInput(binding);
   return (
     <LabelledField {...frame(binding)} label={label} hint={hint}>
-      <Input
-        spellCheck={false}
-        {...input}
-        {...rest}
-        type={type}
-        {...(type === 'datetime-local' ? { step: 1 } : {})}
-      />
+      <Input spellCheck={false} {...input} {...rest} type={type} />
     </LabelledField>
   );
 }

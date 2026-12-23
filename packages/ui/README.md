@@ -17,6 +17,7 @@ There is no build step. The application compiles the source.
 - `src/styles.css`: the tokens for colours and corners, in light and dark. Change the look here, and not in an application. The look is black, white and grey. Colour has a meaning: `link` for links and focus, `warning` for what needs attention, `destructive` for danger and `success` for what is new. Edges of inputs are light, and get stronger for people who ask their system for more contrast.
 - `src/components`: one file for each shadcn/ui component.
 - `form-fields.tsx`: labelled inputs. `TextField`, `AreaField`, `SelectField` and `CheckField` are bound to a form of `@joinbud/forms`. `Choice`, `Segments`, `SearchInput` and `LabelledField` work without one. Use `Segments` for a few short choices, and a select for more.
+- `date-time.tsx`: `DateTime`, a date with a time, from the calendar of shadcn/ui in a popover. `DateTimeField` is bound to a form of `@joinbud/forms`. The calendar uses [React DayPicker](https://daypicker.dev), under the MIT License.
 - `page.tsx`: what pages are made of, such as `PageHeader`, `Section`, `List`, `RowIcon`, `Facts`, `Disclosure` and `CopyField`.
 - `sheet.tsx`: a panel at an edge of the window. The one on the right is for forms that create something.
 - `chart.tsx`: `Figure`, `Columns`, `Bars` and `Parts`, in one ink. They need no chart library.
