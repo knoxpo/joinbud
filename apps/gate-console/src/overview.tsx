@@ -7,6 +7,7 @@ import { Figure, Parts } from '@joinbud/ui/chart';
 import { List, ListItem, Muted, PageHeader, RowIcon, Section } from '@joinbud/ui/page';
 import { LayersIcon } from 'lucide-react';
 import { type Project, Session, useLoad } from './api.ts';
+import { Unhealthy } from './health.tsx';
 import { nameLink, Show } from './kit.tsx';
 import { summarize } from './policy.ts';
 import { useProjects } from './project.tsx';
@@ -134,6 +135,7 @@ function ProjectOverview({ project }: { project: Project }) {
                 </Card>
               </li>
             </ul>
+            <Unhealthy project={project} />
             <Usage project={name} environments={environments} features={features} />
             <Section
               title="Who gets the features"

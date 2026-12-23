@@ -7,6 +7,7 @@ import { List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import { RecycleIcon } from 'lucide-react';
 import { type Project, Session, useLoad } from './api.ts';
 import { KindIcon } from './features.tsx';
+import { Unhealthy } from './health.tsx';
 import { Nothing, nameLink, Show } from './kit.tsx';
 import { DAY, type LifeStage, lifeStage, lifeStages } from './lifecycle.ts';
 import { counted, useStates, WithProject } from './overview.tsx';
@@ -101,6 +102,7 @@ function LifecycleOf({ project }: { project: Project }) {
                   );
                 return (
                   <>
+                    <Unhealthy project={project} />
                     <div className="flex flex-col gap-1">
                       <Muted>
                         A feature is stale after {counted(staleDays, 'day')} without a change, or

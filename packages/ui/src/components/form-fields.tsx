@@ -273,3 +273,41 @@ export function CheckField({ node, label, hint }: NodeProps<boolean>) {
     </Field>
   );
 }
+
+/** Several of a few options, each with a box to check. */
+export function ChecksField({
+  node,
+  label,
+  hint,
+  options,
+}: NodeProps<readonly string[]> & {
+  options: readonly (readonly [value: string, label: string])[];
+}) {
+  const { control, errorId, messages, value, write } = useField(node);
+  return (
+    <fieldset
+      className="flex flex-col gap-3"
+      aria-describedby={messages.length ? errorId : undefined}
+      onBlur={control.onBlur}
+    >
+      <legend className="mb-3 text-sm font-medium">{label}</legend>
+      {hint && <FieldDescription>{hint}</FieldDescription>}
+      {options.map(([option, text]) => (
+        <Field key={option} orientation="horizontal">
+          <Checkbox
+            id={`${control.id}-${option}`}
+            checked={value.includes(option)}
+            disabled={control.disabled}
+            onCheckedChange={(on) =>
+              write(on ? [...value, option] : value.filter((one) => one !== option))
+            }
+          />
+          <FieldLabel htmlFor={`${control.id}-${option}`} className="font-normal">
+            {text}
+          </FieldLabel>
+        </Field>
+      ))}
+      {messages.length > 0 && <FieldError id={errorId}>{messages.join(' ')}</FieldError>}
+    </fieldset>
+  );
+}

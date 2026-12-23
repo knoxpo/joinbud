@@ -373,8 +373,11 @@ function NewKey({
             ? `/tenants/${encodeURIComponent(grant.tenant)}`
             : '';
         const document =
-          { 'app-client': 'client-config', 'segment-sync': 'segments/NAME/members' }[grant.role] ??
-          'config';
+          {
+            'app-client': 'client-config',
+            'segment-sync': 'segments/NAME/members',
+            monitor: 'health',
+          }[grant.role] ?? 'config';
         const url = `${location.origin}/api/projects/${encodeURIComponent(grant.project)}/environments/${encodeURIComponent(grant.environment)}${tenant}/${document}`;
         created({ key, url });
         await reload();
@@ -422,7 +425,9 @@ export function Keys() {
               label={
                 created.url.endsWith('/members')
                   ? 'Address of a list, with its name in the place of NAME'
-                  : 'Address of the configuration'
+                  : created.url.endsWith('/health')
+                    ? 'Address for alerts'
+                    : 'Address of the configuration'
               }
               text={created.url}
             />

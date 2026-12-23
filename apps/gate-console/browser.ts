@@ -2,6 +2,7 @@
 // that a sample application follows. Run with `bun run --cwd apps/gate-console test:browser`,
 // after building the packages. GATE_SCREENSHOTS names a folder for pictures of every page.
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1156,6 +1157,124 @@ try {
   await sidebar(ann).getByRole('link', { name: 'Lifecycle' }).click();
   await ann.getByRole('list', { name: 'Permanent' }).waitFor();
   await look(ann, 'lifecycle');
+
+  // Others are told what happens: a small receiver takes the place of another system.
+  const messages: { type: string; text: string; signed: boolean }[] = [];
+  let secret = '';
+  const receiver = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const body = await request.text();
+      const { type, data } = JSON.parse(body);
+      const [id, at, given] = ['id', 'timestamp', 'signature'].map((name) =>
+        request.headers.get(`webhook-${name}`),
+      );
+      const sum = createHmac('sha256', Buffer.from(secret.replace('whsec_', ''), 'base64'));
+      const signature = sum.update(`${id}.${at}.${body}`).digest('base64');
+      messages.push({ type, text: data.text, signed: given === `v1,${signature}` });
+      return new Response();
+    },
+  });
+  await sidebar(ann).getByRole('link', { name: 'Integrations' }).click();
+  await title(ann, 'Integrations');
+  await button(ann, 'New webhook').click();
+  await snap(ann, 'new-webhook');
+  await ann.getByLabel('Name', { exact: true }).fill('Receiver');
+  await ann.getByLabel('Address', { exact: true }).fill(`${receiver.url}hook`);
+  await choose(ann, 'Format', 'JSON, signed');
+  await ann.getByRole('checkbox', { name: 'Feature unhealthy or healthy again' }).check();
+  await button(ann, 'Save webhook').click();
+  secret = await ann.getByLabel('Secret of the webhook. It is shown only now').inputValue();
+  await button(ann, 'Send a test').click();
+  await button(ann, 'Last messages').click();
+  await ann.getByText(/: Test\. Arrived$/).waitFor();
+  assert(messages[0]?.type === 'test' && messages[0].signed, 'the test came, with a signature');
+  await look(ann, 'integrations');
+
+  // A key for monitoring, which can say how features are and nothing else.
+  await link(ann, 'Back to all projects').click();
+  await link(ann, 'API keys').click();
+  await button(ann, 'New key').click();
+  await ann.getByLabel('Name', { exact: true }).fill('alerts');
+  await choose(ann, 'Project', 'shop', ann.getByRole('dialog'));
+  await choose(ann, 'Role', /^Monitor/);
+  await choose(ann, 'Environment', 'development', ann.getByRole('dialog'));
+  await button(ann, 'Create key').click();
+  const monitor = await ann.getByLabel('Key. It is shown only now').inputValue();
+  const alerts = await ann.getByLabel('Address for alerts').inputValue();
+  const report = async (healthy: boolean, reason: string) => {
+    const response = await fetch(alerts, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${monitor}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ feature: 'assistant', healthy, reason }),
+    });
+    assert.equal(response.status, 200, await response.text());
+  };
+
+  // A release goes on step by step, waits for a person, and stops when the feature is unhealthy.
+  await scopePage(ann, 'development');
+  await link(ann, 'Back to environments').click();
+  await sidebar(ann).getByRole('link', { name: 'Pipelines' }).click();
+  await title(ann, 'Pipelines');
+  await look(ann, 'no-pipelines');
+  await button(ann, 'New pipeline').click();
+  await ann.getByLabel('Name', { exact: true }).fill('careful');
+  const steps = ann.getByRole('list', { name: 'Steps' }).locator(':scope > li');
+  for (const at of [0, 1, 2]) await choose(ann, 'Environment', 'development', steps.nth(at));
+  await steps.nth(0).getByLabel('Then wait hours (optional)').fill('0');
+  await steps.nth(0).getByRole('checkbox').check();
+  await steps.nth(1).getByLabel('Percent', { exact: true }).fill('150');
+  await button(ann, 'Save pipeline').click();
+  await ann.getByText('Enter a percentage above 0 and below 100.').waitFor();
+  await steps.nth(1).getByLabel('Percent', { exact: true }).fill('50');
+  await snap(ann, 'new-pipeline');
+  await button(ann, 'Save pipeline').click();
+  await button(ann, 'Start release').click();
+  await choose(ann, 'Feature', 'assistant', ann.getByRole('dialog'));
+  await snap(ann, 'start-release');
+  await ann.getByRole('dialog').getByRole('button', { name: 'Start release' }).click();
+  const slow = { timeout: 30_000 };
+  await button(ann, 'Continue').waitFor(slow);
+  await look(ann, 'release-waits');
+  await button(ann, 'Continue').click();
+  await ann.getByText(/^Goes on .*, if nothing goes wrong$/).waitFor();
+  await look(ann, 'pipelines');
+  await scopePage(ann, 'development');
+  await link(ann, 'assistant').click();
+  await title(ann, 'assistant');
+  await ann.getByText('brings on to more and more people').waitFor();
+  await ann.getByRole('switch', { name: 'Switch it off when it becomes unhealthy' }).click();
+  await ann.getByRole('switch', { checked: true }).waitFor();
+  await report(false, 'Too many errors');
+  await ann.reload();
+  await ann.getByText(/^Too many errors, since/).waitFor();
+  await button(ann, 'Lift the kill switch').waitFor();
+  await look(ann, 'unhealthy');
+  await link(ann, 'Back to environments').click();
+  await sidebar(ann).getByRole('link', { name: 'Overview' }).click();
+  await ann.getByRole('list', { name: 'Unhealthy' }).getByText('Too many errors').waitFor();
+  await look(ann, 'overview-unhealthy');
+  await sidebar(ann).getByRole('link', { name: 'Pipelines' }).click();
+  await ann
+    .getByRole('list', { name: 'Earlier releases' })
+    .getByText('Stopped, because')
+    .waitFor(slow);
+  await look(ann, 'release-stopped');
+  await scopePage(ann, 'development');
+  await link(ann, 'assistant').click();
+  await decide(ann, 'Mark as healthy');
+  await ann.getByText('Nothing says that this feature causes trouble.').waitFor();
+  assert(
+    messages.some(({ type, text }) => type === 'health' && text.includes('assistant')),
+    'the receiver knows that it is unhealthy',
+  );
+  assert(
+    messages.every(({ signed }) => signed),
+    'every message has a signature',
+  );
+  await receiver.stop(true);
+  await link(ann, 'Back to environments').click();
 
   // The logs. The one of the project has every environment, and can be narrowed and saved.
   await sidebar(ann).getByRole('link', { name: 'Audit log' }).click();

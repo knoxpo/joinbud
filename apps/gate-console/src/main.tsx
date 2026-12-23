@@ -24,6 +24,7 @@ import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
 import { History } from './history.tsx';
 import { Identities } from './identities.tsx';
+import { Integrations } from './integrations.tsx';
 import { Problem } from './kit.tsx';
 import { LabsPage } from './labs.tsx';
 import { Lifecycle } from './lifecycle.tsx';
@@ -31,6 +32,7 @@ import { Metrics } from './metrics.tsx';
 import { provideNavigation } from './navigate.ts';
 import { ProjectPage, TenantPage } from './overview.tsx';
 import { Journal, Keys, People } from './people.tsx';
+import { Pipelines } from './pipelines.tsx';
 import { Environments, Home, ProjectFeatures, Tenants } from './project.tsx';
 import { Relations } from './relations.tsx';
 import { Scoped, scoped, useScope } from './scope.tsx';
@@ -75,6 +77,8 @@ const routes = defineRoutes([
       { id: 'compare', path: 'p/:project/compare', component: Compare },
       { id: 'compare-feature', path: 'p/:project/compare/feature', component: CompareFeature },
       { id: 'compare-people', path: 'p/:project/compare/people', component: ComparePeople },
+      { id: 'pipelines', path: 'p/:project/pipelines', component: Pipelines },
+      { id: 'integrations', path: 'p/:project/integrations', component: Integrations },
       { id: 'project-audit', path: 'p/:project/audit', component: ProjectAudit },
       { id: 'settings', path: 'p/:project/settings', component: ProjectSettings },
       {

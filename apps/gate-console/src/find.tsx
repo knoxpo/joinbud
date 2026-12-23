@@ -27,6 +27,8 @@ const pages: readonly (readonly [name: string, path?: string])[] = [
   ['Test'],
   ['Environments'],
   ['Tenants'],
+  ['Pipelines'],
+  ['Integrations'],
   ['Audit log', 'audit'],
   ['Settings'],
 ];

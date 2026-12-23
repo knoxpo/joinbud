@@ -17,6 +17,10 @@ const refusals: Readonly<Record<string, string>> = {
   exists: 'Not done. This name is taken.',
   'in-use':
     'Not done. Published rules, segments or kill switches still use this. Remove it there first.',
+  unhealthy: 'Not done, because the feature is unhealthy. Look at its page first.',
+  killed: 'Not done, because the kill switch of the feature is used.',
+  changed: 'Not done, because somebody changed the feature in the meantime.',
+  closed: 'Not done, because the change request was closed.',
   'last-admin': 'Not done. Nobody could administer the server any more.',
   'weak-password': 'Use at least 12 characters.',
   'wrong-password': 'The name or the password is wrong.',
@@ -113,6 +117,7 @@ export const roleNames: Readonly<Record<string, string>> = {
   'app-client': 'Client: public configuration and reports',
   'app-server': 'Server: complete configuration and reports',
   'segment-sync': 'Segment sync: changes the members of lists, and reads nothing',
+  monitor: 'Monitor: says which features are unhealthy, and reads nothing',
 };
 
 const actions: Readonly<Record<string, string>> = {
@@ -129,6 +134,13 @@ const actions: Readonly<Record<string, string>> = {
   'segment.members': 'changed the members of',
   'experiment.save': 'planned the experiment',
   'experiment.remove': 'deleted the experiment',
+  'health.change': 'reported the health of',
+  'health.guard': 'changed “switch off when unhealthy” of',
+  'release.start': 'started a release of',
+  'release.wait': 'waits for somebody to continue the release of',
+  'release.continue': 'continued the release of',
+  'release.finish': 'finished the release of',
+  'release.stop': 'stopped the release of',
   'identities.forget': 'deleted seen users',
   'segments.share': 'changed the shared segments, so this environment got them',
   setup: 'became the first administrator',
@@ -142,6 +154,11 @@ const actions: Readonly<Record<string, string>> = {
   'definitions.change': 'changed features or attributes',
   'metric.save': 'saved a metric',
   'metric.remove': 'removed a metric',
+  'webhook.save': 'saved a webhook',
+  'webhook.remove': 'removed a webhook',
+  'webhook.test': 'tested a webhook',
+  'pipeline.save': 'saved a pipeline',
+  'pipeline.remove': 'removed a pipeline',
   'user.create': 'added a person',
   'user.change': 'changed an account',
   'user.link': 'created a password link',
@@ -153,6 +170,19 @@ const actions: Readonly<Record<string, string>> = {
   'key.create': 'created an API key',
   'key.revoke': 'revoked an API key',
 };
+/** What a webhook can tell about. */
+export const hookEvents: Readonly<Record<string, string>> = {
+  'change-request.waiting': 'Change request waits for a review',
+  'change-request.approved': 'Change request approved',
+  'change-request.planned': 'Change request planned',
+  published: 'Published',
+  'publish.failed': 'Planned change failed',
+  'kill-switch': 'Kill switch used or lifted',
+  'members.failed': 'Members of a segment not applied',
+  health: 'Feature unhealthy or healthy again',
+  release: 'Release started, waits or ended',
+};
+
 /** Why members that another tool sent were not applied. */
 export const memberFailures: Readonly<Record<string, string>> = {
   denied: 'The key that sent them may not change members any more.',
@@ -164,7 +194,9 @@ export const memberFailures: Readonly<Record<string, string>> = {
 
 /** What the audit log of an environment has, to choose from. */
 export const controlActions = Object.entries(actions).filter(([name]) =>
-  /^(draft|publish|rollback|emergency|segment\.|segments\.share|identities|experiment)/.test(name),
+  /^(draft|publish|rollback|emergency|segment\.|segments\.share|identities|experiment|health|release)/.test(
+    name,
+  ),
 );
 export const sayAction = (action: string) => actions[action] ?? action;
 

@@ -38,7 +38,9 @@ import {
   KeyRoundIcon,
   LayersIcon,
   LayoutGridIcon,
+  PlugIcon,
   RecycleIcon,
+  RocketIcon,
   RulerIcon,
   ScrollTextIcon,
   SettingsIcon,
@@ -223,6 +225,12 @@ function ProjectLinks({ project, page }: { project: string; page: string }) {
         <Item href={href('/tenants')} icon={<Building2Icon />} within={page === 'tenant'}>
           Tenants
         </Item>
+        <Item href={href('/pipelines')} icon={<RocketIcon />}>
+          Pipelines
+        </Item>
+        <Item href={href('/integrations')} icon={<PlugIcon />}>
+          Integrations
+        </Item>
         <Item href={href('/audit')} icon={<ShieldCheckIcon />}>
           Audit log
         </Item>
@@ -370,6 +378,8 @@ const names: Readonly<Record<string, string>> = {
   compare: 'Compare',
   'compare-feature': 'Compare',
   'compare-people': 'Compare',
+  pipelines: 'Pipelines',
+  integrations: 'Integrations',
   'project-audit': 'Audit log',
   history: 'History',
   audit: 'Audit log',

@@ -32,6 +32,9 @@ import { controlActions, memberFailures, placeName, SHARED, sayAction } from './
 interface Members {
   readonly segment?: string;
   readonly experiment?: string;
+  readonly pipeline?: string;
+  readonly healthy?: boolean;
+  readonly guarded?: boolean;
   readonly count?: number;
   readonly added?: number;
   readonly removed?: number;
@@ -55,6 +58,9 @@ const sayEntry = (entry: Entry) =>
     entry.experiment,
     entry.draftId?.slice(0, 8),
     entry.rollbackOf && `to revision ${entry.rollbackOf}`,
+    entry.pipeline && `with ${entry.pipeline}`,
+    entry.healthy !== undefined && (entry.healthy ? 'as healthy' : 'as unhealthy'),
+    entry.guarded !== undefined && (entry.guarded ? 'to yes' : 'to no'),
   ]
     .filter(Boolean)
     .join(' ');
@@ -65,7 +71,7 @@ const featuresOf = (entry: AuditEntry) =>
 const columns = [
   ...['Time', 'Person', 'Action', 'Features', 'Environment', 'Tenant', 'Reason', 'Outcome'],
   ...['Revision', 'Change request', 'Position', 'Hash'],
-  ...['Segment', 'Members', 'Added', 'Removed'],
+  ...['Segment', 'Experiment', 'Members', 'Added', 'Removed', 'Pipeline'],
 ];
 const row = (entry: Entry) => [
   new Date(entry.atMs).toISOString(),
@@ -85,6 +91,7 @@ const row = (entry: Entry) => [
   entry.count,
   entry.added,
   entry.removed,
+  entry.pipeline,
 ];
 
 function useAudit(project: string, filters: Filters) {

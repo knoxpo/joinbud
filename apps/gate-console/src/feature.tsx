@@ -33,9 +33,11 @@ import { useLoad } from './api.ts';
 import { condition, When } from './condition.tsx';
 import { AboutFields, nameOf, readAbout } from './drafts.tsx';
 import { kinds, Rollout, useStale } from './features.tsx';
+import { FeatureHealth } from './health.tsx';
 import { Ask, Form, Problem, reading, useForm } from './kit.tsx';
 import { KnownValues, SegmentNames, useLoadKnown } from './known.ts';
 import { navigate } from './navigate.ts';
+import { ReleaseNote } from './pipelines.tsx';
 import {
   type ControlPolicy,
   describe,
@@ -694,7 +696,9 @@ export function Feature() {
           />
         </CardContent>
       </Card>
+      {tenant === undefined && <ReleaseNote {...{ project, feature }} />}
       <KillSwitch feature={feature} />
+      {tenant === undefined && <FeatureHealth feature={feature} />}
       {(needs.length > 0 || neededBy.length > 0 || exclusion) && (
         <Section
           title="Dependencies"
