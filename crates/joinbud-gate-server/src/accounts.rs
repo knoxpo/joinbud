@@ -6,6 +6,7 @@ use crate::control::{
 use crate::handler::{Reply, Request, decode, read_body};
 use crate::identities::set_seen;
 use crate::insight;
+use crate::measure;
 use crate::roles::{self, KEY_ROLES, ROLES};
 use crate::segments::{SHARED, are_shared, set_shared};
 use crate::store::{Failure, Scope, Stream, json as stored, refuse};
@@ -814,6 +815,28 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
                 record(db, now, by, "definitions.change", &detail)?;
                 return Ok(Reply::ok(answer));
             }
+        }
+        ("GET", ["projects", project, "metrics"]) => {
+            if !defines(db, by, project)? && !reads(db, by, project)? {
+                return refuse("denied");
+            }
+            return measure::list_metrics(db, project).map(Reply::ok);
+        }
+        ("PUT" | "DELETE", ["projects", project, "metrics", name]) => {
+            if !defines(db, by, project)? {
+                return refuse("denied");
+            }
+            let (action, detail) = if method == "PUT" {
+                let body = read_body(request)?;
+                (
+                    "metric.save",
+                    measure::save_metric(db, project, name, &body)?,
+                )
+            } else {
+                ("metric.remove", measure::remove_metric(db, project, name)?)
+            };
+            record(db, now, by, action, &detail)?;
+            return Ok(Reply::ok(json!({})));
         }
         ("GET", ["projects", project, "attributes"]) => {
             return attribute_uses(db, by, project).map(Reply::ok);

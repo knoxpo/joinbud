@@ -2,6 +2,7 @@
 use joinbud_gate_server::accounts::{create_link, needs_setup, secret};
 use joinbud_gate_server::http::{Answer, Call, Origin, Server};
 use joinbud_gate_server::identities::clean;
+use joinbud_gate_server::measure;
 use joinbud_gate_server::segments::run_waiting;
 use joinbud_gate_server::store::{STEPS, open, prepare};
 use joinbud_gate_server::{control, handler::Request};
@@ -1544,6 +1545,290 @@ fn members_can_need_an_approval() {
     gate.done(&admin, &format!("POST {DEVELOPMENT}/lists"), sent);
     gate.done(&admin, &create, proposed);
     gate.verified(&admin, DEVELOPMENT);
+}
+
+fn button_experiment(metrics: &Value) -> Value {
+    json!({
+        "feature": "chat", "hypothesis": "Chat sells more", "identity": "subjectId",
+        "shareBps": 5_000, "days": 14, "metrics": metrics,
+        "variants": [
+            { "value": false, "weightBps": 5_000 },
+            { "value": true, "weightBps": 5_000 },
+        ],
+    })
+}
+
+impl Gate {
+    /// A project with metrics and a planned experiment, whose rule is returned.
+    fn plan_experiment(&self, admin: &Caller) -> Value {
+        self.define(admin, json!({ "chat": flag() }));
+        for (name, kind, goal) in [
+            ("bought", "happened", "up"),
+            ("visits", "count", "up"),
+            ("spent", "sum", "up"),
+            ("wait", "mean", "down"),
+        ] {
+            let event = if name == "bought" { "spent" } else { name };
+            let body = json!({ "event": event, "kind": kind, "goal": goal });
+            self.done(
+                admin,
+                &format!("PUT /admin/projects/shop/metrics/{name}"),
+                body,
+            );
+        }
+        let body = button_experiment(&json!(["bought", "visits", "spent", "wait"]));
+        let saved = self.done(
+            admin,
+            &format!("PUT {DEVELOPMENT}/experiments/button"),
+            body,
+        );
+        assert_eq!(saved["status"], "planned");
+        saved["rule"].clone()
+    }
+
+    fn publish_rules(&self, admin: &Caller, rules: Value, expected: u64) -> (u16, Value) {
+        let features = json!({ "features": { "chat": { "ruleAssignments": rules } } });
+        let draft = self.draft(admin, DEVELOPMENT, features);
+        self.publish(admin, DEVELOPMENT, &draft, expected)
+    }
+
+    fn results(&self, admin: &Caller, query: &str) -> Value {
+        let call = format!("GET {DEVELOPMENT}/experiments/button{query}");
+        self.done(admin, &call, json!({}))
+    }
+}
+
+fn seen(person: &str, value: bool) -> Value {
+    json!({
+        "feature": "chat", "ruleId": "experiment-button", "value": value, "subjectId": person,
+    })
+}
+
+#[test]
+fn an_experiment_runs_from_one_publication_to_another() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let rule = gate.plan_experiment(&admin);
+    let call = format!("PUT {DEVELOPMENT}/experiments/button");
+    let body = button_experiment(&json!(["bought"]));
+    let client = gate.key(&admin, "app-client", "development");
+    let send = |body: Value| gate.done(&client, &format!("POST {DEVELOPMENT}/events"), body);
+    // Nobody is counted before the start.
+    let one = json!({ "exposures": [seen("u1", true)] });
+    assert_eq!(send(one.clone())["counted"], 0);
+
+    // Its rule has to be exactly the planned one.
+    let mut other = rule.clone();
+    other["rollout"]["allocations"][0]["weightBps"] = 100.into();
+    let features = json!({ "features": { "chat": { "ruleAssignments": [other] } } });
+    let drafts = format!("POST {DEVELOPMENT}/drafts");
+    assert_eq!(gate.refused(&admin, &drafts, features.clone()), "invalid");
+    assert_eq!(gate.publish_rules(&admin, json!([rule]), 0).0, 200);
+    assert_eq!(gate.results(&admin, "")["status"], "running");
+    assert_eq!(gate.refused(&admin, &call, body.clone()), "conflict");
+    assert_eq!(
+        gate.refused(&admin, &call.replace("PUT", "DELETE"), json!({})),
+        "conflict"
+    );
+    assert_eq!(gate.refused(&admin, &drafts, features), "invalid");
+    assert_eq!(send(one.clone())["counted"], 1);
+    assert_eq!(gate.results(&admin, "")["results"]["people"], json!([0, 1]));
+
+    // A kill switch does not end it, and the last publication does. Results stay.
+    let kill = json!({ "feature": "chat", "killed": true, "reason": "Slow" });
+    gate.done(&admin, &format!("POST {DEVELOPMENT}/emergency"), kill);
+    assert_eq!(gate.results(&admin, "")["status"], "running");
+    assert_eq!(gate.publish_rules(&admin, json!([]), 2).0, 200);
+    assert_eq!(gate.results(&admin, "")["status"], "ended");
+    assert_eq!(send(one)["counted"], 0);
+    measure::clean(&gate.server.database(), gate.now() + 31 * 24 * HOUR).unwrap();
+    let left: i64 = gate
+        .server
+        .database()
+        .query_row("SELECT COUNT(*) FROM exposures", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left, 0);
+    assert_eq!(gate.results(&admin, "")["results"]["people"], json!([0, 1]));
+    // It does not start again with a rollback.
+    let back = json!({ "to": 1, "expectedRevision": 3, "reason": "back" });
+    gate.done(&admin, &format!("POST {DEVELOPMENT}/rollback"), back);
+    assert_eq!(gate.results(&admin, "")["status"], "ended");
+    gate.verified(&admin, DEVELOPMENT);
+    gate.done(&admin, &call.replace("PUT", "DELETE"), json!({}));
+}
+
+#[test]
+fn events_count_for_people_who_saw_the_experiment_before() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let rule = gate.plan_experiment(&admin);
+    assert_eq!(gate.publish_rules(&admin, json!([rule]), 0).0, 200);
+    gate.wait(HOUR);
+    let client = gate.key(&admin, "app-client", "development");
+    let server = gate.key(&admin, "app-server", "development");
+    let events = format!("POST {DEVELOPMENT}/events");
+    let did = |person: &str, name: &str, value: Value, ago: u64| json!({ "name": name, "subjectId": person, "value": value, "agoMs": ago });
+    let batch = json!({
+        "batch": "b1",
+        "exposures": [seen("a", false), seen("b", true), seen("moved", true), seen("moved", false)],
+        "events": [
+            did("a", "spent", json!(10), 0), did("a", "spent", json!(5.5), 0),
+            did("a", "visits", json!(1), 0), did("a", "visits", json!(1), 0),
+            did("b", "wait", json!(2), 0), did("b", "wait", json!(4), 0),
+            // Before they saw it, somebody else, and an event that no metric counts.
+            did("b", "spent", json!(99), 1_000), did("c", "spent", json!(99), 0),
+            did("b", "other", json!(1), 0), did("moved", "spent", json!(99), 0),
+        ],
+    });
+    assert!(
+        gate.done(&client, &events, batch.clone())["counted"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    // A request that an application sends again counts once.
+    assert_eq!(gate.done(&client, &events, batch)["counted"], 0);
+    let found = gate.results(&admin, "")["results"].take();
+    assert_eq!(
+        (&found["people"], &found["several"]),
+        (&json!([1, 1]), &json!(1))
+    );
+    let means = |found: &Value| -> Vec<Value> {
+        let metrics = found["metrics"].as_array().unwrap().iter();
+        metrics
+            .map(|one| json!([one["groups"][0]["mean"], one["groups"][1]["mean"]]))
+            .collect()
+    };
+    let expected = [
+        json!([1.0, 0.0]),
+        json!([2.0, 0.0]),
+        json!([15.5, 0.0]),
+        json!([0.0, 3.0]),
+    ];
+    assert_eq!(means(&found), expected);
+    assert!(
+        found["metrics"][0]["groups"][1].get("better").is_none(),
+        "too few people"
+    );
+
+    // Everybody can read the key of a client, so what servers sent can be seen alone.
+    let mut from_server = json!({ "exposures": [seen("s", true)] });
+    from_server["events"] = json!([
+        did("s", "spent", json!(7), 0),
+        did("a", "spent", json!(7), 0)
+    ]);
+    gate.done(&server, &events, from_server);
+    let found = gate.results(&admin, "?source=server")["results"].take();
+    assert_eq!(found["people"], json!([0, 1]));
+    assert_eq!(means(&found)[2], json!([0.0, 7.0]));
+    let database = gate.server.database();
+    let text: String = database
+        .query_row(
+            "SELECT group_concat(hex(person)) FROM exposures",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!text.contains("6D6F766564"), "an id is stored");
+}
+
+#[test]
+fn results_say_which_variant_is_better() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let rule = gate.plan_experiment(&admin);
+    assert_eq!(gate.publish_rules(&admin, json!([rule]), 0).0, 200);
+    let server = gate.key(&admin, "app-server", "development");
+    let events = format!("POST {DEVELOPMENT}/events");
+    for part in 0..4 {
+        let people = (part * 250..(part + 1) * 250).map(|i| (i, format!("u{i}")));
+        let (mut exposures, mut did) = (Vec::new(), Vec::new());
+        for (i, person) in people {
+            // 10 % buy without, and 30 % with chat. People wait shorter with it.
+            let chat = i % 2 == 1;
+            exposures.push(seen(&person, chat));
+            if i % 20 < if chat { 6 } else { 2 } {
+                did.push(json!({ "name": "spent", "subjectId": person, "value": 5 }));
+            }
+            let wait = if chat { 10 } else { 20 } + i % 3;
+            did.push(json!({ "name": "wait", "subjectId": person, "value": wait }));
+        }
+        gate.done(
+            &server,
+            &events,
+            json!({ "exposures": exposures, "events": did }),
+        );
+    }
+    let found = gate.results(&admin, "")["results"].take();
+    assert_eq!(found["people"], json!([500, 500]));
+    assert!(found["splitChance"].as_f64().unwrap() > 0.99);
+    let group = |i: usize| found["metrics"][i]["groups"][1].clone();
+    assert!(group(0)["better"].as_f64().unwrap() > 0.999, "{found}");
+    assert!(group(0)["difference"][1].as_f64().unwrap() > 0.0);
+    // Less is better here, so a lower mean has a high chance.
+    assert!(group(3)["better"].as_f64().unwrap() > 0.999, "{found}");
+    assert!(group(3)["lift"][2].as_f64().unwrap() < 0.0);
+    assert_eq!(found["sources"], json!({ "client": 0, "server": 1_000 }));
+}
+
+#[test]
+fn metrics_and_experiments_are_checked() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.plan_experiment(&admin);
+    let call = format!("PUT {DEVELOPMENT}/experiments/other");
+    let good = button_experiment(&json!(["bought"]));
+    for (path, wrong) in [
+        ("/feature", json!("unknown")),
+        ("/shareBps", json!(0)),
+        ("/identity", json!("email")),
+        ("/metrics", json!(["unknown"])),
+        ("/metrics", json!(["bought", "bought"])),
+        ("/metrics", json!([])),
+        ("/variants/0/weightBps", json!(4_999)),
+        ("/variants/0/value", json!(true)),
+        ("/hypothesis", json!("")),
+    ] {
+        let mut body = good.clone();
+        *body.pointer_mut(path).unwrap() = wrong;
+        assert_eq!(gate.refused(&admin, &call, body), "invalid", "{path}");
+    }
+    let named = call.replace("/other", "/a.b");
+    assert_eq!(gate.refused(&admin, &named, good.clone()), "invalid");
+    let tenant = format!("PUT {DEVELOPMENT}/tenants/acme/experiments/other");
+    assert!(gate.ask(&admin, &tenant, good.clone()).0 >= 400);
+
+    // A viewer sees results. Nobody but an author plans, and only who may define changes metrics.
+    let viewer = gate.user(&admin, "vera", "viewer", "development");
+    let list = gate.done(
+        &viewer,
+        &format!("GET {DEVELOPMENT}/experiments"),
+        json!({}),
+    );
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(gate.refused(&viewer, &call, good), "denied");
+    let metric = "PUT /admin/projects/shop/metrics/bought";
+    let body = json!({ "event": "x", "kind": "count", "goal": "up" });
+    assert_eq!(gate.refused(&viewer, metric, body.clone()), "denied");
+    assert_eq!(
+        gate.refused(&admin, &metric.replace("bought", "a%20b"), body),
+        "invalid"
+    );
+    let events = format!("POST {DEVELOPMENT}/events");
+    assert_eq!(gate.refused(&viewer, &events, json!({})), "denied");
+    let client = gate.key(&admin, "app-client", "development");
+    let list = format!("GET {DEVELOPMENT}/experiments");
+    assert_eq!(gate.refused(&client, &list, json!({})), "denied");
+    let many: Vec<_> = (0..1_001).map(|_| json!({ "name": "x" })).collect();
+    for wrong in [
+        json!({ "events": many }),
+        json!({ "events": [{ "name": "x", "value": "1" }] }),
+        json!({ "events": [{ "name": "x", "value": 1e13 }] }),
+        json!({ "events": [{ "name": "x", "agoMs": 90_000_000 }] }),
+        json!({ "exposures": [{ "feature": "chat" }] }),
+    ] {
+        assert_eq!(gate.refused(&client, &events, wrong), "invalid");
+    }
 }
 
 #[test]

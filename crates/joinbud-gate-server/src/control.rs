@@ -436,7 +436,11 @@ impl<'a> Control<'a> {
         );
         let mut audit = Value::Object(entry);
         audit["hash"] = hash_of(&audit).into();
-        stream.commit(&audit, revision.as_ref(), draft.as_ref())
+        stream.commit(&audit, revision.as_ref(), draft.as_ref())?;
+        match revision {
+            Some(revision) => self.follow_experiments(scope, &fields(&revision["content"])),
+            None => Ok(()),
+        }
     }
 
     /// Writes a draft and returns it.
@@ -500,6 +504,7 @@ impl<'a> Control<'a> {
             }
         }
         issues.extend(self.segment_issues(scope, content, &fields(&segments), &members)?);
+        issues.extend(self.experiment_issues(scope, content)?);
         if issues.is_empty() {
             Ok(reviewed(
                 &json!({ "content": content, "segments": segments, "members": members }),
@@ -1061,6 +1066,7 @@ impl<'a> Control<'a> {
             let content = fields(&draft["content"]);
             issues.extend(self.segment_issues(scope, &content, &own, &segments.members)?);
         }
+        issues.extend(self.experiment_issues(scope, &fields(&draft["content"]))?);
         if !issues.is_empty() {
             return Err(Failure::Refused("invalid", issues));
         }

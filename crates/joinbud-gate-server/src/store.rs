@@ -123,8 +123,33 @@ CREATE TABLE identities (
   FOREIGN KEY (project, environment) REFERENCES seen ON DELETE CASCADE) STRICT;
 CREATE INDEX last_seen ON identities (project, environment, seen_ms);
 ";
+/// Since version 8. People are only known by a hash, which differs for each experiment.
+const MEASURES: &str = "
+CREATE TABLE metrics (
+  project TEXT NOT NULL REFERENCES projects, name TEXT NOT NULL, body TEXT NOT NULL,
+  PRIMARY KEY (project, name)) STRICT;
+CREATE TABLE experiments (
+  id INTEGER PRIMARY KEY, project TEXT NOT NULL, environment TEXT NOT NULL, name TEXT NOT NULL,
+  status TEXT NOT NULL, body TEXT NOT NULL, salt BLOB NOT NULL,
+  started_ms INTEGER, ended_ms INTEGER, people INTEGER NOT NULL DEFAULT 0, results TEXT,
+  UNIQUE (project, environment, name),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
+CREATE TABLE exposures (
+  experiment INTEGER NOT NULL REFERENCES experiments ON DELETE CASCADE, person BLOB NOT NULL,
+  variant INTEGER NOT NULL, first_ms INTEGER NOT NULL, source TEXT NOT NULL,
+  several INTEGER NOT NULL, PRIMARY KEY (experiment, person)) STRICT, WITHOUT ROWID;
+CREATE TABLE totals (
+  experiment INTEGER NOT NULL, person BLOB NOT NULL, metric INTEGER NOT NULL, source TEXT NOT NULL,
+  events INTEGER NOT NULL, total REAL NOT NULL, PRIMARY KEY (experiment, person, metric, source),
+  FOREIGN KEY (experiment, person) REFERENCES exposures ON DELETE CASCADE) STRICT, WITHOUT ROWID;
+CREATE TABLE batches (
+  project TEXT NOT NULL, environment TEXT NOT NULL, id TEXT NOT NULL, at_ms INTEGER NOT NULL,
+  PRIMARY KEY (project, environment, id),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT, WITHOUT ROWID;
+CREATE INDEX batch_times ON batches (at_ms);
+";
 /// What brings a database from each version to the next one.
-pub const STEPS: [&str; 7] = [
+pub const STEPS: [&str; 8] = [
     TABLES,
     USAGE,
     PROJECT_SETTINGS,
@@ -132,6 +157,7 @@ pub const STEPS: [&str; 7] = [
     CLOSED_DRAFTS,
     SEGMENTS,
     IDENTITIES,
+    MEASURES,
 ];
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;

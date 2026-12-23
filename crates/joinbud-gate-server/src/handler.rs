@@ -1,5 +1,6 @@
 //! The HTTP interface of `packages/gate/server/src/handler.ts`, without a server: one request in,
-//! one reply out. `usage`, `lists`, `segments` and `identities` are only here.
+//! one reply out. `usage`, `lists`, `segments`, `identities`, `experiments`
+//! and `events` are only here.
 use crate::control::{Control, hash_of, problems};
 use crate::segments::expanded;
 use crate::store::{Failure, Scope, refuse};
@@ -247,6 +248,15 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
             };
             control.receive_members(scope, name, system, &body)
         }
+        ("GET", ["experiments"]) => control.experiments(scope),
+        ("GET", ["experiments", name]) => {
+            control.experiment(scope, name, request.query == "source=server")
+        }
+        ("PUT", ["experiments", name]) => {
+            control.save_experiment(scope, name, &read_body(request)?)
+        }
+        ("DELETE", ["experiments", name]) => control.remove_experiment(scope, name),
+        ("POST", ["events"]) => control.measured(scope, &read_body(request)?),
         ("POST", ["identities"]) => control.identify(scope, &read_body(request)?),
         ("POST", ["identities", "search"]) => control.identities(scope, &read_body(request)?),
         ("POST", ["identities", "forget"]) => control.forget(scope, &read_body(request)?),

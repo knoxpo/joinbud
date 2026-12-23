@@ -354,7 +354,7 @@ impl Server {
 /// Whether browsers of an application on another origin may use this path with a key.
 fn is_shared(path: &str) -> bool {
     path.starts_with("/api/projects/")
-        && (["/client-config", "/reports", "/usage"]
+        && (["/client-config", "/reports", "/usage", "/events"]
             .iter()
             .any(|end| path.ends_with(end)))
 }
