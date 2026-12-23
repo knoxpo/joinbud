@@ -3,8 +3,10 @@ import { array, field, group, type NodeFor } from '@joinbud/forms';
 import { useSignalValue } from '@joinbud/react';
 import { Button } from '@joinbud/ui/button';
 import { FieldLegend, FieldSet } from '@joinbud/ui/field';
-import { AreaField, SelectField, TextField } from '@joinbud/ui/form-fields';
+import { AreaField, SelectField } from '@joinbud/ui/form-fields';
+import { SuggestField, TagsField } from '@joinbud/ui/suggest';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { useKnown } from './known.ts';
 import {
   type Attributes,
   attributeNames,
@@ -14,7 +16,13 @@ import {
 } from './policy.ts';
 
 const text = () => field<string>();
-const comparison = group({ attribute: text(), op: text(), value: text(), negate: text() });
+const comparison = group({
+  attribute: text(),
+  op: text(),
+  value: text(),
+  values: field<readonly string[]>(),
+  negate: text(),
+});
 export const condition = group({ mode: text(), items: array(comparison), json: text() });
 
 function Comparison({
@@ -26,10 +34,12 @@ function Comparison({
   attributes: Attributes;
   remove: () => void;
 }) {
-  const { attribute, op, value, negate } = node.fields;
+  const { attribute, op, value, values, negate } = node.fields;
   const name = useSignalValue(attribute.value);
   const operator = useSignalValue(op.value);
   const type = attributes[name];
+  const all = useKnown();
+  const known = Object.hasOwn(all, name) ? all[name] : undefined;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] items-end gap-3 rounded-lg bg-muted/50 p-3">
       <SelectField
@@ -63,10 +73,14 @@ function Comparison({
               ['false', 'no'],
             ]}
           />
+        ) : operator === 'in' ? (
+          <TagsField node={values} label="Values" known={known} />
         ) : (
-          <TextField
+          <SuggestField
             node={value}
-            label={operator === 'in' ? 'Values, separated by commas' : 'Value'}
+            label="Value"
+            known={known}
+            inputMode={type === 'number' ? 'decimal' : undefined}
           />
         ))}
       <Button variant="ghost" className="justify-self-start" onClick={remove}>
@@ -91,7 +105,7 @@ export function When({
   const items = useSignalValue(node.fields.items.controls);
   const add = () =>
     node.fields.items.add(
-      { attribute: 'subjectId', op: 'eq', value: '', negate: '' },
+      { attribute: 'subjectId', op: 'eq', value: '', values: [], negate: '' },
       { source: 'user' },
     );
   return (

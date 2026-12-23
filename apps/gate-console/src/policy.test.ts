@@ -44,6 +44,10 @@ test('a form gives back the policy it was made from', () => {
     const form = policyForm('theme', policy, theme, attributes);
     if (!form) throw new Error(JSON.stringify(policy));
     expect(readPolicy('theme', form, theme, attributes)).toEqual(policy);
+    // Only a nested condition is shown as JSON.
+    expect(form.eligibility.mode === 'json').toBe(
+      Boolean(policy.eligibility && 'all' in policy.eligibility),
+    );
   }
 });
 

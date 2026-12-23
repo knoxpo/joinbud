@@ -74,7 +74,11 @@ async function look(page: Page, name: string) {
     });
     assert.deepEqual(wide, [], `${name} fits ${size.width} pixels`);
     const unnamed = await page.evaluate(() =>
-      [...document.querySelectorAll('input:not([aria-hidden]), textarea, [role=combobox]')]
+      [
+        ...document.querySelectorAll(
+          'input:not([aria-hidden], [type=hidden]), textarea, [role=combobox]',
+        ),
+      ]
         .filter((input) => !(input as HTMLInputElement).labels?.length)
         .map((input) => input.outerHTML),
     );
@@ -227,7 +231,7 @@ try {
   await title(ann, 'Features');
   await panel(ann, 'New feature');
   await ann.getByRole('radio', { name: 'Variants' }).check();
-  await ann.getByLabel('Variants, separated by commas').waitFor();
+  await ann.getByRole('combobox', { name: 'Variants', exact: true }).waitFor();
   await ann.getByRole('radio', { name: 'On or off' }).check();
   await ann.getByLabel('Key').fill('Checkout');
   await button(ann, 'Create feature').click();
@@ -519,7 +523,10 @@ try {
   await button(ann, 'Add rule').click();
   await button(ann, 'Add condition').first().click();
   await choose(ann, 'Attribute', 'plan');
-  await ann.getByRole('textbox', { name: 'Value', exact: true }).fill('pro');
+  await ann
+    .getByRole('group', { name: /^Who is meant/ })
+    .getByLabel('Value', { exact: true })
+    .fill('pro');
   await ann.getByLabel('Percent', { exact: true }).fill('100');
   await look(ann, 'condition');
   await button(ann, 'Save as a draft').click();
@@ -553,6 +560,9 @@ try {
   await form.getByLabel('Exclusion group').fill('helpers');
   await form.getByText('Also in it: search.new (1)').waitFor();
   await form.getByLabel('Needed for the feature').fill('webgpu');
+  await ann.keyboard.press('Enter');
+  await form.getByRole('button', { name: 'Remove webgpu' }).waitFor();
+  await ann.keyboard.press('Tab');
   await look(ann, 'new-lab');
   await button(ann, 'Create feature').click();
   // The server refuses two features of a group with the same priority.
@@ -569,7 +579,22 @@ try {
   await button(ann, 'Show their list').click();
   const offered = ann.getByRole('list', { name: 'Their list' });
   await offered.getByText('They get off: they lack a capability. They chose on.').waitFor();
-  await ann.getByLabel('Capabilities').fill('webgpu');
+  // A capability that is known is offered while somebody types. A comma adds one that is not.
+  const able = ann.getByRole('combobox', { name: 'Capabilities' });
+  await able.pressSequentially('web');
+  await ann.getByRole('option', { name: 'webgpu' }).waitFor();
+  await snap(ann, 'suggestions');
+  await ann.keyboard.press('ArrowDown');
+  await ann.keyboard.press('Enter');
+  await able.pressSequentially('hdr,touch');
+  await ann.keyboard.press('Escape');
+  await ann.keyboard.press('Escape');
+  await ann.keyboard.press('Enter');
+  for (const name of ['webgpu', 'hdr', 'touch']) await button(ann, `Remove ${name}`).waitFor();
+  await snap(ann, 'tags');
+  await button(ann, 'Remove hdr').click();
+  await able.press('Backspace');
+  await button(ann, 'Remove touch').waitFor({ state: 'detached' });
   await button(ann, 'Show their list').click();
   await offered.getByText('They get on: their own choice. They chose on.').waitFor();
   await look(ann, 'labs');
@@ -630,7 +655,9 @@ try {
   await choose(ann, 'Environment', 'development', main(ann));
   await ann.waitForURL(/environment=development/);
   await ann.getByLabel('User', { exact: true }).fill('customer-1');
-  await ann.getByLabel('plan', { exact: true }).fill('pro');
+  // The value of a published rule is offered.
+  await ann.getByRole('combobox', { name: 'plan', exact: true }).click();
+  await ann.getByRole('option', { name: 'pro', exact: true }).click();
   await button(ann, 'Try').click();
   const got = ann.getByRole('list', { name: 'What they get' }).getByRole('listitem');
   const search = got.filter({ has: link(ann, 'search.new') });
@@ -653,7 +680,10 @@ try {
   // A draft that breaks the test. Reviewers see it, and the server agrees with the page.
   await scopePage(ann, 'development');
   await link(ann, 'search.new').click();
-  await ann.getByRole('textbox', { name: 'Value', exact: true }).fill('team');
+  await ann
+    .getByRole('group', { name: /^Who is meant/ })
+    .getByLabel('Value', { exact: true })
+    .fill('team');
   await button(ann, 'Save as a draft').click();
   await ann.getByText('1 of 1 fail with this draft.').waitFor();
   await ann.getByText('search.new is off, and should be on').waitFor();

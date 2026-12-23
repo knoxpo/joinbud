@@ -1,40 +1,40 @@
 // Describes somebody to decide features for, in a native form.
 import type { FeatureManifest } from '@joinbud/gate';
 import { DateTime } from '@joinbud/ui/date-time';
-import { Choice, LabelledField } from '@joinbud/ui/form-fields';
-import { Input } from '@joinbud/ui/input';
+import { Choice } from '@joinbud/ui/form-fields';
 import { Disclosure, FieldGrid } from '@joinbud/ui/page';
-import { useId, useState } from 'react';
+import { Suggest, Tags } from '@joinbud/ui/suggest';
+import { useState } from 'react';
+import { useLoadKnown } from './known.ts';
 import { attributeNames, InputError, readTime, say, time, timeText } from './policy.ts';
 import type { Miss, Person } from './trial.ts';
 
-const list = (text: string) => text.split(',').flatMap((part) => part.trim() || []);
 const texts = ['subjectId', 'anonymousId', 'tenantId', 'channel'] as const;
 
 /** @throws {@link InputError} */
 export function readPerson(data: FormData, manifest: FeatureManifest): Person {
   const read = (name: string) => String(data.get(name) ?? '').trim();
-  const attributes = Object.entries(manifest.attributes).flatMap(([name, type]) => {
-    const text = read(`attribute.${name}`);
-    if (!text) return [];
-    if (type === 'number' && !Number.isFinite(Number(text)))
-      throw new InputError([], `Enter a number for ${name}.`);
-    const value =
-      type === 'number'
-        ? Number(text)
-        : type === 'boolean'
-          ? text === 'true'
-          : type === 'string[]'
-            ? list(text)
-            : text;
-    return [[name, value] as const];
-  });
+  const list = (name: string) => data.getAll(name).map(String);
+  const attributes = Object.entries(manifest.attributes).flatMap(
+    ([name, type]): (readonly [string, string | number | boolean | readonly string[]])[] => {
+      if (type === 'string[]') {
+        const values = list(`attribute.${name}`);
+        return values.length ? [[name, values] as const] : [];
+      }
+      const text = read(`attribute.${name}`);
+      if (!text) return [];
+      if (type === 'number' && !Number.isFinite(Number(text)))
+        throw new InputError([], `Enter a number for ${name}.`);
+      const value = type === 'number' ? Number(text) : type === 'boolean' ? text === 'true' : text;
+      return [[name, value] as const];
+    },
+  );
   const preferences = Object.keys(manifest.features).flatMap((key) => {
     const text = read(`choice.${key}`);
     return text ? [[key, JSON.parse(text)] as const] : [];
   });
   const nowMs = readTime(read('time'), []);
-  const capabilities = list(read('capabilities'));
+  const capabilities = list('capabilities');
   return {
     context: {
       ...Object.fromEntries(texts.flatMap((name) => (read(name) ? [[name, read(name)]] : []))),
@@ -82,24 +82,29 @@ export function PersonFields({
   /** Also the time, and what they chose in Labs. */
   everything?: boolean;
 }) {
-  const id = useId();
+  const all = useLoadKnown();
   const [when, setWhen] = useState(timeText(context.nowMs));
   const choices = Object.entries(manifest.features).filter(
     ([, { authority, labs }]) => authority?.user && !labs?.graduated,
   );
-  const input = (name: string, label: string, value: unknown, hint?: string) => (
-    <LabelledField key={name} id={`${id}-${name}`} label={label} hint={hint}>
-      <Input
-        id={`${id}-${name}`}
-        name={name}
-        defaultValue={Array.isArray(value) ? value.join(', ') : String(value ?? '')}
+  /** One value, or several for a list. */
+  const input = (name: string, value: unknown, label = name, field = name, many = false) => {
+    const known = Object.hasOwn(all, name) ? all[name] : undefined;
+    return many ? (
+      <Tags
+        key={field}
+        name={field}
+        {...{ label, known }}
+        defaultValue={Array.isArray(value) ? value.map(String) : []}
       />
-    </LabelledField>
-  );
+    ) : (
+      <Suggest key={field} name={field} {...{ label, known }} defaultValue={String(value ?? '')} />
+    );
+  };
   return (
     <>
       <FieldGrid className="w-full">
-        {input('subjectId', 'User', context.subjectId)}
+        {input('subjectId', context.subjectId, 'User')}
         {tenants && (
           <Choice
             label="Tenant"
@@ -126,25 +131,15 @@ export function PersonFields({
               ]}
             />
           ) : (
-            input(
-              `attribute.${name}`,
-              name,
-              value,
-              type === 'string[]' ? 'Values, separated by commas' : undefined,
-            )
+            input(name, value, name, `attribute.${name}`, type === 'string[]')
           );
         })}
       </FieldGrid>
       <Disclosure title="More about them" defaultOpen={everything ?? false}>
         <FieldGrid className="w-full">
-          {input('anonymousId', 'Visitor', context.anonymousId)}
-          {input('channel', 'Channel', context.channel)}
-          {input(
-            'capabilities',
-            'Capabilities',
-            context.capabilities,
-            'Values, separated by commas',
-          )}
+          {input('anonymousId', context.anonymousId, 'Visitor')}
+          {input('channel', context.channel, 'Channel')}
+          {input('capabilities', context.capabilities, 'Capabilities', 'capabilities', true)}
           {everything && (
             <DateTime name="time" label="Time, if not now" value={when} onChange={setWhen} />
           )}

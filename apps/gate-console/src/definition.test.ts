@@ -53,7 +53,12 @@ test('the form of a feature gives back every part of it', () => {
       },
     },
     { kind: 'number', default: 1, safeDefault: 1, schema: { min: 0, max: 5, integer: true } },
-    { kind: 'string', default: 'a', safeDefault: 'a', schema: { enum: ['a', 'b'], maxBytes: 9 } },
+    {
+      kind: 'string',
+      default: 'a',
+      safeDefault: 'a',
+      schema: { enum: ['a', 'b, c'], maxBytes: 9 },
+    },
     {
       kind: 'json',
       default: [],

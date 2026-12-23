@@ -24,6 +24,8 @@ export interface ComparisonForm {
   attribute: string;
   op: string;
   value: string;
+  /** For a comparison with several values. */
+  values: readonly string[];
   /** `not` or empty. */
   negate: string;
 }
@@ -144,19 +146,18 @@ function readComparison(
   attributes: Attributes,
   path: readonly (string | number)[],
 ): Condition {
-  const { attribute, op, value } = form;
+  const { attribute, op, value, values } = form;
   const type = typeOf(attributes, attribute);
   if (!type) throw new InputError([...path, 'attribute'], 'Choose an attribute.');
-  const at = [...path, 'value'];
+  const at = [...path, op === 'in' ? 'values' : 'value'];
   const scalar = (text: string) =>
     type === 'number' ? readNumber(text, at) : type === 'boolean' ? text === 'true' : text;
-  const list = value.split(',').flatMap((part) => (part.trim() ? [part.trim()] : []));
-  if (op === 'in' && !list.length) throw new InputError(at, 'Enter at least one value.');
+  if (op === 'in' && !values.length) throw new InputError(at, 'Enter at least one value.');
   if (op !== 'exists' && op !== 'in' && !value) throw new InputError(at, 'Enter a value.');
   const leaf = {
     attribute,
     op,
-    ...(op === 'exists' ? {} : { value: op === 'in' ? list.map(scalar) : scalar(value) }),
+    ...(op === 'exists' ? {} : { value: op === 'in' ? values.map(scalar) : scalar(value) }),
   } as Leaf;
   return form.negate ? { not: leaf } : leaf;
 }
@@ -190,7 +191,8 @@ export function conditionForm(
       return {
         attribute: leaf.attribute ?? '',
         op: leaf.op ?? '',
-        value: Array.isArray(leaf.value) ? leaf.value.join(', ') : String(leaf.value ?? ''),
+        value: Array.isArray(leaf.value) ? '' : String(leaf.value ?? ''),
+        values: Array.isArray(leaf.value) ? leaf.value.map(String) : [],
         negate: 'not' in item ? 'not' : '',
       };
     }),

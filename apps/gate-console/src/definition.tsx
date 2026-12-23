@@ -11,10 +11,12 @@ import { DateTimeField } from '@joinbud/ui/date-time';
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@joinbud/ui/field';
 import { AreaField, CheckField, Segments, SelectField, TextField } from '@joinbud/ui/form-fields';
 import { Disclosure, FieldGrid, Muted, PageHeader, Section } from '@joinbud/ui/page';
+import { SuggestField, TagsField } from '@joinbud/ui/suggest';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { condition, When } from './condition.tsx';
 import { own, stages } from './feature.tsx';
 import { Ask, Create, Form, need, Problem, reading, Show, useForm } from './kit.tsx';
+import { KnownValues, useKnown, useLoadKnown } from './known.ts';
 import { navigate } from './navigate.ts';
 import {
   type Attributes,
@@ -42,7 +44,7 @@ interface DefinitionForm {
   owner: string;
   lifecycle: string;
   visibility: string;
-  variants: string;
+  variants: readonly string[];
   schema: string;
   default: string;
   safeDefault: string;
@@ -52,17 +54,17 @@ interface DefinitionForm {
   requires: { feature: string; equals: string }[];
   review: string;
   purpose: readonly string[];
-  tags: string;
+  tags: readonly string[];
   links: string;
-  capabilities: string;
+  capabilities: readonly string[];
   /** Capabilities of single variants. */
-  needs: { variant: string; capabilities: string }[];
+  needs: { variant: string; capabilities: readonly string[] }[];
   group: string;
   priority: string;
-  active: string;
+  active: readonly string[];
   bootstrap: string;
   onExpired: string;
-  allowed: string;
+  allowed: readonly string[];
   maxBytes: string;
   min: string;
   max: string;
@@ -72,12 +74,13 @@ interface DefinitionForm {
   about: string;
   optIn: string;
   optOut: string;
-  channels: string;
+  channels: readonly string[];
   who: ConditionForm;
   notes: string;
   feedback: string;
   graduated: boolean;
 }
+const texts = () => field<readonly string[]>();
 const definitionStructure = group({
   key: text(),
   kind: text(),
@@ -85,7 +88,7 @@ const definitionStructure = group({
   owner: text(),
   lifecycle: text(),
   visibility: text(),
-  variants: text(),
+  variants: texts(),
   schema: text(),
   default: text(),
   safeDefault: text(),
@@ -95,16 +98,16 @@ const definitionStructure = group({
   requires: array(group({ feature: text(), equals: text() })),
   review: text(),
   purpose: field<readonly string[]>(),
-  tags: text(),
+  tags: texts(),
   links: text(),
-  capabilities: text(),
-  needs: array(group({ variant: text(), capabilities: text() })),
+  capabilities: texts(),
+  needs: array(group({ variant: text(), capabilities: texts() })),
   group: text(),
   priority: text(),
-  active: text(),
+  active: texts(),
   bootstrap: text(),
   onExpired: text(),
-  allowed: text(),
+  allowed: texts(),
   maxBytes: text(),
   min: text(),
   max: text(),
@@ -114,15 +117,18 @@ const definitionStructure = group({
   about: text(),
   optIn: text(),
   optOut: text(),
-  channels: text(),
+  channels: texts(),
   who: condition,
   notes: text(),
   feedback: text(),
   graduated: field<boolean>(),
 });
 
-const joined = (list: readonly string[] = []) => list.join(', ');
-const words = (text: string) => text.split(',').flatMap((part) => part.trim() || []);
+/** What other features of the project have, such as their owners. */
+const used = (
+  features: FeatureManifest['features'],
+  read: (definition: FeatureDefinition) => string | readonly string[],
+) => [...new Set(Object.values(features).flatMap(read))].sort();
 
 const emptyDefinition: FeatureDefinition = {
   kind: 'boolean',
@@ -147,7 +153,7 @@ export function definitionForm(
     owner: definition.owner ?? '',
     lifecycle: definition.lifecycle ?? '',
     visibility: definition.visibility ?? 'server-only',
-    variants: definition.kind === 'variant' ? definition.variants.join(', ') : 'control, treatment',
+    variants: definition.kind === 'variant' ? definition.variants : ['control', 'treatment'],
     schema:
       definition.kind === 'json'
         ? JSON.stringify(definition.schema, null, 2)
@@ -163,18 +169,18 @@ export function definitionForm(
     })),
     review: timeText(definition.reviewAtMs),
     purpose: definition.purpose ?? [],
-    tags: joined(definition.tags),
+    tags: definition.tags ?? [],
     links: (definition.links ?? []).join('\n'),
-    capabilities: joined(definition.requiredCapabilities),
+    capabilities: definition.requiredCapabilities ?? [],
     needs: Object.entries(metadata).flatMap(([variant, { requiredCapabilities = [] }]) =>
-      requiredCapabilities.length ? [{ variant, capabilities: joined(requiredCapabilities) }] : [],
+      requiredCapabilities.length ? [{ variant, capabilities: requiredCapabilities }] : [],
     ),
     group: definition.group?.name ?? '',
     priority: String(definition.group?.priority ?? 1),
-    active: joined(definition.group?.activeVariants),
+    active: definition.group?.activeVariants ?? [],
     bootstrap: definition.bootstrap ?? '',
     onExpired: definition.onExpired ?? '',
-    allowed: joined(lengths?.enum),
+    allowed: lengths?.enum ?? [],
     maxBytes: String(lengths?.maxBytes ?? ''),
     min: String(limits?.min ?? ''),
     max: String(limits?.max ?? ''),
@@ -184,7 +190,7 @@ export function definitionForm(
     about: labs?.description ?? '',
     optIn: labs?.optInVariant ?? 'treatment',
     optOut: labs?.optOutVariant ?? 'control',
-    channels: joined(labs?.channels),
+    channels: labs?.channels ?? [],
     who: conditionForm(labs?.eligibility, attributes),
     notes: labs?.releaseNotesUrl ?? '',
     feedback: labs?.feedbackUrl ?? '',
@@ -212,7 +218,7 @@ function readLabs(input: DefinitionForm, variants: readonly string[], attributes
   };
   if (input.kind === 'variant' && variant('optIn') === variant('optOut'))
     throw new InputError(['optOut'], 'Enter another variant than for opting in.');
-  const channels = words(input.channels);
+  const channels = input.channels;
   const eligibility = readCondition(input.who, attributes, ['who']);
   const optional = (name: string, text: string) => (text.trim() ? { [name]: text.trim() } : {});
   return {
@@ -237,7 +243,7 @@ function readGroup(input: DefinitionForm, variants: readonly string[]) {
   const priority = readNumber(input.priority, ['priority']);
   if (!Number.isInteger(priority)) throw new InputError(['priority'], 'Enter a whole number.');
   if (input.kind === 'boolean') return { group: { name, priority } };
-  const activeVariants = words(input.active);
+  const activeVariants = input.active;
   if (!activeVariants.length || activeVariants.some((one) => !variants.includes(one)))
     throw new InputError(['active'], 'Enter one or more of the variants.');
   return { group: { name, priority, activeVariants } };
@@ -247,7 +253,7 @@ function readGroup(input: DefinitionForm, variants: readonly string[]) {
 function readLimits(input: DefinitionForm) {
   const number = (name: 'min' | 'max' | 'maxBytes') =>
     input[name].trim() ? { [name]: readNumber(input[name], [name]) } : {};
-  const allowed = words(input.allowed);
+  const allowed = input.allowed;
   const schema =
     input.kind === 'number'
       ? { ...number('min'), ...number('max'), ...(input.integer ? { integer: true } : {}) }
@@ -271,7 +277,7 @@ function readMetadata(
   input.needs.forEach(({ variant, capabilities }, i) => {
     if (!variants.includes(variant))
       throw new InputError(['needs', i, 'variant'], 'Enter one of the variants.');
-    metadata[variant] = { ...metadata[variant], requiredCapabilities: words(capabilities) };
+    metadata[variant] = { ...metadata[variant], requiredCapabilities: capabilities };
   });
   return Object.keys(metadata).length ? { variantMetadata: metadata } : {};
 }
@@ -281,7 +287,7 @@ export function readDefinition(
   old: FeatureDefinition,
   { features, attributes }: FeatureManifest,
 ): FeatureDefinition {
-  const variants = words(input.variants);
+  const variants = input.variants;
   const labs = readLabs(input, variants, attributes);
   const shape = {
     kind: input.kind,
@@ -308,7 +314,7 @@ export function readDefinition(
     if (!needed) throw new InputError(['requires', i, 'feature'], 'Choose a feature.');
     return { feature, equals: readValue(needed, equals, ['requires', i, 'equals']) };
   });
-  const [tags, capabilities] = [words(input.tags), words(input.capabilities)];
+  const [tags, capabilities] = [input.tags, input.capabilities];
   const links = input.links.split(/\s+/).filter(Boolean);
   // Fields that the form does not show stay as they are.
   const {
@@ -407,6 +413,58 @@ function PurposeField({ node }: { node: Fields['purpose'] }) {
   );
 }
 
+/** One of the variants, as they stand in the form. */
+function VariantField({
+  fields,
+  node,
+  ...rest
+}: {
+  fields: Fields;
+  node: Fields['optIn'];
+  label: string;
+  hint?: string;
+}) {
+  const variants = useSignalValue(fields.variants.value);
+  const now = useSignalValue(node.value);
+  return (
+    <SelectField
+      node={node}
+      {...rest}
+      options={[...new Set([...variants, now])].map((name) => [name, name || 'Choose'] as const)}
+    />
+  );
+}
+
+/** The value that another feature must have. */
+function EqualsField({
+  node,
+  label,
+  needed,
+}: {
+  node: Fields['optIn'];
+  label: string;
+  needed: FeatureDefinition | undefined;
+}) {
+  if (needed?.kind === 'boolean')
+    return (
+      <SelectField
+        node={node}
+        label={label}
+        options={[
+          ['true', 'On'],
+          ['false', 'Off'],
+        ]}
+      />
+    );
+  return (
+    <SuggestField
+      node={node}
+      label={label}
+      known={needed?.kind === 'variant' ? needed.variants : []}
+    />
+  );
+}
+
 function LabsFields({
   fields,
   attributes,
@@ -418,6 +476,7 @@ function LabsFields({
   variant: boolean;
   on: boolean;
 }) {
+  const known = useKnown();
   const visibility = useSignalValue(fields.visibility.value);
   return (
     <FieldSet className="rounded-lg border p-4">
@@ -439,14 +498,19 @@ function LabsFields({
           <TextField node={fields.about} label="Explanation for users" />
           {variant && (
             <FieldGrid>
-              <TextField node={fields.optIn} label="Variant when they opt in" />
-              <TextField node={fields.optOut} label="Variant when they opt out" />
+              <VariantField fields={fields} node={fields.optIn} label="Variant when they opt in" />
+              <VariantField
+                fields={fields}
+                node={fields.optOut}
+                label="Variant when they opt out"
+              />
             </FieldGrid>
           )}
-          <TextField
+          <TagsField
             node={fields.channels}
             label="Only in these channels"
-            hint="Separated by commas, for example beta. Without any, in all of them."
+            hint="For example beta. Without any, in all of them."
+            known={known.channel}
           />
           <When node={fields.who} legend="Who may choose" attributes={attributes} />
           <FieldGrid>
@@ -475,6 +539,7 @@ function GroupFields({
   variant: boolean;
 }) {
   const name = useSignalValue(fields.group.value).trim();
+  const variants = useSignalValue(fields.variants.value);
   const others = Object.entries(features).flatMap(([key, { group }]) =>
     key !== feature && name && group?.name === name ? [`${key} (${group.priority})`] : [],
   );
@@ -484,9 +549,10 @@ function GroupFields({
         Excludes other features
       </FieldLegend>
       <FieldGrid>
-        <TextField
+        <SuggestField
           node={fields.group}
           label="Exclusion group"
+          known={used(features, ({ group }) => group?.name ?? [])}
           hint="Of the features in one group, only one is active at a time."
         />
         {name && (
@@ -499,10 +565,11 @@ function GroupFields({
         )}
       </FieldGrid>
       {name && variant && (
-        <TextField
+        <TagsField
           node={fields.active}
           label="Variants that count as active"
-          hint="Separated by commas, and without the safe one."
+          hint="Without the safe one."
+          known={variants}
         />
       )}
       {name && (
@@ -516,22 +583,24 @@ function GroupFields({
 
 function CapabilityFields({ fields, variant }: { fields: Fields; variant: boolean }) {
   const needs = useSignalValue(fields.needs.controls);
+  const known = useKnown().capabilities;
   return (
     <FieldSet className="rounded-lg border p-4">
       <FieldLegend variant="label" className="float-left mb-0">
         Capabilities
       </FieldLegend>
-      <TextField
+      <TagsField
         node={fields.capabilities}
         label="Needed for the feature"
-        hint="What the application must be able to do, for example webgpu. Separated by commas. Without it, the feature is unavailable."
+        hint="What the application must be able to do, for example webgpu. Without it, the feature is unavailable."
+        known={known}
       />
       {variant && (
         <>
           {needs.map((item, i) => (
             <FieldGrid key={item.id} className="items-end">
-              <TextField node={item.fields.variant} label={`Variant ${i + 1}`} />
-              <TextField node={item.fields.capabilities} label={`Needs ${i + 1}`} />
+              <VariantField fields={fields} node={item.fields.variant} label={`Variant ${i + 1}`} />
+              <TagsField node={item.fields.capabilities} label={`Needs ${i + 1}`} known={known} />
               <Button
                 variant="ghost"
                 className="justify-self-start"
@@ -546,7 +615,7 @@ function CapabilityFields({ fields, variant }: { fields: Fields; variant: boolea
             variant="outline"
             size="sm"
             className="self-start"
-            onClick={() => fields.needs.add({ variant: '', capabilities: '' }, { source: 'user' })}
+            onClick={() => fields.needs.add({ variant: '', capabilities: [] }, { source: 'user' })}
           >
             <PlusIcon />
             Add for a variant
@@ -592,7 +661,9 @@ function DefinitionEditor({
   const { fields } = model;
   const kind = useSignalValue(fields.kind.value);
   const requires = useSignalValue(fields.requires.controls);
+  const needed = useSignalValue(fields.requires.value);
   const labs = useSignalValue(fields.labs.value);
+  const known = useLoadKnown();
   const variant = kind === 'variant';
   const others = Object.keys(features).filter((key) => key !== feature);
   const value = (name: 'default' | 'safeDefault', label: string, hint: string) =>
@@ -608,176 +679,188 @@ function DefinitionEditor({
       />
     ) : kind === 'json' ? (
       <AreaField node={fields[name]} label={label} hint={hint} />
+    ) : variant ? (
+      <VariantField fields={fields} node={fields[name]} label={label} hint={hint} />
     ) : (
       <TextField node={fields[name]} label={label} hint={hint} />
     );
   return (
-    <Form
-      model={model}
-      submit={feature === undefined ? 'Create feature' : 'Save feature'}
-      save={async ({ key, definition }) => {
-        await save({ ...definitions, features: { ...features, [key]: definition } }, digest);
-        await done();
-      }}
-    >
-      {feature === undefined && (
-        <>
-          <TextField
-            node={fields.key}
-            label="Key"
-            hint="The name in your code, for example checkout.express."
-          />
-          <Segments
-            label="Kind"
-            value={kind}
-            onChange={(next) => {
-              fields.kind.setValue(next, { source: 'user' });
-              fields.default.setValue(starts[next] ?? '', { source: 'user' });
-              fields.safeDefault.setValue(starts[next] ?? '', { source: 'user' });
-            }}
-            options={[
-              ['boolean', 'On or off'],
-              ['variant', 'Variants'],
-              ['string', 'Text'],
-              ['number', 'Number'],
-              ['json', 'JSON'],
-            ]}
-          />
-        </>
-      )}
-      <TextField node={fields.description} label="Description" />
-      {variant && <TextField node={fields.variants} label="Variants, separated by commas" />}
-      {kind === 'json' && <AreaField node={fields.schema} label="Schema" rows={6} />}
-      <FieldGrid>
-        {value('default', 'Default', 'What people get when no rule applies.')}
-        {kind !== 'boolean' &&
-          value('safeDefault', 'Safe value', 'What people get when the feature is unavailable.')}
-      </FieldGrid>
-      {kind === 'number' && (
-        <>
-          <FieldGrid>
-            <TextField node={fields.min} label="Smallest" inputMode="decimal" />
-            <TextField node={fields.max} label="Largest" inputMode="decimal" />
-          </FieldGrid>
-          <CheckField node={fields.integer} label="Whole numbers only" />
-        </>
-      )}
-      {kind === 'string' && (
-        <FieldGrid>
-          <TextField
-            node={fields.allowed}
-            label="Allowed texts"
-            hint="Separated by commas. Without any, every text is allowed."
-          />
-          <TextField node={fields.maxBytes} label="Longest, in bytes" inputMode="decimal" />
-        </FieldGrid>
-      )}
-      <VisibilityField node={fields.visibility} />
-      <FieldGrid>
-        <TextField node={fields.owner} label="Owner" />
-        <SelectField
-          node={fields.lifecycle}
-          label="Stage"
-          options={[['', 'Not stated'], ...stages]}
-        />
-        <DateTimeField node={fields.review} label="Review on" />
-      </FieldGrid>
-      <FieldSet className="rounded-lg border p-4">
-        <FieldLegend variant="label" className="float-left mb-0">
-          Who else may decide
-        </FieldLegend>
-        <SelectField
-          node={fields.tenant}
-          label="Tenants"
-          options={[
-            ['', 'may not change it'],
-            ['restrict', 'may deny it to their users'],
-            ['assign', 'may deny it or choose a value'],
-          ]}
-        />
-        {isSwitch(kind) && !labs && (
-          <CheckField node={fields.user} label="Users may choose it for themselves" />
-        )}
-        <CheckField
-          node={fields.server}
-          label="Rules may force a value on everyone, whatever tenants choose"
-        />
-      </FieldSet>
-      {isSwitch(kind) && (
-        <LabsFields fields={fields} attributes={attributes} variant={variant} on={labs} />
-      )}
-      <FieldSet className="rounded-lg border p-4">
-        <FieldLegend variant="label" className="float-left mb-0">
-          Needs other features
-        </FieldLegend>
-        {requires.map((item, i) => (
-          <FieldGrid key={item.id} className="items-end">
-            <SelectField
-              node={item.fields.feature}
-              label={`Feature ${i + 1}`}
-              options={[['', 'Choose'], ...others]}
-            />
+    <KnownValues value={known}>
+      <Form
+        model={model}
+        submit={feature === undefined ? 'Create feature' : 'Save feature'}
+        save={async ({ key, definition }) => {
+          await save({ ...definitions, features: { ...features, [key]: definition } }, digest);
+          await done();
+        }}
+      >
+        {feature === undefined && (
+          <>
             <TextField
-              node={item.fields.equals}
-              label={`Value ${i + 1}`}
-              hint="true or false for on or off"
+              node={fields.key}
+              label="Key"
+              hint="The name in your code, for example checkout.express."
             />
-            <Button
-              variant="ghost"
-              className="justify-self-start"
-              onClick={() => fields.requires.remove(item.id, { source: 'user' })}
-            >
-              <Trash2Icon />
-              Remove feature {i + 1}
-            </Button>
-          </FieldGrid>
-        ))}
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={!others.length}
-          onClick={() => fields.requires.add({ feature: '', equals: 'true' }, { source: 'user' })}
-        >
-          <PlusIcon />
-          Add feature
-        </Button>
-      </FieldSet>
-      {isSwitch(kind) && (
-        <GroupFields fields={fields} features={features} feature={feature} variant={variant} />
-      )}
-      <CapabilityFields fields={fields} variant={variant} />
-      <Disclosure title="Without a configuration">
+            <Segments
+              label="Kind"
+              value={kind}
+              onChange={(next) => {
+                fields.kind.setValue(next, { source: 'user' });
+                fields.default.setValue(starts[next] ?? '', { source: 'user' });
+                fields.safeDefault.setValue(starts[next] ?? '', { source: 'user' });
+              }}
+              options={[
+                ['boolean', 'On or off'],
+                ['variant', 'Variants'],
+                ['string', 'Text'],
+                ['number', 'Number'],
+                ['json', 'JSON'],
+              ]}
+            />
+          </>
+        )}
+        <TextField node={fields.description} label="Description" />
+        {variant && <TagsField node={fields.variants} label="Variants" />}
+        {kind === 'json' && <AreaField node={fields.schema} label="Schema" rows={6} />}
         <FieldGrid>
-          <SelectField
-            node={fields.bootstrap}
-            label="Before the first one arrives"
-            options={[
-              ['', 'As the engine decides'],
-              ['default', 'Use the default'],
-              ['unavailable', 'Wait, and be unavailable'],
-            ]}
-          />
-          <SelectField
-            node={fields.onExpired}
-            label="When it has expired"
-            options={[
-              ['', 'Not stated, so unavailable'],
-              ['unavailable', 'Be unavailable'],
-              ['last-known-good', 'Keep working as before'],
-            ]}
-          />
+          {value('default', 'Default', 'What people get when no rule applies.')}
+          {kind !== 'boolean' &&
+            value('safeDefault', 'Safe value', 'What people get when the feature is unavailable.')}
         </FieldGrid>
-      </Disclosure>
-      <Disclosure title="Purpose, tags and links">
-        <FieldGroup>
-          <PurposeField node={fields.purpose} />
-          <TextField node={fields.tags} label="Tags, separated by commas" />
-          <AreaField node={fields.links} label="Links, one on each line" rows={2} />
-        </FieldGroup>
-      </Disclosure>
-      <Warning />
-    </Form>
+        {kind === 'number' && (
+          <>
+            <FieldGrid>
+              <TextField node={fields.min} label="Smallest" inputMode="decimal" />
+              <TextField node={fields.max} label="Largest" inputMode="decimal" />
+            </FieldGrid>
+            <CheckField node={fields.integer} label="Whole numbers only" />
+          </>
+        )}
+        {kind === 'string' && (
+          <FieldGrid>
+            <TagsField
+              node={fields.allowed}
+              label="Allowed texts"
+              hint="Without any, every text is allowed."
+            />
+            <TextField node={fields.maxBytes} label="Longest, in bytes" inputMode="decimal" />
+          </FieldGrid>
+        )}
+        <VisibilityField node={fields.visibility} />
+        <FieldGrid>
+          <SuggestField
+            node={fields.owner}
+            label="Owner"
+            known={used(features, ({ owner }) => owner ?? [])}
+          />
+          <SelectField
+            node={fields.lifecycle}
+            label="Stage"
+            options={[['', 'Not stated'], ...stages]}
+          />
+          <DateTimeField node={fields.review} label="Review on" />
+        </FieldGrid>
+        <FieldSet className="rounded-lg border p-4">
+          <FieldLegend variant="label" className="float-left mb-0">
+            Who else may decide
+          </FieldLegend>
+          <SelectField
+            node={fields.tenant}
+            label="Tenants"
+            options={[
+              ['', 'may not change it'],
+              ['restrict', 'may deny it to their users'],
+              ['assign', 'may deny it or choose a value'],
+            ]}
+          />
+          {isSwitch(kind) && !labs && (
+            <CheckField node={fields.user} label="Users may choose it for themselves" />
+          )}
+          <CheckField
+            node={fields.server}
+            label="Rules may force a value on everyone, whatever tenants choose"
+          />
+        </FieldSet>
+        {isSwitch(kind) && (
+          <LabsFields fields={fields} attributes={attributes} variant={variant} on={labs} />
+        )}
+        <FieldSet className="rounded-lg border p-4">
+          <FieldLegend variant="label" className="float-left mb-0">
+            Needs other features
+          </FieldLegend>
+          {requires.map((item, i) => (
+            <FieldGrid key={item.id} className="items-end">
+              <SelectField
+                node={item.fields.feature}
+                label={`Feature ${i + 1}`}
+                options={[['', 'Choose'], ...others]}
+              />
+              <EqualsField
+                node={item.fields.equals}
+                label={`Value ${i + 1}`}
+                needed={own(features, needed[i]?.feature ?? '')}
+              />
+              <Button
+                variant="ghost"
+                className="justify-self-start"
+                onClick={() => fields.requires.remove(item.id, { source: 'user' })}
+              >
+                <Trash2Icon />
+                Remove feature {i + 1}
+              </Button>
+            </FieldGrid>
+          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            disabled={!others.length}
+            onClick={() => fields.requires.add({ feature: '', equals: 'true' }, { source: 'user' })}
+          >
+            <PlusIcon />
+            Add feature
+          </Button>
+        </FieldSet>
+        {isSwitch(kind) && (
+          <GroupFields fields={fields} features={features} feature={feature} variant={variant} />
+        )}
+        <CapabilityFields fields={fields} variant={variant} />
+        <Disclosure title="Without a configuration">
+          <FieldGrid>
+            <SelectField
+              node={fields.bootstrap}
+              label="Before the first one arrives"
+              options={[
+                ['', 'As the engine decides'],
+                ['default', 'Use the default'],
+                ['unavailable', 'Wait, and be unavailable'],
+              ]}
+            />
+            <SelectField
+              node={fields.onExpired}
+              label="When it has expired"
+              options={[
+                ['', 'Not stated, so unavailable'],
+                ['unavailable', 'Be unavailable'],
+                ['last-known-good', 'Keep working as before'],
+              ]}
+            />
+          </FieldGrid>
+        </Disclosure>
+        <Disclosure title="Purpose, tags and links">
+          <FieldGroup>
+            <PurposeField node={fields.purpose} />
+            <TagsField
+              node={fields.tags}
+              label="Tags"
+              known={used(features, ({ tags = [] }) => tags)}
+            />
+            <AreaField node={fields.links} label="Links, one on each line" rows={2} />
+          </FieldGroup>
+        </Disclosure>
+        <Warning />
+      </Form>
+    </KnownValues>
   );
 }
 

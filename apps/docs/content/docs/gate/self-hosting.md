@@ -184,6 +184,8 @@ The console has a page for each part of the engine that decides about features. 
 
 You see only environments that you may read. An attribute is a fact about a user, such as `plan`. The server knows its name and type, so that it can check rules, but not the values of your users.
 
+While you type a value, the console suggests the ones that your project already uses: in published rules, in the definitions of features and in saved tests. You can enter any other value too.
+
 ### Decide what clients know
 
 Each feature has one of three [visibilities](security.md#what-reaches-the-browser). The page **Visibility** lists them, and shows the exact configuration that clients of an environment receive.

@@ -19,6 +19,7 @@ import {
   PageHeader,
   Section,
 } from '@joinbud/ui/page';
+import { SuggestField } from '@joinbud/ui/suggest';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -31,6 +32,7 @@ import { useLoad } from './api.ts';
 import { condition, When } from './condition.tsx';
 import { kinds, Rollout, useStale } from './features.tsx';
 import { Ask, Form, Problem, reading, useForm } from './kit.tsx';
+import { KnownValues, useLoadKnown } from './known.ts';
 import { navigate } from './navigate.ts';
 import {
   type ControlPolicy,
@@ -117,7 +119,7 @@ function Value({
   return definition.kind === 'number' ? (
     <TextField node={node} label={label} inputMode="decimal" />
   ) : (
-    <TextField node={node} label={label} />
+    <SuggestField node={node} label={label} known={definition.schema?.enum} />
   );
 }
 
@@ -292,6 +294,7 @@ interface EditorProps {
 function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
   const { feature, definition, submit, save } = props;
   const { manifest, tenant } = useScope();
+  const known = useLoadKnown();
   const model = useForm(() =>
     form({
       structure,
@@ -323,69 +326,71 @@ function Editor({ initial, ...props }: EditorProps & { initial: PolicyForm }) {
             : []),
         ];
   return (
-    <Form model={model} submit={submit} save={save}>
-      <SelectField node={fields.everyone} label="Who gets what" options={choices} />
-      {same && <Value definition={definition} node={fields.value} />}
-      {tenant === undefined && (
-        <>
-          {same && rules.length > 0 && (
-            <Muted>
-              The rules below are kept, but have no effect while everyone gets one value.
-            </Muted>
-          )}
-          <ol className="flex flex-col gap-4 empty:hidden" aria-label="Rules">
-            {rules.map((node, index) => (
-              <RuleEditor
-                key={node.id}
-                {...{ definition, feature, node, index }}
-                rules={fields.rules}
-              />
-            ))}
-          </ol>
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() =>
-              fields.rules.add(
-                newRule(
-                  definition,
-                  fields.rules.value.peek().map(({ id }) => id),
-                ),
-                { source: 'user' },
-              )
-            }
-          >
-            <PlusIcon />
-            Add rule
-          </Button>
-          <Muted>The first rule that gives somebody a value wins.</Muted>
-          <Disclosure title="Limits for the whole feature">
-            <FieldGroup>
-              <When
-                attributes={manifest.attributes}
-                node={fields.eligibility}
-                legend="Only available if"
-              />
-              <When
-                attributes={manifest.attributes}
-                node={fields.entitlement}
-                legend="Needs an entitlement, so an application can offer an upgrade"
-              />
-              <FieldGrid>
-                <DateTimeField node={fields.start} label="Available from" />
-                <DateTimeField node={fields.end} label="Available until" />
-              </FieldGrid>
-              <SelectField
-                node={fields.lifecycle}
-                label="Stage"
-                options={[['', 'As stated for the feature'], ...stages]}
-                hint="Only a description. It changes no decision."
-              />
-            </FieldGroup>
-          </Disclosure>
-        </>
-      )}
-    </Form>
+    <KnownValues value={known}>
+      <Form model={model} submit={submit} save={save}>
+        <SelectField node={fields.everyone} label="Who gets what" options={choices} />
+        {same && <Value definition={definition} node={fields.value} />}
+        {tenant === undefined && (
+          <>
+            {same && rules.length > 0 && (
+              <Muted>
+                The rules below are kept, but have no effect while everyone gets one value.
+              </Muted>
+            )}
+            <ol className="flex flex-col gap-4 empty:hidden" aria-label="Rules">
+              {rules.map((node, index) => (
+                <RuleEditor
+                  key={node.id}
+                  {...{ definition, feature, node, index }}
+                  rules={fields.rules}
+                />
+              ))}
+            </ol>
+            <Button
+              variant="outline"
+              className="self-start"
+              onClick={() =>
+                fields.rules.add(
+                  newRule(
+                    definition,
+                    fields.rules.value.peek().map(({ id }) => id),
+                  ),
+                  { source: 'user' },
+                )
+              }
+            >
+              <PlusIcon />
+              Add rule
+            </Button>
+            <Muted>The first rule that gives somebody a value wins.</Muted>
+            <Disclosure title="Limits for the whole feature">
+              <FieldGroup>
+                <When
+                  attributes={manifest.attributes}
+                  node={fields.eligibility}
+                  legend="Only available if"
+                />
+                <When
+                  attributes={manifest.attributes}
+                  node={fields.entitlement}
+                  legend="Needs an entitlement, so an application can offer an upgrade"
+                />
+                <FieldGrid>
+                  <DateTimeField node={fields.start} label="Available from" />
+                  <DateTimeField node={fields.end} label="Available until" />
+                </FieldGrid>
+                <SelectField
+                  node={fields.lifecycle}
+                  label="Stage"
+                  options={[['', 'As stated for the feature'], ...stages]}
+                  hint="Only a description. It changes no decision."
+                />
+              </FieldGroup>
+            </Disclosure>
+          </>
+        )}
+      </Form>
+    </KnownValues>
   );
 }
 
