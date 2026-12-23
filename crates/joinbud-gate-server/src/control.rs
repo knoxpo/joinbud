@@ -234,6 +234,16 @@ fn client_config(manifest: &Manifest, mut config: Value) -> Outcome {
         let used = used_segments(&segments, policies);
         used.into_iter().map(Into::into).collect()
     };
+    // Publishing refuses this already. Everybody could read who is in the list.
+    if let Some(name) = used.iter().find(|name| {
+        segments
+            .get(*name)
+            .is_some_and(|one| one.get("identity").is_some())
+    }) {
+        return Err(Failure::Broken(format!(
+            "a public feature uses the list {name}"
+        )));
+    }
     segments.retain(|name, _| used.contains(name));
     for segment in segments.values_mut().filter_map(Value::as_object_mut) {
         segment.remove("description");
@@ -347,7 +357,10 @@ impl<'a> Control<'a> {
         let count: Option<i64> = self
             .db
             .query_row(
-                "SELECT approvals FROM environments WHERE project = ?1 AND name = ?2",
+                // Shared segments reach every environment, so the strictest one decides.
+                "SELECT (SELECT MAX(approvals) FROM environments
+                         WHERE project = ?1 AND ?2 IN (name, '*'))
+                 FROM environments WHERE project = ?1 AND name = ?2",
                 params![scope.project, scope.environment],
                 |row| row.get(0),
             )

@@ -110,6 +110,9 @@ describe('A-10: projections', () => {
     expect(clientConfig(manifest, config(5, { billing: rule('secret') }, second) as never)).toEqual(
       config(5) as never,
     );
+    expect(() =>
+      clientConfig(manifest, config(6, { banner: rule('secret') }, second) as never),
+    ).toThrow('uses the list "secret"');
     const leaky = defineFeatures({
       secret: flag,
       shown: {

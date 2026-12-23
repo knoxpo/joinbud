@@ -6,11 +6,12 @@ use crate::control::{
     Control, Fields, Outcome, Step, content_revision, entry, fields, number, problem, revision_of,
     sha256,
 };
+use crate::roles;
 use crate::store::{Failure, Scope, refuse};
 use joinbud_gate::Manifest;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// In the place of an environment: the segments that all environments share. It is a row like
 /// that of an environment, so it has reviews, a log and roles of its own.
@@ -27,8 +28,9 @@ const KEEP_AT_MOST: i64 = 100;
 /// time. Some send one request for each person, and each publication reaches every application.
 const PAUSE: u64 = 10_000;
 const LONGEST: u64 = 300_000;
-/// Changes that may wait in one environment.
+/// Changes that may wait in one environment, and their size together.
 const WAITING: i64 = 100_000;
+const WAITING_BYTES: i64 = 64 * 1024 * 1024;
 
 /// Whether a segment is a list whose members are stored here.
 fn is_stored(segment: &Value) -> bool {
@@ -321,6 +323,16 @@ fn changes_from(system: &str, body: &Value) -> Outcome<Vec<(Change, BTreeSet<Str
     }
 }
 
+/// Changes that other systems sent, in their order.
+#[derive(Default)]
+struct Waiting {
+    changes: Vec<(Change, BTreeSet<String>)>,
+    /// Everybody who sent one of them.
+    senders: BTreeSet<String>,
+    /// Who sent the last one.
+    last: Option<String>,
+}
+
 impl Control<'_> {
     /// Segments that a configuration of this scope has. `own` are those of its own content.
     pub(crate) fn segments_of(
@@ -491,6 +503,15 @@ impl Control<'_> {
         Ok(list)
     }
 
+    /// The members that a draft proposes, for the people who review it.
+    pub fn list(&self, scope: &Scope, hash: &str) -> Outcome {
+        self.enter("read", scope)?;
+        if !stored(self.db, &scope.project, &hash.into())? {
+            return refuse("not-found");
+        }
+        Ok(json!({ "members": read(self.db, &scope.project, hash)? }))
+    }
+
     /// The members of one list.
     pub fn members(&self, scope: &Scope, name: &str) -> Outcome {
         self.enter("read", scope)?;
@@ -515,7 +536,10 @@ impl Control<'_> {
         let reviewed: Option<bool> = self
             .db
             .query_row(
-                "SELECT reviewed_members FROM environments WHERE project = ?1 AND name = ?2",
+                // Shared lists reach every environment, so the strictest one decides.
+                "SELECT (SELECT MAX(reviewed_members) FROM environments
+                         WHERE project = ?1 AND ?2 IN (name, '*'))
+                 FROM environments WHERE project = ?1 AND name = ?2",
                 [&scope.project, &scope.environment],
                 |row| row.get(0),
             )
@@ -544,9 +568,9 @@ impl Control<'_> {
             return refuse("invalid");
         }
         // What waits was sent before this.
-        let mut all = self.take_waiting(scope, name)?;
-        all.extend(changes);
-        self.write_members(scope, name, all)
+        let mut waiting = self.take_waiting(scope, name)?;
+        waiting.changes.extend(changes);
+        self.write_members(scope, name, waiting)
     }
 
     /// Accepts a request of another system. Its changes are applied together with the next ones.
@@ -559,6 +583,9 @@ impl Control<'_> {
     ) -> Outcome {
         self.changeable(scope, name)?;
         for (change, ids) in changes_from(system, body)? {
+            if ids.len() > MEMBERS {
+                return refuse("too-large");
+            }
             self.db.execute(
                 "INSERT INTO waiting (project, environment, segment, at_ms, by, change, ids)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -573,46 +600,91 @@ impl Control<'_> {
                 ],
             )?;
         }
-        let count: i64 = self.db.query_row(
-            "SELECT COUNT(*) FROM waiting WHERE project = ?1 AND environment = ?2",
+        let (count, bytes): (i64, i64) = self.db.query_row(
+            "SELECT COUNT(*), ifnull(SUM(octet_length(ids)), 0) FROM waiting
+             WHERE project = ?1 AND environment = ?2",
             [&scope.project, &scope.environment],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
-        if count > WAITING {
+        if count > WAITING || bytes > WAITING_BYTES {
             return refuse("too-many-attempts");
         }
         // Mixpanel wants to read this, and the others read only the status.
         Ok(json!({ "action": body["action"], "status": "success" }))
     }
 
-    fn take_waiting(&self, scope: &Scope, name: &str) -> Outcome<Vec<(Change, BTreeSet<String>)>> {
+    /// Takes what waits for a list. Changes of a sender who may not change it any more are
+    /// dropped, which the audit log records under the name of that sender.
+    fn take_waiting(&self, scope: &Scope, name: &str) -> Outcome<Waiting> {
         let place = [&scope.project, &scope.environment, name];
         let mut statement = self.db.prepare_cached(
-            "SELECT change, ids FROM waiting
+            "SELECT change, ids, by FROM waiting
              WHERE project = ?1 AND environment = ?2 AND segment = ?3 ORDER BY id",
         )?;
         let rows = statement.query_map(place, |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
         })?;
-        let mut changes = Vec::new();
+        let mut found = Waiting::default();
+        let mut known = BTreeMap::new();
         for row in rows {
-            let (change, ids) = row?;
+            let (change, ids, by) = row?;
+            let allowed = match known.get(&by) {
+                Some(allowed) => *allowed,
+                None => {
+                    let allowed = roles::granted(self.db, &by, scope)?.contains(&"sync");
+                    known.insert(by.clone(), allowed);
+                    allowed
+                }
+            };
+            if !allowed {
+                continue;
+            }
             let ids = serde_json::from_str(&ids)
                 .map_err(|error| Failure::Broken(format!("waiting members: {error}")))?;
-            changes.extend(Change::of(&change).map(|change| (change, ids)));
+            found
+                .changes
+                .extend(Change::of(&change).map(|change| (change, ids)));
+            found.last = Some(by);
         }
         self.db.execute(
             "DELETE FROM waiting WHERE project = ?1 AND environment = ?2 AND segment = ?3",
             place,
         )?;
-        Ok(changes)
+        for (by, allowed) in known {
+            if allowed {
+                found.senders.insert(by);
+            } else {
+                Control { by: &by, ..*self }.fail_members(scope, name, "denied")?;
+            }
+        }
+        Ok(found)
+    }
+
+    /// Records that members did not change.
+    fn fail_members(&self, scope: &Scope, name: &str, reason: &str) -> Outcome<()> {
+        let mut entry = entry("segment.members", "sync");
+        entry.insert("outcome".into(), "failed".into());
+        entry.insert("segment".into(), name.into());
+        entry.insert("reason".into(), reason.into());
+        let step = Step {
+            entry,
+            revision: None,
+            draft: None,
+        };
+        self.act(scope, step)
     }
 
     fn write_members(
         &self,
         scope: &Scope,
         name: &str,
-        changes: Vec<(Change, BTreeSet<String>)>,
+        Waiting {
+            changes, senders, ..
+        }: Waiting,
     ) -> Outcome {
         let current = self.stream(scope).newest()?.unwrap_or_default();
         let old = &current["members"][name];
@@ -649,6 +721,10 @@ impl Control<'_> {
         entry.insert("before".into(), before.len().into());
         for field in ["count", "added", "removed"] {
             entry.insert(field.into(), summary[field].clone());
+        }
+        // Several systems can keep one list, and one revision has the changes of all.
+        if senders.iter().any(|sender| sender != self.by) {
+            entry.insert("senders".into(), json!(senders));
         }
         let segments = Segments {
             all: segments,
@@ -716,34 +792,38 @@ impl Control<'_> {
 /// Applies the changes that other systems sent, one revision for each list. A list that does not
 /// accept them any more keeps its members, which the audit log records as failed.
 pub fn run_waiting(db: &mut Connection, now: u64) -> Outcome<()> {
-    let due: Vec<(String, String, String, String)> = {
+    let due: Vec<(String, String, String)> = {
         let mut statement = db.prepare_cached(
-            "SELECT project, environment, segment, by FROM waiting WHERE id IN (
-               SELECT MAX(id) FROM waiting GROUP BY project, environment, segment
-               HAVING MAX(at_ms) <= ?1 OR MIN(at_ms) <= ?2)",
+            "SELECT project, environment, segment FROM waiting
+             GROUP BY project, environment, segment
+             HAVING MAX(at_ms) <= ?1 OR MIN(at_ms) <= ?2",
         )?;
         let rows = statement.query_map(
             params![
                 now.saturating_sub(PAUSE) as i64,
                 now.saturating_sub(LONGEST) as i64
             ],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?;
         rows.collect::<Result<_, _>>()?
     };
-    for (project, environment, name, by) in due {
+    for (project, environment, name) in due {
         let mut tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let scope = Scope {
             project,
             environment,
             tenant: None,
         };
-        let changes = Control {
+        let waiting = Control {
             db: &tx,
-            by: &by,
+            by: "",
             now,
         }
         .take_waiting(&scope, &name)?;
+        let Some(by) = waiting.last.clone() else {
+            tx.commit()?;
+            continue;
+        };
         // A refusal can come after something was written.
         let part = tx.savepoint()?;
         let control = Control {
@@ -753,28 +833,17 @@ pub fn run_waiting(db: &mut Connection, now: u64) -> Outcome<()> {
         };
         let outcome = control
             .changeable(&scope, &name)
-            .and_then(|_| control.write_members(&scope, &name, changes));
+            .and_then(|_| control.write_members(&scope, &name, waiting));
         match outcome {
             Ok(_) => part.commit()?,
             Err(Failure::Refused(code, _)) => {
                 part.finish()?;
-                let mut entry = entry("segment.members", "sync");
-                entry.insert("outcome".into(), "failed".into());
-                entry.insert("segment".into(), name.into());
-                entry.insert("reason".into(), code.into());
                 let control = Control {
                     db: &tx,
                     by: &by,
                     now,
                 };
-                control.act(
-                    &scope,
-                    Step {
-                        entry,
-                        revision: None,
-                        draft: None,
-                    },
-                )?;
+                control.fail_members(&scope, &name, code)?;
             }
             Err(broken) => return Err(broken),
         }

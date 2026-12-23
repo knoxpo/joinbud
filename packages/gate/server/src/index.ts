@@ -91,7 +91,8 @@ export const serializeForHtml = (data: Projection | ConfigEnvelope): string =>
  * @param config - Accepted configuration.
  * @returns Configuration for a client's engine.
  * @throws {@link FeaturesError} when a client-resolved feature depends on one that is not,
- * because a client could then reach a different decision than the server.
+ * because a client could then reach a different decision than the server, or uses a segment that is
+ * a list, because everybody could read its members.
  */
 export function clientConfig<C extends ConfigEnvelope & { readonly features: object }>(
   manifest: FeatureManifest,
@@ -119,6 +120,12 @@ export function clientConfig<C extends ConfigEnvelope & { readonly features: obj
   );
   const { segments = {}, ...rest } = config as C & { readonly segments?: SegmentMap };
   const used = [...usedSegments(segments, Object.values(policies))].sort();
+  const list = used.find((name) => segments[name] && 'identity' in segments[name]);
+  if (list !== undefined)
+    throw new FeaturesError(
+      'invalid-config',
+      `A client-resolved feature uses the list "${list}", whose members would be public`,
+    );
   return {
     ...rest,
     schemaVersion: used.length ? 2 : 1,

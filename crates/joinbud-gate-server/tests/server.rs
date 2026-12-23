@@ -1353,6 +1353,9 @@ fn members_of_a_list_change_without_a_review() {
         json!([{ "segment": "beta", "count": 2, "added": 2, "removed": 0 }])
     );
     let context = json!({ "contexts": [{ "subjectId": "u1", "nowMs": 1 }, { "subjectId": "u3", "nowMs": 1 }] });
+    let proposed = format!("GET {DEVELOPMENT}/lists/{}", list["hash"].as_str().unwrap());
+    let proposed = gate.done(&admin, &proposed, json!({}));
+    assert_eq!(proposed["members"], json!(["u1", "u2"]));
     let changes = gate.done(&admin, &format!("POST {at}/simulate"), context);
     assert_eq!(changes.as_array().unwrap().len(), 1);
     let (status, answer) = gate.publish(&admin, DEVELOPMENT, &draft, 0);
@@ -1570,6 +1573,39 @@ fn other_systems_send_members_with_a_key_that_can_do_nothing_else() {
     }
     let other = gate.refused(&sync, &format!("POST {at}/other"), json!({}));
     assert_eq!(other, "not-found");
+    let many: Vec<_> = (0..50_001)
+        .map(|i| json!({ "user_id": i.to_string() }))
+        .collect();
+    let many = json!({ "in_cohort": true, "users": many });
+    let call = format!("POST {at}/amplitude");
+    assert_eq!(gate.refused(&sync, &call, many), "too-large");
+
+    // Two systems can keep one list. What a revoked key sent before is not applied, also when
+    // another key sends something after it.
+    let second = gate.key(&admin, "segment-sync", "development");
+    let people = |id: &str| json!({ "in_cohort": true, "users": [{ "user_id": id }] });
+    gate.done(&sync, &call, people("a1"));
+    gate.done(&second, &call, people("a2"));
+    expect(&gate, json!(["a1", "a2", "s1", "s2"]));
+    let last = |gate: &Gate| {
+        let audit = gate.done(&admin, &format!("GET {DEVELOPMENT}/audit"), json!({}));
+        let entries = audit.as_array().unwrap();
+        entries[entries.len() - 2..].to_vec()
+    };
+    let both = &last(&gate)[1];
+    let by = both["actor"].as_str().unwrap();
+    let senders: Vec<_> = both["senders"].as_array().unwrap().iter().collect();
+    assert_eq!(senders.len(), 2);
+    let revoked = senders.iter().find(|one| **one != by).unwrap();
+    let id = revoked.as_str().unwrap().trim_start_matches("key:");
+    gate.done(&sync, &call, people("a3"));
+    gate.done(&second, &call, people("a4"));
+    gate.done(&admin, &format!("DELETE /admin/keys/{id}"), json!({}));
+    expect(&gate, json!(["a1", "a2", "a4", "s1", "s2"]));
+    let entries = last(&gate);
+    assert_eq!(entries[0]["reason"], "denied");
+    assert_eq!(entries[0]["actor"], **revoked);
+    assert_eq!(entries[1]["actor"], by);
     gate.verified(&admin, DEVELOPMENT);
 }
 
@@ -1734,5 +1770,33 @@ fn shared_segments_reach_every_environment_or_none() {
     let overview = gate.done(&admin, "GET /admin/overview", json!({}));
     let project = &overview["projects"][0];
     assert_eq!(project["sharedSegments"]["approvals"], 1);
+
+    // Shared segments need whatever the strictest environment does.
+    let set = |name: &str, body: Value| {
+        let call = format!("PUT /admin/projects/shop/environments/{name}");
+        gate.done(&admin, &call, body);
+    };
+    set("*", json!({ "approvals": 0 }));
+    let described = gate.draft(
+        &admin,
+        shared,
+        json!({ "features": {}, "segments": { "beta": { "identity": "subjectId", "description": "x" } }, "base": 1 }),
+    );
+    let (_, answer) = gate.publish(&admin, shared, &described, 2);
+    assert_eq!(answer["error"]["code"], "approval-required");
+    set(
+        "production",
+        json!({ "approvals": 1, "reviewedMembers": true }),
+    );
+    let add = json!({ "add": ["u2"] });
+    assert_eq!(
+        gate.refused(&sync, &members(shared), add),
+        "approval-required"
+    );
+    let overview = gate.done(&admin, "GET /admin/overview", json!({}));
+    assert_eq!(
+        overview["projects"][0]["sharedSegments"],
+        json!({ "name": "*", "approvals": 1, "reviewedMembers": true })
+    );
     assert_eq!(project["environments"].as_array().unwrap().len(), 2);
 }

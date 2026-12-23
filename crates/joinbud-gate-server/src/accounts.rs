@@ -587,8 +587,10 @@ fn overview(db: &Connection, user: &str) -> Outcome {
         &[&user, &admin],
     )? {
         let mut statement = db.prepare_cached(
-            "SELECT name, approvals, reviewed_members FROM environments WHERE project = ?1
-             ORDER BY rowid",
+            // Shared segments need what the strictest environment does.
+            "SELECT name, iif(name = '*', MAX(approvals) OVER (), approvals),
+               iif(name = '*', MAX(reviewed_members) OVER (), reviewed_members)
+             FROM environments WHERE project = ?1 ORDER BY rowid",
         )?;
         let environments = statement
             .query_map([&project], |row| {

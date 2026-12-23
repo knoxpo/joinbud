@@ -22,7 +22,7 @@ Applications with a version of `@joinbud/gate` from before segments refuse a con
 
 An administrator chooses on the page **Settings** of the project. The choice is final once the project has a segment.
 
-Shared segments have reviews, a history and an audit log of their own, and at first need one approval. If one environment cannot use a change, for example because one of its features still needs a segment that you remove, the server publishes nothing and says which environment it is. Open change requests of the environments stay valid. In the [HTTP interface](http.md), shared segments are the environment `*`.
+Shared segments have reviews, a history and an audit log of their own. They need at least as many approvals as the strictest environment, because they reach all of them. Their members need a review as soon as one environment asks for that. If one environment cannot use a change, for example because one of its features still needs a segment that you remove, the server publishes nothing and says which environment it is. Open change requests of the environments stay valid. In the [HTTP interface](http.md), shared segments are the environment `*`.
 
 ## Rules and lists
 
@@ -58,7 +58,8 @@ https://gate.example.com/api/projects/shop/environments/production/segments/beta
 
 - The ids must be the ones your application passes as `subjectId`. For Amplitude that is `user_id`, for Mixpanel `mixpanel_distinct_id`, and for Twilio Segment `userId`.
 - The server collects these changes and applies them together, 10 seconds after the last one and at most 5 minutes after the first. So a tool that sends one request for each person does not make thousands of revisions.
-- If a list was removed or needs reviews by then, nothing changes, and the audit log says that it failed.
+- If a list was removed or needs reviews by then, nothing changes, and the audit log says that it failed. The same happens to what a key sent before you revoked it.
+- Up to 50,000 ids fit in one request, and 64 MiB of changes can wait for an environment.
 
 For any other tool or your own code, send ids to `…/members`:
 
