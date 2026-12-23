@@ -3,8 +3,7 @@
   "compilerOptions": {
     "types": ["bun"],
     "declaration": false,
-    "declarationMap": false,
-    "rewriteRelativeImportExtensions": false
+    "declarationMap": false
   },
   "include": ["src/cli.ts"]
 }
