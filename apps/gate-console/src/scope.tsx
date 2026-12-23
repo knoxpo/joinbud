@@ -47,7 +47,7 @@ export function scopeHref(
 }
 
 /** Not found is an answer, and not a failure. */
-const orNothing = (error: unknown) => {
+export const orNothing = (error: unknown) => {
   if (error instanceof AdminError && error.code === 'not-found') return undefined;
   throw error;
 };

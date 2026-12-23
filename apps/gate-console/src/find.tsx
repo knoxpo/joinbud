@@ -46,7 +46,9 @@ function useTargets({ project, environment, tenant }: Place): readonly Target[] 
           scopeHref({ project: name, environment: one.name }),
         ],
       ),
-      ['Definitions', `Project ${name}`, projectHref(name, '/definitions')],
+      ...['Definitions', 'Environments', 'Tenants'].map(
+        (page): Target => [page, `Project ${name}`, projectHref(name, `/${page.toLowerCase()}`)],
+      ),
     ]),
     ['Projects', 'Page', '/'],
     ...(admin

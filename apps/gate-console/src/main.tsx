@@ -20,8 +20,9 @@ import { Features } from './features.tsx';
 import { Audit, History } from './history.tsx';
 import { Problem } from './kit.tsx';
 import { provideNavigation } from './navigate.ts';
+import { ProjectPage, TenantPage } from './overview.tsx';
 import { Journal, Keys, People } from './people.tsx';
-import { DefinitionPage, Definitions, Home, ProjectPage } from './project.tsx';
+import { DefinitionPage, Definitions, Environments, Home, Tenants } from './project.tsx';
 import { Scoped, scoped } from './scope.tsx';
 import { Shell } from './shell.tsx';
 
@@ -39,6 +40,9 @@ const routes = defineRoutes([
       { id: 'journal', path: 'journal', component: Journal },
       { id: 'account', path: 'account', component: Account },
       { id: 'project', path: 'p/:project', component: ProjectPage },
+      { id: 'environments', path: 'p/:project/environments', component: Environments },
+      { id: 'tenants', path: 'p/:project/tenants', component: Tenants },
+      { id: 'tenant', path: 'p/:project/tenants/:tenant', component: TenantPage },
       { id: 'definitions', path: 'p/:project/definitions', component: Definitions },
       { id: 'definition', path: 'p/:project/definitions/:feature', component: DefinitionPage },
       {

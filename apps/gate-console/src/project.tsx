@@ -29,7 +29,7 @@ import {
   RowIcon,
   Section,
 } from '@joinbud/ui/page';
-import { FolderIcon, LayersIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { Building2Icon, FolderIcon, LayersIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { type Loaded, Projects, Session, useLoad } from './api.ts';
 import { own, stages } from './feature.tsx';
@@ -50,14 +50,14 @@ import {
 } from './kit.tsx';
 import { navigate } from './navigate.ts';
 import { InputError, readJson, readTime, readValue, timeText, valueText } from './policy.ts';
-import { scopeHref } from './scope.tsx';
+import { projectHref, scopeHref } from './scope.tsx';
 
 const text = () => field<string>();
 /** An entry with its actions on the other side. */
 const row = 'flex-row flex-wrap items-center justify-between gap-3';
 const at = (project: string, path = '') => `/p/${encodeURIComponent(project)}${path && `/${path}`}`;
 
-function useProjects() {
+export function useProjects() {
   const projects = useInject(Projects);
   const value = useSignalValue(projects.value);
   const failed = useSignalValue(projects.status) === 'error';
@@ -264,105 +264,141 @@ function NewTenant({ project, reload }: { project: string; reload: () => Promise
   );
 }
 
-export function ProjectPage() {
-  const session = useInject(Session);
-  const admin = useSignalValue(session.user)?.admin;
+/** The project of the address, for the pages that list its parts. */
+function useProject() {
   const name = useRoute().match.params.project ?? '';
   const loaded = useProjects();
-  const project = loaded.value?.projects.find((one) => one.name === name);
+  const admin = useSignalValue(useInject(Session).user)?.admin;
+  return { name, loaded, admin, project: loaded.value?.projects.find((one) => one.name === name) };
+}
+const noProject = <p>This project does not exist, or you have no role in it.</p>;
+
+export function Environments() {
+  const session = useInject(Session);
+  const { name, loaded, admin, project } = useProject();
   return (
     <>
-      <PageHeader>{name}</PageHeader>
+      <PageHeader
+        description="Each environment has its own rules, reviews and history."
+        actions={
+          admin &&
+          project && (
+            <Create label="Add environment" tone="default" compact>
+              <NewEnvironment project={name} reload={loaded.reload} />
+            </Create>
+          )
+        }
+      >
+        Environments
+      </PageHeader>
       <Show loaded={loaded}>
         {() =>
           !project ? (
-            <p>This project does not exist, or you have no role in it.</p>
+            noProject
           ) : (
-            <>
-              <Section
-                title="Environments"
-                flush
-                actions={
-                  admin && (
-                    <Create label="Add environment">
-                      <NewEnvironment project={name} reload={loaded.reload} />
-                    </Create>
-                  )
-                }
-              >
-                <List aria-label="Environments">
-                  {project.environments.map(({ name: environment, approvals }) => (
-                    <ListItem key={environment} className={row}>
-                      <RowIcon>
-                        <LayersIcon />
-                      </RowIcon>
-                      <div className="min-w-0 flex-1">
-                        <RouterLink
-                          className={nameLink}
-                          href={scopeHref({ project: name, environment })}
-                        >
-                          {environment}
-                        </RouterLink>
-                        <Muted>
-                          {approvals === 0
-                            ? 'Authors publish alone'
-                            : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`}
-                        </Muted>
-                      </div>
-                      {admin && (
-                        <Ask
-                          label={`Change ${environment}`}
-                          title={`Approvals in ${environment}`}
-                          reason={null}
-                          tone="outline"
-                          extra={
-                            <LabelledField id="approvals" label="Approvals before publishing">
-                              <Input
-                                id="approvals"
-                                name="approvals"
-                                type="number"
-                                min={0}
-                                max={20}
-                                required
-                                defaultValue={approvals}
-                              />
-                            </LabelledField>
-                          }
-                          act={async (_, data) => {
-                            const count = readApprovals(String(data.get('approvals')), []);
-                            const path = `/admin/projects/${encodeURIComponent(name)}/environments/${encodeURIComponent(environment)}`;
-                            await session.send('PUT', path, { approvals: count });
-                            await loaded.reload();
-                          }}
-                        >
-                          <p>With 0, everybody who may publish can do so without a review.</p>
-                        </Ask>
-                      )}
-                    </ListItem>
-                  ))}
-                </List>
-              </Section>
-              <Section
-                title="Tenants"
-                hint="A tenant can have its own rules for features that allow it."
-                actions={
-                  admin && (
-                    <Create label="Add tenant">
-                      <NewTenant project={name} reload={loaded.reload} />
-                    </Create>
-                  )
-                }
-              >
-                {project.tenants.length === 0 && <Muted>No tenants.</Muted>}
-                <ul className="flex flex-wrap gap-2 empty:hidden" aria-label="Tenants">
-                  {project.tenants.map((tenant) => (
-                    <li key={tenant}>
-                      <Badge variant="secondary">{tenant}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            </>
+            <Card className="py-0" data-flush>
+              <List aria-label="Environments">
+                {project.environments.map(({ name: environment, approvals }) => (
+                  <ListItem key={environment} className={row}>
+                    <RowIcon>
+                      <LayersIcon />
+                    </RowIcon>
+                    <div className="min-w-0 flex-1">
+                      <RouterLink
+                        className={nameLink}
+                        href={scopeHref({ project: name, environment })}
+                      >
+                        {environment}
+                      </RouterLink>
+                      <Muted>
+                        {approvals === 0
+                          ? 'Authors publish alone'
+                          : `${approvals} ${approvals === 1 ? 'approval' : 'approvals'} before publishing`}
+                      </Muted>
+                    </div>
+                    {admin && (
+                      <Ask
+                        label={`Change ${environment}`}
+                        title={`Approvals in ${environment}`}
+                        reason={null}
+                        tone="outline"
+                        extra={
+                          <LabelledField id="approvals" label="Approvals before publishing">
+                            <Input
+                              id="approvals"
+                              name="approvals"
+                              type="number"
+                              min={0}
+                              max={20}
+                              required
+                              defaultValue={approvals}
+                            />
+                          </LabelledField>
+                        }
+                        act={async (_, data) => {
+                          const count = readApprovals(String(data.get('approvals')), []);
+                          const path = `/admin/projects/${encodeURIComponent(name)}/environments/${encodeURIComponent(environment)}`;
+                          await session.send('PUT', path, { approvals: count });
+                          await loaded.reload();
+                        }}
+                      >
+                        <p>With 0, everybody who may publish can do so without a review.</p>
+                      </Ask>
+                    )}
+                  </ListItem>
+                ))}
+              </List>
+            </Card>
+          )
+        }
+      </Show>
+    </>
+  );
+}
+
+export function Tenants() {
+  const { name, loaded, admin, project } = useProject();
+  return (
+    <>
+      <PageHeader
+        description="A tenant can have its own rules for features that allow it."
+        actions={
+          admin &&
+          project && (
+            <Create label="Add tenant" tone="default" compact>
+              <NewTenant project={name} reload={loaded.reload} />
+            </Create>
+          )
+        }
+      >
+        Tenants
+      </PageHeader>
+      <Show loaded={loaded}>
+        {() =>
+          !project ? (
+            noProject
+          ) : project.tenants.length === 0 ? (
+            <Nothing icon={<Building2Icon />} title="No tenants">
+              Add the customers or organizations that your application separates, if it has any.
+            </Nothing>
+          ) : (
+            <Card className="py-0" data-flush>
+              <List aria-label="Tenants">
+                {project.tenants.map((tenant) => (
+                  <ListItem key={tenant} className={row}>
+                    <RowIcon>
+                      <Building2Icon />
+                    </RowIcon>
+                    <RouterLink
+                      className={`${nameLink} min-w-0 flex-1`}
+                      href={projectHref(name, `/tenants/${encodeURIComponent(tenant)}`)}
+                    >
+                      {tenant}
+                    </RouterLink>
+                  </ListItem>
+                ))}
+              </List>
+            </Card>
           )
         }
       </Show>

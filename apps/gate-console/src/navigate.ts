@@ -22,12 +22,12 @@ export function usePlace() {
     () => navigation?.current(),
   );
   const match = snapshot?.plan.matches.at(-1);
-  const { project, environment, feature, draft } = (match?.params ?? {}) as Readonly<
+  const { project, environment, feature, draft, tenant } = (match?.params ?? {}) as Readonly<
     Record<string, string | undefined>
   >;
   return {
     page: String(match?.route.id ?? ''),
     ...{ project, environment, feature, draft },
-    tenant: match?.queryParamMap.get('tenant') ?? undefined,
+    tenant: tenant ?? match?.queryParamMap.get('tenant') ?? undefined,
   };
 }

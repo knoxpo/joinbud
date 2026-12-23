@@ -26,6 +26,8 @@ import {
 } from '@joinbud/ui/sidebar';
 import {
   BracesIcon,
+  Building2Icon,
+  ChartColumnIcon,
   ChevronLeftIcon,
   FilePenIcon,
   HistoryIcon,
@@ -94,42 +96,57 @@ function EnvironmentLinks({ place }: { place: Place }) {
   );
 }
 
-function ProjectLinks({ project, place }: { project: string; place: Place }) {
-  const overview = useSignalValue(useInject(Projects).value);
-  const environments = overview?.projects.find(({ name }) => name === project)?.environments ?? [];
+function ProjectLinks({ project, page }: { project: string; page: string }) {
+  const href = (path: string) => projectHref(project, path);
   return (
-    <>
-      <SidebarMenu>
-        <Item href={projectHref(project)} icon={<LayoutGridIcon />}>
-          Overview
-        </Item>
-        <Item
-          href={projectHref(project, '/definitions')}
-          icon={<BracesIcon />}
-          within={place.page === 'definition'}
-        >
-          Definitions
-        </Item>
-      </SidebarMenu>
-      <SidebarGroup label="Environments">
-        {environments.map(({ name }) => (
-          <Item key={name} href={scopeHref({ project, environment: name })} icon={<LayersIcon />}>
-            {name}
-          </Item>
-        ))}
-      </SidebarGroup>
-    </>
+    <SidebarMenu>
+      <Item href={href('')} icon={<ChartColumnIcon />}>
+        Overview
+      </Item>
+      <Item href={href('/definitions')} icon={<BracesIcon />} within={page === 'definition'}>
+        Definitions
+      </Item>
+      <Item href={href('/environments')} icon={<LayersIcon />}>
+        Environments
+      </Item>
+      <Item href={href('/tenants')} icon={<Building2Icon />} within={page === 'tenant'}>
+        Tenants
+      </Item>
+    </SidebarMenu>
   );
 }
 
-/** Leads one level up: from an environment to its project, which lists the environments, and from
- * a project to all of them. */
-function Back({ place: { project = '', environment } }: { place: Place }) {
+/** The page above this one, and its name. */
+function above({ page, project = '', environment, tenant }: Place): [href: string, name: string] {
+  const tenants = projectHref(project, '/tenants');
+  if (environment !== undefined) {
+    const scope = { project, environment, tenant };
+    if (page === 'feature') return [scopeHref(scope), 'features'];
+    if (page === 'draft') return [scopeHref(scope, 'drafts'), 'drafts'];
+    return listOf(project, tenant);
+  }
+  if (page === 'definition') return [projectHref(project, '/definitions'), 'definitions'];
+  if (page === 'tenant') return [tenants, 'tenants'];
+  return project && page !== 'project' ? [projectHref(project), project] : ['/', 'all projects'];
+}
+
+/** Where the environments are listed, of a project or of a tenant. */
+const listOf = (project: string, tenant: string | undefined): [href: string, name: string] =>
+  tenant === undefined
+    ? [projectHref(project, '/environments'), 'environments']
+    : [projectHref(project, `/tenants/${encodeURIComponent(tenant)}`), tenant];
+
+/** Leads one level up: from an environment to the list it is in, and from a project to all. */
+function Back({ place: { project = '', environment, tenant } }: { place: Place }) {
   const [href, name] =
-    environment === undefined ? ['/', 'all projects'] : [projectHref(project), project];
+    environment === undefined ? (['/', 'all projects'] as const) : listOf(project, tenant);
   return (
     <SidebarBack link={<RouterLink href={href} aria-label={`Back to ${name}`} />}>
-      {environment ?? project}
+      {environment === undefined
+        ? project
+        : tenant === undefined
+          ? environment
+          : `${tenant} in ${environment}`}
     </SidebarBack>
   );
 }
@@ -140,7 +157,7 @@ function Navigation({ place }: { place: Place }) {
   return (
     <>
       <SidebarHeader>
-        <RouterLink href="/" className="flex items-center gap-2 font-medium">
+        <RouterLink href="/" className="flex items-center gap-2 font-semibold tracking-tight">
           <Mark /> JoinBud Gate
         </RouterLink>
       </SidebarHeader>
@@ -166,7 +183,7 @@ function Navigation({ place }: { place: Place }) {
         ) : place.environment !== undefined ? (
           <EnvironmentLinks place={place} />
         ) : (
-          <ProjectLinks project={place.project} place={place} />
+          <ProjectLinks project={place.project} page={place.page} />
         )}
         {user?.admin && (
           <SidebarGroup label="Server">
@@ -196,6 +213,9 @@ const names: Readonly<Record<string, string>> = {
   journal: 'Journal',
   account: 'Account settings',
   project: 'Overview',
+  environments: 'Environments',
+  tenants: 'Tenants',
+  tenant: 'Tenants',
   definitions: 'Definitions',
   definition: 'Definitions',
   features: 'Features',
@@ -208,13 +228,10 @@ const names: Readonly<Record<string, string>> = {
 
 /** The name of the page, after the list it is from. */
 function Trail({ place }: { place: Place }) {
-  const { page, project = '', environment = '', tenant, feature, draft } = place;
+  const { page, tenant, feature, draft } = place;
   const name = names[page];
-  const one = feature ?? draft?.slice(0, 8);
-  const list =
-    page === 'definition'
-      ? projectHref(project, '/definitions')
-      : scopeHref({ project, environment, tenant }, page === 'draft' ? 'drafts' : '');
+  const one = feature ?? draft?.slice(0, 8) ?? (page === 'tenant' ? tenant : undefined);
+  const [list] = above(place);
   return (
     <Breadcrumb className={`min-w-0 justify-self-center ${page === 'home' ? 'max-sm:hidden' : ''}`}>
       <BreadcrumbList className="flex-nowrap">
@@ -288,23 +305,16 @@ function Switchers({ place, className }: { place: Place; className?: string }) {
   );
 }
 
-/** The page above this one, where the arrow of a phone leads. */
-function above({ page, project = '', environment = '', tenant }: Place): string {
-  if (page === 'feature') return scopeHref({ project, environment, tenant });
-  if (page === 'draft') return scopeHref({ project, environment, tenant }, 'drafts');
-  if (page === 'definition') return projectHref(project, '/definitions');
-  return project && page !== 'project' ? projectHref(project) : '/';
-}
-
 function Bar({ place }: { place: Place }) {
   const home = place.page === 'home';
+  const [up, upName] = above(place);
   return (
     <header className="sticky top-0 z-10 grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background px-3 sm:max-lg:grid-cols-[auto_1fr_auto] lg:px-4">
       <div className="flex min-w-0 items-center gap-1">
         {!home && (
           <RouterLink
-            href={above(place)}
-            aria-label="Back"
+            href={up}
+            aria-label={`Back to ${upName}`}
             className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} size-9 sm:hidden`}
           >
             <ChevronLeftIcon />

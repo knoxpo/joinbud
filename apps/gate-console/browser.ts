@@ -199,15 +199,18 @@ try {
   await ann.getByLabel('Name', { exact: true }).fill('shop');
   await button(ann, 'Create project').click();
   await title(ann, 'shop');
+  await ann.getByText('No use was counted in this period.').waitFor();
+  await link(ann, 'Environments').click();
+  await title(ann, 'Environments');
+  await main(ann).getByRole('link', { name: 'production' }).waitFor();
+  await look(ann, 'environments');
+  await link(ann, 'Tenants').click();
+  await main(ann).getByText('No tenants').waitFor();
   const tenant = await panel(ann, 'Add tenant');
   await tenant.getByRole('textbox', { name: 'Tenant' }).fill('acme');
   await tenant.getByRole('button', { name: 'Add tenant' }).click();
   await tenant.waitFor({ state: 'detached' });
-  await main(ann)
-    .getByRole('listitem')
-    .filter({ hasText: /^acme$/ })
-    .waitFor();
-  await look(ann, 'project');
+  await main(ann).getByRole('link', { name: 'acme' }).waitFor();
   await link(ann, 'Definitions').click();
   const attribute = await panel(ann, 'Add attribute');
   await attribute.getByLabel('Name', { exact: true }).fill('plan');
@@ -387,8 +390,13 @@ try {
   await look(ann, 'tenant-draft');
 
   // Definitions from code, and two drafts at the same time, where nobody has to approve.
-  await sidebar(ann).getByRole('link', { name: 'Back to shop' }).click();
-  await title(ann, 'shop');
+  await sidebar(ann).getByRole('link', { name: 'Back to acme' }).click();
+  await title(ann, 'acme');
+  await main(ann).getByText('The rules of the project apply, 1 open draft').waitFor();
+  await look(ann, 'tenant');
+  await main(ann).getByRole('link', { name: 'production' }).click();
+  await title(ann, 'Features in acme');
+  await sidebar(ann).getByRole('link', { name: 'Back to acme' }).click();
   await sidebar(ann).getByRole('link', { name: 'Definitions' }).click();
   const definitions = JSON.parse(
     await ann.getByRole('textbox', { name: 'Definitions', exact: true }).inputValue(),
@@ -435,6 +443,36 @@ try {
   await ann.reload();
   await main(ann).getByText('Everyone: on').nth(1).waitFor();
 
+  // Another origin counts uses with its key, and the overview shows them.
+  await shop.evaluate(
+    async ([config, key]) => {
+      const { status } = await fetch((config ?? '').replace('client-config', 'usage'), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ uses: { 'checkout.express': 1234 } }),
+      });
+      if (status !== 204) throw new Error(`usage: ${status}`);
+    },
+    [url, key],
+  );
+  await sidebar(ann).getByRole('link', { name: 'Back to environments' }).click();
+  await title(ann, 'Environments');
+  await sidebar(ann).getByRole('link', { name: 'Overview' }).click();
+  await ann.getByRole('heading', { name: '1,234 uses' }).waitFor();
+  await ann.getByText('Not used: search.new').waitFor();
+  const day = ann.getByRole('slider', { name: 'Uses by day' });
+  assert.match((await day.getAttribute('aria-valuetext')) ?? '', /: 1,234 uses$/);
+  await day.press('ArrowLeft');
+  assert.match((await day.getAttribute('aria-valuetext')) ?? '', /: 0 uses$/);
+  await ann
+    .getByRole('list', { name: 'Rollout by environment' })
+    .getByText('On for everyone 2')
+    .waitFor();
+  await look(ann, 'overview');
+  await choose(ann, 'Environment', 'development', main(ann));
+  await ann.getByText('No use was counted in this period.').waitFor();
+  await scopePage(ann, 'development');
+
   // The logs.
   await choose(ann, 'Switch environment', 'production');
   await title(ann, 'Features in production');
@@ -475,20 +513,23 @@ try {
   await button(ann, 'Menu').click();
   await snap(ann, 'menu-tablet');
   // Back goes up one level at a time, and the menu stays open to show it. The keyboard stays there.
-  await link(ann, 'Back to shop').press('Enter');
-  await sidebar(ann).getByRole('link', { name: 'development' }).waitFor();
+  await link(ann, 'Back to environments').press('Enter');
+  await sidebar(ann).getByRole('link', { name: 'Tenants' }).waitFor();
   assert.equal(
     await ann.evaluate(() => document.activeElement?.getAttribute('aria-label')),
     'Back to all projects',
   );
   await snap(ann, 'menu-project');
-  await sidebar(ann).getByRole('link', { name: 'development' }).click();
+  await sidebar(ann).getByRole('link', { name: 'Environments' }).click();
+  await main(ann).getByRole('link', { name: 'development' }).click();
   await title(ann, 'Features in development');
   await ann.setViewportSize({ width: 375, height: 812 });
-  await link(ann, 'Back').click();
+  await link(ann, 'Back to environments').click();
+  await title(ann, 'Environments');
+  await link(ann, 'Back to shop').click();
   await title(ann, 'shop');
   await button(ann, 'Menu').click();
-  await link(ann, 'Back to all projects').click();
+  await ann.getByRole('dialog').getByRole('link', { name: 'Back to all projects' }).click();
   await sidebar(ann).getByRole('link', { name: 'Projects' }).waitFor();
   await ann.keyboard.press('Escape');
   await title(ann, 'Projects');
