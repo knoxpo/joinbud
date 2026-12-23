@@ -1,0 +1,348 @@
+//! The database: one SQLite file. Everything one request writes is one transaction.
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde_json::Value;
+use std::path::Path;
+
+/// Raised by one with every change of the tables below.
+const VERSION: i64 = 1;
+
+/// An absent tenant is stored as empty text, which is no valid name.
+const TABLES: &str = "
+CREATE TABLE audit (
+  project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
+  seq INTEGER NOT NULL, body TEXT NOT NULL,
+  PRIMARY KEY (project, environment, tenant, seq)) STRICT;
+CREATE TABLE revisions (
+  project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
+  revision INTEGER NOT NULL, body TEXT NOT NULL,
+  PRIMARY KEY (project, environment, tenant, revision)) STRICT;
+CREATE TABLE drafts (
+  position INTEGER PRIMARY KEY,
+  project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
+  id TEXT NOT NULL, status TEXT NOT NULL, due_ms INTEGER, body TEXT NOT NULL,
+  UNIQUE (project, environment, tenant, id)) STRICT;
+CREATE INDEX due ON drafts (due_ms) WHERE status = 'open' AND due_ms IS NOT NULL;
+CREATE TABLE reports (
+  project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
+  client TEXT NOT NULL, at_ms INTEGER NOT NULL, body TEXT NOT NULL,
+  PRIMARY KEY (project, environment, tenant, client)) STRICT;
+CREATE TABLE projects (name TEXT PRIMARY KEY, manifest TEXT NOT NULL) STRICT;
+CREATE TABLE environments (
+  project TEXT NOT NULL REFERENCES projects, name TEXT NOT NULL,
+  approvals INTEGER NOT NULL CHECK (approvals >= 0),
+  PRIMARY KEY (project, name)) STRICT;
+CREATE TABLE tenants (
+  project TEXT NOT NULL REFERENCES projects, name TEXT NOT NULL,
+  PRIMARY KEY (project, name)) STRICT;
+CREATE TABLE users (
+  name TEXT PRIMARY KEY, password TEXT, admin INTEGER NOT NULL,
+  disabled INTEGER NOT NULL DEFAULT 0) STRICT;
+CREATE TABLE sessions (
+  hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users,
+  created_ms INTEGER NOT NULL, seen_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE links (
+  hash TEXT PRIMARY KEY, user TEXT UNIQUE REFERENCES users, expires_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE keys (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE,
+  created_by TEXT NOT NULL, created_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE grants (
+  subject TEXT NOT NULL, project TEXT NOT NULL REFERENCES projects,
+  environment TEXT NOT NULL, tenant TEXT NOT NULL, role TEXT NOT NULL,
+  PRIMARY KEY (subject, project, environment, tenant, role)) STRICT;
+CREATE TABLE journal (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL,
+  actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL) STRICT;
+";
+
+/// Why a request had no effect.
+#[derive(Debug)]
+pub enum Failure {
+    /// Refused, with a stable code and the problems found in policies.
+    Refused(&'static str, Vec<Value>),
+    /// Something is wrong with the server. The text is for its log, not for the caller.
+    Broken(String),
+}
+
+impl From<rusqlite::Error> for Failure {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Broken(error.to_string())
+    }
+}
+
+pub fn refuse<T>(code: &'static str) -> Result<T, Failure> {
+    Err(Failure::Refused(code, Vec::new()))
+}
+
+/// What a stream of revisions belongs to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Scope {
+    pub project: String,
+    pub environment: String,
+    pub tenant: Option<String>,
+}
+
+impl Scope {
+    fn tenant(&self) -> &str {
+        self.tenant.as_deref().unwrap_or_default()
+    }
+
+    pub fn to_json(&self) -> Value {
+        let mut scope =
+            serde_json::json!({ "project": self.project, "environment": self.environment });
+        if let Some(tenant) = &self.tenant {
+            scope["tenantId"] = tenant.as_str().into();
+        }
+        scope
+    }
+}
+
+/// Opens the database, and creates it when it does not exist.
+pub fn open(path: &Path) -> Result<Connection, Failure> {
+    // The file holds sessions and targeting rules, so nobody else on the machine may read it.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut options = std::fs::OpenOptions::new();
+        options
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(path)
+            .map_err(|error| Failure::Broken(format!("{}: {error}", path.display())))?;
+    }
+    prepare(Connection::open(path)?)
+}
+
+/// Brings a connection to the current version of the tables.
+pub fn prepare(mut db: Connection) -> Result<Connection, Failure> {
+    db.busy_timeout(std::time::Duration::from_secs(5))?;
+    db.execute_batch(
+        "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;",
+    )?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    match tx.query_row("PRAGMA user_version", [], |row| row.get(0))? {
+        VERSION => {}
+        0 => {
+            tx.execute_batch(TABLES)?;
+            tx.pragma_update(None, "user_version", VERSION)?;
+        }
+        other => {
+            return Err(Failure::Broken(format!(
+                "the database has version {other}, and this program knows {VERSION}"
+            )));
+        }
+    }
+    tx.commit()?;
+    Ok(db)
+}
+
+/// Reads what [`text`] wrote.
+pub fn json(text: &str) -> Result<Value, Failure> {
+    joinbud_gate::parse_json(text).map_err(|error| Failure::Broken(format!("stored JSON: {error}")))
+}
+
+fn body(row: &Row<'_>) -> rusqlite::Result<String> {
+    row.get(0)
+}
+
+/// Whether text is stored for the largest number an `i64` holds, whatever a caller asks for.
+fn bound(number: u64) -> i64 {
+    i64::try_from(number).unwrap_or(i64::MAX)
+}
+
+/// The streams of one scope.
+pub struct Stream<'a> {
+    pub db: &'a Connection,
+    pub scope: &'a Scope,
+}
+
+impl Stream<'_> {
+    fn one(&self, sql: &str, extra: &dyn rusqlite::ToSql) -> Result<Option<Value>, Failure> {
+        let Scope {
+            project,
+            environment,
+            ..
+        } = self.scope;
+        let mut statement = self.db.prepare_cached(sql)?;
+        let found = statement
+            .query_row(
+                params![project, environment, self.scope.tenant(), extra],
+                body,
+            )
+            .optional()?;
+        found.as_deref().map(json).transpose()
+    }
+
+    fn many(&self, sql: &str, from: i64, limit: i64) -> Result<Vec<Value>, Failure> {
+        let Scope {
+            project,
+            environment,
+            ..
+        } = self.scope;
+        let mut statement = self.db.prepare_cached(sql)?;
+        let rows = statement.query_map(
+            params![project, environment, self.scope.tenant(), from, limit],
+            body,
+        )?;
+        rows.map(|row| json(&row?)).collect()
+    }
+
+    pub fn last(&self) -> Result<Option<Value>, Failure> {
+        self.one(
+            "SELECT body FROM audit WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND seq > ?4 ORDER BY seq DESC LIMIT 1",
+            &0,
+        )
+    }
+
+    /// Up to `limit` audit entries after `seq`, in order.
+    pub fn audit(&self, seq: u64, limit: i64) -> Result<Vec<Value>, Failure> {
+        self.many(
+            "SELECT body FROM audit WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND seq > ?4 ORDER BY seq LIMIT ?5",
+            bound(seq),
+            limit,
+        )
+    }
+
+    /// The newest revision.
+    pub fn newest(&self) -> Result<Option<Value>, Failure> {
+        Ok(self.revisions(u64::MAX, 1)?.pop())
+    }
+
+    pub fn revision(&self, number: u64) -> Result<Option<Value>, Failure> {
+        self.one(
+            "SELECT body FROM revisions WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND revision = ?4",
+            &bound(number),
+        )
+    }
+
+    /// Up to `limit` revisions older than `before`, newest first.
+    pub fn revisions(&self, before: u64, limit: i64) -> Result<Vec<Value>, Failure> {
+        self.many(
+            "SELECT body FROM revisions WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND revision < ?4 ORDER BY revision DESC LIMIT ?5",
+            bound(before),
+            limit,
+        )
+    }
+
+    pub fn draft(&self, id: &str) -> Result<Option<Value>, Failure> {
+        self.one(
+            "SELECT body FROM drafts WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND id = ?4",
+            &id,
+        )
+    }
+
+    /// Open drafts, oldest first.
+    pub fn drafts(&self) -> Result<Vec<Value>, Failure> {
+        self.many(
+            "SELECT body FROM drafts WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND status = 'open' AND position > ?4 ORDER BY position LIMIT ?5",
+            0,
+            -1,
+        )
+    }
+
+    /// Adds an audit entry with what changed. The caller's transaction makes this one step, and
+    /// the primary key refuses a second entry in the same position.
+    pub fn commit(
+        &self,
+        audit: &Value,
+        revision: Option<&Value>,
+        draft: Option<&Value>,
+    ) -> Result<(), Failure> {
+        let Scope {
+            project,
+            environment,
+            ..
+        } = self.scope;
+        let tenant = self.scope.tenant();
+        self.db.execute(
+            "INSERT INTO audit VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                project,
+                environment,
+                tenant,
+                audit["seq"].as_i64(),
+                audit.to_string()
+            ],
+        )?;
+        if let Some(revision) = revision {
+            let number = revision["revision"].as_i64();
+            self.db.execute(
+                "INSERT INTO revisions VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![project, environment, tenant, number, revision.to_string()],
+            )?;
+        }
+        if let Some(draft) = draft {
+            self.db.execute(
+                "INSERT INTO drafts (project, environment, tenant, id, status, due_ms, body)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 ON CONFLICT (project, environment, tenant, id)
+                 DO UPDATE SET status = ?5, due_ms = ?6, body = ?7",
+                params![
+                    project,
+                    environment,
+                    tenant,
+                    draft["id"].as_str(),
+                    draft["status"].as_str(),
+                    draft["schedule"]["atMs"].as_i64(),
+                    draft.to_string(),
+                ],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Keeps the newest report of each client, and those of 10,000 clients.
+    pub fn report(&self, report: &Value) -> Result<(), Failure> {
+        let Scope {
+            project,
+            environment,
+            ..
+        } = self.scope;
+        let tenant = self.scope.tenant();
+        let (client, at) = (report["client"].as_str(), report["atMs"].as_i64());
+        self.db.execute(
+            "INSERT OR REPLACE INTO reports VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![project, environment, tenant, client, at, report.to_string()],
+        )?;
+        self.db.execute(
+            "DELETE FROM reports WHERE rowid IN (
+               SELECT rowid FROM reports WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+               ORDER BY rowid DESC LIMIT -1 OFFSET 10000)",
+            params![project, environment, tenant],
+        )?;
+        Ok(())
+    }
+
+    pub fn reports(&self, since: i64) -> Result<Vec<Value>, Failure> {
+        self.many(
+            "SELECT body FROM reports WHERE project = ?1 AND environment = ?2 AND tenant = ?3
+             AND at_ms >= ?4 LIMIT ?5",
+            since,
+            -1,
+        )
+    }
+}
+
+/// Scopes and identifiers of the drafts that are due, earliest first.
+pub fn due(db: &Connection, now: u64) -> Result<Vec<(Scope, String)>, Failure> {
+    let mut statement = db.prepare_cached(
+        "SELECT project, environment, tenant, id FROM drafts
+         WHERE status = 'open' AND due_ms IS NOT NULL AND due_ms <= ?1 ORDER BY due_ms, position",
+    )?;
+    let rows = statement.query_map([bound(now)], |row| {
+        let tenant: String = row.get(2)?;
+        let scope = Scope {
+            project: row.get(0)?,
+            environment: row.get(1)?,
+            tenant: Some(tenant).filter(|name| !name.is_empty()),
+        };
+        Ok((scope, row.get(3)?))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}

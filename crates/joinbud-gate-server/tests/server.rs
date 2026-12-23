@@ -1,0 +1,787 @@
+//! Accounts, keys and requests, against the server without a network, and once with one.
+use joinbud_gate_server::accounts::{create_link, needs_setup, secret};
+use joinbud_gate_server::http::{Answer, Call, Origin, Server};
+use joinbud_gate_server::store::{open, prepare};
+use joinbud_gate_server::{control, handler::Request};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{IpAddr, TcpStream};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+const HERE: &str = "http://localhost:4680";
+const HOUR: u64 = 3_600_000;
+
+/// A server with a clock that tests can move.
+struct Gate {
+    server: Server,
+    now: AtomicU64,
+}
+
+/// Somebody with a session, a key or nothing.
+#[derive(Clone, Default)]
+struct Caller {
+    cookie: String,
+    key: Option<String>,
+}
+
+fn password() -> String {
+    // Different in each run, so that none can be mistaken for a real one.
+    secret().unwrap()[..20].into()
+}
+
+impl Gate {
+    fn with(db: Connection) -> Self {
+        let origin = Origin {
+            allowed: vec![HERE.into()],
+            trust_proxy: false,
+        };
+        Self {
+            server: Server::new(db, origin),
+            now: AtomicU64::new(1_000_000_000),
+        }
+    }
+
+    fn new() -> Self {
+        Self::with(prepare(Connection::open_in_memory().unwrap()).unwrap())
+    }
+
+    fn now(&self) -> u64 {
+        self.now.load(Ordering::Relaxed)
+    }
+
+    fn wait(&self, time: u64) {
+        self.now.fetch_add(time, Ordering::Relaxed);
+    }
+
+    fn send(
+        &self,
+        caller: &Caller,
+        call: &str,
+        body: &Value,
+        change: impl Fn(&mut Call<'_>),
+    ) -> Answer {
+        let (method, target) = call.split_once(' ').unwrap();
+        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+        let text = body.to_string();
+        let new_id = secret().unwrap();
+        let key = caller.key.as_ref().map(|key| format!("Bearer {key}"));
+        let mut call = Call {
+            request: Request {
+                now: self.now(),
+                new_id: &new_id,
+                method,
+                path,
+                query,
+                content_type: Some("application/json"),
+                body: text.as_bytes(),
+                ..Request::default()
+            },
+            address: IpAddr::from([127, 0, 0, 1]),
+            origin: Some(HERE),
+            authorization: key.as_deref(),
+            cookie: Some(&caller.cookie),
+        };
+        change(&mut call);
+        self.server.respond(&call)
+    }
+
+    fn ask(&self, caller: &Caller, call: &str, body: Value) -> (u16, Value) {
+        let reply = self.send(caller, call, &body, |_| {}).reply;
+        (reply.status, reply.body.unwrap_or_default())
+    }
+
+    /// Expects success.
+    fn done(&self, caller: &Caller, call: &str, body: Value) -> Value {
+        let (status, answer) = self.ask(caller, call, body);
+        assert!(status < 300, "{call}: {status} {answer}");
+        answer
+    }
+
+    /// Expects a refusal.
+    fn refused(&self, caller: &Caller, call: &str, body: Value) -> String {
+        let (status, answer) = self.ask(caller, call, body);
+        assert!(status >= 400, "{call}: {status} {answer}");
+        answer["error"]["code"].as_str().unwrap().into()
+    }
+
+    fn enter(&self, call: &str, body: Value) -> Caller {
+        let answer = self.send(&Caller::default(), call, &body, |_| {});
+        let session = answer
+            .session
+            .unwrap_or_else(|| panic!("{call}: {:?}", answer.reply));
+        Caller {
+            cookie: format!("other=1; joinbud-gate={session}"),
+            key: None,
+        }
+    }
+
+    /// The first administrator, with a project called shop.
+    fn admin(&self) -> Caller {
+        let link = create_link(&self.server.database(), None, self.now()).unwrap();
+        let code = link.strip_prefix("/setup#code=").unwrap();
+        let body = json!({ "code": code, "name": "Root", "password": password() });
+        let admin = self.enter("POST /link", body);
+        self.done(&admin, "POST /admin/projects", json!({ "name": "shop" }));
+        admin
+    }
+
+    fn user(&self, admin: &Caller, name: &str, role: &str, environment: &str) -> Caller {
+        let link = self.done(admin, "POST /admin/users", json!({ "name": name }));
+        let code = link["link"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("/join#code=")
+            .unwrap();
+        let caller = self.enter(
+            "POST /link",
+            json!({ "code": code, "password": password() }),
+        );
+        let role = json!({
+            "project": "shop", "environment": environment, "tenant": "", "role": role,
+        });
+        self.done(admin, &format!("POST /admin/users/{name}/roles"), role);
+        caller
+    }
+
+    fn define(&self, admin: &Caller, features: Value) -> (u16, Value) {
+        let call = "/admin/projects/shop/definitions";
+        let old = self.done(admin, &format!("GET {call}"), json!({}));
+        let definitions =
+            json!({ "schemaVersion": 1, "id": "default", "attributes": {}, "features": features });
+        let body = json!({ "digest": old["digest"], "definitions": definitions });
+        self.ask(admin, &format!("PUT {call}"), body)
+    }
+}
+
+fn flag() -> Value {
+    json!({ "kind": "boolean", "default": false, "safeDefault": false })
+}
+
+const DEVELOPMENT: &str = "/projects/shop/environments/development";
+const PRODUCTION: &str = "/projects/shop/environments/production";
+
+#[test]
+fn the_first_administrator_needs_the_link_and_it_works_once() {
+    let gate = Gate::new();
+    let nobody = Caller::default();
+    assert_eq!(
+        gate.done(&nobody, "GET /session", json!({})),
+        json!({ "user": null, "setup": true })
+    );
+    let link = create_link(&gate.server.database(), None, gate.now()).unwrap();
+    let body =
+        |code: &str, password: &str| json!({ "code": code, "name": "root", "password": password });
+    let code = link.strip_prefix("/setup#code=").unwrap();
+    let good = password();
+    assert_eq!(
+        gate.refused(&nobody, "POST /link", body("guess", &good)),
+        "invalid-link"
+    );
+    assert_eq!(
+        gate.refused(&nobody, "POST /link", body(code, "too short")),
+        "weak-password"
+    );
+    let root = gate.enter("POST /link", body(code, &good));
+    assert_eq!(
+        gate.done(&root, "GET /session", json!({}))["user"],
+        json!({ "name": "root", "admin": true })
+    );
+    assert_eq!(
+        gate.refused(&nobody, "POST /link", body(code, &good)),
+        "invalid-link"
+    );
+    // A second setup link would be of no use either.
+    let late = create_link(&gate.server.database(), None, gate.now()).unwrap();
+    let late = late.strip_prefix("/setup#code=").unwrap();
+    assert_eq!(
+        gate.refused(&nobody, "POST /link", body(late, &good)),
+        "invalid-link"
+    );
+}
+
+#[test]
+fn a_link_expires() {
+    let gate = Gate::new();
+    let link = create_link(&gate.server.database(), None, gate.now()).unwrap();
+    gate.wait(73 * HOUR);
+    let code = link.strip_prefix("/setup#code=").unwrap();
+    let body = json!({ "code": code, "name": "root", "password": password() });
+    assert_eq!(
+        gate.refused(&Caller::default(), "POST /link", body),
+        "invalid-link"
+    );
+}
+
+#[test]
+fn sessions_end() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.wait(11 * HOUR);
+    gate.done(&admin, "GET /admin/overview", json!({}));
+    gate.wait(11 * HOUR);
+    gate.done(&admin, "GET /admin/overview", json!({}));
+    gate.wait(13 * HOUR);
+    assert_eq!(
+        gate.refused(&admin, "GET /admin/overview", json!({})),
+        "unauthenticated"
+    );
+
+    // Activity does not extend one for ever.
+    let gate = Gate::new();
+    let admin = gate.admin();
+    for _ in 0..16 {
+        gate.wait(10 * HOUR);
+        gate.done(&admin, "GET /admin/overview", json!({}));
+    }
+    gate.wait(10 * HOUR);
+    assert_eq!(
+        gate.refused(&admin, "GET /admin/overview", json!({})),
+        "unauthenticated"
+    );
+
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.done(&admin, "DELETE /session", json!({}));
+    assert_eq!(
+        gate.refused(&admin, "GET /admin/overview", json!({})),
+        "unauthenticated"
+    );
+}
+
+#[test]
+fn another_page_cannot_act_for_somebody() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let body = json!({ "features": {} });
+    for call in [
+        &format!("POST {DEVELOPMENT}/drafts"),
+        "POST /session",
+        "DELETE /session",
+        "POST /admin/projects",
+    ] {
+        for origin in [
+            None,
+            Some("null"),
+            Some("https://evil.example"),
+            Some("http://localhost:4681"),
+        ] {
+            let answer = gate.send(&admin, call, &body, |call| call.origin = origin);
+            assert_eq!(answer.reply.status, 403, "{call} from {origin:?}");
+        }
+        // Forms can send this type without asking the server first.
+        if !call.starts_with("DELETE") {
+            let change = |call: &mut Call<'_>| call.request.content_type = Some("text/plain");
+            assert_eq!(
+                gate.send(&admin, call, &body, change).reply.status,
+                415,
+                "{call}"
+            );
+        }
+    }
+}
+
+#[test]
+fn failed_sign_ins_are_limited() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let good = password();
+    gate.done(&admin, "POST /admin/users", json!({ "name": "ann" }));
+    let link = gate.done(&admin, "POST /admin/users/ann/link", json!({}));
+    let code = link["link"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("/join#code=")
+        .unwrap();
+    gate.enter("POST /link", json!({ "code": code, "password": good }));
+    let body = |password: &str| json!({ "name": "Ann ", "password": password });
+    let nobody = Caller::default();
+    for _ in 0..5 {
+        assert_eq!(
+            gate.refused(&nobody, "POST /session", body("wrong")),
+            "wrong-password"
+        );
+    }
+    // Now not even the right one helps, from this address.
+    assert_eq!(
+        gate.refused(&nobody, "POST /session", body(&good)),
+        "too-many-attempts"
+    );
+    let elsewhere = |call: &mut Call<'_>| call.address = IpAddr::from([10, 0, 0, 1]);
+    assert_eq!(
+        gate.send(&nobody, "POST /session", &body(&good), elsewhere)
+            .reply
+            .status,
+        200
+    );
+    gate.wait(5 * 60_000);
+    gate.enter("POST /session", body(&good));
+    // An account that does not exist looks the same.
+    let unknown = json!({ "name": "nobody", "password": "wrong" });
+    assert_eq!(
+        gate.refused(&nobody, "POST /session", unknown),
+        "wrong-password"
+    );
+}
+
+#[test]
+fn a_new_password_ends_other_sessions() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let first = password();
+    gate.done(&admin, "POST /admin/users", json!({ "name": "ann" }));
+    let link = gate.done(&admin, "POST /admin/users/ann/link", json!({}));
+    let code = link["link"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("/join#code=")
+        .unwrap();
+    let one = gate.enter("POST /link", json!({ "code": code, "password": first }));
+    let two = gate.enter("POST /session", json!({ "name": "ann", "password": first }));
+    let next = password();
+    let wrong = json!({ "current": "wrong", "password": next });
+    assert_eq!(
+        gate.refused(&one, "POST /password", wrong),
+        "wrong-password"
+    );
+    gate.done(
+        &one,
+        "POST /password",
+        json!({ "current": first, "password": next }),
+    );
+    gate.done(&one, "GET /admin/overview", json!({}));
+    assert_eq!(
+        gate.refused(&two, "GET /admin/overview", json!({})),
+        "unauthenticated"
+    );
+    let old = json!({ "name": "ann", "password": first });
+    assert_eq!(
+        gate.refused(&Caller::default(), "POST /session", old),
+        "wrong-password"
+    );
+}
+
+#[test]
+fn only_administrators_manage_people() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let ann = gate.user(&admin, "ann", "organization-admin", "");
+    let role = json!({ "project": "shop", "environment": "", "tenant": "", "role": "viewer" });
+    for call in [
+        "GET /admin/users",
+        "GET /admin/keys",
+        "GET /admin/journal",
+        "POST /admin/users",
+        "POST /admin/projects",
+        "PUT /admin/projects/shop/environments/production",
+        "PUT /admin/users/ann",
+        "POST /admin/users/ann/roles",
+        "POST /admin/users/root/link",
+        "POST /admin/keys",
+    ] {
+        assert_eq!(gate.refused(&ann, call, role.clone()), "denied", "{call}");
+        assert_eq!(
+            gate.refused(&Caller::default(), call, role.clone()),
+            "unauthenticated"
+        );
+    }
+    let change = |admin: bool, disabled: bool| json!({ "admin": admin, "disabled": disabled });
+    assert_eq!(
+        gate.refused(&admin, "PUT /admin/users/root", change(false, false)),
+        "last-admin"
+    );
+    assert_eq!(
+        gate.refused(&admin, "PUT /admin/users/root", change(true, true)),
+        "last-admin"
+    );
+    // The refused change left nothing behind.
+    gate.done(&admin, "GET /admin/users", json!({}));
+    gate.done(&admin, "PUT /admin/users/ann", change(false, true));
+    assert_eq!(
+        gate.refused(&ann, "GET /admin/overview", json!({})),
+        "unauthenticated"
+    );
+    let journal = gate.done(&admin, "GET /admin/journal", json!({}));
+    assert_eq!(journal[0]["action"], "user.change");
+}
+
+#[test]
+fn a_disabled_person_publishes_nothing_later() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let ann = gate.user(&admin, "ann", "organization-admin", "");
+    let draft = gate.done(
+        &ann,
+        &format!("POST {DEVELOPMENT}/drafts"),
+        json!({ "features": {} }),
+    );
+    let id = draft["id"].as_str().unwrap();
+    let plan = json!({ "atMs": gate.now() + 1, "reason": "later" });
+    gate.done(
+        &ann,
+        &format!("POST {DEVELOPMENT}/drafts/{id}/schedule"),
+        plan,
+    );
+    gate.done(
+        &admin,
+        "PUT /admin/users/ann",
+        json!({ "admin": false, "disabled": true }),
+    );
+    gate.wait(HOUR);
+    assert_eq!(
+        control::run_due(&mut gate.server.database(), gate.now())
+            .unwrap()
+            .len(),
+        0
+    );
+    let draft = gate.done(&admin, &format!("GET {DEVELOPMENT}/drafts/{id}"), json!({}));
+    assert_eq!(
+        (&draft["status"], draft.get("schedule")),
+        (&json!("open"), None)
+    );
+}
+
+#[test]
+fn a_key_reaches_what_it_was_made_for() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    assert_eq!(gate.define(&admin, json!({ "chat": flag() })).0, 200);
+    let kill = json!({ "feature": "chat", "killed": true, "reason": "test" });
+    gate.done(
+        &admin,
+        &format!("POST {PRODUCTION}/emergency"),
+        kill.clone(),
+    );
+    gate.done(
+        &admin,
+        &format!("POST {DEVELOPMENT}/emergency"),
+        kill.clone(),
+    );
+    let make = |role: &str, environment: &str| {
+        json!({
+            "name": "web", "project": "shop", "environment": environment, "tenant": "", "role": role,
+        })
+    };
+    let refused = ["reviewer", "developer", "organization-admin", "viewer"];
+    for role in refused {
+        assert_eq!(
+            gate.refused(&admin, "POST /admin/keys", make(role, "production")),
+            "invalid"
+        );
+    }
+    assert_eq!(
+        gate.refused(&admin, "POST /admin/keys", make("app-server", "")),
+        "invalid"
+    );
+    let made = gate.done(&admin, "POST /admin/keys", make("app-server", "production"));
+    let key = |made: &Value| Caller {
+        key: made["key"].as_str().map(Into::into),
+        ..Caller::default()
+    };
+    let server = key(&made);
+    gate.done(&server, &format!("GET {PRODUCTION}/config"), json!({}));
+    let report = json!({ "client": "a", "state": "ready", "revision": 1 });
+    gate.done(&server, &format!("POST {PRODUCTION}/reports"), report);
+    assert_eq!(
+        gate.refused(&server, &format!("GET {DEVELOPMENT}/config"), json!({})),
+        "denied"
+    );
+    assert_eq!(
+        gate.refused(&server, &format!("POST {PRODUCTION}/emergency"), kill),
+        "denied"
+    );
+    assert_eq!(
+        gate.refused(&server, "GET /admin/overview", json!({})),
+        "not-found"
+    );
+    let client = key(&gate.done(&admin, "POST /admin/keys", make("app-client", "production")));
+    gate.done(
+        &client,
+        &format!("GET {PRODUCTION}/client-config"),
+        json!({}),
+    );
+    assert_eq!(
+        gate.refused(&client, &format!("GET {PRODUCTION}/config"), json!({})),
+        "denied"
+    );
+    // A wrong key is not replaced by the session next to it.
+    let both = Caller {
+        key: Some("gate_wrong".into()),
+        ..admin.clone()
+    };
+    assert_eq!(
+        gate.refused(&both, &format!("GET {PRODUCTION}/config"), json!({})),
+        "unauthenticated"
+    );
+    gate.done(
+        &admin,
+        &format!("DELETE /admin/keys/{}", made["id"].as_str().unwrap()),
+        json!({}),
+    );
+    assert_eq!(
+        gate.refused(&server, &format!("GET {PRODUCTION}/config"), json!({})),
+        "unauthenticated"
+    );
+    let listed = gate.done(&admin, "GET /admin/keys", json!({})).to_string();
+    assert!(!listed.contains(client.key.as_ref().unwrap()));
+}
+
+#[test]
+fn definitions_that_are_in_use_stay() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    assert_eq!(
+        gate.define(&admin, json!({ "chat": flag(), "beta": flag() }))
+            .0,
+        200
+    );
+    let content = json!({ "features": { "chat": { "assign": true } } });
+    let draft = gate.done(&admin, &format!("POST {DEVELOPMENT}/drafts"), content);
+    let publish = json!({ "expectedRevision": 0, "reason": "first" });
+    let id = draft["id"].as_str().unwrap();
+    gate.done(
+        &admin,
+        &format!("POST {DEVELOPMENT}/drafts/{id}/publish"),
+        publish,
+    );
+    let (status, answer) = gate.define(&admin, json!({ "beta": flag() }));
+    assert_eq!((status, &answer["error"]["code"]), (409, &json!("in-use")));
+    assert_eq!(answer["error"]["issues"][0]["environment"], "development");
+    assert_eq!(gate.define(&admin, json!({ "chat": flag() })).0, 200);
+    // Clients could not decide a public feature that needs a private one.
+    let mut public = flag();
+    public["visibility"] = "client-resolved".into();
+    public["requires"] = json!([{ "feature": "chat", "equals": true }]);
+    assert_eq!(
+        gate.define(&admin, json!({ "chat": flag(), "open": public }))
+            .0,
+        422
+    );
+    let stale = json!({ "digest": "old", "definitions": {} });
+    assert_eq!(
+        gate.refused(&admin, "PUT /admin/projects/shop/definitions", stale),
+        "conflict"
+    );
+}
+
+#[test]
+fn production_needs_a_second_person() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let bob = gate.user(&admin, "bob", "reviewer", "production");
+    let draft = gate.done(
+        &admin,
+        &format!("POST {PRODUCTION}/drafts"),
+        json!({ "features": {} }),
+    );
+    let at = format!("{PRODUCTION}/drafts/{}", draft["id"].as_str().unwrap());
+    let publish = json!({ "expectedRevision": 0, "reason": "go" });
+    let approve = json!({ "digest": draft["digest"] });
+    assert_eq!(
+        gate.refused(&admin, &format!("POST {at}/publish"), publish.clone()),
+        "approval-required"
+    );
+    assert_eq!(
+        gate.refused(&admin, &format!("POST {at}/approve"), approve.clone()),
+        "own-draft"
+    );
+    gate.done(&bob, &format!("POST {at}/approve"), approve);
+    gate.done(&admin, &format!("POST {at}/publish"), publish);
+    let checked = gate.done(
+        &bob,
+        &format!("GET {PRODUCTION}/audit/verification"),
+        json!({}),
+    );
+    assert_eq!(checked["ok"], true);
+}
+
+#[test]
+fn of_parallel_publications_one_wins() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let drafts: Vec<Value> = (0..8)
+        .map(|_| {
+            gate.done(
+                &admin,
+                &format!("POST {DEVELOPMENT}/drafts"),
+                json!({ "features": {} }),
+            )
+        })
+        .collect();
+    let codes: Vec<u16> = std::thread::scope(|threads| {
+        let running: Vec<_> = drafts
+            .iter()
+            .map(|draft| {
+                threads.spawn(|| {
+                    let call = format!(
+                        "POST {DEVELOPMENT}/drafts/{}/publish",
+                        draft["id"].as_str().unwrap()
+                    );
+                    gate.ask(
+                        &admin,
+                        &call,
+                        json!({ "expectedRevision": 0, "reason": "me" }),
+                    )
+                    .0
+                })
+            })
+            .collect();
+        running
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect()
+    });
+    assert_eq!(codes.iter().filter(|code| **code == 200).count(), 1);
+    assert_eq!(codes.iter().filter(|code| **code == 409).count(), 7);
+}
+
+/// A directory that goes away with the test.
+struct Directory(PathBuf);
+
+impl Directory {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("joinbud-gate-{}", &secret().unwrap()[..16]));
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Directory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn two_servers_share_one_file() {
+    let directory = Directory::new();
+    let path = directory.0.join("gate.db");
+    let one = Gate::with(open(&path).unwrap());
+    let admin = one.admin();
+    let two = Gate::with(open(&path).unwrap());
+    std::thread::scope(|threads| {
+        for gate in [&one, &two] {
+            threads.spawn(|| {
+                for _ in 0..20 {
+                    gate.done(
+                        &admin,
+                        &format!("POST {DEVELOPMENT}/drafts"),
+                        json!({ "features": {} }),
+                    );
+                }
+            });
+        }
+    });
+    let checked = two.done(
+        &admin,
+        &format!("GET {DEVELOPMENT}/audit/verification"),
+        json!({}),
+    );
+    assert_eq!(
+        (&checked["ok"], &checked["length"]),
+        (&json!(true), &json!(40))
+    );
+}
+
+#[test]
+fn a_newer_database_is_refused() {
+    let db = Connection::open_in_memory().unwrap();
+    db.pragma_update(None, "user_version", 99).unwrap();
+    assert!(prepare(db).is_err());
+}
+
+fn program(arguments: &[&str], directory: &Directory) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_joinbud-gate-server"));
+    command.args(arguments).current_dir(&directory.0);
+    command
+}
+
+fn exchange(port: &str, request: &str) -> String {
+    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}")).unwrap();
+    let request = format!("{request}\r\nhost: localhost\r\nconnection: close\r\n");
+    let request = request + "\r\n";
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    answer.to_ascii_lowercase()
+}
+
+#[test]
+fn the_program_runs() {
+    let directory = Directory::new();
+    let output = program(&["serve", "--listen", "0.0.0.0:0"], &directory)
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "other machines need --public-url");
+    let output = program(&["reset-password", "root"], &directory)
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "there is no database yet");
+
+    let mut server = program(&["serve", "--listen", "127.0.0.1:0"], &directory)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(server.stdout.take().unwrap())
+        .lines()
+        .map(Result::unwrap);
+    let first = lines.next().unwrap();
+    let port = first
+        .split("localhost:")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap()
+        .to_owned();
+    let link = lines.nth(1).unwrap();
+    assert!(link.contains("/setup#code="));
+
+    let page = exchange(&port, "GET /some/page HTTP/1.1");
+    assert!(page.starts_with("http/1.1 200") && page.contains("text/html"));
+    for header in [
+        "frame-ancestors 'none'",
+        "x-frame-options: deny",
+        "nosniff",
+        "no-referrer",
+    ] {
+        assert!(page.contains(header), "{header}: {page}");
+    }
+    let session = exchange(&port, "GET /api/session HTTP/1.1");
+    assert!(session.contains("private, no-cache") && session.contains("\"setup\":true"));
+    let config = format!("/api{PRODUCTION}/client-config HTTP/1.1");
+    let preflight = exchange(&port, &format!("OPTIONS {config}"));
+    assert!(preflight.starts_with("http/1.1 204") && preflight.contains("allow-origin: *"));
+    assert!(exchange(&port, &format!("GET {config}")).starts_with("http/1.1 401"));
+    let other = exchange(&port, &format!("OPTIONS /api{PRODUCTION}/config HTTP/1.1"));
+    assert!(!other.contains("access-control"));
+    let long = exchange(
+        &port,
+        "POST /api/session HTTP/1.1\r\ncontent-length: 2000000",
+    );
+    assert!(long.starts_with("http/1.1 413"), "{long}");
+
+    let copy = ["backup", "copy.db"];
+    assert!(
+        program(&copy, &directory).status().unwrap().success(),
+        "while the server runs"
+    );
+    assert!(
+        !program(&copy, &directory).status().unwrap().success(),
+        "never overwrites a file"
+    );
+    assert!(needs_setup(&open(&directory.0.join("copy.db")).unwrap()).unwrap());
+    #[cfg(unix)]
+    for name in ["gate.db", "copy.db"] {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(directory.0.join(name))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "{name}");
+    }
+    server.kill().unwrap();
+    server.wait().unwrap();
+}
