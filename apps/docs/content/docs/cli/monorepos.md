@@ -38,7 +38,7 @@ It does not cache results or sort projects by their dependencies. Use Turborepo 
 
 The workspace is the nearest directory, at or above the current one, with a `pnpm-workspace.yaml` that lists `packages`, or with `workspaces` in its `package.json`. The patterns can contain `*` and `**`, and exclude packages with `!`. Braces such as `{apps,libs}/*` are not supported.
 
-Vite, TypeScript and the `@joinbud/*` packages are found in the project's own `node_modules` or in one above it, where npm, Yarn and Bun often install them.
+Vite, TypeScript and the `@joinbud/*` packages are found in the project's own `node_modules` or in one above it, up to the root of the workspace, where npm, Yarn and Bun often install them.
 
 ## Create a project in a workspace
 

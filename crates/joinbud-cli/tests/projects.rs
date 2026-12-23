@@ -165,6 +165,28 @@ fn tools_are_found_where_a_workspace_hoists_them() {
     assert_eq!(code, 0, "{err}");
     let calls = dir.calls();
     assert!(calls[0].contains("node_modules/vite/vite.js"), "{calls:?}");
+    // A package that the workspace does not include gets nothing from the directories above it.
+    dir.write("libs/old/index.html", "");
+    let (code, _, err) = dir.run("libs/old", &["dev"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("Missing local vite"), "{err}");
+    assert!(dir.calls().is_empty());
+}
+
+#[test]
+fn completion_offers_only_names_that_are_plain_words() {
+    let dir = monorepo("names");
+    for (i, name) in ["x;id", "$(id)", "`id`", "a b", "*", "a\nb"]
+        .iter()
+        .enumerate()
+    {
+        dir.package(&format!("apps/bad{i}"), json!({ "name": name }));
+    }
+    let (code, out, _) = dir.run(".", &["__complete", "dev", "--project", ""]);
+    assert_eq!(code, 0);
+    let mut names: Vec<_> = out.lines().collect();
+    names.sort_unstable();
+    assert_eq!(names, ["@acme/web", "admin", "kit"]);
 }
 
 #[test]

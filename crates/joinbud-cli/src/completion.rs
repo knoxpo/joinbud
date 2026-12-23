@@ -233,7 +233,8 @@ fn values(option: &str, command: Option<&Command>) -> Option<Vec<Candidate>> {
         return Some(plain(
             &mut workspace
                 .iter()
-                .flat_map(|workspace| workspace.packages.iter().map(Package::name)),
+                .flat_map(|workspace| workspace.packages.iter().map(Package::name))
+                .filter(|name| is_plain(name)),
         ));
     }
     let (_, spec) = command?
@@ -250,6 +251,13 @@ fn values(option: &str, command: Option<&Command>) -> Option<Vec<Candidate>> {
     } else {
         plain(&mut spec.split('|').map(str::to_owned))
     })
+}
+
+/// Whether a shell reads `name` as one plain word. Package names come from files of the repository,
+/// and an accepted suggestion becomes part of a command.
+fn is_plain(name: &str) -> bool {
+    name.chars()
+        .all(|c| c.is_ascii_alphanumeric() || "@/._-".contains(c))
 }
 
 fn shared(offer: &mut impl FnMut(&str, &str)) {

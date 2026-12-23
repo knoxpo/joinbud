@@ -161,7 +161,13 @@ pub(crate) fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
         ))
     };
     // A workspace installs most packages at its root.
-    let (dir, manifest) = super::features::resolve(root, package).ok_or_else(missing)?;
+    // The tool is about to run, so a directory above the project counts only in its workspace.
+    let limit = Workspace::find(root)
+        .filter(|workspace| workspace.contains(root))
+        .map_or_else(|| root.to_owned(), |workspace| workspace.root);
+    let (dir, manifest) = super::features::resolve(root, package)
+        .filter(|(dir, _)| dir.starts_with(&limit))
+        .ok_or_else(missing)?;
     let entry = match &manifest["bin"] {
         Value::String(path) => Some(path.as_str()),
         Value::Object(map) => map.get(tool).and_then(Value::as_str),
