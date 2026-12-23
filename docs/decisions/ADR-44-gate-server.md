@@ -26,6 +26,8 @@
 
 **The safe setup is the default.** The server listens on this machine only. Other addresses need `--public-url`, and changes with a cookie must come from that origin. A proxy is trusted only with `--trust-proxy`.
 
+**An experiment is a rule, and the server only counts.** Its rule is reviewed content, so the state of an experiment follows the publications: it runs while its rule is published. The server refuses another split meanwhile. It keeps the first value and totals of each person instead of events, because SQLite is no event store, and because less about people is stored. The price is that a metric must be chosen before the start. Ids are hashed with a secret of each experiment. The result compares means with a normal approximation, which needs no library, and shows nothing below 50 people in a group.
+
 **Segments are part of the configuration, and applications still decide alone.** A segment with rules is reviewed content like a feature. The members of a list are data: they are stored by hash next to the environment they belong to, change without a review unless a setting asks for one, and appear in the audit log as numbers. A configuration says `schemaVersion: 2` only when it has segments, so nothing changes for others. Clients never receive a list, because everybody can read their configuration.
 
 **Shared segments are a stream of their own, the environment `*`.** So reviews, history and the audit log needed no second implementation. A publication there gives every environment a new revision in one transaction, or none. The strictest environment decides how many approvals it needs. A project chooses this before its first segment, because it would later be unclear whose segments and whose reviews remain.

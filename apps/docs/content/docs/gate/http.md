@@ -90,6 +90,22 @@ In a project whose environments share their segments, these belong to the enviro
 
 Each of `identities` has an `id`, and can have a `tenantId` and `attributes`. See [Identities](identities.md#seen-users). Ids are never part of an address, because proxies log addresses.
 
+### Experiments on the JoinBud Gate server
+
+| Route                       | Permission | Body                                 | Answer                                             |
+| --------------------------- | ---------- | ------------------------------------ | -------------------------------------------------- |
+| `POST events`               | `report`   | `exposures`, `events` and a `batch`  | `counted`, how many belong to a running experiment |
+| `GET experiments`           | `read`     |                                      | All, without results                               |
+| `GET experiments/<name>`    | `read`     | `?source=server` counts only servers | One with its `results`, once it has started        |
+| `PUT experiments/<name>`    | `draft`    | The plan                             | The experiment, and the `rule` that starts it      |
+| `DELETE experiments/<name>` | `draft`    | `{}`                                 | Empty. A running one is refused with `conflict`    |
+
+An exposure has `feature`, `ruleId` and `value`. An event has `name` and an optional `value`. Both name a person with `subjectId`, `anonymousId` or `tenantId`, and can say with `agoMs` how long ago it was, up to a day. One request has up to 1,000 exposures and 1,000 events.
+
+Give each request a `batch`, an id of up to 64 characters. The server ignores a request whose `batch` it had within a day, so you can repeat one that failed.
+
+A plan has `feature`, `hypothesis`, `identity`, `shareBps`, `days`, `variants` with a `value` and a `weightBps` each, the names of `metrics` with the main one first, and optionally a condition as `if`. The metrics of a project are at `/admin/projects/<project>/metrics`. See [Experiments](experiments.md).
+
 ## Errors
 
 A refusal is JSON of the form `{ "error": { "code": "...", "issues": [...] } }`. `issues` is present when a document has problems, and gives a `path` and a `code` for each.

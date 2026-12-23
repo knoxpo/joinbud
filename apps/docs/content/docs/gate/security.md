@@ -101,6 +101,7 @@ See [Tenants](tenants.md).
 - [Lists on the JoinBud Gate server](segments.md#what-is-stored) are kept outside of drafts and the audit log, and are deleted about a day after nothing uses them any more. Every server that loads the configuration has them.
 - [An override](identities.md#give-somebody-a-value) is a rule that lists people, with the same consequences.
 - The JoinBud Gate server can [keep the users it sees](identities.md#seen-users). That is off until an administrator switches it on for an environment. It deletes them after the days you choose.
+- [Experiments](experiments.md#what-is-stored) store a hash of an id for each person, with what they saw and totals of what they did. It is deleted 30 days after the end. A hash of an id is still personal data.
 - Audit entries contain the identifiers of staff, their reasons and notes. Use opaque identifiers there too, and leave personal data out of the text.
 - Contexts sent to `simulate` reach your server. The control plane does not store them, but your request logs might.
 - A test that somebody [saves in the console](self-hosting.md#test-before-you-publish) stores the described person on that server, with every value. Use invented people.
@@ -108,7 +109,7 @@ See [Tenants](tenants.md).
 
 ### Exposure events
 
-`trackExposure` tells your function which features were used. It sends nothing. An event has the key, value, reason, rule and revision, and no identity. Once you add an identity and send it, it is personal data: ask for consent where the law requires it. The reason and the rule reveal policy, so send them only to systems that may know it. See [Orchestration](orchestration.md).
+`trackExposure` tells your function which features were used. It sends nothing. An event has the key, value, reason, rule and revision, and no identity. Once you add an identity and send it, it is personal data: ask for consent where the law requires it. The reason and the rule reveal policy, so send them only to systems that may know it. See [Orchestration](orchestration.md). `createMeasure` adds the ids you give it and sends them to your server. It has a [switch for consent](experiments.md#send-what-happens).
 
 ## Checklist
 

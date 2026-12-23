@@ -118,6 +118,7 @@
             "gate/self-hosting",
             "gate/segments",
             "gate/identities",
+            "gate/experiments",
             "gate/build"
           ]
         },

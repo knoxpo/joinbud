@@ -99,7 +99,7 @@ To measure an experiment you need to know who saw a variant, not who had it assi
 
 ::example gate-orchestration#exposure
 
-Each different combination of value, reason and rule of a feature is reported once per tracker. Nothing is reported while the feature is unavailable. Create a new tracker when the user of a scope changes, or the new user's exposures count as already reported. The report contains the key, value, reason, rule and revision, and nothing about the user. It is not sent anywhere: your callback does that, with the user's consent where it is required. With hydrated features the reason is always `projected` and the rule is missing, until a local scope [takes over](server.md#client-configuration).
+Each different combination of value, reason and rule of a feature is reported once per tracker. Nothing is reported while the feature is unavailable. Create a new tracker when the user of a scope changes, or the new user's exposures count as already reported. The report contains the key, value, reason, rule and revision, and nothing about the user. It is not sent anywhere: your callback does that, with the user's consent where it is required. [`@joinbud/gate/measure`](experiments.md#send-what-happens) is such a callback for the experiments of a JoinBud Gate server. With hydrated features the reason is always `projected` and the rule is missing, until a local scope [takes over](server.md#client-configuration).
 
 ## Next
 

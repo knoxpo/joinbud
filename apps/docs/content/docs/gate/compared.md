@@ -10,7 +10,7 @@ Read this first, because it settles the choice for many teams:
 
 - **No hosted service.** Nobody runs a server for you. You start [the JoinBud Gate server](self-hosting.md#the-joinbud-gate-server) yourself, or put the [control plane](control-plane.md) into your own.
 - **A small server.** It runs as one process on SQLite, with names and passwords. It has no single sign-on, no PostgreSQL, no container image and [other limits](self-hosting.md#limits-of-the-server). For another database, embed the library and write the [adapter](control-plane.md#write-a-storage-adapter).
-- **No experiment statistics.** It can split people between variants and [report exposure](orchestration.md#report-exposure) to a function of yours. It stores no events, has no metrics and calculates no results.
+- **Plain experiment statistics.** [Its experiments](experiments.md) have an interval and a chance to beat control for each metric. They have no sequential tests, no variance reduction and no connection to a data warehouse, and they keep no single events.
 - **No watch over a release.** It reads no metrics, so it cannot stop a rollout by itself when errors rise.
 - **Few languages.** The packages are for TypeScript and JavaScript. A Rust evaluator that follows the same specification is in the repository, but it is not published.
 - **No connections to other tools.** The server sends no notifications and has no webhooks.
@@ -28,7 +28,7 @@ Read this first, because it settles the choice for many teams:
 | Prerequisites              | Any scalar value, several levels        | Several, on select plans           | One parent, one level         | Several, one level                | Several, Pro and Enterprise |
 | Approvals                  | Yes, in your server                     | Yes, required ones on select plans | Enterprise                    | Scale-Up and Enterprise           | Required ones on Enterprise |
 | Record of changes          | Hash-chained log in your store          | Change history                     | Event log                     | Audit log                         | Audit log, Enterprise       |
-| Experiment statistics      | No                                      | Bayesian and frequentist           | Through your analytics tool   | Bayesian, in beta                 | Bayesian and frequentist    |
+| Experiment statistics      | [Interval and chance](experiments.md)   | Bayesian and frequentist           | Through your analytics tool   | Bayesian, in beta                 | Bayesian and frequentist    |
 | SDK languages              | TypeScript and JavaScript               | Many                               | Many                          | Many                              | Many                        |
 | Licence                    | MIT or Apache-2.0                       | Commercial service                 | AGPL-3.0, with a paid version | BSD-3-Clause, with paid parts     | MIT, with paid parts        |
 
@@ -167,9 +167,9 @@ These differences rarely matter in an application. The [performance page](perfor
 
 - **Definitions.** JoinBud's definitions also hold a [safe default](definitions.md#default-and-safe-default), [who may set a value](authority.md), exclusion groups and what a client needs to run a variant. The engine refuses a configuration that does not fit them.
 - **User choice.** [Labs](labs.md) lets users opt in or out, with rules for what policy may overrule.
-- **Experiments.** GrowthBook measures them. JoinBud does not.
+- **Experiments.** GrowthBook works on the data in your warehouse and has several statistical methods. JoinBud has one method, and counts what your application sends to it.
 
-**Pick GrowthBook** when experiments are the purpose, or when your data warehouse should judge a release. **Pick JoinBud** when you need switches, rollouts and entitlement conditions in a TypeScript product, and measure nothing or measure it elsewhere.
+**Pick GrowthBook** when experiments are the purpose, or when your data warehouse should judge a release. **Pick JoinBud** when you need switches, rollouts and entitlement conditions in a TypeScript product, and a simple comparison of two values is enough.
 
 ## OpenFeature
 
@@ -191,15 +191,15 @@ The limit is the same for all: a client that evaluates locally or keeps values i
 
 ## Which one
 
-| You need                                                       | Look at                                       |
-| -------------------------------------------------------------- | --------------------------------------------- |
-| A service that somebody else operates                          | One of the four products                      |
-| Experiments with calculated results                            | GrowthBook, LaunchDarkly, or Flagsmith (beta) |
-| The same flags in Java, Go, Python or mobile apps              | One of the four products                      |
-| An open-source server with a container image                   | Unleash, Flagsmith, GrowthBook                |
-| One API over several flag systems                              | OpenFeature                                   |
-| Typed flags in a TypeScript product, without a further service | JoinBud, or the SDK of GrowthBook             |
-| Tenant and user choices limited by the definition in code      | JoinBud                                       |
+| You need                                                       | Look at                                                                       |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A service that somebody else operates                          | One of the four products                                                      |
+| Experiments with calculated results                            | GrowthBook or LaunchDarkly for more than [simple comparisons](experiments.md) |
+| The same flags in Java, Go, Python or mobile apps              | One of the four products                                                      |
+| An open-source server with a container image                   | Unleash, Flagsmith, GrowthBook                                                |
+| One API over several flag systems                              | OpenFeature                                                                   |
+| Typed flags in a TypeScript product, without a further service | JoinBud, or the SDK of GrowthBook                                             |
+| Tenant and user choices limited by the definition in code      | JoinBud                                                                       |
 
 ## Next
 

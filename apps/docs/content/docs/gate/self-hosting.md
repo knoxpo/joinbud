@@ -197,15 +197,16 @@ The page **Compare** of a project answers three questions:
 
 The console has a page for each part of the engine that decides about features. You set them in the form of a feature, and see them together here:
 
-| Page           | What it shows                                                                                                                                                                                         |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Targeting**  | [Attributes](targeting.md) with the rules that use them, [capabilities](definitions.md#capabilities) with the features that need them, and all published rules in words                               |
-| **Segments**   | [Groups of people](segments.md) with a name, by rules or as a list. They are on the page of an environment unless the project shares them                                                             |
-| **Identities** | [One person](identities.md): what they get and why, and a value of their own. It is on the page of an environment                                                                                     |
-| **Labs**       | Features that [users choose for themselves](labs.md), who may choose, and a preview of the list for somebody you describe. Your application stores the choices, and does not send them to this server |
-| **Relations**  | Features that need others, and groups of which only one feature is active. It warns if an environment gives somebody a feature while another one that it needs is off for everyone                    |
-| **Visibility** | Where each feature is decided, what clients receive, and which uses are counted                                                                                                                       |
-| **Test**       | What every feature decides for somebody you describe, and why                                                                                                                                         |
+| Page            | What it shows                                                                                                                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Targeting**   | [Attributes](targeting.md) with the rules that use them, [capabilities](definitions.md#capabilities) with the features that need them, and all published rules in words                               |
+| **Segments**    | [Groups of people](segments.md) with a name, by rules or as a list. They are on the page of an environment unless the project shares them                                                             |
+| **Identities**  | [One person](identities.md): what they get and why, and a value of their own. It is on the page of an environment                                                                                     |
+| **Experiments** | [Different values for a share of people](experiments.md), and what they do afterwards. With **Metrics**, it is on the page of an environment                                                          |
+| **Labs**        | Features that [users choose for themselves](labs.md), who may choose, and a preview of the list for somebody you describe. Your application stores the choices, and does not send them to this server |
+| **Relations**   | Features that need others, and groups of which only one feature is active. It warns if an environment gives somebody a feature while another one that it needs is off for everyone                    |
+| **Visibility**  | Where each feature is decided, what clients receive, and which uses are counted                                                                                                                       |
+| **Test**        | What every feature decides for somebody you describe, and why                                                                                                                                         |
 
 You see only environments that you may read. An attribute is a fact about a user, such as `plan`. The server knows its name and type, so that it can check rules, but not the values of your users, unless you let it [keep the users it sees](identities.md#seen-users).
 
@@ -284,7 +285,7 @@ The page **Audit log** of an environment lists every change of its rules, and ch
 - It runs as one process on one machine, because the data is in one SQLite file. PostgreSQL is not supported.
 - Sign-in is by name and password. There is no single sign-on and no second factor. Limits on failed sign-ins count per address. An attacker with many addresses is slowed down, not stopped, so do not open the console to the internet without a further barrier.
 - The console does not refresh by itself. Reload the page to see what others changed. A change that is based on something older is refused, so nobody overwrites the work of others.
-- It sends no notifications, has no webhooks, and calculates no results of experiments.
+- It sends no notifications and has no webhooks.
 - Projects, environments and tenants cannot be deleted. People can be disabled, not deleted.
 - The journal has no hashes, unlike the audit log.
 - There is no container image. The program runs on macOS and Linux for ARM and x64, and on Windows for x64.

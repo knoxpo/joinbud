@@ -16,6 +16,7 @@ The engine has no dependencies. It is split into entry points, so that you only 
 | `@joinbud/gate/analysis`      | [Comparing configurations and finding stale features](lifecycle.md)                         |
 | `@joinbud/gate/labs`          | [Features that users choose themselves](labs.md)                                            |
 | `@joinbud/gate/orchestration` | [Loading only the selected implementation](orchestration.md)                                |
+| `@joinbud/gate/measure`       | [Sending what people do to an experiment](experiments.md#send-what-happens)                 |
 | `@joinbud/gate/providers`     | [Following a remote configuration](providers.md)                                            |
 | `@joinbud/gate/hydration`     | [Starting a client from a server's decisions](server.md)                                    |
 | `@joinbud/gate/build`         | [Leaving implementations out of a bundle](build.md)                                         |

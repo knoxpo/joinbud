@@ -20,6 +20,7 @@ This page is for coding agents and the people who direct them. JoinBud Gate is a
 | A configuration from an address, kept current      | `@joinbud/gate/providers`                                  |
 | Loading only the selected implementation           | `@joinbud/gate/orchestration`                              |
 | Features that users choose                         | `@joinbud/gate/labs`                                       |
+| Exposures and events for experiments               | `@joinbud/gate/measure`                                    |
 | Decisions of a server, sent to its page            | `@joinbud/gate-server`                                     |
 | Decisions of a server, read in the browser         | `@joinbud/gate/hydration`                                  |
 | UI                                                 | `@joinbud/gate-react`, `-angular`, `-vue`, `-svelte`       |
