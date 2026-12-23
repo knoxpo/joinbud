@@ -18,10 +18,13 @@
     "@joinbud/react": "workspace:*",
     "@joinbud/resource": "workspace:*",
     "@joinbud/router": "workspace:*",
+    "@joinbud/ui": "workspace:*",
+    "lucide-react": "1.92.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "6.3.1",
     "vite": "8.4.2"
   }

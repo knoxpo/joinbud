@@ -1,0 +1,38 @@
+# @joinbud/ui
+
+The shared look and components of JoinBud's own web interfaces, such as the Gate console. The package is private. It is never published, and the release and documentation scripts skip it.
+
+The components are copies of [shadcn/ui](https://ui.shadcn.com) in its `base-nova` style, which is built on [Base UI](https://base-ui.com) and Tailwind CSS 4.
+
+## Use it
+
+1. Add `"@joinbud/ui": "workspace:*"` to the application, and `@tailwindcss/vite` to its development dependencies and its Vite plugins.
+2. Import the styles once, in the style sheet of the application: `@import "@joinbud/ui/styles.css";`.
+3. Import components by file: `import { Button } from '@joinbud/ui/button';`.
+
+There is no build step. The application compiles the source.
+
+## What is in it
+
+- `src/styles.css`: the tokens for colours and corners, in light and dark. Change the look here, and not in an application.
+- `src/components`: one file for each shadcn/ui component.
+- `form-fields.tsx`: labelled inputs. `TextField`, `AreaField`, `SelectField` and `CheckField` are bound to a form of `@joinbud/forms`. `Choice` and `LabelledField` work without one.
+- `page.tsx`: what pages are made of, such as `PageHeader`, `Section`, `List`, `Facts`, `Disclosure` and `CopyField`.
+- `sidebar.tsx`: a small sidebar that becomes a sheet in a narrow window. It replaces the larger one of shadcn/ui.
+- `csp.tsx`: for applications whose content security policy allows no inline style elements.
+
+A link that looks like a button takes `className={buttonVariants()}`.
+
+## Add a component
+
+Copy its source from `https://ui.shadcn.com/r/styles/base-nova/<name>.json` into `src/components`. Import `cn` from `../lib/utils.ts` instead of the `cn` package, take icons from `lucide-react`, and use `data-starting-style` and `data-ending-style` for motion instead of `animate-in`.
+
+## License of shadcn/ui
+
+MIT License, Copyright (c) 2023 shadcn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

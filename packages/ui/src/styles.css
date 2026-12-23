@@ -1,0 +1,92 @@
+/* The look of JoinBud's own interfaces: shadcn/ui's tokens with nearly neutral surfaces and amber
+   accents. Every text colour has at least the 4.5:1 of WCAG AA on the surfaces it is used on.
+   An application needs only `@import '@joinbud/ui/styles.css';`. */
+@import "tailwindcss";
+@source ".";
+
+/* light-dark() below follows the system, so this variant does too. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+
+@theme inline {
+  --font-sans: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+  --color-sidebar: var(--sidebar);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  color-scheme: light dark;
+  --radius: 0.625rem;
+  --background: light-dark(oklch(0.985 0.004 62), oklch(0.165 0.006 62));
+  --foreground: light-dark(oklch(0.24 0.008 62), oklch(0.94 0.006 62));
+  --card: light-dark(oklch(1 0 0), oklch(0.2 0.008 62));
+  --primary: light-dark(oklch(0.45 0.1 62), oklch(0.83 0.095 62));
+  --primary-foreground: light-dark(oklch(0.99 0.004 62), oklch(0.2 0.03 62));
+  --muted: light-dark(oklch(0.955 0.008 62), oklch(0.25 0.01 62));
+  --muted-foreground: light-dark(oklch(0.45 0.01 62), oklch(0.74 0.012 62));
+  --destructive: light-dark(oklch(0.46 0.16 27), oklch(0.8 0.11 27));
+  --destructive-muted: light-dark(oklch(0.955 0.02 27), oklch(0.27 0.05 27));
+  --success: light-dark(oklch(0.42 0.1 155), oklch(0.82 0.12 155));
+  --success-muted: light-dark(oklch(0.95 0.035 155), oklch(0.27 0.045 155));
+  --border: light-dark(oklch(0.87 0.012 62), oklch(0.33 0.012 62));
+  --input: light-dark(oklch(0.6 0.02 62), oklch(0.57 0.02 62));
+  --sidebar: light-dark(oklch(0.97 0.006 62), oklch(0.185 0.007 62));
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    overflow-wrap: anywhere;
+  }
+  a:not([class]) {
+    @apply font-medium text-primary underline underline-offset-4;
+  }
+  code {
+    @apply font-mono text-[0.9em];
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: it has to win over every component */
+    transition-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the same */
+    animation-duration: 0s !important;
+  }
+}
