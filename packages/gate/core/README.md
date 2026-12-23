@@ -39,6 +39,7 @@ features.apply(await loadConfiguration());
 | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `@joinbud/gate/providers`     | Keep an engine supplied from HTTP, a push channel or your own source, with retries, a cache and a status |
 | `@joinbud/gate/orchestration` | Load only the implementation a feature selects, and replace it safely                                    |
+| `@joinbud/gate/measure`       | Send what people see and do to the experiments of a server                                               |
 | `@joinbud/gate/labs`          | List what a user may try, and store their choices                                                        |
 | `@joinbud/gate/hydration`     | Start a client from the decisions a server made                                                          |
 | `@joinbud/gate/schema`        | Parse and validate untrusted JSON                                                                        |

@@ -38,6 +38,10 @@
       "types": "./dist/orchestration.d.ts",
       "import": "./dist/orchestration.js"
     },
+    "./measure": {
+      "types": "./dist/measure.d.ts",
+      "import": "./dist/measure.js"
+    },
     "./providers": {
       "types": "./dist/providers.d.ts",
       "import": "./dist/providers.js"

@@ -161,6 +161,7 @@ const exampleTopics: Record<string, string[]> = {
     'gate-analysis',
     'gate-labs',
     'gate-orchestration',
+    'gate-measure',
     'gate-providers',
     'gate-hydration',
     'gate-build',
@@ -366,6 +367,7 @@ const exampleTitles: Record<string, string> = {
   'gate-analysis': 'Comparing configurations and finding stale features',
   'gate-labs': 'Labs: features users choose themselves',
   'gate-orchestration': 'Loading only the selected implementation',
+  'gate-measure': 'Sending exposures and events',
   'gate-providers': 'Following remote configuration',
   'gate-hydration': 'Server decisions in the browser',
   'gate-build': 'Leaving implementations out of a build',
@@ -601,6 +603,7 @@ const packageSummaries: Record<string, string> = {
   '@joinbud/gate/labs': 'List what a user may try, and store their choices.',
   '@joinbud/gate/orchestration':
     'Load only the implementation a feature selects, and replace it safely.',
+  '@joinbud/gate/measure': 'Send what people see and do to the experiments of a Gate server.',
   '@joinbud/gate/providers': 'Keep an engine supplied, with retries, a cache and a status.',
   '@joinbud/gate/hydration': 'Start a client from the decisions a server made.',
   '@joinbud/gate/analysis': 'Compare and simulate configurations, and find stale features.',

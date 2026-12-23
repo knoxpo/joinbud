@@ -4134,6 +4134,7 @@
       "/docs/examples/gate-http",
       "/docs/examples/gate-hydration",
       "/docs/examples/gate-labs",
+      "/docs/examples/gate-measure",
       "/docs/examples/gate-openfeature-server",
       "/docs/examples/gate-openfeature-web",
       "/docs/examples/gate-orchestration",
@@ -4995,6 +4996,7 @@
       "/docs/examples/gate-http",
       "/docs/examples/gate-hydration",
       "/docs/examples/gate-labs",
+      "/docs/examples/gate-measure",
       "/docs/examples/gate-openfeature-server",
       "/docs/examples/gate-openfeature-web",
       "/docs/examples/gate-orchestration",
@@ -5180,6 +5182,17 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/native-api"]
+  },
+  {
+    "name": "createMeasure",
+    "description": "Send what people see and do to a JoinBud Gate server, which compares the variants of its\nexperiments with it. Events are sent in groups. A group that fails is sent again with the same\nid, so nothing counts twice.",
+    "signature": "export declare function createMeasure(options: MeasureOptions): Measure;",
+    "notes": ["@param options - Address, transport and consent.", "@returns A recorder."],
+    "packageName": "@joinbud/gate/measure",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/gate-measure"]
   },
   {
     "name": "createMemoryLocation",
@@ -6043,6 +6056,7 @@
       "/docs/examples/gate-http",
       "/docs/examples/gate-hydration",
       "/docs/examples/gate-labs",
+      "/docs/examples/gate-measure",
       "/docs/examples/gate-openfeature-server",
       "/docs/examples/gate-openfeature-web",
       "/docs/examples/gate-orchestration",
@@ -12232,6 +12246,109 @@
     "runtimeEntry": true,
     "members": [],
     "examples": ["/docs/examples/decorators-tooling"]
+  },
+  {
+    "name": "Measure",
+    "description": "Collects exposures and events, and sends them together.",
+    "signature": "export interface Measure {\n    of(who: Who): Measured;\n    enable(enabled: boolean): void;\n    flush(): Promise<void>;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate/measure",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "of",
+        "description": "Records for one person.",
+        "signature": "of(who: Who): Measured;",
+        "notes": ["@param who - Their ids.", "@returns Functions that record."]
+      },
+      {
+        "name": "enable",
+        "description": "Switch recording on or off, for example when somebody gives or withdraws consent. Switching it\noff forgets what was not sent yet.",
+        "signature": "enable(enabled: boolean): void;",
+        "notes": ["@param enabled - Whether to record."]
+      },
+      {
+        "name": "flush",
+        "description": "Send what is waiting now, for example before a page or a process ends.",
+        "signature": "flush(): Promise<void>;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "Measured",
+    "description": "Records for one person.",
+    "signature": "export interface Measured {\n    exposed(exposure: Exposure): void;\n    track(name: string, value?: number): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate/measure",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "exposed",
+        "description": "Records that they saw a feature. Pass it to `trackExposure` as its callback.",
+        "signature": "exposed(exposure: Exposure): void;",
+        "notes": ["@param exposure - What they saw."]
+      },
+      {
+        "name": "track",
+        "description": "Records something they did.",
+        "signature": "track(name: string, value?: number): void;",
+        "notes": [
+          "@param name - Event that a metric counts.",
+          "@param value - Amount, for metrics about sums and averages."
+        ]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "MeasureOptions",
+    "description": "What {@link createMeasure} needs.",
+    "signature": "export interface MeasureOptions {\n    readonly url: string;\n    fetch(url: string, init: {\n        readonly method: 'POST';\n        readonly headers: {\n            readonly [name: string]: string;\n        };\n        readonly body: string;\n        readonly keepalive: boolean;\n    }): Promise<{\n        readonly status: number;\n    }>;\n    readonly enabled?: boolean;\n    readonly intervalMs?: number;\n    readonly onError?: (error: unknown) => void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate/measure",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "url",
+        "description": "Address that takes the events of an environment, ending in `/events`.",
+        "signature": "readonly url: string;",
+        "notes": []
+      },
+      {
+        "name": "fetch",
+        "description": "Sends a request. Pass the application's own function to add the key.",
+        "signature": "fetch(url: string, init: {\n    readonly method: 'POST';\n    readonly headers: {\n        readonly [name: string]: string;\n    };\n    readonly body: string;\n    readonly keepalive: boolean;\n}): Promise<{\n    readonly status: number;\n}>;",
+        "notes": [
+          "@param url - Address.",
+          "@param init - Method, headers and body.",
+          "@returns The response, of which only the status is read."
+        ]
+      },
+      {
+        "name": "enabled",
+        "description": "Whether it may record from the start. `false` until somebody consents. Defaults to `true`.",
+        "signature": "readonly enabled?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "intervalMs",
+        "description": "Longest wait before something is sent, in milliseconds. Defaults to 10 seconds.",
+        "signature": "readonly intervalMs?: number;",
+        "notes": []
+      },
+      {
+        "name": "onError",
+        "description": "Receives failures. Nothing here ever throws into the application.",
+        "signature": "readonly onError?: (error: unknown) => void;",
+        "notes": []
+      }
+    ],
+    "examples": []
   },
   {
     "name": "memoryControlStore",
@@ -21493,7 +21610,7 @@
     "interfaceTable": false,
     "runtimeEntry": true,
     "members": [],
-    "examples": ["/docs/examples/gate-orchestration"]
+    "examples": ["/docs/examples/gate-measure", "/docs/examples/gate-orchestration"]
   },
   {
     "name": "transaction",
@@ -22732,6 +22849,36 @@
         "name": "emitInitial",
         "description": "Deliver the first value with an undefined previous value. Defaults to false.",
         "signature": "emitInitial?: boolean;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "Who",
+    "description": "Who saw or did something, by the ids that your features use.",
+    "signature": "export interface Who {\n    readonly subjectId?: string | undefined;\n    readonly anonymousId?: string | undefined;\n    readonly tenantId?: string | undefined;\n}",
+    "notes": [],
+    "packageName": "@joinbud/gate/measure",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "subjectId",
+        "description": "Signed-in user.",
+        "signature": "readonly subjectId?: string | undefined;",
+        "notes": []
+      },
+      {
+        "name": "anonymousId",
+        "description": "Visitor or installation.",
+        "signature": "readonly anonymousId?: string | undefined;",
+        "notes": []
+      },
+      {
+        "name": "tenantId",
+        "description": "Tenant.",
+        "signature": "readonly tenantId?: string | undefined;",
         "notes": []
       }
     ],

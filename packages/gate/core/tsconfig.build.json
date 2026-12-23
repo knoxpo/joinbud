@@ -17,6 +17,7 @@
     "src/testing.ts",
     "src/labs.ts",
     "src/orchestration.ts",
+    "src/measure.ts",
     "src/providers.ts",
     "src/hydration.ts",
     "src/analysis.ts",
