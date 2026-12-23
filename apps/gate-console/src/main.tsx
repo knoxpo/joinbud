@@ -9,6 +9,7 @@ import {
 } from '@joinbud/router';
 import { CSPProvider } from '@joinbud/ui/csp';
 import { PageHeader } from '@joinbud/ui/page';
+import { restoreTheme } from '@joinbud/ui/theme';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Account, Entrance, SignIn, UseLink } from './access.tsx';
@@ -58,6 +59,7 @@ const routes = defineRoutes([
   },
 ]);
 
+restoreTheme();
 const root = createInjector();
 const nav = createNavigation(createRouteMatcher(routes, { rootId: 'gate' }), {
   injector: root,

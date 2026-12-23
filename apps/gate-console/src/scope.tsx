@@ -33,6 +33,9 @@ export interface Scope extends Place, State {
   reload(): Promise<void>;
 }
 
+export const projectHref = (project: string, path = '') =>
+  `/p/${encodeURIComponent(project)}${path}`;
+
 export function scopeHref(
   { project, environment, tenant }: Place,
   path = '',

@@ -12,6 +12,7 @@ import {
   AreaField,
   CheckField,
   LabelledField,
+  SearchInput,
   Segments,
   SelectField,
   TextField,
@@ -109,23 +110,20 @@ function NewProject({ reload }: { reload: () => Promise<void> }) {
 export function Home() {
   const loaded = useProjects();
   const admin = useSignalValue(useInject(Session).user)?.admin;
+  const [text, setText] = useState('');
+  const add = admin && (
+    <Create
+      label="New project"
+      tone="default"
+      compact
+      hint="It starts with two environments: development, where authors publish alone, and production, where one other person approves."
+    >
+      <NewProject reload={loaded.reload} />
+    </Create>
+  );
   return (
     <>
-      <PageHeader
-        actions={
-          admin && (
-            <Create
-              label="New project"
-              tone="default"
-              hint="It starts with two environments: development, where authors publish alone, and production, where one other person approves."
-            >
-              <NewProject reload={loaded.reload} />
-            </Create>
-          )
-        }
-      >
-        Projects
-      </PageHeader>
+      <PageHeader actions={add}>Projects</PageHeader>
       <Show loaded={loaded}>
         {({ projects }) => (
           <>
@@ -137,43 +135,56 @@ export function Home() {
               </Nothing>
             )}
             {projects.length > 0 && (
+              <SearchInput
+                label="Search projects"
+                className="-mb-4"
+                value={text}
+                onChange={setText}
+              />
+            )}
+            {projects.length > 0 && (
               <ul
                 className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4"
                 aria-label="Projects"
               >
-                {projects.map(({ name, environments, tenants }) => (
-                  <li key={name}>
-                    <Card className="h-full">
-                      <CardContent className="flex flex-col gap-4">
-                        <div className="flex items-center gap-3">
-                          <RowIcon>
-                            <FolderIcon />
-                          </RowIcon>
-                          <div className="min-w-0">
-                            <RouterLink className={nameLink} href={at(name)}>
-                              {name}
-                            </RouterLink>
-                            <Muted>
-                              {tenants.length === 1 ? '1 tenant' : `${tenants.length} tenants`}
-                            </Muted>
-                          </div>
-                        </div>
-                        <ul className="flex flex-wrap gap-2" aria-label={`Environments of ${name}`}>
-                          {environments.map((environment) => (
-                            <li key={environment.name}>
-                              <RouterLink
-                                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                                href={scopeHref({ project: name, environment: environment.name })}
-                              >
-                                {environment.name}
+                {projects
+                  .filter(({ name }) => name.toLowerCase().includes(text.trim().toLowerCase()))
+                  .map(({ name, environments, tenants }) => (
+                    <li key={name}>
+                      <Card className="h-full">
+                        <CardContent className="flex flex-col gap-4">
+                          <div className="flex items-center gap-3">
+                            <RowIcon>
+                              <FolderIcon />
+                            </RowIcon>
+                            <div className="min-w-0">
+                              <RouterLink className={nameLink} href={at(name)}>
+                                {name}
                               </RouterLink>
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  </li>
-                ))}
+                              <Muted>
+                                {tenants.length === 1 ? '1 tenant' : `${tenants.length} tenants`}
+                              </Muted>
+                            </div>
+                          </div>
+                          <ul
+                            className="flex flex-wrap gap-2"
+                            aria-label={`Environments of ${name}`}
+                          >
+                            {environments.map((environment) => (
+                              <li key={environment.name}>
+                                <RouterLink
+                                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                  href={scopeHref({ project: name, environment: environment.name })}
+                                >
+                                  {environment.name}
+                                </RouterLink>
+                              </li>
+                            ))}
+                          </ul>
+                        </CardContent>
+                      </Card>
+                    </li>
+                  ))}
               </ul>
             )}
           </>
@@ -930,6 +941,7 @@ export function NewFeature({ project, done }: { project: string; done: () => Pro
     <Create
       label="New feature"
       tone="default"
+      compact
       hint="What your code asks for. It changes nothing until you publish rules for it."
     >
       <NewDefinition project={project} done={done} />

@@ -4,6 +4,7 @@ import { useInject, useSignalValue } from '@joinbud/react';
 import { Card, CardContent, CardHeader } from '@joinbud/ui/card';
 import { TextField } from '@joinbud/ui/form-fields';
 import { PageHeader, Section } from '@joinbud/ui/page';
+import { ThemeSwitch } from '@joinbud/ui/theme';
 import { type ReactNode, useState } from 'react';
 import { Session } from './api.ts';
 import { Form, need, reading, useForm } from './kit.tsx';
@@ -148,7 +149,10 @@ export function Account() {
   );
   return (
     <>
-      <PageHeader>{user?.name ?? 'Account'}</PageHeader>
+      <PageHeader description={user?.admin ? 'Administrator' : 'Member'}>{user?.name}</PageHeader>
+      <Section title="Theme" hint="Kept in this browser.">
+        <ThemeSwitch />
+      </Section>
       <Section title="Password">
         <Form
           model={model}

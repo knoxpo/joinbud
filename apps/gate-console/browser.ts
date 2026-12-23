@@ -58,6 +58,7 @@ async function look(page: Page, name: string) {
   pictures++;
   for (const [size, scheme] of [
     [{ width: 1280, height: 900 }, 'light'],
+    [{ width: 820, height: 1000 }, 'dark'],
     [{ width: 375, height: 812 }, 'dark'],
   ] as const) {
     await page.setViewportSize(size);
@@ -88,6 +89,13 @@ async function look(page: Page, name: string) {
   }
   await page.setViewportSize({ width, height });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
+}
+
+/** A picture in the size it has. Another size could close what is open. */
+async function snap(page: Page, name: string) {
+  if (!process.env.GATE_SCREENSHOTS) return;
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(process.env.GATE_SCREENSHOTS, `${name}.png`) });
 }
 
 async function open(context: BrowserContext, address: string) {
@@ -264,6 +272,7 @@ try {
   assert.notEqual(await mark('People'), await mark('Journal'), 'the current page stands out');
   await ann.setViewportSize({ width: 375, height: 812 });
   await button(ann, 'Menu').click();
+  await snap(ann, 'menu');
   await ann.getByRole('dialog').getByRole('link', { name: 'Journal' }).click();
   await title(ann, 'Journal of the server');
   await ann.getByRole('dialog').waitFor({ state: 'detached' });
@@ -435,6 +444,39 @@ try {
     .filter({ hasText: /^All \d+ entries are intact/ })
     .waitFor();
   await look(ann, 'audit');
+  // Find, with the keyboard only, and the menu of a phone inside an environment.
+  await button(ann, 'Find').click();
+  await ann.getByRole('searchbox', { name: 'Find' }).fill('check exp');
+  await ann.getByRole('list', { name: 'Found' }).getByRole('link').waitFor();
+  await snap(ann, 'find');
+  await ann.keyboard.press('Enter');
+  await title(ann, 'checkout.express');
+  await ann.setViewportSize({ width: 640, height: 900 });
+  await snap(ann, 'narrow');
+  assert(
+    await ann.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    'the bar fits the smallest tablet',
+  );
+  await ann.setViewportSize({ width: 375, height: 812 });
+  await button(ann, 'Menu').click();
+  await snap(ann, 'menu-environment');
+  await button(ann, 'Account of ann').click();
+  await ann.getByRole('radio', { name: 'Light' }).check();
+  await snap(ann, 'user-menu-phone');
+  await ann.getByRole('radio', { name: 'System' }).check();
+  await ann.keyboard.press('Escape');
+  await button(ann, 'Log out').waitFor({ state: 'detached' });
+  await choose(ann, 'Switch environment', 'development', ann.getByRole('dialog'));
+  await ann.keyboard.press('Escape');
+  await title(ann, 'Features in development');
+  await ann.setViewportSize({ width: 820, height: 1000 });
+  await button(ann, 'Menu').click();
+  await snap(ann, 'menu-tablet');
+  await ann.keyboard.press('Escape');
+  await ann.setViewportSize({ width: 375, height: 812 });
+  await link(ann, 'Back').click();
+  await title(ann, 'shop');
+  await ann.setViewportSize({ width: 1280, height: 900 });
   await link(ann, 'Journal').click();
   await ann.getByText('created an API key').waitFor();
   await look(ann, 'journal');
@@ -443,7 +485,19 @@ try {
   await scopePage(ann, 'production');
   await link(ann, 'checkout.express').click();
   await title(ann, 'checkout.express');
-  await button(ann, 'Sign out').click();
+  await button(ann, 'Account of ann').click();
+  await snap(ann, 'user-menu');
+  await ann.getByRole('radio', { name: 'Dark' }).check();
+  assert.equal(
+    await ann.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    'rgb(0, 0, 0)',
+    'the chosen theme is stronger than the one of the system',
+  );
+  await ann.reload();
+  assert.equal(await ann.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  await button(ann, 'Account of ann').click();
+  await ann.getByRole('radio', { name: 'System' }).check();
+  await button(ann, 'Log out').click();
   await title(ann, 'Sign in');
   await look(ann, 'sign-in');
   await ann.getByLabel('Name').fill('ann');
@@ -456,14 +510,16 @@ try {
 
   // Another person in the same tab, after the session of the first one ended by itself.
   await ann.context().clearCookies();
-  await link(ann, 'Account of ann').click();
+  await button(ann, 'Account of ann').click();
+  await link(ann, 'Account settings').click();
+  await title(ann, 'ann');
   await link(ann, 'People').click();
   await title(ann, 'Sign in');
   await ann.evaluate(() => Object.assign(window, { before: true }));
   await ann.getByLabel('Name').fill('ben');
   await ann.getByLabel('Password').fill(password);
   await button(ann, 'Sign in').click();
-  await link(ann, 'Account of ben').waitFor();
+  await button(ann, 'Account of ben').waitFor();
   assert.equal(await ann.evaluate(() => 'before' in window), false, 'the page starts anew');
 
   assert.deepEqual(problems, [], 'no errors in the pages');

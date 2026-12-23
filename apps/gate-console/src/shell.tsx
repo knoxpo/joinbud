@@ -25,15 +25,13 @@ import {
   SidebarTrigger,
 } from '@joinbud/ui/sidebar';
 import {
-  BookOpenIcon,
   BracesIcon,
-  CircleUserIcon,
+  ChevronLeftIcon,
   FilePenIcon,
   HistoryIcon,
   KeyRoundIcon,
   LayersIcon,
   LayoutGridIcon,
-  LogOutIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
   ToggleLeftIcon,
@@ -42,12 +40,12 @@ import {
 import { type ReactNode, useEffect } from 'react';
 import { Mark } from './access.tsx';
 import { Projects, Session, useLoad } from './api.ts';
+import { Find } from './find.tsx';
 import { navigate, usePlace } from './navigate.ts';
-import { scopeHref } from './scope.tsx';
+import { projectHref, scopeHref } from './scope.tsx';
+import { UserMenu } from './user.tsx';
 
 type Place = ReturnType<typeof usePlace>;
-
-const projectHref = (project: string, path = '') => `/p/${encodeURIComponent(project)}${path}`;
 
 /** A link of the sidebar. `within` marks it on the pages below it, too. */
 const Item = ({
@@ -139,6 +137,17 @@ function Navigation({ place }: { place: Place }) {
           <Mark /> JoinBud Gate
         </RouterLink>
       </SidebarHeader>
+      <div className="px-2 pb-1 max-sm:hidden">
+        <Find
+          place={place}
+          trigger={
+            <button
+              type="button"
+              className="flex h-9 w-full items-center gap-3 rounded-lg border border-input bg-card px-3 text-left text-muted-foreground outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          }
+        />
+      </div>
       <SidebarContent aria-label="Main">
         {place.project === undefined ? (
           <SidebarMenu>
@@ -164,18 +173,7 @@ function Navigation({ place }: { place: Place }) {
         )}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarMenu>
-          <Item href="/account" icon={<CircleUserIcon />}>
-            <span>
-              <span className="sr-only">Account of </span>
-              {user?.name}
-            </span>
-          </Item>
-          <SidebarMenuButton onClick={() => void session.signOut()}>
-            <LogOutIcon />
-            Sign out
-          </SidebarMenuButton>
-        </SidebarMenu>
+        <UserMenu />
       </SidebarFooter>
     </>
   );
@@ -186,7 +184,7 @@ const names: Readonly<Record<string, string>> = {
   people: 'People',
   keys: 'API keys',
   journal: 'Journal',
-  account: 'Account',
+  account: 'Account settings',
   project: 'Overview',
   definitions: 'Definitions',
   definition: 'Definitions',
@@ -208,16 +206,16 @@ function Trail({ place }: { place: Place }) {
       ? projectHref(project, '/definitions')
       : scopeHref({ project, environment, tenant }, page === 'draft' ? 'drafts' : '');
   return (
-    <Breadcrumb className="min-w-0 max-lg:hidden">
+    <Breadcrumb className={`min-w-0 justify-self-center ${page === 'home' ? 'max-sm:hidden' : ''}`}>
       <BreadcrumbList className="flex-nowrap">
         {one === undefined ? (
           <BreadcrumbItem className="text-foreground">{name}</BreadcrumbItem>
         ) : (
           <>
-            <BreadcrumbItem>
+            <BreadcrumbItem className="max-sm:hidden">
               <BreadcrumbLink render={<RouterLink href={list} />}>{name}</BreadcrumbLink>
             </BreadcrumbItem>
-            <BreadcrumbSeparator>/</BreadcrumbSeparator>
+            <BreadcrumbSeparator className="max-sm:hidden">/</BreadcrumbSeparator>
             <BreadcrumbItem className="min-w-0 text-foreground">
               <span className="truncate">{one}</span>
             </BreadcrumbItem>
@@ -228,75 +226,92 @@ function Trail({ place }: { place: Place }) {
   );
 }
 
-function Bar({ place }: { place: Place }) {
+/** Chooses the project, the environment and the tenant. */
+function Switchers({ place, className }: { place: Place; className?: string }) {
   const { project, environment, tenant, page } = place;
   const overview = useSignalValue(useInject(Projects).value);
   const known = overview?.projects.find(({ name }) => name === project);
   const tenants = [...new Set([...(known?.tenants ?? []), ...(tenant ? [tenant] : [])])];
   // A feature or a draft of one environment may not exist in another one.
   const same = ['drafts', 'history', 'audit'].includes(page) ? page : '';
+  const look = { plain: true, hideLabel: true, className: `w-auto min-w-0 ${className ?? ''}` };
   return (
-    <header className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-x-1 border-b bg-background px-3 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-1">
-        <SidebarTrigger />
+    <>
+      <Choice
+        {...look}
+        label="Switch project"
+        value={project ?? ''}
+        onChange={(next) => void navigate(next ? projectHref(next) : '/')}
+        options={[
+          ['', 'All projects'],
+          ...new Set([
+            ...(overview?.projects.map(({ name }) => name) ?? []),
+            ...(project === undefined ? [] : [project]),
+          ]),
+        ]}
+      />
+      {project !== undefined && environment !== undefined && (
         <Choice
-          plain
-          hideLabel
-          label="Switch project"
-          className="w-auto"
-          value={project ?? ''}
-          onChange={(next) => void navigate(next ? projectHref(next) : '/')}
+          {...look}
+          label="Switch environment"
+          value={environment}
+          onChange={(next) =>
+            void navigate(scopeHref({ project, environment: next, tenant }, same))
+          }
           options={[
-            ['', 'All projects'],
-            ...new Set([
-              ...(overview?.projects.map(({ name }) => name) ?? []),
-              ...(project === undefined ? [] : [project]),
-            ]),
+            ...new Set([...(known?.environments.map(({ name }) => name) ?? []), environment]),
           ]}
         />
-        {project !== undefined && environment !== undefined && (
-          <>
-            <Choice
-              plain
-              hideLabel
-              label="Switch environment"
-              className="w-auto"
-              value={environment}
-              onChange={(next) =>
-                void navigate(scopeHref({ project, environment: next, tenant }, same))
-              }
-              options={[
-                ...new Set([...(known?.environments.map(({ name }) => name) ?? []), environment]),
-              ]}
-            />
-            {tenants.length > 0 && (
-              <Choice
-                plain
-                hideLabel
-                label="Tenant"
-                className="w-auto"
-                value={tenant ?? ''}
-                onChange={(next) =>
-                  void navigate(
-                    scopeHref({ project, environment, tenant: next || undefined }, same),
-                  )
-                }
-                options={[['', 'No tenant'], ...tenants]}
-              />
-            )}
-          </>
+      )}
+      {project !== undefined && environment !== undefined && tenants.length > 0 && (
+        <Choice
+          {...look}
+          label="Tenant"
+          value={tenant ?? ''}
+          onChange={(next) =>
+            void navigate(scopeHref({ project, environment, tenant: next || undefined }, same))
+          }
+          options={[['', 'No tenant'], ...tenants]}
+        />
+      )}
+    </>
+  );
+}
+
+/** The page above this one, where the arrow of a phone leads. */
+function above({ page, project = '', environment = '', tenant }: Place): string {
+  if (page === 'feature') return scopeHref({ project, environment, tenant });
+  if (page === 'draft') return scopeHref({ project, environment, tenant }, 'drafts');
+  if (page === 'definition') return projectHref(project, '/definitions');
+  return project && page !== 'project' ? projectHref(project) : '/';
+}
+
+function Bar({ place }: { place: Place }) {
+  const home = place.page === 'home';
+  return (
+    <header className="sticky top-0 z-10 grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background px-3 sm:max-lg:grid-cols-[auto_1fr_auto] lg:px-4">
+      <div className="flex min-w-0 items-center gap-1">
+        {!home && (
+          <RouterLink
+            href={above(place)}
+            aria-label="Back"
+            className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} size-9 sm:hidden`}
+          >
+            <ChevronLeftIcon />
+          </RouterLink>
         )}
+        <SidebarTrigger className="max-sm:hidden" />
+        <span className="mx-1 h-5 border-l max-sm:hidden lg:hidden" />
+        <div className="flex min-w-0 items-center gap-1 max-sm:hidden">
+          <Switchers place={place} />
+        </div>
       </div>
       <Trail place={place} />
-      <a
-        className={`${buttonVariants({ variant: 'ghost' })} ml-auto max-md:hidden`}
-        href="https://joinbud.knoxpo.com/docs/gate/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        <BookOpenIcon />
-        Docs
-      </a>
+      {home && (
+        <div className="sm:hidden">
+          <Switchers place={place} />
+        </div>
+      )}
     </header>
   );
 }
@@ -316,13 +331,35 @@ export function Shell() {
       >
         Skip to content
       </a>
-      <Sidebar title="Navigation">
+      <Sidebar
+        title="Navigation"
+        above={
+          <Switchers
+            place={place}
+            className="**:data-[slot=select-trigger]:rounded-full **:data-[slot=select-trigger]:border-border **:data-[slot=select-trigger]:bg-popover"
+          />
+        }
+        find={
+          <>
+            <Find
+              place={place}
+              trigger={
+                <button
+                  type="button"
+                  className="flex h-9 items-center gap-2 rounded-md px-3 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              }
+            />
+            <span className="mx-1 h-5 border-l" />
+          </>
+        }
+      >
         <Navigation place={place} />
       </Sidebar>
       <div className="flex min-w-0 flex-1 flex-col">
         <Bar place={place} />
         <main id="main" tabIndex={-1} className="outline-none">
-          <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-6 md:px-8">
+          <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-6 max-sm:pb-28 md:px-8">
             <RouterOutlet />
           </div>
         </main>

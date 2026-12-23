@@ -158,12 +158,15 @@ export function Create({
   title = label,
   hint,
   tone = 'outline',
+  compact,
   children,
 }: {
   label: string;
   title?: string;
   hint?: ReactNode;
   tone?: 'default' | 'outline';
+  /** Shows only the plus on a phone. */
+  compact?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -171,7 +174,7 @@ export function Create({
     <Sheet open={open} onOpenChange={setOpen} disablePointerDismissal>
       <SheetTrigger render={<Button variant={tone} />}>
         <PlusIcon />
-        {label}
+        <span className={compact ? 'max-sm:sr-only' : undefined}>{label}</span>
       </SheetTrigger>
       <SheetContent className="gap-0">
         <SheetHeader className="border-b p-6 pr-12">
