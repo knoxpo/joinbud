@@ -1,0 +1,82 @@
+import { expect, test } from 'bun:test';
+import type { FeatureDefinition, FeaturePolicy } from '@joinbud/gate';
+import { describe, policyForm, readPolicy } from './policy.ts';
+
+const attributes = { plan: 'string', seats: 'number' } as const;
+const theme: FeatureDefinition = {
+  kind: 'variant',
+  variants: ['old', 'new'],
+  default: 'old',
+  safeDefault: 'old',
+};
+const pro = { attribute: 'plan', op: 'eq', value: 'pro' } as const;
+const rollout = { key: 'k', identity: 'subjectId', value: 'new', percentageBps: 1234 } as const;
+
+test('a form gives back the policy it was made from', () => {
+  const policies: FeaturePolicy[] = [
+    {},
+    { assign: 'new' },
+    { enforce: 'old', lifecycle: 'beta' },
+    { window: { startMs: 1_000 }, eligibility: pro, entitlement: { not: pro } },
+    { eligibility: { any: [pro, { attribute: 'seats', op: 'in', value: [1, 2.5] }] } },
+    { eligibility: { all: [{ any: [pro, pro] }, pro] } },
+    { eligibility: { attribute: 'plan', op: 'in', value: ['a, b'] } },
+    {
+      ruleAssignments: [
+        { id: 'a', if: { attribute: 'seats', op: 'exists' }, value: 'new' },
+        { id: 'b', rollout: { ...rollout, salt: 's', holdout: { key: 'h', percentageBps: 50 } } },
+        {
+          id: 'c',
+          window: { startMs: 1_000, endMs: 2_000 },
+          rollout: {
+            key: 'k',
+            identity: 'tenantId',
+            allocations: [
+              { value: 'new', weightBps: 1 },
+              { value: 'old', weightBps: 9_999 },
+            ],
+          },
+        },
+      ],
+    },
+  ];
+  for (const policy of policies) {
+    const form = policyForm('theme', policy, theme, attributes);
+    if (!form) throw new Error(JSON.stringify(policy));
+    expect(readPolicy('theme', form, theme, attributes)).toEqual(policy);
+  }
+});
+
+test('a policy the form cannot show is left to the JSON editor', () => {
+  for (const policy of [
+    { assign: 'new', enforce: 'old' },
+    { window: { startMs: 1 } },
+    { ruleAssignments: [], assign: 'new' },
+  ] as FeaturePolicy[])
+    expect(policyForm('theme', policy, theme, attributes)).toBeUndefined();
+});
+
+test('wrong input names the field', () => {
+  const form = policyForm('theme', { ruleAssignments: [{ id: 'a', rollout }] }, theme, attributes);
+  const [rule] = form?.rules ?? [];
+  if (!form || !rule) throw new Error('no form');
+  const path = (change: object) => {
+    try {
+      readPolicy('theme', { ...form, rules: [{ ...rule, ...change }] }, theme, attributes);
+    } catch (error) {
+      return (error as { path?: unknown }).path;
+    }
+    return undefined;
+  };
+  expect(path({})).toBeUndefined();
+  expect(path({ percent: '101' })).toEqual(['rules', 0, 'percent']);
+  expect(path({ percent: '' })).toEqual(['rules', 0, 'percent']);
+  expect(path({ value: 'blue' })).toEqual(['rules', 0, 'value']);
+  expect(path({ id: ' ' })).toEqual(['rules', 0, 'id']);
+});
+
+test('policies read as sentences', () => {
+  expect(describe({ ruleAssignments: [{ id: 'half', if: { not: pro }, rollout }] })).toEqual([
+    '1. Rule “half”: if not (plan is “pro”): 12.34% of users: “new” (assignment “k”)',
+  ]);
+});

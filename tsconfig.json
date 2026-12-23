@@ -24,6 +24,8 @@
     "apps/ownership/**/*.ts",
     "apps/invoice/**/*.tsx",
     "apps/invoice/**/*.ts",
+    "apps/gate-console/**/*.tsx",
+    "apps/gate-console/**/*.ts",
     "apps/rsc/**/*.ts",
     "apps/rsc/**/*.tsx",
     "apps/streaming/**/*.ts",

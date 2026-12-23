@@ -184,6 +184,27 @@
         "zustand": "5.1.0",
       },
     },
+    "apps/gate-console": {
+      "name": "@joinbud/gate-console",
+      "version": "0.0.0",
+      "dependencies": {
+        "@joinbud/delta": "workspace:*",
+        "@joinbud/di": "workspace:*",
+        "@joinbud/forms": "workspace:*",
+        "@joinbud/gate": "workspace:*",
+        "@joinbud/gate-admin": "workspace:*",
+        "@joinbud/gate-server": "workspace:*",
+        "@joinbud/react": "workspace:*",
+        "@joinbud/resource": "workspace:*",
+        "@joinbud/router": "workspace:*",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@vitejs/plugin-react": "6.3.1",
+        "vite": "8.4.2",
+      },
+    },
     "apps/invoice": {
       "name": "@joinbud/invoice-fixture",
       "version": "0.0.0",
@@ -986,6 +1007,8 @@
     "@joinbud/gate-admin": ["@joinbud/gate-admin@workspace:packages/gate/admin"],
 
     "@joinbud/gate-angular": ["@joinbud/gate-angular@workspace:packages/gate/angular"],
+
+    "@joinbud/gate-console": ["@joinbud/gate-console@workspace:apps/gate-console"],
 
     "@joinbud/gate-delta": ["@joinbud/gate-delta@workspace:packages/gate/delta"],
 

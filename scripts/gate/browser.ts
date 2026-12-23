@@ -16,3 +16,5 @@ adapters.push('packages/gate/admin');
 for (const cwd of ['packages/gate/core', 'packages/gate/server', ...adapters])
   run(cwd, 'bun', 'run', 'build');
 for (const cwd of adapters) run(cwd, 'bun', 'run', 'test:browser');
+// The console of the self-hosted server, against the real server. Needs Rust.
+run('apps/gate-console', 'bun', 'run', 'test:browser');

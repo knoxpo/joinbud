@@ -1,0 +1,413 @@
+// Drives the console in a real browser against the real server: from an empty folder to a rollout
+// that a sample application follows. Run with `bun run --cwd apps/gate-console test:browser`,
+// after building the packages. GATE_SCREENSHOTS names a folder for pictures of every page.
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type BrowserContext, chromium, type Page } from 'playwright-core';
+import { createServer } from 'vite';
+
+const repository = join(import.meta.dir, '../..');
+const command = (cwd: string, ...args: string[]) => {
+  const env = { ...process.env, JOINBUD_GATE_CONSOLE: 'required' };
+  const { exitCode } = Bun.spawnSync(args, { cwd, env, stdout: 'inherit', stderr: 'inherit' });
+  assert.equal(exitCode, 0, args.join(' '));
+};
+command(import.meta.dir, 'bun', 'run', 'build');
+command(repository, 'cargo', 'build', '-p', 'joinbud-gate-server');
+
+const folder = await mkdtemp(join(tmpdir(), 'joinbud-gate-'));
+const server = Bun.spawn(
+  [
+    join(process.env.CARGO_TARGET_DIR ?? join(repository, 'target'), 'debug/joinbud-gate-server'),
+    ...['serve', '--data', join(folder, 'gate.db'), '--listen', '127.0.0.1:0'],
+  ],
+  { stdout: 'pipe', stderr: 'inherit' },
+);
+const sample = await createServer({
+  root: join(import.meta.dir, 'sample'),
+  configFile: false,
+  server: { host: '127.0.0.1', port: 0 },
+  logLevel: 'warn',
+});
+const browser = await chromium.launch({
+  channel: process.env.CHROME_PATH ? undefined : 'chrome',
+  executablePath: process.env.CHROME_PATH,
+});
+
+/** The address with the code that the server printed. */
+async function setupLink(): Promise<string> {
+  let text = '';
+  for await (const chunk of server.stdout) {
+    text += Buffer.from(chunk).toString();
+    const link = /^http\S+\/setup#code=\S+$/m.exec(text);
+    if (link && text.endsWith('\n')) return link[0];
+  }
+  throw new Error(`no link: ${text}`);
+}
+
+const problems: string[] = [];
+let pictures = 0;
+/** Look at a page in both sizes and both colour schemes. */
+async function look(page: Page, name: string) {
+  const { innerWidth: width, innerHeight: height } = await page.evaluate(() => ({
+    innerWidth,
+    innerHeight,
+  }));
+  pictures++;
+  for (const [size, scheme] of [
+    [{ width: 1280, height: 900 }, 'light'],
+    [{ width: 375, height: 812 }, 'dark'],
+  ] as const) {
+    await page.setViewportSize(size);
+    await page.emulateMedia({ colorScheme: scheme });
+    const wide = await page.evaluate(() => {
+      const limit = document.documentElement.clientWidth;
+      return document.documentElement.scrollWidth <= limit
+        ? []
+        : [...document.querySelectorAll('body *')]
+            .filter((element) => element.getBoundingClientRect().right > limit + 1)
+            .map((element) => element.outerHTML.slice(0, 120));
+    });
+    assert.deepEqual(wide, [], `${name} fits ${size.width} pixels`);
+    const unnamed = await page.evaluate(() =>
+      [...document.querySelectorAll('input, select, textarea')]
+        .filter((input) => !(input as HTMLInputElement).labels?.length)
+        .map((input) => input.outerHTML),
+    );
+    assert.deepEqual(unnamed, [], `${name} names its inputs`);
+    if (process.env.GATE_SCREENSHOTS) {
+      const file = `${String(pictures).padStart(2, '0')}-${name}-${size.width}.png`;
+      await page.screenshot({ path: join(process.env.GATE_SCREENSHOTS, file), fullPage: true });
+    }
+  }
+  await page.setViewportSize({ width, height });
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+
+async function open(context: BrowserContext, address: string) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(5_000);
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    // Chrome reports every refused request, and refusals are part of this story.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
+      problems.push(message.text());
+  });
+  await page.goto(address);
+  return page;
+}
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
+const main = (page: Page) => page.getByRole('main');
+const title = (page: Page, name: string) =>
+  page.getByRole('heading', { name, level: 1, exact: true }).waitFor();
+/** Press a button that asks for a reason, give one, and wait until that is done. */
+async function decide(page: Page, name: string, reason?: string) {
+  await button(main(page) as unknown as Page, name)
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog');
+  if (reason) await dialog.getByRole('textbox', { name: /^(Reason|Note)/ }).fill(reason);
+  await dialog.getByRole('button', { name, exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+}
+const scopePage = async (page: Page, environment: string, name = 'Features') => {
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: environment, exact: true })
+    .click();
+  await title(page, `Features in ${environment}`);
+  if (name !== 'Features')
+    await page
+      .getByRole('navigation', { name: `Pages of ${environment}` })
+      .getByRole('link', { name })
+      .click();
+};
+
+try {
+  await sample.listen();
+  const address = sample.httpServer?.address();
+  assert(address && typeof address === 'object');
+  const setup = await setupLink();
+  const origin = new URL(setup).origin;
+
+  // The first administrator.
+  const password = crypto.randomUUID();
+  const first = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ann = await open(first, origin);
+  await title(ann, 'Set up JoinBud Gate');
+  await ann.goto(setup);
+  await title(ann, 'Create the first administrator');
+  assert(!ann.url().includes('code='), 'the code leaves the address');
+  await look(ann, 'setup');
+  await ann.getByLabel('Name', { exact: true }).fill('ann');
+  await ann.getByLabel('Password', { exact: true }).fill('short');
+  await ann.getByLabel('Password again').fill('short');
+  await button(ann, 'Create administrator').click();
+  await ann.getByText('Use at least 12 characters.').waitFor();
+  await ann.getByLabel('Password', { exact: true }).fill(password);
+  await ann.getByLabel('Password again').fill(password);
+  await button(ann, 'Create administrator').click();
+  await title(ann, 'Projects');
+  const cookies = await first.cookies();
+  assert(cookies.every(({ httpOnly, sameSite }) => httpOnly && sameSite === 'Strict'));
+
+  // A project with a feature.
+  await look(ann, 'projects');
+  await ann.getByLabel('Name', { exact: true }).fill('shop');
+  await button(ann, 'Create project').click();
+  await title(ann, 'shop');
+  await ann.getByText('Add a tenant').click();
+  await ann.getByRole('textbox', { name: 'Tenant' }).fill('acme');
+  await button(ann, 'Add tenant').click();
+  await main(ann)
+    .getByRole('listitem')
+    .filter({ hasText: /^acme$/ })
+    .waitFor();
+  await look(ann, 'project');
+  await link(ann, 'Definitions').click();
+  await ann.getByText('Add an attribute').click();
+  await ann.getByLabel('Name', { exact: true }).fill('plan');
+  await button(ann, 'Add attribute').click();
+  await button(ann, 'Remove plan').waitFor();
+  await look(ann, 'definitions');
+  await link(ann, 'New feature').click();
+  await title(ann, 'New feature');
+  await ann.getByLabel('Key').fill('Checkout');
+  await button(ann, 'Create feature').click();
+  await ann.getByText('Start with a small letter.').waitFor();
+  await ann.getByLabel('Key').fill('checkout.express');
+  await ann.getByLabel('Description').fill('One page instead of three');
+  await ann.getByLabel('Owner').fill('payments');
+  await ann.getByLabel('Tenants', { exact: true }).selectOption('restrict');
+  await look(ann, 'new-feature');
+  await button(ann, 'Create feature').click();
+  await link(ann, 'checkout.express').waitFor();
+
+  // A key, and the sample application with it.
+  await link(ann, 'API keys').click();
+  await ann.getByLabel('Name', { exact: true }).fill('sample');
+  await ann.getByLabel('Environment').selectOption('production');
+  await button(ann, 'Create key').click();
+  const key = await ann.getByLabel('Key. It is shown only now').inputValue();
+  const url = await ann.getByLabel('Address of the configuration').inputValue();
+  await look(ann, 'keys');
+  const shop = await open(
+    await browser.newContext(),
+    `http://127.0.0.1:${address.port}/?${new URLSearchParams({ url, key })}`,
+  );
+  const follows = (text: string) => shop.getByText(text).waitFor();
+  await follows('Revision none: 0 of 50 customers');
+
+  // A second person, who joins with a link.
+  await link(ann, 'People').click();
+  await ann.getByLabel('Name', { exact: true }).fill('ben');
+  await button(ann, 'Add').click();
+  const invitation = await ann.getByLabel(/^Link for ben/).inputValue();
+  await ann.getByText('Manage ben').click();
+  const benItem = ann.getByRole('listitem').filter({ hasText: 'Manage ben' });
+  await benItem.getByLabel('Role', { exact: true }).selectOption('reviewer');
+  await benItem.getByRole('button', { name: 'Give role' }).click();
+  await benItem.getByText('Reviewer in shop, all environments').waitFor();
+  await look(ann, 'people');
+  const second = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ben = await open(second, invitation);
+  await title(ben, 'Choose a password');
+  await ben.getByLabel('Password', { exact: true }).fill(password);
+  await ben.getByLabel('Password again').fill(password);
+  await button(ben, 'Save password').click();
+  await title(ben, 'Projects');
+  assert.equal(await link(ben, 'People').count(), 0, 'only administrators manage people');
+
+  // A rollout to 40% in production, which its author cannot approve.
+  await scopePage(ann, 'production');
+  await look(ann, 'features');
+  await link(ann, 'checkout.express').click();
+  await title(ann, 'checkout.express');
+  await button(ann, 'Add rule').click();
+  await ann.getByLabel('Percent', { exact: true }).fill('140');
+  await button(ann, 'Save as a draft').click();
+  await ann.getByText('Enter a percentage from 0 to 100.').waitFor();
+  await ann.getByLabel('Percent', { exact: true }).fill('40');
+  await look(ann, 'feature');
+  await button(ann, 'Save as a draft').click();
+  await ann.getByText('40% of users: on').waitFor();
+  await ann.getByText('so somebody else has to approve it').waitFor();
+  for (const name of ['Approve', 'Publish'])
+    assert.equal(await button(ann, name).count(), 0, `${name} is not offered`);
+  await ann.getByLabel('User').fill('customer-1');
+  await button(ann, 'Simulate').click();
+  await ann
+    .getByRole('status')
+    .filter({ hasText: /changes for them/ })
+    .waitFor();
+  await look(ann, 'draft');
+
+  // The review. The author changes the draft meanwhile, which the approval must not cover.
+  await scopePage(ben, 'production', 'Drafts');
+  await look(ben, 'drafts');
+  await ben.getByRole('link', { name: /^Draft / }).click();
+  await ben.getByText('40% of users: on').waitFor();
+  await link(ann, 'Edit checkout.express').click();
+  await ann.getByLabel('Percent', { exact: true }).fill('50');
+  await button(ann, 'Save in the draft').click();
+  await ann.getByText('50% of users: on').waitFor();
+  await button(ben, 'Approve').click();
+  await ben.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await ben.getByRole('alert').filter({ hasText: 'something changed in the meantime' }).waitFor();
+  await ben.keyboard.press('Escape');
+  await ben.getByText('50% of users: on').waitFor();
+  await decide(ben, 'Approve', 'Looks good');
+  await ben.getByText('ben approved on').waitFor();
+  assert.equal(await button(ben, 'Publish').count(), 0, 'reviewers do not publish');
+  await ann.reload();
+  await decide(ann, 'Publish', 'Start the rollout');
+  await title(ann, 'History of production');
+  await follows('Revision 1:');
+  const half = Number(
+    /: (\d+) of 50/.exec((await shop.getByRole('status').textContent()) ?? '')?.[1],
+  );
+  assert(half > 10 && half < 40, `about half of the customers have it: ${half}`);
+  await ann
+    .getByText('1 of 1 have revision 1')
+    .waitFor({ timeout: 1 })
+    .catch(async () => {
+      await button(ann, 'Refresh').click();
+      await ann.getByText('1 of 1 have revision 1').waitFor();
+    });
+
+  // The kill switch, with the keyboard only.
+  await scopePage(ann, 'production');
+  await link(ann, 'checkout.express').click();
+  await button(ann, 'Switch off now').focus();
+  await ann.keyboard.press('Enter');
+  await ann.getByRole('dialog').waitFor();
+  await ann.keyboard.press('Escape');
+  await ann.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.equal(
+    await ann.evaluate(() => document.activeElement?.textContent),
+    'Switch off now',
+    'the focus returns',
+  );
+  await ann.keyboard.press('Enter');
+  for (let i = 0; i < 20; i++) {
+    if (await ann.evaluate(() => document.activeElement?.getAttribute('name') === 'reason')) break;
+    await ann.keyboard.press('Tab');
+  }
+  await ann.keyboard.type('Payments fail');
+  await ann.keyboard.press('Enter');
+  await ann.getByText('Switched off. Publishing').waitFor();
+  await follows('Revision 2: 0 of 50 customers');
+  await look(ann, 'switched-off');
+
+  // Publishing and rolling back leave the kill switch alone.
+  await scopePage(ann, 'production', 'History');
+  await decide(ann, 'Roll back to 1', 'Try the old rules');
+  await follows('Revision 3: 0 of 50 customers');
+  await look(ann, 'history');
+  await scopePage(ann, 'production');
+  await link(ann, 'checkout.express').click();
+  await decide(ann, 'Lift the kill switch', 'Payments work');
+  await follows(`Revision 4: ${half} of 50 customers`);
+
+  // A tenant denies the feature to its own users.
+  await ann.getByLabel('Tenant').selectOption('acme');
+  await title(ann, 'Features in acme');
+  await link(ann, 'checkout.express').click();
+  await ann.getByLabel('Who gets what').selectOption('deny');
+  await button(ann, 'Save as a draft').click();
+  await ann.getByText('Denied to this tenant').waitFor();
+  await look(ann, 'tenant-draft');
+
+  // Definitions from code, and two drafts at the same time, where nobody has to approve.
+  await link(ann, 'shop').click();
+  await link(ann, 'Definitions').click();
+  const definitions = JSON.parse(
+    await ann.getByRole('textbox', { name: 'Definitions', exact: true }).inputValue(),
+  );
+  definitions.features['search.new'] = { kind: 'boolean', default: false, safeDefault: false };
+  await ann.getByLabel('Definitions as JSON').fill(JSON.stringify(definitions));
+  await button(ann, 'Compare').click();
+  await ann.getByRole('heading', { name: 'search.new is new' }).waitFor();
+  await look(ann, 'import');
+  await button(ann, 'Replace the definitions').click();
+  await link(ann, 'search.new').waitFor();
+  const drafts: string[] = [];
+  for (const feature of ['checkout.express', 'search.new']) {
+    await scopePage(ann, 'development');
+    await link(ann, feature).click();
+    await ann.getByLabel('Who gets what').selectOption('assign');
+    await button(ann, 'Save as a draft').click();
+    await ann.getByText('Everyone gets on').waitFor();
+    drafts.push(ann.url());
+  }
+  await ann.goto(drafts[0] ?? '');
+  await decide(ann, 'Publish', 'Try it');
+  await title(ann, 'History of development');
+  await ann.goto(drafts[1] ?? '');
+  await button(ann, 'Bring up to date').click();
+  await ann.getByText('0 of 0 needed approvals.').waitFor();
+  assert.equal(await link(ann, 'checkout.express').count(), 0, 'the other draft is kept');
+  // Now, in the time zone of the page. The server looks for due publications every few seconds.
+  await button(ann, 'Publish later').click();
+  const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString();
+  await ann.getByLabel('When').fill(now.slice(0, 16));
+  await ann.getByLabel('Reason').fill('Overnight');
+  await ann.getByRole('dialog').getByRole('button', { name: 'Publish later' }).click();
+  await ann.getByText('ann planned it for').waitFor();
+  await look(ann, 'planned');
+  for (let i = 0; (await ann.getByText('It was published.').count()) === 0; i++) {
+    assert(i < 30, 'the plan is carried out');
+    await ann.waitForTimeout(500);
+    await ann.reload();
+    await ann.getByText('By ann.').waitFor();
+  }
+  await scopePage(ann, 'development');
+  assert.equal(await main(ann).getByText('Everyone: on').count(), 2, 'both are in effect');
+
+  // The logs.
+  await scopePage(ann, 'production', 'Audit log');
+  await button(ann, 'Verify the log').click();
+  await ann
+    .getByRole('status')
+    .filter({ hasText: /^All \d+ entries are intact/ })
+    .waitFor();
+  await look(ann, 'audit');
+  await link(ann, 'Journal').click();
+  await ann.getByText('created an API key').waitFor();
+  await look(ann, 'journal');
+
+  // A page with an address of its own survives signing out and in again.
+  await scopePage(ann, 'production');
+  await link(ann, 'checkout.express').click();
+  await title(ann, 'checkout.express');
+  await button(ann, 'Sign out').click();
+  await title(ann, 'Sign in');
+  await look(ann, 'sign-in');
+  await ann.getByLabel('Name').fill('ann');
+  await ann.getByLabel('Password').fill('wrong');
+  await button(ann, 'Sign in').click();
+  await ann.getByText('The name or the password is wrong.').waitFor();
+  await ann.getByLabel('Password').fill(password);
+  await button(ann, 'Sign in').click();
+  await title(ann, 'checkout.express');
+
+  assert.deepEqual(problems, [], 'no errors in the pages');
+  console.log('The console works in the browser.');
+} catch (error) {
+  for (const [i, page] of browser
+    .contexts()
+    .flatMap((context) => context.pages())
+    .entries())
+    if (process.env.GATE_SCREENSHOTS)
+      await page.screenshot({ path: join(process.env.GATE_SCREENSHOTS, `failed-${i}.png`) });
+  throw error;
+} finally {
+  await browser.close();
+  await sample.close();
+  server.kill();
+  await server.exited;
+  await rm(folder, { recursive: true });
+}

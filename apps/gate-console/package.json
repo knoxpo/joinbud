@@ -1,0 +1,28 @@
+{
+  "name": "@joinbud/gate-console",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "bun --bun vite",
+    "build": "bun --bun vite build",
+    "test:browser": "bun browser.ts"
+  },
+  "dependencies": {
+    "@joinbud/delta": "workspace:*",
+    "@joinbud/di": "workspace:*",
+    "@joinbud/forms": "workspace:*",
+    "@joinbud/gate": "workspace:*",
+    "@joinbud/gate-admin": "workspace:*",
+    "@joinbud/gate-server": "workspace:*",
+    "@joinbud/react": "workspace:*",
+    "@joinbud/resource": "workspace:*",
+    "@joinbud/router": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.2"
+  }
+}
