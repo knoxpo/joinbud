@@ -180,7 +180,7 @@ export const hookEvents: Readonly<Record<string, string>> = {
   'kill-switch': 'Kill switch used or lifted',
   'members.failed': 'Members of a segment not applied',
   health: 'Feature unhealthy or healthy again',
-  release: 'Release started, waits or ended',
+  release: 'Release waits for a person, finished or stopped',
 };
 
 /** Why members that another tool sent were not applied. */

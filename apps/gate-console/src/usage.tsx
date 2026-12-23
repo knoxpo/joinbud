@@ -131,7 +131,7 @@ export function Usage({
                 No use was counted in this period. Applications decide features themselves, so they
                 have to send their counts.{' '}
                 <a
-                  href="https://joinbud.knoxpo.com/docs/gate/self-hosting/#see-what-is-used"
+                  href="https://joinbud.knoxpo.com/docs/gate/console/#see-what-is-used"
                   target="_blank"
                   rel="noreferrer"
                 >
