@@ -59,8 +59,11 @@ fn database(scenario: &Value) -> Connection {
     .unwrap();
     for name in list(&scenario["environments"]) {
         let row = params![project, text(name), scenario["approvals"].as_i64()];
-        db.execute("INSERT INTO environments VALUES (?1, ?2, ?3)", row)
-            .unwrap();
+        db.execute(
+            "INSERT INTO environments (project, name, approvals) VALUES (?1, ?2, ?3)",
+            row,
+        )
+        .unwrap();
     }
     for name in list(&scenario["tenants"]) {
         db.execute(

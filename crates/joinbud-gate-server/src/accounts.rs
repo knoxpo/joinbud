@@ -1,11 +1,12 @@
 //! People, their sign-in, API keys, and the projects they manage. The rules for features are in
 //! `control`; this file decides who a caller is and which scopes exist.
 use crate::control::{
-    build, check_integer, check_text, hash_of, private_dependency, problems, sha256,
+    Parts, build, check_integer, check_text, hash_of, private_dependency, problems, sha256,
 };
 use crate::handler::{Reply, Request, decode, read_body};
 use crate::insight;
 use crate::roles::{self, KEY_ROLES, ROLES};
+use crate::segments::{SHARED, are_shared, set_shared};
 use crate::store::{Failure, Scope, Stream, json as stored, refuse};
 use joinbud_gate::validate_manifest;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -330,17 +331,18 @@ fn collect_attributes(condition: &Value, found: &mut BTreeSet<String>) {
     }
 }
 
-/// Published rules that use an attribute, by its name, in the environments somebody may read.
+/// Published rules and segments that use an attribute, by its name, in the environments somebody
+/// may read. Shared segments are in the environment `*`.
 /// Without an environment, the conditions of a lab in the definitions. Tenants have no conditions.
 fn attribute_uses(db: &Connection, user: &str, project: &str) -> Outcome {
     let mut uses: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-    let mut add = |feature: &str, environment: Option<&str>, conditions: &[&Value]| {
+    let mut add = |what: (&str, &str), environment: Option<&str>, conditions: &[&Value]| {
         let mut found = BTreeSet::new();
         for condition in conditions {
             collect_attributes(condition, &mut found);
         }
         for name in found {
-            let place = json!({ "feature": feature, "environment": environment });
+            let place = json!({ what.0: what.1, "environment": environment });
             uses.entry(name).or_default().push(place);
         }
     };
@@ -348,7 +350,11 @@ fn attribute_uses(db: &Connection, user: &str, project: &str) -> Outcome {
         let sql = "SELECT manifest FROM projects WHERE name = ?1";
         let text: String = db.query_row(sql, [project], |row| row.get(0))?;
         for (feature, definition) in stored(&text)?["features"].as_object().into_iter().flatten() {
-            add(feature, None, &[&definition["labs"]["eligibility"]]);
+            add(
+                ("feature", feature),
+                None,
+                &[&definition["labs"]["eligibility"]],
+            );
         }
     }
     for scope in published(db, project)? {
@@ -360,7 +366,14 @@ fn attribute_uses(db: &Connection, user: &str, project: &str) -> Outcome {
             let rules = policy["ruleAssignments"].as_array();
             let mut conditions = vec![&policy["eligibility"], &policy["entitlement"]];
             conditions.extend(rules.into_iter().flatten().map(|rule| &rule["if"]));
-            add(feature, Some(&scope.environment), &conditions);
+            add(("feature", feature), Some(&scope.environment), &conditions);
+        }
+        for (name, segment) in newest["segments"].as_object().into_iter().flatten() {
+            add(
+                ("segment", name),
+                Some(&scope.environment),
+                &[&segment["if"]],
+            );
         }
     }
     Ok(json!(uses))
@@ -574,13 +587,22 @@ fn overview(db: &Connection, user: &str) -> Outcome {
         &[&user, &admin],
     )? {
         let mut statement = db.prepare_cached(
-            "SELECT name, approvals FROM environments WHERE project = ?1 ORDER BY rowid",
+            "SELECT name, approvals, reviewed_members FROM environments WHERE project = ?1
+             ORDER BY rowid",
         )?;
         let environments = statement
             .query_map([&project], |row| {
-                Ok(json!({ "name": row.get::<_, String>(0)?, "approvals": row.get::<_, i64>(1)? }))
+                Ok(json!({
+                    "name": row.get::<_, String>(0)?,
+                    "approvals": row.get::<_, i64>(1)?,
+                    "reviewedMembers": row.get::<_, bool>(2)?,
+                }))
             })?
             .collect::<Result<Vec<_>, _>>()?;
+        // Not an environment, but the segments that all of them share.
+        let (shared, environments): (Vec<_>, Vec<_>) = environments
+            .into_iter()
+            .partition(|one: &Value| one["name"] == SHARED);
         let tenants = names(
             db,
             "SELECT name FROM tenants WHERE project = ?1 AND (?3 OR EXISTS
@@ -605,6 +627,7 @@ fn overview(db: &Connection, user: &str) -> Outcome {
             "open": open,
             "staleDays": stale_days,
             "environments": environments,
+            "sharedSegments": shared.first(),
             "tenants": tenants,
             "defines": defines(db, user, &project)?,
         }));
@@ -686,8 +709,11 @@ fn define(db: &Connection, now: u64, project: &str, body: &Value) -> Outcome<(Va
             &scope,
             &manifest,
             1,
-            &part("content"),
-            &part("kills"),
+            &Parts {
+                content: &part("content"),
+                segments: &newest["config"]["segments"],
+                kills: &part("kills"),
+            },
             None,
             now,
         );
@@ -878,16 +904,38 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
         }
         ("PUT", ["projects", project, "environments", name]) => {
             let approvals = check_integer(body.get("approvals"), 0, 20)?;
-            let name = json!(name);
-            let row = params![project, place_name(Some(&name))?, approvals as i64];
+            let reviewed = match body.get("reviewedMembers") {
+                None => None,
+                Some(Value::Bool(reviewed)) => Some(*reviewed),
+                _ => return refuse("invalid"),
+            };
             require_project(db, project)?;
+            let name = json!(name);
+            if name != SHARED || !are_shared(db, project)? {
+                place_name(Some(&name))?;
+            }
             db.execute(
-                "INSERT INTO environments VALUES (?1, ?2, ?3)
-                 ON CONFLICT (project, name) DO UPDATE SET approvals = ?3",
-                row,
+                "INSERT INTO environments (project, name, approvals, reviewed_members)
+                 VALUES (?1, ?2, ?3, ifnull(?4, 0))
+                 ON CONFLICT (project, name) DO UPDATE
+                 SET approvals = ?3, reviewed_members = ifnull(?4, reviewed_members)",
+                params![project, name.as_str(), approvals as i64, reviewed],
             )?;
-            let detail = json!({ "project": project, "environment": name, "approvals": approvals });
+            let mut detail =
+                json!({ "project": project, "environment": name, "approvals": approvals });
+            if let Some(reviewed) = reviewed {
+                detail["reviewedMembers"] = reviewed.into();
+            }
             ("environment.set", detail, json!({}))
+        }
+        ("PUT", ["projects", project, "segments"]) => {
+            let Some(shared) = body["shared"].as_bool() else {
+                return refuse("invalid");
+            };
+            require_project(db, project)?;
+            set_shared(db, project, shared)?;
+            let detail = json!({ "project": project, "shared": shared });
+            ("segments.change", detail, json!({}))
         }
         ("POST", ["projects", project, "tenants"]) => {
             let name = check_text(body.get("name"), 256)?;
@@ -1041,7 +1089,7 @@ fn create_project(
     }
     for (environment, approvals) in [("development", 0), ("production", 1)] {
         db.execute(
-            "INSERT INTO environments VALUES (?1, ?2, ?3)",
+            "INSERT INTO environments (project, name, approvals) VALUES (?1, ?2, ?3)",
             params![name, environment, approvals],
         )?;
     }

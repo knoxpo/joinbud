@@ -14,6 +14,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::Semaphore;
 
 const MAX_BODY: usize = 1024 * 1024;
+/// Of a request with the members of a segment.
+const MAX_MEMBERS: usize = 8 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// Failed sign-ins are counted for this long.
 const WINDOW: u64 = 5 * 60_000;
@@ -90,6 +92,42 @@ pub fn now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     u64::try_from(time.as_millis()).unwrap_or_default()
+}
+
+/// The key in an `Authorization` header. Some systems can only send a name and a password, and
+/// the key is then the password.
+fn key_in(header: &str) -> Option<String> {
+    let (kind, value) = header.split_once(' ')?;
+    if kind.eq_ignore_ascii_case("bearer") {
+        return Some(value.trim().into());
+    }
+    if !kind.eq_ignore_ascii_case("basic") {
+        return None;
+    }
+    let pair = String::from_utf8(base64(value.trim())?).ok()?;
+    Some(pair.split_once(':')?.1.into())
+}
+
+/// Decodes Base64 as `Authorization` has it.
+fn base64(text: &str) -> Option<Vec<u8>> {
+    let digit = |byte: u8| {
+        let found = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        Some(u32::from(found))
+    };
+    let digits = text.trim_end_matches('=').bytes().map(digit);
+    let digits = digits.collect::<Option<Vec<_>>>()?;
+    let bytes = digits.chunks(4).flat_map(|part| {
+        let bits = part.iter().fold(0, |bits, digit| bits << 6 | digit) << (6 * (4 - part.len()));
+        bits.to_be_bytes()[1..part.len().max(1)].to_vec()
+    });
+    Some(bytes.collect())
 }
 
 fn text<'a>(body: &'a Value, name: &str) -> &'a str {
@@ -203,13 +241,10 @@ impl Server {
         let request = call.request;
         if let Some(header) = call.authorization {
             // Whoever sends a key means to use it, so a wrong one is not replaced by a cookie.
-            let key = header
-                .split_once(' ')
-                .filter(|(kind, _)| kind.eq_ignore_ascii_case("bearer"));
-            let Some((_, key)) = key else {
+            let Some(key) = key_in(header) else {
                 return refuse("unauthenticated");
             };
-            let subject = accounts::key_subject(&self.database(), key.trim())?;
+            let subject = accounts::key_subject(&self.database(), &key)?;
             return self.gate(&Request {
                 by: subject.as_deref(),
                 ..request
@@ -324,6 +359,11 @@ fn is_shared(path: &str) -> bool {
             .any(|end| path.ends_with(end)))
 }
 
+/// Whether a request to this path has members of a segment.
+fn has_members(path: &str) -> bool {
+    path.starts_with("/api/projects/") && (path.ends_with("/lists") || path.contains("/segments/"))
+}
+
 fn address_of(server: &Server, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
     // The last address is the one that our own proxy saw. The ones before it can be invented.
     let last = headers.get_all("x-forwarded-for").iter().next_back();
@@ -409,11 +449,16 @@ async fn respond(
         share(response.headers_mut());
         return response;
     }
+    let most = if has_members(&path) {
+        MAX_MEMBERS
+    } else {
+        MAX_BODY
+    };
     // One that announces too much is refused before it is sent.
-    let body = if body.size_hint().lower() > MAX_BODY as u64 {
+    let body = if body.size_hint().lower() > most as u64 {
         Err("too-large")
     } else {
-        match tokio::time::timeout(TIMEOUT, to_bytes(body, MAX_BODY)).await {
+        match tokio::time::timeout(TIMEOUT, to_bytes(body, most)).await {
             Ok(body) => body.map_err(|_| "too-large"),
             Err(_) => Err("timeout"),
         }

@@ -1,6 +1,7 @@
 //! Accounts, keys and requests, against the server without a network, and once with one.
 use joinbud_gate_server::accounts::{create_link, needs_setup, secret};
 use joinbud_gate_server::http::{Answer, Call, Origin, Server};
+use joinbud_gate_server::segments::run_waiting;
 use joinbud_gate_server::store::{STEPS, open, prepare};
 use joinbud_gate_server::{control, handler::Request};
 use rusqlite::Connection;
@@ -67,7 +68,11 @@ impl Gate {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let text = body.to_string();
         let new_id = secret().unwrap();
-        let key = caller.key.as_ref().map(|key| format!("Bearer {key}"));
+        // One with a blank says itself how it is sent.
+        let key = caller.key.as_ref().map(|key| match key.contains(' ') {
+            true => key.clone(),
+            false => format!("Bearer {key}"),
+        });
         let mut call = Call {
             request: Request {
                 now: self.now(),
@@ -1270,4 +1275,464 @@ fn the_program_runs() {
     }
     server.kill().unwrap();
     server.wait().unwrap();
+}
+
+impl Gate {
+    fn draft(&self, by: &Caller, place: &str, body: Value) -> Value {
+        self.done(by, &format!("POST {place}/drafts"), body)
+    }
+
+    /// Publishes a draft, and returns the status and the answer.
+    fn publish(&self, by: &Caller, place: &str, draft: &Value, expected: u64) -> (u16, Value) {
+        let call = format!(
+            "POST {place}/drafts/{}/publish",
+            draft["id"].as_str().unwrap()
+        );
+        self.ask(
+            by,
+            &call,
+            json!({ "expectedRevision": expected, "reason": "go" }),
+        )
+    }
+
+    fn key(&self, admin: &Caller, role: &str, environment: &str) -> Caller {
+        let body = json!({
+            "name": role, "project": "shop", "environment": environment, "tenant": "",
+            "role": role,
+        });
+        let answer = self.done(admin, "POST /admin/keys", body);
+        Caller {
+            cookie: String::new(),
+            key: Some(answer["key"].as_str().unwrap().into()),
+        }
+    }
+
+    fn members(&self, by: &Caller, place: &str, name: &str) -> Value {
+        let call = format!("GET {place}/segments/{name}/members");
+        self.done(by, &call, json!({}))["members"].take()
+    }
+
+    fn verified(&self, by: &Caller, place: &str) {
+        let answer = self.done(by, &format!("GET {place}/audit/verification"), json!({}));
+        assert_eq!(answer["ok"], true, "{place}: {answer}");
+    }
+
+    /// Runs what the server does by itself, much later.
+    fn settle(&self) {
+        self.wait(HOUR);
+        run_waiting(&mut self.server.database(), self.now()).unwrap();
+    }
+}
+
+fn in_segment(name: &str) -> Value {
+    json!({ "chat": { "ruleAssignments": [{ "id": "r", "if": { "segment": name }, "value": true }] } })
+}
+
+#[test]
+fn members_of_a_list_change_without_a_review() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let beta = json!({ "beta": { "identity": "subjectId" } });
+    let list = gate.done(
+        &admin,
+        &format!("POST {DEVELOPMENT}/lists"),
+        json!({ "members": ["u2", "u1", "u2"] }),
+    );
+    assert_eq!(list["count"], 2);
+    let draft = gate.draft(
+        &admin,
+        DEVELOPMENT,
+        json!({ "features": in_segment("beta"), "segments": beta, "members": { "beta": list } }),
+    );
+    let at = format!("{DEVELOPMENT}/drafts/{}", draft["id"].as_str().unwrap());
+    let checked = gate.done(&admin, &format!("POST {at}/validate"), json!({}));
+    assert_eq!(checked["issues"], json!([]));
+    assert_eq!(
+        checked["memberChanges"],
+        json!([{ "segment": "beta", "count": 2, "added": 2, "removed": 0 }])
+    );
+    let context = json!({ "contexts": [{ "subjectId": "u1", "nowMs": 1 }, { "subjectId": "u3", "nowMs": 1 }] });
+    let changes = gate.done(&admin, &format!("POST {at}/simulate"), context);
+    assert_eq!(changes.as_array().unwrap().len(), 1);
+    let (status, answer) = gate.publish(&admin, DEVELOPMENT, &draft, 0);
+    assert_eq!(status, 200, "{answer}");
+    // Reviews and revisions do not repeat the members, and applications get them.
+    assert!(!answer.to_string().contains("u1"));
+    let config = format!("GET {DEVELOPMENT}/config");
+    let segments = |gate: &Gate| gate.done(&admin, &config, json!({}))["segments"].take();
+    let with = |members: Value| json!({ "beta": { "identity": "subjectId", "members": members } });
+    assert_eq!(segments(&gate), with(json!(["u1", "u2"])));
+
+    // An open draft stays valid while members change, and does not undo that.
+    let open = gate.draft(&admin, DEVELOPMENT, json!({ "features": {}, "base": 1 }));
+    let members = format!("POST {DEVELOPMENT}/segments/beta/members");
+    let answer = gate.done(
+        &admin,
+        &members,
+        json!({ "add": ["u3"], "remove": ["u1", "u9"] }),
+    );
+    assert_eq!(answer, json!({ "count": 2, "added": 1, "removed": 1 }));
+    let newest = gate.done(&admin, &format!("GET {DEVELOPMENT}/revisions/2"), json!({}));
+    assert_eq!(newest["contentRevision"], 1);
+    // Nothing new is no revision.
+    gate.done(&admin, &members, json!({ "replace": ["u3", "u2"] }));
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &open, 2).0, 200);
+    assert_eq!(segments(&gate), with(json!(["u2", "u3"])));
+    // Neither does a rollback.
+    gate.done(
+        &admin,
+        &format!("POST {DEVELOPMENT}/rollback"),
+        json!({ "to": 1, "expectedRevision": 3, "reason": "back" }),
+    );
+    assert_eq!(segments(&gate), with(json!(["u2", "u3"])));
+    let audit = gate.done(&admin, &format!("GET {DEVELOPMENT}/audit"), json!({}));
+    assert!(!audit.to_string().contains("u2"), "the log names somebody");
+    gate.verified(&admin, DEVELOPMENT);
+
+    // A segment that is in use stays, and a public feature cannot use a list.
+    let gone = json!({ "features": in_segment("beta"), "segments": {} });
+    assert_eq!(
+        gate.refused(&admin, &format!("POST {DEVELOPMENT}/drafts"), gone),
+        "invalid"
+    );
+    let mut public = flag();
+    public["visibility"] = "client-resolved".into();
+    let (status, answer) = gate.define(&admin, json!({ "chat": public }));
+    assert_eq!((status, &answer["error"]["code"]), (409, &json!("in-use")));
+
+    // A list that was deleted long ago cannot come back empty.
+    let empty = gate.draft(
+        &admin,
+        DEVELOPMENT,
+        json!({ "features": {}, "segments": {} }),
+    );
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &empty, 4).0, 200);
+    for _ in 0..3 {
+        // A session ends when nobody uses it for half a day.
+        gate.wait(10 * HOUR);
+        gate.done(&admin, "GET /admin/overview", json!({}));
+    }
+    gate.done(
+        &admin,
+        &format!("POST {DEVELOPMENT}/lists"),
+        json!({ "members": [] }),
+    );
+    let back = json!({ "to": 4, "expectedRevision": 5, "reason": "back" });
+    let (status, answer) = gate.ask(&admin, &format!("POST {DEVELOPMENT}/rollback"), back);
+    assert_eq!(status, 422);
+    assert_eq!(
+        answer["error"]["issues"][0]["path"],
+        "segments.beta.members"
+    );
+}
+
+#[test]
+fn members_can_need_an_approval() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let sync = gate.key(&admin, "segment-sync", "development");
+    let segments = json!({ "beta": { "identity": "subjectId" } });
+    let draft = gate.draft(
+        &admin,
+        DEVELOPMENT,
+        json!({ "features": {}, "segments": segments }),
+    );
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &draft, 0).0, 200);
+    let members = format!("POST {DEVELOPMENT}/segments/beta/members");
+    let amplitude = format!("POST {DEVELOPMENT}/segments/beta/amplitude");
+    let event = json!({ "in_cohort": true, "users": [{ "user_id": "u1" }] });
+    // Sent before the setting, and applied after it.
+    gate.done(&sync, &amplitude, event.clone());
+    gate.done(
+        &admin,
+        "PUT /admin/projects/shop/environments/development",
+        json!({ "approvals": 0, "reviewedMembers": true }),
+    );
+    for caller in [&admin, &sync] {
+        let answer = gate.refused(caller, &members, json!({ "add": ["u1"] }));
+        assert_eq!(answer, "approval-required");
+    }
+    assert_eq!(gate.refused(&sync, &amplitude, event), "approval-required");
+    gate.settle();
+    assert_eq!(gate.members(&admin, DEVELOPMENT, "beta"), json!([]));
+    let audit = gate.done(&admin, &format!("GET {DEVELOPMENT}/audit"), json!({}));
+    let last = audit.as_array().unwrap().last().unwrap();
+    assert_eq!(last["outcome"], "failed");
+    assert_eq!(last["reason"], "approval-required");
+    // A draft can only name members that were sent before.
+    let invented = json!({
+        "features": {}, "members": { "beta": { "hash": "0".repeat(64), "count": 1 } },
+    });
+    assert_eq!(
+        gate.refused(&admin, &format!("POST {DEVELOPMENT}/drafts"), invented),
+        "invalid"
+    );
+    gate.verified(&admin, DEVELOPMENT);
+}
+
+#[test]
+fn other_systems_send_members_with_a_key_that_can_do_nothing_else() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let sync = gate.key(&admin, "segment-sync", "development");
+    let list = json!({ "identity": "subjectId" });
+    let rule = json!({ "if": { "attribute": "tenantId", "op": "exists" } });
+    let draft = gate.draft(
+        &admin,
+        DEVELOPMENT,
+        json!({ "features": {}, "segments": { "beta": list, "rule": rule } }),
+    );
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &draft, 0).0, 200);
+    let at = format!("{DEVELOPMENT}/segments/beta");
+    for call in [
+        format!("GET {DEVELOPMENT}/config"),
+        format!("GET {at}/members"),
+        format!("POST {DEVELOPMENT}/lists"),
+        format!("POST {DEVELOPMENT}/drafts"),
+        format!("POST {PRODUCTION}/segments/beta/members"),
+    ] {
+        let body = json!({ "members": [], "add": [], "features": {} });
+        assert_eq!(gate.refused(&sync, &call, body), "denied", "{call}");
+    }
+    for name in ["rule", "nope"] {
+        let call = format!("POST {DEVELOPMENT}/segments/{name}/members");
+        assert_eq!(
+            gate.refused(&sync, &call, json!({ "add": ["u"] })),
+            "not-found"
+        );
+    }
+    let revisions = |gate: &Gate| {
+        let list = gate.done(&admin, &format!("GET {DEVELOPMENT}/revisions"), json!({}));
+        list.as_array().unwrap().len()
+    };
+    let expect = |gate: &Gate, members: Value| {
+        gate.settle();
+        assert_eq!(gate.members(&admin, DEVELOPMENT, "beta"), members);
+    };
+
+    // Amplitude repeats requests, which must change nothing.
+    let entered = json!({ "in_cohort": true, "users": [{ "user_id": "u1" }, { "user_id": "u2" }] });
+    for _ in 0..2 {
+        gate.done(&sync, &format!("POST {at}/amplitude"), entered.clone());
+    }
+    assert_eq!(gate.members(&admin, DEVELOPMENT, "beta"), json!([]));
+    expect(&gate, json!(["u1", "u2"]));
+    assert_eq!(revisions(&gate), 2);
+    let left = json!({ "in_cohort": false, "users": [{ "user_id": "u1" }] });
+    gate.done(&sync, &format!("POST {at}/amplitude"), left);
+    expect(&gate, json!(["u2"]));
+
+    // Mixpanel sends the first list in pages, and its key as a password.
+    let page = |action: &str, number: u64, id: &str| {
+        json!({ "action": action, "parameters": {
+            "page_info": { "total_pages": 2, "page_count": number },
+            "members": [{ "mixpanel_distinct_id": id, "email": "x" }],
+        } })
+    };
+    let secret = sync.key.clone().unwrap();
+    let basic = Caller {
+        cookie: String::new(),
+        key: Some(format!("Basic {}", base64(&format!("mixpanel:{secret}")))),
+    };
+    for body in [
+        page("members", 1, "m1"),
+        page("members", 2, "m2"),
+        page("add_members", 1, "m3"),
+        page("remove_members", 1, "m1"),
+    ] {
+        let answer = gate.done(&basic, &format!("POST {at}/mixpanel"), body);
+        assert_eq!(answer["status"], "success");
+    }
+    expect(&gate, json!(["m2", "m3"]));
+
+    // Twilio Segment sends one event for each person, or a list of them.
+    let events = json!([
+        { "type": "track", "userId": "s1", "event": "Audience Entered" },
+        { "type": "identify", "userId": "s2", "traits": { "beta": true } },
+        { "type": "track", "userId": "m2", "event": "Audience Exited" },
+    ]);
+    gate.done(&sync, &format!("POST {at}/segment"), events);
+    let one = json!({ "type": "identify", "userId": "m3", "traits": { "beta": false } });
+    gate.done(&sync, &format!("POST {at}/segment"), one);
+    expect(&gate, json!(["s1", "s2"]));
+    for (system, body) in [
+        ("amplitude", json!({ "users": [] })),
+        ("amplitude", json!({ "in_cohort": true, "users": [{}] })),
+        ("mixpanel", json!({ "action": "other" })),
+        (
+            "segment",
+            json!({ "userId": "u", "traits": { "a": true, "b": false } }),
+        ),
+    ] {
+        let call = format!("POST {at}/{system}");
+        assert_eq!(gate.refused(&sync, &call, body), "invalid");
+    }
+    let other = gate.refused(&sync, &format!("POST {at}/other"), json!({}));
+    assert_eq!(other, "not-found");
+    gate.verified(&admin, DEVELOPMENT);
+}
+
+fn base64(text: &str) -> String {
+    const DIGITS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for part in text.as_bytes().chunks(3) {
+        let bits = (0..3).fold(0, |bits, i| {
+            bits << 8 | u32::from(part.get(i).copied().unwrap_or(0))
+        });
+        for i in 0..4 {
+            let digit = DIGITS[(bits >> (18 - 6 * i) & 63) as usize];
+            out.push(if i <= part.len() { digit.into() } else { '=' });
+        }
+    }
+    out
+}
+
+#[test]
+fn a_list_has_a_limit_and_a_large_one_reaches_applications() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let ids = |count: usize| {
+        (0..count)
+            .map(|i| format!("user-{i:06}"))
+            .collect::<Vec<_>>()
+    };
+    let lists = format!("POST {DEVELOPMENT}/lists");
+    assert_eq!(
+        gate.refused(&admin, &lists, json!({ "members": ids(50_001) })),
+        "too-large"
+    );
+    for wrong in [
+        json!({}),
+        json!({ "members": [""] }),
+        json!({ "members": [1] }),
+    ] {
+        assert_eq!(gate.refused(&admin, &lists, wrong), "invalid");
+    }
+    let list = gate.done(&admin, &lists, json!({ "members": ids(50_000) }));
+    let mut segments = json!({});
+    let mut members = json!({});
+    for i in 0..11 {
+        segments[format!("s{i}")] = json!({ "identity": "subjectId" });
+        members[format!("s{i}")] = list.clone();
+    }
+    let all = json!({ "features": {}, "segments": segments, "members": members });
+    let (_, answer) = gate.ask(&admin, &format!("POST {DEVELOPMENT}/drafts"), all);
+    assert_eq!(answer["error"]["issues"][0]["code"], "limit");
+    let draft = gate.draft(
+        &admin,
+        DEVELOPMENT,
+        json!({ "features": in_segment("s0"), "segments": { "s0": segments["s0"] },
+            "members": { "s0": list } }),
+    );
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &draft, 0).0, 200);
+    let config = gate.done(&admin, &format!("GET {DEVELOPMENT}/config"), json!({}));
+    assert_eq!(
+        config["segments"]["s0"]["members"]
+            .as_array()
+            .unwrap()
+            .len(),
+        50_000
+    );
+    let manifest = gate.done(&admin, &format!("GET {DEVELOPMENT}/manifest"), json!({}));
+    let manifest = joinbud_gate::validate_manifest(&manifest).unwrap();
+    joinbud_gate::parse_config(&manifest, &config.to_string()).unwrap();
+}
+
+#[test]
+fn shared_segments_reach_every_environment_or_none() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let bob = gate.user(&admin, "bob", "reviewer", "");
+    gate.define(&admin, json!({ "chat": flag() }));
+    let setting = "PUT /admin/projects/shop/segments";
+    assert_eq!(
+        gate.refused(&bob, setting, json!({ "shared": true })),
+        "denied"
+    );
+    gate.done(&admin, setting, json!({ "shared": true }));
+    let shared = "/projects/shop/environments/*";
+    // One review is needed at first, as in production.
+    let publish = |gate: &Gate, place: &str, body: Value, expected: u64| {
+        let draft = gate.draft(&admin, place, body);
+        let id = draft["id"].as_str().unwrap();
+        let approve = json!({ "digest": draft["digest"] });
+        gate.done(&bob, &format!("POST {place}/drafts/{id}/approve"), approve);
+        gate.publish(&admin, place, &draft, expected)
+    };
+    let list = json!({ "identity": "subjectId" });
+    let first = json!({ "features": {}, "segments": { "beta": list } });
+    let (_, answer) = gate.ask(&admin, &format!("POST {PRODUCTION}/drafts"), first.clone());
+    assert_eq!(answer["error"]["issues"][0]["path"], "segments");
+    let features = json!({ "features": in_segment("beta") });
+    assert_eq!(
+        gate.refused(&admin, &format!("POST {shared}/drafts"), features.clone()),
+        "invalid"
+    );
+    assert_eq!(
+        publish(&gate, PRODUCTION, json!({ "features": {} }), 0).0,
+        200
+    );
+    let waiting = gate.draft(&admin, PRODUCTION, json!({ "features": {}, "base": 1 }));
+    assert_eq!(publish(&gate, shared, first, 0).0, 200);
+    // Where nothing was published, there is nothing to change yet.
+    let newest =
+        |gate: &Gate, place: &str| gate.ask(&admin, &format!("GET {place}/config"), json!({}));
+    assert_eq!(newest(&gate, DEVELOPMENT).0, 404);
+    assert_eq!(newest(&gate, PRODUCTION).1["revision"], 2);
+    let id = waiting["id"].as_str().unwrap();
+    gate.done(
+        &bob,
+        &format!("POST {PRODUCTION}/drafts/{id}/approve"),
+        json!({ "digest": waiting["digest"] }),
+    );
+    assert_eq!(gate.publish(&admin, PRODUCTION, &waiting, 2).0, 200);
+    assert_eq!(publish(&gate, PRODUCTION, features.clone(), 3).0, 200);
+    let sync = gate.key(&admin, "segment-sync", "*");
+    let members = |place: &str| format!("POST {place}/segments/beta/members");
+    assert_eq!(
+        gate.refused(&admin, &members(PRODUCTION), json!({ "add": ["u"] })),
+        "not-found"
+    );
+    gate.done(&sync, &members(shared), json!({ "add": ["u1"] }));
+    let draft = gate.draft(&admin, DEVELOPMENT, features);
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &draft, 0).0, 200);
+    for place in [PRODUCTION, DEVELOPMENT] {
+        let (_, config) = newest(&gate, place);
+        assert_eq!(
+            config["segments"]["beta"]["members"],
+            json!(["u1"]),
+            "{place}"
+        );
+        assert_eq!(gate.members(&admin, place, "beta"), json!(["u1"]));
+    }
+    // Both environments use the segment, so it stays in both.
+    let before = [newest(&gate, PRODUCTION), newest(&gate, DEVELOPMENT)];
+    let none = json!({ "features": {}, "segments": {} });
+    let (status, answer) = publish(&gate, shared, none, 2);
+    assert_eq!(status, 422);
+    let places = answer["error"]["issues"].as_array().unwrap().iter();
+    let places: Vec<_> = places.map(|issue| issue["environment"].clone()).collect();
+    assert!(places.contains(&json!("production")) && places.contains(&json!("development")));
+    assert_eq!(
+        before,
+        [newest(&gate, PRODUCTION), newest(&gate, DEVELOPMENT)]
+    );
+    gate.done(
+        &admin,
+        &format!("POST {PRODUCTION}/emergency"),
+        json!({ "feature": "chat", "killed": true, "reason": "stop" }),
+    );
+    for place in [PRODUCTION, DEVELOPMENT, shared] {
+        gate.verified(&bob, place);
+    }
+    assert_eq!(
+        gate.refused(&admin, setting, json!({ "shared": false })),
+        "in-use"
+    );
+    let overview = gate.done(&admin, "GET /admin/overview", json!({}));
+    let project = &overview["projects"][0];
+    assert_eq!(project["sharedSegments"]["approvals"], 1);
+    assert_eq!(project["environments"].as_array().unwrap().len(), 2);
 }

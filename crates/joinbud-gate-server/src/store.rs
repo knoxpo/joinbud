@@ -96,13 +96,28 @@ ALTER TABLE drafts ADD COLUMN closed_ms INTEGER;
 CREATE INDEX closed ON drafts (project, environment, tenant, ifnull(closed_ms, 0), position)
   WHERE status <> 'open';
 ";
+/// Since version 6. The environment `*` holds the segments that all others share. Lists of members
+/// are stored by hash, and `waiting` has changes to them that other systems sent.
+const SEGMENTS: &str = "
+ALTER TABLE environments ADD COLUMN reviewed_members INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE lists (
+  project TEXT NOT NULL REFERENCES projects, hash TEXT NOT NULL, count INTEGER NOT NULL,
+  at_ms INTEGER NOT NULL, ids TEXT NOT NULL,
+  PRIMARY KEY (project, hash)) STRICT;
+CREATE TABLE waiting (
+  id INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects, environment TEXT NOT NULL,
+  segment TEXT NOT NULL, at_ms INTEGER NOT NULL, by TEXT NOT NULL,
+  change TEXT NOT NULL, ids TEXT NOT NULL) STRICT;
+CREATE INDEX waits ON waiting (project, environment, segment);
+";
 /// What brings a database from each version to the next one.
-pub const STEPS: [&str; 5] = [
+pub const STEPS: [&str; 6] = [
     TABLES,
     USAGE,
     PROJECT_SETTINGS,
     SOURCES_AND_TESTS,
     CLOSED_DRAFTS,
+    SEGMENTS,
 ];
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;

@@ -104,7 +104,7 @@ connect(
 
 **Your application still contains the definitions.** The server has its own copy, so that it can check rules and show forms. An application refuses a configuration with a feature it does not know, and keeps the one it has. So deploy a new definition before you publish rules for it. The console reminds you.
 
-The [admin client](admin.md) works with this server too. Set `baseUrl` to the address of the server and `/api`. A key can also have the role `emergency-operator`, for a script that switches something off. No key can write, approve or publish a change request.
+The [admin client](admin.md) works with this server too. Set `baseUrl` to the address of the server and `/api`. A key can also have the role `emergency-operator`, for a script that switches something off, or `segment-sync`, for a tool that [keeps a list of people up to date](segments.md#members-from-another-tool). No key can write, approve or publish a change request.
 
 ### See what is used
 
@@ -144,15 +144,15 @@ setInterval(async () => {
 
 An administrator adds people and sends each of them a link, with which they choose a password. The link works once, for 72 hours. Administrators manage people, keys and projects. What somebody may do with rules depends on roles, for a project or one of its environments or tenants:
 
-| Role                 | May, besides reading                                     |
-| -------------------- | -------------------------------------------------------- |
-| `viewer`             | Nothing                                                  |
-| `developer`          | Write and simulate change requests                       |
-| `reviewer`           | Simulate and approve change requests, read the audit log |
-| `release-operator`   | Publish, plan and roll back, read the audit log          |
-| `emergency-operator` | Set and lift kill switches, read the audit log           |
-| `tenant-admin`       | Everything above, in one tenant                          |
-| `organization-admin` | Everything above, and change the definitions             |
+| Role                 | May, besides reading                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `viewer`             | Nothing                                                                                 |
+| `developer`          | Write and simulate change requests                                                      |
+| `reviewer`           | Simulate and approve change requests, read the audit log                                |
+| `release-operator`   | Publish, plan and roll back, change members of [lists](segments.md), read the audit log |
+| `emergency-operator` | Set and lift kill switches, read the audit log                                          |
+| `tenant-admin`       | Everything above, in one tenant                                                         |
+| `organization-admin` | Everything above, and change the definitions                                            |
 
 Without a role somebody sees nothing, except projects that are open. Whoever creates a project owns it and gets `organization-admin` in it. Nobody can approve a change request they worked on, so production needs a second person. If you work alone, set the number of approvals of `production` to 0 on the page **Settings** of the project.
 
@@ -165,6 +165,7 @@ The page **Settings** has what belongs to the project as a whole:
 - **Owner** is the person to ask about the project. It gives no rights.
 - **Who can see it** is by default only people with a role. You can open the project to everybody who can sign in. They read it like a viewer, but not its tenants. Nobody sees it without an account, and API keys get nothing from it.
 - **Reviews** sets how many people approve a change request in each environment.
+- **Segments** says whether they belong to [each environment or to the project](segments.md#where-segments-belong), and whether members of lists need a review.
 - **Days until a feature is stale** is used by the page [Lifecycle](#find-features-to-remove).
 - **Import and compare** takes the features and attributes of your code as JSON, from a file or pasted. It shows what is new, changed or removed before you replace anything.
 - **Export** copies or downloads them. Published rules are not part of it.
@@ -199,6 +200,7 @@ The console has a page for each part of the engine that decides about features. 
 | Page           | What it shows                                                                                                                                                                                         |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Targeting**  | [Attributes](targeting.md) with the rules that use them, [capabilities](definitions.md#capabilities) with the features that need them, and all published rules in words                               |
+| **Segments**   | [Groups of people](segments.md) with a name, by rules or as a list. They are on the page of an environment unless the project shares them                                                             |
 | **Labs**       | Features that [users choose for themselves](labs.md), who may choose, and a preview of the list for somebody you describe. Your application stores the choices, and does not send them to this server |
 | **Relations**  | Features that need others, and groups of which only one feature is active. It warns if an environment gives somebody a feature while another one that it needs is off for everyone                    |
 | **Visibility** | Where each feature is decided, what clients receive, and which uses are counted                                                                                                                       |

@@ -7,6 +7,7 @@ pub mod handler;
 pub mod http;
 pub mod insight;
 pub mod roles;
+pub mod segments;
 pub mod store;
 
 use http::{Origin, Server, now};
@@ -245,7 +246,8 @@ async fn schedule(server: Arc<Server>) {
         interval.tick().await;
         let server = Arc::clone(&server);
         let work = tokio::task::spawn_blocking(move || {
-            control::run_due(&mut server.database(), now()).map_err(message)
+            control::run_due(&mut server.database(), now()).map_err(message)?;
+            segments::run_waiting(&mut server.database(), now()).map_err(message)
         });
         match work.await {
             Ok(Ok(_)) => {}

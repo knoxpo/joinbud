@@ -112,7 +112,13 @@
         },
         {
           "title": "Delivery",
-          "pages": ["gate/providers", "gate/server", "gate/self-hosting", "gate/build"]
+          "pages": [
+            "gate/providers",
+            "gate/server",
+            "gate/self-hosting",
+            "gate/segments",
+            "gate/build"
+          ]
         },
         {
           "title": "Governance",

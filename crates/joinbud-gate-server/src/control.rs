@@ -4,18 +4,19 @@
 //! The caller runs each action in one transaction that locks the database for writing. Nothing
 //! can come between reading the state, deciding and writing, so there is nothing to try again.
 use crate::roles;
+use crate::segments::{SHARED, Segments, carried, emptied, expanded, restored};
 use crate::store::{self, Failure, Scope, Stream, refuse};
 use joinbud_gate::{
-    Candidate, Manifest, canonical_json, diff_policies, equal, simulate, validate_config,
-    validate_manifest, validate_tenant_config,
+    Candidate, Manifest, canonical_json, diff_policies, diff_segments, equal, simulate,
+    used_segments, validate_config, validate_manifest, validate_tenant_config,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-type Fields = Map<String, Value>;
-type Outcome<T = Value> = Result<T, Failure>;
+pub type Fields = Map<String, Value>;
+pub type Outcome<T = Value> = Result<T, Failure>;
 
 const PAGE: i64 = 100;
 const MAX_INTEGER: u64 = 9_007_199_254_740_991;
@@ -33,7 +34,7 @@ pub fn hash_of(document: &Value) -> String {
     sha256(canonical_json(document).as_bytes())
 }
 
-fn problem(path: impl Into<String>, code: &str) -> Value {
+pub fn problem(path: impl Into<String>, code: &str) -> Value {
     json!({ "path": path.into(), "code": code })
 }
 
@@ -67,21 +68,21 @@ pub fn check_integer(value: Option<&Value>, min: u64, max: u64) -> Outcome<u64> 
     }
 }
 
-fn number(value: &Value) -> u64 {
+pub fn number(value: &Value) -> u64 {
     value.as_u64().unwrap_or_default()
 }
 
 /// Reads an object, or an empty one for anything else.
-fn fields(value: &Value) -> Fields {
+pub fn fields(value: &Value) -> Fields {
     value.as_object().cloned().unwrap_or_default()
 }
 
 /// Revision number of an optional revision, 0 for none.
-fn revision_of(revision: Option<&Value>) -> u64 {
+pub fn revision_of(revision: Option<&Value>) -> u64 {
     revision.map_or(0, |revision| number(&revision["revision"]))
 }
 
-fn content_revision(revision: Option<&Value>) -> u64 {
+pub fn content_revision(revision: Option<&Value>) -> u64 {
     revision.map_or(0, |revision| number(&revision["contentRevision"]))
 }
 
@@ -116,20 +117,31 @@ fn describe(draft: &mut Value, body: &Value) -> Outcome<()> {
     Ok(())
 }
 
-fn revision(
-    number: u64,
-    content_revision: u64,
-    content: Value,
-    kills: Value,
-    config: Value,
-) -> Value {
-    json!({
-        "revision": number,
-        "contentRevision": content_revision,
-        "content": content,
-        "kills": kills,
-        "config": config,
-    })
+/// What people review: the content, with `segments` and proposed `members` when there are some.
+fn reviewed(source: &Value) -> Fields {
+    let mut parts = Fields::from_iter([("content".to_owned(), fields(&source["content"]).into())]);
+    for name in ["segments", "members"] {
+        let part = fields(&source[name]);
+        if !part.is_empty() {
+            parts.insert(name.into(), part.into());
+        }
+    }
+    parts
+}
+
+/// Digest of what people review.
+fn digest_of(base: &Value, parts: &Fields) -> String {
+    let mut parts = parts.clone();
+    parts.insert("base".into(), base.clone());
+    hash_of(&parts.into())
+}
+
+/// What a configuration is made of.
+pub struct Parts<'a> {
+    pub content: &'a Fields,
+    /// Segments by name, or null for none. Not checked before.
+    pub segments: &'a Value,
+    pub kills: &'a Fields,
 }
 
 /// Configuration for engines from reviewed content and kill switches, and what is wrong with it.
@@ -137,14 +149,13 @@ pub fn build(
     scope: &Scope,
     manifest: &Manifest,
     number: u64,
-    content: &Fields,
-    kills: &Fields,
+    parts: &Parts<'_>,
     rollback_of: Option<u64>,
     now: u64,
 ) -> (Value, Vec<Value>) {
-    let mut features = content.clone();
+    let mut features = parts.content.clone();
     let mut lost = Vec::new();
-    for (feature, kill) in kills {
+    for (feature, kill) in parts.kills {
         let until = kill.get("untilMs").and_then(Value::as_u64);
         let definition = manifest.definition(feature);
         let governed = |definition: &Value| {
@@ -175,50 +186,28 @@ pub fn build(
         features.insert(feature.clone(), policy.into());
     }
     let mut config = scope.to_json();
-    config["schemaVersion"] = 1.into();
+    let segments = Some(parts.segments).filter(|segments| {
+        !segments.is_null() && segments.as_object().is_none_or(|all| !all.is_empty())
+    });
+    config["schemaVersion"] = if segments.is_some() { 2 } else { 1 }.into();
     config["revision"] = number.into();
     config["manifestId"] = manifest.id().into();
     config["issuedAtMs"] = now.into();
     if let Some(revision) = rollback_of {
         config["rollbackOf"] = revision.into();
     }
+    if let Some(segments) = segments {
+        config["segments"] = segments.clone();
+    }
     config["features"] = features.into();
     let checked = match scope.tenant {
-        None => validate_config(manifest, &config).map(drop),
+        None => validate_config(manifest, &emptied(&config)).map(drop),
         Some(_) => validate_tenant_config(manifest, &config).map(drop),
     };
     let mut issues = checked.map_err(problems).err().unwrap_or_default();
     lost.retain(|issue| issues.iter().all(|known| known["path"] != issue["path"]));
     issues.extend(lost);
     (config, issues)
-}
-
-/// Validates the content of a draft, which cannot contain kill switches.
-fn reviewable(
-    scope: &Scope,
-    manifest: &Manifest,
-    content: Option<&Value>,
-    now: u64,
-) -> Outcome<Fields> {
-    let Some(content) = content.and_then(Value::as_object) else {
-        return Err(Failure::Refused(
-            "invalid",
-            vec![problem("features", "type")],
-        ));
-    };
-    let (_, mut issues) = build(scope, manifest, 1, content, &Fields::new(), None, now);
-    for (feature, policy) in content {
-        for name in ["killSwitch", "killSwitchUntilMs"] {
-            if policy.get(name).is_some() {
-                issues.push(problem(format!("features.{feature}.{name}"), "authority"));
-            }
-        }
-    }
-    if issues.is_empty() {
-        Ok(content.clone())
-    } else {
-        Err(Failure::Refused("invalid", issues))
-    }
 }
 
 /// Removes what a client must not see.
@@ -230,6 +219,28 @@ fn client_config(manifest: &Manifest, mut config: Value) -> Outcome {
     })?;
     if let Some(features) = config["features"].as_object_mut() {
         features.retain(|key, _| is_public(manifest, key));
+    }
+    let Some(Value::Object(mut segments)) = config
+        .as_object_mut()
+        .and_then(|config| config.remove("segments"))
+    else {
+        return Ok(config);
+    };
+    let used: HashSet<String> = {
+        let policies = config["features"]
+            .as_object()
+            .into_iter()
+            .flat_map(Map::values);
+        let used = used_segments(&segments, policies);
+        used.into_iter().map(Into::into).collect()
+    };
+    segments.retain(|name, _| used.contains(name));
+    for segment in segments.values_mut().filter_map(Value::as_object_mut) {
+        segment.remove("description");
+    }
+    config["schemaVersion"] = json!(if segments.is_empty() { 1 } else { 2 });
+    if !segments.is_empty() {
+        config["segments"] = segments.into();
     }
     Ok(config)
 }
@@ -272,19 +283,19 @@ pub struct Control<'a> {
 
 /// What an action writes besides the fields every audit entry has.
 #[derive(Default)]
-struct Step {
-    entry: Fields,
-    revision: Option<Value>,
-    draft: Option<Value>,
+pub struct Step {
+    pub entry: Fields,
+    pub revision: Option<Value>,
+    pub draft: Option<Value>,
 }
 
-fn entry(action: &str, permission: &str) -> Fields {
+pub fn entry(action: &str, permission: &str) -> Fields {
     fields(&json!({ "action": action, "permission": permission, "outcome": "done" }))
 }
 
 impl<'a> Control<'a> {
     /// Checks the scope and the permission. No stream is read before this passes.
-    fn enter(&self, permission: &str, scope: &Scope) -> Outcome<()> {
+    pub fn enter(&self, permission: &str, scope: &Scope) -> Outcome<()> {
         for part in [
             Some(&scope.project),
             Some(&scope.environment),
@@ -302,12 +313,15 @@ impl<'a> Control<'a> {
         }
     }
 
-    fn stream<'s>(&'s self, scope: &'s Scope) -> Stream<'s> {
+    pub fn stream<'s>(&'s self, scope: &'s Scope) -> Stream<'s> {
         Stream { db: self.db, scope }
     }
 
     /// Definitions of a scope. Not found when the environment or the tenant does not exist.
-    fn manifest_json(&self, scope: &Scope) -> Outcome {
+    pub fn manifest_json(&self, scope: &Scope) -> Outcome {
+        if scope.environment == SHARED && scope.tenant.is_some() {
+            return refuse("not-found");
+        }
         let text: Option<String> = self
             .db
             .query_row(
@@ -324,7 +338,7 @@ impl<'a> Control<'a> {
 
     // ponytail: parses and validates the definitions for every request; keep them in memory by
     // digest if thousands of features make this slow.
-    fn manifest_of(&self, scope: &Scope) -> Outcome<Manifest> {
+    pub fn manifest_of(&self, scope: &Scope) -> Outcome<Manifest> {
         validate_manifest(&self.manifest_json(scope)?)
             .map_err(|error| Failure::Broken(format!("stored definitions: {error}")))
     }
@@ -360,7 +374,7 @@ impl<'a> Control<'a> {
     }
 
     /// Writes an audit entry and what it describes.
-    fn act(&self, scope: &Scope, step: Step) -> Outcome<()> {
+    pub fn act(&self, scope: &Scope, step: Step) -> Outcome<()> {
         let stream = self.stream(scope);
         let (last, current) = (stream.last()?, stream.newest()?);
         let Step {
@@ -386,6 +400,12 @@ impl<'a> Control<'a> {
                 "changes",
                 diff_policies(&before.unwrap_or_default(), &after).into(),
             );
+            let old = current.as_ref().map(|one| &one["config"]["segments"]);
+            let new = fields(&revision["config"]["segments"]);
+            let changes = diff_segments(&old.map(fields).unwrap_or_default(), &new);
+            if !changes.is_empty() {
+                put("segmentChanges", changes.into());
+            }
         }
         put(
             "seq",
@@ -420,6 +440,91 @@ impl<'a> Control<'a> {
         let revision = step.revision.clone();
         self.act(scope, step)?;
         Ok(json!({ "revision": revision, "issues": issues }))
+    }
+
+    /// Validates what a draft proposes, which cannot contain kill switches. Without segments or
+    /// members in the request, `kept` has those that stay.
+    fn reviewable(
+        &self,
+        scope: &Scope,
+        manifest: &Manifest,
+        body: &Value,
+        kept: &Value,
+    ) -> Outcome<Fields> {
+        let Some(content) = body.get("features").and_then(Value::as_object) else {
+            return Err(Failure::Refused(
+                "invalid",
+                vec![problem("features", "type")],
+            ));
+        };
+        let part = |name: &str| match &body[name] {
+            Value::Null => kept[name].clone(),
+            given => given.clone(),
+        };
+        let (segments, mut members) = (part("segments"), fields(&part("members")));
+        if body["members"].is_null() {
+            members.retain(|name, _| segments.get(name).is_some());
+        }
+        let none = Fields::new();
+        let mut parts = Parts {
+            content,
+            segments: &segments,
+            kills: &none,
+        };
+        let around = self.segments_of(scope, &none, &Value::Null, &none)?;
+        let shared = Value::Object(around.all);
+        if around.shared.is_some() {
+            parts.segments = &shared;
+        }
+        let (_, mut issues) = build(scope, manifest, 1, &parts, None, self.now);
+        for (feature, policy) in content {
+            for name in ["killSwitch", "killSwitchUntilMs"] {
+                if policy.get(name).is_some() {
+                    issues.push(problem(format!("features.{feature}.{name}"), "authority"));
+                }
+            }
+        }
+        issues.extend(self.segment_issues(scope, content, &fields(&segments), &members)?);
+        if issues.is_empty() {
+            Ok(reviewed(
+                &json!({ "content": content, "segments": segments, "members": members }),
+            ))
+        } else {
+            Err(Failure::Refused("invalid", issues))
+        }
+    }
+
+    /// A revision with its configuration, and what is wrong with that. `from` has the content,
+    /// the segments of its own and the kill switches.
+    pub fn compose(
+        &self,
+        scope: &Scope,
+        manifest: &Manifest,
+        (number, content_revision): (u64, u64),
+        from: &Value,
+        segments: &Segments,
+        rollback_of: Option<u64>,
+    ) -> (Value, Vec<Value>) {
+        let (content, kills) = (fields(&from["content"]), fields(&from["kills"]));
+        let parts = Parts {
+            content: &content,
+            segments: &segments.all.clone().into(),
+            kills: &kills,
+        };
+        let (config, issues) = build(scope, manifest, number, &parts, rollback_of, self.now);
+        let mut revision = json!({
+            "revision": number,
+            "contentRevision": content_revision,
+            "content": content,
+            "kills": kills,
+            "config": config,
+        });
+        let own = fields(&from["segments"]);
+        if !own.is_empty() {
+            revision["segments"] = own.into();
+        }
+        segments.describe(&mut revision);
+        (revision, issues)
     }
 
     pub fn manifest(&self, scope: &Scope) -> Outcome {
@@ -479,7 +584,13 @@ impl<'a> Control<'a> {
         let broken = |seq: u64| Ok(json!({ "ok": false, "seq": seq }));
         let place = scope.to_json();
         let (mut seq, mut previous) = (0, String::new());
-        let mut known = revision(0, 0, json!({}), json!({}), Value::Null);
+        let mut known = json!({ "revision": 0, "contentRevision": 0, "content": {}, "kills": {} });
+        let content = |revision: &Value| {
+            let mut parts = reviewed(revision);
+            parts.remove("members");
+            parts
+        };
+        let same = |a: &Fields, b: &Fields| equal(&a.clone().into(), &b.clone().into());
         let mut authors: HashSet<(String, String)> = HashSet::new();
         let mut reviews: HashSet<(String, String, String)> = HashSet::new();
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
@@ -518,39 +629,63 @@ impl<'a> Control<'a> {
                     }
                     // The database may have been changed between the review and the publication.
                     let base = &known["contentRevision"];
+                    let unreviewed = same(&content(&found), &content(&known))
+                        && equal(&found["contentRevision"], base);
+                    let others = |revision: &Value, part: &str, name: &Value| {
+                        let mut rest = fields(&revision[part]);
+                        rest.remove(name.as_str().unwrap_or_default());
+                        rest
+                    };
+                    let kills = same(&fields(&found["kills"]), &fields(&known["kills"]));
+                    let segments = fields(&found["segments"]);
+                    let mut members = carried(&segments, &known, &fields(&entry["members"]));
                     let sound = if let Some(feature) = entry.get("feature") {
                         // An emergency changes one kill switch and nothing else.
-                        let others = |revision: &Value| {
-                            let mut kills = fields(&revision["kills"]);
-                            kills.remove(feature.as_str().unwrap_or_default());
-                            Value::Object(kills)
-                        };
-                        equal(&others(&found), &others(&known))
-                            && equal(&found["content"], &known["content"])
-                            && equal(&found["contentRevision"], base)
-                    } else {
-                        equal(&found["kills"], &known["kills"])
+                        unreviewed
+                            && same(
+                                &others(&found, "kills", feature),
+                                &others(&known, "kills", feature),
+                            )
+                    } else if let Some(segment) = entry.get("segment") {
+                        // New members of one list, which the entry counts.
+                        members = others(&known, "members", segment);
+                        let list = &found["members"][segment.as_str().unwrap_or_default()];
+                        members.insert(text(segment), list.clone());
+                        unreviewed && kills && equal(&list["count"], &entry["count"])
+                    } else if entry["action"] == "segments.share" {
+                        unreviewed && kills && equal(&found["shared"], &entry["shared"])
+                    } else if let Some(target) = entry.get("rollbackOf") {
+                        let target = stream.revision(number(target))?.unwrap_or_default();
+                        members = restored(&segments, &known, &target).0;
+                        kills
                             && equal(&found["contentRevision"], published)
-                            && if let Some(target) = entry.get("rollbackOf") {
-                                let target = stream.revision(number(target))?;
-                                target.is_some_and(|one| equal(&one["content"], &found["content"]))
-                            } else {
-                                let digest = text(&entry["digest"]);
-                                let reviewed = json!({ "base": base, "content": found["content"] });
-                                hash_of(&reviewed) == digest
-                                    && entry["approvals"].as_array().is_some_and(|list| {
-                                        list.iter().all(|approval| {
-                                            let by = text(&approval["by"]);
-                                            !authors.contains(&(draft.clone(), by.clone()))
-                                                && reviews.contains(&(
-                                                    draft.clone(),
-                                                    digest.clone(),
-                                                    by,
-                                                ))
-                                        })
-                                    })
-                            }
+                            && same(&content(&found), &content(&target))
+                    } else {
+                        let digest = text(&entry["digest"]);
+                        let mut proposed = content(&found);
+                        if let Some(members) = entry.get("members") {
+                            proposed.insert("members".into(), members.clone());
+                        }
+                        kills
+                            && equal(&found["contentRevision"], published)
+                            && digest_of(base, &proposed) == digest
+                            && entry["approvals"].as_array().is_some_and(|list| {
+                                list.iter().all(|approval| {
+                                    let by = text(&approval["by"]);
+                                    !authors.contains(&(draft.clone(), by.clone()))
+                                        && reviews.contains(&(draft.clone(), digest.clone(), by))
+                                })
+                            })
                     };
+                    if let Some(shared) = found.get("shared") {
+                        let place = Scope {
+                            environment: SHARED.into(),
+                            ..scope.clone()
+                        };
+                        let source = self.stream(&place).revision(number(shared))?;
+                        members = fields(&source.unwrap_or_default()["members"]);
+                    }
+                    let sound = sound && same(&members, &fields(&found["members"]));
                     if !sound {
                         return broken(seq);
                     }
@@ -589,24 +724,29 @@ impl<'a> Control<'a> {
     pub fn create_draft(&self, scope: &Scope, id: &str, body: &Value) -> Outcome {
         self.enter("draft", scope)?;
         let manifest = self.manifest_of(scope)?;
-        let content = reviewable(scope, &manifest, body.get("features"), self.now)?;
         let stream = self.stream(scope);
+        let current = stream.newest()?;
+        // Members of now stay by themselves, and are nothing that somebody proposes.
+        let kept = json!({ "segments": current.as_ref().map(|one| &one["segments"]) });
+        let parts = self.reviewable(scope, &manifest, body, &kept)?;
         if stream.draft(id)?.is_some() {
             return refuse("conflict");
         }
         if stream.drafts()?.len() >= PAGE as usize {
             return refuse("limit");
         }
-        let base = base_of(stream.newest()?.as_ref(), body.get("base"))?;
+        let base = base_of(current.as_ref(), body.get("base"))?;
         let mut draft = json!({
             "id": id,
             "status": "open",
             "base": base,
-            "digest": hash_of(&json!({ "base": base, "content": content })),
-            "content": content,
+            "digest": digest_of(&base.into(), &parts),
             "authors": [self.by],
             "approvals": [],
         });
+        for (name, part) in parts {
+            draft[name] = part;
+        }
         describe(&mut draft, body)?;
         self.save(scope, entry("draft.create", "draft"), draft)
     }
@@ -614,7 +754,8 @@ impl<'a> Control<'a> {
     pub fn update_draft(&self, scope: &Scope, id: &str, body: &Value) -> Outcome {
         self.enter("draft", scope)?;
         let manifest = self.manifest_of(scope)?;
-        let content = reviewable(scope, &manifest, body.get("features"), self.now)?;
+        let kept = self.stream(scope).draft(id)?.unwrap_or_default();
+        let parts = self.reviewable(scope, &manifest, body, &kept)?;
         let old = self.open(scope, id)?;
         if body.get("digest") != Some(&old["digest"]) {
             return refuse("conflict");
@@ -623,8 +764,12 @@ impl<'a> Control<'a> {
         let base = base_of(current.as_ref(), body.get("base"))?;
         let mut draft = without_schedule(old);
         draft["base"] = base.into();
-        draft["digest"] = hash_of(&json!({ "base": base, "content": content })).into();
-        draft["content"] = content.into();
+        draft["digest"] = digest_of(&base.into(), &parts).into();
+        if let Some(fields) = draft.as_object_mut() {
+            fields.remove("segments");
+            fields.remove("members");
+            fields.extend(parts);
+        }
         draft["approvals"] = json!([]);
         if let Some(authors) = draft["authors"].as_array_mut()
             && authors.iter().all(|author| author != self.by)
@@ -648,47 +793,62 @@ impl<'a> Control<'a> {
         let draft = self.find(scope, id)?;
         let manifest = self.manifest_of(scope)?;
         let current = self.stream(scope).newest()?.unwrap_or_default();
-        let content = fields(&draft["content"]);
-        let kills = fields(&current["kills"]);
-        let (_, issues) = build(scope, &manifest, 1, &content, &kills, None, self.now);
-        let changes = diff_policies(&fields(&current["content"]), &content);
-        Ok(json!({ "issues": issues, "changes": changes }))
+        let (own, proposed) = (fields(&draft["segments"]), fields(&draft["members"]));
+        let segments = self.segments_of(scope, &own, &current, &proposed)?;
+        let mut from = draft.clone();
+        from["kills"] = current["kills"].clone();
+        let (_, mut issues) = self.compose(scope, &manifest, (1, 1), &from, &segments, None);
+        issues.extend(self.unfit(scope, &manifest, &segments)?);
+        let changes = diff_policies(&fields(&current["content"]), &fields(&draft["content"]));
+        let mut answer = json!({ "issues": issues, "changes": changes });
+        let changes = diff_segments(&fields(&current["segments"]), &own);
+        if !changes.is_empty() {
+            answer["segmentChanges"] = changes.into();
+        }
+        if !proposed.is_empty() {
+            answer["memberChanges"] = self.member_changes(scope, &current, &proposed)?;
+        }
+        Ok(answer)
     }
 
-    /// Configuration of a revision, without policies that no longer fit the definitions.
-    fn usable(&self, scope: &Scope, manifest: &Manifest, published: &Value) -> Value {
+    /// Configuration of a revision with its members, without policies and segments that no
+    /// longer fit the definitions.
+    fn usable(&self, scope: &Scope, manifest: &Manifest, published: &Value) -> Outcome {
         let mut content = fields(&published["content"]);
-        let kills = fields(&published["kills"]);
+        let mut segments = fields(&published["config"]["segments"]);
+        let (kills, none) = (fields(&published["kills"]), Fields::new());
         let number = revision_of(Some(published));
+        let make = |content: &Fields, segments: &Fields, kills: &Fields| {
+            let parts = Parts {
+                content,
+                segments: &segments.clone().into(),
+                kills,
+            };
+            build(scope, manifest, number, &parts, None, self.now)
+        };
         loop {
-            let (config, issues) = build(scope, manifest, number, &content, &kills, None, self.now);
+            let (config, issues) = make(&content, &segments, &kills);
             let paths: Vec<String> = issues
                 .iter()
                 .map(|issue| format!("{}.", issue["path"].as_str().unwrap_or_default()))
                 .collect();
+            let at = |prefix: String| paths.iter().any(|path| path.starts_with(&prefix));
+            let fit = segments.len();
+            segments.retain(|name, _| !at(format!("segments.{name}.")));
+            if segments.len() < fit {
+                continue;
+            }
             // The path may also be that of a longer name, so each candidate is checked alone.
             let unfit: Vec<String> = content
                 .iter()
                 .filter(|(key, policy)| {
                     let alone = Fields::from_iter([((*key).clone(), (*policy).clone())]);
-                    let prefix = format!("features.{key}.");
-                    paths.iter().any(|path| path.starts_with(&prefix))
-                        && !build(
-                            scope,
-                            manifest,
-                            number,
-                            &alone,
-                            &Fields::new(),
-                            None,
-                            self.now,
-                        )
-                        .1
-                        .is_empty()
+                    at(format!("features.{key}.")) && !make(&alone, &segments, &none).1.is_empty()
                 })
                 .map(|(key, _)| key.clone())
                 .collect();
             if unfit.is_empty() {
-                return config;
+                return expanded(self.db, &scope.project, &config, &published["members"]);
             }
             for key in unfit {
                 content.remove(&key);
@@ -725,13 +885,15 @@ impl<'a> Control<'a> {
         let draft = self.find(scope, id)?;
         let manifest = self.manifest_of(scope)?;
         let current = self.stream(scope).newest()?;
-        let content = fields(&draft["content"]);
-        let kills = current
-            .as_ref()
-            .map(|one| fields(&one["kills"]))
-            .unwrap_or_default();
         let next = revision_of(current.as_ref()) + 1;
-        let (config, _) = build(scope, &manifest, next, &content, &kills, None, self.now);
+        let now = current.clone().unwrap_or_default();
+        let (own, proposed) = (fields(&draft["segments"]), fields(&draft["members"]));
+        let segments = self.segments_of(scope, &own, &now, &proposed)?;
+        let mut from = draft.clone();
+        from["kills"] = now["kills"].clone();
+        let (revision, _) = self.compose(scope, &manifest, (next, next), &from, &segments, None);
+        let (config, members) = (&revision["config"], &revision["members"]);
+        let config = expanded(self.db, &scope.project, config, members)?;
         let project = Scope {
             tenant: None,
             ..scope.clone()
@@ -748,14 +910,14 @@ impl<'a> Control<'a> {
             // Decisions reveal the policy of the project.
             self.enter("read", &project)?;
             if let Some(base) = self.stream(&project).newest()? {
-                before.config = Some(shared(&self.usable(&project, &manifest, &base))?);
+                before.config = Some(shared(&self.usable(&project, &manifest, &base)?)?);
                 after.config = before.config.clone();
             }
             if inputs.is_empty() {
                 return Ok(json!([]));
             }
             if let Some(current) = &current {
-                let usable = self.usable(scope, &manifest, current);
+                let usable = self.usable(scope, &manifest, current)?;
                 before.tenants.insert(tenant.clone(), local(&usable)?);
             }
             after.tenants.insert(tenant.clone(), local(&config)?);
@@ -775,14 +937,14 @@ impl<'a> Control<'a> {
                 if !tenants.contains_key(&name)
                     && let Some(found) = self.stream(&place).newest()?
                 {
-                    tenants.insert(name, local(&self.usable(&place, &manifest, &found))?);
+                    tenants.insert(name, local(&self.usable(&place, &manifest, &found)?)?);
                 }
             }
             if inputs.is_empty() {
                 return Ok(json!([]));
             }
             if let Some(current) = &current {
-                before.config = Some(shared(&self.usable(scope, &manifest, current))?);
+                before.config = Some(shared(&self.usable(scope, &manifest, current)?)?);
             }
             after.config = Some(shared(&config)?);
             before.tenants = tenants.clone();
@@ -851,8 +1013,7 @@ impl<'a> Control<'a> {
             return refuse("conflict");
         }
         // Approval is for exact content, so make sure that this is it.
-        let reviewed = json!({ "base": draft["base"], "content": draft["content"] });
-        if draft["digest"] != hash_of(&reviewed).as_str() {
+        if draft["digest"] != digest_of(&draft["base"], &reviewed(&draft)).as_str() {
             return Err(Failure::Refused(
                 "invalid",
                 vec![problem("digest", "invalid-value")],
@@ -862,35 +1023,36 @@ impl<'a> Control<'a> {
             return refuse("approval-required");
         }
         let next = revision_of(current.as_ref()) + 1;
-        let kills = current.map_or_else(|| json!({}), |mut current| current["kills"].take());
-        let content = draft["content"].clone();
-        let (config, issues) = build(
-            scope,
-            &manifest,
-            next,
-            &fields(&content),
-            &fields(&kills),
-            None,
-            self.now,
-        );
+        let current = current.unwrap_or_default();
+        let (own, proposed) = (fields(&draft["segments"]), fields(&draft["members"]));
+        let segments = self.segments_of(scope, &own, &current, &proposed)?;
+        let mut from = draft.clone();
+        from["kills"] = current["kills"].clone();
+        let (revision, mut issues) =
+            self.compose(scope, &manifest, (next, next), &from, &segments, None);
+        if segments.shared.is_none() {
+            let content = fields(&draft["content"]);
+            issues.extend(self.segment_issues(scope, &content, &own, &segments.members)?);
+        }
         if !issues.is_empty() {
             return Err(Failure::Refused("invalid", issues));
         }
         let mut entry = entry("publish", "publish");
         entry.insert("reason".into(), reason.into());
         entry.insert("approvals".into(), draft["approvals"].clone());
+        if !proposed.is_empty() {
+            entry.insert("members".into(), proposed.into());
+        }
         let mut draft = without_schedule(draft);
         draft["status"] = "published".into();
-        let revision = Some(revision(next, next, content, kills, config));
-        self.release(
-            scope,
-            Step {
-                entry,
-                revision,
-                draft: Some(draft),
-            },
-            issues,
-        )
+        let step = Step {
+            entry,
+            revision: Some(revision),
+            draft: Some(draft),
+        };
+        let answer = self.release(scope, step, issues)?;
+        self.share(scope, "publish")?;
+        Ok(answer)
     }
 
     /// Plans the publication of a draft, or cancels that without `atMs`.
@@ -928,39 +1090,40 @@ impl<'a> Control<'a> {
         let reason = check_text(body.get("reason"), 2_000)?;
         let manifest = self.manifest_of(scope)?;
         let stream = self.stream(scope);
-        let (Some(mut target), Some(mut current)) = (stream.revision(to)?, stream.newest()?) else {
+        let (Some(target), Some(current)) = (stream.revision(to)?, stream.newest()?) else {
             return refuse("not-found");
         };
         if revision_of(Some(&current)) != expected {
             return refuse("conflict");
         }
-        let (content, kills) = (target["content"].take(), current["kills"].take());
+        let own = fields(&target["segments"]);
+        let mut segments = self.segments_of(scope, &own, &current, &Fields::new())?;
+        let mut from = target.clone();
+        from["kills"] = current["kills"].clone();
+        let mut lost = Vec::new();
+        if segments.shared.is_none() {
+            let (members, then) = restored(&own, &current, &target);
+            lost = self.forgotten(scope, &then)?;
+            segments.members = members;
+        }
         let next = expected + 1;
-        let (config, issues) = build(
-            scope,
-            &manifest,
-            next,
-            &fields(&content),
-            &fields(&kills),
-            Some(to),
-            self.now,
-        );
+        let (revision, mut issues) =
+            self.compose(scope, &manifest, (next, next), &from, &segments, Some(to));
+        issues.extend(lost);
         if !issues.is_empty() {
             return Err(Failure::Refused("invalid", issues));
         }
         let mut entry = entry("rollback", "rollback");
         entry.insert("reason".into(), reason.into());
         entry.insert("rollbackOf".into(), to.into());
-        let revision = Some(revision(next, next, content, kills, config));
-        self.release(
-            scope,
-            Step {
-                entry,
-                revision,
-                draft: None,
-            },
-            issues,
-        )
+        let step = Step {
+            entry,
+            revision: Some(revision),
+            draft: None,
+        };
+        let answer = self.release(scope, step, issues)?;
+        self.share(scope, "rollback")?;
+        Ok(answer)
     }
 
     /// Switches a feature off at once, or lifts that again. Needs no review.
@@ -978,6 +1141,9 @@ impl<'a> Control<'a> {
             if !killed || scope.tenant.is_some() {
                 return refuse("invalid");
             }
+        }
+        if scope.environment == SHARED {
+            return refuse("not-found");
         }
         if killed {
             let Some(definition) = manifest.definition(feature) else {
@@ -997,8 +1163,12 @@ impl<'a> Control<'a> {
             return refuse("not-found");
         }
         let next = number(&current["revision"]) + 1;
-        let content = fields(&current["content"]);
-        let (config, issues) = build(scope, &manifest, next, &content, &kills, None, self.now);
+        let own = fields(&current["segments"]);
+        let segments = self.segments_of(scope, &own, &current, &Fields::new())?;
+        let mut from = current.clone();
+        from["kills"] = kills.into();
+        let numbers = (next, content_revision(Some(&current)));
+        let (revision, issues) = self.compose(scope, &manifest, numbers, &from, &segments, None);
         let action = if killed {
             "emergency.kill"
         } else {
@@ -1007,19 +1177,11 @@ impl<'a> Control<'a> {
         let mut entry = entry(action, "emergency");
         entry.insert("reason".into(), reason.into());
         entry.insert("feature".into(), feature.into());
-        let unchanged = number(&current["contentRevision"]);
-        let revision = Some(revision(
-            next,
-            unchanged,
-            content.into(),
-            kills.into(),
-            config,
-        ));
         self.release(
             scope,
             Step {
                 entry,
-                revision,
+                revision: Some(revision),
                 draft: None,
             },
             issues,
@@ -1149,7 +1311,7 @@ impl<'a> Control<'a> {
 pub fn run_due(db: &mut Connection, now: u64) -> Outcome<Vec<(Scope, Value)>> {
     let mut published = Vec::new();
     for (scope, id) in store::due(db, now)? {
-        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let mut tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let Some(draft) = (Stream {
             db: &tx,
             scope: &scope,
@@ -1165,17 +1327,23 @@ pub fn run_due(db: &mut Connection, now: u64) -> Outcome<Vec<(Scope, Value)>> {
         }
         let by = schedule["by"].as_str().unwrap_or_default();
         let reason = schedule["reason"].as_str().unwrap_or_default();
-        let control = Control { db: &tx, by, now };
-        // Nothing is written before the last check, so a refusal leaves nothing behind.
+        // An environment can refuse shared segments after others got them.
+        let part = tx.savepoint()?;
+        let control = Control { db: &part, by, now };
         let outcome = control
             .enter("publish", &scope)
             .and_then(|()| control.publish_draft(&scope, &id, reason, None, None));
         match outcome {
-            Ok(result) => published.push((scope, result)),
+            Ok(result) => {
+                part.commit()?;
+                published.push((scope, result));
+            }
             Err(Failure::Refused(..)) => {
+                part.finish()?;
                 let mut entry = entry("publish", "publish");
                 entry.insert("outcome".into(), "failed".into());
                 entry.insert("reason".into(), reason.into());
+                let control = Control { db: &tx, by, now };
                 control.save(&scope, entry, without_schedule(draft.clone()))?;
             }
             Err(broken) => return Err(broken),

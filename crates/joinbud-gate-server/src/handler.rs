@@ -1,6 +1,7 @@
 //! The HTTP interface of `packages/gate/server/src/handler.ts`, without a server: one request in,
-//! one reply out. `usage` is only here.
+//! one reply out. `usage`, `lists` and `segments` are only here.
 use crate::control::{Control, hash_of, problems};
+use crate::segments::expanded;
 use crate::store::{Failure, Scope, refuse};
 use joinbud_gate::parse_json;
 use rusqlite::Connection;
@@ -108,6 +109,15 @@ pub fn decode(text: &str) -> Result<String, Failure> {
 
 /// Reads a body, which must be a JSON object.
 pub fn read_body(request: &Request<'_>) -> Result<Value, Failure> {
+    let body = read_json(request)?;
+    if body.is_object() {
+        Ok(body)
+    } else {
+        refuse("invalid-json")
+    }
+}
+
+fn read_json(request: &Request<'_>) -> Result<Value, Failure> {
     // Browsers cannot send this type to another origin without asking first.
     let kind = request
         .content_type
@@ -119,11 +129,7 @@ pub fn read_body(request: &Request<'_>) -> Result<Value, Failure> {
     let Ok(text) = str::from_utf8(request.body) else {
         return refuse("invalid-json");
     };
-    match parse_json(text) {
-        Ok(value) if value.is_object() => Ok(value),
-        Ok(_) => refuse("invalid-json"),
-        Err(error) => Err(Failure::Refused("invalid-json", problems(error))),
-    }
+    parse_json(text).map_err(|error| Failure::Refused("invalid-json", problems(error)))
 }
 
 /// A number from a URL. Anything else becomes null, which no check accepts.
@@ -177,12 +183,15 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
     let result = match (request.method, rest) {
         ("GET", ["manifest"]) => control.manifest(scope),
         ("GET", ["config"]) => {
-            let config = control.revision(scope, None)?["config"].take();
-            return Ok(revalidate(
-                request,
-                format!("\"{}\"", config["revision"]),
-                config,
-            ));
+            let mut revision = control.revision(scope, None)?;
+            let config = revision["config"].take();
+            let reply = revalidate(request, format!("\"{}\"", config["revision"]), config);
+            // The members of segments can be large, so they are read only when they are sent.
+            let Some(config) = &reply.body else {
+                return Ok(reply);
+            };
+            let body = Some(expanded(db, project, config, &revision["members"])?);
+            return Ok(Reply { body, ..reply });
         }
         ("GET", ["client-config"]) => {
             // What clients see also depends on the definitions, so the revision is not enough.
@@ -223,6 +232,19 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
                 status: 204,
                 ..Reply::default()
             });
+        }
+        ("POST", ["lists"]) => control.upload(scope, &read_body(request)?),
+        ("GET", ["segments", name, "members"]) => control.members(scope, name),
+        ("POST", ["segments", name, "members"]) => {
+            control.change_members(scope, name, &read_body(request)?)
+        }
+        ("POST", ["segments", name, system]) => {
+            // Twilio Segment sends several events as a list.
+            let body = match read_json(request)? {
+                Value::Array(events) => json!({ "batch": events }),
+                body => body,
+            };
+            control.receive_members(scope, name, system, &body)
         }
         ("GET", ["usage"]) => control.usage(scope, query("days").as_ref()),
         ("POST", ["usage"]) => {
