@@ -1,72 +1,50 @@
 // Who changed what and when, in one environment or in a whole project.
-import type { AuditEntry } from '@joinbud/gate-server/control';
 import { useInject } from '@joinbud/react';
 import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Button } from '@joinbud/ui/button';
-import { Card } from '@joinbud/ui/card';
-import { DateTime } from '@joinbud/ui/date-time';
-import { Choice } from '@joinbud/ui/form-fields';
+import { type FilterField, Filters, type FilterValues } from '@joinbud/ui/filters';
+import { HoverCard } from '@joinbud/ui/hover-card';
+import { Actions, Facts, PageHeader } from '@joinbud/ui/page';
+import { Timeline } from '@joinbud/ui/timeline';
 import {
-  Actions,
-  Disclosure,
-  FieldGrid,
-  List,
-  ListItem,
-  Muted,
-  PageHeader,
-} from '@joinbud/ui/page';
-import { Suggest } from '@joinbud/ui/suggest';
-import { DownloadIcon, ScrollTextIcon, ShieldCheckIcon } from 'lucide-react';
-import { type SubmitEvent, useState } from 'react';
+  ActivityIcon,
+  ArchiveIcon,
+  Building2Icon,
+  CalendarClockIcon,
+  CalendarIcon,
+  CalendarXIcon,
+  CircleCheckIcon,
+  ContactIcon,
+  DownloadIcon,
+  FilePenIcon,
+  HeartPulseIcon,
+  LayersIcon,
+  PowerIcon,
+  RocketIcon,
+  ScrollTextIcon,
+  SendIcon,
+  ShieldCheckIcon,
+  SplitIcon,
+  ToggleLeftIcon,
+  Undo2Icon,
+  UserIcon,
+  UsersRoundIcon,
+} from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { Session, useLoad } from './api.ts';
+import { FeaturePeek, PersonPeek, PlacePeek, RequestPeek, SegmentPeek } from './cards.tsx';
 import { toCsv } from './csv.ts';
-import { download, Nothing, Problem, Show, useAction } from './kit.tsx';
+import { auditPath, type Entry, type EntryPage, featuresOf, sayRest } from './entries.ts';
+import { filterQuery, useFilters } from './filter.ts';
+import { download, Nothing, nameLink, Problem, Show, useAction } from './kit.tsx';
 import { sayMembers } from './members.tsx';
 import { WithProject } from './overview.tsx';
-import { readTime, time } from './policy.ts';
+import { own, time } from './policy.ts';
 import { useDefinitions } from './project.tsx';
 import { scopeHref, useScope } from './scope.tsx';
-import { controlActions, memberFailures, placeName, SHARED, sayAction } from './words.ts';
-
-/** What only this server records. */
-interface Members {
-  readonly segment?: string;
-  readonly experiment?: string;
-  readonly pipeline?: string;
-  readonly healthy?: boolean;
-  readonly guarded?: boolean;
-  readonly count?: number;
-  readonly added?: number;
-  readonly removed?: number;
-  /** Everybody whose changes were applied together. */
-  readonly senders?: readonly string[];
-}
-type Entry = AuditEntry & Members & { readonly id: number };
-interface Page {
-  readonly entries: readonly Entry[];
-  /** Where the next page starts. The server also stops after looking at many entries. */
-  readonly next: number | null;
-}
-type Filters = Readonly<Record<string, string>>;
+import { controlActions, memberFailures, SHARED, sayAction } from './words.ts';
 
 const sayPeople = (count: number) => (count === 1 ? '1 person' : `${count} people`);
-const sayEntry = (entry: Entry) =>
-  [
-    sayAction(entry.action),
-    entry.feature,
-    entry.segment,
-    entry.experiment,
-    entry.draftId?.slice(0, 8),
-    entry.rollbackOf && `to revision ${entry.rollbackOf}`,
-    entry.pipeline && `with ${entry.pipeline}`,
-    entry.healthy !== undefined && (entry.healthy ? 'as healthy' : 'as unhealthy'),
-    entry.guarded !== undefined && (entry.guarded ? 'to yes' : 'to no'),
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-const featuresOf = (entry: AuditEntry) =>
-  entry.feature ? [entry.feature] : (entry.changes ?? []).map(({ feature }) => feature);
 
 const columns = [
   ...['Time', 'Person', 'Action', 'Features', 'Environment', 'Tenant', 'Reason', 'Outcome'],
@@ -94,16 +72,101 @@ const row = (entry: Entry) => [
   entry.pipeline,
 ];
 
-function useAudit(project: string, filters: Filters) {
+function useAudit(project: string, filters: FilterValues) {
   const session = useInject(Session);
   return (before?: number | null) =>
-    session.send<Page>(
+    session.send<EntryPage>(
       'GET',
-      `/admin/projects/${encodeURIComponent(project)}/audit?${new URLSearchParams({
-        ...filters,
-        ...(before ? { before: String(before) } : {}),
-      })}`,
+      auditPath(project, [
+        ...filterQuery(filters),
+        ...(before ? ([['before', String(before)]] as [string, string][]) : []),
+      ]),
     );
+}
+
+const icons: readonly (readonly [start: string, icon: ReactNode])[] = [
+  ['draft.approve', <CircleCheckIcon key="approve" />],
+  ['draft.schedule', <CalendarClockIcon key="schedule" />],
+  ['draft.unschedule', <CalendarXIcon key="unschedule" />],
+  ['draft.archive', <ArchiveIcon key="archive" />],
+  ['draft', <FilePenIcon key="draft" />],
+  ['publish', <SendIcon key="publish" />],
+  ['rollback', <Undo2Icon key="rollback" />],
+  ['emergency', <PowerIcon key="emergency" />],
+  ['segment', <UsersRoundIcon key="segment" />],
+  ['identities', <ContactIcon key="identities" />],
+  ['experiment', <SplitIcon key="experiment" />],
+  ['health', <HeartPulseIcon key="health" />],
+  ['release', <RocketIcon key="release" />],
+];
+const strong = ['publish', 'rollback', 'emergency.restore'];
+
+function toneOf({ action, outcome, healthy }: Entry) {
+  if (outcome === 'failed' || action === 'emergency.kill' || healthy === false) return 'danger';
+  return strong.includes(action) ? 'strong' : undefined;
+}
+
+/** The time, with what proves the entry and its exact place in the log. */
+const When = ({ entry }: { entry: Entry }) => (
+  <HoverCard
+    label="About this entry"
+    className="font-normal"
+    card={
+      <Facts
+        facts={[
+          ['Time', time(entry.atMs)],
+          ['Position in the log', entry.seq],
+          ...(entry.revision ? ([['Revision', entry.revision]] as const) : []),
+          ['Action', <code key="action">{entry.action}</code>],
+          [
+            'Hash',
+            <code key="hash" className="text-xs [overflow-wrap:anywhere]">
+              {entry.hash}
+            </code>,
+          ],
+        ]}
+      />
+    }
+  >
+    <time dateTime={new Date(entry.atMs).toISOString()}>
+      {new Date(entry.atMs).toLocaleTimeString(undefined, { timeStyle: 'short' })}
+    </time>
+  </HoverCard>
+);
+
+function Sentence({ project, entry, name }: { project: string; entry: Entry; name?: string }) {
+  const { environment, tenantId: tenant } = entry.scope;
+  const place = { project, environment, tenant };
+  const changed = entry.feature ? [] : featuresOf(entry);
+  return (
+    <>
+      <p>
+        <PersonPeek project={project} id={entry.actor} name={name} /> {sayAction(entry.action)}{' '}
+        {entry.feature && <FeaturePeek {...place} feature={entry.feature} />}
+        {entry.segment && <SegmentPeek {...place} segment={entry.segment} />}
+        {entry.experiment && (
+          <RouterLink
+            className={nameLink}
+            href={scopeHref(place, `experiments/${encodeURIComponent(entry.experiment)}`)}
+          >
+            {entry.experiment}
+          </RouterLink>
+        )}
+        {entry.draftId && <RequestPeek {...place} id={entry.draftId} />} {sayRest(entry)}
+        {entry.revision && (
+          <span className="text-muted-foreground"> · revision {entry.revision}</span>
+        )}
+        {entry.outcome === 'failed' && <span className="text-destructive"> It failed.</span>}
+      </p>
+      {changed.length > 0 && (
+        <p className="flex flex-wrap gap-x-3 gap-y-1">
+          {changed.map((feature) => (
+            <FeaturePeek key={feature} {...place} feature={feature} />
+          ))}
+        </p>
+      )}
+    </>
+  );
 }
 
 function Entries({
@@ -111,15 +174,17 @@ function Entries({
   filters,
   version,
   places,
+  names,
 }: {
   project: string;
-  filters: Filters;
+  filters: FilterValues;
   version: string;
   places: boolean;
+  names: Readonly<Record<string, string>>;
 }) {
   const read = useAudit(project, filters);
   const loaded = useLoad(`audit ${version}`, () => read());
-  const [older, setOlder] = useState<Page>();
+  const [older, setOlder] = useState<EntryPage>();
   const { busy, error, run } = useAction();
   return (
     <Show loaded={loaded}>
@@ -135,19 +200,21 @@ function Entries({
                   : 'No recent entry matches. Look further back.'}
               </Nothing>
             ) : (
-              <Card data-flush className="py-0">
-                <List ordered aria-label="Audit log">
-                  {list.map((entry) => (
-                    <ListItem key={entry.id} className="gap-0.5 text-sm">
-                      <p>
-                        <strong>{entry.actor}</strong> {sayEntry(entry)}
-                        {entry.revision && `, revision ${entry.revision}`}
-                        {entry.outcome === 'failed' && (
-                          <span className="text-destructive"> It failed.</span>
-                        )}
-                      </p>
+              <Timeline
+                label="Audit log"
+                entries={list.map((entry) => ({
+                  key: entry.id,
+                  atMs: entry.atMs,
+                  icon: icons.find(([start]) => entry.action.startsWith(start))?.[1],
+                  tone: toneOf(entry),
+                  time: <When entry={entry} />,
+                  children: (
+                    <>
+                      <Sentence project={project} entry={entry} name={own(names, entry.actor)} />
                       {entry.reason && (
-                        <p>{(entry.segment && memberFailures[entry.reason]) ?? entry.reason}</p>
+                        <p className="text-muted-foreground">
+                          {(entry.segment && memberFailures[entry.reason]) ?? entry.reason}
+                        </p>
                       )}
                       {entry.count !== undefined && entry.segment === undefined && (
                         <p>{sayPeople(entry.count)}</p>
@@ -158,39 +225,20 @@ function Entries({
                           {entry.senders && `, sent by ${entry.senders.join(' and ')}`}
                         </p>
                       )}
-                      <Muted>
-                        {places && (
-                          <>
-                            <RouterLink
-                              className="underline-offset-4 hover:underline"
-                              href={scopeHref(
-                                {
-                                  project,
-                                  environment: entry.scope.environment,
-                                  tenant: entry.scope.tenantId,
-                                },
-                                'history',
-                              )}
-                            >
-                              {[entry.scope.tenantId, placeName(entry.scope.environment)]
-                                .filter(Boolean)
-                                .join(' in ')}
-                            </RouterLink>
-                            {' · '}
-                          </>
-                        )}
-                        {entry.seq}.{' '}
-                        <time dateTime={new Date(entry.atMs).toISOString()}>
-                          {time(entry.atMs)}
-                        </time>
-                        {!entry.feature && featuresOf(entry).length > 0 && (
-                          <> · {featuresOf(entry).join(', ')}</>
-                        )}
-                      </Muted>
-                    </ListItem>
-                  ))}
-                </List>
-              </Card>
+                      {places && (
+                        <p className="text-xs text-muted-foreground">
+                          <PlacePeek
+                            project={project}
+                            environment={entry.scope.environment}
+                            tenant={entry.scope.tenantId}
+                            path="history"
+                          />
+                        </p>
+                      )}
+                    </>
+                  ),
+                }))}
+              />
             )}
             <Problem error={error} />
             {next !== null && (
@@ -216,7 +264,15 @@ function Entries({
 }
 
 /** Everything that fits the filters, however many pages that is. */
-function Exports({ project, name, filters }: { project: string; name: string; filters: Filters }) {
+function Exports({
+  project,
+  name,
+  filters,
+}: {
+  project: string;
+  name: string;
+  filters: FilterValues;
+}) {
   const read = useAudit(project, filters);
   const { busy, error, run } = useAction();
   const save = (format: 'csv' | 'json') =>
@@ -263,7 +319,7 @@ function Log({
   /** Start of the names of files. */
   name: string;
   /** Filters that nobody can change. */
-  place?: Filters;
+  place?: FilterValues;
   /** To choose from, in the log of a project. */
   environments?: readonly (string | readonly [string, string])[];
   tenants?: readonly string[];
@@ -271,78 +327,44 @@ function Log({
   /** Another one loads the entries again. */
   version?: string;
 }) {
-  const [chosen, setChosen] = useState<Filters>({});
-  const [form, setForm] = useState(0);
-  const { error, run } = useAction();
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    void run(async () => {
-      const read = (name: string) => String(data.get(name) ?? '').trim();
-      const at = (name: string) => String(readTime(read(name), []) ?? '');
-      const all = {
-        ...Object.fromEntries(
-          ['actor', 'action', 'feature', 'environment', 'tenant'].map((key) => [key, read(key)]),
-        ),
-        ...{ since: at('since'), until: at('until') },
-      };
-      setChosen(Object.fromEntries(Object.entries(all).filter(([, value]) => value)));
-    });
-  };
+  const session = useInject(Session);
+  const path = `/admin/projects/${encodeURIComponent(project)}/actors`;
+  const actors = useLoad(`${path} ${version}`, () =>
+    session.send<Readonly<Record<string, string>>>('GET', path),
+  );
+  const names = actors.value ?? {};
+  const fields: FilterField[] = [
+    { key: 'actor', label: 'Person', icon: <UserIcon />, options: Object.entries(names) },
+    {
+      key: 'action',
+      label: 'Action',
+      icon: <ActivityIcon />,
+      options: controlActions.map(([key, text]) => [
+        key,
+        text.charAt(0).toUpperCase() + text.slice(1),
+      ]),
+    },
+    { key: 'feature', label: 'Feature', icon: <ToggleLeftIcon />, options: features },
+    ...(environments
+      ? [{ key: 'environment', label: 'Environment', icon: <LayersIcon />, options: environments }]
+      : []),
+    ...(environments && tenants.length > 0
+      ? [{ key: 'tenant', label: 'Tenant', icon: <Building2Icon />, options: tenants }]
+      : []),
+    { key: 'time', label: 'Time', icon: <CalendarIcon /> },
+  ];
+  const [chosen, setChosen] = useFilters(fields.map(({ key }) => key));
   const filters = { ...chosen, ...place };
-  const count = Object.keys(chosen).length;
   const all = JSON.stringify([filters, version]);
   return (
     <>
-      <Disclosure title={count ? `Filter (${count})` : 'Filter'}>
-        <form key={form} onSubmit={submit} className="flex flex-col gap-4">
-          <FieldGrid>
-            <Suggest name="actor" label="Person or key" />
-            <Choice
-              name="action"
-              label="What"
-              defaultValue=""
-              options={[['', 'Everything'], ...controlActions]}
-            />
-            <Suggest name="feature" label="Feature" known={features} />
-            {environments && (
-              <Choice
-                name="environment"
-                label="Environment"
-                defaultValue=""
-                options={[['', 'All'], ...environments]}
-              />
-            )}
-            {tenants.length > 0 && (
-              <Choice
-                name="tenant"
-                label="Tenant"
-                defaultValue=""
-                options={[['', 'All'], ...tenants]}
-              />
-            )}
-            <DateTime name="since" label="From" />
-            <DateTime name="until" label="Until" />
-          </FieldGrid>
-          <Problem error={error} />
-          <Actions>
-            <Button type="submit">Show</Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setChosen({});
-                setForm(form + 1);
-              }}
-            >
-              Clear
-            </Button>
-          </Actions>
-        </form>
-      </Disclosure>
-      <Exports key={`export ${all}`} {...{ project, name, filters }} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <Filters fields={fields} values={chosen} onChange={setChosen} />
+        <Exports key={`export ${all}`} {...{ project, name, filters }} />
+      </div>
       <Entries
         key={all}
-        {...{ project, filters }}
+        {...{ project, filters, names }}
         version={all}
         places={environments !== undefined}
       />
@@ -386,7 +408,7 @@ export function Audit() {
         <Log
           project={project}
           name={[project, environment, tenant].filter(Boolean).join('-')}
-          place={{ environment, tenant: tenant ?? '' }}
+          place={{ environment: [environment], tenant: [tenant ?? ''] }}
           features={Object.keys(manifest.features)}
           version={String(newest?.revision)}
         />

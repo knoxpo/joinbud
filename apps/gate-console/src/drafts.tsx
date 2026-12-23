@@ -12,6 +12,7 @@ import { Badge } from '@joinbud/ui/badge';
 import { Button, buttonVariants } from '@joinbud/ui/button';
 import { Card } from '@joinbud/ui/card';
 import { DateTime } from '@joinbud/ui/date-time';
+import { Filters } from '@joinbud/ui/filters';
 import { LabelledField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import { Actions, Disclosure, List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
@@ -25,9 +26,18 @@ import {
   TableRow,
 } from '@joinbud/ui/table';
 import { Textarea } from '@joinbud/ui/textarea';
-import { CalendarClockIcon, CircleCheckIcon, FilePenIcon } from 'lucide-react';
+import { Timeline } from '@joinbud/ui/timeline';
+import {
+  CalendarClockIcon,
+  CircleCheckIcon,
+  CircleDotIcon,
+  FilePenIcon,
+  UserIcon,
+} from 'lucide-react';
 import { type SubmitEvent, useEffect, useId, useState } from 'react';
 import { controlPath, Projects, Session, useLoad } from './api.ts';
+import { People, PersonPeek, RequestPeek } from './cards.tsx';
+import { choices, fits, useFilters } from './filter.ts';
 import {
   Ask,
   Difference,
@@ -150,62 +160,94 @@ function state(draft: ServerDraft, scope: Scope): string {
 
 type Shown = ServerDraft & { readonly closedAtMs?: number | null };
 
-function RequestTable({ list, label }: { list: readonly Shown[]; label: string }) {
+function RequestTable({ list: all, label }: { list: readonly Shown[]; label: string }) {
   const scope = useScope();
-  const { href, content } = scope;
+  const { href, content, project } = scope;
+  const [chosen, setChosen] = useFilters(['author', 'state']);
+  const stateOf = (draft: Shown) => {
+    if (draft.status !== 'open') return draft.status === 'published' ? 'Published' : 'Closed';
+    if (outdated(draft, scope)) return 'Out of date';
+    return draft.approvals.length >= scope.approvals ? 'Ready to publish' : 'Needs approvals';
+  };
+  const list = all.filter(
+    (draft) => fits(chosen.author, ...draft.authors) && fits(chosen.state, stateOf(draft)),
+  );
   return (
-    <Card className="py-0">
-      <Table aria-label={label}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Change request</TableHead>
-            <TableHead className="max-md:hidden">Authors</TableHead>
-            <TableHead>State</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.map((draft) => {
-            const old = draft.status === 'open' && outdated(draft, scope);
-            return (
-              <TableRow key={draft.id}>
-                <TableCell className="whitespace-normal">
-                  <RouterLink
-                    className={nameLink}
-                    href={href(`change-requests/${encodeURIComponent(draft.id)}`)}
-                  >
-                    {nameOf(draft)}
-                  </RouterLink>
-                  <Muted>
-                    {draft.status !== 'open'
-                      ? draft.description
-                      : old
-                        ? 'Something was published since it was made.'
-                        : diffPolicies(content, draft.content)
-                            .map(({ feature }) => feature)
-                            .join(', ') || 'No changes'}
-                  </Muted>
-                </TableCell>
-                <TableCell className="whitespace-normal text-muted-foreground max-md:hidden">
-                  {draft.authors.join(', ')}
-                </TableCell>
-                <TableCell className="max-sm:whitespace-normal">
-                  {draft.status === 'open' ? (
-                    <Badge variant={old ? 'warning' : 'secondary'}>{state(draft, scope)}</Badge>
-                  ) : (
-                    <>
-                      <Badge variant="secondary">
-                        {draft.status === 'published' ? 'Published' : 'Closed'}
-                      </Badge>
-                      {draft.closedAtMs && <Muted className="mt-1">{time(draft.closedAtMs)}</Muted>}
-                    </>
-                  )}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Card>
+    <>
+      <Filters
+        fields={[
+          {
+            key: 'author',
+            label: 'Author',
+            icon: <UserIcon />,
+            options: choices(all.flatMap(({ authors }) => authors)),
+          },
+          {
+            key: 'state',
+            label: 'State',
+            icon: <CircleDotIcon />,
+            options: choices(all.map(stateOf)),
+          },
+        ]}
+        values={chosen}
+        onChange={setChosen}
+      />
+      {list.length === 0 && <Muted>No change request matches.</Muted>}
+      <Card className="py-0">
+        <Table aria-label={label}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Change request</TableHead>
+              <TableHead className="max-md:hidden">Authors</TableHead>
+              <TableHead>State</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map((draft) => {
+              const old = draft.status === 'open' && outdated(draft, scope);
+              return (
+                <TableRow key={draft.id}>
+                  <TableCell className="whitespace-normal">
+                    <RouterLink
+                      className={nameLink}
+                      href={href(`change-requests/${encodeURIComponent(draft.id)}`)}
+                    >
+                      {nameOf(draft)}
+                    </RouterLink>
+                    <Muted>
+                      {draft.status !== 'open'
+                        ? draft.description
+                        : old
+                          ? 'Something was published since it was made.'
+                          : diffPolicies(content, draft.content)
+                              .map(({ feature }) => feature)
+                              .join(', ') || 'No changes'}
+                    </Muted>
+                  </TableCell>
+                  <TableCell className="whitespace-normal text-muted-foreground max-md:hidden">
+                    <People project={project} ids={draft.authors} />
+                  </TableCell>
+                  <TableCell className="max-sm:whitespace-normal">
+                    {draft.status === 'open' ? (
+                      <Badge variant={old ? 'warning' : 'secondary'}>{state(draft, scope)}</Badge>
+                    ) : (
+                      <>
+                        <Badge variant="secondary">
+                          {draft.status === 'published' ? 'Published' : 'Closed'}
+                        </Badge>
+                        {draft.closedAtMs && (
+                          <Muted className="mt-1">{time(draft.closedAtMs)}</Muted>
+                        )}
+                      </>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </Card>
+    </>
   );
 }
 
@@ -252,7 +294,7 @@ export function Drafts() {
 /** What publishes itself, the next one first. */
 export function Scheduled() {
   const scope = useScope();
-  const { client, href } = scope;
+  const { client, href, project, environment, tenant } = scope;
   const drafts = useLoad(href('drafts'), () => client.drafts());
   return (
     <>
@@ -271,29 +313,27 @@ export function Scheduled() {
               <RouterLink href={href('change-requests')}>Change requests</RouterLink>
             </Nothing>
           ) : (
-            <Card data-flush className="py-0">
-              <List ordered aria-label="Scheduled">
-                {list.map(({ draft, plan }) => (
-                  <ListItem key={draft.id} className="gap-0.5 text-sm">
+            <Timeline
+              label="Scheduled"
+              entries={list.map(({ draft, plan }) => ({
+                key: draft.id,
+                atMs: plan.atMs,
+                icon: <CalendarClockIcon />,
+                children: (
+                  <>
                     <p className="flex flex-wrap items-center gap-2">
-                      <time dateTime={new Date(plan.atMs).toISOString()} className="font-medium">
-                        {time(plan.atMs)}
-                      </time>
+                      <RequestPeek {...{ project, environment, tenant }} id={draft.id}>
+                        {nameOf(draft)}
+                      </RequestPeek>
                       {outdated(draft, scope) && <Badge variant="warning">Out of date</Badge>}
                     </p>
-                    <RouterLink
-                      className={nameLink}
-                      href={href(`change-requests/${encodeURIComponent(draft.id)}`)}
-                    >
-                      {nameOf(draft)}
-                    </RouterLink>
                     <Muted>
-                      Planned by {plan.by}: {plan.reason}
+                      Planned by <PersonPeek project={project} id={plan.by} />: {plan.reason}
                     </Muted>
-                  </ListItem>
-                ))}
-              </List>
-            </Card>
+                  </>
+                ),
+              }))}
+            />
           );
         }}
       </Show>
@@ -724,7 +764,7 @@ function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<v
 const nothing: Pick<Published, 'content' | 'segments' | 'shared'> = { content: {} };
 
 export function DraftPage() {
-  const { client, content, newest, href, can, environment } = useScope();
+  const { client, content, newest, href, can, project, environment } = useScope();
   const id = useRoute().match.params.draft ?? '';
   const loaded = useLoad(href(`drafts/${id}`), async () => {
     const draft: ServerDraft = await client.draft(id);
@@ -767,7 +807,7 @@ export function DraftPage() {
             <>
               <div className="flex flex-col gap-2">
                 <Muted>
-                  By {draft.authors.join(', ')}.{' '}
+                  By <People project={project} ids={draft.authors} />.{' '}
                   {draft.status === 'published' && 'It was published.'}
                   {draft.status === 'archived' && 'It was closed without being published.'}
                 </Muted>

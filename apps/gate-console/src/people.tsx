@@ -4,6 +4,7 @@ import { useInject, useSignalValue } from '@joinbud/react';
 import { Badge } from '@joinbud/ui/badge';
 import { Button } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
+import { Filters, type FilterValues } from '@joinbud/ui/filters';
 import { CheckField, LabelledField, SelectField, TextField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import {
@@ -18,8 +19,19 @@ import {
   RowIcon,
   Section,
 } from '@joinbud/ui/page';
-import { KeyRoundIcon, UserIcon } from 'lucide-react';
-import { useState } from 'react';
+import { Timeline } from '@joinbud/ui/timeline';
+import {
+  ActivityIcon,
+  CalendarIcon,
+  KeyRoundIcon,
+  RocketIcon,
+  SettingsIcon,
+  ShieldIcon,
+  ToggleLeftIcon,
+  UserIcon,
+  WebhookIcon,
+} from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import {
   type Grant,
   type JournalEntry,
@@ -29,6 +41,8 @@ import {
   Session,
   useLoad,
 } from './api.ts';
+import { PersonPeek } from './cards.tsx';
+import { filterQuery, useFilters } from './filter.ts';
 import {
   Ask,
   Create,
@@ -40,9 +54,10 @@ import {
   Show,
   useAction,
   useForm,
+  useOlder,
 } from './kit.tsx';
 import { InputError, time } from './policy.ts';
-import { placeName, roleNames, SHARED, sayAction } from './words.ts';
+import { placeName, roleNames, SHARED, sayAction, serverActions } from './words.ts';
 
 const text = () => field<string>();
 const placeOf = ({ environment, tenant }: Grant) =>
@@ -495,59 +510,86 @@ const sayDetail = (detail: JournalEntry['detail']) =>
     .map(([name, value]) => `${name}: ${Array.isArray(value) ? value.join(', ') : String(value)}`)
     .join(' · ');
 
+const journalIcons: Readonly<Record<string, ReactNode>> = {
+  user: <UserIcon />,
+  role: <ShieldIcon />,
+  key: <KeyRoundIcon />,
+  webhook: <WebhookIcon />,
+  definitions: <ToggleLeftIcon />,
+  pipeline: <RocketIcon />,
+};
+const gone = ['user.change', 'role.revoke', 'key.revoke', 'webhook.remove', 'pipeline.remove'];
+
+function JournalEntries({ values }: { values: FilterValues }) {
+  const session = useInject(Session);
+  const read = (more: [string, string][] = []) =>
+    session.send<JournalEntry[]>(
+      'GET',
+      `/admin/journal?${new URLSearchParams([...filterQuery(values), ...more])}`,
+    );
+  const loaded = useLoad('journal', () => read());
+  const { older, button } = useOlder<JournalEntry>(({ id }) => read([['before', String(id)]]));
+  return (
+    <Show loaded={loaded}>
+      {(first) => (
+        <>
+          {first.length === 0 && <Muted>No entry matches.</Muted>}
+          <Timeline
+            label="Journal"
+            entries={[...first, ...older].map(({ id, actor, action, atMs, detail }) => {
+              const { project } = detail;
+              return {
+                key: id,
+                atMs,
+                icon: journalIcons[action.split('.')[0] ?? ''] ?? <SettingsIcon />,
+                tone: gone.includes(action) ? ('danger' as const) : undefined,
+                children: (
+                  <>
+                    <p>
+                      {typeof project === 'string' ? (
+                        <PersonPeek project={project} id={actor} />
+                      ) : (
+                        <strong className="font-medium">{actor}</strong>
+                      )}{' '}
+                      {sayAction(action)}
+                    </p>
+                    <p className="text-muted-foreground empty:hidden">{sayDetail(detail)}</p>
+                  </>
+                ),
+              };
+            })}
+          />
+          {button(older.at(-1) ?? first.at(-1), first.length)}
+        </>
+      )}
+    </Show>
+  );
+}
+
 export function Journal() {
   const session = useInject(Session);
-  const loaded = useLoad('journal', () => session.send<JournalEntry[]>('GET', '/admin/journal'));
-  const [older, setOlder] = useState<readonly JournalEntry[]>([]);
-  const [done, setDone] = useState(false);
-  const { busy, error, run } = useAction();
+  const people = useLoad('people', () => session.send<Person[]>('GET', '/admin/users'));
+  const [values, setValues] = useFilters(['actor', 'action', 'time']);
   return (
     <>
       <PageHeader description="Accounts, roles, keys and projects, with their features and attributes. Changes of rules are in the audit log of each environment.">
         Journal of the server
       </PageHeader>
-      <Show loaded={loaded}>
-        {(first) => {
-          const list = [...first, ...older];
-          return (
-            <>
-              <Card data-flush className="py-0">
-                <List ordered aria-label="Journal">
-                  {list.map(({ id, actor, action, atMs, detail }) => (
-                    <ListItem key={id} className="gap-0.5 text-sm">
-                      <p>
-                        <strong className="font-medium">{actor}</strong> {sayAction(action)}
-                      </p>
-                      <p>{sayDetail(detail)}</p>
-                      <Muted>
-                        <time dateTime={new Date(atMs).toISOString()}>{time(atMs)}</time>
-                      </Muted>
-                    </ListItem>
-                  ))}
-                </List>
-              </Card>
-              <Problem error={error} />
-              {first.length >= 100 && !done && (
-                <Button
-                  variant="outline"
-                  className="self-start"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const path = `/admin/journal?before=${list.at(-1)?.id}`;
-                      const page = await session.send<JournalEntry[]>('GET', path);
-                      setOlder([...older, ...page]);
-                      setDone(page.length < 100);
-                    })
-                  }
-                >
-                  Show older
-                </Button>
-              )}
-            </>
-          );
-        }}
-      </Show>
+      <Filters
+        fields={[
+          {
+            key: 'actor',
+            label: 'Person',
+            icon: <UserIcon />,
+            options: (people.value ?? []).map(({ name }) => name),
+          },
+          { key: 'action', label: 'Action', icon: <ActivityIcon />, options: serverActions },
+          { key: 'time', label: 'Time', icon: <CalendarIcon /> },
+        ]}
+        values={values}
+        onChange={setValues}
+      />
+      <JournalEntries key={JSON.stringify(values)} values={values} />
     </>
   );
 }

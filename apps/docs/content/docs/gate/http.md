@@ -132,6 +132,18 @@ These belong to a project, below `/admin/projects/<project>`.
 
 A step has an `environment`, `to`, which is `"everyone"`, `{ "shareBps": 1000 }` or `{ "segment": "beta-testers" }`, and optionally `hours` and `person`. A release has a `status` of `running`, `done` or `stopped`. While it runs, `stage` says what it waits for: `review`, `wait` or `person`. See [Release pipelines](releases.md).
 
+### The audit log of a project on the JoinBud Gate server
+
+These need `audit` for the entries, in each environment and tenant by itself. They are below `/admin/projects/<project>`.
+
+| Route               | Answer                                                                         |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `GET audit`         | `entries`, the newest first, and `next`, or `null` at the end                  |
+| `GET actors`        | Names by actor, from the newest entries that you may read                      |
+| `GET actors/<name>` | The kind of an actor, and the roles in this project in places that you may see |
+
+`audit` takes the filters `actor`, `action`, `feature`, `environment` and `tenant`. Repeat one to accept several values, as in `?action=publish&action=rollback`. An empty `tenant` is the project itself. `since` and `until` are times in milliseconds. Give `next` as `before` for older entries. An actor of an API key is `key:` with its identifier.
+
 ## Errors
 
 A refusal is JSON of the form `{ "error": { "code": "...", "issues": [...] } }`. `issues` is present when a document has problems, and gives a `path` and a `code` for each.

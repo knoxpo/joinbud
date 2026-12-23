@@ -1169,6 +1169,16 @@ fn the_audit_log_of_a_project_shows_what_somebody_may_see() {
     assert_eq!(audit(&admin, "?actor=ann"), 0);
     assert_eq!(audit(&admin, &format!("?since={}", gate.now())), 1);
     assert_eq!(audit(&admin, &format!("?until={}", gate.now())), 2);
+    // Any of several values fits, and an empty tenant is the project itself.
+    assert_eq!(audit(&admin, "?feature=chat&feature=search"), 3);
+    assert_eq!(audit(&admin, "?actor=ann&actor=root&tenant="), 3);
+    assert_eq!(audit(&admin, "?tenant=acme"), 0);
+
+    // Who acted is only told for entries that the reader may see.
+    let actors = |caller: &Caller| gate.done(caller, "GET /admin/projects/shop/actors", json!({}));
+    assert_eq!(actors(&admin), json!({ "root": "root" }));
+    assert_eq!(actors(&ops), json!({ "root": "root" }));
+    assert_eq!(actors(&ann), json!({}));
     // The time of the last change comes from any environment, or from the definition.
     let changes = gate.done(&ann, "GET /admin/projects/shop/changes", json!({}));
     assert_eq!(changes["search"], gate.now());
@@ -1177,6 +1187,55 @@ fn the_audit_log_of_a_project_shows_what_somebody_may_see() {
     let changes = gate.done(&ops, "GET /admin/projects/shop/changes", json!({}));
     assert_eq!(changes["search"], gate.now() - 3_000);
     assert_eq!(changes["chat"], gate.now() - 2_000);
+}
+
+#[test]
+fn a_card_about_somebody_shows_only_what_the_reader_may_see() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let ops = gate.user(&admin, "ops", "release-operator", "development");
+    gate.user(&admin, "ann", "viewer", "production");
+    let bea = gate.user(&admin, "bea", "viewer", "");
+    let about = |caller: &Caller, name: &str| {
+        let call = format!("GET /admin/projects/shop/actors/{name}");
+        gate.done(caller, &call, json!({}))
+    };
+    let ann = about(&bea, "ann");
+    assert_eq!(ann["kind"], "person");
+    assert_eq!(ann["grants"][0]["role"], "viewer");
+    // Neither a role elsewhere nor the lack of an account is told apart.
+    let unknown = json!({ "kind": "unknown" });
+    assert_eq!(about(&ops, "ann"), unknown);
+    assert_eq!(about(&ops, "nobody"), unknown);
+    assert_eq!(about(&ops, "bea")["grants"].as_array().unwrap().len(), 1);
+    let call = "GET /admin/projects/shop/actors/ann";
+    assert_eq!(
+        gate.refused(&Caller::default(), call, json!({})),
+        "unauthenticated"
+    );
+}
+
+#[test]
+fn the_journal_can_be_filtered() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.user(&admin, "ann", "viewer", "");
+    let count = |query: &str| {
+        let call = format!("GET /admin/journal{query}");
+        gate.done(&admin, &call, json!({}))
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    let all = count("");
+    assert!(all > 1);
+    assert_eq!(count("?actor=root&actor=ann"), all);
+    assert_eq!(count("?actor=nobody"), 0);
+    let roles = count("?action=role.grant");
+    assert!(roles > 0 && roles < all, "{roles} of {all}");
+    assert_eq!(count(&format!("?since={}", gate.now() + 1)), 0);
+    assert_eq!(count(&format!("?until={}", gate.now() + 1)), all);
 }
 
 #[test]

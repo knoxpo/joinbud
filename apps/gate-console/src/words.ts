@@ -193,11 +193,13 @@ export const memberFailures: Readonly<Record<string, string>> = {
 };
 
 /** What the audit log of an environment has, to choose from. */
-export const controlActions = Object.entries(actions).filter(([name]) =>
-  /^(draft|publish|rollback|emergency|segment\.|segments\.share|identities|experiment|health|release)/.test(
-    name,
-  ),
-);
+const inControl =
+  /^(draft|publish|rollback|emergency|segment\.|segments\.share|identities|experiment|health|release)/;
+export const controlActions = Object.entries(actions).filter(([name]) => inControl.test(name));
+/** And what the journal of the server has. */
+export const serverActions = Object.entries(actions)
+  .filter(([name]) => !inControl.test(name))
+  .map(([name, text]) => [name, text.charAt(0).toUpperCase() + text.slice(1)] as const);
 export const sayAction = (action: string) => actions[action] ?? action;
 
 /** What a value of visibility means for applications that run at users. */

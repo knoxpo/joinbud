@@ -1326,14 +1326,58 @@ try {
   const entries = ann.getByRole('list', { name: 'Audit log' }).getByRole('listitem');
   await entries.getByText('acme in production').first().waitFor();
   const everything = await entries.count();
-  await button(ann, 'Filter').click();
-  await choose(ann, 'What', 'switched off');
-  await ann.getByLabel('Feature', { exact: true }).fill('checkout.express');
-  await button(ann, 'Show').click();
-  await button(ann, 'Filter (2)').waitFor();
+  const menu = ann.getByRole('dialog', { name: 'Filters' });
+  const tags = ann.getByRole('list', { name: 'Applied filters' });
+  await button(ann, 'Filters').click();
+  await menu.getByRole('button', { name: 'Action' }).click();
+  await menu.getByRole('searchbox').fill('switched');
+  await menu.getByRole('checkbox', { name: 'Switched off', exact: true }).check();
+  assert.equal(await ann.evaluate(() => scrollY), 0, 'the menu does not move the page');
+  await snap(ann, 'filter-options');
+  // Escape goes one step back, and nothing applies before the button.
+  await ann.keyboard.press('Escape');
+  await menu.getByText('1 selected').waitFor();
+  assert.equal(await entries.count(), everything);
+  await menu.getByRole('button', { name: 'Feature' }).click();
+  await menu.getByRole('checkbox', { name: 'checkout.express' }).check();
+  await menu.getByRole('button', { name: 'Apply' }).click();
+  await menu.waitFor({ state: 'detached' });
+  await tags.getByText('Switched off').waitFor();
   await entries.getByText('Payments fail').waitFor();
   assert(everything > 10 && (await entries.count()) === 1, 'only the kill switch is left');
   await look(ann, 'project-audit');
+  // The address has the filters, and a tag opens the menu where it was chosen.
+  await ann.reload();
+  await tags.getByText('checkout.express').waitFor();
+  assert.equal(await entries.count(), 1);
+  await tags.getByRole('button', { name: 'Change: Switched off' }).click();
+  await menu.getByRole('checkbox', { name: 'Switched off', exact: true }).waitFor();
+  await ann.keyboard.press('Escape');
+  await ann.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
+
+  // Cards load what they show when they open, and not before.
+  const asked: string[] = [];
+  const listen = (request: { url(): string }) => asked.push(request.url());
+  ann.on('request', listen);
+  await entries.getByRole('button', { name: 'ann', exact: true }).hover();
+  const person = ann.getByRole('dialog', { name: 'About ann' });
+  await person.getByText('Latest in this project').waitFor();
+  assert(asked.length > 0 && asked.every((url) => url.includes('ann')), `${asked}`);
+  await snap(ann, 'card-person');
+  await title(ann, 'Audit log');
+  await ann.mouse.move(0, 0);
+  await person.waitFor({ state: 'detached' });
+  await entries.getByRole('link', { name: 'checkout.express' }).hover();
+  await ann.getByText('One page instead of three').waitFor();
+  await snap(ann, 'card-feature');
+  await ann.mouse.move(0, 0);
+  await entries.getByRole('link', { name: 'production' }).hover();
+  await ann.getByText('Approvals needed').waitFor();
+  await snap(ann, 'card-environment');
+  await ann.mouse.move(0, 0);
+  await ann.getByText('Approvals needed').waitFor({ state: 'detached' });
+  ann.off('request', listen);
   const table = ann.waitForEvent('download');
   await button(ann, 'Export CSV').click();
   const saved = (await readFile(await (await table).path(), 'utf8')).split('\r\n');
@@ -1403,6 +1447,18 @@ try {
   await link(ann, 'Journal').click();
   await ann.getByText('created an API key').first().waitFor();
   await look(ann, 'journal');
+  await button(ann, 'Filters').click();
+  await menu.getByRole('button', { name: 'Action' }).click();
+  await menu.getByRole('checkbox', { name: 'Created an API key' }).check();
+  await menu.getByRole('button', { name: 'Apply' }).click();
+  await ann.getByText('added a person').first().waitFor({ state: 'detached' });
+  await ann
+    .getByRole('list', { name: 'Journal' })
+    .getByText('created an API key')
+    .first()
+    .waitFor();
+  await tags.getByRole('button', { name: 'Remove the filter Action' }).click();
+  await ann.getByText('added a person').first().waitFor();
 
   // A page with an address of its own survives signing out and in again.
   await scopePage(ann, 'production');

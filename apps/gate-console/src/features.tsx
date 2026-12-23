@@ -3,15 +3,27 @@ import { staleFeatures } from '@joinbud/gate/analysis';
 import { RouterLink } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { Card } from '@joinbud/ui/card';
-import { Choice, SearchInput } from '@joinbud/ui/form-fields';
+import { Filters } from '@joinbud/ui/filters';
+import { SearchInput } from '@joinbud/ui/form-fields';
 import { Muted, PageHeader, RowIcon } from '@joinbud/ui/page';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@joinbud/ui/table';
 import { cn } from '@joinbud/ui/utils';
-import { BracesIcon, HashIcon, SplitIcon, ToggleLeftIcon, TypeIcon } from 'lucide-react';
+import {
+  BracesIcon,
+  CircleDotIcon,
+  HashIcon,
+  MilestoneIcon,
+  ShapesIcon,
+  SplitIcon,
+  ToggleLeftIcon,
+  TypeIcon,
+  UserIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { NewFeature } from './definition.tsx';
+import { choices, fits, useFilters } from './filter.ts';
 import { Nothing, nameLink } from './kit.tsx';
-import { type Summary, summarize } from './policy.ts';
+import { own, type Summary, summarize } from './policy.ts';
 import { useScope } from './scope.tsx';
 import { staleReasons } from './words.ts';
 
@@ -68,6 +80,36 @@ export function KindIcon({ kind }: Pick<FeatureDefinition, 'kind'>) {
   );
 }
 
+const rollouts = [
+  ['everyone', 'On for everyone'],
+  ['some', 'On for some'],
+  ['nobody', 'Off'],
+  ['killed', 'Switched off'],
+  ['stale', 'Needs attention'],
+] as const;
+
+/** What features can be narrowed by, wherever there is a list of them. */
+export const featureFields = (features: readonly FeatureDefinition[]) => [
+  { key: 'kind', label: 'Kind', icon: <ShapesIcon />, options: Object.entries(kinds) },
+  {
+    key: 'stage',
+    label: 'Stage',
+    icon: <MilestoneIcon />,
+    options: choices(features.map(({ lifecycle }) => lifecycle)),
+  },
+  {
+    key: 'owner',
+    label: 'Owner',
+    icon: <UserIcon />,
+    options: choices(features.map(({ owner }) => owner)),
+  },
+];
+export const fitsFeature = (
+  { kind, stage, owner }: Readonly<Record<string, readonly string[]>>,
+  definition: FeatureDefinition,
+) =>
+  fits(kind, definition.kind) && fits(stage, definition.lifecycle) && fits(owner, definition.owner);
+
 /** Features that need attention, with the reasons. A tenant has no such list of its own. */
 export function useStale() {
   const { manifest, newest, tenant } = useScope();
@@ -85,17 +127,23 @@ export function Features() {
   const { manifest, content, kills, tenant, project, environment, defines, href, reload } =
     useScope();
   const [text, setText] = useState('');
-  const [only, setOnly] = useState('all');
+  const [chosen, setChosen] = useFilters(['rollout', 'kind', 'stage', 'owner']);
   const stale = useStale();
   const now = Date.now();
   const all = Object.entries(manifest.features).filter(
     ([, definition]) => tenant === undefined || definition.authority?.tenant,
   );
+  const rolloutOf = (key: string, definition: FeatureDefinition) => {
+    const { share = 0, off } = summarize(definition, own(content, key), own(kills, key), now);
+    return off ? 'killed' : share >= 100 ? 'everyone' : share > 0 ? 'some' : 'nobody';
+  };
   const shown = all.filter(
-    ([key, { description = '', owner = '' }]) =>
-      `${key} ${description} ${owner}`.toLowerCase().includes(text.trim().toLowerCase()) &&
-      (only !== 'stale' || stale.has(key)) &&
-      (only !== 'killed' || Object.hasOwn(kills, key)),
+    ([key, definition]) =>
+      `${key} ${definition.description ?? ''} ${definition.owner ?? ''}`
+        .toLowerCase()
+        .includes(text.trim().toLowerCase()) &&
+      fitsFeature(chosen, definition) &&
+      fits(chosen.rollout, rolloutOf(key, definition), stale.has(key) ? 'stale' : undefined),
   );
   return (
     <>
@@ -117,26 +165,26 @@ export function Features() {
         </Nothing>
       ) : (
         <>
-          <search className="-mb-4 flex flex-wrap gap-2">
+          <Filters
+            fields={[
+              {
+                key: 'rollout',
+                label: 'Who gets it',
+                icon: <CircleDotIcon />,
+                options: rollouts,
+              },
+              ...featureFields(all.map(([, definition]) => definition)),
+            ]}
+            values={chosen}
+            onChange={setChosen}
+          >
             <SearchInput
               label="Find a feature"
               className="min-w-48 flex-1"
               value={text}
               onChange={setText}
             />
-            <Choice
-              label="Show"
-              hideLabel
-              className="w-52"
-              value={only}
-              onChange={setOnly}
-              options={[
-                ['all', 'All features'],
-                ['stale', `Need attention (${stale.size})`],
-                ['killed', `Switched off (${Object.keys(kills).length})`],
-              ]}
-            />
-          </search>
+          </Filters>
           <Card className="py-0">
             <Table aria-label="Features">
               <TableHeader>

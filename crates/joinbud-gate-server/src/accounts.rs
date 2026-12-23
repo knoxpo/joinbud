@@ -648,7 +648,7 @@ fn overview(db: &Connection, user: &str) -> Outcome {
     Ok(json!({ "projects": projects, "roles": ROLES, "keyRoles": KEY_ROLES }))
 }
 
-fn grants(db: &Connection, subject: &str) -> Outcome<Vec<Value>> {
+pub fn grants(db: &Connection, subject: &str) -> Outcome<Vec<Value>> {
     let mut statement = db.prepare_cached(
         "SELECT project, environment, tenant, role FROM grants WHERE subject = ?1
          ORDER BY project, environment, tenant, role",
@@ -885,6 +885,16 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
         ("GET", ["projects", project, "audit"]) => {
             return insight::audit(db, by, project, request.query).map(Reply::ok);
         }
+        ("GET", ["projects", project, "actors", rest @ ..]) if rest.len() < 2 => {
+            if !defines(db, by, project)? && !reads(db, by, project)? {
+                return refuse("denied");
+            }
+            return match rest.first() {
+                Some(name) => insight::actor(db, by, project, name),
+                None => insight::actors(db, by, project),
+            }
+            .map(Reply::ok);
+        }
         ("GET", ["projects", project, "changes"]) => {
             if !defines(db, by, project)? && !reads(db, by, project)? {
                 return refuse("denied");
@@ -934,13 +944,7 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             ["users"] => list_users(db),
             ["keys"] => list_keys(db),
             ["projects", project, "hooks"] => hooks::list(db, project),
-            ["journal"] => {
-                let before = request
-                    .query
-                    .strip_prefix("before=")
-                    .and_then(|id| id.parse().ok());
-                journal(db, before.unwrap_or(i64::MAX))
-            }
+            ["journal"] => journal(db, &insight::Filters::read(request.query)?),
             _ => refuse("not-found"),
         }
         .map(Reply::ok);
@@ -1237,22 +1241,36 @@ fn list_keys(db: &Connection) -> Outcome {
     with_roles.collect()
 }
 
-/// The newest 100 entries before an identifier.
-fn journal(db: &Connection, before: i64) -> Outcome {
+/// The newest 100 entries before an identifier that fit the filters.
+fn journal(db: &Connection, wanted: &insight::Filters) -> Outcome {
     let mut statement = db.prepare(
         "SELECT id, at_ms, actor, action, detail FROM journal WHERE id < ?1
+         AND (?2 = '[]' OR actor IN (SELECT value FROM json_each(?2)))
+         AND (?3 = '[]' OR action IN (SELECT value FROM json_each(?3)))
+         AND at_ms >= ?4 AND at_ms < ?5
          ORDER BY id DESC LIMIT 100",
     )?;
+    let one_of = |name: &str| json!(wanted.values(name)).to_string();
+    let limit = |name: &str| wanted.number(name);
     let rows = statement
-        .query_map([before], |row| {
-            let entry = json!({
-                "id": row.get::<_, i64>(0)?,
-                "atMs": row.get::<_, i64>(1)?,
-                "actor": row.get::<_, String>(2)?,
-                "action": row.get::<_, String>(3)?,
-            });
-            Ok((entry, row.get::<_, String>(4)?))
-        })?
+        .query_map(
+            params![
+                limit("before").unwrap_or(i64::MAX),
+                one_of("actor"),
+                one_of("action"),
+                limit("since").unwrap_or(0),
+                limit("until").unwrap_or(i64::MAX),
+            ],
+            |row| {
+                let entry = json!({
+                    "id": row.get::<_, i64>(0)?,
+                    "atMs": row.get::<_, i64>(1)?,
+                    "actor": row.get::<_, String>(2)?,
+                    "action": row.get::<_, String>(3)?,
+                });
+                Ok((entry, row.get::<_, String>(4)?))
+            },
+        )?
         .collect::<Result<Vec<_>, _>>()?;
     let entries = rows.into_iter().map(|(mut entry, detail)| {
         entry["detail"] = stored(&detail)?;

@@ -7,14 +7,17 @@ import { RouterLink, useRoute } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
 import { buttonVariants } from '@joinbud/ui/button';
 import { Card, CardContent } from '@joinbud/ui/card';
+import { Filters } from '@joinbud/ui/filters';
 import { Choice, LabelledField, SearchInput, TextField } from '@joinbud/ui/form-fields';
 import { Input } from '@joinbud/ui/input';
 import { List, ListItem, Muted, PageHeader, RowIcon } from '@joinbud/ui/page';
 import { Building2Icon, FolderIcon, LayersIcon, ToggleLeftIcon } from 'lucide-react';
 import { useState } from 'react';
 import { type Environment, type Loaded, Projects, Session, useLoad } from './api.ts';
+import { FeaturePeek } from './cards.tsx';
 import { NewFeature } from './definition.tsx';
-import { KindIcon, kinds } from './features.tsx';
+import { featureFields, fitsFeature, KindIcon, kinds } from './features.tsx';
+import { useFilters } from './filter.ts';
 import { Ask, Create, Form, Nothing, nameLink, need, reading, Show, useForm } from './kit.tsx';
 import { navigate } from './navigate.ts';
 import { InputError } from './policy.ts';
@@ -434,6 +437,8 @@ export const Warning = () => (
 export function ProjectFeatures() {
   const { name, project } = useProject();
   const { loaded } = useDefinitions(name);
+  const [text, setText] = useState('');
+  const [chosen, setChosen] = useFilters(['kind', 'stage', 'owner']);
   return (
     <>
       <PageHeader
@@ -443,33 +448,51 @@ export function ProjectFeatures() {
         Features
       </PageHeader>
       <Show loaded={loaded}>
-        {({ definitions: { features } }) =>
-          Object.keys(features).length === 0 ? (
-            <Nothing icon={<ToggleLeftIcon />} title="No features">
-              <p>Create the first one here, or import the ones of your code in the settings.</p>
-            </Nothing>
-          ) : (
-            <Card className="py-0" data-flush>
-              <List aria-label="Features">
-                {Object.entries(features).map(([key, { kind, description }]) => (
-                  <ListItem key={key} className={row}>
-                    <KindIcon kind={kind} />
-                    <div className="min-w-0 flex-1">
-                      <RouterLink
-                        className={nameLink}
-                        href={at(name, `features/${encodeURIComponent(key)}`)}
-                      >
-                        {key}
-                      </RouterLink>
-                      <Muted>{description}</Muted>
-                    </div>
-                    <Badge variant="secondary">{kinds[kind]}</Badge>
-                  </ListItem>
-                ))}
-              </List>
-            </Card>
-          )
-        }
+        {({ definitions: { features } }) => {
+          if (Object.keys(features).length === 0)
+            return (
+              <Nothing icon={<ToggleLeftIcon />} title="No features">
+                <p>Create the first one here, or import the ones of your code in the settings.</p>
+              </Nothing>
+            );
+          const shown = Object.entries(features).filter(
+            ([key, one]) =>
+              `${key} ${one.description ?? ''} ${one.owner ?? ''}`
+                .toLowerCase()
+                .includes(text.trim().toLowerCase()) && fitsFeature(chosen, one),
+          );
+          return (
+            <>
+              <Filters
+                fields={featureFields(Object.values(features))}
+                values={chosen}
+                onChange={setChosen}
+              >
+                <SearchInput
+                  label="Find a feature"
+                  className="min-w-48 flex-1"
+                  value={text}
+                  onChange={setText}
+                />
+              </Filters>
+              {shown.length === 0 && <Muted>No feature matches.</Muted>}
+              <Card className={shown.length ? 'py-0' : 'hidden'} data-flush>
+                <List aria-label="Features">
+                  {shown.map(([key, { kind, description }]) => (
+                    <ListItem key={key} className={row}>
+                      <KindIcon kind={kind} />
+                      <div className="min-w-0 flex-1">
+                        <FeaturePeek project={name} feature={key} />
+                        <Muted>{description}</Muted>
+                      </div>
+                      <Badge variant="secondary">{kinds[kind]}</Badge>
+                    </ListItem>
+                  ))}
+                </List>
+              </Card>
+            </>
+          );
+        }}
       </Show>
     </>
   );

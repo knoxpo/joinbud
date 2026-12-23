@@ -3,12 +3,15 @@ import { type StaleReason, staleFeatures } from '@joinbud/gate/analysis';
 import { useInject } from '@joinbud/react';
 import { RouterLink } from '@joinbud/react/router';
 import { Badge } from '@joinbud/ui/badge';
+import { Filters } from '@joinbud/ui/filters';
 import { List, ListItem, Muted, PageHeader, Section } from '@joinbud/ui/page';
 import { RecycleIcon } from 'lucide-react';
 import { type Project, Session, useLoad } from './api.ts';
-import { KindIcon } from './features.tsx';
+import { FeaturePeek } from './cards.tsx';
+import { featureFields, fitsFeature, KindIcon } from './features.tsx';
+import { useFilters } from './filter.ts';
 import { Unhealthy } from './health.tsx';
-import { Nothing, nameLink, Show } from './kit.tsx';
+import { Nothing, Show } from './kit.tsx';
 import { DAY, type LifeStage, lifeStage, lifeStages } from './lifecycle.ts';
 import { counted, useStates, WithProject } from './overview.tsx';
 import { own, time } from './policy.ts';
@@ -23,6 +26,7 @@ function LifecycleOf({ project }: { project: Project }) {
   const environments = project.environments.map((one) => one.name);
   const { loaded: definitions } = useDefinitions(name);
   const states = useStates(name, environments);
+  const [chosen, setChosen] = useFilters(['kind', 'stage', 'owner']);
   const days = Math.min(staleDays, 90);
   const base = `projects/${encodeURIComponent(name)}`;
   const facts = useLoad(`lifecycle ${name}`, async () => {
@@ -92,7 +96,8 @@ function LifecycleOf({ project }: { project: Project }) {
                     now,
                     staleDays,
                   );
-                  groups.set(stage, [...(groups.get(stage) ?? []), key]);
+                  if (fitsFeature(chosen, definition))
+                    groups.set(stage, [...(groups.get(stage) ?? []), key]);
                 }
                 if (features.length === 0)
                   return (
@@ -103,6 +108,12 @@ function LifecycleOf({ project }: { project: Project }) {
                 return (
                   <>
                     <Unhealthy project={project} />
+                    <Filters
+                      fields={featureFields(Object.values(manifest.features))}
+                      values={chosen}
+                      onChange={setChosen}
+                    />
+                    {groups.size === 0 && <Muted>No feature matches.</Muted>}
                     <div className="flex flex-col gap-1">
                       <Muted>
                         A feature is stale after {counted(staleDays, 'day')} without a change, or
@@ -140,15 +151,7 @@ function LifecycleOf({ project }: { project: Project }) {
                                 >
                                   {definition && <KindIcon kind={definition.kind} />}
                                   <div className="min-w-0 flex-1 max-sm:basis-3/4">
-                                    <RouterLink
-                                      className={nameLink}
-                                      href={projectHref(
-                                        name,
-                                        `/features/${encodeURIComponent(key)}`,
-                                      )}
-                                    >
-                                      {key}
-                                    </RouterLink>
+                                    <FeaturePeek project={name} feature={key} />
                                     <Muted>
                                       {[
                                         changed === undefined

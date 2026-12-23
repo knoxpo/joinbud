@@ -43,6 +43,16 @@ Every change of rules is a **change request**. The [HTTP interface](http.md) and
 - **Scheduled** lists what is planned, the next one first. The server publishes it within some seconds of that time. If other content was published in the meantime, it stays open instead, and the audit log says so.
 - **Closed** keeps what was published or closed, with its differences.
 
+## Find an entry
+
+Long lists have a **Filters** button: features, change requests, the lifecycle, the audit log and the journal. Choose a field, then one or more values. Nothing changes until you press **Apply**.
+
+- Each filter that applies is a tag under the button. Click its value to change it, or the cross to remove it.
+- One filter accepts any of its values. Several filters must all fit.
+- The address of the page has the filters, so you can reload it or send it to somebody. They see what their own role allows.
+
+The audit log and the history are timelines with a heading for each day. Rest the pointer on a name to see more about it: the roles of a person and what they did last, who gets a feature, the revision of an environment, or the state of a change request. A card asks the server when it opens, and shows only what you may see. A person's name also opens with a click or a tap.
+
 ## Compare
 
 The page **Compare** of a project answers three questions:
