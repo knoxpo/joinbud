@@ -24,6 +24,10 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 - New: a [self-hosting guide](https://joinbud.knoxpo.com/docs/gate/self-hosting/) from a file to an embedded control plane, with a storage adapter for SQLite as an example. The [comparison](https://joinbud.knoxpo.com/docs/gate/compared/) covers runtimes, data formats and what self-hosting takes, and the [performance page](https://joinbud.knoxpo.com/docs/gate/performance/) has measurements next to the SDKs of GrowthBook, Unleash, Flagsmith and LaunchDarkly.
 - New: `@joinbud/gate-admin`, a typed client for the control plane and a React console. `@joinbud/gate-cli`, the command `joinbud-gate` to validate, explain, compare, simulate, publish and roll back configuration files.
 
+### Documentation
+
+- New: Framework, CLI, Native, Delta, Gate and Plugins each have a mark of their own, drawn from the Joinbud logo. The files are in [`assets/modules`](https://github.com/knoxpo/joinbud/tree/main/assets/modules).
+
 ### Packages
 
 - New: `@joinbud/workspace` structures desktop-style apps as workspaces with split panes and tabs. Workspaces nest to any depth, so one model covers an editor with several projects (like Zed) and a chat app with organisations and channels (like Slack). Tabs open, focus, close, move between groups, reorder and pin; panes split, resize and close; workspaces are added, removed, switched and renamed; back and forward history follows focus. Each top-level workspace is saved to `localStorage`, or a storage you pass, and restored on the next start. Keyboard shortcuts cover `Mod+T`, `Mod+W`, `Mod+Tab`, `Mod+Shift+Tab` and `Mod+1` to `Mod+9`. `@joinbud/workspace/react` adds `WorkspaceProvider`, `useWorkspace`, `useTabs`, `useActiveTab` and `registerTabKind`; `@joinbud/workspace/ui` adds a replaceable `WorkspaceView`, `WorkspaceSwitcher`, `TabBar`, `TabPanel` and `SplitView` built from HTML elements and Tailwind classes, for the browser and JoinBud Native. See [Workspaces](https://joinbud.knoxpo.com/docs/workspaces/).

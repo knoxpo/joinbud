@@ -641,12 +641,12 @@ function Pieces({ pieces }: { pieces: Array<[string, string, string]> }) {
   );
 }
 
-/** A module's product mark, in the module's own tone. */
-function ModuleMark({ name, tone, className }: { name: string; tone: string; className: string }) {
+/** A module's product mark. */
+function ModuleMark({ name, className }: { name: string; className: string }) {
   const icon = iconNamed(name);
   if (!icon) return null;
   const [Glyph] = icon;
-  return <Glyph aria-hidden className={className} style={{ color: tone }} />;
+  return <Glyph className={className} />;
 }
 
 const modules: Module[] = [
@@ -1042,7 +1042,7 @@ function ModuleSwitcher() {
                     0{index + 1}
                   </span>
                   <span className="flex items-center gap-2 text-lg font-semibold">
-                    <ModuleMark name={entry.name} tone={entry.tone} className="size-4" />
+                    <ModuleMark name={entry.name} className="size-6" />
                     {entry.name}
                   </span>
                 </span>
@@ -1064,7 +1064,7 @@ function ModuleSwitcher() {
             style={{ '--jb-tone': module.tone } as CSSProperties}
           >
             <div className="relative p-6 sm:p-8">
-              <ModuleMark name={module.name} tone={module.tone} className="mb-3 size-8" />
+              <ModuleMark name={module.name} className="mb-3 size-16" />
               <h3 className="jb-display text-5xl">
                 joinbud <span style={{ color: module.tone }}>{module.name.toLowerCase()}</span>
               </h3>

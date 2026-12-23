@@ -6,6 +6,15 @@ Joinbud is an application suite for TypeScript: the architecture large applicati
 
 > **Status:** pre-1.0. 0.1.0, the first release, completes Phase 1 (React foundation and native tooling). APIs may change between minor versions. See the [roadmap](ROADMAP.md), the [changelog](CHANGELOG.md) and the [milestone record](docs/status.md).
 
+<p align="center">
+  <a href="https://joinbud.knoxpo.com/docs/"><img src="assets/modules/framework.svg" alt="Framework" title="Framework" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/cli/"><img src="assets/modules/cli.svg" alt="CLI" title="CLI" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/native/"><img src="assets/modules/native.svg" alt="Native" title="Native" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/delta/"><img src="assets/modules/delta.svg" alt="Delta" title="Delta" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/gate/"><img src="assets/modules/gate.svg" alt="Gate" title="Gate" width="56" height="56" /></a>
+  <a href="https://joinbud.knoxpo.com/docs/plugins/"><img src="assets/modules/plugins.svg" alt="Plugins" title="Plugins" width="56" height="56" /></a>
+</p>
+
 ## Install
 
 Install the CLI globally with your package manager (the launcher needs Node.js 20 or later):

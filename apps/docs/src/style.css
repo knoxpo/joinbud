@@ -647,6 +647,15 @@ body:has(.jb-home) {
   width: 62%;
   height: 62%;
 }
+/* A module's mark has its own colours and outline, so it fills the tile without a frame. */
+.jb-tile:has(img) {
+  background: none;
+  box-shadow: none;
+}
+.jb-tile img {
+  width: 100%;
+  height: 100%;
+}
 
 /* Anchors land below the sticky header, and below the "On this page" bar that replaces the
    table of contents on narrower screens, not under them. */

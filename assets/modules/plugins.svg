@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 26 224 208" role="img" aria-labelledby="t">
+  <title id="t">Joinbud Plugins: the bud as a puzzle piece</title>
+  <defs>
+    <radialGradient id="b" cx="42%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#e3e5ff"/>
+      <stop offset=".6" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#5257d6"/>
+    </radialGradient>
+  </defs>
+  <!-- the two leaves of the Joinbud logo -->
+  <path d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M64 88H164Q188 88 188 112V134C206 122 230 134 230 157C230 180 206 192 188 180V202Q188 226 164 226H64Q40 226 40 202V182C62 190 74 174 74 157C74 140 62 124 40 132V112Q40 88 64 88Z" fill="url(#b)" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M66 112q8-5 22-5" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>
+  <ellipse cx="105" cy="154" rx="11" ry="14" fill="#0f3d2e"/>
+  <circle cx="109" cy="148" r="4.5" fill="#fff"/>
+  <ellipse cx="155" cy="154" rx="11" ry="14" fill="#0f3d2e"/>
+  <circle cx="159" cy="148" r="4.5" fill="#fff"/>
+  <path d="M117 178q13 13 26 0" fill="none" stroke="#0f3d2e" stroke-width="8" stroke-linecap="round"/>
+</svg>

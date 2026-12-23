@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 26 224 208" role="img" aria-labelledby="t">
+  <title id="t">Joinbud Native: the bud as a window</title>
+  <defs>
+    <radialGradient id="b" cx="42%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#d2fbe6"/>
+      <stop offset=".6" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#0e9f6e"/>
+    </radialGradient>
+  </defs>
+  <!-- the two leaves of the Joinbud logo -->
+  <path d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="38" y="88" width="180" height="138" rx="30" fill="url(#b)" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M38 122h180" stroke="#0f3d2e" stroke-width="10"/>
+  <circle cx="66" cy="106" r="6" fill="#0f3d2e"/>
+  <circle cx="86" cy="106" r="6" fill="#0f3d2e"/>
+  <circle cx="106" cy="106" r="6" fill="#0f3d2e"/>
+  <ellipse cx="76" cy="182" rx="14" ry="8" fill="#ff8f9c" opacity=".7"/>
+  <ellipse cx="180" cy="182" rx="14" ry="8" fill="#ff8f9c" opacity=".7"/>
+  <ellipse cx="100" cy="164" rx="11" ry="14" fill="#0f3d2e"/>
+  <circle cx="104" cy="158" r="4.5" fill="#fff"/>
+  <ellipse cx="156" cy="164" rx="11" ry="14" fill="#0f3d2e"/>
+  <circle cx="160" cy="158" r="4.5" fill="#fff"/>
+  <path d="M115 190q13 13 26 0" fill="none" stroke="#0f3d2e" stroke-width="8" stroke-linecap="round"/>
+</svg>

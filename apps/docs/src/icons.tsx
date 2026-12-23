@@ -52,7 +52,6 @@ import {
   Tag,
   Target,
   TextCursorInput,
-  ToggleRight,
   Users,
   Workflow,
   Wrench,
@@ -65,61 +64,27 @@ import {
   type ReactNode,
   type SVGProps,
 } from 'react';
+import cli from '../../../assets/modules/cli.svg';
+import delta from '../../../assets/modules/delta.svg';
+import framework from '../../../assets/modules/framework.svg';
+import gate from '../../../assets/modules/gate.svg';
+import native from '../../../assets/modules/native.svg';
+import plugins from '../../../assets/modules/plugins.svg';
 
 export type Icon = [LucideIcon | ComponentType<SVGProps<SVGSVGElement>>, tone: string];
 
-/** Shared frame for the product marks: a 24×24 Lucide-style stroke glyph. */
-function Mark({ children, ...props }: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      {children}
-    </svg>
-  );
-}
+type MarkProps = SVGProps<SVGSVGElement>;
 
-/** Framework: a layer plate over a second layer whose edge drops into a "J". */
-export function FrameworkMark(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Mark {...props}>
-      <path d="m12 2 8 4-8 4-8-4z" />
-      <path d="m4 10 8 4 8-4" />
-      <path d="M17 10v6a5 5 0 0 1-10 0" />
-    </Mark>
-  );
+/** A module's mark: the Joinbud logo with a body of its own, from `assets/modules`. */
+function Mark({ src, className = 'size-4 shrink-0' }: { src: string; className?: string }) {
+  return <img src={src} alt="" className={className} />;
 }
-
-/** Native: a window frame with a GPU chip set into its notch. */
-export function NativeMark(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Mark {...props}>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M3 8h18M8 8v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V8" />
-      <path d="M10 13v3M14 13v3" />
-    </Mark>
-  );
-}
-
-/** Delta: a Δ with a tick inside, one changed row. */
-export function DeltaMark(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Mark {...props}>
-      <path d="M10.3 3.9a2 2 0 0 1 3.4 0l7.8 13.6a2 2 0 0 1-1.7 3H4.2a2 2 0 0 1-1.7-3z" />
-      <path d="m9 15 2 2 4-4" />
-    </Mark>
-  );
-}
+const CliMark = ({ className }: MarkProps) => <Mark src={cli} className={className} />;
+const DeltaMark = ({ className }: MarkProps) => <Mark src={delta} className={className} />;
+const FrameworkMark = ({ className }: MarkProps) => <Mark src={framework} className={className} />;
+const GateMark = ({ className }: MarkProps) => <Mark src={gate} className={className} />;
+const NativeMark = ({ className }: MarkProps) => <Mark src={native} className={className} />;
+const PluginsMark = ({ className }: MarkProps) => <Mark src={plugins} className={className} />;
 
 /** One icon and colour per concept, shared by its guide, its API package and its example topic. */
 const concepts: Record<string, Icon> = {
@@ -158,16 +123,16 @@ const concepts: Record<string, Icon> = {
   'delta-preact': [Atom, '#f43f5e'],
   'delta-vue': [Component, '#f43f5e'],
   'delta-angular': [Shapes, '#f43f5e'],
-  gate: [ToggleRight, '#6366f1'],
-  'gate-server': [Server, '#6366f1'],
-  'gate-admin': [LayoutPanelLeft, '#6366f1'],
-  'gate-react': [Atom, '#6366f1'],
-  'gate-angular': [Shapes, '#6366f1'],
-  'gate-vue': [Component, '#6366f1'],
-  'gate-svelte': [Component, '#6366f1'],
-  'gate-delta': [DeltaMark, '#6366f1'],
-  'gate-joinbud': [Boxes, '#6366f1'],
-  'gate-openfeature': [Flag, '#6366f1'],
+  gate: [GateMark, '#f59e0b'],
+  'gate-server': [Server, '#f59e0b'],
+  'gate-admin': [LayoutPanelLeft, '#f59e0b'],
+  'gate-react': [Atom, '#f59e0b'],
+  'gate-angular': [Shapes, '#f59e0b'],
+  'gate-vue': [Component, '#f59e0b'],
+  'gate-svelte': [Component, '#f59e0b'],
+  'gate-delta': [DeltaMark, '#f59e0b'],
+  'gate-joinbud': [Boxes, '#f59e0b'],
+  'gate-openfeature': [Flag, '#f59e0b'],
   compared: [Scale, '#64748b'],
   'compared-with-react': [Scale, '#64748b'],
   comparison: [Scale, '#64748b'],
@@ -319,12 +284,12 @@ const pages: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
 
 /** Root folders: the Docs modules and the other sections, by name, drawn as coloured tiles. */
 const sections: Record<string, Icon> = {
-  Framework: [FrameworkMark, '#10b981'],
-  CLI: [SquareTerminal, '#f59e0b'],
-  Native: [NativeMark, '#0d9488'],
-  Delta: [DeltaMark, '#f43f5e'],
-  Gate: [ToggleRight, '#6366f1'],
-  Plugins: [Puzzle, '#8b5cf6'],
+  Framework: [FrameworkMark, '#2dd4bf'],
+  CLI: [CliMark, '#38bdf8'],
+  Native: [NativeMark, '#34d399'],
+  Delta: [DeltaMark, '#fb7185'],
+  Gate: [GateMark, '#f59e0b'],
+  Plugins: [PluginsMark, '#818cf8'],
   Changelog: [History, '#0ea5e9'],
   Reference: [Braces, '#3b82f6'],
   Examples: [FlaskConical, '#ec4899'],
