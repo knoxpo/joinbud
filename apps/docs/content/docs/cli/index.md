@@ -21,7 +21,7 @@ The `joinbud` executable is the one command line for every JoinBud product. Each
 
 `joinbud` alone opens a menu with what you can do in the current directory: create an application, start it, add or remove a feature, update, or check the machine. Every entry is an ordinary command, shown beside it.
 
-Questions appear only in a terminal. They never appear when `CI` or `JOINBUD_NO_INPUT` is set, or with `--yes` or `--json`. Everything a command asks can be given as an argument. Esc and Ctrl+C leave without a change.
+Questions appear only in a terminal. They never appear when `CI` or `JOINBUD_NO_INPUT` is set, or with `--yes` or `--json`. Everything a command asks can be given as an argument. Esc and Ctrl+C leave without a change. A long list scrolls. When you choose one entry from it, type to filter.
 
 ## Help
 

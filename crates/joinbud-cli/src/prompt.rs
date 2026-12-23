@@ -38,15 +38,34 @@ fn cancelled<T>(answer: io::Result<T>) -> io::Result<T> {
     })
 }
 
-/// One answer from a list of (value, label, hint).
+/// How many answers fit in a window of `rows` rows below the question and its frame.
+///
+/// A list is redrawn by moving up over the old one, which stops at the top of the window. A
+/// longer list would be printed again at every key.
+fn visible(rows: u16) -> usize {
+    usize::from(rows).saturating_sub(6).clamp(1, 12)
+}
+
+/// One answer from a list of (value, label, hint). A list that does not fit scrolls, and typing
+/// filters it.
 pub(crate) fn select<T: Clone + Eq>(
     question: &str,
     items: &[(T, impl Display, impl Display)],
 ) -> io::Result<T> {
-    cancelled(cliclack::select(question).items(items).interact())
+    let height = visible(console::Term::stderr().size().0);
+    if items.len() <= height {
+        return cancelled(cliclack::select(question).items(items).interact());
+    }
+    cancelled(
+        cliclack::select(format!("{question} (type to filter)"))
+            .items(items)
+            .max_rows(height)
+            .filter_mode()
+            .interact(),
+    )
 }
 
-/// Several answers from a list of (value, label, description), all visible at once.
+/// Several answers from a list of (value, label, description).
 pub(crate) fn several<T: Clone + Eq>(
     question: &str,
     items: &[(T, &str, &str)],
@@ -57,14 +76,21 @@ pub(crate) fn several<T: Clone + Eq>(
         .map(|(_, name, _)| name.len())
         .max()
         .unwrap_or(0);
+    let (rows, columns) = console::Term::stderr().size();
+    // One row for each answer: the frame before the text takes five columns.
+    let line = |name: &str, about: &str| {
+        let text = format!("{name:<width$}  {about}");
+        console::truncate_str(&text, usize::from(columns).saturating_sub(6), "…").into_owned()
+    };
     let items: Vec<_> = items
         .iter()
-        .map(|(value, name, about)| (value.clone(), format!("{name:<width$}  {about}"), ""))
+        .map(|(value, name, about)| (value.clone(), line(name, about), ""))
         .collect();
     cancelled(
         cliclack::multiselect(format!("{question} (space selects, enter confirms)"))
             .items(&items)
             .required(required)
+            .max_rows(visible(rows))
             .interact(),
     )
 }
@@ -86,4 +112,16 @@ pub(crate) fn text(
             .validate(valid)
             .interact(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visible;
+
+    #[test]
+    fn a_list_never_outgrows_the_window() {
+        assert_eq!(visible(3), 1);
+        assert_eq!(visible(15), 9);
+        assert_eq!(visible(200), 12);
+    }
 }
