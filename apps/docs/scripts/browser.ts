@@ -80,6 +80,14 @@ try {
       1,
       'The Joinbud logo links to the home page',
     );
+    // While the logo is hovered its mark plays one sequence after another; then it comes to rest.
+    const mark = page.locator('header a[href="/"] .jb-mark').first();
+    await mark.hover();
+    for (const sequence of ['[data-play="1"]', ':not([data-play="1"])[data-play]'])
+      await page.locator(`header a[href="/"] .jb-mark${sequence}`).first().waitFor();
+    await page.mouse.move(640, 600);
+    await page.waitForTimeout(1300);
+    assert.equal(await mark.getAttribute('data-play'), null, 'The logo rests after the pointer');
     const sidebar = page.locator('#nd-sidebar');
     for (const group of ['Getting started', 'Concepts'])
       assert.ok(await sidebar.getByText(group, { exact: true }).first().isVisible(), group);

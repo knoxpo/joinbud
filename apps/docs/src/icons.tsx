@@ -65,6 +65,7 @@ import {
   type SVGProps,
   useId,
 } from 'react';
+import joinbud from '../../../assets/logo.svg?raw';
 import cli from '../../../assets/modules/cli.svg?raw';
 import delta from '../../../assets/modules/delta.svg?raw';
 import framework from '../../../assets/modules/framework.svg?raw';
@@ -77,16 +78,15 @@ export type Icon = [LucideIcon | ComponentType<SVGProps<SVGSVGElement>>, tone: s
 type MarkProps = SVGProps<SVGSVGElement>;
 
 /**
- * A module's mark: the Joinbud logo with a body of its own, from `assets/modules`. It is drawn
- * inline, so that hovering its link can move its parts (`.jb-mark` in style.css).
+ * The Joinbud logo, or a module's mark: the logo with a body of its own, from `assets`. It is drawn
+ * inline, so that its parts can move (`.jb-mark` in style.css).
  */
 function Mark({ svg, className = 'size-4' }: { svg: string; className?: string }) {
   const id = useId();
   const html = svg
     .replace(/<title.*<\/title>/, '') // it would show as a tooltip
-    .replace('role="img" aria-labelledby="t"', '')
-    .replace('id="b"', `id="${id}"`)
-    .replaceAll('url(#b)', `url(#${id})`);
+    .replace(/role="img" aria-labelledby="[^"]*"/, '')
+    .replace(/(id="|url\(#)/g, `$1${id}`);
   return (
     <span
       aria-hidden="true"
@@ -96,6 +96,48 @@ function Mark({ svg, className = 'size-4' }: { svg: string; className?: string }
     />
   );
 }
+
+const playing = new WeakSet<HTMLElement>();
+/** The number of `data-play` sequences in style.css. The first is the mark's own movement. */
+const sequences = 4;
+
+/** Play one sequence to its end, then another one at random for as long as the card is hovered. */
+function play(mark: HTMLElement, last = 0) {
+  playing.add(mark);
+  const next = last ? ((last + Math.floor(Math.random() * (sequences - 1))) % sequences) + 1 : 1;
+  mark.dataset.play = String(next);
+  setTimeout(() => {
+    delete mark.dataset.play;
+    setTimeout(() => {
+      if (mark.closest(':is(a, button, [data-marks]):hover')) play(mark, next);
+      else playing.delete(mark);
+    }, 200);
+  }, 1000);
+}
+
+/** Animate the marks in the link, button or `data-marks` card under the pointer or the focus. */
+export function animateMarks() {
+  const start = (event: Event) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let card = event.target instanceof Element ? event.target : null;
+    if (event.type === 'focusin' && !card?.matches(':focus-visible')) return;
+    while (card) {
+      card = card.closest('a, button, [data-marks]');
+      const marks = card?.querySelectorAll<HTMLElement>('.jb-mark');
+      if (marks?.length) {
+        for (const mark of marks) if (!playing.has(mark)) play(mark);
+        return;
+      }
+      card = card?.parentElement ?? null;
+    }
+  };
+  document.addEventListener('pointerover', start);
+  document.addEventListener('focusin', start);
+}
+
+export const JoinbudMark = ({ className }: MarkProps) => (
+  <Mark svg={joinbud} className={className} />
+);
 const CliMark = ({ className }: MarkProps) => <Mark svg={cli} className={className} />;
 const DeltaMark = ({ className }: MarkProps) => <Mark svg={delta} className={className} />;
 const FrameworkMark = ({ className }: MarkProps) => <Mark svg={framework} className={className} />;

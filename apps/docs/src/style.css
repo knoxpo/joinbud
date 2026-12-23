@@ -31,91 +31,76 @@ article img.jb-figure-dark,
   color: var(--shiki-dark);
 }
 
-/* Landing page. The homepage wears Joinbud's teal-blue; the docs keep the Fumadocs palette. */
-:root:has(.jb-home) {
-  --color-fd-primary: oklch(0.56 0.1 205);
-  --color-fd-primary-foreground: oklch(0.99 0 0);
+/* The site wears the colour of the module being read, or shown on the homepage: a hue and the
+   strength of its accents. Text and surfaces are nearly neutral, so only links, buttons and marks
+   carry the colour. Each token has a fixed OKLCH lightness, so contrast hardly
+   changes with the module: all text has at least the 4.5:1 that WCAG AA asks for. */
+:root {
+  --jb-h: 178;
+  --jb-c: 0.08;
 }
-.dark:root:has(.jb-home) {
-  --color-fd-primary: oklch(0.8 0.12 192);
-  --color-fd-primary-foreground: oklch(0.22 0.04 195);
-}
-
-/* The site wears the colour of the module being read, or shown on the homepage. Every token has
-   the module's hue and a fixed OKLCH lightness, so contrast is the same for all of them.
-   Framework keeps the palettes above. */
 [data-module="cli"] {
   --jb-h: 240;
-  --jb-c: 0.13;
-  --jb-primary-l: 0.5;
+  --jb-c: 0.11;
 }
 [data-module="native"] {
   --jb-h: 157;
-  --jb-c: 0.12;
-  --jb-primary-l: 0.47;
+  --jb-c: 0.1;
 }
 [data-module="delta"] {
   --jb-h: 14;
-  --jb-c: 0.19;
-  --jb-primary-l: 0.52;
+  --jb-c: 0.15;
 }
 [data-module="gate"] {
   --jb-h: 62;
-  --jb-c: 0.12;
-  --jb-primary-l: 0.51;
+  --jb-c: 0.1;
 }
 [data-module="plugins"] {
   --jb-h: 281;
-  --jb-c: 0.19;
-  --jb-primary-l: 0.51;
+  --jb-c: 0.15;
 }
-:root:root:is(
-  [data-module="cli"],
-  [data-module="native"],
-  [data-module="delta"],
-  [data-module="gate"],
-  [data-module="plugins"]
-) {
-  --color-fd-background: oklch(0.978 0.012 var(--jb-h));
-  --color-fd-foreground: oklch(0.3 0.035 var(--jb-h));
-  --color-fd-primary: oklch(var(--jb-primary-l) var(--jb-c) var(--jb-h));
-  --color-fd-primary-foreground: oklch(0.985 0.01 var(--jb-h));
-  --color-fd-border: oklch(0.8 0.06 var(--jb-h) / 0.55);
-  --color-fd-ring: oklch(var(--jb-primary-l) var(--jb-c) var(--jb-h));
-  --color-fd-accent: oklch(0.935 0.035 var(--jb-h));
-  --color-fd-accent-foreground: oklch(0.36 0.09 var(--jb-h));
-  --color-fd-muted: oklch(0.95 0.022 var(--jb-h));
-  --color-fd-muted-foreground: oklch(0.45 0.045 var(--jb-h));
-  --color-fd-secondary: oklch(0.915 0.045 var(--jb-h));
-  --color-fd-secondary-foreground: oklch(0.32 0.06 var(--jb-h));
-  --color-fd-card: oklch(0.966 0.017 var(--jb-h));
-  --color-fd-card-foreground: oklch(0.3 0.035 var(--jb-h));
-  --color-fd-popover: oklch(0.982 0.01 var(--jb-h));
-  --color-fd-popover-foreground: oklch(0.3 0.035 var(--jb-h));
+:root:root {
+  --color-fd-background: oklch(0.985 0.004 var(--jb-h));
+  --color-fd-foreground: oklch(0.24 0.008 var(--jb-h));
+  --color-fd-primary: oklch(0.45 var(--jb-c) var(--jb-h));
+  --color-fd-primary-foreground: oklch(0.99 0.004 var(--jb-h));
+  --color-fd-border: oklch(0.8 0.02 var(--jb-h) / 0.6);
+  --color-fd-ring: oklch(0.45 var(--jb-c) var(--jb-h));
+  --color-fd-accent: oklch(0.94 0.014 var(--jb-h));
+  --color-fd-accent-foreground: oklch(0.3 0.04 var(--jb-h));
+  --color-fd-muted: oklch(0.955 0.008 var(--jb-h));
+  --color-fd-muted-foreground: oklch(0.42 0.01 var(--jb-h));
+  --color-fd-secondary: oklch(0.93 0.014 var(--jb-h));
+  --color-fd-secondary-foreground: oklch(0.24 0.01 var(--jb-h));
+  --color-fd-card: oklch(0.97 0.006 var(--jb-h));
+  --color-fd-card-foreground: oklch(0.24 0.008 var(--jb-h));
+  --color-fd-popover: oklch(0.99 0.003 var(--jb-h));
+  --color-fd-popover-foreground: oklch(0.24 0.008 var(--jb-h));
 }
-.dark:root:root:is(
-  [data-module="cli"],
-  [data-module="native"],
-  [data-module="delta"],
-  [data-module="gate"],
-  [data-module="plugins"]
-) {
-  --color-fd-background: oklch(0.17 0.014 var(--jb-h));
-  --color-fd-foreground: oklch(0.91 0.025 var(--jb-h));
-  --color-fd-primary: oklch(0.79 0.13 var(--jb-h));
-  --color-fd-primary-foreground: oklch(0.19 0.03 var(--jb-h));
-  --color-fd-border: oklch(0.5 0.06 var(--jb-h) / 0.38);
-  --color-fd-ring: oklch(0.79 0.13 var(--jb-h));
-  --color-fd-accent: oklch(0.29 0.035 var(--jb-h));
-  --color-fd-accent-foreground: oklch(0.85 0.09 var(--jb-h));
-  --color-fd-muted: oklch(0.225 0.02 var(--jb-h));
-  --color-fd-muted-foreground: oklch(0.73 0.04 var(--jb-h));
-  --color-fd-secondary: oklch(0.265 0.028 var(--jb-h));
-  --color-fd-secondary-foreground: oklch(0.91 0.025 var(--jb-h));
-  --color-fd-card: oklch(0.2 0.018 var(--jb-h));
-  --color-fd-card-foreground: oklch(0.91 0.025 var(--jb-h));
-  --color-fd-popover: oklch(0.18 0.016 var(--jb-h));
-  --color-fd-popover-foreground: oklch(0.91 0.025 var(--jb-h));
+.dark:root:root {
+  --color-fd-background: oklch(0.165 0.006 var(--jb-h));
+  --color-fd-foreground: oklch(0.94 0.004 var(--jb-h));
+  --color-fd-primary: oklch(0.83 0.095 var(--jb-h));
+  --color-fd-primary-foreground: oklch(0.18 0.02 var(--jb-h));
+  --color-fd-border: oklch(0.55 0.02 var(--jb-h) / 0.4);
+  --color-fd-ring: oklch(0.83 0.095 var(--jb-h));
+  --color-fd-accent: oklch(0.29 0.016 var(--jb-h));
+  --color-fd-accent-foreground: oklch(0.92 0.03 var(--jb-h));
+  --color-fd-muted: oklch(0.225 0.008 var(--jb-h));
+  --color-fd-muted-foreground: oklch(0.79 0.008 var(--jb-h));
+  --color-fd-secondary: oklch(0.26 0.012 var(--jb-h));
+  --color-fd-secondary-foreground: oklch(0.94 0.005 var(--jb-h));
+  --color-fd-card: oklch(0.2 0.008 var(--jb-h));
+  --color-fd-card-foreground: oklch(0.94 0.004 var(--jb-h));
+  --color-fd-popover: oklch(0.185 0.007 var(--jb-h));
+  --color-fd-popover-foreground: oklch(0.94 0.004 var(--jb-h));
+}
+/* A module's own colour as text, whatever module the page wears. */
+.jb-tone-text {
+  color: oklch(from var(--jb-tone) 0.45 min(c, 0.14) h);
+}
+.dark .jb-tone-text {
+  color: oklch(from var(--jb-tone) 0.83 min(c, 0.1) h);
 }
 /* Registered as colours, the tokens can fade from one module to the next. */
 @property --color-fd-background {
@@ -199,7 +184,7 @@ article img.jb-figure-dark,
   initial-value: transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-module] {
+  :root {
     transition: 350ms ease-out;
     transition-property:
       --color-fd-background, --color-fd-foreground, --color-fd-primary, --color-fd-primary-foreground, --color-fd-border, --color-fd-ring, --color-fd-accent, --color-fd-accent-foreground, --color-fd-muted, --color-fd-muted-foreground, --color-fd-secondary, --color-fd-secondary-foreground, --color-fd-card, --color-fd-card-foreground, --color-fd-popover, --color-fd-popover-foreground;
@@ -292,11 +277,13 @@ article img.jb-figure-dark,
 }
 .jb-check-part {
   background: color-mix(in oklab, #f59e0b 18%, transparent);
-  color: #d97706;
+  color: #92400e;
+}
+.dark .jb-check-part {
+  color: #fbbf24;
 }
 .jb-check-no {
   color: var(--color-fd-muted-foreground);
-  opacity: 0.7;
 }
 .jb-eyebrow {
   font-family: var(--font-mono, ui-monospace, monospace);
@@ -541,7 +528,7 @@ article img.jb-figure-dark,
   color: #0550ae;
 }
 .jb-tok-comment {
-  color: #6e7781;
+  color: #57606a;
   font-style: italic;
 }
 .jb-tok-call {
@@ -1085,58 +1072,152 @@ button.jb-part:hover,
 .jb-mark .leaf-right {
   transform-origin: 0 100%;
 }
-.jb-mark .delta {
+.jb-mark svg > g {
   transform-origin: 50% 100%;
 }
-@media (prefers-reduced-motion: no-preference) {
-  :is(a, button):is(:hover, :focus-visible) .jb-mark,
-  .jb-mark:hover {
-    .leaf-left {
-      animation: jb-flap 800ms ease-in-out;
-    }
-    .leaf-right {
-      animation: jb-flap 800ms ease-in-out reverse;
-    }
-    .eyes {
-      animation: jb-blink 800ms ease-in-out;
-    }
-    .top {
-      animation: jb-lift 800ms ease-in-out;
-    }
-    .low {
-      animation: jb-lift 800ms ease-in-out reverse;
-      --jb-lift: 10px;
-    }
-    .prompt {
-      animation: jb-nudge 800ms ease-in-out;
-    }
-    .cursor {
-      animation: jb-cursor 400ms steps(1) 3;
-    }
-    .dot {
-      animation: jb-pop 400ms ease-out backwards;
-    }
-    .dot:nth-of-type(2) {
-      animation-delay: 120ms;
-    }
-    .dot:nth-of-type(3) {
-      animation-delay: 240ms;
-    }
-    .native {
-      animation: jb-open 500ms ease-out;
-    }
-    .delta {
-      animation: jb-hop 800ms ease-in-out;
-    }
-    .knob {
-      animation: jb-switch 1000ms ease-in-out;
-    }
-    .track {
-      animation: jb-track 1000ms ease-in-out;
-    }
-    .plugins {
-      animation: jb-snap 800ms ease-in-out;
-    }
+/* `animateMarks` in icons.tsx plays these in turn. Every sequence ends within its second. */
+.jb-mark[data-play] {
+  .leaf-left {
+    animation: jb-flap 800ms ease-in-out;
+  }
+  .leaf-right {
+    animation: jb-flap 800ms ease-in-out reverse;
+  }
+  .eyes {
+    animation: jb-blink 800ms ease-in-out;
+  }
+}
+/* 1: the mark's own movement */
+.jb-mark[data-play="1"] {
+  .joinbud {
+    animation: jb-giggle 900ms ease-in-out;
+  }
+  .top {
+    animation: jb-lift 800ms ease-in-out;
+  }
+  .low {
+    animation: jb-lift 800ms ease-in-out;
+    --jb-lift: 10px;
+  }
+  .prompt {
+    animation: jb-nudge 800ms ease-in-out;
+  }
+  .cursor {
+    animation: jb-cursor 330ms steps(1) 3;
+  }
+  .dot {
+    animation: jb-pop 400ms ease-out backwards;
+  }
+  .dot:nth-of-type(2) {
+    animation-delay: 120ms;
+  }
+  .dot:nth-of-type(3) {
+    animation-delay: 240ms;
+  }
+  .native {
+    animation: jb-open 500ms ease-out;
+  }
+  .delta {
+    transform-origin: 50% 62%;
+    animation: jb-roll 1000ms ease-in-out;
+  }
+  .knob {
+    animation: jb-switch 1000ms ease-in-out;
+  }
+  .track {
+    animation: jb-track 1000ms ease-in-out;
+  }
+  .plugins {
+    animation: jb-snap 800ms ease-in-out;
+  }
+}
+/* 2: look around */
+.jb-mark[data-play="2"] {
+  svg > g {
+    animation: jb-lean 1000ms ease-in-out;
+  }
+  .eyes,
+  .prompt,
+  .cursor {
+    animation: jb-look 1000ms ease-in-out;
+  }
+}
+/* 3: jump */
+.jb-mark[data-play="3"] {
+  svg > g {
+    animation: jb-hop 900ms ease-in-out;
+  }
+  .shadow {
+    animation: jb-shadow 900ms ease-in-out;
+  }
+}
+/* 4: dance */
+.jb-mark[data-play="4"] {
+  svg > g {
+    animation: jb-dance 1000ms ease-in-out;
+  }
+  .leaf-left,
+  .leaf-right {
+    animation-duration: 500ms;
+    animation-iteration-count: 2;
+  }
+}
+@keyframes jb-giggle {
+  15%,
+  45%,
+  75% {
+    scale: 1.05 0.94;
+  }
+  30%,
+  60% {
+    scale: 0.97 1.04;
+  }
+}
+@keyframes jb-roll {
+  50% {
+    translate: 0 -24px;
+  }
+  90%,
+  100% {
+    rotate: 360deg;
+  }
+}
+@keyframes jb-lean {
+  20%,
+  40% {
+    rotate: -5deg;
+  }
+  60%,
+  80% {
+    rotate: 5deg;
+  }
+}
+@keyframes jb-look {
+  20%,
+  40% {
+    translate: -10px 0;
+  }
+  60%,
+  80% {
+    translate: 10px 0;
+  }
+}
+@keyframes jb-shadow {
+  45% {
+    scale: 0.7;
+    opacity: 0.06;
+  }
+}
+@keyframes jb-dance {
+  12%,
+  62% {
+    rotate: -10deg;
+    translate: -6px 0;
+  }
+  37%,
+  87% {
+    rotate: 10deg;
+    translate: 6px 0;
   }
 }
 @keyframes jb-flap {

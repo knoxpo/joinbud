@@ -48,10 +48,9 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router';
-import logo from '../../../assets/logo.svg';
 import { Illustration } from './blocks';
 import { Home } from './home';
-import { IconTile, iconNamed, moduleAt, withIcons } from './icons';
+import { animateMarks, IconTile, iconNamed, JoinbudMark, moduleAt, withIcons } from './icons';
 import { type Block, markdownPath, type ReferencePage, type SyntaxToken } from './model';
 import { Playground } from './playground';
 import { restoreSearch } from './search';
@@ -641,7 +640,7 @@ function Documentation({ data }: { data: ReferenceData }) {
       nav={{
         title: (
           <span className="inline-flex items-center gap-2 font-semibold">
-            <img src={logo} alt="" className="size-7" />
+            <JoinbudMark className="size-7" />
             Joinbud
           </span>
         ),
@@ -701,6 +700,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator)
     navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {});
   });
 
+animateMarks();
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing documentation root');
 const root = createRoot(container);

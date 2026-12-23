@@ -3,9 +3,8 @@ import { useSignalValue } from '@joinbud/react';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import logo from '../../../assets/logo.svg';
 import { Benchmark } from './bench';
-import { iconNamed } from './icons';
+import { iconNamed, JoinbudMark } from './icons';
 import { builtOn } from './logos';
 import type { ReferencePage, SyntaxToken } from './model';
 import { Playground } from './playground';
@@ -300,7 +299,7 @@ function InstallCommand({ tone = 'card' }: { tone?: 'card' | 'ink' }) {
         }`}
         aria-label={`Copy install command: ${command}`}
       >
-        <span className="text-fd-primary">$</span>
+        <span className={tone === 'ink' ? 'text-neutral-400' : 'text-fd-primary'}>$</span>
         <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{command}</span>
         <span className="text-xs opacity-60 group-hover:opacity-100">
           {copied ? 'Copied' : 'Copy'}
@@ -1056,9 +1055,7 @@ function ModuleSwitcher() {
                 style={{ '--jb-tone': entry.tone } as CSSProperties}
               >
                 <span className="flex items-baseline gap-3">
-                  <span className="font-mono text-xs" style={{ color: entry.tone }}>
-                    0{index + 1}
-                  </span>
+                  <span className="jb-tone-text font-mono text-xs">0{index + 1}</span>
                   <span className="flex items-center gap-2 text-lg font-semibold">
                     <ModuleMark name={entry.name} className="size-6" />
                     {entry.name}
@@ -1078,13 +1075,14 @@ function ModuleSwitcher() {
             key={module.id}
             id={`module-${module.id}`}
             aria-label={`joinbud ${module.name.toLowerCase()}`}
+            data-marks
             className={`jb-module-panel grid scroll-mt-24 grid-cols-[minmax(0,1fr)] overflow-hidden border bg-fd-card ${module.wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}
             style={{ '--jb-tone': module.tone } as CSSProperties}
           >
             <div className="relative p-6 sm:p-8">
               <ModuleMark name={module.name} className="mb-3 size-16" />
               <h3 className="jb-display text-5xl">
-                joinbud <span style={{ color: module.tone }}>{module.name.toLowerCase()}</span>
+                joinbud <span className="jb-tone-text">{module.name.toLowerCase()}</span>
               </h3>
               <p className="mt-4 text-[15px] leading-relaxed text-fd-muted-foreground">
                 {module.body}
@@ -1092,15 +1090,14 @@ function ModuleSwitcher() {
               <pre className="mt-6 border bg-fd-secondary p-4 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap">
                 {module.terminal.map((line) => (
                   <div key={line} className="ps-[2ch] -indent-[2ch]">
-                    <span style={{ color: module.tone }}>❯ </span>
+                    <span className="jb-tone-text">❯ </span>
                     {line}
                   </div>
                 ))}
               </pre>
               <Link
                 to={module.docs[1]}
-                className="mt-6 inline-flex items-center gap-2 border px-4 py-2 text-sm font-semibold transition hover:border-current"
-                style={{ color: module.tone }}
+                className="jb-tone-text mt-6 inline-flex items-center gap-2 border px-4 py-2 text-sm font-semibold transition hover:border-current"
               >
                 {module.docs[0]} →
               </Link>
@@ -1288,12 +1285,12 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
 
 function Footer({ version }: { version: string }) {
   return (
-    <footer className="relative overflow-hidden border-t bg-fd-card/40">
+    <footer data-marks className="relative overflow-hidden border-t bg-fd-card/40">
       <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-10">
         <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.4fr_repeat(5,1fr)]">
           <div>
             <span className="inline-flex items-center gap-2 text-lg font-semibold">
-              <img src={logo} alt="" className="size-8" />
+              <JoinbudMark className="size-8" />
               Joinbud
             </span>
             <p className="mt-4 max-w-xs text-sm text-fd-muted-foreground">
@@ -1328,11 +1325,9 @@ function Footer({ version }: { version: string }) {
             </div>
           ))}
         </div>
-        <img
-          src={logo}
-          alt=""
-          className="pointer-events-none absolute right-6 bottom-16 hidden w-24 md:block"
-        />
+        <div className="absolute right-6 bottom-16 hidden w-24 md:block aspect-square">
+          <JoinbudMark className="size-full" />
+        </div>
         <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t pt-6 text-xs text-fd-muted-foreground">
           <p>
             Baked with <span className="text-fd-primary">♥</span> in India · © 2026{' '}
@@ -1387,7 +1382,7 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
       nav={{
         title: (
           <span className="inline-flex items-center gap-2 font-semibold">
-            <img src={logo} alt="" className="size-7" />
+            <JoinbudMark className="size-7" />
             Joinbud
           </span>
         ),
@@ -1563,7 +1558,7 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
                         className={`w-32 px-3 py-4 text-center font-medium ${index === 3 ? 'jb-col border-t-2 border-fd-primary' : 'text-fd-muted-foreground'}`}
                       >
                         <span className="inline-flex items-center gap-2">
-                          {index === 3 && <img src={logo} alt="" className="size-5" />}
+                          {index === 3 && <JoinbudMark className="size-5" />}
                           {rival.label}
                         </span>
                       </th>
@@ -1672,11 +1667,9 @@ export function Home({ pages, version }: { pages: ReferencePage[]; version: stri
               </Link>
             </div>
           </div>
-          <img
-            src={logo}
-            alt=""
-            className="pointer-events-none absolute -right-16 -bottom-24 -z-10 hidden w-[28rem] md:block"
-          />
+          <div className="absolute -right-16 -bottom-24 -z-10 hidden w-[28rem] md:block aspect-square">
+            <JoinbudMark className="size-full" />
+          </div>
         </section>
 
         <Footer version={version} />
