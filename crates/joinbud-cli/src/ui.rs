@@ -129,6 +129,102 @@ pub(crate) fn size(bytes: u64) -> String {
     }
 }
 
+/// Options that every command accepts.
+pub(crate) const SHARED: &[(&str, &str)] = &[
+    (
+        "--project <name>",
+        "Run in this project of the workspace, by name or directory",
+    ),
+    (
+        "--all",
+        "Run in every project: check, test, build, doctor, update",
+    ),
+    ("--help, -h", "Explain a component or a command"),
+];
+
+/// The bud, one letter for each pixel. `assets/logo.svg` is the original.
+const LOGO: [&str; 20] = [
+    ".llll...........ggg.",
+    ".lllllll.....gggggg.",
+    "..llllllll.gggggggg.",
+    "...lllllll.ggggggg..",
+    ".....llllllggggg....",
+    "......yyyyyyyy......",
+    "....hhhyyyyyyyyy....",
+    "...hhyyyyyyyyyyyy...",
+    "..hhyyyyyyyyyyyyyy..",
+    "..hyyyyyyyyyyyyyyo..",
+    ".yyyyewyyyyyyewyyyo.",
+    ".yyyyeeyyyyyyeeyyyo.",
+    ".yyyyeeyyyyyyeeyyyo.",
+    ".yppppyyeyyeyyppppo.",
+    ".yppppyyyeeyyyppppo.",
+    "..yyyyyyyyyyyyyyoo..",
+    "..oyyyyyyyyyyyyooo..",
+    "...oooyyyyyyooooo...",
+    "....oooooooooooo....",
+    "......oooooooo......",
+];
+
+/// The colour of a pixel: 24-bit, and the nearest of the 256 colours.
+fn ink(pixel: u8, exact: bool) -> Option<&'static str> {
+    let (rgb, indexed) = match pixel {
+        b'l' => ("2;70;192;138", "5;78"),
+        b'g' => ("2;31;157;107", "5;36"),
+        b'h' => ("2;253;246;216", "5;230"),
+        b'y' => ("2;246;227;164", "5;222"),
+        b'o' => ("2;233;196;106", "5;179"),
+        b'p' => ("2;244;163;168", "5;217"),
+        b'e' => ("2;15;61;46", "5;22"),
+        b'w' => ("2;255;255;255", "5;231"),
+        _ => return None,
+    };
+    Some(if exact { rgb } else { indexed })
+}
+
+/// The logo in half blocks: every character shows two pixels, one above the other.
+fn logo(exact: bool) -> Vec<String> {
+    LOGO.chunks(2)
+        .map(|rows| {
+            let mut line = String::new();
+            for (above, below) in rows[0].bytes().zip(rows[1].bytes()) {
+                line.push_str(&match (ink(above, exact), ink(below, exact)) {
+                    (None, None) => " ".to_owned(),
+                    (Some(above), None) => format!("\x1b[38;{above}m▀\x1b[0m"),
+                    (None, Some(below)) => format!("\x1b[38;{below}m▄\x1b[0m"),
+                    (Some(above), Some(below)) => {
+                        format!("\x1b[38;{above};48;{below}m▀\x1b[0m")
+                    }
+                });
+            }
+            line
+        })
+        .collect()
+}
+
+/// The logo with `details` beside it, or `None` where it cannot be shown: piped output, a
+/// terminal without colour or a narrow window.
+pub(crate) fn banner(details: &[String]) -> Option<String> {
+    let columns = console::Term::stdout().size_checked()?.1;
+    if !styled(Stream::Out) || !std::io::stdout().is_terminal() || columns < 64 {
+        return None;
+    }
+    let exact = std::env::var("COLORTERM")
+        .is_ok_and(|value| matches!(value.as_str(), "truecolor" | "24bit"))
+        || std::env::var_os("WT_SESSION").is_some();
+    let logo = logo(exact);
+    let start = logo.len().saturating_sub(details.len()) / 2;
+    Some(
+        logo.iter()
+            .enumerate()
+            .map(|(i, line)| {
+                let detail = i.checked_sub(start).and_then(|i| details.get(i));
+                format!("  {line}    {}\n", detail.map_or("", String::as_str))
+            })
+            .collect(),
+    )
+}
+
 fn heading(p: Paint) -> String {
     format!(
         "\n  {} {}  {}\n",
@@ -177,23 +273,35 @@ pub(crate) fn help() -> String {
         .iter()
         .map(|c| (c.usage.to_owned(), c.about))
         .collect();
-    let width = [&components, &app, &tools]
+    let project: Vec<_> = COMPONENTS
+        .iter()
+        .filter(|c| c.name == "project")
+        .flat_map(|c| c.commands)
+        .map(|c| (c.name(), c.about))
+        .collect();
+    let shared: Vec<_> = SHARED
+        .iter()
+        .map(|(usage, about)| ((*usage).to_owned(), *about))
+        .collect();
+    let width = [&components, &app, &project, &tools, &shared]
         .map(|rows| width(rows))
         .into_iter()
         .max()
         .unwrap_or(0);
     format!(
-        "{}\n  {}  joinbud {}\n{}{}{}\n  Run {} or {} for details.\n\n  {}  {}\n",
-        heading(p),
+        "{}\n  {}  joinbud {}\n{}{}{}{}{}\n  Run {} or {} for details.\n\n  {}  {}\n",
+        super::menu::banner().unwrap_or_else(|| heading(p)),
         p.bold("Usage"),
         p.cyan("<component> <command> [options]"),
         section(p, "Components", &components, width),
         section(p, "App commands, which need no component", &app, width),
+        section(p, "Features of a project", &project, width),
         section(p, "Tools", &tools, width),
+        section(p, "Options of every command", &shared, width),
         p.cyan("joinbud <component> --help"),
         p.cyan("joinbud <component> <command> --help"),
         p.bold("Docs"),
-        p.cyan("https://knoxpo.github.io/joinbud/")
+        p.cyan("https://joinbud.knoxpo.com/docs/cli/")
     )
 }
 
@@ -247,6 +355,16 @@ mod tests {
     }
 
     #[test]
+    fn the_logo_is_drawn_in_known_colours() {
+        for row in LOGO {
+            assert_eq!(row.len(), 20, "{row}");
+            assert!(row.bytes().all(|p| p == b'.' || ink(p, true).is_some()));
+        }
+        assert_eq!(logo(true).len(), 10);
+        assert!(!logo(false).concat().contains(";2;"));
+    }
+
+    #[test]
     fn plain_paint_has_no_escape_codes() {
         let plain = Paint(false);
         assert_eq!(plain.green("ok"), "ok");
@@ -274,8 +392,12 @@ mod tests {
             "dev",
             "package",
             "run, server",
+            "add",
+            "update",
             "lsp --stdio",
+            "completion",
             "--version",
+            "--project <name>",
         ] {
             assert!(
                 text.contains(&format!("    {command} ")),

@@ -62,6 +62,25 @@ struct Source {
     files: &'static [Files],
 }
 
+/// What `joinbud forms add` accepts. `custom` needs a name of its own.
+pub(crate) const KINDS: [&str; 15] = [
+    "text",
+    "textarea",
+    "tel",
+    "number",
+    "currency",
+    "checkbox",
+    "switch",
+    "date",
+    "file",
+    "rich-text",
+    "select",
+    "multi-select",
+    "radio",
+    "matrix",
+    "custom",
+];
+
 fn source(kind: &str) -> Option<Source> {
     let (kind, module, symbol, files): (_, _, _, &'static [Files]) = match kind {
         "number" => ("number", "input/number.js", "NumberWidget", &[NUMBER]),

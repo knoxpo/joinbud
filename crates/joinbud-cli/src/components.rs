@@ -2,7 +2,10 @@
 //!
 //! [`COMPONENTS`] is the one place a component is registered. Dispatch, every help screen and the
 //! suggestions for mistyped names read it.
-use super::{app, compute, delta, doctor, editor, forms, gate, routes, ui};
+use super::{
+    app, completion, compute, delta, doctor, editor, features, forms, gate, menu, prompt, routes,
+    ui, workspace,
+};
 use std::fmt;
 use std::io;
 
@@ -63,6 +66,9 @@ const MODULE: (&str, &str) = (
 const BUNDLER: (&str, &str) = ("--bundler vite|bun", "Bundler of a web app (default vite)");
 const DATA: (&str, &str) = ("--data <file>", "Database file (default: gate.db)");
 const JSON: (&str, &str) = ("--json", "Print JSON");
+const YES: (&str, &str) = ("--yes", "Run the plan without asking");
+const DRY_RUN: (&str, &str) = ("--dry-run", "Show the plan and change nothing");
+const ARCHIVES: (&str, &str) = ("--packages <dir>", "Use local package archives");
 const NOW: (&str, &str) = (
     "--now <ms>",
     "Time to evaluate at, in Unix milliseconds (default: the clock)",
@@ -83,12 +89,14 @@ pub(crate) const COMPONENTS: &[Component] = &[
         about: "Create, develop, build and ship an app (the word app is optional)",
         commands: &[
             command(
-                "create <dir> [--target web|native] [--link | --packages <dir>]",
-                "Scaffold a web or native app",
+                "create [dir] [options]",
+                "Scaffold a web or native app, step by step without <dir>",
                 &[
                     ("--target web|native", "What to create (default web)"),
+                    ("--with <feature,...>", "Install, and add these features"),
+                    ("--install", "Install the dependencies"),
                     ("--link", "Link the packages of a development install"),
-                    ("--packages <dir>", "Use local package archives"),
+                    ARCHIVES,
                 ],
             ),
             command(
@@ -130,16 +138,48 @@ pub(crate) const COMPONENTS: &[Component] = &[
                 &[("--out <dir>", "Output directory (default joinbud-bun)")],
             ),
             command(
-                "doctor [--editor]",
-                "Check Bun, TypeScript, Vite, the compiler, compute and native tools",
-                &[("--editor", "Check what an editor extension needs")],
+                "doctor [--verbose] [--json | --editor]",
+                "Check this machine, the workspace and the project",
+                &[
+                    ("--verbose", "Show the details of what is fine too"),
+                    JSON,
+                    ("--editor", "Print what an editor extension would use"),
+                ],
             ),
         ],
         run: |args| match args {
             ["check", rest @ ..] => app::check_command(rest),
-            ["doctor", "--editor"] => doctor::run(),
+            ["doctor", "--editor"] => doctor::editor(),
+            ["doctor", rest @ ..] => doctor::run(rest),
             _ => app::run(args),
         },
+    },
+    Component {
+        name: "project",
+        about: "Add, remove and update JoinBud features (the word project is optional)",
+        commands: &[
+            command(
+                "init [feature]...",
+                "Set up JoinBud in this project",
+                &[YES, DRY_RUN, JSON, ARCHIVES],
+            ),
+            command(
+                "add [feature]...",
+                "Install features and write their first files",
+                &[YES, DRY_RUN, JSON, ARCHIVES],
+            ),
+            command(
+                "remove [feature]...",
+                "Uninstall the packages of features",
+                &[YES, DRY_RUN, JSON],
+            ),
+            command(
+                "update",
+                "Move every JoinBud package to the version of this CLI",
+                &[YES, DRY_RUN, JSON],
+            ),
+        ],
+        run: features::run,
     },
     Component {
         name: "routes",
@@ -368,9 +408,17 @@ pub(crate) const COMPONENTS: &[Component] = &[
 
 /// Commands that belong to no component.
 pub(crate) const TOOLS: &[Command] = &[
+    command(
+        "completion <shell>",
+        "Print a script for Tab completion",
+        &[("<shell>", "bash, zsh, fish or powershell")],
+    ),
     command("lsp --stdio", "Run the language server for editors", &[]),
     command("--version", "Print version and build details", &[]),
 ];
+
+/// Components whose name can be left out: `joinbud dev` is `joinbud app dev`.
+pub(crate) const OPTIONAL: [&str; 2] = ["app", "project"];
 
 /// Wrong usage. The process exits with 2, where a failed command exits with 1.
 #[derive(Debug)]
@@ -395,6 +443,20 @@ impl std::error::Error for Status {}
 /// An error of wrong usage.
 pub(crate) fn usage(message: impl Into<String>) -> io::Error {
     io::Error::other(Usage(message.into()))
+}
+
+/// The component a command belongs to when only the command is given. `run` and `server` exist
+/// only for native apps.
+pub(crate) fn short(command: &str) -> Option<&'static Component> {
+    let owner = if matches!(command, "run" | "server") {
+        &["native"][..]
+    } else {
+        &OPTIONAL
+    };
+    owner
+        .iter()
+        .filter_map(|name| component(name))
+        .find(|component| !matching(component.commands, &[command]).is_empty())
 }
 
 fn component(name: &str) -> Option<&'static Component> {
@@ -435,16 +497,22 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.chars().count()]
 }
 
-fn unknown(args: &[&str], names: impl Iterator<Item = String>, prefix: &str) -> io::Error {
-    let near = names
+/// The name that a person most likely meant. Only as many words of `typed` count as a name has.
+pub(crate) fn near(typed: &str, names: impl Iterator<Item = String>) -> Option<String> {
+    let typed: Vec<_> = typed.split(' ').collect();
+    names
         .map(|name| {
-            let words = name.split(' ').count().min(args.len());
-            (distance(&args[..words].join(" "), &name), name)
+            let words = name.split(' ').count().min(typed.len());
+            (distance(&typed[..words].join(" "), &name), name)
         })
         // A short name is near almost anything, so it allows fewer edits.
         .filter(|(edits, name)| *edits <= (name.len() / 2).min(2))
-        .min();
-    let hint = near.map_or(String::new(), |(_, name)| {
+        .min()
+        .map(|(_, name)| name)
+}
+
+fn unknown(args: &[&str], names: impl Iterator<Item = String>, prefix: &str) -> io::Error {
+    let hint = near(&args.join(" "), names).map_or(String::new(), |name| {
         format!(" Did you mean {prefix} {name}?")
     });
     usage(format!(
@@ -490,12 +558,26 @@ fn run(component: &'static Component, args: &[&str]) -> io::Result<()> {
             .collect();
         return Err(usage(format!("Use {}", forms.join(" or "))));
     }
+    select_project(component, args)?;
     (component.run)(args)
+}
+
+/// At the root of a workspace, moves to the project that a command is for.
+fn select_project(component: &Component, args: &[&str]) -> io::Result<()> {
+    use workspace::{Scope, choose};
+    match (component.name, args[0]) {
+        // These work without a project, or report on the whole workspace.
+        ("app", "create" | "doctor") | ("native", "doctor") => Ok(()),
+        ("app" | "routes" | "forms" | "native", command) => choose(command, Scope::Project),
+        ("project", command) => choose(command, features::scope(command)),
+        _ => Ok(()),
+    }
 }
 
 /// Runs what the user typed after `joinbud`.
 pub(crate) fn dispatch(args: &[&str]) -> io::Result<()> {
     match args {
+        [] if prompt::allowed() => return menu::run(),
         [] | ["--help" | "-h" | "help"] => {
             print!("{}", ui::help());
             return Ok(());
@@ -508,8 +590,20 @@ pub(crate) fn dispatch(args: &[&str]) -> io::Result<()> {
                 env!("JOINBUD_BUILD_REVISION"),
                 env!("JOINBUD_BUILD_PROFILE"),
             );
+            menu::print_logo();
             return Ok(());
         }
+        ["__complete", words @ ..] => {
+            completion::complete(words);
+            return Ok(());
+        }
+        ["completion", "--help" | "-h"] => {
+            for tool in TOOLS.iter().filter(|tool| tool.name() == "completion") {
+                print!("{}", ui::command_help("joinbud", tool));
+            }
+            return Ok(());
+        }
+        ["completion", rest @ ..] => return completion::run(rest),
         ["lsp", "--stdio"] => return editor::run(io::stdin().lock(), io::stdout()),
         ["lsp", ..] => return Err(usage("Use joinbud lsp --stdio")),
         [name, rest @ ..] => {
@@ -518,28 +612,19 @@ pub(crate) fn dispatch(args: &[&str]) -> io::Result<()> {
             }
         }
     }
-    // The short forms: `joinbud dev` is `joinbud app dev`, and `run` and `server` exist only for
-    // native apps.
-    let short = |name: &str| {
-        component(name).filter(|component| !matching(component.commands, &args[..1]).is_empty())
-    };
-    if let Some(app) = short("app") {
-        return run(app, args);
-    }
-    if matches!(args[0], "run" | "server")
-        && let Some(native) = short("native")
-    {
-        return run(native, args);
+    if let Some(component) = short(args[0]) {
+        return run(component, args);
     }
     let names = COMPONENTS
         .iter()
         .map(|component| component.name.to_owned())
         .chain(
-            component("app")
-                .into_iter()
-                .flat_map(|app| app.commands.iter().map(Command::name)),
+            OPTIONAL
+                .iter()
+                .filter_map(|name| component(name))
+                .flat_map(|component| component.commands.iter().map(Command::name)),
         )
-        .chain(["run", "server", "lsp"].map(str::to_owned));
+        .chain(["run", "server", "lsp", "completion"].map(str::to_owned));
     Err(unknown(args, names, "joinbud"))
 }
 
@@ -578,10 +663,13 @@ mod tests {
                 );
             }
         }
-        // A component named like an app command would hide the short form.
-        let app = component("app").unwrap();
-        for command in app.commands {
-            assert!(component(&command.name()).is_none(), "{}", command.usage);
+        // A component named like a short form would hide it, and so would another short form.
+        for owner in OPTIONAL {
+            for command in component(owner).unwrap().commands {
+                let name = command.name();
+                assert!(component(&name).is_none(), "{name}");
+                assert_eq!(short(&name).unwrap().name, owner, "{name}");
+            }
         }
     }
 

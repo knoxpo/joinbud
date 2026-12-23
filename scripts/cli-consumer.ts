@@ -245,6 +245,48 @@ export const definitions = defineFeatures({
   assert.equal(code('publish', 'features.mjs', 'draft.json'), 2);
 }
 
+/** `joinbud add` and `remove` in a monorepo, with each package manager that this machine has. */
+function monorepos() {
+  const archives = join(scratch, 'archives');
+  mkdirSync(archives);
+  run(
+    [process.execPath, 'pm', 'pack', '--quiet', '--ignore-scripts', '--destination', archives],
+    join(root, 'packages/gate/core'),
+  );
+  const checked: string[] = [];
+  for (const manager of ['bun', 'npm', 'pnpm', 'yarn']) {
+    const found = Bun.spawnSync([manager, '--version'], { cwd: scratch, env });
+    if (found.exitCode !== 0) continue;
+    const version = found.stdout.toString().trim();
+    const repo = join(scratch, `repo-${manager}`);
+    const project = join(repo, 'apps/web');
+    mkdirSync(project, { recursive: true });
+    const workspaces = manager === 'pnpm' ? undefined : ['apps/*'];
+    if (manager === 'pnpm')
+      writeFileSync(join(repo, 'pnpm-workspace.yaml'), "packages: ['apps/*']\n");
+    const packageManager = `${manager}@${version}`;
+    for (const [directory, manifest] of [
+      [repo, { name: 'repo', private: true, packageManager, workspaces }],
+      [project, { name: '@acme/web', version: '0.0.0', type: 'module' }],
+    ] as const)
+      writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest, null, 2));
+    const dependencies = () =>
+      JSON.parse(readFileSync(join(project, 'package.json'), 'utf8')).dependencies ?? {};
+    run([cli, 'add', 'gate', '--project', 'web', '--packages', archives, '--yes'], repo);
+    assert(dependencies()['@joinbud/gate'], manager);
+    // The package is found wherever this manager put it.
+    const files = ['gate/features.mjs', 'gate/draft.json'];
+    run([cli, 'gate', 'validate', ...files, '--project=@acme/web'], repo);
+    const report = JSON.parse(run([cli, 'doctor', '--json', '--project', 'web'], repo));
+    assert.equal(report.problems, 0, JSON.stringify(report, null, 2));
+    run([cli, 'remove', 'gate', '--yes'], project);
+    assert(!dependencies()['@joinbud/gate'], manager);
+    assert(existsSync(join(project, 'gate/draft.json')), 'remove keeps the files of the project');
+    checked.push(packageManager);
+  }
+  console.log('Added and removed a feature in a monorepo with', checked.join(', '));
+}
+
 function freePort() {
   const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
   const port = probe.port;
@@ -315,6 +357,7 @@ async function verify() {
     { mode: 0o755 },
   );
   gateProject();
+  monorepos();
   const first = join(scratch, 'archive-source');
   run([cli, 'create', first], scratch);
   run([cli, 'create', app, '--packages', join(first, '.joinbud/packages')], scratch);

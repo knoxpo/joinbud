@@ -9,6 +9,8 @@ name = "joinbud"
 path = "src/main.rs"
 
 [dependencies]
+cliclack = "0.5.8"
+console = "0.16"
 delta-analysis = { path = "../delta-analysis" }
 joinbud-analysis = { path = "../joinbud-analysis" }
 joinbud-compiler = { path = "../joinbud-compiler" }

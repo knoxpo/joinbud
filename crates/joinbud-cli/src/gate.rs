@@ -3,6 +3,7 @@
 //! run in the project's own `@joinbud/gate`: the rules for policies have one
 //! implementation, and it is the version the application uses.
 use super::components::{Status, usage};
+use super::packages::Manager;
 use super::ui;
 use serde_json::{Value, json};
 use std::fs;
@@ -21,22 +22,11 @@ export const definitions = defineFeatures({
 const SERVER: [&str; 3] = ["serve", "reset-password", "backup"];
 const DRAFT: &str = "gate/draft.json";
 
-/// How the project's package manager adds the package, judged by the nearest lockfile.
-fn install(directory: &Path) -> &'static str {
-    directory
-        .ancestors()
-        .find_map(|parent| {
-            [
-                ("bun.lock", "bun add @joinbud/gate"),
-                ("bun.lockb", "bun add @joinbud/gate"),
-                ("pnpm-lock.yaml", "pnpm add @joinbud/gate"),
-                ("yarn.lock", "yarn add @joinbud/gate"),
-                ("package-lock.json", "npm install @joinbud/gate"),
-            ]
-            .into_iter()
-            .find(|(lockfile, _)| parent.join(lockfile).is_file())
-        })
-        .map_or("npm install @joinbud/gate", |(_, command)| command)
+/// How the project's package manager adds the package.
+fn install(directory: &Path) -> String {
+    Manager::of(directory)
+        .add(directory, &["@joinbud/gate".to_owned()], false)
+        .join(" ")
 }
 
 fn init(args: &[&str]) -> io::Result<()> {
@@ -90,7 +80,7 @@ fn init(args: &[&str]) -> io::Result<()> {
     }
     let mut next = Vec::new();
     if script().is_err() {
-        next.push(install(&directory).to_owned());
+        next.push(install(&directory));
     }
     next.push(format!("joinbud gate validate {definitions} {DRAFT}"));
     next.push(format!(

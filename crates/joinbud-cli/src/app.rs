@@ -1,7 +1,10 @@
 //! Contributor-local scaffolding and application commands. Forward foreground
 //! servers through exec on Unix so terminal signals reach Vite and its children.
 use super::components::usage;
+use super::packages::{self, Manager};
 use super::ui::{self, Paint, Stream};
+use super::workspace::Workspace;
+use super::{features, prompt};
 use joinbud_analysis::{route_project, transform};
 use serde_json::{Value, json};
 use std::{
@@ -127,17 +130,6 @@ fn succeeded(label: &str, status: ExitStatus) -> io::Result<()> {
         Err(err(format!("{label} failed ({status})")))
     }
 }
-/// Runs a `--version` probe and returns the bare version number from its first line.
-fn version(label: &str, cmd: &mut Command) -> io::Result<String> {
-    let output = cmd.output()?;
-    succeeded(label, output.status)?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    let line = text.lines().next().unwrap_or("").trim();
-    // `Version 7.0.2` from tsc, `vite/8.4.2 darwin-arm64 bun-v1.4.5` from Vite.
-    let line = line.trim_start_matches("Version ");
-    let first = line.split_whitespace().next().unwrap_or(line);
-    Ok(first.rsplit('/').next().unwrap_or(first).to_owned())
-}
 pub(crate) fn compiler() -> io::Result<PathBuf> {
     Ok(env::var_os("JOINBUD_COMPILER")
         .map(PathBuf::from)
@@ -162,17 +154,14 @@ pub(crate) fn bin(root: &Path, tool: &str) -> io::Result<PathBuf> {
         "joinbud-native-server" => "@joinbud/native-server",
         other => other,
     };
-    let dir = root.join("node_modules").join(package);
     let missing = || {
         err(format!(
             "Missing local {tool}. Install dependencies in {}",
             root.display()
         ))
     };
-    let manifest: Value = fs::read_to_string(dir.join("package.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .ok_or_else(missing)?;
+    // A workspace installs most packages at its root.
+    let (dir, manifest) = super::features::resolve(root, package).ok_or_else(missing)?;
     let entry = match &manifest["bin"] {
         Value::String(path) => Some(path.as_str()),
         Value::Object(map) => map.get(tool).and_then(Value::as_str),
@@ -288,7 +277,7 @@ pub(crate) fn check(entry: Option<&Path>) -> io::Result<()> {
     a.and(b)
 }
 /// Reports a new application: a next-steps block on a terminal, one sentence when piped.
-fn created(dest: &Path, plain: String) {
+fn created(dest: &Path, plain: String, steps: &[String]) {
     let p = Paint::new(Stream::Out);
     if !p.on() {
         println!("{plain}");
@@ -297,12 +286,9 @@ fn created(dest: &Path, plain: String) {
     let shown = dest.display().to_string();
     println!("\n{} Created {}\n", p.green("✓"), p.bold(&shown));
     println!("  {}", p.bold("Next steps"));
-    for step in [
-        format!("cd {shown}"),
-        "bun install".into(),
-        "joinbud dev".into(),
-    ] {
-        println!("    {}", p.cyan(&step));
+    println!("    {}", p.cyan(&format!("cd {shown}")));
+    for step in steps {
+        println!("    {}", p.cyan(step));
     }
     println!();
 }
@@ -453,13 +439,6 @@ fn create_with_specs(
         }
         write_template(dest, template, &manifest)
     })?;
-    created(
-        dest,
-        format!(
-            "Created {}. Install it with bun install, then run joinbud dev.",
-            dest.display()
-        ),
-    );
     Ok(())
 }
 fn create_from(dest: &Path, archive: Option<&Path>, template: &Template) -> io::Result<()> {
@@ -508,13 +487,6 @@ fn create_from(dest: &Path, archive: Option<&Path>, template: &Template) -> io::
         }
         write_template(dest, template, &manifest)
     })?;
-    created(
-        dest,
-        format!(
-            "Created {}. Install its local package graph with bun install, then run joinbud dev.",
-            dest.display()
-        ),
-    );
     Ok(())
 }
 fn script(root: &Path, name: &str) -> io::Result<()> {
@@ -965,35 +937,153 @@ fn package(root: &Path, out: &Path) -> io::Result<()> {
     ));
     Ok(())
 }
-/// `joinbud create <dir> [--link | --packages DIR] [--target web|native]`, flags in any order.
+/// `joinbud create [dir] [options]`, options in any order.
 fn create_command(args: &[&str]) -> io::Result<()> {
-    let (target, project, rest) = native::target(&Value::Null, args)?;
+    let (mut target, project, rest) = native::target(&Value::Null, args)?;
     if project != native::Project::default() {
-        return Err(usage("create takes --target, --link and --packages"));
+        return Err(usage(
+            "create takes --target, --with, --install, --link and --packages",
+        ));
     }
-    let (mut name, mut link, mut packages) = (None, false, None);
+    let (mut name, mut link, mut packages, mut install) = (None, false, None, false);
+    let mut wanted = Vec::new();
     let mut iter = rest.into_iter();
     while let Some(arg) = iter.next() {
         match arg {
             "--link" => link = true,
+            "--install" => install = true,
             "--packages" => {
                 packages = Some(
                     iter.next()
                         .ok_or_else(|| usage("--packages needs a directory"))?,
                 )
             }
+            "--with" => {
+                let list = iter
+                    .next()
+                    .ok_or_else(|| usage("--with needs features, separated by commas"))?;
+                for feature in list.split(',').filter(|feature| !feature.is_empty()) {
+                    wanted.push(features::named(feature)?.name);
+                }
+                install = true;
+            }
             flag if flag.starts_with('-') => {
                 return Err(usage(format!("Unknown create option {flag}")));
             }
-            dir if name.is_none() => name = Some(dir),
+            dir if name.is_none() => name = Some(dir.to_owned()),
             _ => return Err(usage("create takes one application directory")),
         }
     }
-    let name = name.ok_or_else(|| usage("Name the application directory: joinbud create <dir>"))?;
     if link && packages.is_some() {
         return Err(usage("Use either --link or --packages, not both"));
     }
-    create(Path::new(name), packages.map(Path::new), link, target)
+    let linked = link || env::var_os("JOINBUD_DEV_ROOT").is_some();
+    if linked && packages.is_none() && !wanted.is_empty() {
+        return Err(usage("--with does not work with linked packages"));
+    }
+    if name.is_some() || prompt::allowed() {
+        super::menu::print_logo();
+    }
+    let name = match name {
+        Some(name) => name,
+        None if prompt::allowed() => {
+            let name = prompt::text("What is the application called?", "my-app", |name| {
+                app_name(Path::new(name)).map_err(|error| error.to_string())?;
+                match Path::new(name).exists() {
+                    true => Err(format!("{name} exists already")),
+                    false => Ok(()),
+                }
+            })?;
+            if !args.iter().any(|arg| arg.starts_with("--target")) {
+                target = prompt::select(
+                    "What do you want to build?",
+                    &[
+                        (Target::Web, "Web app", "React and Vite"),
+                        (Target::Native, "Desktop app", "a GPUI window"),
+                    ],
+                )?;
+            }
+            if !linked && wanted.is_empty() {
+                let included = Template::of(target).packages;
+                let items: Vec<_> = features::FEATURES
+                    .iter()
+                    .filter(|feature| !included.contains(&feature.name))
+                    .map(|feature| (feature.name, feature.name, feature.about))
+                    .collect();
+                wanted = prompt::several("Which features do you want to add?", &items, false)?;
+            }
+            if !install {
+                install = prompt::confirm("Install the dependencies now?")?;
+            }
+            name
+        }
+        None => {
+            return Err(usage(
+                "Name the application directory: joinbud create <dir>",
+            ));
+        }
+    };
+    let dest = Path::new(&name);
+    create(dest, packages.map(Path::new), link, target)?;
+    let here = env::current_dir()?.join(dest);
+    if let Some(workspace) = Workspace::find(&here) {
+        if workspace.contains(&here) {
+            // The workspace decides which package manager its packages use.
+            let path = here.join("package.json");
+            let mut manifest = read_json(&path)?;
+            if let Some(fields) = manifest.as_object_mut() {
+                fields.remove("packageManager");
+            }
+            write_json(&path, &manifest)?;
+        } else {
+            ui::hint(
+                &format!(
+                    "{} is not part of the workspace in {}. Add its path to the packages listed there.",
+                    dest.display(),
+                    workspace.root.display()
+                ),
+                true,
+            );
+        }
+    }
+    let manager = Manager::of(&here);
+    let mut steps = Vec::new();
+    if install && wanted.is_empty() {
+        packages::run(&here, &manager.install(), false)?;
+    } else if install {
+        // Adding a package installs the others too.
+        let mut add = Command::new(env::current_exe()?);
+        add.arg("add").args(&wanted).arg("--yes").current_dir(&here);
+        if let Some(packages) = packages {
+            add.arg("--packages")
+                .arg(env::current_dir()?.join(packages));
+        }
+        succeeded("joinbud add", add.status()?)?;
+    } else {
+        steps.push(manager.install().join(" "));
+        if !wanted.is_empty() {
+            steps.push(format!("joinbud add {}", wanted.join(" ")));
+        }
+    }
+    let plain = match (install, packages) {
+        (true, _) => format!(
+            "Created and installed {}. Run joinbud dev there.",
+            dest.display()
+        ),
+        (false, Some(_)) => format!(
+            "Created {}. Install its local package graph with {}, then run joinbud dev.",
+            dest.display(),
+            steps[0]
+        ),
+        (false, None) => format!(
+            "Created {}. Install it with {}, then run joinbud dev.",
+            dest.display(),
+            steps[0]
+        ),
+    };
+    steps.push("joinbud dev".into());
+    created(dest, plain, &steps);
+    Ok(())
 }
 
 /// The target of an application command, with its remaining flags.
@@ -1089,7 +1179,6 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         ["package", ..] if native::configured(&root) == Target::Native => Err(err(
             "joinbud package stages a web build. A native build is under .joinbud/native",
         )),
-        ["doctor"] if native::configured(&root) == Target::Native => native::doctor(&root),
         _ => web(&root, args),
     }
 }
@@ -1175,89 +1264,6 @@ fn web(root: &Path, args: &[&str]) -> io::Result<()> {
         ["bench"] => bench(&root),
         ["analyze"] => analyze(&root, false),
         ["analyze", "--json"] => analyze(&root, true),
-        ["doctor"] => {
-            super::doctor::handshake(&compiler()?)?;
-            let paint = Paint::new(Stream::Out);
-            let row = |label: &str, value: &str| {
-                if paint.on() {
-                    println!(
-                        "  {} {}  {}",
-                        paint.green("✓"),
-                        paint.bold(&format!("{label:<16}")),
-                        value
-                    );
-                } else {
-                    println!("{label} {value}");
-                }
-            };
-            if paint.on() {
-                println!(
-                    "\n  {} {}\n",
-                    paint.bold_green("joinbud"),
-                    paint.dim("doctor")
-                );
-            }
-            row(
-                "Platform",
-                &format!("{}/{}", env::consts::OS, env::consts::ARCH),
-            );
-            row("Native compiler", "protocol 1");
-            row("Bun", &version("Bun", bun(&root)?.arg("--version"))?);
-            row(
-                "TypeScript",
-                &version(
-                    "TypeScript",
-                    bun(&root)?
-                        .arg("--bun")
-                        .arg(bin(&root, "tsc")?)
-                        .arg("--version"),
-                )?,
-            );
-            row("Vite", &version("Vite", &mut vite(&root, &["--version"])?)?);
-            if !root.join("tsconfig.json").is_file() {
-                return Err(err("Missing application tsconfig.json"));
-            }
-            row("tsconfig.json", "found");
-            // Rust compute is optional: its tools are looked for only in an application that
-            // uses it, so an application without compute never runs cargo or rustup (A-96).
-            if std::fs::read_to_string("package.json")
-                .is_ok_and(|manifest| manifest.contains("\"@joinbud/compute\""))
-            {
-                let (cargo, target) = super::doctor::compute();
-                let note = |label: &str, value: &str| {
-                    if paint.on() {
-                        println!(
-                            "  {} {}  {}",
-                            paint.dim("-"),
-                            paint.bold(&format!("{label:<16}")),
-                            value
-                        );
-                    } else {
-                        println!("{label} {value}");
-                    }
-                };
-                note(
-                    "Compute: cargo",
-                    cargo
-                        .as_deref()
-                        .unwrap_or("not found (needed only for Rust compute)"),
-                );
-                note(
-                    "Compute: wasm32",
-                    match target {
-                        Some(true) => "wasm32-unknown-unknown installed",
-                        Some(false) => {
-                            "not installed (rustup target add wasm32-unknown-unknown; needed only for Rust compute)"
-                        }
-                        None => "unknown (rustup not found)",
-                    },
-                );
-            }
-            if paint.on() {
-                println!();
-            }
-            Ok(())
-        }
         ["package", "--target", "bun"] => package(&root, Path::new("joinbud-bun")),
         ["package", "--target", "bun", "--out", out] => package(&root, Path::new(out)),
         _ => Err(usage(format!(
