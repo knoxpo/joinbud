@@ -63,28 +63,45 @@ import {
   createElement,
   type ReactNode,
   type SVGProps,
+  useId,
 } from 'react';
-import cli from '../../../assets/modules/cli.svg';
-import delta from '../../../assets/modules/delta.svg';
-import framework from '../../../assets/modules/framework.svg';
-import gate from '../../../assets/modules/gate.svg';
-import native from '../../../assets/modules/native.svg';
-import plugins from '../../../assets/modules/plugins.svg';
+import cli from '../../../assets/modules/cli.svg?raw';
+import delta from '../../../assets/modules/delta.svg?raw';
+import framework from '../../../assets/modules/framework.svg?raw';
+import gate from '../../../assets/modules/gate.svg?raw';
+import native from '../../../assets/modules/native.svg?raw';
+import plugins from '../../../assets/modules/plugins.svg?raw';
 
 export type Icon = [LucideIcon | ComponentType<SVGProps<SVGSVGElement>>, tone: string];
 
 type MarkProps = SVGProps<SVGSVGElement>;
 
-/** A module's mark: the Joinbud logo with a body of its own, from `assets/modules`. */
-function Mark({ src, className = 'size-4 shrink-0' }: { src: string; className?: string }) {
-  return <img src={src} alt="" className={className} />;
+/**
+ * A module's mark: the Joinbud logo with a body of its own, from `assets/modules`. It is drawn
+ * inline, so that hovering its link can move its parts (`.jb-mark` in style.css).
+ */
+function Mark({ svg, className = 'size-4' }: { svg: string; className?: string }) {
+  const id = useId();
+  const html = svg
+    .replace(/<title.*<\/title>/, '') // it would show as a tooltip
+    .replace('role="img" aria-labelledby="t"', '')
+    .replace('id="b"', `id="${id}"`)
+    .replaceAll('url(#b)', `url(#${id})`);
+  return (
+    <span
+      aria-hidden="true"
+      className={`jb-mark ${className}`}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: our own files, read at build time
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
-const CliMark = ({ className }: MarkProps) => <Mark src={cli} className={className} />;
-const DeltaMark = ({ className }: MarkProps) => <Mark src={delta} className={className} />;
-const FrameworkMark = ({ className }: MarkProps) => <Mark src={framework} className={className} />;
-const GateMark = ({ className }: MarkProps) => <Mark src={gate} className={className} />;
-const NativeMark = ({ className }: MarkProps) => <Mark src={native} className={className} />;
-const PluginsMark = ({ className }: MarkProps) => <Mark src={plugins} className={className} />;
+const CliMark = ({ className }: MarkProps) => <Mark svg={cli} className={className} />;
+const DeltaMark = ({ className }: MarkProps) => <Mark svg={delta} className={className} />;
+const FrameworkMark = ({ className }: MarkProps) => <Mark svg={framework} className={className} />;
+const GateMark = ({ className }: MarkProps) => <Mark svg={gate} className={className} />;
+const NativeMark = ({ className }: MarkProps) => <Mark svg={native} className={className} />;
+const PluginsMark = ({ className }: MarkProps) => <Mark svg={plugins} className={className} />;
 
 /** One icon and colour per concept, shared by its guide, its API package and its example topic. */
 const concepts: Record<string, Icon> = {
@@ -353,4 +370,20 @@ export function withIcons(tree: PageTree.Root): PageTree.Root {
 export function iconNamed(name: string): Icon | undefined {
   const key = slug(name);
   return sections[name] ?? concepts[key] ?? concepts[key.split('/')[0]];
+}
+
+/**
+ * The module whose colour the site wears at a URL, as a value for `data-module`. API and example
+ * pages follow their package. Everything else, and Framework, has the Joinbud palette.
+ */
+export function moduleAt(tree: PageTree.Root, pathname: string): string | undefined {
+  const url = pathname.replace(/\/$/, '');
+  const named = /^\/docs\/(?:api|examples)\/(cli|native|delta|gate)\b/.exec(url)?.[1];
+  if (named) return named;
+  const contains = (node: PageTree.Node): boolean =>
+    node.type === 'page'
+      ? node.url === url
+      : node.type === 'folder' && (node.index?.url === url || node.children.some(contains));
+  const section = tree.children.find(contains);
+  return typeof section?.name === 'string' ? section.name.toLowerCase() : undefined;
 }

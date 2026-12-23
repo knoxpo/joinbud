@@ -29,7 +29,14 @@ import {
   EditOnGitHub,
 } from 'fumadocs-ui/layouts/notebook/page';
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
-import { type CSSProperties, type MouseEvent, StrictMode, useMemo, useState } from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  StrictMode,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   createBrowserRouter,
@@ -44,7 +51,7 @@ import {
 import logo from '../../../assets/logo.svg';
 import { Illustration } from './blocks';
 import { Home } from './home';
-import { IconTile, iconNamed, withIcons } from './icons';
+import { IconTile, iconNamed, moduleAt, withIcons } from './icons';
 import { type Block, markdownPath, type ReferencePage, type SyntaxToken } from './model';
 import { Playground } from './playground';
 import { restoreSearch } from './search';
@@ -621,6 +628,13 @@ function Documentation({ data }: { data: ReferenceData }) {
   const { pathname } = useLocation();
   const page = data.pages.find((entry) => entry.url === pathname.replace(/\/$/, ''));
   const tree = useMemo(() => withIcons(data.tree), [data.tree]);
+  const module = moduleAt(data.tree, pathname);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.module = module;
+    return () => {
+      delete document.documentElement.dataset.module;
+    };
+  }, [module]);
   return (
     <DocsLayout
       tree={tree}

@@ -999,11 +999,29 @@ const modules: Module[] = [
  */
 function ModuleSwitcher() {
   const [current, setCurrent] = useState(modules[0].id);
+  /** The module in the middle of the viewport, or none above and below the modules. */
+  const [shown, setShown] = useState<string>();
+  useEffect(() => {
+    // Short enough to feel immediate, long enough to skip the gap between two panels.
+    const timer = setTimeout(() => {
+      document.documentElement.dataset.module = shown ?? '';
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  useEffect(
+    () => () => {
+      delete document.documentElement.dataset.module;
+    },
+    [],
+  );
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries)
-          if (entry.isIntersecting) setCurrent(entry.target.id.replace('module-', ''));
+        for (const entry of entries) {
+          const id = entry.target.id.replace('module-', '');
+          if (entry.isIntersecting) setCurrent(id);
+          setShown((last) => (entry.isIntersecting ? id : last === id ? undefined : last));
+        }
       },
       // A thin band across the middle of the viewport, so exactly one module is current.
       { rootMargin: '-45% 0px -54% 0px' },

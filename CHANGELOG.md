@@ -26,7 +26,8 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ### Documentation
 
-- New: Framework, CLI, Native, Delta, Gate and Plugins each have a mark of their own, drawn from the Joinbud logo. The files are in [`assets/modules`](https://github.com/knoxpo/joinbud/tree/main/assets/modules).
+- New: Framework, CLI, Native, Delta, Gate and Plugins each have a mark of their own, drawn from the Joinbud logo. The files are in [`assets/modules`](https://github.com/knoxpo/joinbud/tree/main/assets/modules). The marks move when you hover them, unless your system asks for reduced motion.
+- New: the site takes on the colour of the module you read, in the docs and on the home page.
 
 ### Packages
 

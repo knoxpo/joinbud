@@ -7,18 +7,24 @@
       <stop offset="1" stop-color="#0f9f8f"/>
     </radialGradient>
   </defs>
-  <!-- the two leaves of the Joinbud logo -->
-  <path d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
-  <path d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
-  <path d="M128 136C176 136 212 156.24 212 183.84C212 213.28 176 228 128 228C80 228 44 213.28 44 183.84C44 156.24 80 136 128 136Z" fill="#0f9f8f" stroke="#0f3d2e" stroke-width="10"/>
+  <g class="framework">
+  <path class="low" d="M128 136C176 136 212 156.24 212 183.84C212 213.28 176 228 128 228C80 228 44 213.28 44 183.84C44 156.24 80 136 128 136Z" fill="#0f9f8f" stroke="#0f3d2e" stroke-width="10"/>
   <path d="M128 112C176 112 212 132.24 212 159.84C212 189.28 176 204 128 204C80 204 44 189.28 44 159.84C44 132.24 80 112 128 112Z" fill="#2dd4bf" stroke="#0f3d2e" stroke-width="10"/>
+  <g class="top">
+  <!-- the two leaves of the Joinbud logo -->
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
   <path d="M128 86C176 86 212 106.68 212 134.88C212 164.95999999999998 176 180 128 180C80 180 44 164.95999999999998 44 134.88C44 106.68 80 86 128 86Z" fill="url(#b)" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
   <path d="M78 118q12-13 30-16" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>
   <ellipse cx="80" cy="150" rx="14" ry="8" fill="#ff8f9c" opacity=".7"/>
   <ellipse cx="176" cy="150" rx="14" ry="8" fill="#ff8f9c" opacity=".7"/>
+  <g class="eyes">
   <ellipse cx="100" cy="134" rx="11" ry="14" fill="#0f3d2e"/>
   <circle cx="104" cy="128" r="4.5" fill="#fff"/>
   <ellipse cx="156" cy="134" rx="11" ry="14" fill="#0f3d2e"/>
   <circle cx="160" cy="128" r="4.5" fill="#fff"/>
+  </g>
   <path d="M115 153q13 13 26 0" fill="none" stroke="#0f3d2e" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  </g>
 </svg>

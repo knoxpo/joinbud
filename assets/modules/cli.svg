@@ -7,11 +7,14 @@
       <stop offset="1" stop-color="#0b84c4"/>
     </radialGradient>
   </defs>
+  <g class="cli">
   <!-- the two leaves of the Joinbud logo -->
-  <path d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
-  <path d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path class="leaf-left" d="M128 92C112 58 72 44 46 58C58 92 96 104 128 92Z" fill="#46c08a" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path class="leaf-right" d="M128 92C144 54 186 38 212 52C200 90 160 104 128 92Z" fill="#1f9d6b" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
   <rect x="42" y="88" width="172" height="138" rx="38" fill="url(#b)" stroke="#0f3d2e" stroke-width="10" stroke-linejoin="round"/>
   <path d="M66 124q3-12 16-14" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>
-  <path d="m80 134 24 20-24 20M136 168h38" fill="none" stroke="#0f3d2e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="prompt" d="m80 134 24 20-24 20" fill="none" stroke="#0f3d2e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="cursor" d="M136 168h38" fill="none" stroke="#0f3d2e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M115 196q13 13 26 0" fill="none" stroke="#0f3d2e" stroke-width="8" stroke-linecap="round"/>
+  </g>
 </svg>

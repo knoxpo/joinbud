@@ -75,7 +75,7 @@ export function VersionMenu({ version, versions }: { version: string; versions: 
         className="flex items-center gap-2 rounded-lg border bg-fd-secondary/50 p-2 text-start text-fd-secondary-foreground transition-colors hover:bg-fd-accent data-[state=open]:bg-fd-accent"
       >
         <span className="size-5 shrink-0">
-          <IconTile icon={[Tag, '#14b8a6']} />
+          <IconTile icon={[Tag, 'var(--color-fd-primary)']} />
         </span>
         <span className="text-sm font-medium">v{version}</span>
         {version === versions[0]?.version && <LatestBadge />}
@@ -90,7 +90,7 @@ export function VersionMenu({ version, versions }: { version: string; versions: 
             className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-fd-accent hover:text-fd-accent-foreground"
           >
             <span className="size-5 shrink-0 md:mb-auto">
-              <IconTile icon={[Tag, '#14b8a6']} />
+              <IconTile icon={[Tag, 'var(--color-fd-primary)']} />
             </span>
             <span>
               <span className="flex items-center gap-2 text-sm leading-none font-medium">
