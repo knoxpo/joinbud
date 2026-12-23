@@ -103,7 +103,7 @@ export default {
 };
 ```
 
-Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. List as many crates as you need; a production build links them into one module.
+Building needs `cargo` and the WebAssembly target: `rustup target add wasm32-unknown-unknown`. [`joinbud doctor`](cli/doctor.md) checks both. List as many crates as you need; a production build links them into one module.
 
 Import the generated bindings from a virtual module named after the crate. Types are written to `.joinbud/compute/<crate>.d.ts`; include that folder in your `tsconfig.json`.
 

@@ -343,7 +343,8 @@ async function verify() {
   for (const command of ['cargo', 'go', 'rustc'])
     writeFileSync(
       join(scratch, 'bin', command),
-      '#!/bin/sh\necho "$0" >> "$JOINBUD_BUILD_TRACE"\nexit 1\n',
+      // doctor may ask rustc for its version. Nothing else may start a Rust or Go tool.
+      '#!/bin/sh\n[ "$*" = --version ] || echo "$0 $*" >> "$JOINBUD_BUILD_TRACE"\nexit 1\n',
       { mode: 0o755 },
     );
   copyFileSync(process.env.JOINBUD_CLI ?? join(root, 'target/debug/joinbud'), cli);

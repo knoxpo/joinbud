@@ -111,7 +111,7 @@ The output names the CLI version, the analyzer version, the source revision and 
 joinbud 0.1.0 (analyzer 1, 3f2a9c1b7d4e release)
 ```
 
-`joinbud doctor` checks the compiler, Bun, and the TypeScript and Vite of your project, and prints a fix for each problem. See the [CLI reference](cli/doctor.md).
+`joinbud doctor` checks the compiler, Bun, Rust if you use it, and the TypeScript and Vite of your project, and prints a fix for each problem. See the [CLI reference](cli/doctor.md).
 
 ## Add packages to a project
 

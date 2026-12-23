@@ -97,32 +97,8 @@ pub(crate) fn handshake(binary: &Path) -> io::Result<()> {
     result
 }
 
-/// What Rust compute needs from this machine: the `cargo` version and whether the
-/// `wasm32-unknown-unknown` target is installed. `None` where a tool is missing or does not
-/// answer. Compute is optional, so this informs and never fails doctor.
-pub(crate) fn compute() -> (Option<String>, Option<bool>) {
-    let ask = |program: &str, args: &[&str]| {
-        let output = Command::new(program)
-            .args(args)
-            .stdin(Stdio::null())
-            .output()
-            .ok()?;
-        output
-            .status
-            .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
-    };
-    (
-        ask("cargo", &["--version"]),
-        ask("rustup", &["target", "list", "--installed"]).map(|targets| {
-            targets
-                .lines()
-                .any(|t| t.trim() == "wasm32-unknown-unknown")
-        }),
-    )
-}
-
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const RUSTUP: &str = "https://rustup.rs";
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum State {
@@ -193,11 +169,11 @@ impl Check {
 
 /// The first line a program prints, or `None` when it is missing or fails.
 fn ask(program: &str, args: &[&str]) -> Option<String> {
-    let output = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .ok()?;
+    answer(Command::new(program).args(args))
+}
+
+fn answer(command: &mut Command) -> Option<String> {
+    let output = command.stdin(Stdio::null()).output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
     output
         .status
@@ -226,12 +202,25 @@ fn cli() -> Check {
     check
 }
 
-/// Node.js and Bun. A web application needs Bun; `native` reports what a native one needs.
-fn runtimes(web: bool) -> Check {
+/// The answer of a Rust tool. Asking must not make rustup download the toolchain of the project.
+fn ask_rust(program: &str, args: &[&str]) -> Option<String> {
+    answer(
+        Command::new(program)
+            .args(args)
+            .env("RUSTUP_AUTO_INSTALL", "0"),
+    )
+}
+
+/// Node.js, Bun and Rust. A web application needs Bun; `rust` and `native_tools` report what
+/// compute modules and native applications need.
+fn runtimes(web: bool, rust: bool) -> Check {
     let mut check = Check::new("Runtimes");
     let node = ask("node", &["--version"]).map(|v| v.trim_start_matches('v').to_owned());
     let bun = ask("bun", &["--version"]);
-    let found: Vec<_> = [("Node.js", &node), ("Bun", &bun)]
+    // `rustc 1.100.1 (20ddd0171 2026-11-25)`
+    let rustc = ask_rust("rustc", &["--version"])
+        .and_then(|line| line.split_whitespace().nth(1).map(str::to_owned));
+    let found: Vec<_> = [("Node.js", &node), ("Bun", &bun), ("Rust", &rustc)]
         .into_iter()
         .filter_map(|(name, version)| Some(format!("{name} {}", version.as_ref()?)))
         .collect();
@@ -259,6 +248,13 @@ fn runtimes(web: bool) -> Check {
             "Bun is not on your PATH. Only applications need it",
             None,
         ),
+    }
+    if rustc.is_none() && !rust {
+        check.add(
+            State::Note,
+            "Rust was not found. Only compute modules and native applications need it",
+            Some(RUSTUP.into()),
+        );
     }
     check
 }
@@ -421,29 +417,32 @@ fn project(project: &Package) -> Check {
     check
 }
 
-/// Rust compute is optional: its tools are looked for only in a project that uses it (A-96).
-fn rust(project: &Package) -> Option<Check> {
-    if !project.depends_on("@joinbud/compute") {
-        return None;
-    }
+/// What building Rust compute needs: cargo, rustc and the standard library for WebAssembly.
+/// `rustc` knows where that library is, however Rust was installed.
+fn rust() -> Check {
+    const TARGET: &str = "wasm32-unknown-unknown";
     let mut check = Check::new("Rust compute");
-    let (cargo, target) = compute();
-    match cargo {
-        Some(version) => check.summary = version,
-        None => check.add(
-            State::Note,
-            "cargo is not on your PATH. It is needed to build Rust compute",
-            Some("https://rustup.rs".into()),
+    let cargo = ask_rust("cargo", &["--version"]);
+    let library = ask_rust("rustc", &["--print", "target-libdir", "--target", TARGET]);
+    if let Some(version) = &cargo {
+        check.summary = version.clone();
+    }
+    match (cargo, library) {
+        (Some(_), Some(library)) if Path::new(&library).is_dir() => {
+            check.add(State::Fine, format!("{TARGET}: {library}"), None);
+        }
+        (Some(_), Some(_)) => check.add(
+            State::Problem,
+            format!("The {TARGET} target is not installed. Compute modules are built for it"),
+            Some(format!("rustup target add {TARGET}")),
+        ),
+        _ => check.add(
+            State::Problem,
+            "cargo and rustc do not both answer. Compute modules are built with them",
+            Some(RUSTUP.into()),
         ),
     }
-    if target != Some(true) {
-        check.add(
-            State::Note,
-            "The wasm32-unknown-unknown target was not found",
-            Some("rustup target add wasm32-unknown-unknown".into()),
-        );
-    }
-    Some(check)
+    check
 }
 
 fn native_tools(project: &Package) -> Option<Check> {
@@ -473,8 +472,13 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
         .as_ref()
         .is_some_and(|p| native::configured(&p.dir) == Target::Native);
     let web = !native && current.as_ref().is_some_and(Package::is_app);
-    let mut checks = vec![cli(), runtimes(web)];
     let found = Workspace::find(&env::current_dir()?);
+    let uses_compute = |project: &Package| project.depends_on("@joinbud/compute");
+    let compute = current.as_ref().is_some_and(uses_compute)
+        || found
+            .as_ref()
+            .is_some_and(|w| w.projects().iter().any(uses_compute));
+    let mut checks = vec![cli(), runtimes(web, compute || native)];
     if let Some(found) = &found {
         checks.push(workspace(found, current.as_ref()));
     }
@@ -485,7 +489,11 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             checks.push(project(current));
         }
         checks.extend(native_tools(current));
-        checks.extend(rust(current));
+    }
+    if compute {
+        checks.push(rust());
+    }
+    if let Some(current) = &current {
         let features = features::installed(current);
         if !features.is_empty() {
             let mut check = Check::new("Features");

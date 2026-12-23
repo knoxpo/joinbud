@@ -21,7 +21,7 @@ joinbud doctor [--verbose] [--json | --editor]
 
 ```text
 [✓] JoinBud CLI        0.4.0, macos/aarch64
-[✓] Runtimes           Node.js 24.17.0, Bun 1.4.5
+[✓] Runtimes           Node.js 24.17.0, Bun 1.4.5, Rust 1.100.1
 [!] Workspace          pnpm, 4 packages, 2 with JoinBud
     ! apps/admin: Older than this CLI: @joinbud/react 0.3.0
       Fix: joinbud update --project apps/admin
@@ -33,15 +33,15 @@ joinbud doctor [--verbose] [--json | --editor]
 1 problem, 1 warning.
 ```
 
-| Part         | Checks                                                                                                                                                                                 | Shown for                         |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| JoinBud CLI  | The compiler next to the CLI starts and speaks the same protocol                                                                                                                       | Always                            |
-| Runtimes     | Node.js and Bun. A web application needs Bun 1.4 or later                                                                                                                              | Always                            |
-| Workspace    | The JoinBud packages of the other projects are installed, at the version of the CLI                                                                                                    | [Monorepos](monorepos.md)         |
-| Project      | The package manager is there, the JoinBud packages are installed and match the CLI, and so are the packages they need. For a web application also TypeScript, Vite and `tsconfig.json` | A directory with a `package.json` |
-| Native tools | See [below](#native-target)                                                                                                                                                            | Native applications               |
-| Rust compute | `cargo` and the `wasm32-unknown-unknown` target. They are optional, so they never fail                                                                                                 | Projects with `@joinbud/compute`  |
-| Features     | The installed [features](features.md)                                                                                                                                                  | Projects that have one            |
+| Part         | Checks                                                                                                                                                                                 | Shown for                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| JoinBud CLI  | The compiler next to the CLI starts and speaks the same protocol                                                                                                                       | Always                                                           |
+| Runtimes     | Node.js, Bun and Rust. A web application needs Bun 1.4 or later. Without Rust you get a note, because only compute modules and native applications need it                             | Always                                                           |
+| Workspace    | The JoinBud packages of the other projects are installed, at the version of the CLI                                                                                                    | [Monorepos](monorepos.md)                                        |
+| Project      | The package manager is there, the JoinBud packages are installed and match the CLI, and so are the packages they need. For a web application also TypeScript, Vite and `tsconfig.json` | A directory with a `package.json`                                |
+| Native tools | See [below](#native-target)                                                                                                                                                            | Native applications                                              |
+| Rust compute | `cargo`, `rustc` and the `wasm32-unknown-unknown` target. A missing one is a problem, because compute modules cannot be built without it                                               | Projects with `@joinbud/compute`, and monorepos that contain one |
+| Features     | The installed [features](features.md)                                                                                                                                                  | Projects that have one                                           |
 
 When the output is not a terminal, the marks are `ok`, `!`, `x` and `-`.
 

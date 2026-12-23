@@ -409,6 +409,66 @@ fn doctor_reports_every_problem_with_a_fix() {
 }
 
 #[test]
+fn doctor_checks_rust_and_needs_it_only_for_compute() {
+    let dir = Scratch::new("doctor-rust");
+    let tool = |name: &str, script: &str| {
+        let path = dir.0.join("bin").join(name);
+        fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("write");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("mode");
+    };
+    let report = |cwd: &str| {
+        let (_, out, _) = dir.run(cwd, &["doctor", "--json"]);
+        serde_json::from_str::<Value>(&out).expect("JSON")["checks"].clone()
+    };
+    let find = |checks: &Value, title: &str| {
+        let mut all = checks.as_array().expect("checks").iter();
+        all.find(|check| check["title"] == title).cloned()
+    };
+    dir.package("repo", json!({ "workspaces": ["*"] }));
+    dir.package("repo/web", json!({ "name": "web" }));
+    let compute = json!({ "name": "sums", "dependencies": { "@joinbud/compute": "1" } });
+    dir.package("repo/sums", compute);
+    dir.package("plain", json!({ "name": "plain" }));
+
+    // Without Rust: a note for everyone, a problem where compute is used.
+    tool("cargo", "exit 1");
+    tool("rustc", "exit 1");
+    let checks = report("plain");
+    let runtimes = find(&checks, "Runtimes").expect("runtimes");
+    assert_eq!(runtimes["state"], "note", "{runtimes}");
+    assert!(runtimes.to_string().contains("Rust was not found"));
+    assert!(find(&checks, "Rust compute").is_none());
+    for cwd in ["repo/sums", "repo"] {
+        let rust = find(&report(cwd), "Rust compute").expect(cwd);
+        assert_eq!(rust["state"], "problem", "{cwd}");
+        assert_eq!(rust["findings"][0]["fix"], "https://rustup.rs");
+    }
+
+    // With Rust, the WebAssembly target is missing until its directory exists.
+    let library = dir.0.join("wasm");
+    tool("cargo", "echo cargo 1.100.1");
+    tool(
+        "rustc",
+        &format!(
+            "[ \"$1\" = --version ] && echo 'rustc 1.100.1 (abc 2026-11-25)' || echo '{}'",
+            library.display()
+        ),
+    );
+    let checks = report("repo/sums");
+    let runtimes = find(&checks, "Runtimes").expect("runtimes");
+    let summary = runtimes["summary"].as_str().expect("summary");
+    assert!(summary.ends_with("Rust 1.100.1"), "{summary}");
+    let rust = find(&checks, "Rust compute").expect("compute");
+    assert_eq!(
+        rust["findings"][0]["fix"],
+        "rustup target add wasm32-unknown-unknown"
+    );
+    fs::create_dir(&library).expect("library");
+    let rust = find(&report("repo/sums"), "Rust compute").expect("compute");
+    assert_eq!(rust["state"], "ok", "{rust}");
+}
+
+#[test]
 fn create_joins_the_workspace_around_it() {
     let dir = Scratch::new("create");
     dir.package("repo", json!({ "name": "repo", "workspaces": ["apps/*"] }));

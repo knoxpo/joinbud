@@ -26,7 +26,7 @@ Then, inside an application, ask the CLI what is missing:
 joinbud doctor
 ```
 
-[`doctor`](doctor.md) shakes hands with the compiler, checks Bun, TypeScript, Vite and `tsconfig.json`, and prints a fix for each problem. In a native app it also checks Node.js 24, Rust 1.100.1 and the platform graphics toolchain.
+[`doctor`](doctor.md) shakes hands with the compiler, checks Bun, Rust, TypeScript, Vite and `tsconfig.json`, and prints a fix for each problem. Rust is required only when a project uses [compute](../compute.md) or is a native app. In a native app it also checks Node.js 24, Rust 1.100.1 and the platform graphics toolchain.
 
 ## Complete commands with Tab
 
