@@ -488,6 +488,141 @@ fn native_tools(project: &Package) -> Option<Check> {
     Some(check)
 }
 
+const EXTENSION: &str = "joinbud.joinbud-editor";
+
+/// VS Code and the editors built on it: name, directory for user data, command and macOS app.
+const VSCODE: [(&str, &str, &str, &str); 6] = [
+    ("VS Code", ".vscode", "code", "Visual Studio Code"),
+    (
+        "VS Code Insiders",
+        ".vscode-insiders",
+        "code-insiders",
+        "Visual Studio Code - Insiders",
+    ),
+    ("VSCodium", ".vscode-oss", "codium", "VSCodium"),
+    ("Cursor", ".cursor", "cursor", "Cursor"),
+    ("Windsurf", ".windsurf", "windsurf", "Windsurf"),
+    (
+        "Antigravity",
+        ".antigravity-ide",
+        "antigravity-ide",
+        "Antigravity IDE",
+    ),
+];
+
+fn read_json(path: &Path) -> Option<Value> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+/// The version of the extension in VS Code or an editor built on it. The directory of an
+/// extension can stay after it is uninstalled, so the list the editor keeps decides.
+// ponytail: only the default profile, where `--install-extension` installs. Other profiles keep
+// their lists in the settings directory of each editor.
+fn vscode_extension(home: &Path, folder: &str) -> Option<String> {
+    // In WSL, containers and over SSH the editor keeps extensions in the directory of its server.
+    [folder.to_owned(), format!("{folder}-server")]
+        .iter()
+        .filter_map(|folder| {
+            let dir = home.join(folder).join("extensions");
+            let list = read_json(&dir.join("extensions.json"))?;
+            let entry = list.as_array()?.iter().find(|entry| {
+                let id = entry["identifier"]["id"].as_str();
+                id.is_some_and(|id| id.eq_ignore_ascii_case(EXTENSION))
+            })?;
+            let files = dir.join(entry["relativeLocation"].as_str()?);
+            let version = entry["version"].as_str()?;
+            files
+                .join("package.json")
+                .is_file()
+                .then(|| version.to_owned())
+        })
+        .max_by_key(|version| numbers(version))
+}
+
+/// The version of the extension that Zed built, which can differ from the one in its source.
+fn zed_extension(home: &Path) -> Option<String> {
+    let base = |name: &str, fallback: &str| {
+        env::var_os(name).map_or_else(|| home.join(fallback), PathBuf::from)
+    };
+    let data = if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/Zed")
+    } else if cfg!(windows) {
+        base("LOCALAPPDATA", "AppData/Local").join("Zed")
+    } else {
+        base("XDG_DATA_HOME", ".local/share").join("zed")
+    };
+    let extensions = data.join("extensions");
+    // A dev extension is a link, which breaks when its source is deleted.
+    if !extensions.join("installed/joinbud-lsp").exists() {
+        return None;
+    }
+    let index = read_json(&extensions.join("index.json"))?;
+    let version = &index["extensions"]["joinbud-lsp"]["manifest"]["version"];
+    version.as_str().map(str::to_owned)
+}
+
+/// Whether each editor on this machine has the JoinBud extension, at the version of this CLI.
+/// It reads files and starts no editor.
+fn editors() -> Option<Check> {
+    let home = env::home_dir()?;
+    let has_app = |app: &str| {
+        cfg!(target_os = "macos")
+            && [Path::new("/Applications"), &home.join("Applications")]
+                .iter()
+                .any(|dir| dir.join(format!("{app}.app")).is_dir())
+    };
+    let mut check = Check::new("Editors");
+    let mut names = Vec::new();
+    let mut report = |name: &'static str, version: Option<String>, install: String, update| {
+        names.push(name);
+        let Some(version) = version else {
+            check.add(
+                State::Note,
+                format!("{name}: The JoinBud extension is not installed"),
+                Some(install),
+            );
+            return;
+        };
+        let (state, than, fix) = match numbers(&version).cmp(&numbers(VERSION)) {
+            std::cmp::Ordering::Less => (State::Warning, ", older than this CLI", Some(update)),
+            std::cmp::Ordering::Greater => (
+                State::Warning,
+                ", newer than this CLI",
+                Some(cli_update().into()),
+            ),
+            std::cmp::Ordering::Equal => (State::Fine, "", None),
+        };
+        check.add(
+            state,
+            format!("{name}: JoinBud extension {version}{than}"),
+            fix,
+        );
+    };
+    for (name, folder, command, app) in VSCODE {
+        let version = vscode_extension(&home, folder);
+        let command_found = on_path(command);
+        if version.is_none() && !command_found && !has_app(app) {
+            continue;
+        }
+        let (install, update) = if command_found {
+            let install = format!("{command} --install-extension {EXTENSION}");
+            (install.clone(), format!("{install} --force"))
+        } else {
+            let view = format!("in the Extensions view of {name}: {EXTENSION}");
+            (format!("Install {view}"), format!("Update {view}"))
+        };
+        report(name, version, install, update);
+    }
+    let version = zed_extension(&home);
+    // Linux packages call the command `zeditor` where `zed` is taken.
+    if version.is_some() || on_path("zed") || on_path("zeditor") || has_app("Zed") {
+        const GUIDE: &str = "https://joinbud.knoxpo.com/docs/editors/zed/";
+        report("Zed", version, GUIDE.into(), format!("{GUIDE}#update"));
+    }
+    check.summary = names.join(", ");
+    (!names.is_empty()).then_some(check)
+}
+
 /// `joinbud doctor [--verbose] [--json]`.
 pub(crate) fn run(args: &[&str]) -> io::Result<()> {
     let (mut verbose, mut as_json) = (false, false);
@@ -510,6 +645,7 @@ pub(crate) fn run(args: &[&str]) -> io::Result<()> {
             .as_ref()
             .is_some_and(|w| w.projects().iter().any(uses_compute));
     let mut checks = vec![cli(), runtimes(web, compute || native)];
+    checks.extend(editors());
     if let Some(found) = &found {
         checks.push(workspace(found, current.as_ref()));
     }

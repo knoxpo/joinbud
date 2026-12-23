@@ -7,7 +7,7 @@ The Joinbud language server adds framework-aware diagnostics, completions and ro
 | Editor                                   | How to install                                                                | Guide                                                          |
 | ---------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | VS Code                                  | Search **Joinbud** in the Extensions view, from the Visual Studio Marketplace | [VS Code](vscode.md)                                           |
-| VSCodium, Cursor and other VS Code forks | Install the `.vsix` file from a GitHub release                                | [VS Code](vscode.md#vscodium-cursor-and-other-vs-code-editors) |
+| VSCodium, Cursor and other VS Code forks | Search **Joinbud** in the Extensions view, from Open VSX                      | [VS Code](vscode.md#vscodium-cursor-and-other-vs-code-editors) |
 | Zed                                      | Install the extension from the Joinbud repository as a dev extension          | [Zed](zed.md)                                                  |
 | Neovim, Helix, Emacs and others          | Point your LSP client at `joinbud lsp --stdio`                                | [Other editors](#other-editors)                                |
 
@@ -30,7 +30,7 @@ Every editor needs the `joinbud` CLI, because the extensions start the language 
 - [Rust compute](../compute.md#in-the-editor): Functions that cannot be exported, and bindings that are out of date
 ```
 
-The extension is a thin client. Updating the CLI updates the analysis, so keep the extension and the CLI on the same release, and restart the language server after updating the CLI.
+The extension is a thin client. Updating the CLI updates the analysis, so keep the extension and the CLI on the same release, which [`joinbud doctor`](../cli/doctor.md#editors) checks, and restart the language server after updating the CLI.
 
 ## Features
 

@@ -48,12 +48,15 @@ Extensions installed from a `.vsix` file do not update automatically. Install th
 
 ### VSCodium, Cursor and other VS Code editors
 
-Editors built on VS Code that use the Open VSX registry, such as VSCodium, Cursor and Windsurf, install the same `.vsix` file. The extension is not on Open VSX yet, so download it from the release and use your editor's own command, for example:
+VSCodium, Cursor, Windsurf, Antigravity and other editors built on VS Code get the extension from the Open VSX registry. Search for **Joinbud** in the Extensions view, or use your editor's own command:
 
 ```sh
-codium --install-extension joinbud-editor-0.1.0.vsix
-cursor --install-extension joinbud-editor-0.1.0.vsix
+codium --install-extension joinbud.joinbud-editor
+cursor --install-extension joinbud.joinbud-editor
+antigravity-ide --install-extension joinbud.joinbud-editor
 ```
+
+The `.vsix` file from a release works in these editors too.
 
 ## Install a development build
 
@@ -69,6 +72,8 @@ bun run dev:install --vscode
 If `code` is not on your `PATH`, the command prints the `.vsix` path to install with **Install from VSIX…**. After you rebuild the CLI, run **Joinbud: Restart Language Server**. See the [development install guide](../../../../../docs/development.md#editors).
 
 ## Check that it works
+
+[`joinbud doctor`](../cli/doctor.md#editors) shows whether the extension is installed and matches your CLI. Then try it:
 
 1. Open a folder whose `package.json` depends on an `@joinbud/*` package. A project made by `joinbud create` qualifies.
 2. Open a `.ts` or `.tsx` file.

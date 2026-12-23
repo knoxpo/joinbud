@@ -397,7 +397,11 @@ fn doctor_reports_every_problem_with_a_fix() {
     let (_, json, _) = dir.run("app", &["doctor", "--json"]);
     let report: Value = serde_json::from_str(&json).expect("JSON");
     assert!(report["problems"].as_u64() > Some(3));
-    assert_eq!(report["warnings"], 1);
+    let mut checks = report["checks"].as_array().expect("checks").iter();
+    let project = checks.find(|check| check["title"] == "Project shop");
+    let findings = project.expect("project")["findings"].as_array();
+    let warnings = findings.expect("findings").iter();
+    assert_eq!(warnings.filter(|f| f["state"] == "warning").count(), 1);
 
     // It works without a project too, and the workspace names the project behind each finding.
     let (_, out, _) = dir.run(".", &["doctor"]);
@@ -414,6 +418,84 @@ fn doctor_reports_every_problem_with_a_fix() {
         "{out}"
     );
     assert_eq!(repo.run(".", &["doctor", "--fast"]).0, 2);
+}
+
+#[test]
+fn doctor_checks_the_extension_of_each_editor() {
+    let dir = Scratch::new("doctor-editors");
+    // Editors are looked for, never started.
+    let started = dir.0.join("started");
+    for command in ["codium", "windsurf", "zed"] {
+        let path = dir.0.join("bin").join(command);
+        fs::write(&path, format!("#!/bin/sh\ntouch '{}'\n", started.display())).expect("write");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("mode");
+    }
+    // The state and the fix for one editor, and the text after its name.
+    let finding = |editor: &str| {
+        let mut command = dir.command(".", &["doctor", "--json"]);
+        command
+            .env("HOME", &dir.0)
+            .env("XDG_DATA_HOME", dir.0.join("data"));
+        let (_, out, _) = output(&mut command);
+        let report: Value = serde_json::from_str(&out).expect("JSON");
+        let checks = report["checks"].as_array().expect("checks");
+        let editors = checks.iter().find(|check| check["title"] == "Editors");
+        let findings = editors.expect("editors")["findings"].as_array().cloned();
+        findings
+            .expect("findings")
+            .iter()
+            .find_map(|finding| {
+                let text = finding["text"].as_str()?.strip_prefix(editor)?;
+                let part = |key: &str| finding[key].as_str().unwrap_or("").to_owned();
+                Some((part("state"), text.to_owned(), part("fix")))
+            })
+            .expect(editor)
+    };
+    let extension = |folder: &str, version: &str| {
+        let name = format!("joinbud.joinbud-editor-{version}");
+        dir.package(&format!("{folder}/extensions/{name}"), json!({}));
+        let entry = json!({ "identifier": { "id": "joinbud.joinbud-editor" },
+                            "version": version, "relativeLocation": name });
+        let other = json!({ "identifier": { "id": "biomejs.biome" }, "version": "3.6.1" });
+        let list = json!([other, entry]);
+        dir.write(&format!("{folder}/extensions/extensions.json"), list);
+    };
+
+    let (state, _, fix) = finding("VSCodium: ");
+    assert_eq!(state, "note");
+    assert_eq!(fix, "codium --install-extension joinbud.joinbud-editor");
+
+    extension(".vscode-oss", "0.0.1");
+    let (state, text, fix) = finding("VSCodium: ");
+    assert_eq!(state, "warning");
+    assert_eq!(text, "JoinBud extension 0.0.1, older than this CLI");
+    assert!(fix.ends_with(" --force"), "{fix}");
+
+    extension(".vscode-oss", VERSION);
+    assert_eq!(finding("VSCodium: ").0, "ok");
+    // Uninstalling removes it from the list and can leave its directory.
+    dir.write(".vscode-oss/extensions/extensions.json", json!([]));
+    assert_eq!(finding("VSCodium: ").0, "note");
+
+    // An editor connected to this machine keeps its extensions in another directory.
+    extension(".windsurf-server", "999.0.0");
+    let (state, text, _) = finding("Windsurf: ");
+    assert_eq!(state, "warning");
+    assert!(text.ends_with("newer than this CLI"), "{text}");
+
+    let zed = if cfg!(target_os = "macos") {
+        "Library/Application Support/Zed/extensions"
+    } else {
+        "data/zed/extensions"
+    };
+    let index = |version| json!({ "extensions": { "joinbud-lsp": { "manifest": { "version": version } } } });
+    dir.write(&format!("{zed}/index.json"), index(VERSION));
+    assert_eq!(finding("Zed: ").0, "note", "its files are gone");
+    dir.write(&format!("{zed}/installed/joinbud-lsp/extension.toml"), "");
+    assert_eq!(finding("Zed: ").0, "ok");
+    dir.write(&format!("{zed}/index.json"), index("0.0.1"));
+    assert_eq!(finding("Zed: ").0, "warning");
+    assert!(!started.exists());
 }
 
 #[test]
