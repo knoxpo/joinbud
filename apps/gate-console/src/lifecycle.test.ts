@@ -31,6 +31,8 @@ test('a table cannot smuggle in formulas or cells', () => {
   );
   for (const text of ['=1+1', '+1', '-1', '@x', '\tx', ' =1'])
     expect(toCsv([[text]])).toStartWith(`"'`);
-  expect(toCsv([['a;=1+1']])).toBe('"a;=1+1"\r\n');
+  // Every delimiter a spreadsheet may split at.
+  for (const at of [';', ',', '\t', '\n', '; ', ';"'])
+    expect(toCsv([['a', `b${at}=1+1`]])).toMatch(/[;,\t\n]'["\s]*=1\+1/);
   expect(toCsv([[-1]])).toBe('-1\r\n');
 });
