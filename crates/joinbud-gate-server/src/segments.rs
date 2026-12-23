@@ -139,7 +139,10 @@ fn clean(db: &Connection, project: &str, now: u64) -> Outcome<()> {
              AND environment = one.environment AND tenant = one.tenant)
            UNION
            SELECT environment, value ->> 'hash' FROM drafts, json_each(body, '$.members')
-           WHERE project = ?1 AND status = 'open')
+           WHERE project = ?1 AND status = 'open'
+           UNION
+           SELECT environment, value FROM drafts, json_each(body, '$.replaces')
+           WHERE project = ?1 AND status = 'open' AND value IS NOT NULL)
          AND (at_ms < ?2 OR rowid NOT IN (
            SELECT rowid FROM lists WHERE project = ?1 ORDER BY at_ms DESC LIMIT ?3))",
         params![project, now.saturating_sub(KEEP) as i64, KEEP_AT_MOST],
@@ -157,6 +160,36 @@ pub fn carried(segments: &Fields, current: &Value, proposed: &Fields) -> Fields 
         Some((name.clone(), proposed.get(name).or(now)?.clone()))
     });
     members.collect()
+}
+
+/// The lists that new members of a draft replace, by their hash, or null where there is none. An
+/// author who worked with an older list than now is refused. Not part of what people review, because
+/// it only prevents a publication.
+pub fn replaced(
+    members: &Fields,
+    current: Option<&Value>,
+    kept: &Value,
+    given: &Value,
+) -> Outcome<Fields> {
+    let mut lists = Fields::new();
+    for (name, list) in members {
+        let now = current.map_or(&Value::Null, |current| &current["members"][name]["hash"]);
+        let from = match given.get(name) {
+            Some(from) if from != now => return refuse("conflict"),
+            None if kept["members"].get(name) == Some(list) => &kept["replaces"][name],
+            _ => now,
+        };
+        lists.insert(name.clone(), from.clone());
+    }
+    Ok(lists)
+}
+
+/// Whether the lists that a draft replaces are still those of now. Otherwise it would bring back
+/// people who were removed since.
+pub fn replaces_current(draft: &Value, current: &Value) -> bool {
+    fields(&draft["members"])
+        .keys()
+        .all(|name| draft["replaces"][name] == current["members"][name]["hash"])
 }
 
 /// Members after a rollback to `target`: those of now, and for lists that exist no more those of
@@ -517,7 +550,7 @@ impl Control<'_> {
         Ok(list)
     }
 
-    /// The members that a draft proposes, for the people who review it.
+    /// The members that a draft proposes, for the people who review it, and those it replaces.
     pub fn draft_members(&self, scope: &Scope, id: &str, name: &str) -> Outcome {
         self.enter("read", scope)?;
         let draft = self.find(scope, id)?;
@@ -525,7 +558,12 @@ impl Control<'_> {
         let Some(hash) = list.as_str().filter(|_| draft["status"] == "open") else {
             return refuse("not-found");
         };
-        Ok(json!({ "members": read(self.db, scope, hash)? }))
+        let old = &draft["replaces"][name];
+        let replaces = match old.as_str() {
+            Some(hash) if stored(self.db, scope, old)? => read(self.db, scope, hash)?,
+            _ => json!([]),
+        };
+        Ok(json!({ "members": read(self.db, scope, hash)?, "replaces": replaces }))
     }
 
     /// The members of one list.

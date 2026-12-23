@@ -4,7 +4,9 @@
 //! The caller runs each action in one transaction that locks the database for writing. Nothing
 //! can come between reading the state, deciding and writing, so there is nothing to try again.
 use crate::roles;
-use crate::segments::{SHARED, Segments, carried, emptied, expanded, restored};
+use crate::segments::{
+    SHARED, Segments, carried, emptied, expanded, replaced, replaces_current, restored,
+};
 use crate::store::{self, Failure, Scope, Stream, refuse};
 use joinbud_gate::{
     Candidate, Manifest, canonical_json, diff_policies, diff_segments, equal, simulate,
@@ -749,6 +751,8 @@ impl<'a> Control<'a> {
             return refuse("limit");
         }
         let base = base_of(current.as_ref(), body.get("base"))?;
+        let members = fields(parts.get("members").unwrap_or_default());
+        let replaces = replaced(&members, current.as_ref(), &Value::Null, &body["replaces"])?;
         let mut draft = json!({
             "id": id,
             "status": "open",
@@ -759,6 +763,9 @@ impl<'a> Control<'a> {
         });
         for (name, part) in parts {
             draft[name] = part;
+        }
+        if !replaces.is_empty() {
+            draft["replaces"] = replaces.into();
         }
         describe(&mut draft, body)?;
         self.save(scope, entry("draft.create", "draft"), draft)
@@ -775,13 +782,19 @@ impl<'a> Control<'a> {
         }
         let current = self.stream(scope).newest()?;
         let base = base_of(current.as_ref(), body.get("base"))?;
+        let members = fields(parts.get("members").unwrap_or_default());
+        let replaces = replaced(&members, current.as_ref(), &old, &body["replaces"])?;
         let mut draft = without_schedule(old);
         draft["base"] = base.into();
         draft["digest"] = digest_of(&base.into(), &parts).into();
         if let Some(fields) = draft.as_object_mut() {
             fields.remove("segments");
             fields.remove("members");
+            fields.remove("replaces");
             fields.extend(parts);
+            if !replaces.is_empty() {
+                fields.insert("replaces".into(), replaces.into());
+            }
         }
         draft["approvals"] = json!([]);
         if let Some(authors) = draft["authors"].as_array_mut()
@@ -1022,6 +1035,7 @@ impl<'a> Control<'a> {
             || digest.is_some_and(|digest| *digest != draft["digest"])
             // Publishing a draft written for older content would silently undo what came since.
             || draft["base"] != content_revision(current.as_ref())
+            || !replaces_current(&draft, current.as_ref().unwrap_or(&Value::Null))
         {
             return refuse("conflict");
         }
