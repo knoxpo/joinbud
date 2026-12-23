@@ -9,7 +9,7 @@ import type {
 import type { PolicyMap } from '@joinbud/gate/analysis';
 import { canonicalJson, parseJson } from '@joinbud/gate/schema';
 
-type Json = NonNullable<FeaturePolicy['assign']>;
+export type Json = NonNullable<FeaturePolicy['assign']>;
 export type ControlPolicy = PolicyMap[string];
 export type Attributes = FeatureManifest['attributes'];
 type Policy = FeaturePolicy & { readonly deny?: boolean };
@@ -230,6 +230,64 @@ export function conditionForm(
     // Shown as JSON, like every other condition the form cannot give back.
   }
   return { mode: 'json', items: [], json: JSON.stringify(condition, null, 2) };
+}
+
+const overrideId = /^override-\d+$/;
+/** A rule at the top of a feature that gives a value to people it names. */
+export interface Override {
+  readonly id: string;
+  readonly if: {
+    readonly attribute: 'subjectId' | 'anonymousId';
+    readonly op: 'in';
+    readonly value: readonly string[];
+  };
+  readonly value: Json;
+}
+function isOverride(rule: Rule): rule is Rule & Override {
+  const { id, if: condition, value, window } = rule;
+  return (
+    overrideId.test(id) &&
+    value !== undefined &&
+    window === undefined &&
+    condition !== undefined &&
+    'attribute' in condition &&
+    condition.op === 'in' &&
+    ['subjectId', 'anonymousId'].includes(condition.attribute)
+  );
+}
+const rulesOf = (policy: ControlPolicy | undefined) => (policy as Policy)?.ruleAssignments ?? [];
+
+export const overridesIn = (policy: ControlPolicy | undefined): Override[] =>
+  rulesOf(policy).filter(isOverride);
+
+/** A policy that gives somebody a value, or none of their own without one. */
+export function withOverride(
+  policy: ControlPolicy | undefined,
+  attribute: Override['if']['attribute'],
+  person: string,
+  value: Json | undefined,
+): ControlPolicy {
+  const all = rulesOf(policy);
+  let done = value === undefined;
+  const overrides = all.filter(isOverride).flatMap((rule): Override[] => {
+    if (rule.if.attribute !== attribute) return [rule];
+    const people = rule.if.value.filter((one) => one !== person);
+    // An engine accepts 1,000 values in one condition.
+    if (!done && same(rule.value, value) && people.length < 1_000) {
+      done = true;
+      people.push(person);
+    }
+    return people.length ? [{ ...rule, if: { ...rule.if, value: people } }] : [];
+  });
+  if (!done) {
+    let n = 1;
+    while (all.some(({ id }) => id === `override-${n}`)) n++;
+    const id = `override-${n}`;
+    overrides.push({ id, if: { attribute, op: 'in', value: [person] }, value: value as Json });
+  }
+  const { ruleAssignments: _, ...rest } = (policy ?? {}) as Policy;
+  const rules = [...overrides, ...all.filter((rule) => !isOverride(rule))];
+  return { ...rest, ...(rules.length ? { ruleAssignments: rules } : {}) } as ControlPolicy;
 }
 
 const percent = (bps: number | undefined) => (bps === undefined ? '' : String(bps / 100));
@@ -597,6 +655,8 @@ export const describeSegment = (segment: Segment | undefined): string[] =>
         'if' in segment
           ? `Everybody for whom: ${sayCondition(segment.if)}`
           : `A list. ${identityNames[segment.identity]}`,
+        // Written in the segment itself, and not kept apart as those of a list from a file are.
+        ...('members' in segment ? [`${segment.members.length.toLocaleString()} ids`] : []),
       ]
     : ['Nothing'];
 

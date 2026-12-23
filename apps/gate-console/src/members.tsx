@@ -19,6 +19,9 @@ export const segmentPath = (name: string) => `segments/${encodeURIComponent(name
 export const sayMembers = (count: number) =>
   `${count.toLocaleString()} ${count === 1 ? 'member' : 'members'}`;
 
+const inline = (segment: Segments[string] | undefined): readonly string[] =>
+  segment && 'members' in segment ? segment.members : [];
+
 const shownIds = 100;
 
 /** Some of the ids, and a way to find the others. */
@@ -143,6 +146,12 @@ export function SegmentChanges({
             const change = segments.find(({ segment }) => segment === name);
             const list = own(after.members ?? {}, name);
             const old = own(before.members ?? {}, name);
+            const [had, has] = [before, after].map(({ segments }) =>
+              inline(own(segments ?? {}, name)),
+            );
+            const [gone, more] = [new Set(had), new Set(has)];
+            const added = has.filter((id) => !gone.has(id));
+            const removed = had.filter((id) => !more.has(id));
             const count = counts?.find(({ segment }) => segment === name);
             return (
               <ListItem key={name}>
@@ -159,6 +168,18 @@ export function SegmentChanges({
                     before={describeSegment(own(before.segments ?? {}, name))}
                     after={describeSegment(own(after.segments ?? {}, name))}
                   />
+                )}
+                {added.length > 0 && (
+                  <>
+                    <p className="text-sm">{added.length.toLocaleString()} ids added.</p>
+                    <Ids label={`Added to ${name}`} ids={added} />
+                  </>
+                )}
+                {removed.length > 0 && (
+                  <>
+                    <p className="text-sm">{removed.length.toLocaleString()} ids removed.</p>
+                    <Ids label={`Removed from ${name}`} ids={removed} />
+                  </>
                 )}
                 {list && list.hash !== old?.hash && (
                   <p className="text-sm">

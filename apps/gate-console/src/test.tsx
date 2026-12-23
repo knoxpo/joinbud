@@ -15,7 +15,7 @@ import {
   PageHeader,
   Section,
 } from '@joinbud/ui/page';
-import { type SubmitEvent, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { type Project, Session, useLoad } from './api.ts';
 import { nameOf } from './drafts.tsx';
 import { Ask, nameLink, Problem, Show, useAction } from './kit.tsx';
@@ -49,9 +49,12 @@ export function Decisions({
   environment,
   name = environment,
   tried,
+  actions,
 }: {
   project: string;
   environment: string;
+  /** What somebody can do about a feature. */
+  actions?: (feature: string) => ReactNode;
   /** Whose values come first. */
   name?: string;
   tried: Pick<Tried, 'now' | 'other'>;
@@ -82,6 +85,7 @@ export function Decisions({
                 {key}
               </RouterLink>
               {differs && <Badge variant="warning">Different</Badge>}
+              {actions && <span className="ml-auto">{actions(key)}</span>}
             </div>
             <p>
               {other && `${name}: `}

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { FeatureManifest } from '@joinbud/gate';
-import { check, type Setup, scopeFor, segmentsWith, withDraft } from './trial.ts';
+import { check, type Setup, scopeFor, segmentsFor, segmentsWith, withDraft } from './trial.ts';
 
 const flag = { kind: 'boolean', default: false, safeDefault: false } as const;
 const manifest: FeatureManifest = {
@@ -50,13 +50,18 @@ test('a draft is tried with the members it proposes, and otherwise with those of
     segments: { old: { identity: 'subjectId' }, fresh: { identity: 'subjectId' } },
     members: { fresh: { hash: 'h', count: 1 } },
   } as const;
-  const segments = await segmentsWith(now, draft, async (name) => [`${name}-member`]);
+  const segments = await segmentsWith(now, draft, async (name) => ({
+    members: [`${name}-member`],
+  }));
   expect(segments).toEqual({ old: list('one'), fresh: list('fresh-member') });
   const next = withDraft(now, { chat: rule('old'), mail: rule('fresh') }, undefined, segments);
   expect(value(next, 'chat', { subjectId: 'one' })).toBe(true);
   expect(value(next, 'mail', { subjectId: 'one' })).toBe(false);
   expect(value(next, 'mail', { subjectId: 'fresh-member' })).toBe(true);
+  const who = (subjectId: string) => ({ context: { subjectId } });
+  expect(segmentsFor(next, who('one'))).toEqual(['old']);
+  expect(segmentsFor(next, who('two'))).toEqual([]);
   // Shared segments are not part of a draft.
   const shared = { ...setup, sharing: { all: list('one') } };
-  expect(await segmentsWith(shared, {}, async () => [])).toEqual(shared.sharing);
+  expect(await segmentsWith(shared, {}, async () => ({ members: [] }))).toEqual(shared.sharing);
 });

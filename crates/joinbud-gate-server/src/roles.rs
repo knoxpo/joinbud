@@ -13,6 +13,7 @@ const EVERYTHING: &[&str] = &[
     "rollback",
     "emergency",
     "sync",
+    "identities",
     "report",
 ];
 
@@ -40,12 +41,26 @@ pub const KEY_ROLES: &[&str] = &[
 pub fn permissions(role: &str) -> &'static [&'static str] {
     match role {
         "app-client" => &["client", "report"],
-        "app-server" => &["client", "read", "report"],
+        "app-server" => &["client", "read", "report", "identify"],
         "viewer" => &["client", "read"],
-        "developer" => &["client", "read", "draft", "simulate", "report"],
+        "developer" => &[
+            "client",
+            "read",
+            "draft",
+            "simulate",
+            "identities",
+            "report",
+        ],
         "reviewer" => &["client", "read", "audit", "simulate", "approve"],
         "release-operator" => &[
-            "client", "read", "audit", "simulate", "publish", "rollback", "sync",
+            "client",
+            "read",
+            "audit",
+            "simulate",
+            "publish",
+            "rollback",
+            "sync",
+            "identities",
         ],
         // Changes the members of lists, and sees nothing.
         "segment-sync" => &["sync"],

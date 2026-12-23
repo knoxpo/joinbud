@@ -29,6 +29,7 @@ import {
   CalendarClockIcon,
   ChartColumnIcon,
   ChevronLeftIcon,
+  ContactIcon,
   EyeIcon,
   FilePenIcon,
   FlaskConicalIcon,
@@ -117,6 +118,11 @@ function EnvironmentLinks({ place }: { place: Place }) {
             within={page === 'segment' || (environment === SHARED && page === 'features')}
           >
             Segments
+          </Item>
+        )}
+        {tenant === undefined && environment !== SHARED && (
+          <Item href={href('identities')} icon={<ContactIcon />}>
+            Identities
           </Item>
         )}
       </SidebarMenu>
@@ -339,6 +345,7 @@ const names: Readonly<Record<string, string>> = {
   feature: 'Features',
   segments: 'Segments',
   segment: 'Segments',
+  identities: 'Identities',
   drafts: 'Change requests',
   closed: 'Change requests',
   draft: 'Change requests',
@@ -388,7 +395,7 @@ function Switchers({ place, className }: { place: Place; className?: string }) {
   // A feature or a draft of one environment may not exist in another one.
   const same =
     { drafts: 'change-requests', closed: 'change-requests/closed' }[page] ??
-    (['segments', 'scheduled', 'history', 'audit'].includes(page) ? page : '');
+    (['segments', 'identities', 'scheduled', 'history', 'audit'].includes(page) ? page : '');
   const look = { plain: true, hideLabel: true, className: `w-auto min-w-0 ${className ?? ''}` };
   return (
     <>

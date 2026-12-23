@@ -124,6 +124,7 @@ const actions: Readonly<Record<string, string>> = {
   'emergency.kill': 'switched off',
   'emergency.restore': 'lifted a kill switch for',
   'segment.members': 'changed the members of',
+  'identities.forget': 'deleted seen users',
   'segments.share': 'changed the shared segments, so this environment got them',
   setup: 'became the first administrator',
   'password.set': 'set a password',
@@ -131,6 +132,7 @@ const actions: Readonly<Record<string, string>> = {
   'project.change': 'changed the settings of a project',
   'environment.set': 'set up an environment',
   'segments.change': 'changed where segments belong',
+  'seen.change': 'changed whether seen users are kept',
   'tenant.create': 'added a tenant',
   'definitions.change': 'changed features or attributes',
   'user.create': 'added a person',
@@ -155,7 +157,7 @@ export const memberFailures: Readonly<Record<string, string>> = {
 
 /** What the audit log of an environment has, to choose from. */
 export const controlActions = Object.entries(actions).filter(([name]) =>
-  /^(draft|publish|rollback|emergency|segment\.|segments\.share)/.test(name),
+  /^(draft|publish|rollback|emergency|segment\.|segments\.share|identities)/.test(name),
 );
 export const sayAction = (action: string) => actions[action] ?? action;
 

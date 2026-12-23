@@ -45,6 +45,7 @@ interface Page {
 }
 type Filters = Readonly<Record<string, string>>;
 
+const sayPeople = (count: number) => (count === 1 ? '1 person' : `${count} people`);
 const sayEntry = (entry: Entry) =>
   [
     sayAction(entry.action),
@@ -138,7 +139,10 @@ function Entries({
                       {entry.reason && (
                         <p>{(entry.segment && memberFailures[entry.reason]) ?? entry.reason}</p>
                       )}
-                      {entry.count !== undefined && (
+                      {entry.count !== undefined && entry.segment === undefined && (
+                        <p>{sayPeople(entry.count)}</p>
+                      )}
+                      {entry.count !== undefined && entry.segment !== undefined && (
                         <p>
                           {sayMembers(entry.count)}, {entry.added} added and {entry.removed} removed
                           {entry.senders && `, sent by ${entry.senders.join(' and ')}`}

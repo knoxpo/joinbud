@@ -16,6 +16,8 @@ export interface Environment {
   readonly approvals: number;
   /** Whether members of lists change only with a review. */
   readonly reviewedMembers: boolean;
+  /** How it keeps the people it sees, if it does. */
+  readonly seen?: { readonly days: number; readonly attributes: readonly string[] };
 }
 export interface Project {
   readonly name: string;

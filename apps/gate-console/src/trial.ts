@@ -93,6 +93,8 @@ export async function loadSetup(
 export type ServerDraft = Draft & {
   /** Members that it proposes for lists. */
   readonly members?: Members;
+  /** Hashes of the lists that these members replace. */
+  readonly replaces?: Readonly<Record<string, string | null>>;
 };
 
 const segmentsOf = (published: Published | undefined) =>
@@ -102,7 +104,7 @@ const segmentsOf = (published: Published | undefined) =>
 export async function segmentsWith(
   { published, sharing }: Setup,
   { segments = {}, members = {} }: { readonly segments?: Segments; readonly members?: Members },
-  read: (name: string) => Promise<readonly string[]>,
+  read: (name: string) => Promise<{ readonly members: readonly string[] }>,
 ): Promise<SegmentMap> {
   const now = segmentsOf(published) ?? sharing ?? {};
   if (sharing || published?.shared !== undefined) return now;
@@ -113,22 +115,24 @@ export async function segmentsWith(
     const same = old && 'members' in old && old.identity === segment.identity;
     return [
       name,
-      { ...segment, members: proposed ? await read(name) : same ? old.members : [] },
+      { ...segment, members: proposed ? (await read(name)).members : same ? old.members : [] },
     ] as const;
   });
   return Object.fromEntries(await Promise.all(filled));
 }
 
+interface ProposedMembers {
+  readonly members: readonly string[];
+  /** Those of the list when somebody proposed them. */
+  readonly replaces: readonly string[];
+}
+
 /** What members a draft proposes for a list. */
 export const proposedBy =
   (session: { send<T>(method: string, path: string): Promise<T> }, at: ControlScope, id: string) =>
-  async (name: string): Promise<readonly string[]> => {
+  async (name: string): Promise<ProposedMembers> => {
     const path = `${controlPath(at)}/drafts/${encodeURIComponent(id)}/members`;
-    const found = await session.send<{ members: string[] }>(
-      'GET',
-      `${path}/${encodeURIComponent(name)}`,
-    );
-    return found.members;
+    return session.send('GET', `${path}/${encodeURIComponent(name)}`);
   };
 
 /** The same environment as if a draft were published. Kill switches stay, as on the server. */
@@ -186,6 +190,31 @@ export function scopeFor(setup: Setup, { context, preferences }: Person): Featur
     { ...context, environment, nowMs: context.nowMs ?? Date.now() },
     preferences ? { preferences } : {},
   );
+}
+
+/** The segments somebody is in. The engine decides it, with a feature for each segment. */
+export function segmentsFor(setup: Setup, { context }: Person): string[] {
+  const segments = segmentsOf(setup.published) ?? setup.sharing ?? {};
+  const names = Object.keys(segments);
+  if (!names.length) return [];
+  const probe = { kind: 'boolean', default: false, safeDefault: false } as const;
+  const { project, environment, manifest } = setup;
+  const probes = Object.fromEntries(names.map((_, i) => [`s${i}`, probe]));
+  const scope = scopeFor(
+    withDraft(
+      { project, environment, manifest: { ...manifest, features: probes }, tenants: {} },
+      Object.fromEntries(
+        names.map((segment, i) => [
+          `s${i}`,
+          { ruleAssignments: [{ id: 'in', if: { segment }, value: true }] },
+        ]),
+      ),
+      undefined,
+      segments,
+    ),
+    { context },
+  );
+  return names.filter((_, i) => scope.lookup(`s${i}`).value === true);
 }
 
 export interface Miss {

@@ -6,10 +6,12 @@ import {
   describe,
   hasList,
   neverIs,
+  overridesIn,
   policyForm,
   readCondition,
   readPolicy,
   segmentsIn,
+  withOverride,
 } from './policy.ts';
 
 const attributes = { plan: 'string', seats: 'number' } as const;
@@ -21,6 +23,50 @@ const theme: FeatureDefinition = {
 };
 const pro = { attribute: 'plan', op: 'eq', value: 'pro' } as const;
 const rollout = { key: 'k', identity: 'subjectId', value: 'new', percentageBps: 1234 } as const;
+
+test('an override names people in one rule for each value', () => {
+  const rule = { id: 'r', if: pro, value: 'new' } as const;
+  const start: FeaturePolicy = { lifecycle: 'beta', ruleAssignments: [rule] };
+  const ids = (policy: ReturnType<typeof withOverride>) =>
+    overridesIn(policy).map(({ id, if: { attribute, value: people }, value }) => [
+      id,
+      attribute,
+      people,
+      value,
+    ]);
+  let policy = withOverride(start, 'subjectId', 'ann', 'old');
+  policy = withOverride(policy, 'subjectId', 'ben', 'old');
+  policy = withOverride(policy, 'anonymousId', 'ann', 'old');
+  expect(ids(policy)).toEqual([
+    ['override-1', 'subjectId', ['ann', 'ben'], 'old'],
+    ['override-2', 'anonymousId', ['ann'], 'old'],
+  ]);
+  // The rules of people stay after it, and the form can show all of them.
+  expect((policy as FeaturePolicy).ruleAssignments?.at(-1)).toEqual(rule);
+  expect(policyForm('theme', policy, theme, attributes)).toBeDefined();
+  // Another value moves somebody, and none takes them out.
+  policy = withOverride(policy, 'subjectId', 'ann', 'new');
+  expect(ids(policy).map(([, , people, value]) => [people, value])).toEqual([
+    [['ben'], 'old'],
+    [['ann'], 'old'],
+    [['ann'], 'new'],
+  ]);
+  for (const [attribute, id] of [
+    ['subjectId', 'ann'],
+    ['subjectId', 'ben'],
+    ['anonymousId', 'ann'],
+  ] as const)
+    policy = withOverride(policy, attribute, id, undefined);
+  expect(policy).toEqual(start);
+  // A rule with such a name that does more than that is left alone.
+  const other = { ruleAssignments: [{ id: 'override-1', if: pro, value: 'new' }] } as const;
+  expect(overridesIn(other)).toEqual([]);
+  expect(ids(withOverride(other, 'subjectId', 'ann', 'old'))[0]?.[0]).toBe('override-2');
+  // An engine accepts 1,000 values in a condition.
+  let many: ReturnType<typeof withOverride> = {};
+  for (let i = 0; i <= 1_000; i++) many = withOverride(many, 'subjectId', `u${i}`, 'old');
+  expect(overridesIn(many).map(({ if: { value } }) => value.length)).toEqual([1_000, 1]);
+});
 
 test('a form gives back the policy it was made from', () => {
   const policies: FeaturePolicy[] = [

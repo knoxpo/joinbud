@@ -895,6 +895,112 @@ try {
     .getByText('(in the share of a rule)')
     .waitFor();
 
+  // Somebody leaves the list while a change request for it waits. They do not come back with it.
+  const call = (method: string, path: string, body: object, key?: string) =>
+    ann.evaluate(
+      async ({ method, path, body, key }) => {
+        const answer = await fetch(`/api${path}`, {
+          method,
+          headers: {
+            'content-type': 'application/json',
+            ...(key ? { authorization: `Bearer ${key}` } : {}),
+          },
+          body: JSON.stringify(body),
+        });
+        if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
+        return answer.json();
+      },
+      { method, path, body, key },
+    );
+  const development = '/projects/shop/environments/development';
+  const review = (reviewedMembers: boolean) =>
+    call('PUT', `/admin${development}`, { approvals: 0, reviewedMembers });
+  await review(true);
+  await scopePage(ann, 'development', 'Segments');
+  await ann.reload();
+  await link(ann, 'beta-testers').click();
+  await ann.getByLabel('Or type ids').fill('customer-4');
+  await button(ann, 'Save as a change request').first().click();
+  await title(ann, 'Change the members of beta-testers');
+  await ann.getByText('4 members, before 3. 1 added and 0 removed.').waitFor();
+  await review(false);
+  const beta = `${development}/segments/beta-testers/members`;
+  await call('POST', beta, { remove: ['customer-1'] });
+  await ann.reload();
+  await button(ann, 'Bring up to date').click();
+  await ann.getByText('3 members, before 2. 1 added and 0 removed.').waitFor();
+  await decide(ann, 'Close');
+  await title(ann, 'Change requests');
+  await call('POST', beta, { add: ['customer-1'] });
+  await ann.reload();
+
+  // One person, with a value of their own.
+  await sidebar(ann).getByRole('link', { name: 'Identities' }).click();
+  await title(ann, 'Identities in development');
+  await look(ann, 'identities-empty');
+  await button(ann, 'Look up').click();
+  await ann.getByText('Enter the id of a user or of a visitor.').waitFor();
+  await ann.getByLabel('User', { exact: true }).fill('customer-3');
+  await button(ann, 'Look up').click();
+  const groups = ann.getByRole('list', { name: 'Segments they are in' });
+  await groups.getByText('beta-testers').waitFor();
+  await groups.getByText('early').waitFor();
+  const theirs = got.filter({ has: link(ann, 'search.new') });
+  await theirs.getByRole('button', { name: 'Override' }).click();
+  await choose(ann, 'Value', 'off');
+  await snap(ann, 'override');
+  await ann.getByRole('dialog').getByRole('button', { name: 'Override' }).click();
+  await title(ann, 'Override search.new');
+  await decide(ann, 'Publish', 'They asked for it');
+  await title(ann, 'History of development');
+  // A kill switch comes first, so another value would do nothing.
+  const emergency = `${development}/emergency`;
+  await call('POST', emergency, { feature: 'search.new', killed: true, reason: 'Slow' });
+  await sidebar(ann).getByRole('link', { name: 'Identities' }).click();
+  await ann.reload();
+  await button(ann, 'Look up customer-3').click();
+  await theirs.getByRole('button', { name: 'Change override' }).click();
+  await choose(ann, 'Value', 'on');
+  await ann.getByRole('dialog').getByRole('button', { name: 'Change override' }).click();
+  await ann.getByText('That would have no effect.').waitFor();
+  await ann.keyboard.press('Escape');
+  await call('POST', emergency, { feature: 'search.new', killed: false, reason: 'Fast again' });
+
+  // Users that applications send are kept only after somebody switches that on.
+  const { key: sender } = await call('POST', '/admin/keys', {
+    ...{ name: 'Backend', project: 'shop', environment: 'development', tenant: '' },
+    role: 'app-server',
+  });
+  const visitors = [
+    { id: 'customer-7', attributes: { plan: 'team', email: 'c@example.com' } },
+    { id: 'customer-8' },
+  ];
+  const send = () => call('POST', `${development}/identities`, { identities: visitors }, sender);
+  assert.deepEqual(await send(), { kept: 0 });
+  await button(ann, 'Keep seen users').click();
+  const keep = ann.getByRole('dialog');
+  await keep.getByLabel('Attributes to keep').fill('plan');
+  await ann.keyboard.press('Enter');
+  await keep.getByLabel('Days to keep them after they were last seen').click();
+  await snap(ann, 'keep-seen');
+  await keep.getByRole('button', { name: 'Keep seen users' }).click();
+  await ann.getByText('kept for 30 days with plan').waitFor();
+  assert.deepEqual(await send(), { kept: 2 });
+  await ann.getByLabel('Find an id').fill('Customer-7');
+  await button(ann, 'Find').last().click();
+  const seen = ann.getByRole('list', { name: 'Seen users' }).getByRole('listitem');
+  await seen.getByText('plan “team”').waitFor();
+  assert.equal(await seen.count(), 1);
+  await seen.getByRole('button', { name: 'Look up customer-7' }).click();
+  await ann.getByText('User customer-7, plan “team”').waitFor();
+  await look(ann, 'identities');
+  await seen.getByRole('button', { name: 'Delete' }).click();
+  await ann.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await ann.getByText('Nobody.', { exact: true }).waitFor();
+  await sidebar(ann).getByRole('link', { name: 'Audit log' }).click();
+  await ann.getByText('1 person').waitFor();
+  await ann.goto(testing);
+
   // Another environment lacks them. A copy brings what its rules need.
   await sidebar(ann).getByRole('link', { name: 'Compare' }).click();
   await ann.getByRole('heading', { name: '2 segments that differ' }).waitFor();
@@ -1040,7 +1146,7 @@ try {
   await title(ann, 'Projects');
   await ann.setViewportSize({ width: 1280, height: 900 });
   await link(ann, 'Journal').click();
-  await ann.getByText('created an API key').waitFor();
+  await ann.getByText('created an API key').first().waitFor();
   await look(ann, 'journal');
 
   // A page with an address of its own survives signing out and in again.

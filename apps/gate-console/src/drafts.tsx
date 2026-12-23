@@ -27,7 +27,7 @@ import {
 import { Textarea } from '@joinbud/ui/textarea';
 import { CalendarClockIcon, CircleCheckIcon, FilePenIcon } from 'lucide-react';
 import { type SubmitEvent, useEffect, useId, useState } from 'react';
-import { Projects, Session, useLoad } from './api.ts';
+import { controlPath, Projects, Session, useLoad } from './api.ts';
 import {
   Ask,
   Difference,
@@ -50,7 +50,7 @@ import {
 } from './members.tsx';
 import { navigate } from './navigate.ts';
 import { Misses, PersonFields, readPerson } from './person.tsx';
-import { describe, readTime, say, time } from './policy.ts';
+import { describe, own, readTime, say, time } from './policy.ts';
 import { type Published, projectHref, type Scope, useScope } from './scope.tsx';
 import {
   check,
@@ -133,16 +133,22 @@ function Changes({ changes }: { changes: readonly PolicyChange[] }) {
   );
 }
 
-const outdated = (draft: Draft, { newest }: Scope) => draft.base !== (newest?.contentRevision ?? 0);
+/** Lists that somebody changed after the change request proposed members for them. */
+const movedLists = ({ members = {}, replaces = {} }: ServerDraft, { newest }: Scope) =>
+  Object.keys(members).filter(
+    (name) => (own(replaces, name) ?? null) !== (own(newest?.members ?? {}, name)?.hash ?? null),
+  );
+const outdated = (draft: ServerDraft, scope: Scope) =>
+  draft.base !== (scope.newest?.contentRevision ?? 0) || movedLists(draft, scope).length > 0;
 
-function state(draft: Draft, scope: Scope): string {
+function state(draft: ServerDraft, scope: Scope): string {
   if (outdated(draft, scope)) return 'Out of date';
   if (draft.schedule) return `Planned for ${time(draft.schedule.atMs)}`;
   if (draft.approvals.length >= scope.approvals) return 'Ready to publish';
   return `${draft.approvals.length} of ${scope.approvals} approvals`;
 }
 
-type Shown = Draft & { readonly closedAtMs?: number | null };
+type Shown = ServerDraft & { readonly closedAtMs?: number | null };
 
 function RequestTable({ list, label }: { list: readonly Shown[]; label: string }) {
   const scope = useScope();
@@ -502,7 +508,8 @@ function SavedTests({ draft }: { draft: ServerDraft }) {
 function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<void> }) {
   const scope = useScope();
   const { client, can, href, approvals, newest, environment, tenant } = scope;
-  const me = useSignalValue(useInject(Session).user)?.name ?? '';
+  const session = useInject(Session);
+  const me = useSignalValue(session.user)?.name ?? '';
   const [clash, setClash] = useState<readonly string[]>([]);
   const { busy, error, run } = useAction();
   const old = outdated(draft, scope);
@@ -525,18 +532,46 @@ function Review({ draft, reload }: { draft: ServerDraft; reload: () => Promise<v
       }
       const old = from?.segments ?? {};
       const now = newest?.segments ?? {};
-      const own = diffSegments(old, draft.segments ?? {});
+      const changed = diffSegments(old, draft.segments ?? {});
       const other = new Set(diffSegments(old, now).map(({ segment }) => segment));
       const segments: Record<string, SegmentMap[string]> = { ...now };
-      for (const { segment } of own) {
+      for (const { segment } of changed) {
         const after = draft.segments?.[segment];
         if (after) segments[segment] = after;
         else delete segments[segment];
       }
-      await client.updateDraft(id, digest, next, newest?.contentRevision ?? 0, undefined, segments);
+      // People who were added or removed since stay so, unless this one says otherwise.
+      const members: Record<string, unknown> = {};
+      const replaces: Record<string, string | null> = {};
+      const moved = movedLists(draft, scope);
+      const path = controlPath(scope.at);
+      for (const name of Object.keys(draft.members ?? {})) {
+        if (!Object.hasOwn(segments, name)) continue;
+        members[name] = draft.members?.[name];
+        if (!moved.includes(name)) continue;
+        const proposal = await proposedBy(session, scope.at, id)(name);
+        const [before, after] = [new Set(proposal.replaces), new Set(proposal.members)];
+        const now = await session.send<{ members: string[] }>(
+          'GET',
+          `${path}/${segmentPath(name)}/members`,
+        );
+        const list = new Set(now.members);
+        for (const one of after) if (!before.has(one)) list.add(one);
+        for (const one of before) if (!after.has(one)) list.delete(one);
+        members[name] = await session.send('POST', `${path}/lists`, { members: [...list] });
+        replaces[name] = newest?.members?.[name]?.hash ?? null;
+      }
+      await session.send('PUT', `${path}/drafts/${encodeURIComponent(id)}`, {
+        digest,
+        features: next,
+        base: newest?.contentRevision ?? 0,
+        segments,
+        members,
+        replaces,
+      });
       setClash([
         ...mine.map(({ feature }) => feature).filter((feature) => theirs.has(feature)),
-        ...own.filter(({ segment }) => other.has(segment)).map(({ segment }) => segment),
+        ...changed.filter(({ segment }) => other.has(segment)).map(({ segment }) => segment),
       ]);
       await reload();
     });

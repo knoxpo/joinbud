@@ -1,6 +1,7 @@
 //! Accounts, keys and requests, against the server without a network, and once with one.
 use joinbud_gate_server::accounts::{create_link, needs_setup, secret};
 use joinbud_gate_server::http::{Answer, Call, Origin, Server};
+use joinbud_gate_server::identities::clean;
 use joinbud_gate_server::segments::run_waiting;
 use joinbud_gate_server::store::{STEPS, open, prepare};
 use joinbud_gate_server::{control, handler::Request};
@@ -1434,6 +1435,66 @@ fn members_of_a_list_change_without_a_review() {
 }
 
 #[test]
+fn a_draft_brings_nobody_back_who_left_a_list_since() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let segments = json!({ "beta": { "identity": "subjectId" } });
+    let list = |ids: Value| {
+        let call = format!("POST {DEVELOPMENT}/lists");
+        gate.done(&admin, &call, json!({ "members": ids }))
+    };
+    let first = list(json!(["u1", "u2"]));
+    let body = |members: &Value| json!({ "features": {}, "segments": segments, "members": { "beta": members } });
+    let draft = gate.draft(&admin, DEVELOPMENT, body(&first));
+    assert_eq!(draft["replaces"], json!({ "beta": null }));
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &draft, 0).0, 200);
+
+    let more = list(json!(["u1", "u2", "u3"]));
+    let draft = gate.draft(&admin, DEVELOPMENT, body(&more));
+    let at = format!("{DEVELOPMENT}/drafts/{}", draft["id"].as_str().unwrap());
+    let change = format!("POST {DEVELOPMENT}/segments/beta/members");
+    gate.done(&admin, &change, json!({ "remove": ["u1"] }));
+    let (status, answer) = gate.publish(&admin, DEVELOPMENT, &draft, 2);
+    assert_eq!(
+        (status, &answer["error"]["code"]),
+        (409, &json!("conflict"))
+    );
+
+    // Saving the same members again does not hide that, also when somebody edits something else.
+    let mut same = body(&more);
+    same["digest"] = draft["digest"].clone();
+    same["title"] = "Other".into();
+    let saved = gate.done(&admin, &format!("PUT {at}"), same.clone());
+    assert_eq!(saved["replaces"], draft["replaces"]);
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &saved, 2).0, 409);
+    // Who worked with the old list is told so.
+    same["digest"] = saved["digest"].clone();
+    same["replaces"] = json!({ "beta": first["hash"] });
+    assert_eq!(
+        gate.refused(&admin, &format!("PUT {at}"), same.clone()),
+        "conflict"
+    );
+
+    // The old list stays for as long as the draft needs it.
+    for _ in 0..3 {
+        gate.wait(10 * HOUR);
+        gate.done(&admin, "GET /admin/overview", json!({}));
+    }
+    list(json!([]));
+    let both = gate.done(&admin, &format!("GET {at}/members/beta"), json!({}));
+    let expected = json!({ "members": ["u1", "u2", "u3"], "replaces": ["u1", "u2"] });
+    assert_eq!(both, expected);
+    let now = list(json!(["u2", "u3"]));
+    same["members"] = json!({ "beta": now });
+    same["replaces"] = json!({ "beta": list(json!(["u2"]))["hash"] });
+    let saved = gate.done(&admin, &format!("PUT {at}"), same);
+    assert_eq!(gate.publish(&admin, DEVELOPMENT, &saved, 2).0, 200);
+    let members = gate.members(&admin, DEVELOPMENT, "beta");
+    assert_eq!(members, json!(["u2", "u3"]));
+    gate.verified(&admin, DEVELOPMENT);
+}
+
+#[test]
 fn members_can_need_an_approval() {
     let gate = Gate::new();
     let admin = gate.admin();
@@ -1483,6 +1544,157 @@ fn members_can_need_an_approval() {
     gate.done(&admin, &format!("POST {DEVELOPMENT}/lists"), sent);
     gate.done(&admin, &create, proposed);
     gate.verified(&admin, DEVELOPMENT);
+}
+
+#[test]
+fn people_are_kept_only_where_an_administrator_wants_it() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let server = gate.key(&admin, "app-server", "development");
+    let send = format!("POST {DEVELOPMENT}/identities");
+    let search = format!("POST {DEVELOPMENT}/identities/search");
+    let forget = format!("POST {DEVELOPMENT}/identities/forget");
+    let person = |id: &str| json!({ "id": id, "attributes": { "plan": "pro", "seats": 3 } });
+    let people = |ids: &[&str]| {
+        let all: Vec<_> = ids.iter().map(|id| person(id)).collect();
+        json!({ "identities": all })
+    };
+    let ids = |body: Value| -> Vec<String> {
+        let found = gate.done(&admin, &search, body);
+        let all = found.as_array().unwrap().iter();
+        all.map(|one| one["id"].as_str().unwrap().into()).collect()
+    };
+    // Nothing is kept before, and an application may send anyway.
+    let kept = |count: u64| json!({ "kept": count });
+    assert_eq!(gate.done(&server, &send, people(&["u1"])), kept(0));
+    assert!(ids(json!({})).is_empty());
+
+    let setting = "PUT /admin/projects/shop/environments/development/seen";
+    gate.done(
+        &admin,
+        setting,
+        json!({ "days": 30, "attributes": ["plan", "seats", "other"] }),
+    );
+    assert_eq!(gate.done(&server, &send, people(&["u1", "u2"])), kept(2));
+    gate.wait(1);
+    gate.done(
+        &server,
+        &send,
+        json!({ "identities": [{ "id": "U1b", "tenantId": "acme" }] }),
+    );
+    assert_eq!(ids(json!({})), ["U1b", "u1", "u2"]);
+    assert_eq!(ids(json!({ "find": "u1" })), ["U1b", "u1"]);
+    assert_eq!(ids(json!({ "skip": 2 })), ["u2"]);
+    let found = gate.done(&admin, &search, json!({}));
+    assert_eq!(found[0]["tenantId"], "acme");
+
+    // Who may do what. A key of a browser can neither send nor read, and that of a server only send.
+    let client = gate.key(&admin, "app-client", "development");
+    let viewer = gate.user(&admin, "vera", "viewer", "development");
+    for caller in [&client, &viewer] {
+        assert_eq!(gate.refused(caller, &send, people(&["x"])), "denied");
+        assert_eq!(gate.refused(caller, &search, json!({})), "denied");
+        assert_eq!(
+            gate.refused(caller, &forget, json!({ "all": true })),
+            "denied"
+        );
+    }
+    assert_eq!(gate.refused(&server, &search, json!({})), "denied");
+    assert_eq!(
+        gate.refused(&server, &forget, json!({ "id": "u1" })),
+        "denied"
+    );
+    let dev = gate.user(&admin, "dave", "developer", "development");
+    assert_eq!(gate.refused(&dev, setting, json!({ "days": 1 })), "denied");
+    assert_eq!(
+        gate.refused(
+            &admin,
+            &setting.replace("development", "*"),
+            json!({ "days": 1 })
+        ),
+        "not-found"
+    );
+    for wrong in [
+        json!({}),
+        json!({ "all": false }),
+        json!({ "id": "u1", "all": true }),
+    ] {
+        assert_eq!(gate.refused(&dev, &forget, wrong), "invalid");
+    }
+
+    // The audit log says how many were forgotten, and not who.
+    assert_eq!(
+        gate.done(&dev, &forget, json!({ "id": "u1" }))["forgotten"],
+        1
+    );
+    assert_eq!(
+        gate.done(&dev, &forget, json!({ "id": "u1" }))["forgotten"],
+        0
+    );
+    assert_eq!(ids(json!({})), ["U1b", "u2"]);
+    let audit = gate.done(&admin, &format!("GET {DEVELOPMENT}/audit"), json!({}));
+    let last = audit.as_array().unwrap().last().unwrap().clone();
+    assert_eq!(
+        (&last["action"], &last["count"]),
+        (&json!("identities.forget"), &json!(1))
+    );
+    assert!(!audit.to_string().contains("u1"));
+    gate.verified(&admin, DEVELOPMENT);
+
+    // They go after the days, and at once when somebody switches it off.
+    gate.done(&admin, setting, json!({ "days": 1 }));
+    for _ in 0..2 {
+        // A session ends when nobody uses it for half a day.
+        gate.wait(10 * HOUR);
+        gate.done(&admin, "GET /admin/overview", json!({}));
+    }
+    gate.done(&server, &send, people(&["u3"]));
+    gate.wait(5 * HOUR);
+    clean(&gate.server.database(), gate.now()).unwrap();
+    assert_eq!(ids(json!({})), ["u3"]);
+    gate.done(&admin, setting, json!({ "days": null }));
+    gate.done(&admin, setting, json!({ "days": 30 }));
+    assert!(ids(json!({})).is_empty());
+}
+
+#[test]
+fn only_wanted_attributes_of_people_are_kept() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let attributes =
+        json!({ "plan": "string", "seats": "number", "tags": "string[]", "paid": "boolean" });
+    let definitions =
+        json!({ "schemaVersion": 1, "id": "default", "attributes": attributes, "features": {} });
+    let now = gate.done(&admin, "GET /admin/projects/shop/definitions", json!({}));
+    let body = json!({ "definitions": definitions, "digest": now["digest"] });
+    gate.done(&admin, "PUT /admin/projects/shop/definitions", body);
+    let server = gate.key(&admin, "app-server", "development");
+    let setting = "PUT /admin/projects/shop/environments/development/seen";
+    let send = format!("POST {DEVELOPMENT}/identities");
+    let kept = || gate.done(&admin, &format!("{send}/search"), json!({}))[0]["attributes"].clone();
+    gate.done(
+        &admin,
+        setting,
+        json!({ "days": 30, "attributes": ["plan", "seats", "tags", "paid"] }),
+    );
+    let sent = json!({ "plan": "pro", "seats": "3", "tags": ["a"], "paid": true, "email": "a@example.com" });
+    gate.done(
+        &server,
+        &send,
+        json!({ "identities": [{ "id": "u1", "attributes": sent }] }),
+    );
+    assert_eq!(
+        kept(),
+        json!({ "plan": "pro", "tags": ["a"], "paid": true })
+    );
+    // One that is not wanted any more goes at once.
+    gate.done(
+        &admin,
+        setting,
+        json!({ "days": 30, "attributes": ["tags", "paid"] }),
+    );
+    assert_eq!(kept(), json!({ "tags": ["a"], "paid": true }));
 }
 
 #[test]

@@ -129,6 +129,13 @@ async function propose(
     members[name] = await session.send('POST', `${path}/lists`, { members: list });
   const body = {
     segments: change.segments,
+    // The server refuses it if somebody changed the list since this page read it.
+    replaces: Object.fromEntries(
+      Object.keys(change.members ?? {}).map((name) => [
+        name,
+        newest?.members?.[name]?.hash ?? null,
+      ]),
+    ),
     // Those of a list that is gone are not accepted.
     members: Object.fromEntries(
       Object.entries(members).filter(([name]) => Object.hasOwn(change.segments, name)),

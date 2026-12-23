@@ -4,6 +4,7 @@ use crate::control::{
     Parts, build, check_integer, check_text, hash_of, private_dependency, problems, sha256,
 };
 use crate::handler::{Reply, Request, decode, read_body};
+use crate::identities::set_seen;
 use crate::insight;
 use crate::roles::{self, KEY_ROLES, ROLES};
 use crate::segments::{SHARED, are_shared, set_shared};
@@ -589,16 +590,23 @@ fn overview(db: &Connection, user: &str) -> Outcome {
         let mut statement = db.prepare_cached(
             // Shared segments need what the strictest environment does.
             "SELECT name, iif(name = '*', MAX(approvals) OVER (), approvals),
-               iif(name = '*', MAX(reviewed_members) OVER (), reviewed_members)
+               iif(name = '*', MAX(reviewed_members) OVER (), reviewed_members),
+               (SELECT json_object('days', days, 'attributes', json(attributes)) FROM seen
+                WHERE project = ?1 AND environment = name)
              FROM environments WHERE project = ?1 ORDER BY rowid",
         )?;
         let environments = statement
             .query_map([&project], |row| {
-                Ok(json!({
+                let mut place = json!({
                     "name": row.get::<_, String>(0)?,
                     "approvals": row.get::<_, i64>(1)?,
                     "reviewedMembers": row.get::<_, bool>(2)?,
-                }))
+                });
+                // How it keeps the people it sees, if it does.
+                if let Some(seen) = row.get::<_, Option<String>>(3)? {
+                    place["seen"] = serde_json::from_str(&seen).unwrap_or_default();
+                }
+                Ok(place)
             })?
             .collect::<Result<Vec<_>, _>>()?;
         // Not an environment, but the segments that all of them share.
@@ -929,6 +937,10 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
                 detail["reviewedMembers"] = reviewed.into();
             }
             ("environment.set", detail, json!({}))
+        }
+        ("PUT", ["projects", project, "environments", name, "seen"]) => {
+            let detail = set_seen(db, project, name, &body, now)?;
+            ("seen.change", detail, json!({}))
         }
         ("PUT", ["projects", project, "segments"]) => {
             let Some(shared) = body["shared"].as_bool() else {

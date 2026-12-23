@@ -110,14 +110,28 @@ CREATE TABLE waiting (
   change TEXT NOT NULL, ids TEXT NOT NULL) STRICT;
 CREATE INDEX waits ON waiting (project, environment, segment);
 ";
+/// Since version 7. An environment keeps the people it sees only with a row in `seen`.
+const IDENTITIES: &str = "
+CREATE TABLE seen (
+  project TEXT NOT NULL, environment TEXT NOT NULL, days INTEGER NOT NULL,
+  attributes TEXT NOT NULL, PRIMARY KEY (project, environment),
+  FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
+CREATE TABLE identities (
+  project TEXT NOT NULL, environment TEXT NOT NULL, id TEXT NOT NULL, tenant TEXT NOT NULL,
+  first_ms INTEGER NOT NULL, seen_ms INTEGER NOT NULL, attributes TEXT NOT NULL,
+  PRIMARY KEY (project, environment, id),
+  FOREIGN KEY (project, environment) REFERENCES seen ON DELETE CASCADE) STRICT;
+CREATE INDEX last_seen ON identities (project, environment, seen_ms);
+";
 /// What brings a database from each version to the next one.
-pub const STEPS: [&str; 6] = [
+pub const STEPS: [&str; 7] = [
     TABLES,
     USAGE,
     PROJECT_SETTINGS,
     SOURCES_AND_TESTS,
     CLOSED_DRAFTS,
     SEGMENTS,
+    IDENTITIES,
 ];
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;
@@ -216,7 +230,7 @@ fn body(row: &Row<'_>) -> rusqlite::Result<String> {
 }
 
 /// Whether text is stored for the largest number an `i64` holds, whatever a caller asks for.
-fn bound(number: u64) -> i64 {
+pub fn bound(number: u64) -> i64 {
     i64::try_from(number).unwrap_or(i64::MAX)
 }
 

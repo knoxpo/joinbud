@@ -40,7 +40,7 @@ export interface Scope extends Place, State {
   readonly members: Members;
   /** For requests that the client of the control plane does not have. */
   readonly at: ControlScope;
-  can(permission: Permission | 'sync'): boolean;
+  can(permission: Permission | 'sync' | 'identities'): boolean;
   /** Address of a page in the same scope. */
   href(path: string, query?: Readonly<Record<string, string>>): string;
   reload(): Promise<void>;

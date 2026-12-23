@@ -22,6 +22,7 @@ import { ClosedDrafts, DraftPage, Drafts, MovedDrafts, Scheduled } from './draft
 import { Feature } from './feature.tsx';
 import { Features } from './features.tsx';
 import { History } from './history.tsx';
+import { Identities } from './identities.tsx';
 import { Problem } from './kit.tsx';
 import { LabsPage } from './labs.tsx';
 import { Lifecycle } from './lifecycle.tsx';
@@ -83,6 +84,7 @@ const routes = defineRoutes([
           { id: 'feature', path: 'features/:feature', component: scoped(Feature) },
           { id: 'segments', path: 'segments', component: scoped(Segments) },
           { id: 'segment', path: 'segments/:segment', component: scoped(SegmentPage) },
+          { id: 'identities', path: 'identities', component: scoped(Identities) },
           { id: 'drafts', path: 'change-requests', component: scoped(Drafts) },
           { id: 'closed', path: 'change-requests/closed', component: scoped(ClosedDrafts) },
           { id: 'draft', path: 'change-requests/:draft', component: scoped(DraftPage) },
