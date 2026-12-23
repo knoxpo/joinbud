@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 /// Raised by one with every change of the tables below.
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
 
 /// An absent tenant is stored as empty text, which is no valid name.
 const TABLES: &str = "
@@ -60,6 +60,15 @@ CREATE TABLE usage (
   project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
   feature TEXT NOT NULL, day INTEGER NOT NULL, uses INTEGER NOT NULL,
   PRIMARY KEY (project, environment, tenant, feature, day)) STRICT;
+";
+/// Since version 3. Everybody with an account may read an open project, but not its tenants.
+/// The owner is a name to ask, and has no rights from it.
+const PROJECT_SETTINGS: &str = "
+ALTER TABLE projects ADD COLUMN owner TEXT REFERENCES users;
+ALTER TABLE projects ADD COLUMN open INTEGER NOT NULL DEFAULT 0;
+UPDATE projects SET owner = (
+  SELECT users.name FROM journal JOIN users ON users.name = actor
+  WHERE action = 'project.create' AND json_extract(detail, '$.project') = projects.name);
 ";
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;
@@ -136,7 +145,10 @@ pub fn prepare(mut db: Connection) -> Result<Connection, Failure> {
             if old == 0 {
                 tx.execute_batch(TABLES)?;
             }
-            tx.execute_batch(USAGE)?;
+            if old < 2 {
+                tx.execute_batch(USAGE)?;
+            }
+            tx.execute_batch(PROJECT_SETTINGS)?;
             tx.pragma_update(None, "user_version", VERSION)?;
         }
         other => {

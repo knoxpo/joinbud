@@ -53,7 +53,7 @@ fn database(scenario: &Value) -> Connection {
     let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
     let project = text(&scenario["project"]);
     db.execute(
-        "INSERT INTO projects VALUES (?1, ?2)",
+        "INSERT INTO projects (name, manifest) VALUES (?1, ?2)",
         params![project, scenario["definitions"].to_string()],
     )
     .unwrap();
@@ -218,7 +218,7 @@ fn audit_logs() {
     for case in cases(&document) {
         let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
         db.execute_batch(
-            "INSERT INTO projects VALUES ('shop', '{}');
+            "INSERT INTO projects (name, manifest) VALUES ('shop', '{}');
              INSERT INTO users (name, admin) VALUES ('x', 0);
              INSERT INTO grants VALUES ('x', 'shop', '', '', 'reviewer');",
         )

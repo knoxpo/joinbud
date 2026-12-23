@@ -47,7 +47,8 @@ pub fn permissions(role: &str) -> &'static [&'static str] {
 }
 
 /// Permissions somebody has in exactly this scope. A role in a project reaches its tenants only
-/// when it was given for `*`. A disabled person and a deleted key have none.
+/// when it was given for `*`. A disabled person and a deleted key have none. Everybody with an
+/// account can view an open project, which reaches no tenant and gives a key nothing.
 pub fn granted(
     db: &Connection,
     subject: &str,
@@ -75,6 +76,13 @@ pub fn granted(
         if role != "tenant-admin" || tenant.is_some() {
             all.extend(permissions(&role));
         }
+    }
+    let mut open = db.prepare_cached(
+        "SELECT 1 FROM projects, users WHERE projects.name = ?1 AND open
+         AND users.name = ?2 AND disabled = 0",
+    )?;
+    if tenant.is_none() && open.exists([&scope.project, subject])? {
+        all.extend(permissions("viewer"));
     }
     all.sort_unstable();
     all.dedup();

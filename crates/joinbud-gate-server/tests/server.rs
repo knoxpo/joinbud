@@ -408,6 +408,7 @@ fn only_administrators_manage_people() {
         "GET /admin/journal",
         "POST /admin/users",
         "POST /admin/projects",
+        "PUT /admin/projects/shop",
         "PUT /admin/projects/shop/environments/production",
         "PUT /admin/users/ann",
         "POST /admin/users/ann/roles",
@@ -816,10 +817,124 @@ fn uses_are_counted_by_day() {
 }
 
 #[test]
+fn an_open_project_can_be_read_by_everybody_with_an_account() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    gate.done(
+        &admin,
+        "POST /admin/projects/shop/tenants",
+        json!({ "name": "acme" }),
+    );
+    let of_acme = format!("GET {PRODUCTION}/tenants/acme/manifest");
+    let ann = gate.user(&admin, "ann", "viewer", "");
+    let role = json!({ "project": "shop", "environment": "", "tenant": "", "role": "viewer" });
+    gate.done(&admin, "DELETE /admin/users/ann/roles", role);
+    let shop = |caller: &Caller| {
+        let overview = gate.done(caller, "GET /admin/overview", json!({}));
+        overview["projects"][0].clone()
+    };
+    let (definitions, manifest) = (
+        "GET /admin/projects/shop/definitions",
+        &format!("GET {PRODUCTION}/manifest"),
+    );
+    assert_eq!(shop(&ann), Value::Null);
+    assert_eq!(gate.refused(&ann, definitions, json!({})), "denied");
+    let settings = |owner: Value, open: Value| json!({ "owner": owner, "open": open });
+    let change = "PUT /admin/projects/shop";
+    gate.done(&admin, change, settings("ann".into(), true.into()));
+    let seen = shop(&ann);
+    assert_eq!(
+        (&seen["owner"], &seen["open"]),
+        (&json!("ann"), &json!(true))
+    );
+    assert_eq!(
+        (&seen["defines"], &seen["tenants"]),
+        (&json!(false), &json!([]))
+    );
+    gate.done(&ann, definitions, json!({}));
+    gate.done(&ann, manifest, json!({}));
+    // It is for reading, not for tenants, and an owner has no rights from that.
+    let drafts = &format!("POST {DEVELOPMENT}/drafts");
+    assert_eq!(gate.refused(&ann, &of_acme, json!({})), "denied");
+    assert_eq!(
+        gate.refused(&ann, drafts, json!({ "features": {} })),
+        "denied"
+    );
+    assert_eq!(
+        gate.refused(&ann, "PUT /admin/projects/shop/definitions", json!({})),
+        "denied"
+    );
+    assert_eq!(
+        gate.refused(&ann, change, settings(Value::Null, true.into())),
+        "denied"
+    );
+    for (body, code) in [
+        (settings("nobody".into(), true.into()), "not-found"),
+        (settings("ann".into(), Value::Null), "invalid"),
+    ] {
+        assert_eq!(gate.refused(&admin, change, body), code);
+    }
+    gate.done(&admin, change, settings(Value::Null, false.into()));
+    assert_eq!(gate.refused(&ann, manifest, json!({})), "denied");
+}
+
+#[test]
+fn uses_of_attributes_are_listed_where_somebody_may_read() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    let mut chat = flag();
+    chat["authority"] = json!({ "user": "eligible-preference" });
+    chat["labs"] = json!({
+        "label": "Chat", "eligibility": { "attribute": "country", "op": "eq", "value": "IN" },
+    });
+    let call = "/admin/projects/shop/definitions";
+    let old = gate.done(&admin, &format!("GET {call}"), json!({}));
+    let definitions = json!({
+        "schemaVersion": 1, "id": "default",
+        "attributes": { "plan": "string", "country": "string" }, "features": { "chat": chat },
+    });
+    let body = json!({ "digest": old["digest"], "definitions": definitions });
+    gate.done(&admin, &format!("PUT {call}"), body);
+    let rule = json!({
+        "id": "pro", "value": true,
+        "if": { "all": [
+            { "attribute": "plan", "op": "eq", "value": "pro" },
+            { "not": { "attribute": "channel", "op": "eq", "value": "web" } },
+        ] },
+    });
+    let draft = gate.done(
+        &admin,
+        &format!("POST {DEVELOPMENT}/drafts"),
+        json!({ "features": { "chat": { "ruleAssignments": [rule] } } }),
+    );
+    let id = draft["id"].as_str().unwrap();
+    gate.done(
+        &admin,
+        &format!("POST {DEVELOPMENT}/drafts/{id}/publish"),
+        json!({ "expectedRevision": 0, "reason": "Try it" }),
+    );
+    let uses = "GET /admin/projects/shop/attributes";
+    let place = |environment: Value| json!([{ "feature": "chat", "environment": environment }]);
+    let (lab, rules) = (place(Value::Null), place("development".into()));
+    assert_eq!(
+        gate.done(&admin, uses, json!({})),
+        json!({ "country": lab, "plan": rules, "channel": rules })
+    );
+    // Somebody who reads production only learns nothing about the rules of development.
+    let ben = gate.user(&admin, "ben", "viewer", "production");
+    assert_eq!(gate.done(&ben, uses, json!({})), json!({ "country": lab }));
+}
+
+#[test]
 fn an_older_database_is_brought_up_to_date() {
     let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
     db.execute_batch(
-        "INSERT INTO projects VALUES ('shop', '{}'); DROP TABLE usage; PRAGMA user_version = 1;",
+        "ALTER TABLE projects DROP COLUMN owner; ALTER TABLE projects DROP COLUMN open;
+         DROP TABLE usage; PRAGMA user_version = 1;
+         INSERT INTO projects VALUES ('shop', '{}');
+         INSERT INTO users (name, admin) VALUES ('ann', 1);
+         INSERT INTO journal VALUES (1, 0, 'ann', 'project.create', '{\"project\":\"shop\"}');",
     )
     .unwrap();
     let db = prepare(db).unwrap();
@@ -830,6 +945,13 @@ fn an_older_database_is_brought_up_to_date() {
         .unwrap()
     };
     assert_eq!((count("projects"), count("usage")), (1, 0));
+    // Whoever created a project owns it, and it stays closed.
+    let settings: (String, bool) = db
+        .query_row("SELECT owner, open FROM projects", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(settings, ("ann".into(), false));
 }
 
 #[test]

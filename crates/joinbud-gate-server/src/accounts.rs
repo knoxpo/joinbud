@@ -9,6 +9,7 @@ use crate::store::{Failure, Scope, Stream, json as stored, refuse};
 use joinbud_gate::validate_manifest;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 
 const MINUTE: u64 = 60_000;
 const HOUR: u64 = 60 * MINUTE;
@@ -276,19 +277,107 @@ fn defines(db: &Connection, user: &str, project: &str) -> Outcome<bool> {
     )
 }
 
+/// Every place of a project where something was published.
+fn published(db: &Connection, project: &str) -> Outcome<Vec<Scope>> {
+    let mut statement = db.prepare_cached(
+        "SELECT DISTINCT environment, tenant FROM revisions WHERE project = ?1
+         ORDER BY environment, tenant",
+    )?;
+    let rows = statement.query_map([project], |row| {
+        Ok(Scope {
+            project: project.into(),
+            environment: row.get(0)?,
+            tenant: Some(row.get(1)?).filter(|tenant: &String| !tenant.is_empty()),
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn may_read(db: &Connection, user: &str, scope: &Scope) -> Outcome<bool> {
+    Ok(roles::granted(db, user, scope)?.contains(&"read"))
+}
+
+/// Whether somebody may read the definitions, as in any environment.
+fn reads(db: &Connection, user: &str, project: &str) -> Outcome<bool> {
+    let sql = "SELECT name FROM environments WHERE project = ?1";
+    for environment in names(db, sql, &[&project])? {
+        let scope = Scope {
+            project: project.into(),
+            environment,
+            tenant: None,
+        };
+        if may_read(db, user, &scope)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn collect_attributes(condition: &Value, found: &mut BTreeSet<String>) {
+    match condition {
+        Value::Array(list) => list.iter().for_each(|one| collect_attributes(one, found)),
+        Value::Object(parts) => {
+            if let Some(name) = parts.get("attribute").and_then(Value::as_str) {
+                found.insert(name.into());
+                return;
+            }
+            parts
+                .values()
+                .for_each(|one| collect_attributes(one, found));
+        }
+        _ => {}
+    }
+}
+
+/// Published rules that use an attribute, by its name, in the environments somebody may read.
+/// Without an environment, the conditions of a lab in the definitions. Tenants have no conditions.
+fn attribute_uses(db: &Connection, user: &str, project: &str) -> Outcome {
+    let mut uses: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut add = |feature: &str, environment: Option<&str>, conditions: &[&Value]| {
+        let mut found = BTreeSet::new();
+        for condition in conditions {
+            collect_attributes(condition, &mut found);
+        }
+        for name in found {
+            let place = json!({ "feature": feature, "environment": environment });
+            uses.entry(name).or_default().push(place);
+        }
+    };
+    if defines(db, user, project)? || reads(db, user, project)? {
+        let sql = "SELECT manifest FROM projects WHERE name = ?1";
+        let text: String = db.query_row(sql, [project], |row| row.get(0))?;
+        for (feature, definition) in stored(&text)?["features"].as_object().into_iter().flatten() {
+            add(feature, None, &[&definition["labs"]["eligibility"]]);
+        }
+    }
+    for scope in published(db, project)? {
+        if scope.tenant.is_some() || !may_read(db, user, &scope)? {
+            continue;
+        }
+        let newest = (Stream { db, scope: &scope }).newest()?.unwrap_or_default();
+        for (feature, policy) in newest["content"].as_object().into_iter().flatten() {
+            let rules = policy["ruleAssignments"].as_array();
+            let mut conditions = vec![&policy["eligibility"], &policy["entitlement"]];
+            conditions.extend(rules.into_iter().flatten().map(|rule| &rule["if"]));
+            add(feature, Some(&scope.environment), &conditions);
+        }
+    }
+    Ok(json!(uses))
+}
+
 fn names(db: &Connection, sql: &str, values: &[&dyn rusqlite::ToSql]) -> Outcome<Vec<String>> {
     let mut statement = db.prepare_cached(sql)?;
     let rows = statement.query_map(values, |row| row.get(0))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Projects somebody has a role in, or all of them for an administrator.
+/// Projects somebody has a role in and open ones, or all of them for an administrator.
 fn overview(db: &Connection, user: &str) -> Outcome {
     let admin = is_admin(db, user)?;
     let mut projects = Vec::new();
     for project in names(
         db,
-        "SELECT name FROM projects WHERE ?2
+        "SELECT name FROM projects WHERE ?2 OR open
          OR EXISTS (SELECT 1 FROM grants WHERE subject = ?1 AND project = name) ORDER BY name",
         &[&user, &admin],
     )? {
@@ -307,8 +396,15 @@ fn overview(db: &Connection, user: &str) -> Outcome {
                 AND tenant IN ('*', name))) ORDER BY name",
             &[&project, &user, &admin],
         )?;
+        let (owner, open) = db.query_row(
+            "SELECT owner, open FROM projects WHERE name = ?1",
+            [&project],
+            |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, bool>(1)?)),
+        )?;
         projects.push(json!({
             "name": project,
+            "owner": owner,
+            "open": open,
             "environments": environments,
             "tenants": tenants,
             "defines": defines(db, user, &project)?,
@@ -381,18 +477,8 @@ fn define(db: &Connection, now: u64, project: &str, body: &Value) -> Outcome<(Va
         let issue = json!({ "path": format!("features.{feature}.requires"), "code": "visibility" });
         return Err(Failure::Refused("invalid", vec![issue]));
     }
-    let mut statement =
-        db.prepare("SELECT DISTINCT environment, tenant FROM revisions WHERE project = ?1")?;
-    let places = statement
-        .query_map([project], |row| Ok((row.get(0)?, row.get(1)?)))?
-        .collect::<Result<Vec<(String, String)>, _>>()?;
     let mut unfit = Vec::new();
-    for (environment, tenant) in places {
-        let scope = Scope {
-            project: project.into(),
-            environment,
-            tenant: Some(tenant).filter(|tenant| !tenant.is_empty()),
-        };
+    for scope in published(db, project)? {
         let Some(newest) = (Stream { db, scope: &scope }).newest()? else {
             continue;
         };
@@ -469,7 +555,8 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
             return Ok(Reply::ok(roles::granted(db, by, &scope)?.into()));
         }
         (_, ["projects", project, "definitions"]) => {
-            if !defines(db, by, project)? {
+            let may = defines(db, by, project)?;
+            if !may && (method != "GET" || !reads(db, by, project)?) {
                 return refuse("denied");
             }
             if method == "GET" {
@@ -486,6 +573,9 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
                 record(db, now, by, "definitions.change", &detail)?;
                 return Ok(Reply::ok(answer));
             }
+        }
+        ("GET", ["projects", project, "attributes"]) => {
+            return attribute_uses(db, by, project).map(Reply::ok);
         }
         _ => {}
     }
@@ -510,6 +600,27 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
     let body = read_body(request)?;
     let (action, detail, answer) = match (method, &parts[..]) {
         ("POST", ["projects"]) => create_project(db, by, &body)?,
+        ("PUT", ["projects", project]) => {
+            let Some(open) = body["open"].as_bool() else {
+                return refuse("invalid");
+            };
+            let owner = match &body["owner"] {
+                Value::Null => None,
+                name => Some(user_name(Some(name))?),
+            };
+            require_project(db, project)?;
+            if let Some(owner) = &owner
+                && !exists(db, "SELECT 1 FROM users WHERE name = ?1", &[owner])?
+            {
+                return refuse("not-found");
+            }
+            db.execute(
+                "UPDATE projects SET owner = ?2, open = ?3 WHERE name = ?1",
+                params![project, owner, open],
+            )?;
+            let detail = json!({ "project": project, "owner": owner, "open": open });
+            ("project.change", detail, json!({}))
+        }
         ("PUT", ["projects", project, "environments", name]) => {
             let approvals = check_integer(body.get("approvals"), 0, 20)?;
             let name = json!(name);
@@ -669,8 +780,8 @@ fn create_project(
         .get("id")
         .map_or(Ok("default"), |id| check_text(Some(id), 256))?;
     let definitions = json!({ "schemaVersion": 1, "id": id, "attributes": {}, "features": {} });
-    let sql = "INSERT OR IGNORE INTO projects VALUES (?1, ?2)";
-    if db.execute(sql, [name, &definitions.to_string()])? == 0 {
+    let sql = "INSERT OR IGNORE INTO projects (name, manifest, owner) VALUES (?1, ?2, ?3)";
+    if db.execute(sql, [name, &definitions.to_string(), by])? == 0 {
         return refuse("exists");
     }
     for (environment, approvals) in [("development", 0), ("production", 1)] {
