@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 /// Raised by one with every change of the tables below.
-const VERSION: i64 = 4;
+const VERSION: i64 = STEPS.len() as i64;
 
 /// An absent tenant is stored as empty text, which is no valid name.
 const TABLES: &str = "
@@ -89,6 +89,21 @@ CREATE TABLE tests (
   PRIMARY KEY (project, environment, name),
   FOREIGN KEY (project, environment) REFERENCES environments) STRICT;
 ";
+/// Since version 5. Drafts closed before have no time, and are ordered as they were made.
+const CLOSED_DRAFTS: &str = "
+ALTER TABLE projects ADD COLUMN stale_days INTEGER NOT NULL DEFAULT 30;
+ALTER TABLE drafts ADD COLUMN closed_ms INTEGER;
+CREATE INDEX closed ON drafts (project, environment, tenant, ifnull(closed_ms, 0), position)
+  WHERE status <> 'open';
+";
+/// What brings a database from each version to the next one.
+pub const STEPS: [&str; 5] = [
+    TABLES,
+    USAGE,
+    PROJECT_SETTINGS,
+    SOURCES_AND_TESTS,
+    CLOSED_DRAFTS,
+];
 /// Days for which uses are kept.
 pub const USAGE_DAYS: u64 = 90;
 
@@ -161,16 +176,9 @@ pub fn prepare(mut db: Connection) -> Result<Connection, Failure> {
     match tx.query_row("PRAGMA user_version", [], |row| row.get(0))? {
         VERSION => {}
         old @ 0..VERSION => {
-            if old == 0 {
-                tx.execute_batch(TABLES)?;
+            for step in &STEPS[old as usize..] {
+                tx.execute_batch(step)?;
             }
-            if old < 2 {
-                tx.execute_batch(USAGE)?;
-            }
-            if old < 3 {
-                tx.execute_batch(PROJECT_SETTINGS)?;
-            }
-            tx.execute_batch(SOURCES_AND_TESTS)?;
             tx.pragma_update(None, "user_version", VERSION)?;
         }
         other => {
@@ -293,6 +301,20 @@ impl Stream<'_> {
         )
     }
 
+    /// Drafts that are not open any more, the last closed first. A position says when one was
+    /// closed and, below that, in which order they were made.
+    pub fn closed_drafts(&self, before: u64, limit: i64) -> Result<Vec<Value>, Failure> {
+        // ponytail: two drafts closed in the same millisecond at the border of a page can hide one.
+        self.many(
+            "SELECT json_set(body, '$.closedAtMs', closed_ms) FROM drafts
+             WHERE project = ?1 AND environment = ?2 AND tenant = ?3 AND status <> 'open'
+             AND ifnull(closed_ms, 0) < ?4
+             ORDER BY ifnull(closed_ms, 0) DESC, position DESC LIMIT ?5",
+            bound(before),
+            limit,
+        )
+    }
+
     /// Adds an audit entry with what changed. The caller's transaction makes this one step, and
     /// the primary key refuses a second entry in the same position.
     pub fn commit(
@@ -329,7 +351,8 @@ impl Stream<'_> {
                 "INSERT INTO drafts (project, environment, tenant, id, status, due_ms, body)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                  ON CONFLICT (project, environment, tenant, id)
-                 DO UPDATE SET status = ?5, due_ms = ?6, body = ?7",
+                 DO UPDATE SET status = ?5, due_ms = ?6, body = ?7,
+                   closed_ms = iif(?5 = 'open', NULL, ?8)",
                 params![
                     project,
                     environment,
@@ -338,6 +361,7 @@ impl Stream<'_> {
                     draft["status"].as_str(),
                     draft["schedule"]["atMs"].as_i64(),
                     draft.to_string(),
+                    audit["atMs"].as_i64(),
                 ],
             )?;
         }

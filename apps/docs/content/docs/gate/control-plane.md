@@ -41,7 +41,9 @@ A draft holds the **complete** policies of the next revision, not a difference. 
 - `updateDraft` replaces the content. It needs the `digest` of the content you saw, so that you cannot overwrite what somebody else saved. It removes all approvals and the schedule.
 - `archiveDraft` closes a draft. A scope can hold 100 open ones.
 
-A draft remembers the content revision it started from as `base`. `createDraft` and `updateDraft` take that revision as an optional last argument: pass the `contentRevision` your content was made from. If other content was published since, the call then fails with `conflict`. Without the argument, the draft counts as made from the newest content, even if you copied an older one.
+A draft remembers the content revision it started from as `base`. `createDraft` and `updateDraft` take that revision as an optional argument: pass the `contentRevision` your content was made from. If other content was published since, the call then fails with `conflict`. Without the argument, the draft counts as made from the newest content, even if you copied an older one.
+
+After `base`, both take a `title` of up to 256 characters and a `description` of up to 4,096. They tell reviewers why, and change no decision. `updateDraft` keeps what you leave out, and removes what is empty.
 
 ## Approval and publication
 

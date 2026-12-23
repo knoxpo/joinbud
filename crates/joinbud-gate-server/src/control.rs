@@ -101,6 +101,21 @@ fn without_schedule(mut draft: Value) -> Value {
     draft
 }
 
+/// Writes the title and the description of a draft. A missing one stays, an empty one goes.
+fn describe(draft: &mut Value, body: &Value) -> Outcome<()> {
+    let Some(fields) = draft.as_object_mut() else {
+        return Ok(());
+    };
+    for (name, max) in [("title", 256), ("description", 4_096)] {
+        match body.get(name) {
+            None => {}
+            Some(text) if text == "" => drop(fields.remove(name)),
+            text => drop(fields.insert(name.into(), check_text(text, max)?.into())),
+        }
+    }
+    Ok(())
+}
+
 fn revision(
     number: u64,
     content_revision: u64,
@@ -560,6 +575,17 @@ impl<'a> Control<'a> {
         Ok(self.stream(scope).drafts()?.into())
     }
 
+    /// Up to 100 published and archived drafts, the last one closed first. `closedAtMs` says when,
+    /// and `position` is the place in this list to continue from.
+    pub fn closed_drafts(&self, scope: &Scope, before: Option<&Value>) -> Outcome {
+        self.enter("read", scope)?;
+        let before = match before {
+            None => MAX_INTEGER,
+            number => check_integer(number, 0, MAX_INTEGER)?,
+        };
+        Ok(self.stream(scope).closed_drafts(before, PAGE)?.into())
+    }
+
     pub fn create_draft(&self, scope: &Scope, id: &str, body: &Value) -> Outcome {
         self.enter("draft", scope)?;
         let manifest = self.manifest_of(scope)?;
@@ -572,7 +598,7 @@ impl<'a> Control<'a> {
             return refuse("limit");
         }
         let base = base_of(stream.newest()?.as_ref(), body.get("base"))?;
-        let draft = json!({
+        let mut draft = json!({
             "id": id,
             "status": "open",
             "base": base,
@@ -581,6 +607,7 @@ impl<'a> Control<'a> {
             "authors": [self.by],
             "approvals": [],
         });
+        describe(&mut draft, body)?;
         self.save(scope, entry("draft.create", "draft"), draft)
     }
 
@@ -604,6 +631,7 @@ impl<'a> Control<'a> {
         {
             authors.push(self.by.into());
         }
+        describe(&mut draft, body)?;
         self.save(scope, entry("draft.update", "draft"), draft)
     }
 

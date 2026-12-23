@@ -4,6 +4,7 @@ use crate::control::{
     build, check_integer, check_text, hash_of, private_dependency, problems, sha256,
 };
 use crate::handler::{Reply, Request, decode, read_body};
+use crate::insight;
 use crate::roles::{self, KEY_ROLES, ROLES};
 use crate::store::{Failure, Scope, Stream, json as stored, refuse};
 use joinbud_gate::validate_manifest;
@@ -587,15 +588,22 @@ fn overview(db: &Connection, user: &str) -> Outcome {
                 AND tenant IN ('*', name))) ORDER BY name",
             &[&project, &user, &admin],
         )?;
-        let (owner, open) = db.query_row(
-            "SELECT owner, open FROM projects WHERE name = ?1",
+        let (owner, open, stale_days) = db.query_row(
+            "SELECT owner, open, stale_days FROM projects WHERE name = ?1",
             [&project],
-            |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, bool>(1)?)),
+            |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, bool>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            },
         )?;
         projects.push(json!({
             "name": project,
             "owner": owner,
             "open": open,
+            "staleDays": stale_days,
             "environments": environments,
             "tenants": tenants,
             "defines": defines(db, user, &project)?,
@@ -774,6 +782,15 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
         ("GET", ["projects", project, "attributes"]) => {
             return attribute_uses(db, by, project).map(Reply::ok);
         }
+        ("GET", ["projects", project, "audit"]) => {
+            return insight::audit(db, by, project, request.query).map(Reply::ok);
+        }
+        ("GET", ["projects", project, "changes"]) => {
+            if !defines(db, by, project)? && !reads(db, by, project)? {
+                return refuse("denied");
+            }
+            return insight::changes(db, project).map(Reply::ok);
+        }
         ("GET", ["projects", project, "unrecorded"]) => {
             if !defines(db, by, project)? && !reads(db, by, project)? {
                 return refuse("denied");
@@ -838,6 +855,10 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
                 Value::Null => None,
                 name => Some(user_name(Some(name))?),
             };
+            let stale = match body.get("staleDays") {
+                None => None,
+                days => Some(check_integer(days, 1, 3_650)? as i64),
+            };
             require_project(db, project)?;
             if let Some(owner) = &owner
                 && !exists(db, "SELECT 1 FROM users WHERE name = ?1", &[owner])?
@@ -845,10 +866,14 @@ pub fn handle(db: &Connection, request: &Request<'_>, by: &str) -> Outcome<Reply
                 return refuse("not-found");
             }
             db.execute(
-                "UPDATE projects SET owner = ?2, open = ?3 WHERE name = ?1",
-                params![project, owner, open],
+                "UPDATE projects SET owner = ?2, open = ?3, stale_days = ifnull(?4, stale_days)
+                 WHERE name = ?1",
+                params![project, owner, open, stale],
             )?;
-            let detail = json!({ "project": project, "owner": owner, "open": open });
+            let mut detail = json!({ "project": project, "owner": owner, "open": open });
+            if let Some(days) = stale {
+                detail["staleDays"] = days.into();
+            }
             ("project.change", detail, json!({}))
         }
         ("PUT", ["projects", project, "environments", name]) => {

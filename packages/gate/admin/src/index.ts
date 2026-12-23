@@ -7,6 +7,7 @@ import type {
   ControlPlane,
   ControlScope,
   Draft,
+  DraftAbout,
   Propagation,
   Published,
   Revision,
@@ -102,9 +103,10 @@ export interface AdminClient {
    * @param base - `contentRevision` of the revision they were made from, 0 for none. If newer
    * content was published since, the server refuses with `conflict`. Without it, the draft would
    * undo that content.
+   * @param about - Title and description.
    * @returns The new draft.
    */
-  createDraft(features: PolicyMap, base?: number): Promise<Draft>;
+  createDraft(features: PolicyMap, base?: number, about?: DraftAbout): Promise<Draft>;
   /**
    * Read one draft.
    * @param id - Draft.
@@ -117,9 +119,16 @@ export interface AdminClient {
    * @param digest - Digest of the content you saw.
    * @param features - Complete new policies.
    * @param base - As for {@link AdminClient.createDraft}.
+   * @param about - Title and description. A missing one stays, and an empty one is removed.
    * @returns The changed draft.
    */
-  updateDraft(id: string, digest: string, features: PolicyMap, base?: number): Promise<Draft>;
+  updateDraft(
+    id: string,
+    digest: string,
+    features: PolicyMap,
+    base?: number,
+    about?: DraftAbout,
+  ): Promise<Draft>;
   /**
    * Check a draft against the current definitions and compare it with the newest content.
    * @param id - Draft.
@@ -264,10 +273,10 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     verifyAudit: async () => get('audit/verification'),
     propagation: async (periodMs) => get(`propagation${query('periodMs', periodMs)}`),
     drafts: async () => get('drafts'),
-    createDraft: async (features, base) => post('drafts', { features, base }),
+    createDraft: async (features, base, about) => post('drafts', { ...about, features, base }),
     draft: async (id) => get(`drafts/${segment(id)}`),
-    updateDraft: async (id, digest, features, base) =>
-      send('PUT', `drafts/${segment(id)}`, { digest, features, base }),
+    updateDraft: async (id, digest, features, base, about) =>
+      send('PUT', `drafts/${segment(id)}`, { ...about, digest, features, base }),
     validate: async (id) => post(`drafts/${segment(id)}/validate`),
     simulate: async (id, contexts) => post(`drafts/${segment(id)}/simulate`, { contexts }),
     approve: async (id, digest, note) => post(`drafts/${segment(id)}/approve`, { digest, note }),

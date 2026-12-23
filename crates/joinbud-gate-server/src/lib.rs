@@ -5,6 +5,7 @@ pub mod accounts;
 pub mod control;
 pub mod handler;
 pub mod http;
+pub mod insight;
 pub mod roles;
 pub mod store;
 

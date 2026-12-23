@@ -91,8 +91,16 @@ export interface Approval {
   readonly note?: string;
 }
 
+/** What a draft is about, for people. It changes no decision and is not part of an approval. */
+export interface DraftAbout {
+  /** Short name, at most 256 characters. */
+  readonly title?: string;
+  /** Why it is needed, at most 4,096 characters. */
+  readonly description?: string;
+}
+
 /** Proposed content of the next revision. */
-export interface Draft {
+export interface Draft extends DraftAbout {
   /** Identifier, unique in its scope. */
   readonly id: string;
   /** `open` until it is published or archived. */
@@ -435,8 +443,15 @@ export interface ControlPlane {
    * @param content - Policies by feature.
    * @param base - `contentRevision` of the revision the content was made from, 0 for none. If
    * newer content was published since, the draft is refused with `conflict` instead of undoing it.
+   * @param about - Title and description.
    */
-  createDraft(by: Principal, scope: ControlScope, content: unknown, base?: number): Promise<Draft>;
+  createDraft(
+    by: Principal,
+    scope: ControlScope,
+    content: unknown,
+    base?: number,
+    about?: DraftAbout,
+  ): Promise<Draft>;
   /**
    * Replace the content of an open draft, starting from the newest content. Removes approvals
    * and the schedule. Needs `draft`.
@@ -446,6 +461,7 @@ export interface ControlPlane {
    * @param digest - Digest of the content the caller saw.
    * @param content - Policies by feature.
    * @param base - As for {@link ControlPlane.createDraft}.
+   * @param about - Title and description. A missing one stays, and an empty one is removed.
    */
   updateDraft(
     by: Principal,
@@ -454,6 +470,7 @@ export interface ControlPlane {
     digest: string,
     content: unknown,
     base?: number,
+    about?: DraftAbout,
   ): Promise<Draft>;
   /**
    * Close a draft without publishing it. Needs `draft`.
@@ -838,6 +855,16 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
   }
 
   const without = ({ schedule: _schedule, ...draft }: Draft): Draft => draft;
+  /** Title and description after a change. */
+  function described(about: DraftAbout = {}, old: DraftAbout = {}): DraftAbout {
+    const read = (name: keyof DraftAbout, max: number): DraftAbout => {
+      const text = about[name] === undefined ? old[name] : about[name];
+      if (text === undefined || text === '') return {};
+      checkText(text, max);
+      return { [name]: text };
+    };
+    return { ...read('title', 256), ...read('description', 4_096) };
+  }
 
   async function publishDraft(
     by: Principal,
@@ -992,9 +1019,10 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
     async drafts(by, scope) {
       return store.drafts(await enter(by, 'read', scope));
     },
-    async createDraft(by, scope, input, madeFrom) {
+    async createDraft(by, scope, input, madeFrom, about) {
       const at = await enter(by, 'draft', scope);
       const content = reviewable(at, await manifestOf(at), input);
+      const text = described(about);
       const id = newId();
       return act(by, at, async (current) => {
         if (await store.draft(at, id)) throw new ControlError('conflict');
@@ -1003,6 +1031,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         const draft: Draft = {
           id,
           status: 'open',
+          ...text,
           base,
           content,
           digest: await hashOf({ base, content }),
@@ -1012,15 +1041,17 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
         return { entry: { action: 'draft.create', permission: 'draft' }, draft, result: draft };
       });
     },
-    async updateDraft(by, scope, id, digest, input, madeFrom) {
+    async updateDraft(by, scope, id, digest, input, madeFrom, about) {
       const at = await enter(by, 'draft', scope);
       const content = reviewable(at, await manifestOf(at), input);
       return act(by, at, async (current) => {
         const old = await open(at, id);
         if (old.digest !== digest) throw new ControlError('conflict');
         const base = baseOf(current, madeFrom);
+        const { title: _title, description: _description, ...rest } = without(old);
         const draft: Draft = {
-          ...without(old),
+          ...rest,
+          ...described(about, old),
           base,
           content,
           digest: await hashOf({ base, content }),

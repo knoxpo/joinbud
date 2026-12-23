@@ -247,6 +247,27 @@ const scenarios = [
     await ask('ann', 'POST drafts', { features: {}, base: null });
     await ask('bob', 'GET audit');
   }),
+  await record('a draft has a title and a description', async (ask) => {
+    const about = { title: 'Neu 👍', description: 'Two\nlines' };
+    const draft = await ask('ann', 'POST drafts', { features: {}, ...about });
+    const at = `drafts/${draft.id}`;
+    await ask('bob', `POST ${at}/approve`, { digest: draft.digest });
+    const change = { digest: draft.digest, features: {} };
+    await ask('ann', `PUT ${at}`, { ...change, description: '' });
+    await ask('ann', `PUT ${at}`, { ...change, title: 'New', description: 'x'.repeat(4_096) });
+    await ask('ann', `GET ${at}`);
+    for (const wrong of [
+      { title: ' ' },
+      { title: null },
+      { title: 'x'.repeat(257) },
+      { description: 1 },
+      { description: 'x'.repeat(4_097) },
+    ]) {
+      await ask('ann', 'POST drafts', { features: {}, ...wrong });
+      await ask('ann', `PUT ${at}`, { ...change, ...wrong });
+    }
+    await ask('bob', 'GET audit/verification');
+  }),
   await record('a draft cannot undo what it has not seen', async (ask) => {
     const old = await ask('ann', 'POST drafts', { features: {} });
     await ask('bob', `POST drafts/${old.id}/approve`, { digest: old.digest });

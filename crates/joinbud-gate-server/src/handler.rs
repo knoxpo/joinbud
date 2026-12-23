@@ -199,6 +199,7 @@ pub fn handle(db: &Connection, request: &Request<'_>) -> Result<Reply, Failure> 
         ("GET", ["audit", "verification"]) => control.verify_audit(scope),
         ("GET", ["propagation"]) => control.propagation(scope, query("periodMs").as_ref()),
         ("GET", ["drafts"]) => control.drafts(scope),
+        ("GET", ["closed-drafts"]) => control.closed_drafts(scope, query("before").as_ref()),
         ("GET", ["drafts", id]) => control.draft(scope, id),
         ("POST", ["drafts"]) => control.create_draft(scope, request.new_id, &read_body(request)?),
         ("PUT", ["drafts", id]) => control.update_draft(scope, id, &read_body(request)?),

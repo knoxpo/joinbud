@@ -1,7 +1,7 @@
 //! Accounts, keys and requests, against the server without a network, and once with one.
 use joinbud_gate_server::accounts::{create_link, needs_setup, secret};
 use joinbud_gate_server::http::{Answer, Call, Origin, Server};
-use joinbud_gate_server::store::{open, prepare};
+use joinbud_gate_server::store::{STEPS, open, prepare};
 use joinbud_gate_server::{control, handler::Request};
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -1049,19 +1049,20 @@ fn tests_are_saved_for_those_who_may_see_them() {
     assert_eq!(names(&admin), ["acme"]);
 }
 
+/// A database as an older program left it.
+fn of_version(version: usize) -> Connection {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(&STEPS[..version].concat()).unwrap();
+    db.pragma_update(None, "user_version", version as i64)
+        .unwrap();
+    db
+}
+
 #[test]
 fn counts_survive_an_update_of_the_database() {
-    let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
-    db.execute_batch(
-        "DROP TABLE tests; DROP TABLE unrecorded; DROP TABLE usage;
-         CREATE TABLE usage (
-           project TEXT NOT NULL, environment TEXT NOT NULL, tenant TEXT NOT NULL,
-           feature TEXT NOT NULL, day INTEGER NOT NULL, uses INTEGER NOT NULL,
-           PRIMARY KEY (project, environment, tenant, feature, day)) STRICT;
-         INSERT INTO usage VALUES ('shop', 'production', '', 'chat', 5, 7);
-         PRAGMA user_version = 3;",
-    )
-    .unwrap();
+    let db = of_version(3);
+    db.execute_batch("INSERT INTO usage VALUES ('shop', 'production', '', 'chat', 5, 7);")
+        .unwrap();
     let db = prepare(db).unwrap();
     let kept: (String, String, i64) = db
         .query_row("SELECT feature, source, uses FROM usage", [], |row| {
@@ -1073,11 +1074,9 @@ fn counts_survive_an_update_of_the_database() {
 
 #[test]
 fn an_older_database_is_brought_up_to_date() {
-    let db = prepare(Connection::open_in_memory().unwrap()).unwrap();
+    let db = of_version(1);
     db.execute_batch(
-        "ALTER TABLE projects DROP COLUMN owner; ALTER TABLE projects DROP COLUMN open;
-         DROP TABLE usage; DROP TABLE unrecorded; DROP TABLE tests; PRAGMA user_version = 1;
-         INSERT INTO projects VALUES ('shop', '{}');
+        "INSERT INTO projects VALUES ('shop', '{}');
          INSERT INTO users (name, admin) VALUES ('ann', 1);
          INSERT INTO journal VALUES (1, 0, 'ann', 'project.create', '{\"project\":\"shop\"}');",
     )
@@ -1097,6 +1096,75 @@ fn an_older_database_is_brought_up_to_date() {
         })
         .unwrap();
     assert_eq!(settings, ("ann".into(), false));
+}
+
+#[test]
+fn a_draft_has_a_title_and_stays_readable_when_closed() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag() }));
+    let drafts = format!("{DEVELOPMENT}/drafts");
+    let body = json!({ "features": {}, "title": "Chat", "description": "For support" });
+    let first = gate.done(&admin, &format!("POST {drafts}"), body);
+    assert_eq!(first["title"], "Chat");
+    let second = gate.done(&admin, &format!("POST {drafts}"), json!({ "features": {} }));
+    let closed = format!("GET {DEVELOPMENT}/closed-drafts");
+    assert_eq!(gate.done(&admin, &closed, json!({})), json!([]));
+    for draft in [&first, &second] {
+        gate.wait(10);
+        let id = draft["id"].as_str().unwrap();
+        gate.done(&admin, &format!("POST {drafts}/{id}/archive"), json!({}));
+    }
+    let list = gate.done(&admin, &closed, json!({}));
+    let ids = |list: &Value| {
+        let list = list.as_array().unwrap().iter();
+        list.map(|one| one["id"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&list), [second["id"].clone(), first["id"].clone()]);
+    assert_eq!(list[0]["closedAtMs"], gate.now());
+    let older = format!("{closed}?before={}", gate.now());
+    assert_eq!(
+        ids(&gate.done(&admin, &older, json!({}))),
+        [first["id"].clone()]
+    );
+}
+
+#[test]
+fn the_audit_log_of_a_project_shows_what_somebody_may_see() {
+    let gate = Gate::new();
+    let admin = gate.admin();
+    gate.define(&admin, json!({ "chat": flag(), "calls": flag() }));
+    gate.define(&admin, json!({ "chat": flag(), "search": flag() }));
+    let ops = gate.user(&admin, "ops", "release-operator", "development");
+    let ann = gate.user(&admin, "ann", "viewer", "");
+    for (place, feature) in [
+        (DEVELOPMENT, "chat"),
+        (PRODUCTION, "chat"),
+        (PRODUCTION, "search"),
+    ] {
+        gate.wait(1_000);
+        let body = json!({ "feature": feature, "killed": true, "reason": "r" });
+        gate.done(&admin, &format!("POST {place}/emergency"), body);
+    }
+    let audit = |caller: &Caller, query: &str| {
+        let call = format!("GET /admin/projects/shop/audit{query}");
+        let answer = gate.done(caller, &call, json!({}));
+        assert_eq!(answer["next"], Value::Null);
+        answer["entries"].as_array().unwrap().len()
+    };
+    assert_eq!(audit(&admin, ""), 3);
+    assert_eq!(audit(&ops, ""), 1);
+    assert_eq!(audit(&ann, ""), 0);
+    assert_eq!(audit(&admin, "?feature=chat"), 2);
+    assert_eq!(audit(&admin, "?feature=chat&environment=production"), 1);
+    assert_eq!(audit(&admin, "?actor=root&action=emergency.kill"), 3);
+    assert_eq!(audit(&admin, "?actor=ann"), 0);
+    assert_eq!(audit(&admin, &format!("?since={}", gate.now())), 1);
+    assert_eq!(audit(&admin, &format!("?until={}", gate.now())), 2);
+    // The time of the last change comes from any environment, or from the definition.
+    let changes = gate.done(&ann, "GET /admin/projects/shop/changes", json!({}));
+    assert_eq!(changes["search"], gate.now());
+    assert_eq!(changes["chat"], gate.now() - 1_000);
 }
 
 #[test]

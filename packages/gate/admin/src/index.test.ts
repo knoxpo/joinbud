@@ -48,6 +48,7 @@ const context = { environment: 'production', nowMs: 5 };
 const kill = { feature: 'chat', killed: true, reason: 'broken', untilMs: 9 };
 const report = { client: 'c', state: 'ready', revision: 3 } as const;
 const features = { chat: { assign: true } };
+const about = { title: 'Chat' };
 
 type Row = [
   (client: AdminClient) => Promise<unknown>,
@@ -67,15 +68,16 @@ const table: Record<string, Row> = {
   'GET audit/verification': [(c) => c.verifyAudit(), 'verifyAudit'],
   'GET propagation': [(c) => c.propagation(60), 'propagation', 60],
   'GET drafts': [(c) => c.drafts(), 'drafts'],
-  'POST drafts': [(c) => c.createDraft(features, 3), 'createDraft', features, 3],
+  'POST drafts': [(c) => c.createDraft(features, 3, about), 'createDraft', features, 3, about],
   'GET drafts/:id': [(c) => c.draft(id), 'draft', id],
   'PUT drafts/:id': [
-    (c) => c.updateDraft(id, 'x', features, 3),
+    (c) => c.updateDraft(id, 'x', features, 3, about),
     'updateDraft',
     id,
     'x',
     features,
     3,
+    about,
   ],
   'POST drafts/:id/validate': [(c) => c.validate(id), 'validate', id],
   'POST drafts/:id/simulate': [(c) => c.simulate(id, [context]), 'simulate', id, [context]],
