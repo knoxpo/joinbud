@@ -43,6 +43,8 @@ This starts [the JoinBud Gate server](../gate/self-hosting.md#the-joinbud-gate-s
 | `--public-url <url>` | The address people open. Required when other machines can connect      |
 | `--trust-proxy`      | Take the address of callers from `X-Forwarded-For`, which a proxy sets |
 
+[Set up the admin server](../gate/setup.md) continues from here, with the project, keys and your application.
+
 `joinbud gate backup <file>` copies the database while the server runs. `joinbud gate reset-password <name>` prints a link that sets a new password. Both accept `--data`.
 
 ## Commands

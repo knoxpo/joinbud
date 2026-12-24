@@ -64,6 +64,8 @@ The server is part of the [JoinBud CLI](../cli/index.md). It needs no Node, no d
 joinbud gate serve
 ```
 
+[Set up the admin server](setup.md) goes through the whole setup step by step, with the configuration of a project and of your application. This section describes the parts.
+
 It creates the file `gate.db` in the current directory and listens on `http://localhost:4680`, for this machine only. The first start prints a link. Open it and choose a name and a password for the first administrator. There is no default password.
 
 ```steps From an empty server to a rollout
