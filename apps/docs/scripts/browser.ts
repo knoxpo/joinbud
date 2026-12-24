@@ -235,6 +235,10 @@ try {
     await page.goto(`http://127.0.0.1:${address.port}/docs/gate/authority`);
     const authority = page.locator('[data-demo="gate-authority"]');
     await authority.getByText('reason: tenant', { exact: true }).waitFor();
+    // Every Gate guide has an icon in the sidebar, set in src/icons.tsx.
+    const guides = sidebar.locator('a[href^="/docs/gate"]');
+    assert.ok((await guides.count()) > 30);
+    assert.deepEqual(await guides.filter({ hasNot: page.locator('svg') }).allTextContents(), []);
     await authority.getByRole('group', { name: 'Project enforces' }).getByText('modern').click();
     await authority.getByText('reason: enforced', { exact: true }).waitFor();
     await authority.getByRole('switch', { name: 'Kill switch' }).click();
