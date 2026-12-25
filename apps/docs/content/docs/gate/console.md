@@ -1,6 +1,6 @@
 # The console
 
-`joinbud gate serve` has a web console. This page goes through what you do in it from day to day. [Self-hosting](self-hosting.md#the-joinbud-gate-server) shows how to start the server, connect an application and give people roles.
+`joinbud gate serve` has a web console. This page goes through what you do in it from day to day. [Set up the admin server](setup.md) shows how to start the server, configure a project and connect an application.
 
 ```layers Where to find what
 # Project | What all environments share

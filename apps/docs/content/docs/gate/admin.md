@@ -8,7 +8,7 @@ The client needs no React. The console needs React 19. The code on this page is 
 
 **The server decides what a caller may do.** Neither the client nor the console protects anything. Whoever can open the page can also send the requests by hand, so authentication and permissions belong in the [handler](http.md) and the [control plane](control-plane.md).
 
-To manage features without building anything, use the console of [the JoinBud Gate server](self-hosting.md#the-joinbud-gate-server). It edits rules in forms and is a different program from the console on this page. The client below works with that server as well.
+To manage features without building anything, use the console of [the JoinBud Gate server](setup.md). It edits rules in forms and is a different program from the console on this page. The client below works with that server as well.
 
 ## Create a client
 

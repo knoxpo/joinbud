@@ -84,6 +84,7 @@ Everything except the engine is optional.
 - [Quick start](quick-start.md): two features, from definition to a targeted rollout.
 - [How it works](how-it-works.md): the order in which a decision is made.
 - [Installation](installation.md): packages and requirements.
+- [Set up the admin server](setup.md): start the server, configure a project and connect your application.
 - [Self-hosting](self-hosting.md): from a file to a server with a web console.
 - [Comparison](compared.md): next to LaunchDarkly, Unleash, Flagsmith and GrowthBook, and what it lacks.
 - [Agent guide](agents.md): the rules in short, written for coding agents.

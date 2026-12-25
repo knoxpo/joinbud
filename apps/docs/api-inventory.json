@@ -4143,6 +4143,7 @@
       "/docs/examples/gate-react",
       "/docs/examples/gate-router",
       "/docs/examples/gate-self-hosting",
+      "/docs/examples/gate-setup",
       "/docs/examples/gate-svelte",
       "/docs/examples/gate-targeting",
       "/docs/examples/gate-tenants",
@@ -4191,7 +4192,8 @@
     "examples": [
       "/docs/examples/gate-http",
       "/docs/examples/gate-providers",
-      "/docs/examples/gate-self-hosting"
+      "/docs/examples/gate-self-hosting",
+      "/docs/examples/gate-setup"
     ]
   },
   {
@@ -5005,6 +5007,7 @@
       "/docs/examples/gate-react",
       "/docs/examples/gate-router",
       "/docs/examples/gate-self-hosting",
+      "/docs/examples/gate-setup",
       "/docs/examples/gate-svelte",
       "/docs/examples/gate-targeting",
       "/docs/examples/gate-tenants",
@@ -6065,6 +6068,7 @@
       "/docs/examples/gate-react",
       "/docs/examples/gate-router",
       "/docs/examples/gate-self-hosting",
+      "/docs/examples/gate-setup",
       "/docs/examples/gate-svelte",
       "/docs/examples/gate-targeting",
       "/docs/examples/gate-tenants",
@@ -9807,7 +9811,8 @@
     "examples": [
       "/docs/examples/gate-http",
       "/docs/examples/gate-providers",
-      "/docs/examples/gate-self-hosting"
+      "/docs/examples/gate-self-hosting",
+      "/docs/examples/gate-setup"
     ]
   },
   {

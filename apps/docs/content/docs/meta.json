@@ -115,6 +115,7 @@
           "pages": [
             "gate/providers",
             "gate/server",
+            "gate/setup",
             "gate/self-hosting",
             "gate/console",
             "gate/segments",
