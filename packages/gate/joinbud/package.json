@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/gate-joinbud",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "JoinBud Router guards and DI providers driven by @joinbud/gate.",
   "license": "MIT OR Apache-2.0",
   "repository": {

@@ -1,5 +1,5 @@
 import { createInjector, onActivate, onDispose, service } from '@joinbud/di';
-import { Component, type ReactNode, StrictMode, Suspense, use } from 'react';
+import { Component, type ReactNode, StrictMode, Suspense, use, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterLink, RouterOutlet, RouterProvider, useRoute } from '../../../react/dist/router.js';
 import {
@@ -70,6 +70,14 @@ function Slow() {
   return <h1>Slow {use(slowData)}</h1>;
 }
 
+/** Leaves before React runs passive effects, like a fast click on the first view. */
+function Hop() {
+  useLayoutEffect(() => {
+    void navigation.navigate('/');
+  }, []);
+  return <h1>Hop</h1>;
+}
+
 /** Hrefs for a document with a nested named-outlet inspector (1.R0 tuples). */
 const doc: OwnerTrail = [[null, 'doc']];
 const summary: OwnerTrail = [...doc, ['inspector', 'inspector.summary']];
@@ -116,6 +124,7 @@ function Notes() {
 
 const routes = defineRoutes([
   { id: 'home', path: '', component: Home, resolve: { title: () => 'Home' } },
+  { id: 'hop', path: 'hop', component: Hop },
   { id: 'long', path: 'long', component: Long, resolve: { title: () => 'Long page' } },
   {
     id: 'item',

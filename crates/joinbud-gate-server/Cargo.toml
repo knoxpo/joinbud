@@ -1,6 +1,6 @@
 [package]
 name = "joinbud-gate-server"
-version = "0.4.0"
+version = "0.4.1"
 edition.workspace = true
 publish.workspace = true
 description = "Self-hosted JoinBud Gate: the control plane on SQLite, with sign-in and a web console."

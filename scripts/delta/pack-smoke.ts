@@ -17,8 +17,6 @@ const run = (cwd: string, ...command: string[]) => {
   assert.equal(result.exitCode, 0, `${command.join(' ')} failed in ${cwd}:\n${out}`);
   return out;
 };
-const versionOf = (dir: string) =>
-  JSON.parse(readFileSync(join(root, 'packages', dir, 'package.json'), 'utf8'));
 
 // 1. Pack.
 const tarballs: Record<string, string> = {};
@@ -55,13 +53,9 @@ for (const dir of PACKAGES) {
     `${dir}: workspace: ranges are resolved`,
   );
   assert.equal(manifest.dependencies, undefined, `${dir}: no runtime dependencies`);
+  assert(!manifest.private, `${dir}: published with the framework (ADR-33 §5)`);
   tarballs[manifest.name] = tarball;
 }
-assert.equal(
-  versionOf('delta').private,
-  true,
-  'still private: publishing is the owner decision (ADR-33)',
-);
 
 // 2. A fresh consumer project.
 const app = join(scratch, 'consumer');
@@ -151,7 +145,8 @@ for (const moduleResolution of ['bundler', 'nodenext']) {
   const module = moduleResolution === 'bundler' ? 'esnext' : 'nodenext';
   run(
     app,
-    'bunx',
+    'bun',
+    'x',
     'tsc',
     '--noEmit',
     '--strict',
@@ -173,7 +168,8 @@ for (const moduleResolution of ['bundler', 'nodenext']) {
 // 3. Run it in Node from compiled JavaScript.
 run(
   app,
-  'bunx',
+  'bun',
+  'x',
   'tsc',
   '--strict',
   '--skipLibCheck',

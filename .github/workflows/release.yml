@@ -85,7 +85,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Install the pinned Rust toolchain
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Pack and verify the headless server packages
         run: |
@@ -106,6 +106,8 @@ jobs:
       - name: Add the WASI target for the Zed component
         run: rustup target add wasm32-wasip2
       - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build the decorators package the VS Code extension bundles
+        run: bun run --cwd packages/decorators build
       - name: Package the VS Code extension and the Zed component
         run: bun scripts/release.ts editors
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

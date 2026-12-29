@@ -205,9 +205,11 @@ try {
     const shown = new Set<string>();
     await Promise.all(
       Array.from({ length: 4 }, async () => {
-        const small = await browser.newPage({ viewport: { width: 375, height: 812 } });
-        small.on('pageerror', (error) => errors.push(`${small.url()}: ${error.message}`));
         for (let next = illustrated.pop(); next; next = illustrated.pop()) {
+          // A fresh tab per page: each load parses all of reference.json, and in a reused tab the
+          // discarded copies grew to more than 1 GB before Chrome collected them.
+          const small = await browser.newPage({ viewport: { width: 375, height: 812 } });
+          small.on('pageerror', (error) => errors.push(`${small.url()}: ${error.message}`));
           await small.goto(`http://127.0.0.1:${address.port}${next.url}`);
           await small.locator('.jb-figure').first().waitFor();
           await small.waitForFunction(
@@ -223,8 +225,8 @@ try {
             .locator('[data-demo]')
             .evaluateAll((figures) => figures.map((figure) => figure.getAttribute('data-demo'))))
             if (name) shown.add(name);
+          await small.close();
         }
-        await small.close();
       }),
     );
     const demos = readdirSync(join(docsDir, 'src/demos'))

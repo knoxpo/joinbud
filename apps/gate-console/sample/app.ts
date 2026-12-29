@@ -31,7 +31,8 @@ const connection = connect(
         signal: AbortSignal.timeout(5_000),
       }),
   }),
-  { pollMs: 500 },
+  // The server answers 404 until something is published, so a long backoff would delay revision 1.
+  { pollMs: 500, maxRetryMs: 1_000 },
 );
 
 const customers = Array.from({ length: 50 }, (_, i) => `customer-${i + 1}`);

@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/decorators",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Decorators on plain functions, for any TypeScript project.",
   "license": "MIT OR Apache-2.0",
   "repository": {
@@ -63,11 +63,11 @@
     "provenance": true
   },
   "optionalDependencies": {
-    "@joinbud/decorators-darwin-arm64": "0.4.0",
-    "@joinbud/decorators-darwin-x64": "0.4.0",
-    "@joinbud/decorators-linux-arm64-gnu": "0.4.0",
-    "@joinbud/decorators-linux-x64-gnu": "0.4.0",
-    "@joinbud/decorators-win32-x64": "0.4.0"
+    "@joinbud/decorators-darwin-arm64": "0.4.1",
+    "@joinbud/decorators-darwin-x64": "0.4.1",
+    "@joinbud/decorators-linux-arm64-gnu": "0.4.1",
+    "@joinbud/decorators-linux-x64-gnu": "0.4.1",
+    "@joinbud/decorators-win32-x64": "0.4.1"
   },
   "bin": {
     "joinbud-decorators": "./dist/cli.js"

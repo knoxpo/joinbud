@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/gate-angular",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Angular bindings for @joinbud/gate: decisions as Angular signals.",
   "license": "MIT OR Apache-2.0",
   "repository": {

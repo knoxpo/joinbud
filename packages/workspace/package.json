@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/workspace",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Workspaces, panes and tabs for desktop-style apps, with React bindings and a replaceable default UI.",
   "license": "MIT OR Apache-2.0",
   "repository": {
