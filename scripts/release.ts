@@ -182,6 +182,8 @@ function setVersion(version: string) {
       root,
       nativeEnvironment,
     );
+  // bun.lock records the pinned platform packages, and CI installs with --frozen-lockfile.
+  run([process.execPath, 'install', '--lockfile-only', '--ignore-scripts']);
   assert.equal(releaseVersion(), version);
   console.log(`All manifests now at ${version}. Review the diff, then commit and tag v${version}.`);
 }
