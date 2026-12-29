@@ -13,7 +13,7 @@ const content = join(docsDir, 'content');
 const packages = join(root, 'packages');
 const examples = join(docsDir, 'examples');
 
-/** Under `vite` dev, regenerate reference.json when a guide or a package's TSDoc changes, rebuild
+/** Under `vite` dev, regenerate the site's data when a guide or a package's TSDoc changes, rebuild
  * the edited package's declarations first, then reload open pages. Builds never use this. */
 export function liveReference(): Plugin {
   return {

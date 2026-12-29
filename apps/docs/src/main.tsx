@@ -33,6 +33,8 @@ import {
   type CSSProperties,
   type MouseEvent,
   StrictMode,
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -41,17 +43,26 @@ import { createRoot } from 'react-dom/client';
 import {
   createBrowserRouter,
   Link,
+  type LoaderFunctionArgs,
   Route,
   RouterProvider,
   Routes,
   ScrollRestoration,
+  useLoaderData,
   useLocation,
   useNavigate,
 } from 'react-router';
 import { Illustration } from './blocks';
+import { base, load, loadPage } from './data';
 import { Home } from './home';
 import { animateMarks, IconTile, iconNamed, JoinbudMark, moduleAt, withIcons } from './icons';
-import { type Block, markdownPath, type ReferencePage, type SyntaxToken } from './model';
+import {
+  type Block,
+  markdownPath,
+  type PageEntry,
+  type ReferencePage,
+  type SyntaxToken,
+} from './model';
 import { Playground } from './playground';
 import { restoreSearch } from './search';
 import {
@@ -64,9 +75,9 @@ import {
 } from './site';
 import './style.css';
 
-interface ReferenceData {
-  pages: ReferencePage[];
-  search: Record<string, string>;
+/** `pages.json`: everything but the pages' content and the search index. */
+interface SiteIndex {
+  pages: PageEntry[];
   tree: PageTree.Root;
   /** The released version every package shares. */
   version: string;
@@ -77,8 +88,6 @@ interface ReferenceData {
 /** The modules of the Docs section, picked from the menu at the top of the sidebar. */
 const docsModules = new Set(['Framework', 'CLI', 'Native', 'Delta', 'Gate', 'Plugins']);
 
-/** Deployment base path, for example `/joinbud/` on GitHub Pages. */
-const base = import.meta.env.BASE_URL;
 const repository = 'https://github.com/knoxpo/joinbud';
 
 /** Prefix root-relative links in build-rendered HTML when the site is served below a base path. */
@@ -93,7 +102,7 @@ function Code({
 }: {
   tokens: SyntaxToken[];
   page: ReferencePage;
-  pages: ReferencePage[];
+  pages: PageEntry[];
 }) {
   let offset = 0;
   // One `.line` per source line, like build-highlighted guide code, so both share one layout.
@@ -158,7 +167,7 @@ function ExampleTabs({
 }: {
   tabs: NonNullable<ReferencePage['tabs']>;
   page: ReferencePage;
-  pages: ReferencePage[];
+  pages: PageEntry[];
 }) {
   return (
     <CodeBlockTabs {...frameworkTabs} defaultValue={tabs[0].label}>
@@ -418,7 +427,7 @@ function NamedTable({
   );
 }
 
-function ApiBody({ page, pages }: { page: ReferencePage; pages: ReferencePage[] }) {
+function ApiBody({ page, pages }: { page: ReferencePage; pages: PageEntry[] }) {
   const property = (name: string) => page.properties?.find((prop) => prop.name === name);
   return (
     <>
@@ -575,7 +584,7 @@ function docsFooter(version: string) {
   };
 }
 
-function Article({ page, data }: { page: ReferencePage; data: ReferenceData }) {
+function Article({ page, data }: { page: ReferencePage; data: SiteIndex }) {
   const { pages, version } = data;
   const onClick = useInternalLinks();
   return (
@@ -602,6 +611,25 @@ function Article({ page, data }: { page: ReferencePage; data: ReferenceData }) {
   );
 }
 
+/** A page that exists but did not arrive, for example one never opened before going offline. */
+function NotLoaded({ title, version }: { title: string; version: string }) {
+  return (
+    <DocsPage footer={docsFooter(version)}>
+      <DocsTitle>{title}</DocsTitle>
+      <DocsDescription>
+        This page could not be loaded. Check your connection, then try again.
+      </DocsDescription>
+      <button
+        type="button"
+        className={buttonVariants({ color: 'secondary', size: 'sm', className: 'self-start' })}
+        onClick={() => location.reload()}
+      >
+        Try again
+      </button>
+    </DocsPage>
+  );
+}
+
 function NotFound({ version }: { version: string }) {
   return (
     <DocsPage footer={docsFooter(version)}>
@@ -613,20 +641,42 @@ function NotFound({ version }: { version: string }) {
   );
 }
 
-function Search({ data, ...props }: SharedProps & { data: ReferenceData }) {
-  const index = useMemo(() => restoreSearch(data.search), [data]);
-  const search = useSearch((query) =>
-    index.search(query.trim(), { limit: 20 }).map((id) => {
-      const page = data.pages[Number(id)];
-      return {
-        id: page.url,
-        url: page.url,
-        type: 'page' as const,
-        content: page.title,
-        breadcrumbs: [page.section],
-      };
-    }),
+type SearchIndex = (query: string) => string[];
+let searchIndex: Promise<SearchIndex> | undefined;
+
+/** The search index, loaded once, when the dialog first opens. A failed load is tried again. */
+function loadSearch() {
+  searchIndex ??= load<{ urls: string[]; index: Record<string, string> }>('search.json').then(
+    ({ urls, index }) => {
+      const restored = restoreSearch(index);
+      return (query) => restored.search(query, { limit: 20 }).map((id) => urls[Number(id)]);
+    },
   );
+  searchIndex.catch(() => {
+    searchIndex = undefined;
+  });
+  return searchIndex;
+}
+
+function Search({ pages, ...props }: SharedProps & { pages: PageEntry[] }) {
+  // The dialog is mounted while it is closed.
+  const { open } = props;
+  useEffect(() => {
+    if (open) loadSearch().catch(() => {});
+  }, [open]);
+  const run = useCallback(
+    async (query: string) => {
+      const find = await loadSearch();
+      return find(query.trim()).flatMap((url) => {
+        const page = pages.find((entry) => entry.url === url);
+        if (!page) return [];
+        const { title: content, section } = page;
+        return { id: url, url, type: 'page' as const, content, breadcrumbs: [section] };
+      });
+    },
+    [pages],
+  );
+  const search = useSearch(run);
   return (
     <SearchDialog {...search} {...props}>
       <SearchDialogOverlay />
@@ -636,15 +686,21 @@ function Search({ data, ...props }: SharedProps & { data: ReferenceData }) {
           <SearchDialogInput aria-label="Search documentation" />
           <SearchDialogClose />
         </SearchDialogHeader>
-        <SearchDialogList Empty={() => <p className="p-4 text-sm">No matching pages.</p>} />
+        <SearchDialogList
+          Empty={() => (
+            <p className="p-4 text-sm">
+              {search.error ? 'Search could not be loaded.' : 'No matching pages.'}
+            </p>
+          )}
+        />
       </SearchDialogContent>
     </SearchDialog>
   );
 }
 
-function Documentation({ data }: { data: ReferenceData }) {
+function Documentation({ data, page }: { data: SiteIndex; page: ReferencePage | null }) {
   const { pathname } = useLocation();
-  const page = data.pages.find((entry) => entry.url === pathname.replace(/\/$/, ''));
+  const entry = data.pages.find(({ url }) => url === pathname.replace(/\/$/, ''));
   const tree = useMemo(() => withIcons(data.tree), [data.tree]);
   const module = moduleAt(data.tree, pathname);
   useLayoutEffect(() => {
@@ -691,6 +747,8 @@ function Documentation({ data }: { data: ReferenceData }) {
     >
       {page ? (
         <Article key={page.url} page={page} data={data} />
+      ) : entry ? (
+        <NotLoaded title={entry.title} version={data.version} />
       ) : (
         <NotFound version={data.version} />
       )}
@@ -698,9 +756,10 @@ function Documentation({ data }: { data: ReferenceData }) {
   );
 }
 
-function App({ data }: { data: ReferenceData }) {
+function App({ data }: { data: SiteIndex }) {
+  const page = useLoaderData<ReferencePage | null>();
   const SearchDialogWithData = useMemo(
-    () => (props: SharedProps) => <Search {...props} data={data} />,
+    () => (props: SharedProps) => <Search {...props} pages={data.pages} />,
     [data],
   );
   return (
@@ -710,31 +769,43 @@ function App({ data }: { data: ReferenceData }) {
       <ScrollRestoration />
       <Routes>
         <Route path="/" element={<Home pages={data.pages} version={data.version} />} />
-        <Route path="*" element={<Documentation data={data} />} />
+        <Route path="*" element={<Documentation data={data} page={page} />} />
       </Routes>
     </RootProvider>
   );
 }
 
 // Installable and readable offline. Only built sites register it, so the dev server never
-// serves stale modules from a cache.
-if (import.meta.env.PROD && 'serviceWorker' in navigator)
+// serves stale modules from a cache. In a browser tab the pages a reader opened stay readable;
+// the installed app saves every page.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const saveAll = () =>
+    navigator.serviceWorker.ready.then(({ active }) => active?.postMessage('save-all'));
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {});
+    if (matchMedia('(display-mode: standalone)').matches) void saveAll();
   });
+  window.addEventListener('appinstalled', () => void saveAll());
+}
 
 animateMarks();
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing documentation root');
 const root = createRoot(container);
 try {
-  const response = await fetch(`${base}reference.json`);
-  if (!response.ok) throw new Error(`Could not load documentation (HTTP ${response.status})`);
-  const data: ReferenceData = await response.json();
+  const data = await load<SiteIndex>('pages.json');
+  // The router waits for a page's content before it shows the page, so the previous page stays
+  // until then and Back finds a full-height page to restore the scroll position on.
+  const loader = ({ params }: LoaderFunctionArgs) => {
+    const url = `/${params['*'] ?? ''}`.replace(/\/$/, '');
+    // Without content, Documentation says whether the page is missing or could not be loaded.
+    return data.pages.some((entry) => entry.url === url) ? loadPage(url).catch(() => null) : null;
+  };
   // Fumadocs' React Router provider revalidates through the data router APIs.
-  const router = createBrowserRouter([{ path: '*', element: <App data={data} /> }], {
-    basename: base.replace(/\/$/, ''),
-  });
+  const router = createBrowserRouter(
+    [{ path: '*', loader, element: <App data={data} />, hydrateFallbackElement: <></> }],
+    { basename: base.replace(/\/$/, '') },
+  );
   root.render(
     <StrictMode>
       <RouterProvider router={router} />

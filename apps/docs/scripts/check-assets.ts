@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ReferencePage } from '../src/model';
+import { type PageEntry, pageFile, type ReferencePage } from '../src/model';
 import { restoreSearch } from '../src/search';
 import { galleryAdditions, galleryCount } from './figures';
 import { fileLimit, publicSite, site } from './llms';
@@ -30,7 +30,6 @@ async function verify() {
   }
   const published = JSON.parse(await readFile(join(dist, 'reference.json'), 'utf8')) as {
     pages: ReferencePage[];
-    search: Record<string, string>;
   };
   assert.ok(
     published.pages
@@ -83,7 +82,16 @@ async function verify() {
         (await Bun.file(join(dist, link.slice(publicSite.length).split('#')[0])).exists()),
       `AGENTS.md links to ${link}`,
     );
-  const index = restoreSearch(published.search);
+  // The site loads a small index, then only the page it shows.
+  const { pages: entries }: { pages: PageEntry[] } = JSON.parse(await text('pages.json'));
+  assert.deepEqual(
+    entries.map((entry) => entry.url),
+    published.pages.map((page) => page.url),
+  );
+  assert.ok((await text('pages.json')).length < 1_000_000, 'pages.json carries page content');
+  for (const page of published.pages)
+    assert.equal(JSON.parse(await text(pageFile(page.url))).url, page.url);
+  const index = restoreSearch(JSON.parse(await text('search.json')).index);
   assert.ok(index.search('signal').some((id) => published.pages[Number(id)].title === 'signal'));
   assert.equal(index.search('thereisnosuchsymbol').length, 0);
   assert.ok(
