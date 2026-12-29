@@ -4,7 +4,13 @@ Every Joinbud package, the CLI and the editor extensions share one version. Join
 
 ## Unreleased
 
+## 0.4.1
+
+Released 30 December 2026.
+
 ### Breaking changes
+
+- This patch release contains breaking changes. A range such as `^0.4.0` installs it: to stay on the earlier behaviour, pin every Joinbud package to exactly `0.4.0`.
 
 - The framework runs on `@joinbud/delta`. `@joinbud/signals` is no longer published: import `signal`, `computed`, `effect`, `batch` and `createReactiveScope` from `@joinbud/delta`. A destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope (`scope.run`).
 

@@ -277,7 +277,7 @@
     },
     "editors/vscode": {
       "name": "joinbud-editor",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/decorators": "workspace:*",
         "vscode-languageclient": "12.0.0",
@@ -285,7 +285,7 @@
     },
     "packages/bun": {
       "name": "@joinbud/bun",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "bin": {
         "joinbud-bun": "./dist/cli.js",
       },
@@ -296,11 +296,11 @@
     },
     "packages/compiler": {
       "name": "@joinbud/compiler",
-      "version": "0.4.0",
+      "version": "0.4.1",
     },
     "packages/compute": {
       "name": "@joinbud/compute",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/delta": "workspace:*",
         "@joinbud/resource": "workspace:*",
@@ -308,25 +308,25 @@
     },
     "packages/decorators": {
       "name": "@joinbud/decorators",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "bin": {
         "joinbud-decorators": "./dist/cli.js",
       },
       "optionalDependencies": {
-        "@joinbud/decorators-darwin-arm64": "0.4.0",
-        "@joinbud/decorators-darwin-x64": "0.4.0",
-        "@joinbud/decorators-linux-arm64-gnu": "0.4.0",
-        "@joinbud/decorators-linux-x64-gnu": "0.4.0",
-        "@joinbud/decorators-win32-x64": "0.4.0",
+        "@joinbud/decorators-darwin-arm64": "0.4.1",
+        "@joinbud/decorators-darwin-x64": "0.4.1",
+        "@joinbud/decorators-linux-arm64-gnu": "0.4.1",
+        "@joinbud/decorators-linux-x64-gnu": "0.4.1",
+        "@joinbud/decorators-win32-x64": "0.4.1",
       },
     },
     "packages/delta": {
       "name": "@joinbud/delta",
-      "version": "0.4.0",
+      "version": "0.4.1",
     },
     "packages/delta-angular": {
       "name": "@joinbud/delta-angular",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@angular/common": "22.3.4",
         "@angular/compiler": "22.3.4",
@@ -344,7 +344,7 @@
     },
     "packages/delta-preact": {
       "name": "@joinbud/delta-preact",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/delta": "workspace:*",
         "preact": "11.3.0",
@@ -357,7 +357,7 @@
     },
     "packages/delta-react": {
       "name": "@joinbud/delta-react",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/delta": "workspace:*",
         "@types/react": "19.3.3",
@@ -373,7 +373,7 @@
     },
     "packages/delta-vue": {
       "name": "@joinbud/delta-vue",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/delta": "workspace:*",
         "vue": "3.5.48",
@@ -385,14 +385,14 @@
     },
     "packages/devtools": {
       "name": "@joinbud/devtools",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
     },
     "packages/di": {
       "name": "@joinbud/di",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/decorators": "workspace:*",
         "@joinbud/delta": "workspace:*",
@@ -400,7 +400,7 @@
     },
     "packages/forms": {
       "name": "@joinbud/forms",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/delta": "workspace:*",
         "@standard-schema/spec": "1.1.0",
@@ -421,7 +421,7 @@
     },
     "packages/gate/admin": {
       "name": "@joinbud/gate-admin",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/gate": "workspace:*",
         "@joinbud/gate-server": "workspace:*",
@@ -443,7 +443,7 @@
     },
     "packages/gate/angular": {
       "name": "@joinbud/gate-angular",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@angular/common": "22.3.4",
         "@angular/compiler": "22.3.4",
@@ -461,11 +461,11 @@
     },
     "packages/gate/core": {
       "name": "@joinbud/gate",
-      "version": "0.4.0",
+      "version": "0.4.1",
     },
     "packages/gate/delta": {
       "name": "@joinbud/gate-delta",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/delta": "workspace:*",
         "@joinbud/gate": "workspace:*",
@@ -477,7 +477,7 @@
     },
     "packages/gate/joinbud": {
       "name": "@joinbud/gate-joinbud",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/di": "workspace:*",
         "@joinbud/gate": "workspace:*",
@@ -494,7 +494,7 @@
     },
     "packages/gate/openfeature": {
       "name": "@joinbud/gate-openfeature",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/gate": "workspace:*",
         "@openfeature/core": "1.12.0",
@@ -514,7 +514,7 @@
     },
     "packages/gate/react": {
       "name": "@joinbud/gate-react",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/gate": "workspace:*",
         "@joinbud/gate-server": "workspace:*",
@@ -531,14 +531,14 @@
     },
     "packages/gate/server": {
       "name": "@joinbud/gate-server",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/gate": "workspace:*",
       },
     },
     "packages/gate/svelte": {
       "name": "@joinbud/gate-svelte",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/gate": "workspace:*",
         "svelte": "5.63.0",
@@ -549,7 +549,7 @@
     },
     "packages/gate/vue": {
       "name": "@joinbud/gate-vue",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@joinbud/gate": "workspace:*",
         "vue": "3.5.48",
@@ -561,11 +561,11 @@
     },
     "packages/http": {
       "name": "@joinbud/http",
-      "version": "0.4.0",
+      "version": "0.4.1",
     },
     "packages/interop": {
       "name": "@joinbud/interop",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/delta": "workspace:*",
       },
@@ -581,7 +581,7 @@
     },
     "packages/native": {
       "name": "@joinbud/native",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "bin": {
         "joinbud-native": "./dist/cli.js",
       },
@@ -603,18 +603,18 @@
     },
     "packages/native-api": {
       "name": "@joinbud/native-api",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@standard-schema/spec": "1.1.0",
       },
     },
     "packages/native-compat": {
       "name": "@joinbud/native-compat",
-      "version": "0.4.0",
+      "version": "0.4.1",
     },
     "packages/native-joinbud": {
       "name": "@joinbud/native-joinbud",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@types/react": "19.3.3",
       },
@@ -627,7 +627,7 @@
     },
     "packages/native-react": {
       "name": "@joinbud/native-react",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/native-types": "workspace:*",
         "react-reconciler": "0.34.0",
@@ -642,7 +642,7 @@
     },
     "packages/native-server": {
       "name": "@joinbud/native-server",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "bin": {
         "joinbud-native-server": "./dist/cli.js",
       },
@@ -653,7 +653,7 @@
     },
     "packages/native-types": {
       "name": "@joinbud/native-types",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "peerDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -663,7 +663,7 @@
     },
     "packages/native-vite": {
       "name": "@joinbud/native-vite",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "bin": {
         "joinbud-native-vite": "./dist/cli.js",
       },
@@ -674,7 +674,7 @@
     },
     "packages/react": {
       "name": "@joinbud/react",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/delta": "workspace:*",
         "@joinbud/di": "workspace:*",
@@ -694,7 +694,7 @@
     },
     "packages/resource": {
       "name": "@joinbud/resource",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/decorators": "workspace:*",
         "@joinbud/delta": "workspace:*",
@@ -702,7 +702,7 @@
     },
     "packages/router": {
       "name": "@joinbud/router",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/decorators": "workspace:*",
         "@joinbud/di": "workspace:*",
@@ -714,7 +714,7 @@
     },
     "packages/ssr": {
       "name": "@joinbud/ssr",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/di": "workspace:*",
       },
@@ -730,7 +730,7 @@
     },
     "packages/store": {
       "name": "@joinbud/store",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/delta": "workspace:*",
       },
@@ -754,7 +754,7 @@
     },
     "packages/vite": {
       "name": "@joinbud/vite",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@joinbud/compiler": "workspace:*",
         "@joinbud/decorators": "workspace:*",
@@ -766,7 +766,7 @@
     },
     "packages/workspace": {
       "name": "@joinbud/workspace",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",

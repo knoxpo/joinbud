@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "delta-analysis"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
@@ -806,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "joinbud-analysis"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "joinbud-decorators",
  "oxc_allocator",
@@ -824,7 +824,7 @@ dependencies = [
 
 [[package]]
 name = "joinbud-cli"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "cliclack",
  "console",
@@ -840,7 +840,7 @@ dependencies = [
 
 [[package]]
 name = "joinbud-compiler"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "joinbud-analysis",
  "serde",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "joinbud-decorators"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "joinbud-decorators-napi"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "joinbud-decorators",
  "napi",
@@ -871,21 +871,21 @@ dependencies = [
 
 [[package]]
 name = "joinbud-delta"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "joinbud-gate"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "joinbud-gate-server"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "argon2",
  "axum",

@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/gate-server",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Server side of @joinbud/gate: projections for hydration, and an optional control plane.",
   "license": "MIT OR Apache-2.0",
   "repository": {

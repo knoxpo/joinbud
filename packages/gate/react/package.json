@@ -1,6 +1,6 @@
 {
   "name": "@joinbud/gate-react",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "React bindings for @joinbud/gate: components follow feature decisions.",
   "license": "MIT OR Apache-2.0",
   "repository": {
