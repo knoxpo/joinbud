@@ -103,7 +103,7 @@ interface RenderContext {
   frames: readonly ActiveRoute[];
   /** Committed path and query without a fragment, for current-page links. */
   page?: string;
-  retain(key: string): () => void;
+  retain(key: string): (() => void) | undefined;
   navigate(
     href: string,
   ): Promise<{ readonly status: NavigationResult<readonly RouteDefinition[]>['status'] }>;
@@ -207,7 +207,18 @@ export function RouterProvider<Routes extends readonly RouteDefinition[]>(
       frames,
       outlets: placements(frames),
       page: snapshot && serializeRouteUrl({ ...snapshot.plan.url, fragment: null }),
-      retain: (key) => navigation.retain(key, snapshot),
+      retain: (key) => {
+        try {
+          return navigation.retain(key, snapshot);
+        } catch (error) {
+          // Effects run after the commit. A navigation in between retires the owner, and React is
+          // about to remove the view, so there is nothing to hold.
+          const left = navigation.current() !== snapshot;
+          if (left && (error as { code?: string }).code === 'inactive-route-owner')
+            return undefined;
+          throw error;
+        }
+      },
       navigate: (href) => navigation.navigate(href),
     }),
     [snapshot, navigation, frames],

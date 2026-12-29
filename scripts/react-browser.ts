@@ -227,6 +227,18 @@ async function routerFixture(browser: Browser) {
     assert.equal(slowLog.filter((e) => e === 'activate:slow').length, 0);
     assert.equal(slowLog.filter((e) => e === 'dispose:slow').length, 1);
 
+    // The first view, left before its passive effects run, has no owner to hold. That must not
+    // crash the application. Later views are safe: React runs their effects with the commit.
+    const hop = await context.newPage();
+    const hopErrors: string[] = [];
+    hop.on('pageerror', (e) => hopErrors.push(e.message));
+    await hop.goto(`${origin}/hop`);
+    await hop.waitForFunction(() => location.pathname === '/');
+    await hop.waitForTimeout(100);
+    assert.deepEqual(hopErrors, [], 'leaving the first view at once does not throw');
+    await hop.getByRole('heading', { name: 'Home' }).waitFor();
+    await hop.close();
+
     // A-75: a named-outlet inspector opens and closes by keyboard; focus moves into it and
     // returns to its opener.
     await link('Doc').click();

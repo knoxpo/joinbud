@@ -70,6 +70,7 @@ Released 30 December 2026.
 - New: `@joinbud/decorators` puts decorators on plain functions, such as `@cache() export async function load(id) {…}`, in any TypeScript project. `defineDecorator` defines one and `decoratorsOf` reads back what it recorded. Builds use its Vite and Bun plugins, or `joinbud({ decorators: true })`. `joinbud-decorators typecheck` runs the project's own `tsc`, TS 5 to 7, with errors reported on the authored lines. Editors work through a tsserver plugin, which the VS Code extension loads, and a language server proxy for TS 7. The lowering runs in Rust, through a native addon where one is published for the platform and WASM elsewhere. See [Decorators](docs/decorators.md).
 - New: `@injectable` and `serviceOf` in `@joinbud/di`, `@cache` and `clearCache` in `@joinbud/resource`, and `@path` and `pathOf` in `@joinbud/router`.
 - New: in the browser, `useInject` without an `InjectionProvider` uses one application root, so apps with only `providedIn: 'root'` services need no provider (`rootInjector()`). Server rendering still needs one. `withProviders(providers, Component)` gives a component its own injector.
+- Fixed: leaving the first route right after it appeared, before React had run its effects, could crash the application with `inactive-route-owner`.
 - Missing-provider errors say how to fix them and, in development, name the component that asked. `joinbud check` and the editor report `JB-DI-005` for an explicit service or token that is injected but never provided.
 
 ### Native
