@@ -37,6 +37,8 @@ try {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const loaded: string[] = [];
+    page.on('request', (request) => loaded.push(new URL(request.url()).pathname));
     await page.goto(`http://127.0.0.1:${address.port}/`);
     await page
       .getByRole('heading', { name: /One TypeScript stack\. Web and native\./, level: 1 })
@@ -206,8 +208,8 @@ try {
     await Promise.all(
       Array.from({ length: 4 }, async () => {
         for (let next = illustrated.pop(); next; next = illustrated.pop()) {
-          // A fresh tab per page: each load parses all of reference.json, and in a reused tab the
-          // discarded copies grew to more than 1 GB before Chrome collected them.
+          // A fresh tab per page: a reused tab keeps the memory of the pages before it until
+          // Chrome collects it.
           const small = await browser.newPage({ viewport: { width: 375, height: 812 } });
           small.on('pageerror', (error) => errors.push(`${small.url()}: ${error.message}`));
           await small.goto(`http://127.0.0.1:${address.port}${next.url}`);
@@ -294,6 +296,16 @@ try {
     await page.getByRole('tab', { name: 'React', exact: true }).click();
     await page.goto(`http://127.0.0.1:${address.port}/docs`);
     await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
+    // A direct load fetches the index and the content of that page, and nothing of the others.
+    const json = [...new Set(loaded.filter((path) => path.endsWith('.json')))];
+    assert.ok(!json.includes('/reference.json') && !json.includes('/search.json'), `${json}`);
+    loaded.length = 0;
+    await page.goto(`http://127.0.0.1:${address.port}/docs`);
+    await page.getByRole('heading', { name: 'Introduction', level: 1 }).waitFor();
+    assert.deepEqual([...new Set(loaded.filter((path) => path.endsWith('.json')))].sort(), [
+      '/pages.json',
+      '/pages/docs.json',
+    ]);
     const openSearch = async (query: string) => {
       await page
         .getByRole('button', { name: /search/i })
@@ -372,6 +384,43 @@ try {
       assert.ok(svg.ok());
       assert.match(await svg.text(), new RegExp(`<title[^>]*>${title}</title>`));
     }
+    // Offline, a page opened before is readable and any other says why it is not. The installed
+    // app saves everything, search included.
+    const reader = await browser.newContext();
+    const saved = await reader.newPage();
+    saved.on('pageerror', (error) => errors.push(`offline: ${error.message}`));
+    const open = (path: string) => saved.goto(`http://127.0.0.1:${address.port}${path}`);
+    const title = (name: string) => saved.getByRole('heading', { name, level: 1 }).waitFor();
+    await open('/docs/signals');
+    await title('Signals');
+    await saved.waitForFunction(() => navigator.serviceWorker.controller);
+    await saved.reload();
+    await title('Signals');
+    await reader.setOffline(true);
+    await saved.reload();
+    await title('Signals');
+    await saved.locator('#nd-page pre.shiki').first().waitFor();
+    await open('/docs/forms');
+    await saved.getByText('This page could not be loaded.').waitFor();
+    await reader.setOffline(false);
+    await saved.getByRole('button', { name: 'Try again' }).click();
+    await saved.locator('#nd-page pre.shiki').first().waitFor();
+    await saved.evaluate(async () => {
+      navigator.serviceWorker.controller?.postMessage('save-all');
+      while (!(await caches.match('/all-pages-saved')))
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    await reader.setOffline(true);
+    await open('/docs/api/delta/ReadonlySignal');
+    await title('ReadonlySignal');
+    await saved.getByRole('cell', { name: /Observe changed values/ }).waitFor();
+    await saved
+      .getByRole('button', { name: /search/i })
+      .first()
+      .click();
+    await saved.getByRole('dialog').getByRole('combobox').fill('router');
+    await saved.getByRole('dialog').getByRole('option').first().waitFor();
+    await reader.close();
     assert.deepEqual(errors, []);
     console.log(
       `Chrome ${browser.version()} passed the Fumadocs layout, header tabs, per-tab sidebars, signature lines, search dialog, direct reload, highlighting, copy, theme toggle and all 18 loaded architecture diagrams.`,

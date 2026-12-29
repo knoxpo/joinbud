@@ -61,6 +61,19 @@ export interface ReferencePage {
   }>;
 }
 
+/** What the site knows about every page before its content is loaded. */
+export type PageEntry = Pick<ReferencePage, 'url' | 'title' | 'section'> & {
+  /** Only on example pages, which other pages list with their summary. */
+  description?: string;
+};
+
+/**
+ * File with one page's content. Capitals are escaped: `Signal` and `signal` are two pages, but
+ * would be one file on a case-insensitive disk. The service worker embeds this function.
+ */
+export const pageFile = (url: string) =>
+  `pages${url.replace(/[A-Z_]/g, (letter) => `_${letter.toLowerCase()}`)}.json`;
+
 /** Token emitted by the JavaScript TypeScript grammar. */
 export interface SyntaxToken {
   /** Original code, including whitespace. */

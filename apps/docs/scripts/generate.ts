@@ -1,8 +1,8 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { Index } from 'flexsearch';
 import { loader, type StaticSource } from 'fumadocs-core/source';
-import type { ReferencePage } from '../src/model';
+import { type PageEntry, pageFile, type ReferencePage } from '../src/model';
 import { checkLinks } from './check-links';
 import { checkRuntimeExamples, checkSnapshot, inventory, inventorySnapshot } from './coverage';
 import { type GuideFile, guideFiles, guideMarkdown } from './guides';
@@ -749,10 +749,31 @@ await index.export((key, data) => {
 const output = join(docsDir, '.source');
 await mkdir(output, { recursive: true });
 const release = await releases();
-await writeFile(
-  join(output, 'reference.json'),
-  JSON.stringify({ pages, search, tree, ...release }),
-);
+const write = (path: string, data: unknown) => writeFile(join(output, path), JSON.stringify(data));
+// Everything in one file, for the build scripts and for the installed app, which saves it.
+await write('reference.json', { pages, search, tree, ...release });
+// What the site loads: this index first, one file per page shown, and search when it is opened.
+await write('pages.json', {
+  pages: pages.map(
+    ({ url, title, section, description }): PageEntry => ({
+      url,
+      title,
+      section,
+      ...(section === 'Examples' && { description }),
+    }),
+  ),
+  tree,
+  ...release,
+});
+await write('search.json', { urls: pages.map((page) => page.url), index: search });
+// The dev server is serving these files during a live refresh, so they are only replaced then.
+if (!process.argv.includes('--live'))
+  await rm(join(output, 'pages'), { recursive: true, force: true });
+for (const page of pages) {
+  const path = pageFile(page.url);
+  await mkdir(dirname(join(output, path)), { recursive: true });
+  await write(path, { ...page, searchText: undefined });
+}
 await writePwa(output, release.version);
 await writeLlms(
   pages,

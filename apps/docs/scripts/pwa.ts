@@ -1,5 +1,6 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pageFile } from '../src/model';
 import { root } from './program';
 
 /** Dark teal of the docs theme, for the install splash screen and the window title bar. */
@@ -50,15 +51,46 @@ export async function writePwa(output: string, version: string) {
 
 /**
  * Hashed build assets never change, so they are served from the cache first. Everything else
- * (pages, reference.json, figures, Markdown) comes from the network when it can and falls back
+ * (pages, their content, figures, Markdown) comes from the network when it can and falls back
  * to the last copy, and a page never visited falls back to the app shell, which routes it.
+ * The installed app asks for `save-all`: one download of reference.json, stored as the files the
+ * site loads, with the scripts and figures in offline.json, and repeated by each new version.
  */
 const serviceWorker = (cache: string) => `const CACHE = ${JSON.stringify(cache)};
-const SHELL = ['./', './reference.json', './manifest.webmanifest'];
+const SHELL = ['./', './pages.json', './manifest.webmanifest'];
+const SAVED = './all-pages-saved';
+const pageFile = ${pageFile};
+
+async function saveAll() {
+  const store = await caches.open(CACHE);
+  if (await store.match(SAVED)) return;
+  const [{ pages, search }, files] = await Promise.all(
+    ['./reference.json', './offline.json'].map(async (path) => {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error(path + ': HTTP ' + response.status);
+      return response.json();
+    }),
+  );
+  await store.addAll(files);
+  const put = (path, data) =>
+    store.put(path, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } }));
+  await put('./search.json', { urls: pages.map((page) => page.url), index: search });
+  for (const page of pages) await put('./' + pageFile(page.url), page);
+  await put(SAVED, true);
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((store) => store.addAll(SHELL)));
+  event.waitUntil(
+    (async () => {
+      await (await caches.open(CACHE)).addAll(SHELL);
+      if (await caches.match(SAVED)) await saveAll().catch(() => {});
+    })(),
+  );
   self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'save-all') event.waitUntil(saveAll());
 });
 
 self.addEventListener('activate', (event) => {
@@ -76,8 +108,11 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Static files never vary, and a copy saved by this worker has other headers than a page's request.
+const saved = (request) => caches.match(request, { ignoreVary: true });
+
 async function fromCache(request) {
-  const hit = await caches.match(request);
+  const hit = await saved(request);
   if (hit) return hit;
   const response = await fetch(request);
   if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
@@ -90,7 +125,7 @@ async function fromNetwork(request) {
     if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
     return response;
   } catch (error) {
-    const hit = await caches.match(request);
+    const hit = await saved(request);
     if (hit) return hit;
     if (request.mode === 'navigate') {
       const shell = await caches.match(new URL('./', self.registration.scope));

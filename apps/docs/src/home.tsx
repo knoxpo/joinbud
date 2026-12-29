@@ -4,9 +4,10 @@ import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Benchmark } from './bench';
+import { loadPage } from './data';
 import { iconNamed, JoinbudMark, PackageMark } from './icons';
 import { builtOn } from './logos';
-import type { ReferencePage, SyntaxToken } from './model';
+import type { PageEntry, SyntaxToken } from './model';
 import { Playground } from './playground';
 import { Copyright, company, siteLinks, VersionBadge } from './site';
 
@@ -1155,11 +1156,25 @@ function Tokens({ code }: { code: SyntaxToken[] }) {
   );
 }
 
-function BuiltIn({ pages }: { pages: ReferencePage[] }) {
+function BuiltIn({ pages }: { pages: PageEntry[] }) {
   const available = apis.filter(([, example]) => pages.some((page) => page.url === example));
   const [active, setActive] = useState<string | undefined>(available[0]?.[0]);
   const entry = available.find(([name]) => name === active) ?? available[0];
   const page = entry && pages.find((candidate) => candidate.url === entry[1]);
+  const url = page?.url;
+  const [code, setCode] = useState<SyntaxToken[]>([]);
+  // Only the listing on screen is loaded; the one before it stays until then.
+  useEffect(() => {
+    if (!url) return;
+    let current = true;
+    loadPage(url).then(
+      (loaded) => current && setCode(loaded.usage?.code ?? loaded.code),
+      () => current && setCode([]),
+    );
+    return () => {
+      current = false;
+    };
+  }, [url]);
   if (!entry || !page) return null;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
@@ -1202,7 +1217,7 @@ function BuiltIn({ pages }: { pages: ReferencePage[] }) {
           {entry[0]}.tsx
         </div>
         <pre className="shiki h-[26rem] overflow-auto py-4 pe-5 text-[13px] leading-6">
-          <Tokens code={page.usage?.code ?? page.code} />
+          <Tokens code={code} />
         </pre>
         <div className="flex items-center gap-2 border-t px-5 py-2.5 text-xs text-fd-muted-foreground">
           <span className="size-1.5 bg-fd-primary" />
@@ -1370,7 +1385,7 @@ function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactN
 // ---------------------------------------------------------------------------------------------
 // Page
 
-export function Home({ pages, version }: { pages: ReferencePage[]; version: string }) {
+export function Home({ pages, version }: { pages: PageEntry[]; version: string }) {
   const release = `/docs/changelog#${version.replaceAll('.', '')}`;
   return (
     <HomeLayout
