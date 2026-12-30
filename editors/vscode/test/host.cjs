@@ -162,15 +162,24 @@ async function verify() {
       hover.some((h) => h.contents.some((c) => c.value?.includes('invoices/:id'))),
       hover.flatMap((h) => h.contents.map((c) => c.value)).join(),
     );
-    const actions = await vscode.commands.executeCommand(
-      'vscode.executeCodeActionProvider',
-      uri,
-      new vscode.Range(id, id),
-      'refactor.rewrite',
-      20,
-    );
-    const action = actions.find((a) => a.title.includes('invoice-detail'));
-    assert(action?.edit, JSON.stringify(actions.map((a) => a.title)));
+    // VS Code cancels the request, or answers it with no actions, when any extension registers a
+    // code action provider meanwhile. TypeScript and Biome still may at this point, so ask again.
+    const action = await until(async () => {
+      const actions = await vscode.commands
+        .executeCommand(
+          'vscode.executeCodeActionProvider',
+          uri,
+          new vscode.Range(id, id),
+          'refactor.rewrite',
+          20,
+        )
+        .then(undefined, (error) => {
+          if (error.message !== 'Canceled') throw error;
+          return [];
+        });
+      return actions.find((a) => a.title.includes('invoice-detail'));
+    }, 'route rename action');
+    assert(action.edit);
     assert.equal(action.edit.get(uri).length, 2);
     assert(await vscode.workspace.applyEdit(action.edit));
     assert.equal(doc.getText(), before + source.replaceAll('invoice_detail', 'invoice-detail'));
