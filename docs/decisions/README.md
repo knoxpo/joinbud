@@ -56,6 +56,7 @@ Each record states context, the decision as implemented (with file paths), alter
 | [43](ADR-43-gate-rust-evaluator.md)                    | Feature evaluator for Rust                                            | Accepted                                |
 | [44](ADR-44-gate-server.md)                            | Self-hosted feature server                                            | Accepted                                |
 | [45](ADR-45-interactive-cli.md)                        | Interactive command line, features and monorepos                      | Accepted                                |
+| [46](ADR-46-delta-host-listeners.md)                   | Delta host listeners                                                  | Accepted                                |
 
 ## Changing a decision
 

@@ -239,6 +239,14 @@ impl<K: Key, T: Row> Clone for View<K, T> {
 pub struct Subscription {
     pub(crate) stop: Option<Box<dyn FnOnce()>>,
 }
+impl Subscription {
+    /// A subscription that runs `stop` once, when dropped.
+    pub fn new(stop: impl FnOnce() + 'static) -> Self {
+        Self {
+            stop: Some(Box::new(stop)),
+        }
+    }
+}
 impl Drop for Subscription {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {

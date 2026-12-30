@@ -54,7 +54,7 @@ The options:
 
 ### Lifecycle work
 
-`onActivate` is for work that is not an effect: a timer, a socket, an event listener. It starts on every activation, and the cleanup it returns runs on deactivation and on dispose. `onDispose` runs once, at the very end:
+`onActivate` is for work that is not an effect: a timer or a socket. For an event listener, use [`hostListener`](#host-events). It starts on every activation, and the cleanup it returns runs on deactivation and on dispose. `onDispose` runs once, at the very end:
 
 ::example delta-scopes#lifecycle
 
@@ -85,6 +85,27 @@ Like `effect`, `watch` returns a stop function (an "unwatch"), and its callback 
 | `watch`     | One value drives the side effect, and you need the previous value or untracked reads inside |
 | `subscribe` | Outside the graph and outside a scope: a logger or a non-reactive library                   |
 | `observe`   | You must also hear about failures: framework adapters                                       |
+
+## Host events
+
+[`hostListener(target, type, handler, options?)`](/docs/api/delta/hostListener) listens for an event of the host, such as a key press on the document, while the scope is active. It replaces `addEventListener` with its matching `removeEventListener`:
+
+::example delta-scopes#host
+
+The target is one of:
+
+- `'window'` or `'document'`, looked up on the running host when the listener attaches. On a server there is none and nothing attaches, so the call needs no guard.
+- An element, socket or anything else with `addEventListener`.
+- A function that returns a target or nothing. A signal is one: when its value changes, the listener moves to the new target.
+
+The handler's parameter is typed from the target: `keydown` on `'document'` gives a `KeyboardEvent`. For a name the target has no `on...` property for, such as `focusin`, annotate the parameter yourself.
+
+- The listener attaches when the scope's queue is flushed, on a microtask after activation, like an effect.
+- Signals read in the handler are not tracked.
+- `options` go to `addEventListener`. With `once`, each new activation or target hears one more event.
+- It returns a function that stops this one listener.
+
+The same call works in [JoinBud Native](../native/elements.md#the-dom-in-a-native-app), where the events come from GPUI. In Rust, `Scope::host_listener` listens to a `HostEvents` source that the application feeds from its host.
 
 ## Running effects now
 
@@ -140,4 +161,4 @@ stateDiagram-v2
 
 ## In a framework
 
-The bindings create scopes for you. In React and Preact, [`useDeltaScope`](/docs/api/delta-react/useDeltaScope) gives a component a scope that is active while it is mounted, and [`useDeltaEffect`](/docs/api/delta-react/useDeltaEffect) runs an effect in it. In Vue, the refs from `toVueRef` end with the current Vue scope. See [React](react.md) and [Vue](vue.md).
+The bindings create scopes for you. In React and Preact, [`useDeltaScope`](/docs/api/delta-react/useDeltaScope) gives a component a scope that is active while it is mounted, and [`useDeltaEffect`](/docs/api/delta-react/useDeltaEffect) runs an effect in it, and [`useHostListener`](/docs/api/delta-react/useHostListener) listens for a host event. In Vue, the refs from `toVueRef` end with the current Vue scope. See [React](react.md) and [Vue](vue.md).

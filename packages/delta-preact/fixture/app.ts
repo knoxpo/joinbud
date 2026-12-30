@@ -9,6 +9,7 @@ import {
   useDeltaScope,
   useDeltaSignal,
   useDeltaValue,
+  useHostListener,
 } from '../src/index.ts';
 
 export interface Line {
@@ -23,7 +24,7 @@ export const items = collection({
 export const total = items.sum((row) => row.quantity);
 export const fail = signal(false);
 export const renders = new Map<string, number>();
-export const calls = { predicate: 0, effect: [] as number[] };
+export const calls = { predicate: 0, effect: [] as number[], keys: [] as string[] };
 const rendered = (name: string) => renders.set(name, (renders.get(name) ?? 0) + 1);
 
 function Row({ id }: { id: number }) {
@@ -50,10 +51,12 @@ function Big() {
 function Local() {
   const clicks = useDeltaSignal(0);
   useDeltaEffect(() => void calls.effect.push(clicks()));
+  const value = useDeltaValue(clicks);
+  useHostListener('document', 'keydown', (event) => void calls.keys.push(`${event.key}${value}`));
   return h(
     'button',
     { id: 'local', type: 'button', onClick: () => clicks.update((n) => n + 1) },
-    useDeltaValue(clicks),
+    value,
   );
 }
 function Risky() {

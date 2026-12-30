@@ -725,6 +725,19 @@ export function mount(element: ReactNode, options: NativeMountOptions): NativeMo
       )
         return false;
       if (event.kind === 'click' && event.revision !== container.revision) return false;
+      // A key pressed with nothing focused has no element: only `document` hears it.
+      if (event.id === 0 && (event.kind === 'keydown' || event.kind === 'keyup')) {
+        const key = new DomEvent(event.kind, {
+          key: event.key,
+          ...modifiers(event),
+          target: container.document.body,
+        });
+        await renderer.discreteUpdates(() => {
+          container.document.listeners.run(key, true, container.document);
+          container.document.listeners.run(key, false, container.document);
+        });
+        return true;
+      }
       const target = container.nodes.get(event.id);
       if (!target || isTextNode(target)) return false;
       const props = target.props;

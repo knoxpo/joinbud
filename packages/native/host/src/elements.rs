@@ -272,7 +272,7 @@ impl Desktop {
         element
     }
 
-    /// Pointer and keyboard listeners React asked for, plus focus on click.
+    /// Pointer listeners React asked for, keyboard activation, plus focus on click.
     fn interactive(
         &self,
         element: Stateful<Div>,
@@ -327,29 +327,6 @@ impl Desktop {
                     "pointer",
                 );
             });
-        }
-        if (node.listens("keydown") || node.listens("keyup")) && !node.uses_draft() {
-            let down = events.clone();
-            let up = events.clone();
-            element = element
-                .on_key_down(move |event, _, _| {
-                    down.send(
-                        EventKind::Keydown {
-                            key: dom_key(&event.keystroke.key),
-                            modifiers: (&event.keystroke.modifiers).into(),
-                        },
-                        "keyboard",
-                    );
-                })
-                .on_key_up(move |event, _, _| {
-                    up.send(
-                        EventKind::Keyup {
-                            key: dom_key(&event.keystroke.key),
-                            modifiers: (&event.keystroke.modifiers).into(),
-                        },
-                        "keyboard",
-                    );
-                });
         }
         element
     }
@@ -661,7 +638,6 @@ impl Desktop {
         let keyboard = draft.clone();
         let sender = events.clone();
         let read_only = node.prop_bool("readOnly") || node.disabled();
-        let keys = node.listens("keydown");
         let lines = node
             .props
             .get("lines")
@@ -698,16 +674,6 @@ impl Desktop {
             })
             .on_key_down(move |event, _, cx| {
                 let key = &event.keystroke;
-                let modifiers = (&key.modifiers).into();
-                if keys || key.key == "enter" {
-                    sender.send(
-                        EventKind::Keydown {
-                            key: dom_key(&key.key),
-                            modifiers,
-                        },
-                        "keyboard",
-                    );
-                }
                 if read_only {
                     return;
                 }

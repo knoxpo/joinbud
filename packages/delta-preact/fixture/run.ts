@@ -38,6 +38,8 @@ await withFixture(import.meta.dir, 'deltaPreact', async (page) => {
     [1],
     'effect follows the signal',
   );
+  await call(() => deltaPreact.key('a'));
+  assert.deepEqual((await call(() => deltaPreact.calls())).keys, ['a1'], 'latest handler, once');
   await call(() => deltaPreact.setFail(true));
   assert.equal(
     await call(() => deltaPreact.text('#risky')),
@@ -49,8 +51,10 @@ await withFixture(import.meta.dir, 'deltaPreact', async (page) => {
   await call(() => deltaPreact.unmount());
   const idle = await call(() => deltaPreact.calls());
   await call(() => deltaPreact.patch(40, 1));
+  await call(() => deltaPreact.key('b'));
   const after = await call(() => deltaPreact.calls());
   assert.equal(after.predicate, idle.predicate, 'view released after unmount');
+  assert.deepEqual(after.keys, idle.keys, 'host listener stopped after unmount');
   for (const [id, quantity] of [
     [30, 30],
     [5, 5],

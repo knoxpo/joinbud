@@ -27,6 +27,7 @@ mod styles;
 mod webview;
 mod widgets;
 
+use elements::dom_key;
 use widgets::{FilterDraft, Palette, TableRow, TableSelection, TimelineStep, WidgetEvents};
 
 const PROTOCOL: u32 = 2;
@@ -564,7 +565,73 @@ impl Render for WindowView {
     }
 }
 
+/// Send a key event to the element that has keyboard focus, or to the document (ID 0) when
+/// none has. The worker bubbles it from there, so each key is sent once.
+fn send_key(
+    focus: &HashMap<usize, FocusHandle>,
+    mut events: WidgetEvents,
+    window: &Window,
+    action: EventKind,
+) {
+    events.id = focus
+        .iter()
+        .find(|(_, handle)| handle.is_focused(window))
+        .map_or(0, |(id, _)| *id);
+    events.send(action, "keyboard");
+}
+
 impl Desktop {
+    fn new(worker: Worker, trace: bool, styles: Styles) -> Self {
+        Desktop {
+            children: Vec::new(),
+            revision: 0,
+            worker,
+            error: None,
+            trace,
+            traced_revision: 0,
+            styles,
+            style_cx: StyleContext::default(),
+            focus: HashMap::new(),
+            scroll: HashMap::new(),
+            filter_draft: HashMap::new(),
+            selection: HashMap::new(),
+            received: None,
+            layout: Rc::default(),
+            viewports: HashMap::new(),
+            windows: HashMap::new(),
+            dismissed: HashSet::new(),
+            owner: HashMap::new(),
+            webviews: Rc::default(),
+            split_sizes: Rc::default(),
+            open_select: Rc::default(),
+            focused: HashMap::new(),
+            focus_request: None,
+        }
+    }
+
+    /// Report every key press in any window, before elements and widgets act on it, so that
+    /// `document` listeners hear keys whether or not an element asked for them.
+    fn forward_keys(cx: &mut Context<Self>) {
+        let desktop = cx.weak_entity();
+        cx.intercept_keystrokes(move |event, window, cx| {
+            let key = &event.keystroke;
+            let Some(desktop) = desktop.upgrade() else {
+                return;
+            };
+            let desktop = desktop.read(cx);
+            // A modifier on its own reaches here on release; it is not a key press.
+            if desktop.revision == 0 || key.is_modifier_key() {
+                return;
+            }
+            let action = EventKind::Keydown {
+                key: dom_key(&key.key),
+                modifiers: (&key.modifiers).into(),
+            };
+            send_key(&desktop.focus, desktop.events(0), window, action);
+        })
+        .detach();
+    }
+
     fn find(&self, id: usize) -> Option<&Node> {
         self.children
             .iter()
@@ -783,6 +850,15 @@ impl Desktop {
                 cx.stop_propagation();
             }
         };
+        // GPUI offers no hook for every release: this one runs while an element has focus.
+        let (focus, events) = (self.focus.clone(), self.events(0));
+        let key_up = move |event: &gpui::KeyUpEvent, window: &mut Window, _: &mut App| {
+            let action = EventKind::Keyup {
+                key: dom_key(&event.keystroke.key),
+                modifiers: (&event.keystroke.modifiers).into(),
+            };
+            send_key(&focus, events.clone(), window, action);
+        };
         let page = self.page(key);
         if let [surface] = page.as_slice()
             && surface.tag == "native-surface"
@@ -806,6 +882,7 @@ impl Desktop {
                 div()
                     .size_full()
                     .on_key_down(tab_keys)
+                    .capture_key_up(key_up)
                     .child(self.render_node(surface, palette))
                     .into_any_element(),
             );
@@ -822,6 +899,7 @@ impl Desktop {
                 .text_color(rgb(palette.text))
                 .text_base()
                 .on_key_down(tab_keys)
+                .capture_key_up(key_up)
                 .children(page.into_iter().map(|node| self.render_node(node, palette)))
                 .into_any_element(),
         )
@@ -981,31 +1059,7 @@ fn run(
     };
     let (worker, messages) = Worker::start(node, worker, calculator)?;
     let trace = env::var("JOINBUD_NATIVE_TRACE").is_ok_and(|value| value == "1");
-    let state = Desktop {
-        children: Vec::new(),
-        revision: 0,
-        worker,
-        error: None,
-        trace,
-        traced_revision: 0,
-        styles,
-        style_cx: StyleContext::default(),
-        focus: HashMap::new(),
-        scroll: HashMap::new(),
-        filter_draft: HashMap::new(),
-        selection: HashMap::new(),
-        received: None,
-        layout: Rc::default(),
-        viewports: HashMap::new(),
-        windows: HashMap::new(),
-        dismissed: HashSet::new(),
-        owner: HashMap::new(),
-        webviews: Rc::default(),
-        split_sizes: Rc::default(),
-        open_select: Rc::default(),
-        focused: HashMap::new(),
-        focus_request: None,
-    };
+    let state = Desktop::new(worker, trace, styles);
     let launch_error = Rc::new(RefCell::new(None));
     let report_error = launch_error.clone();
 
@@ -1034,6 +1088,7 @@ fn run(
             move |window, cx| {
                 window.set_window_title(&title);
                 cx.new(|cx: &mut Context<Desktop>| {
+                    Desktop::forward_keys(cx);
                     // `dark:` classes follow the system appearance.
                     cx.observe_window_appearance(window, |_, _, cx| cx.notify())
                         .detach();
@@ -1157,5 +1212,62 @@ mod tests {
             assert_eq!(parse_window_size(malformed), None, "{malformed}");
             assert_eq!(window_config(false, None, Some(malformed)).1, (500., 320.));
         }
+    }
+
+    /// Every key reaches the worker once: at the focused element, or the document (ID 0).
+    #[gpui::test]
+    fn keys_reach_the_worker_with_and_without_focus(cx: &mut gpui::TestAppContext) {
+        let (events, sent) = async_channel::unbounded();
+        let worker = Worker {
+            child: Command::new(if cfg!(windows) { "cmd" } else { "true" })
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .spawn()
+                .expect("a child process to stand in for the worker"),
+            events,
+        };
+        let (desktop, cx) = cx.add_window_view(|_, cx| {
+            Desktop::forward_keys(cx);
+            Desktop::new(worker, false, Styles::default())
+        });
+        let message: WorkerMessage = serde_json::from_value(serde_json::json!({
+            "protocol": PROTOCOL, "kind": "commit", "revision": 1,
+            "children": [{
+                "id": 7, "tag": "input", "clickable": false,
+                "events": ["keydown", "keyup"], "children": []
+            }]
+        }))
+        .expect("a commit");
+        desktop.update(cx, |desktop, cx| desktop.apply(message.message, cx));
+        cx.run_until_parked();
+
+        let keys = || {
+            std::iter::from_fn(|| sent.try_recv().ok())
+                .filter_map(|event| match event.action {
+                    EventKind::Keydown { key, modifiers } => Some((event.id, key, modifiers.meta)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        cx.simulate_keystrokes("escape cmd-k");
+        assert_eq!(keys(), [(0, "Escape".into(), false), (0, "k".into(), true)]);
+
+        desktop.update_in(cx, |desktop, window, cx| {
+            window.focus(&desktop.focus[&7], cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter a");
+        assert_eq!(keys(), [(7, "Enter".into(), false), (7, "a".into(), false)]);
+
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("a").expect("a keystroke"),
+        });
+        let released: Vec<_> = std::iter::from_fn(|| sent.try_recv().ok())
+            .filter_map(|event| match event.action {
+                EventKind::Keyup { key, .. } => Some((event.id, key)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(released, [(7, "a".into())]);
     }
 }

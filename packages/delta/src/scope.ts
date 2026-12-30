@@ -1,4 +1,5 @@
 import { Reaction, untracked } from './graph.js';
+import type { HostAbortSignal } from './resource.js';
 
 // biome-ignore lint/suspicious/noConfusingVoidType: void accepts callbacks that return nothing.
 type CleanupResult = void | (() => void);
@@ -451,6 +452,110 @@ export function watch<T>(
 ): () => void {
   const scope = owner('watch');
   return scope.adopt(new WatchJob(scope.scheduler, source, callback, options.emitInitial === true));
+}
+
+/** Anything events can be listened for on: a window, document, element, socket or native host. */
+export interface HostEventTarget {
+  /**
+   * Start calling `listener` for events named `type`.
+   * @param type - Event name.
+   * @param listener - Called with each event.
+   * @param options - The host's listener options.
+   */
+  // biome-ignore lint/suspicious/noExplicitAny: each host has its own event type.
+  addEventListener(type: string, listener: (event: any) => void, options?: object): void;
+  /**
+   * Stop calling `listener`.
+   * @param type - Event name.
+   * @param listener - The function to remove.
+   * @param options - The host's listener options.
+   */
+  // biome-ignore lint/suspicious/noExplicitAny: each host has its own event type.
+  removeEventListener(type: string, listener: (event: any) => void, options?: object): void;
+}
+
+/**
+ * Where a host listener attaches: the running host's `window` or `document` by name, a target,
+ * or a function (a signal, for example) returning the target or nothing.
+ */
+export type HostListenerTarget =
+  | 'window'
+  | 'document'
+  | HostEventTarget
+  | (() => HostEventTarget | null | undefined);
+
+/** Options passed on to the host's `addEventListener`. */
+export interface HostListenerOptions {
+  /** Listen while the event travels down to its target. */
+  capture?: boolean;
+  /** Stop after one event. A listener that attaches again hears one more. */
+  once?: boolean;
+  /** Promise not to call `preventDefault`. */
+  passive?: boolean;
+  /** Stop when this signal aborts. */
+  signal?: HostAbortSignal;
+}
+
+type HostOf<T> = T extends 'window' | 'document'
+  ? typeof globalThis extends Record<T, infer H>
+    ? H
+    : HostEventTarget
+  : T extends () => infer R
+    ? NonNullable<R>
+    : T;
+
+/**
+ * The event a target delivers for a name, read from the target's own `on<name>` property.
+ * A name without one, such as `focusin`, gives `any`: annotate the handler's parameter.
+ * @typeParam T - Listener target.
+ * @typeParam K - Event name.
+ */
+export type HostEventOf<T, K extends string> =
+  HostOf<T> extends { [P in `on${K}`]: infer H }
+    ? // biome-ignore lint/suspicious/noExplicitAny: matches any handler property.
+      NonNullable<H> extends (this: any, event: infer E, ...rest: any[]) => unknown
+      ? Exclude<E, string>
+      : // biome-ignore lint/suspicious/noExplicitAny: unknown event name.
+        any
+    : // biome-ignore lint/suspicious/noExplicitAny: unknown event name.
+      any;
+
+/**
+ * Listen for a host event while the owning scope is active.
+ *
+ * Attaches when the scope's scheduler runs, like an effect, and detaches when the scope stops.
+ * A function target is tracked: when a signal it read changes, the listener moves to the new
+ * target. While there is no target (on a server, or before an element exists) nothing attaches.
+ * @typeParam T - Listener target.
+ * @typeParam K - Event name.
+ * @param target - `'window'`, `'document'`, a target, or a function returning one or nothing.
+ * @param type - Event name.
+ * @param handler - Receives each event. Its reads are not tracked.
+ * @param options - Passed to the host's `addEventListener`.
+ * @returns Stops listening.
+ */
+export function hostListener<T extends HostListenerTarget, K extends string>(
+  target: T,
+  type: K,
+  handler: (event: HostEventOf<T, K>) => void,
+  options?: HostListenerOptions,
+): () => void {
+  const scope = owner('hostListener');
+  const attach = () => {
+    const host =
+      typeof target === 'string'
+        ? (globalThis as { [name: string]: unknown })[target]
+        : typeof target === 'function'
+          ? target()
+          : target;
+    if (!host) return;
+    const found = host as HostEventTarget;
+    // Its own function: a host ignores a second registration of the same one.
+    const listener = (event: HostEventOf<T, K>) => handler(event);
+    found.addEventListener(type, listener, options);
+    return () => found.removeEventListener(type, listener, options);
+  };
+  return scope.adopt(new EffectJob(scope.scheduler, attach));
 }
 
 // See the note at the end of graph.ts: one permanent, never run instance of each class here

@@ -86,6 +86,14 @@ try {
     assert.deepEqual(after.effect.slice(before.effect.length), [1], `${label}: effect reran once`);
     assert.equal(after.cleanups - before.cleanups, 1, `${label}: cleanup before rerun`);
 
+    // useHostListener: one call per event, with the handler of the latest render.
+    await call(() => deltaReact.key('a'));
+    assert.deepEqual(
+      (await call(() => deltaReact.calls())).keys.slice(before.keys.length),
+      ['a1'],
+      `${label}: host listener`,
+    );
+
     // Error path: a failing derived value reaches the error boundary.
     await call(() => deltaReact.setFail(true));
     assert.equal(
@@ -99,9 +107,11 @@ try {
     await call(() => deltaReact.unmount());
     const idle = await call(() => deltaReact.calls());
     await call(() => deltaReact.patch(70, 1));
+    await call(() => deltaReact.key('b'));
     const later = await call(() => deltaReact.calls());
     assert.equal(later.predicate, idle.predicate, `${label}: view released after unmount`);
     assert.equal(later.effect.length, idle.effect.length, `${label}: effect stopped after unmount`);
+    assert.deepEqual(later.keys, idle.keys, `${label}: host listener stopped after unmount`);
     await call(() => deltaReact.patch(70, 70));
     await call(() => deltaReact.patch(5, 5));
     await call(() => deltaReact.patch(60, 60));

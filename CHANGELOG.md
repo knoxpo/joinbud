@@ -36,6 +36,7 @@ Released 30 December 2026.
 - New: `joinbud delta explain` reports collection operators created inside computeds, selectors that read signals, async computeds and writes inside computeds, and explains each computed's dependencies.
 - Changed: `@joinbud/store`, `di`, `react`, `forms`, `resource`, `interop` and `compute` run on `@joinbud/delta`. Breaking: a destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope. `@joinbud/signals` is no longer published; import from `@joinbud/delta`.
 - New: `captureReads` in `@joinbud/delta`, the render-time read capture `@joinbud/react` uses.
+- New: `hostListener` in `@joinbud/delta` listens for `window`, `document` or element events while a scope is active, and `useHostListener` in `@joinbud/delta-react` and `@joinbud/delta-preact` while a component is mounted.
 
 ### Gate
 
@@ -75,6 +76,7 @@ Released 30 December 2026.
 
 ### Native
 
+- Changed: the native host sends every key press to the focused element, or to `document` when nothing has focus, so global shortcuts work without an `onKeyDown` handler. An ancestor's handler no longer runs twice for one key press.
 - New: native apps can open more windows. `<NativeWindow>` renders its children in a separate window while it is mounted, and `openWindow(element, options)` opens one from code and returns a handle with `focus()`, `close()`, `setTitle()` and `closed`. `useWindows()` lists the open windows and `useWindow()` returns the window a component is in. Windows report `onClose`, `onFocus`, `onBlur` and `onResize`, and windows with the same `tabbingId` open as tabs of one window on macOS.
 - New: `<native-webview>` and `<iframe>` show a web page with the system browser engine (WKWebView on macOS, WebView2 on Windows), with `onNavigate`, `onLoad` and a JSON message bridge: `window.joinbud.postMessage` in the page reaches `onMessage`, and `ref.current.postMessage` reaches the page. Navigation is limited to the origin of `src` and `allowedOrigins`, and pages cannot open windows. Linux shows a notice instead of the page.
 - New: `native-tabs`, a tab strip that selects, closes and reorders tabs by dragging, and `native-split` with `sizes`, `direction` and `onResize` for panes whose dividers can be dragged. `NativeTabs`, `NativeSplit` and `NativeWebView` are the same elements as components.

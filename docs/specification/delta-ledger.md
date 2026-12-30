@@ -360,11 +360,23 @@ Found while preparing: `combine`'s projection took spread arguments where `@join
 
 Decision and numbers in [ADR-34](../decisions/ADR-34-delta-rust-port.md).
 
-| Deliverable                                               | Where                                                                                  | State                                                     |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Collection engine in Rust                                 | `crates/joinbud-delta/src/collections.rs`                                              | done                                                      |
-| Kernel in Rust                                            | `crates/joinbud-delta/src/kernel.rs`                                                   | done                                                      |
-| Kernel conformance log                                    | `packages/delta/conformance/kernel-v1.json`, written by `kernel.test.ts` "conformance" | done                                                      |
-| Replay of all three logs                                  | `crates/joinbud-delta/tests/conformance.rs`; mutation-tested                           | pass                                                      |
-| Rust against JavaScript                                   | `cargo run --release -p joinbud-delta --example bench`                                 | faster on collections, between Bun and Node on the kernel |
-| Bindings, effects, scopes, transactions, devtools in Rust |                                                                                        | not started                                               |
+| Deliverable                                                     | Where                                                                                  | State                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Collection engine in Rust                                       | `crates/joinbud-delta/src/collections.rs`                                              | done                                                      |
+| Kernel in Rust                                                  | `crates/joinbud-delta/src/kernel.rs`                                                   | done                                                      |
+| Kernel conformance log                                          | `packages/delta/conformance/kernel-v1.json`, written by `kernel.test.ts` "conformance" | done                                                      |
+| Replay of all three logs                                        | `crates/joinbud-delta/tests/conformance.rs`; mutation-tested                           | pass                                                      |
+| Rust against JavaScript                                         | `cargo run --release -p joinbud-delta --example bench`                                 | faster on collections, between Bun and Node on the kernel |
+| Bindings, auto-tracking effects, transactions, devtools in Rust |                                                                                        | not started                                               |
+
+## Host listeners
+
+Decision in [ADR-46](../decisions/ADR-46-delta-host-listeners.md).
+
+| Deliverable                                     | Where                                                                             | State                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------- |
+| `hostListener`                                  | `packages/delta/src/scope.ts`; `kernel.test.ts` "hostListener"                    | pass                         |
+| `useHostListener` for React and Preact          | browser fixtures of `packages/delta-react` and `packages/delta-preact`            | pass                         |
+| The same call in JoinBud Native                 | `tests/fixtures/native/renderer/host-listener.test.mjs`                           | pass, at the worker protocol |
+| `Scope` and `HostEvents` in Rust                | `crates/joinbud-delta/src/scope.rs`                                               | pass                         |
+| Native host sends every key press to `document` | `packages/native/host/src/main.rs` "keys_reach_the_worker_with_and_without_focus" | pass                         |

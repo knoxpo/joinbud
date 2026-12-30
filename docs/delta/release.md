@@ -28,4 +28,5 @@ Delta's packages are released with every other package, at the shared version ([
 - New: `joinbud delta explain` reports collection operators created inside computeds, selectors that read signals, async computeds and writes inside computeds, and explains each computed's dependencies.
 - Changed: `@joinbud/store`, `di`, `react`, `forms`, `resource`, `interop` and `compute` run on `@joinbud/delta`. Breaking: a destructured `set` (`const { set } = s`) throws; call `s.set(v)`. `effect` and `watch` need an owner scope. `@joinbud/signals` is no longer published; import from `@joinbud/delta`.
 - New: `captureReads` in `@joinbud/delta`, the render-time read capture `@joinbud/react` uses.
+- New: `hostListener` in `@joinbud/delta` listens for `window`, `document` or element events while a scope is active, and `useHostListener` in `@joinbud/delta-react` and `@joinbud/delta-preact` while a component is mounted.
 ```

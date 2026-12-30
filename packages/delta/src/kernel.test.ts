@@ -7,6 +7,7 @@ import {
   createReactiveScope,
   effect,
   flushEffects,
+  hostListener,
   linkedSignal,
   mergeSignals,
   observe,
@@ -696,4 +697,67 @@ test('conformance: the committed kernel op-log is current', () => {
   )}\n`;
   if (process.env.DELTA_WRITE_CONFORMANCE || !existsSync(path)) writeFileSync(path, file);
   expect(readFileSync(path, 'utf8')).toBe(file);
+});
+
+test('hostListener listens while its scope is active', () => {
+  const scope = createReactiveScope();
+  const host = new EventTarget();
+  const ping = () => host.dispatchEvent(new Event('ping'));
+  let heard = 0;
+  const handler = () => void heard++;
+  expect(() => hostListener(host, 'ping', handler)).toThrow('inside scope.run()');
+  // The same handler twice: two listeners, stopped independently.
+  const stop = scope.run(() => {
+    hostListener(host, 'ping', handler, { capture: true });
+    return hostListener(host, 'ping', handler, { capture: true });
+  });
+  ping();
+  expect(heard).toBe(0);
+  scope.activate();
+  flushEffects(scope);
+  ping();
+  expect(heard).toBe(2);
+  stop();
+  ping();
+  expect(heard).toBe(3);
+  scope.deactivate();
+  ping();
+  expect(heard).toBe(3);
+  scope.activate();
+  flushEffects(scope);
+  ping();
+  expect(heard).toBe(4);
+  scope.dispose();
+  ping();
+  expect(heard).toBe(4);
+});
+
+test('hostListener follows a signal target and tolerates a missing host', () => {
+  const { scope, errors } = scoped();
+  const [first, second] = [new EventTarget(), new EventTarget()];
+  const target = signal<EventTarget | undefined>(undefined);
+  const other = signal(0);
+  const seen: unknown[] = [];
+  scope.run(() => {
+    hostListener(target, 'ping', (event: Event) => {
+      other();
+      seen.push(event.target);
+    });
+    // No such global here, as on a server.
+    hostListener('window', 'resize', () => {});
+  });
+  const ping = () => {
+    flushEffects(scope);
+    for (const host of [first, second]) host.dispatchEvent(new Event('ping'));
+  };
+  ping();
+  target.set(first);
+  ping();
+  target.set(second);
+  ping();
+  target.set(undefined);
+  ping();
+  expect(seen).toEqual([first, second]);
+  expect(errors).toEqual([]);
+  scope.dispose();
 });

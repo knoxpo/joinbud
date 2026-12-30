@@ -7,6 +7,7 @@ import {
   useDeltaScope,
   useDeltaSignal,
   useDeltaValue,
+  useHostListener,
 } from '@joinbud/delta-preact';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
@@ -27,6 +28,9 @@ function Panel() {
   const clicks = useDeltaSignal(0);
   const scope = useDeltaScope();
   const [large] = useState(() => scope.run(() => lines.filter((line) => line.quantity > 1)));
+  useHostListener('document', 'keydown', (event) => {
+    if (event.key === 'Escape') clicks.set(0);
+  });
   useDeltaEffect(() => console.log('clicks', clicks()));
   return h(
     'section',

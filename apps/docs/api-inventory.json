@@ -9443,6 +9443,115 @@
     "examples": []
   },
   {
+    "name": "HostEventOf",
+    "description": "The event a target delivers for a name, read from the target's own `on<name>` property.\nA name without one, such as `focusin`, gives `any`: annotate the handler's parameter.",
+    "signature": "export type HostEventOf<T, K extends string> = HostOf<T> extends {\n    [P in `on${K}`]: infer H;\n} ? NonNullable<H> extends (this: any, event: infer E, ...rest: any[]) => unknown ? Exclude<E, string> : any : any;",
+    "notes": ["@typeParam T - Listener target.", "@typeParam K - Event name."],
+    "packageName": "@joinbud/delta",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
+    "name": "HostEventTarget",
+    "description": "Anything events can be listened for on: a window, document, element, socket or native host.",
+    "signature": "export interface HostEventTarget {\n    addEventListener(type: string, listener: (event: any) => void, options?: object): void;\n    removeEventListener(type: string, listener: (event: any) => void, options?: object): void;\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "addEventListener",
+        "description": "Start calling `listener` for events named `type`.",
+        "signature": "addEventListener(type: string, listener: (event: any) => void, options?: object): void;",
+        "notes": [
+          "@param type - Event name.",
+          "@param listener - Called with each event.",
+          "@param options - The host's listener options."
+        ]
+      },
+      {
+        "name": "removeEventListener",
+        "description": "Stop calling `listener`.",
+        "signature": "removeEventListener(type: string, listener: (event: any) => void, options?: object): void;",
+        "notes": [
+          "@param type - Event name.",
+          "@param listener - The function to remove.",
+          "@param options - The host's listener options."
+        ]
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "hostListener",
+    "description": "Listen for a host event while the owning scope is active.\n\nAttaches when the scope's scheduler runs, like an effect, and detaches when the scope stops.\nA function target is tracked: when a signal it read changes, the listener moves to the new\ntarget. While there is no target (on a server, or before an element exists) nothing attaches.",
+    "signature": "export declare function hostListener<T extends HostListenerTarget, K extends string>(target: T, type: K, handler: (event: HostEventOf<T, K>) => void, options?: HostListenerOptions): () => void;",
+    "notes": [
+      "@typeParam T - Listener target.",
+      "@typeParam K - Event name.",
+      "@param target - `'window'`, `'document'`, a target, or a function returning one or nothing.",
+      "@param type - Event name.",
+      "@param handler - Receives each event. Its reads are not tracked.",
+      "@param options - Passed to the host's `addEventListener`.",
+      "@returns Stops listening."
+    ],
+    "packageName": "@joinbud/delta",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-scopes"]
+  },
+  {
+    "name": "HostListenerOptions",
+    "description": "Options passed on to the host's `addEventListener`.",
+    "signature": "export interface HostListenerOptions {\n    capture?: boolean;\n    once?: boolean;\n    passive?: boolean;\n    signal?: HostAbortSignal;\n}",
+    "notes": [],
+    "packageName": "@joinbud/delta",
+    "interfaceTable": true,
+    "runtimeEntry": false,
+    "members": [
+      {
+        "name": "capture",
+        "description": "Listen while the event travels down to its target.",
+        "signature": "capture?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "once",
+        "description": "Stop after one event. A listener that attaches again hears one more.",
+        "signature": "once?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "passive",
+        "description": "Promise not to call `preventDefault`.",
+        "signature": "passive?: boolean;",
+        "notes": []
+      },
+      {
+        "name": "signal",
+        "description": "Stop when this signal aborts.",
+        "signature": "signal?: HostAbortSignal;",
+        "notes": []
+      }
+    ],
+    "examples": []
+  },
+  {
+    "name": "HostListenerTarget",
+    "description": "Where a host listener attaches: the running host's `window` or `document` by name, a target,\nor a function (a signal, for example) returning the target or nothing.",
+    "signature": "export type HostListenerTarget = 'window' | 'document' | HostEventTarget | (() => HostEventTarget | null | undefined);",
+    "notes": [],
+    "packageName": "@joinbud/delta",
+    "interfaceTable": false,
+    "runtimeEntry": false,
+    "members": [],
+    "examples": []
+  },
+  {
     "name": "hostTags",
     "description": "Native host tags admitted by name checks in tools: every HTML tag above and the widgets.",
     "signature": "hostTags: readonly NativeHostTag[]",
@@ -12841,7 +12950,7 @@
       },
       {
         "name": "id",
-        "description": "ID of the target node.",
+        "description": "ID of the target node; 0 for a key pressed while nothing has focus.",
         "signature": "readonly id: number;",
         "notes": []
       },
@@ -14723,16 +14832,16 @@
         "notes": []
       },
       {
-        "name": "onFocus",
-        "description": "Runs when the window becomes the active window.",
-        "signature": "onFocus?: () => void;",
-        "notes": []
-      },
-      {
         "name": "onResize",
         "description": "Runs when the window's content size changes.",
         "signature": "onResize?: (event: {\n    readonly width: number;\n    readonly height: number;\n}) => void;",
         "notes": ["@param event - `width` and `height` of the content in pixels."]
+      },
+      {
+        "name": "onFocus",
+        "description": "Runs when the window becomes the active window.",
+        "signature": "onFocus?: () => void;",
+        "notes": []
       },
       {
         "name": "className",
@@ -22102,6 +22211,42 @@
       "/docs/examples/forms-ui",
       "/docs/examples/invoice-controls"
     ]
+  },
+  {
+    "name": "useHostListener",
+    "description": "Listen for a host event for as long as the component is mounted. The latest `handler` is\nalways used. The listener is attached again only when `target`, `type` or an option's value\nchanges, so keep a function target stable: a signal, or a function made outside the render.\nAn inline `() => ref.current` works but attaches again on every render.",
+    "signature": "export declare function useHostListener<T extends HostListenerTarget, K extends string>(target: T, type: K, handler: (event: HostEventOf<T, K>) => void, options?: HostListenerOptions): void;",
+    "notes": [
+      "@typeParam T - Listener target.",
+      "@typeParam K - Event name.",
+      "@param target - `'window'`, `'document'`, a target, or a function returning one or nothing.",
+      "@param type - Event name.",
+      "@param handler - Receives each event.",
+      "@param options - Passed to the host's `addEventListener`."
+    ],
+    "packageName": "@joinbud/delta-preact",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-preact"]
+  },
+  {
+    "name": "useHostListener",
+    "description": "Listen for a host event for as long as the component is mounted. The latest `handler` is\nalways used. The listener is attached again only when `target`, `type` or an option's value\nchanges, so keep a function target stable: a signal, or a function made outside the render.\nAn inline `() => ref.current` works but attaches again on every render.",
+    "signature": "export declare function useHostListener<T extends HostListenerTarget, K extends string>(target: T, type: K, handler: (event: HostEventOf<T, K>) => void, options?: HostListenerOptions): void;",
+    "notes": [
+      "@typeParam T - Listener target.",
+      "@typeParam K - Event name.",
+      "@param target - `'window'`, `'document'`, a target, or a function returning one or nothing.",
+      "@param type - Event name.",
+      "@param handler - Receives each event.",
+      "@param options - Passed to the host's `addEventListener`."
+    ],
+    "packageName": "@joinbud/delta-react",
+    "interfaceTable": false,
+    "runtimeEntry": true,
+    "members": [],
+    "examples": ["/docs/examples/delta-react"]
   },
   {
     "name": "useInject",
