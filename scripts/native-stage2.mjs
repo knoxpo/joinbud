@@ -230,9 +230,8 @@ export async function installFixture(scratch, name, tarballs, configureManifest)
     ),
   );
   // decorators' prebuilt binaries are optional dependencies that come from the registry.
-  const { optionalDependencies = {} } = await json(
-    join(cwd, 'node_modules/@joinbud/decorators/package.json'),
-  );
+  // Read from the lockfile: a headless consumer may not install decorators at all.
+  const { optionalDependencies = {} } = lock.packages['@joinbud/decorators']?.[1] ?? {};
   for (const name of Object.keys(optionalDependencies)) joinbud.delete(name);
   assert.deepEqual([...joinbud].sort(), [...tarballs.keys()].sort());
   return cwd;
