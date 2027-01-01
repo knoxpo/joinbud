@@ -1329,8 +1329,31 @@ function Footer({ version }: { version: string }) {
               knoxpo/joinbud
             </a>
           </div>
+          {/* Phones get collapsed sections; wider screens get the columns below. */}
+          <div className="divide-y rounded-lg border bg-fd-background sm:hidden">
+            {footerColumns.map(([title, links]) => (
+              <details key={title} className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                  {title}
+                  <span
+                    aria-hidden="true"
+                    className="text-lg leading-none text-fd-muted-foreground transition-transform group-open:rotate-45"
+                  >
+                    +
+                  </span>
+                </summary>
+                <ul className="space-y-2.5 px-4 pt-1 pb-4">
+                  {links.map(([label, href]) => (
+                    <li key={label}>
+                      <FooterLink href={href}>{label}</FooterLink>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
           {footerColumns.map(([title, links]) => (
-            <div key={title}>
+            <div key={title} className="max-sm:hidden">
               <p className="font-mono text-xs tracking-[0.2em] text-fd-muted-foreground uppercase">
                 {title}
               </p>
