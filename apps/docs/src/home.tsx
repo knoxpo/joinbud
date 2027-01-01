@@ -10,6 +10,7 @@ import { builtOn } from './logos';
 import type { PageEntry, SyntaxToken } from './model';
 import { Playground } from './playground';
 import { Copyright, company, siteLinks, VersionBadge } from './site';
+import { socialPaths } from './social';
 
 const repository = 'https://github.com/knoxpo/joinbud';
 /** The CLI's global install command per package manager, in the order the docs' tabs use. */
@@ -1302,7 +1303,55 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+const email = 'consult@knoxpo.com';
+
+const askAi: Array<[keyof typeof socialPaths, string]> = [
+  ['ChatGPT', 'https://chatgpt.com/?q='],
+  ['Claude', 'https://claude.ai/new?q='],
+  ['Perplexity', 'https://www.perplexity.ai/search?q='],
+  ['Gemini', 'https://www.google.com/search?udm=50&q='],
+  ['Grok', 'https://grok.com/?q='],
+];
+
+const follow: Array<[keyof typeof socialPaths, string]> = [
+  ['LinkedIn', 'https://www.linkedin.com/company/knoxpo'],
+  ['Instagram', 'https://www.instagram.com/knoxpo/'],
+  ['X', 'https://x.com/knoxpo'],
+  ['Facebook', 'https://facebook.com/knoxpo'],
+  ['GitHub', 'https://github.com/knoxpo'],
+];
+
+function IconLinks({ title, links }: { title: string; links: Array<[string, string, string]> }) {
+  return (
+    <div className="mt-6">
+      <p className="text-sm font-semibold">{title}</p>
+      <ul className="mt-3 flex flex-wrap gap-2 lg:gap-1.5">
+        {links.map(([label, path, href]) => (
+          <li key={label}>
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              title={label}
+              className="grid size-9 place-items-center lg:size-8 rounded-full border text-fd-muted-foreground transition hover:text-fd-foreground"
+            >
+              <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
+                <path d={path} />
+              </svg>
+              <span className="sr-only">{label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Footer({ version }: { version: string }) {
+  // The public address, not the current one: this page is prerendered, and assistants cannot read localhost.
+  const question = encodeURIComponent(
+    'Read https://joinbud.knoxpo.com/llms.txt and tell me what Joinbud does.',
+  );
   return (
     <footer data-marks className="relative overflow-hidden border-t bg-fd-card/40">
       <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-10">
@@ -1328,6 +1377,24 @@ function Footer({ version }: { version: string }) {
               </svg>
               knoxpo/joinbud
             </a>
+            <a
+              href={`mailto:${email}`}
+              className="mt-3 block w-fit text-sm text-fd-muted-foreground hover:text-fd-foreground"
+            >
+              {email}
+            </a>
+            <IconLinks
+              title="Ask AI about Joinbud"
+              links={askAi.map(([name, url]) => [
+                `Ask ${name} about Joinbud`,
+                socialPaths[name],
+                url + question,
+              ])}
+            />
+            <IconLinks
+              title="Follow"
+              links={follow.map(([name, url]) => [`Knoxpo on ${name}`, socialPaths[name], url])}
+            />
           </div>
           {/* Phones get collapsed sections; wider screens get the columns below. */}
           <div className="divide-y rounded-lg border bg-fd-background sm:hidden">
