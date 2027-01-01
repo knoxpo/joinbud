@@ -22,3 +22,6 @@ wry = { version = "0.58", default-features = false, features = ["os-webview"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["x11"] }
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }

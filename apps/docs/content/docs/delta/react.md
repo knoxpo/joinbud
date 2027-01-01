@@ -14,6 +14,8 @@
 
 [`useDeltaSignal`](/docs/api/delta-react/useDeltaSignal), [`useDeltaScope`](/docs/api/delta-react/useDeltaScope) and [`useDeltaEffect`](/docs/api/delta-react/useDeltaEffect) give a component its own state, [scope](scopes.md) and effect. Strict Mode and renders React abandons are handled.
 
+[`useHostListener`](/docs/api/delta-react/useHostListener) listens for a [host event](scopes.md#host-events) while the component is mounted, always with the latest handler: `useHostListener('document', 'keydown', onKey)`. Keep a function target stable, a signal for example; an inline one attaches again on every render.
+
 ## Long lists
 
 On a 10,000-row list in production React:

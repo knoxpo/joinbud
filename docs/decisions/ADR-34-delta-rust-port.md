@@ -30,15 +30,15 @@ The replay was mutation-tested: breaking a group's running total, the sort tie-b
 
 ## Differences from JavaScript
 
-|                      | JavaScript                                                            | Rust                                                     |
-| -------------------- | --------------------------------------------------------------------- | -------------------------------------------------------- |
-| View lifetime        | built on first read, released a tick after its last subscriber leaves | built when created, maintained until dropped             |
-| Selector that fails  | its view reports the error on read and recovers on the next change    | a panic propagates; selectors are expected not to fail   |
-| Exact sums           | safe integers, `bigint` variant, `NaN` past 2^53                      | `i128` running total, read as `Option<i64>`              |
-| Change notification  | net changes per batch (`subscribeDelta`)                              | each change as it happens (`subscribe`)                  |
-| Kernel               | effects, watches, scopes, `linkedSignal`, `combine`, `transaction`    | signals, computeds, batch, untracked, subscriptions only |
-| Computed that panics | error cached, retried when an input changes                           | panic propagates                                         |
-| Deep graphs          | validation is iterative                                               | validation recurses once per level                       |
+|                      | JavaScript                                                            | Rust                                                                                 |
+| -------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| View lifetime        | built on first read, released a tick after its last subscriber leaves | built when created, maintained until dropped                                         |
+| Selector that fails  | its view reports the error on read and recovers on the next change    | a panic propagates; selectors are expected not to fail                               |
+| Exact sums           | safe integers, `bigint` variant, `NaN` past 2^53                      | `i128` running total, read as `Option<i64>`                                          |
+| Change notification  | net changes per batch (`subscribeDelta`)                              | each change as it happens (`subscribe`)                                              |
+| Kernel               | effects, watches, scopes, `linkedSignal`, `combine`, `transaction`    | signals, computeds, batch, untracked, subscriptions; scopes and watches since ADR-46 |
+| Computed that panics | error cached, retried when an input changes                           | panic propagates                                                                     |
+| Deep graphs          | validation is iterative                                               | validation recurses once per level                                                   |
 
 Each is a deliberate first-port simplification. None changes the results the conformance logs check.
 
@@ -61,6 +61,6 @@ Rust hashes keys with the standard library's SipHash, which resists hash floodin
 ## Not done
 
 - Bindings between the collections and the kernel (a collection view as a signal); JavaScript has them.
-- Effects, scopes, `transaction` and devtools in Rust.
+- Auto-tracking effects, `transaction` and devtools in Rust. Scopes, `watch` and host listeners were added later ([ADR-46](ADR-46-delta-host-listeners.md)).
 - Thread-safe variants.
 - Publication on crates.io, which waits on the same name clearance as the npm packages (ADR-33).

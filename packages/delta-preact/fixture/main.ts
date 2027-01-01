@@ -34,8 +34,9 @@ const fixture = {
     ),
   setFail: (value: boolean) => fixture.act(() => fail.set(value)),
   click: () => fixture.act(() => (document.getElementById('local') as HTMLElement).click()),
+  key: (key: string) => void document.dispatchEvent(new KeyboardEvent('keydown', { key })),
   text: (selector: string) => document.querySelector(selector)?.textContent ?? null,
-  calls: () => ({ predicate: calls.predicate, effect: [...calls.effect] }),
+  calls: () => ({ predicate: calls.predicate, effect: [...calls.effect], keys: [...calls.keys] }),
 };
 (globalThis as unknown as { deltaPreact: typeof fixture }).deltaPreact = fixture;
 export type Fixture = typeof fixture;

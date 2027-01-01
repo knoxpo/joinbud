@@ -20,6 +20,7 @@ let net = { let discount = discount.clone(); Computed::new(move || discount.get(
 
 - `collections`: `Collection` with `insert`, `upsert`, `replace`, `patch`, `remove`, `clear`, `replace_all`; views with `filter`, `map`, `sum`, `sum_f64`, `group_by(..).sum/count/sum_f64`, `distinct`, `min`, `max`, `sort_by`, `limit`, `join`, `left_join`, `subscribe`.
 - `kernel`: `Signal`, `Computed`, `batch`, `untracked`, and `subscribe` on both.
+- `scope`: `Scope` with `activate`, `deactivate`, `on_activate`, `watch` and `host_listener`; `HostEvents`, a source the application feeds from its host (GPUI, winit) with `emit`.
 - No dependencies. Single-threaded (`Rc`, `RefCell`), like the JavaScript engine.
 
 It is checked against the same conformance logs the JavaScript tests write (`packages/delta/conformance`): `cargo test -p joinbud-delta`. Differences from the JavaScript package are listed in [ADR-34](../../docs/decisions/ADR-34-delta-rust-port.md).

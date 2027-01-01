@@ -10,6 +10,7 @@ import {
   useDeltaScope,
   useDeltaSignal,
   useDeltaValue,
+  useHostListener,
 } from '../src/index.ts';
 
 interface Line {
@@ -32,7 +33,13 @@ const commits = new Map<string, number>();
 const committed = (name: string) => {
   commits.set(name, (commits.get(name) ?? 0) + 1);
 };
-const calls = { predicate: 0, abandoned: 0, effect: [] as number[], cleanups: 0 };
+const calls = {
+  predicate: 0,
+  abandoned: 0,
+  effect: [] as number[],
+  cleanups: 0,
+  keys: [] as string[],
+};
 
 function Row({ id }: { id: number }) {
   // Even rows through the row hook, odd rows through a row signal: both must be selective.
@@ -68,6 +75,11 @@ function BigRows() {
 function Local() {
   const clicks = useDeltaSignal(0);
   const value = useDeltaValue(clicks);
+  // `event` is a KeyboardEvent; the handler must see the latest `value`.
+  useHostListener('document', 'keydown', (event) => {
+    const key: string = event.key;
+    calls.keys.push(`${key}${value}`);
+  });
   useDeltaEffect(() => {
     calls.effect.push(clicks());
     return () => {
@@ -203,9 +215,10 @@ const fixture = {
     ),
   setFail: (value: boolean) => fixture.act(() => fail.set(value)),
   click: () => fixture.act(() => (document.getElementById('local') as HTMLElement).click()),
+  key: (key: string) => void document.dispatchEvent(new KeyboardEvent('keydown', { key })),
   text: (selector: string) => document.querySelector(selector)?.textContent ?? null,
   commits: () => Object.fromEntries(commits),
-  calls: () => ({ ...calls, effect: [...calls.effect] }),
+  calls: () => ({ ...calls, effect: [...calls.effect], keys: [...calls.keys] }),
   errors: () => [...errors],
 };
 (globalThis as unknown as { deltaReact: typeof fixture }).deltaReact = fixture;

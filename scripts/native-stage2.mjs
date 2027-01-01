@@ -229,6 +229,11 @@ export async function installFixture(scratch, name, tarballs, configureManifest)
       ([specifier]) => specifier.match(/^(@joinbud\/[^@]+)@/)?.[1] ?? [],
     ),
   );
+  // decorators' prebuilt binaries are optional dependencies that come from the registry.
+  const { optionalDependencies = {} } = await json(
+    join(cwd, 'node_modules/@joinbud/decorators/package.json'),
+  );
+  for (const name of Object.keys(optionalDependencies)) joinbud.delete(name);
   assert.deepEqual([...joinbud].sort(), [...tarballs.keys()].sort());
   return cwd;
 }

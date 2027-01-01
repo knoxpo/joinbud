@@ -1,6 +1,10 @@
 import {
   createReactiveScope,
   effect,
+  type HostEventOf,
+  type HostListenerOptions,
+  type HostListenerTarget,
+  hostListener,
   observe,
   type ReactiveScope,
   type ReadonlySignal,
@@ -110,4 +114,40 @@ export function useDeltaEffect(callback: () => void | (() => void)): void {
   const latest = useRef(callback);
   latest.current = callback;
   useEffect(() => scope.run(() => effect(() => latest.current())), [scope]);
+}
+
+/**
+ * Listen for a host event for as long as the component is mounted. The latest `handler` is
+ * always used. The listener is attached again only when `target`, `type` or an option's value
+ * changes, so keep a function target stable: a signal, or a function made outside the render.
+ * An inline `() => ref.current` works but attaches again on every render.
+ * @typeParam T - Listener target.
+ * @typeParam K - Event name.
+ * @param target - `'window'`, `'document'`, a target, or a function returning one or nothing.
+ * @param type - Event name.
+ * @param handler - Receives each event.
+ * @param options - Passed to the host's `addEventListener`.
+ */
+export function useHostListener<T extends HostListenerTarget, K extends string>(
+  target: T,
+  type: K,
+  handler: (event: HostEventOf<T, K>) => void,
+  options: HostListenerOptions = {},
+): void {
+  const scope = useDeltaScope();
+  const latest = useRef(handler);
+  latest.current = handler;
+  const { capture, once, passive, signal: abort } = options;
+  useEffect(
+    () =>
+      scope.run(() =>
+        hostListener(target, type, (event: HostEventOf<T, K>) => latest.current(event), {
+          capture,
+          once,
+          passive,
+          signal: abort,
+        }),
+      ),
+    [scope, target, type, capture, once, passive, abort],
+  );
 }

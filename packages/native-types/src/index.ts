@@ -314,7 +314,7 @@ export interface NativeDomEvent {
   readonly protocol: NativeProtocolVersion;
   /** Event type. */
   readonly kind: Exclude<NativeEventType, 'click' | 'input'>;
-  /** ID of the target node. */
+  /** ID of the target node; 0 for a key pressed while nothing has focus. */
   readonly id: number;
   /** Revision of the commit in which the host saw the target. */
   readonly revision: number;

@@ -1,4 +1,4 @@
-/** Own JoinBud Delta effects and watches with a scope, flush them deterministically, observe failures and capture a render's reads. */
+/** Own JoinBud Delta effects, watches and host listeners with a scope, flush them deterministically, observe failures and capture a render's reads. */
 import assert from 'node:assert/strict';
 import {
   captureReads,
@@ -6,6 +6,7 @@ import {
   createReactiveScope,
   effect,
   flushEffects,
+  hostListener,
   observe,
   signal,
   watch,
@@ -71,6 +72,25 @@ flushEffects(viewer);
 viewer.dispose();
 // #endregion
 
+// #region host
+// Listeners start and stop with their scope. In a browser the target is usually 'window',
+// 'document' or an element: hostListener('document', 'keydown', (event) => event.key).
+const socket = signal<EventTarget | undefined>(undefined); // none yet
+const heard: string[] = [];
+const feed = createReactiveScope();
+feed.run(() => {
+  hostListener(socket, 'message', () => heard.push('message')); // follows the signal
+  hostListener('window', 'resize', () => heard.push('resize')); // no window here: does nothing
+});
+feed.activate();
+const connection = new EventTarget();
+socket.set(connection);
+flushEffects(feed);
+connection.dispatchEvent(new Event('message'));
+feed.dispose(); // stops listening
+connection.dispatchEvent(new Event('message'));
+// #endregion
+
 // #region observe
 // `observe` reports every change of state, a failure included; `subscribe` delivers values.
 const divisor = signal(2);
@@ -103,6 +123,7 @@ assert.deepEqual(events, [
   'stop polling',
   'released',
 ]);
+assert.deepEqual(heard, ['message']);
 assert.deepEqual(pages, ['undefined -> 1', '1 -> 3']);
 assert.deepEqual(log, ['effect 1', 'cleanup', 'effect 2', 'watch 1 -> 2', 'cleanup']);
 assert.equal(changes, 1);

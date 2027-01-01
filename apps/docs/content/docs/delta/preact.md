@@ -1,6 +1,6 @@
 # Preact
 
-`@joinbud/delta-preact` has the same hooks as [the React binding](react.md): `useDeltaValue`, `useDeltaRow`, `useDeltaSignal`, `useDeltaScope` and `useDeltaEffect`. It uses Preact's own hooks and does not depend on Preact Signals:
+`@joinbud/delta-preact` has the same hooks as [the React binding](react.md): `useDeltaValue`, `useDeltaRow`, `useDeltaSignal`, `useDeltaScope`, `useDeltaEffect` and `useHostListener`. It uses Preact's own hooks and does not depend on Preact Signals:
 
 ::example delta-preact#preact
 

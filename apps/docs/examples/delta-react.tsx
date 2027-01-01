@@ -8,6 +8,7 @@ import {
   useDeltaScope,
   useDeltaSignal,
   useDeltaValue,
+  useHostListener,
 } from '@joinbud/delta-react';
 import { useState } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -53,6 +54,9 @@ function Counter() {
   const clicks = useDeltaSignal(0);
   const scope = useDeltaScope();
   const [large] = useState(() => scope.run(() => lines.filter((line) => line.quantity > 3)));
+  useHostListener('document', 'keydown', (event) => {
+    if (event.key === 'Escape') clicks.set(0);
+  });
   useDeltaEffect(() => {
     document.title = `${clicks()} clicks`;
   });

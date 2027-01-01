@@ -15,6 +15,7 @@ function InvoiceTotal({ total }: { total: ReadonlySignal<number> }) {
 - `useDeltaSignal(initial)` is a signal owned by the component.
 - `useDeltaScope()` is a scope active while the component is mounted; create collection views and resources inside `scope.run(...)`.
 - `useDeltaEffect(callback)` runs a Delta effect while mounted.
+- `useHostListener(target, type, handler, options?)` listens for a window, document or element event while mounted.
 
 ## Rendering a list
 

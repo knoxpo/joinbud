@@ -50,6 +50,8 @@ The worker installs `window` and `document` before your code runs, so libraries 
 
 Sizes come from the window after each frame, so a measurement taken during the first render is zero and settles one frame later. APIs that would build or rewrite the DOM outside React (`createElement`, `appendChild`, `innerHTML`, shadow roots) throw `NotSupportedError` naming the call.
 
+Delta's [`hostListener`](../delta/scopes.md#host-events) works here with the same code as on the web. The host sends each key press to the element with keyboard focus, or to the document when nothing has it, and the event bubbles from there: a `document` `keydown` listener hears every key press. `keyup` arrives only while an element has focus. Other events come only from elements with a React handler for them; `window` `resize` always arrives.
+
 ## Native widgets
 
 These are drawn by GPUI code written for the purpose, with their own focus and keyboard handling. `NativeTabs`, `NativeSplit` and `NativeWebView` from `@joinbud/native-react` are the same elements as components, for files whose JSX is typed by React DOM. Windows and web views have their own pages: [windows](windows.md) and [web views](webview.md).

@@ -5,8 +5,8 @@
 //! derived value recomputes only when something it read has a new value. Differences from the
 //! JavaScript kernel, by design for a first port:
 //!
-//! - No effects, watches or scopes: observe with [`Signal::subscribe`] or
-//!   [`Computed::subscribe`] and drop the [`Subscription`] to stop.
+//! - No auto-tracking effects: observe with [`Signal::subscribe`] or [`Computed::subscribe`] and
+//!   drop the [`Subscription`] to stop, or use [`Scope::watch`](crate::scope::Scope::watch).
 //! - A computed that panics propagates the panic. (JavaScript caches the error and retries.)
 //! - Validation recurses once per level of derived values; very deep chains (tens of
 //!   thousands of levels) can exhaust the native stack. JavaScript walks iteratively.
